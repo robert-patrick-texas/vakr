@@ -102,7 +102,7 @@ A refresh replaces values in place: the page does not flash, the keyboard focus 
 
 ## Who sees what
 
-Operators see every page. Admins also see **Admin**, **Add a device** and **Edit device**, the annotation form on each interface's page, the selection boxes and **Tag selected interfaces** on the interface list, the decision buttons on identity reviews, and **Rediscover now** on each device's page, which walks the device at once and shows the result there when the collector has finished ([inventory](inventory.md#rediscovering-a-device-now)). vakr-api checks every request itself; hiding a button is not the control ([API: who may do what](api.md#who-may-do-what)).
+Operators see every page. Admins also see **Admin**, **Add a device** and **Edit device**, **Add a site** and each site's **Edit**, the selection boxes and **Change selected devices** on the device list, the annotation form on each interface's page, the selection boxes and **Tag selected interfaces** on the interface list, the decision buttons on identity reviews, and **Rediscover now** on each device's page, which walks the device at once and shows the result there when the collector has finished ([inventory](inventory.md#rediscovering-a-device-now)). vakr-api checks every request itself; hiding a button is not the control ([API: who may do what](api.md#who-may-do-what)).
 
 To answer an identity review, an admin chooses **It is \<interface\>** (the row is that interface, and its history continues) or **It is a new interface**, then confirms. The decision is recorded with the admin's name in the identity history and the audit log.
 
@@ -114,6 +114,18 @@ An admin adds a device with **Devices** → **Add a device**, and changes or ret
 - **Someone else saved first.** The page says so and offers **Reload the device**; your change is not applied over theirs (DB-003).
 - **On a peer node** the save is refused and the message names the primary, where the change belongs ([two positions](two-positions.md#what-a-peer-refuses)).
 - **Retire device** asks once more, naming the device. A retired device stops being polled and keeps its history; set its admin state back to **Enabled** to restore it.
+
+## Adding and changing sites
+
+An admin adds a site with **Sites** → **Add a site**, and changes, retires, or restores one with its **Edit** link. The fields are those of a `[[sites]]` entry in `inventory.toml`: name, code, region (free text), time zone, and description ([inventory](inventory.md#adding-and-changing-sites-by-hand)). Problems, a site someone else saved first, and a peer node's refusal are shown as on the device form.
+
+- **A site `inventory.toml` manages** opens read-only, naming the file.
+- **Retire site** is offered only while no device names the site, retired devices included. Otherwise the page says how many do and links to them, so you can move them first. A device that `inventory.toml` manages moves only in that file, even when it is disabled ([inventory](inventory.md#adding-and-changing-sites-by-hand)). A retired site keeps its name, and no device can name it: the device form and **Move to site** leave it out. Filters, links, and dashboards that already name it show `<name> (retired)`.
+- **Show retired sites** on the Sites page lists retired sites, marked "Retired". Open one and choose **Restore site** to use it again.
+
+## Moving and retiring many devices
+
+On **Devices**, an admin ticks devices (or **Select all on this page**); the selection lasts across pages and filters. **Move to site** gives every selected device one site, or no site, and **Retire** retires them after one more confirmation. One change covers up to 500 devices and is all or nothing: if `inventory.toml` manages any of them, or any device fails its checks, nothing changes and the page names those devices. To empty a site before you retire it, open its **Edit** page and follow **Show these devices**.
 
 ## Classifying interfaces
 
@@ -127,7 +139,7 @@ The overview, high-priority interfaces, WAN circuits, and rankings also run on a
 
 ## Not in this release
 
-Public dashboards, editing sites, policy explanations, and live updates (server-sent events) come later. Sites are made in `/etc/vakr/inventory.toml` ([inventory](inventory.md)).
+Public dashboards, policy explanations, and live updates (server-sent events) come later.
 
 ## Troubleshooting
 

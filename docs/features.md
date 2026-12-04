@@ -89,6 +89,8 @@ Guides: [inventory](operations/inventory.md), [policies](operations/policies.md)
 
 - **Devices from a file under version control.** `/etc/vakr/inventory.toml` is checked with `vakr inventory validate`, shown as a plan with `plan`, and applied with `apply`.
 - **Devices by hand** in the web UI, through the API, or with `vakr device`, including retiring a device.
+- **Sites by hand** in the web UI or through the API: add, change, retire, and restore a site. A site that still holds devices is not retired.
+- **Many devices at once:** select devices in the web UI and move them to a site, or retire them, in one all-or-nothing change of up to 500.
 - **Bulk import and export** of devices and interface annotations as CSV or TOML (`vakr inventory import` and `export`), with a plan before anything changes.
 - **Sites, tags, and groups** for browsing and filtering. Each site can have its own time zone.
 - **Interface annotations:** interest class (high priority), sticky ordering, WAN circuit, provider, circuit ID, contracted rate, capacity override, and comments.
@@ -124,7 +126,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 - **Ranges from 1 hour to 400 days**, or any custom range, in the display time zone. The page states the resolution and any point cap.
 - **Exact values.** A table under each graph gives the last, minimum, mean, and maximum of each series, and how many points are missing.
 - **Downloads** of any graph's window as CSV or JSON.
-- **Admin tasks in the browser:** add and edit devices, classify interfaces, decide identity reviews, and start a rediscovery.
+- **Admin tasks in the browser:** add and edit sites and devices, move or retire many devices at once, classify interfaces, decide identity reviews, and start a rediscovery.
 - **Keyboard and screen-reader support.** A keyboard slider reads a graph point by point, and a table under each graph gives its exact values. Refreshes update in place without stealing focus.
 - **Nothing to install in the browser.** The pages ship in the package and load nothing from the internet.
 - **TLS through your reverse proxy.** vakr serves HTTP on loopback, and nginx (an example configuration is included) or your site's proxy terminates TLS.

@@ -3,10 +3,13 @@
 Browse devices by site, tag, group, provider, and admin state (12.1 "Sites", UI-009).
 
 Each entry opens the device list (or, for providers, the interface list)
-filtered to it. Sites show their code, region, and time zone.
+filtered to it. Sites show their code, region, and time zone. Admins add
+sites and open each one to change, retire, or restore it (E.37); retired
+sites are listed only on request, marked "Retired" in words.
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
+	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
 	import { labelsQuery, sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { overviewQuery } from '#lib/query/reads.ts';
@@ -21,6 +24,7 @@ filtered to it. Sites show their code, region, and time zone.
 		refetchInterval: false as const
 	}));
 	const isEmpty = (d: { items: unknown[] }) => d.items.length === 0;
+	let showRetired = $state(false);
 </script>
 
 <svelte:head><title>Sites · vakr</title></svelte:head>
@@ -29,6 +33,10 @@ filtered to it. Sites show their code, region, and time zone.
 
 <section aria-labelledby="sites-h">
 	<h2 id="sites-h">Sites</h2>
+	<p class="row">
+		{#if isAdmin()}<a href="/sites/new">Add a site</a>{/if}
+		<label><input type="checkbox" bind:checked={showRetired} /> Show retired sites</label>
+	</p>
 	<PageStatus state={pageState(sites, { isEmpty })} label="Sites" emptyText="No sites are defined.">
 		{#snippet children(d)}
 			<div class="table-wrap">
@@ -41,12 +49,15 @@ filtered to it. Sites show their code, region, and time zone.
 							<th scope="col">Region</th>
 							<th scope="col">Time zone</th>
 							<th scope="col">Browse</th>
+							{#if isAdmin()}<th scope="col">Change</th>{/if}
 						</tr>
 					</thead>
 					<tbody>
-						{#each d.items as s (s.id)}
+						{#each d.items.filter((s) => showRetired || !s.retired) as s (s.id)}
 							<tr>
-								<th scope="row">{s.name}</th>
+								<th scope="row">
+									{s.name}{#if s.retired}<span class="tag">Retired</span>{/if}
+								</th>
 								<td>{s.code}</td>
 								<td>{s.region ?? '—'}</td>
 								<td>{s.timezone ?? '—'}</td>
@@ -54,7 +65,12 @@ filtered to it. Sites show their code, region, and time zone.
 									<a href={devicesHref({ site: s.id })}>Devices</a> ·
 									<a href={interfacesHref({ site: s.id })}>Interfaces</a>
 								</td>
+								{#if isAdmin()}<td>
+										<a href="/sites/{s.id}/edit" aria-label="Edit {s.name}">Edit</a>
+									</td>{/if}
 							</tr>
+						{:else}
+							<tr><td colspan={isAdmin() ? 6 : 5}>Every site is retired.</td></tr>
 						{/each}
 					</tbody>
 				</table>
@@ -106,3 +122,19 @@ filtered to it. Sites show their code, region, and time zone.
 		</ul>
 	</section>
 </div>
+
+<style>
+	/* Links stacked in a list need 24 px between centres (WCAG 2.2 target size, UI-011). */
+	ul {
+		line-height: 1.8;
+	}
+	.tag {
+		display: inline-block;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		padding: 0 0.3rem;
+		margin-left: 0.4rem;
+		font-size: 0.8em;
+		font-weight: normal;
+	}
+</style>

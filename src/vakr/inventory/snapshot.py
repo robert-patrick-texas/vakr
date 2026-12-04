@@ -29,6 +29,21 @@ from vakr.inventory.reads import all_devices, all_sites, device_interfaces
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
+def retired_sites(sites: Collection[Site]) -> frozenset[str]:
+    """Name the sites an admin removed, which no device may name (E.37).
+
+    Args:
+        sites: Stored sites.
+
+    Returns:
+        frozenset[str]: Names of the retired ones.
+
+    Raises:
+        None
+    """
+    return frozenset(s.name for s in sites if s.retired)
+
+
 @dataclass(frozen=True, slots=True)
 class StoredDevice:
     """A stored device with its references as names.

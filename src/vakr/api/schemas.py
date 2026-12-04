@@ -2,11 +2,12 @@
 
 Most endpoints return a ``vakr.query`` view as it is (through
 ``to_jsonable``). The shapes here cover the rest: version and health,
-the signed-in session, catalog records, identity history and reviews,
-and the paged wrappers that add ``page`` (``vakr.api.paging``) to the
-device and interface list views. They are explicit allowlists: a field
-added to a domain record does not appear in the API until it is added
-here, so the v1 contract changes only on purpose (API-004).
+the signed-in session, catalog records (sites are in ``schemas_sites``),
+identity history and reviews, and the paged wrappers that add ``page``
+(``vakr.api.paging``) to the device and interface list views. They are
+explicit allowlists: a field added to a domain record does not appear in
+the API until it is added here, so the v1 contract changes only on
+purpose (API-004).
 
 Every identifier is a UUID (API-002); every time is UTC with ``Z``.
 
@@ -109,27 +110,6 @@ class SessionInfo:
 
 
 @dataclass(frozen=True, slots=True)
-class SiteOut:
-    """A site (META-006).
-
-    Attributes:
-        id: Site UUID.
-        name: Display name.
-        code: Short code.
-        region: Region label.
-        timezone: IANA zone for local displays.
-        description: Free text.
-    """
-
-    id: UUID
-    name: str
-    code: str
-    region: str | None
-    timezone: str | None
-    description: str
-
-
-@dataclass(frozen=True, slots=True)
 class LabelOut:
     """A tag or a group (META-005).
 
@@ -161,19 +141,6 @@ class CollectorOut:
     position: str
     enabled: bool
     health: CollectorHealthView | None
-
-
-@dataclass(frozen=True, slots=True)
-class SitePage:
-    """A page of sites.
-
-    Attributes:
-        items: The sites, in name order.
-        page: Paging facts.
-    """
-
-    items: tuple[SiteOut, ...]
-    page: PageInfo
 
 
 @dataclass(frozen=True, slots=True)

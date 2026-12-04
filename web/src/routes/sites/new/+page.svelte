@@ -1,0 +1,32 @@
+<!--
+@component
+Add a site by hand (META-006, E.37; admins only).
+
+The site is API-managed. Operators are told who can add sites; the API
+refuses them anyway.
+-->
+<script lang="ts">
+	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import type { SiteRecordOut } from '#lib/api/types.ts';
+	import SiteForm from '#lib/inventory/SiteForm.svelte';
+	import SiteSaved from '#lib/inventory/SiteSaved.svelte';
+
+	let added = $state<SiteRecordOut | null>(null);
+</script>
+
+<svelte:head><title>Add a site · vakr</title></svelte:head>
+
+<p><a href="/sites">← Sites</a></p>
+<h1>Add a site</h1>
+{#if added}
+	<SiteSaved record={added} created={true} />
+	<p><button type="button" onclick={() => (added = null)}>Add another site</button></p>
+{:else if isAdmin()}
+	<p class="muted">
+		Sites you add here are managed in vakr, not in <code>inventory.toml</code>. A device then names
+		the site on its edit page, or you move devices to it from the device list.
+	</p>
+	<SiteForm record={null} onSaved={(answer) => (added = answer)} />
+{:else}
+	<p class="notice notice-amber">Only an admin can add sites.</p>
+{/if}

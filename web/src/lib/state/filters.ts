@@ -113,9 +113,12 @@ export function readInterfaceFilters(params: Params): InterfaceQuery {
 	};
 }
 
-/** Choices for the list filters' select controls, from the catalog. */
+/**
+ * Choices for the list filters' select controls, from the catalog. A retired site's `name`
+ * ends with "(retired)", and only a choice of a site for a device leaves it out (E.37).
+ */
 export interface FilterOptions {
-	sites: { id: string; name: string }[];
+	sites: { id: string; name: string; retired: boolean }[];
 	tags: { id: string; name: string }[];
 	groups: { id: string; name: string }[];
 	collectors: { id: string; name: string }[];

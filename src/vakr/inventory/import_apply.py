@@ -41,7 +41,7 @@ from vakr.inventory.model import (
 from vakr.inventory.plan_interfaces import ENTRY_LABEL, wanted_annotation
 from vakr.inventory.plan_model import Change, InventoryPlan
 from vakr.inventory.validate import Checks, Findings
-from vakr.inventory.writes import found
+from vakr.inventory.writes import found, require_open_sites
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -245,7 +245,8 @@ def apply_import(
         tuple[InventoryPlan, Findings]: What was applied, and the warnings.
 
     Raises:
-        InventoryError: If the import has problems; nothing is written.
+        InventoryError: If the import has problems, or gave a device a site retired while
+            it ran; nothing is written.
         DomainError: If storage refuses a write, such as a concurrent edit;
             nothing is written.
     """
@@ -253,7 +254,8 @@ def apply_import(
         snapshot = import_snapshot(uow, imp)
         plan, findings = plan_import(imp, snapshot, checks)
         if plan.changes:
-            sites = {s.name: s.id for s in snapshot.sites}
-            _execute(_Run(uow, actor, clock.now_utc(), sites), plan)
+            run = _Run(uow, actor, clock.now_utc(), {s.name: s.id for s in snapshot.sites})
+            _execute(run, plan)
+            require_open_sites(uow, plan, run.sites)  # a site retired since the snapshot
             uow.commit()
     return plan, findings

@@ -6,13 +6,16 @@ Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
 change starts again at the first page. Browsing by site, tag, group,
 provider, or admin state is the same list with that filter (UI-009), named
-at the top. The list refreshes every 30 s in place.
+at the top. The list refreshes every 30 s in place. Admins can select
+devices, on any page, and move them to a site or retire them at once (E.37).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import type { DeviceRow } from '#lib/api/types.ts';
+	import BulkDevices from '#lib/inventory/BulkDevices.svelte';
 	import { devicesQuery, type DeviceQuery } from '#lib/query/reads.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { readDeviceFilters, toQuery } from '#lib/state/filters.ts';
@@ -62,6 +65,22 @@ at the top. The list refreshes every 30 s in place.
 			.filter((x): x is string => x !== null)
 	);
 
+	let selected = $state<string[]>([]);
+	const labels: Record<string, string> = {};
+
+	/**
+	 * Select or unselect one row.
+	 *
+	 * @param row - The row.
+	 * @param on - Selected or not.
+	 */
+	function select(row: DeviceRow, on: boolean): void {
+		labels[row.device_id] = row.name;
+		selected = on
+			? [...new Set([...selected, row.device_id])]
+			: selected.filter((s) => s !== row.device_id);
+	}
+
 	/**
 	 * Write new filters to the URL, keeping focus and scroll.
 	 *
@@ -94,11 +113,22 @@ at the top. The list refreshes every 30 s in place.
 			<span>Active: <strong>{d.counts.active}</strong></span>
 			<span>Offline/Retired: <strong>{d.counts.offline}</strong></span>
 		</p>
+		{#if isAdmin()}
+			<BulkDevices
+				rows={d.rows}
+				{selected}
+				{labels}
+				onSelectPage={(on) => d.rows.forEach((r) => select(r, on))}
+				onClear={() => (selected = [])}
+			/>
+		{/if}
 		<DeviceTable
 			rows={d.rows}
 			sort={filters.sort ?? 'status'}
 			{compact}
 			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact)}
+			{selected}
+			onSelect={isAdmin() ? select : undefined}
 		/>
 		<Pager
 			page={d.page}

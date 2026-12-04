@@ -1,6 +1,6 @@
 """Edits in the terms of ``inventory.toml``: stored records as tables, parsed with the file's rules.
 
-An edit is a mapping of the same keys a ``[[devices]]`` or
+An edit is a mapping of the same keys a ``[[sites]]``, ``[[devices]]``, or
 ``[[interface_annotations]]`` table uses (``name``, ``address``,
 ``interval = "60s"``, ``wan_circuit``, ...). A change is merged over the
 stored record written as such a table, and the whole table is parsed by
@@ -23,10 +23,14 @@ from collections.abc import Mapping
 from typing import Any
 
 from vakr.domain.interfaces import Interface
+from vakr.domain.inventory import Site
 from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.model import AnnotationEntry, DeviceEntry
+from vakr.inventory.model import AnnotationEntry, DeviceEntry, SiteEntry
 from vakr.inventory.parse import parse_document
 from vakr.inventory.snapshot import StoredDevice
+
+SITE_KEYS = ("name", "code", "region", "timezone", "description")
+"""Site fields an edit may set: the ``[[sites]]`` keys but ``uuid`` (META-006)."""
 
 DEVICE_KEYS = ("name", "address", "site", "credential", "tags", "groups", "comment",
                "admin_state", "interval", "discovery_interval", "reachability",
@@ -74,6 +78,41 @@ def _issues(exc: InventoryError, prefix: str) -> InventoryError:
     """
     found = [Issue(i.path.removeprefix(prefix), i.reason) for i in exc.issues]
     return InventoryError(exc.source, found)
+
+
+def parse_site(table: Mapping[str, Any], source: str = "site") -> SiteEntry:
+    """Parse a site table with the ``[[sites]]`` rules: the name rule, an IANA time zone.
+
+    Args:
+        table: The fields; ``None`` values are left out, so a blank code is the name in capitals.
+        source: Names the edit in messages.
+
+    Returns:
+        SiteEntry: The checked entry.
+
+    Raises:
+        InventoryError: Listing every problem by field.
+    """
+    try:
+        return parse_document({"sites": [_without_none(table)]}, source).sites[0]
+    except InventoryError as exc:
+        raise _issues(exc, "sites[0].") from None
+
+
+def site_table(site: Site) -> dict[str, Any]:
+    """Write a stored site as the table that would declare it.
+
+    Args:
+        site: The site.
+
+    Returns:
+        dict[str, Any]: ``[[sites]]`` keys; unset fields are ``None``.
+
+    Raises:
+        None
+    """
+    return {"name": site.name, "code": site.code, "region": site.region,
+            "timezone": site.timezone, "description": site.description}  # fmt: skip
 
 
 def parse_device(table: Mapping[str, Any], source: str = "device") -> DeviceEntry:
@@ -224,7 +263,7 @@ def only_keys(changes: Mapping[str, Any], allowed: tuple[str, ...]) -> dict[str,
 
     Args:
         changes: The fields of the edit.
-        allowed: ``DEVICE_KEYS`` or ``ANNOTATION_KEYS``.
+        allowed: ``SITE_KEYS``, ``DEVICE_KEYS``, or ``ANNOTATION_KEYS``.
 
     Returns:
         dict[str, Any]: The same fields.

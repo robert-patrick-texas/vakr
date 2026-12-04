@@ -6,7 +6,8 @@ State is colour, icon, and words together; the rows keep the API's order:
 Attention, then Active, then Offline/Retired, then severity and natural
 name (7.7). Sortable headers ask the API for its other orders (name, site,
 age). Values from stale evidence say "(stale)" in text; a missing value
-says why.
+says why. `onSelect` adds a labelled checkbox per row for bulk moves and
+retirements (E.37).
 
 Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 -->
@@ -25,10 +26,31 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		onSort?: (key: string) => void;
 		compact?: boolean;
 		caption?: string;
+		/** Selected device UUIDs, with `onSelect`. */
+		selected?: string[];
+		/** Adds the selection column; called when a row's checkbox changes. */
+		onSelect?: (row: DeviceRow, on: boolean) => void;
 	}
 
-	const { rows, sort = null, onSort, compact = false, caption = 'Devices' }: Props = $props();
+	const {
+		rows,
+		sort = null,
+		onSort,
+		compact = false,
+		caption = 'Devices',
+		selected = [],
+		onSelect
+	}: Props = $props();
 </script>
+
+{#snippet pick(r: DeviceRow)}
+	<input
+		type="checkbox"
+		aria-label="Select {r.name}"
+		checked={selected.includes(r.device_id)}
+		onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
+	/>
+{/snippet}
 
 {#snippet status(r: DeviceRow)}
 	{@const seen = r.positions.filter((p) => p.age.value !== null)}
@@ -68,6 +90,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	{compact}
 	rowKey={(r) => r.device_id}
 	columns={[
+		...(onSelect ? [{ id: 'select', header: 'Select', cell: pick }] : []),
 		{
 			id: 'status',
 			header: 'State',

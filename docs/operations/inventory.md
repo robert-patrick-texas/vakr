@@ -1,6 +1,6 @@
 # Inventory: devices, sites, annotations, and interface identity
 
-vakr keeps the list of devices it polls in its metadata database. You can manage that list from a file under version control, `/etc/vakr/inventory.toml`, and apply it with a plan you review first. This page covers the file format, `vakr inventory validate|plan|apply|list`, how interface annotations in the file take effect (`vakr interface claim`), adding devices and classifying interfaces by hand (the web UI, the API, `vakr device`, and `vakr interface annotate|tag`), CSV and TOML bulk import and export (`vakr inventory import|export`), and what happens to interface identities when devices are rediscovered, including the cases vakr leaves for you to decide (`vakr interface review`).
+vakr keeps the list of devices it polls in its metadata database. You can manage that list from a file under version control, `/etc/vakr/inventory.toml`, and apply it with a plan you review first. This page covers the file format, `vakr inventory validate|plan|apply|list`, how interface annotations in the file take effect (`vakr interface claim`), adding sites and devices and classifying interfaces by hand (the web UI, the API, `vakr device`, and `vakr interface annotate|tag`), CSV and TOML bulk import and export (`vakr inventory import|export`), and what happens to interface identities when devices are rediscovered, including the cases vakr leaves for you to decide (`vakr interface review`).
 
 The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#11-configuration-model), [8.2](../../tool-blueprint.md#82-metadata-sites-interface-annotations-and-ownership), [8.10](../../tool-blueprint.md#810-persistent-interface-identity-requirements), and Appendices [E.26](../../tool-blueprint.md#e26-inventory-and-reconciliation) and [E.38](../../tool-blueprint.md#e38-inventory-import-and-export-m6).
 
@@ -158,7 +158,7 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 |---|---|---|
 | `name` | `NAME` (add), `--name` (set) | Unique, retired devices included |
 | `address` | `ADDRESS` (add), `--address` (set) | IP literal or DNS name; not one another device already polls |
-| `site` | `--site` | An existing site's name; sites come from the file |
+| `site` | `--site` | An existing site's name, not a retired one ([sites by hand](#adding-and-changing-sites-by-hand)) |
 | `credential` | `--credential` | A name in the credentials file; without one, SNMP fails unless `reachability = "icmp_only"` (a warning, not an error) |
 | `tags`, `groups` | `--tags`, `--groups` | Comma-separated; missing ones are created. Policies select devices by these and by site |
 | `admin_state` | `--admin-state` | `enabled`, `maintenance`, or `disabled`; retiring is `remove` |
@@ -175,6 +175,18 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 **Every change is audited** with who made it (`cli:<login>`, the web user, or `local:<account>` on the socket) and what changed (`device.create`, `device.update`, `device.retire`). A change based on an out-of-date copy is refused (DB-003): the web form says someone else changed the device and offers to reload it.
 
 **On a peer** (two positions), every change is refused, naming the primary; make it on the primary, and the peer copies it within a minute (MPOS-003).
+
+## Adding and changing sites by hand
+
+An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text), `timezone` (an IANA name), and `description`.
+
+- **Ownership.** A site added this way is API-managed. A site the file manages cannot be changed this way: change the file and apply it.
+- **Retiring a site is a soft delete** (META-009). The site keeps its name, leaves the choice of a device's site and `vakr inventory export`, and no device may name it: a device edit, `vakr inventory apply`, and `vakr inventory import` refuse it. Restore it on its **Edit** page, or with `"retired": false` in the API.
+- **A site that still holds devices cannot be retired.** Retired devices count, because they keep their site and can be restored. Move them first: select them on **Devices** (tick **Include retired**) and use **Move to site**, or `POST /api/v1/devices/move`.
+- **A device the file manages moves only in the file.** This holds for a device you removed from `inventory.toml` too: apply disabled it, but it stays the file's and keeps its site. To free the site, put the device back in the file with another site, or with no `site`, and run `vakr inventory apply`. Remove it from the file again afterwards if you want it disabled.
+- **Renaming.** Devices are tied to a site's UUID, so a rename keeps them. But `inventory.toml` names sites by name: when devices in the file name a site you rename, vakr saves the rename with a warning, and you change the file before the next `vakr inventory apply`.
+
+**Moving and retiring many devices.** On **Devices**, or with `POST /api/v1/devices/move` and `/devices/retire`, an admin moves up to 500 devices to one site (or to no site), or retires them, in one change that is all or nothing. Each device meets the checks its own edit would; a device the file manages refuses the whole change. Every changed device gets its own audit event.
 
 ## Classifying interfaces in vakr: annotations and tags
 

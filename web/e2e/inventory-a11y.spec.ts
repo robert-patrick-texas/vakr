@@ -1,7 +1,8 @@
 /**
  * Accessibility of the manual inventory pages: axe on the device form (blank, with problems,
- * file-managed), the interface annotation form, and the bulk-tag list, in both themes; and a
- * keyboard-only add (WEB-T08, WEB-T09, UI-011, 27.4).
+ * file-managed), the interface annotation form, the bulk-tag list, the site list and site form
+ * (blank, in use, file-managed), and the device list with a selection, in both themes; and a
+ * keyboard-only add (WEB-T08, WEB-T09, UI-011, 27.4, E.37).
  *
  * @packageDocumentation
  */
@@ -25,7 +26,9 @@ for (const scheme of ['light', 'dark'] as const) {
 		await signIn(page);
 		for (const path of ['/devices/new', `/devices/${fx.devices['core1']}/edit`,
 			`/devices/${fx.devices['edge-b']}/edit`, `/interfaces/${fx.interfaces['access10/Gi1/0/1']}`,
-			`/interfaces/${fx.interfaces['edge-b/Gi0/0/1']}`, '/interfaces?unclassified=true']) {
+			`/interfaces/${fx.interfaces['edge-b/Gi0/0/1']}`, '/interfaces?unclassified=true',
+			'/sites', '/sites/new', `/sites/${fx.sites['Austin']}/edit`,
+			`/sites/${fx.sites['Frankfurt']}/edit`]) {
 			await page.goto(path);
 			await settled(page);
 			await scan(path);
@@ -41,6 +44,10 @@ for (const scheme of ['light', 'dark'] as const) {
 		await settled(page);
 		await page.getByLabel('Select access2 Gi1/0/1').check();
 		await scan('/interfaces (selected)');
+		await page.goto('/devices?search=access');
+		await settled(page);
+		await page.getByLabel('Select access2').check();
+		await scan('/devices (selected)');
 		expect(found).toEqual([]);
 	});
 }

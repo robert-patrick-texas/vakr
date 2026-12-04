@@ -2,7 +2,8 @@
 
 - ``GET /api/v1/sites``, ``/tags``, ``/groups``: name-ordered pages with
   stable keyset cursors (API-005); use the UUIDs as ``site``, ``tag``, and
-  ``group`` filters on the device and interface lists (UI-009).
+  ``group`` filters on the device and interface lists (UI-009). Sites carry
+  ``retired``; retired sites stay listed (E.37).
 - ``GET /api/v1/collectors``: every polling position with its latest
   self-report: state, report age, and spool level. A collector whose report
   is older than its E.3 threshold reads as ``unavailable`` (E.29 #4).
@@ -35,14 +36,8 @@ from vakr.api.paging import PageInfo
 from vakr.api.params import DEFAULT_LIMIT, Cursor, Limit
 from vakr.api.principals import Viewer
 from vakr.api.responses import view_response
-from vakr.api.schemas import (
-    CollectorOut,
-    CollectorPage,
-    LabelOut,
-    LabelPage,
-    SiteOut,
-    SitePage,
-)
+from vakr.api.schemas import CollectorOut, CollectorPage, LabelOut, LabelPage
+from vakr.api.schemas_sites import SiteOut, SitePage
 from vakr.domain.ids import CollectorId
 from vakr.domain.paging import PageRequest
 from vakr.query import DeviceListRequest
@@ -67,7 +62,7 @@ def sites_page(context: ApiContext, page: PageRequest) -> SitePage:
     """
     with context.metadata() as uow:
         found = uow.sites.list_page(page)
-    items = tuple(SiteOut(s.id, s.name, s.code, s.region, s.timezone, s.description)
+    items = tuple(SiteOut(s.id, s.name, s.code, s.region, s.timezone, s.description, s.retired)
                   for s in found.items)  # fmt: skip
     return SitePage(items, PageInfo(page.limit, found.total, found.next_cursor))
 

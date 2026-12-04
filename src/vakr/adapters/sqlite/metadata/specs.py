@@ -259,12 +259,14 @@ POLICY = Spec(
 
 SITE = Spec(
     "site", "site",
-    ("id", "name", "code", "region", "timezone", "description", *OWNER_COLUMNS, "version"),
+    ("id", "name", "code", "region", "timezone", "description", *OWNER_COLUMNS, "version",
+     "retired"),
     encode=lambda s: (s.id.bytes, s.name, s.code, s.region, s.timezone, s.description,
-                      *owner_values(s.managed_by), s.version),
+                      *owner_values(s.managed_by), s.version, s.retired),
     decode=lambda r, links: Site(
         SiteId(blob_to_uuid(r["id"])), r["name"], r["code"], owner_of(r), r["region"],
-        r["timezone"], r["description"], tag_ids(links["tags"]), r["version"]),
+        r["timezone"], r["description"], tag_ids(links["tags"]), r["version"],
+        bool(r["retired"])),
     links=(Link("tags", "site_tag", "site_id", "tag_id"),),
     references=lambda s: [("tag", t) for t in s.tags],
 )  # fmt: skip

@@ -40,7 +40,7 @@ from vakr.inventory.model import (
     InventoryFile,
     SiteEntry,
 )
-from vakr.inventory.snapshot import Snapshot, StoredDevice
+from vakr.inventory.snapshot import Snapshot, StoredDevice, retired_sites
 from vakr.inventory.validate import Checks
 
 LABEL_KEY = {
@@ -241,6 +241,8 @@ def device_facts(scope: Scope, d: DeviceEntry, stored: StoredDevice | None) -> N
     sites = {s.name for s in scope.imp.sites} | {s.name for s in scope.snapshot.sites}
     if "site" in d.given and d.site is not None and d.site not in sites:
         scope.problem(f"{d.at}.site", f"no site {d.site!r} in storage or this import")
+    elif "site" in d.given and d.site in retired_sites(scope.snapshot.sites):
+        scope.problem(f"{d.at}.site", f"site {d.site!r} is retired")  # E.37
     names = scope.checks.credentials
     if "credential" in d.given and d.credential and names is not None and d.credential not in names:
         why = f"no SNMP credential named {d.credential!r} in the credentials file"

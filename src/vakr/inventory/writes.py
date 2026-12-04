@@ -1,4 +1,12 @@
-"""Writes shared by ``inventory apply`` and ``interface claim`` (META-008, E.19).
+"""Writes shared by ``inventory apply``, ``inventory import``, ``interface claim``, and edits.
+
+- ``found`` and ``annotate`` serve ``inventory apply`` and ``interface claim``
+  (META-008, E.19).
+- ``retired_meanwhile`` and ``require_open_sites`` keep a device away from a
+  retired site (E.37 decision 14). Validation reads sites before the first
+  write; a site an admin retires in between would still be named. So after
+  its writes, every writer reads each site it gave a device again, by UUID,
+  inside the write transaction, which sees every committed change.
 
 Dependencies:
     vakr.inventory.catalog, plan_interfaces: Tags and the wanted annotation.
@@ -11,16 +19,19 @@ Example:
     1
 """
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
 from vakr.domain.errors import NotFoundError
-from vakr.domain.ids import InterfaceId
+from vakr.domain.ids import InterfaceId, SiteId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.inventory.catalog import ensure_tags
-from vakr.inventory.model import FILE_OWNER, AnnotationEntry
+from vakr.inventory.errors import InventoryError, Issue
+from vakr.inventory.model import FILE_OWNER, AnnotationEntry, DeviceEntry
 from vakr.inventory.plan_interfaces import wanted_annotation
+from vakr.inventory.plan_model import InventoryPlan
 from vakr.ports.metadata import MetadataUnitOfWork
 
 FROM_FILE = "Created from inventory.toml."
@@ -71,3 +82,48 @@ def annotate(
         updated_at=max(now, stored.updated_at),
     )  # fmt: skip
     return uow.interfaces.update(changed, writer=FILE_OWNER)
+
+
+def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None, name: str | None
+                      ) -> str | None:  # fmt: skip
+    """Say why a device may not stay at a site that was retired after the checks read it.
+
+    The site is read by UUID, so a rename in the same change cannot hide it.
+
+    Args:
+        uow: The unit of work, after its first write.
+        site_id: The site the device was given, if any.
+        name: The site's name as the change gave it.
+
+    Returns:
+        str | None: The reason, or ``None`` when the site is not retired.
+
+    Raises:
+        None
+    """
+    site = uow.sites.get(site_id) if site_id is not None else None
+    if site is None or not site.retired:
+        return None
+    return f"site {name!r} was retired while this change was made; choose another site"
+
+
+def require_open_sites(uow: MetadataUnitOfWork, plan: InventoryPlan, sites: Mapping[str, SiteId]
+                       ) -> None:  # fmt: skip
+    """Refuse an applied plan that left a device at a site retired meanwhile (E.37 decision 14).
+
+    Args:
+        uow: The unit of work, after the plan's writes and before its commit.
+        plan: The plan just written.
+        sites: Site UUID by name, as the writes used them.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: At ``devices[n].site`` for each such device; nothing is committed.
+    """
+    problems = [Issue(f"{e.at}.site", why) for c in plan.changes
+                if isinstance(e := c.entry, DeviceEntry) and e.site
+                and (why := retired_meanwhile(uow, sites.get(e.site), e.site))]  # fmt: skip
+    if problems:
+        raise InventoryError(plan.source, problems)

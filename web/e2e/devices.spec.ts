@@ -7,14 +7,27 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtures, settled, signIn } from './support.ts';
 
 /**
+ * The cells of one column, top to bottom, found by its header (an admin also has "Select").
+ *
+ * @param page - The device list.
+ * @param header - The column's header, such as `Name`.
+ * @returns The cells' text.
+ */
+async function column(page: Page, header: string): Promise<string[]> {
+	await settled(page);
+	const headers = await page.locator('table thead th').allTextContents();
+	const at = headers.findIndex((h) => h.trim().startsWith(header)) + 1;
+	return page.locator(`table tbody tr td:nth-child(${at})`).allTextContents();
+}
+
+/**
  * The device names of the table, top to bottom.
  *
  * @param page - The device list.
  * @returns Names.
  */
 async function names(page: Page): Promise<string[]> {
-	await settled(page);
-	return page.locator('table tbody tr td:nth-child(2) a').allTextContents();
+	return (await column(page, 'Name')).map((n) => n.trim());
 }
 
 test.beforeEach(async ({ page }) => {
@@ -63,7 +76,7 @@ test('UI-009: browsing by site names the grouping and lists only its devices', a
 	await expect(page.getByTestId('browsing')).toContainText('site Dallas DC1');
 	const rows = page.locator('table tbody tr');
 	await expect(rows.first()).toBeVisible();
-	for (const site of await rows.locator('td:nth-child(4)').allTextContents()) {
+	for (const site of await column(page, 'Site')) {
 		expect(site.trim()).toBe('Dallas DC1');
 	}
 });

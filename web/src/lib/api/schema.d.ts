@@ -263,6 +263,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give many devices one site, or none (admin; all or nothing)
+         * @description Move 1 to 500 devices to one site in one change (META-006, E.37).
+         */
+        post: operations["move_api_v1_devices_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire many devices (admin; soft delete; all or nothing)
+         * @description Retire 1 to 500 devices in one change (META-009, E.37).
+         */
+        post: operations["retire_many_api_v1_devices_retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{device_uuid}": {
         parameters: {
             query?: never;
@@ -1052,11 +1092,43 @@ export interface paths {
          */
         get: operations["sites_api_v1_sites_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add a site (admin)
+         * @description Create an API-managed site (SEC-018: audited with the administrator).
+         */
+        post: operations["create_api_v1_sites_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A site's editable record
+         * @description Return the site's fields, its device count, the owner, and the version.
+         */
+        get: operations["record_api_v1_sites__site_uuid__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a site (admin; soft delete; not while devices remain)
+         * @description Remove a site (META-009); refused while any device names it (E.37).
+         */
+        delete: operations["retire_api_v1_sites__site_uuid__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change or restore a site (admin; carries its version)
+         * @description Change a site, if a file does not manage it and nobody changed it since ``version``.
+         */
+        patch: operations["change_api_v1_sites__site_uuid__patch"];
         trace?: never;
     };
     "/api/v1/tags": {
@@ -1262,6 +1334,16 @@ export interface components {
              * @default 0
              */
             offline: number;
+        };
+        /**
+         * BulkOut
+         * @description What a bulk device change did.
+         */
+        BulkOut: {
+            /** Changed */
+            changed: string[];
+            /** Unchanged */
+            unchanged: string[];
         };
         /**
          * CandidateOut
@@ -1714,6 +1796,22 @@ export interface components {
             truncated: boolean;
         };
         /**
+         * DeviceMove
+         * @description Body of ``POST /api/v1/devices/move``: give every device one site, or none.
+         */
+        DeviceMove: {
+            /**
+             * Devices
+             * @description Distinct device UUIDs.
+             */
+            devices: string[];
+            /**
+             * Site
+             * @description An existing site's name; null: no site.
+             */
+            site: string | null;
+        };
+        /**
          * DevicePatch
          * @description Body of ``PATCH /api/v1/devices/{uuid}``: ``version`` plus what changes.
          */
@@ -1882,6 +1980,17 @@ export interface components {
             /** Tags */
             tags: string[];
             uptime: components["schemas"]["Reading"];
+        };
+        /**
+         * DeviceSelection
+         * @description Body of ``POST /api/v1/devices/retire``.
+         */
+        DeviceSelection: {
+            /**
+             * Devices
+             * @description Distinct device UUIDs.
+             */
+            devices: string[];
         };
         /**
          * DeviceSelectionIn
@@ -3763,16 +3872,42 @@ export interface components {
             user_id?: string | null;
         };
         /**
+         * SiteCreate
+         * @description Body of ``POST /api/v1/sites``.
+         */
+        SiteCreate: {
+            /**
+             * Code
+             * @description Short code; blank: the name in capitals.
+             */
+            code?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Region
+             * @description Free text, such as US-South.
+             */
+            region?: string | null;
+            /**
+             * Timezone
+             * @description IANA zone, such as America/Chicago.
+             */
+            timezone?: string | null;
+        };
+        /**
          * SiteOut
-         * @description A site (META-006).
+         * @description A site in the list (META-006).
          *
          *     Attributes:
          *         id: Site UUID.
          *         name: Display name.
          *         code: Short code.
-         *         region: Region label.
+         *         region: Region label, free text.
          *         timezone: IANA zone for local displays.
          *         description: Free text.
+         *         retired: Removed by an admin; no device may name it (E.37).
          */
         SiteOut: {
             /** Code */
@@ -3788,6 +3923,8 @@ export interface components {
             name: string;
             /** Region */
             region: string | null;
+            /** Retired */
+            retired: boolean;
             /** Timezone */
             timezone: string | null;
         };
@@ -3796,13 +3933,96 @@ export interface components {
          * @description A page of sites.
          *
          *     Attributes:
-         *         items: The sites, in name order.
+         *         items: The sites, in name order, retired ones included.
          *         page: Paging facts.
          */
         SitePage: {
             /** Items */
             items: components["schemas"]["SiteOut"][];
             page: components["schemas"]["PageInfo"];
+        };
+        /**
+         * SitePatch
+         * @description Body of ``PATCH /api/v1/sites/{uuid}``: ``version`` plus what changes.
+         */
+        SitePatch: {
+            /**
+             * Code
+             * @description Short code; blank: the name in capitals.
+             */
+            code?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Region
+             * @description Free text, such as US-South.
+             */
+            region?: string | null;
+            /**
+             * Retired
+             * @description true removes the site; false restores.
+             */
+            retired?: boolean | null;
+            /**
+             * Timezone
+             * @description IANA zone, such as America/Chicago.
+             */
+            timezone?: string | null;
+            /**
+             * Version
+             * @description The version this change is based on (DB-003).
+             */
+            version: number;
+        };
+        /**
+         * SiteRecordOut
+         * @description A site's editable record, as the record endpoint and every write answer it.
+         */
+        SiteRecordOut: {
+            /**
+             * Changes
+             * @description What this write changed; empty for a read.
+             */
+            changes: string[];
+            /** Code */
+            code: string;
+            /** Description */
+            description: string;
+            /**
+             * Devices
+             * @description Devices that name this site, retired ones included.
+             */
+            devices: number;
+            /**
+             * Editable
+             * @description False when a file manages it (META-008).
+             */
+            editable: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            managed_by: components["schemas"]["ManagedByKind"];
+            /**
+             * Managed By Source
+             * @description The managing file, or `api`.
+             */
+            managed_by_source: string;
+            /** Name */
+            name: string;
+            /** Region */
+            region: string | null;
+            /** Retired */
+            retired: boolean;
+            /** Timezone */
+            timezone: string | null;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: components["schemas"]["FieldNote"][];
         };
         /**
          * SmokeMode
@@ -5144,6 +5364,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    move_api_v1_devices_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retire_many_api_v1_devices_retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
                 };
             };
             /** @description not signed in */
@@ -8195,6 +8571,310 @@ export interface operations {
             };
             /** @description role, CSRF, or socket peer refused */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_api_v1_sites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, devices at the site, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    record_api_v1_sites__site_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retire_api_v1_sites__site_uuid__delete: {
+        parameters: {
+            query?: {
+                /** @description Refuse if changed since. */
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                site_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, devices at the site, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_api_v1_sites__site_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SitePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, devices at the site, or a peer */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

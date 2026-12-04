@@ -147,7 +147,9 @@ def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
     Raises:
         None
     """
-    sites = {code: uow.sites.add(samples.site(name, code=code, timezone=zone))
+    sites = {code: uow.sites.add(samples.site(
+                 name, code=code, timezone=zone,
+                 managed_by=FILE_OWNER if name in FILE_MANAGED else API_MANAGED))
              for name, code, zone in SITES}  # fmt: skip
     tags = {name: uow.tags.add(samples.tag(name)) for name in TAGS}
     groups = {name: uow.groups.add(samples.group(name)) for name in GROUPS}

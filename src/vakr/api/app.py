@@ -47,6 +47,7 @@ from vakr.api import (
     routes_operations,
     routes_replication,
     routes_replication_obs,
+    routes_sites,
     routes_views,
 )
 from vakr.api.context import ApiContext
@@ -95,7 +96,7 @@ COMMON_ERRORS: Responses = {
     503: {"model": ErrorEnvelope, "description": "metadata database unavailable"},
 }
 _ROUTERS = (routes_health, routes_auth, routes_kiosk, routes_devices, routes_inventory,
-            routes_interfaces, routes_annotations, routes_identity, routes_catalog,
+            routes_interfaces, routes_annotations, routes_identity, routes_catalog, routes_sites,
             routes_views, routes_export, routes_dashboards, routes_operations, routes_metrics,
             routes_replication, routes_replication_obs)  # fmt: skip
 

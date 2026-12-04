@@ -1,11 +1,12 @@
 /**
  * Query options for the records manual inventory edits start from (27.4, META-008).
  *
- * A device's editable record and an interface's annotation carry their
- * owner and `version`, so a form can say which file manages a record and
- * send the version its change is based on (DB-003). A form keeps its own
- * draft, so these answers are not polled: a refresh would not change what
- * the admin is typing, and a stale version is caught by the API instead.
+ * A site's or a device's editable record and an interface's annotation
+ * carry their owner and `version`, so a form can say which file manages
+ * a record and send the version its change is based on (DB-003). A form
+ * keeps its own draft, so these answers are not polled: a refresh would
+ * not change what the admin is typing, and a stale version is caught by
+ * the API instead.
  *
  * @example
  * ```ts
@@ -50,6 +51,21 @@ export function annotationQuery(id: string) {
 					params: { path: { interface_uuid: id } }
 				})
 			),
+		refetchInterval: false as const
+	};
+}
+
+/**
+ * A site's editable record, with the number of devices that name it.
+ *
+ * @param id - Site UUID.
+ * @returns Query options.
+ */
+export function siteRecordQuery(id: string) {
+	return {
+		queryKey: ['site-record', id] as const,
+		queryFn: () =>
+			unwrap(api.GET('/api/v1/sites/{site_uuid}', { params: { path: { site_uuid: id } } })),
 		refetchInterval: false as const
 	};
 }

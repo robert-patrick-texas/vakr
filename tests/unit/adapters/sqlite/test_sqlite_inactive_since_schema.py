@@ -117,7 +117,7 @@ def test_mig002_schema_6_upgrades_and_backfills_inactive_since(tmp_path: Path) -
     _schema_6(db)
     _copy_into_schema_6(current, db)
     applied = metadata_migrations(db).migrate()
-    assert [(m.version, m.name) for m in applied] == [(7, "interface_inactive_since")]
+    assert (applied[0].version, applied[0].name) == (7, "interface_inactive_since")
     upgraded = SqliteMetadataStore(db)
     with sqlite_uow_factory(upgraded)() as uow:
         assert uow.devices.get(device.id) == device
@@ -128,7 +128,7 @@ def test_mig002_schema_6_upgrades_and_backfills_inactive_since(tmp_path: Path) -
 
 
 def test_mig001_a_fresh_database_has_a_nullable_inactive_since(tmp_path: Path) -> None:
-    """MIG-001, LIFE-003: a fresh install reaches schema 7; the column is a nullable integer.
+    """MIG-001, LIFE-003: a fresh install reaches the newest schema; the column is nullable.
 
     Args:
         tmp_path: Directory for the database.
@@ -150,7 +150,7 @@ def test_mig001_a_fresh_database_has_a_nullable_inactive_since(tmp_path: Path) -
         uow.commit()
     store.close()
     status = metadata_migrations(db).require_current()
-    assert status.version == len(metadata_family().migrations) == 7
+    assert status.version == len(metadata_family().migrations) >= 7
     columns = {r[1]: (r[2], r[3]) for r in raw_rows(db, "PRAGMA table_info(interface)")}
     assert columns["inactive_since"] == ("INTEGER", 0)
     stamp = raw_rows(db, "SELECT inactive_since, updated_at FROM interface")

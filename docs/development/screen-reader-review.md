@@ -196,7 +196,7 @@ These checks need sight but no screen reader. Do them in the same session.
 | 12.2 | Zoom the browser to 200 %, then 400 %. | Nothing is cut off. Wide tables scroll inside their own region, and the page itself does not scroll sideways. |
 | 12.3 | Use the Windows high-contrast or contrast theme. | Focus outlines, status icons, and button edges stay visible. |
 
-### 13. Manual inventory entry as an admin (27.4, META-008, META-013)
+### 13. Manual inventory entry as an admin (27.4, META-006, META-008, META-013)
 
 | # | Do | Expected |
 |---|---|---|
@@ -208,6 +208,9 @@ These checks need sight but no screen reader. Do them in the same session.
 | 13.6 | Retire the device you added. | **Retire device** is replaced by "Yes, retire <name>" and "Keep it", and focus does not get lost. "Retired <name>" is announced. |
 | 13.7 | On an interface page, read **Classification**, then change the annotation and save. | The interest, flags, vakr tags, description tags, and "Not yet classified" are read as words. The checkboxes "Sticky" and "WAN circuit" have labels. A rate such as `10 Mb` is refused beside its field before anything is sent. |
 | 13.8 | On **Interfaces**, tick **Only not yet classified**, select two rows, add a tag, and apply. | Each row's checkbox is read as "Select <device> <interface>". The count of selected rows is read as it changes. "Tagged 2 interface(s)" is announced. |
+| 13.9 | Open **Sites** → **Add a site**, and add a site with a time zone of `Mars/Olympus`, then `Europe/Berlin` (E.37). | The first save is refused: focus moves to the "Not saved" summary, and the time zone's note starts with "Problem:". The second announces "Saved <name>" or "Added <name>". |
+| 13.10 | On **Devices**, select the device you added, choose **Move to site**, pick the new site, and move it. | Each row's checkbox is read as "Select <device>". The count of selected devices is read as it changes. "Moved 1 device(s)" is announced. |
+| 13.11 | Open the new site's **Edit** page, move the device away again, and retire the site; then tick **Show retired sites** and restore it. | While a device names the site, the page says how many do in words and offers no **Retire site**. "Retired <name>" and "Restored <name>" are announced. The retired site's row says "Retired" in words. |
 
 ## Recording the results
 

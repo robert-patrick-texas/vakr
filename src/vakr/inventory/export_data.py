@@ -154,7 +154,7 @@ def load_export(uow: MetadataUnitOfWork, owner: str, *, unannotated: bool = Fals
     """
     stored_sites = all_sites(uow)
     names = {s.id: s.name for s in stored_sites}
-    sites = sorted((s for s in stored_sites if keeps(owner, s.managed_by)),
+    sites = sorted((s for s in stored_sites if keeps(owner, s.managed_by) and not s.retired),
                    key=lambda s: (s.name, str(s.id)))  # fmt: skip
     devices: list[StoredDevice] = []
     interfaces: list[StoredInterface] = []

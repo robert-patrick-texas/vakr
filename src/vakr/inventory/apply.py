@@ -35,7 +35,7 @@ from vakr.inventory.plan import make_plan
 from vakr.inventory.plan_model import Action, Change, InventoryPlan
 from vakr.inventory.snapshot import Snapshot, load_snapshot
 from vakr.inventory.validate import Checks, Findings, validate
-from vakr.inventory.writes import FROM_FILE, annotate, found
+from vakr.inventory.writes import FROM_FILE, annotate, found, require_open_sites
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -248,7 +248,8 @@ def apply_inventory(
         tuple[InventoryPlan, Findings]: What was applied, and the warnings.
 
     Raises:
-        InventoryError: If validation finds problems; nothing is written.
+        InventoryError: If validation finds problems, or a device's site was retired while
+            the apply ran; nothing is written.
         DomainError: If storage refuses a write, such as a concurrent edit;
             nothing is written.
     """
@@ -259,7 +260,9 @@ def apply_inventory(
             raise InventoryError(inv.source, findings.problems)
         plan = make_plan(inv, snapshot)
         if plan.changes:
-            _execute(_Run(uow, actor, clock.now_utc(), _site_ids(snapshot)), plan)
+            run = _Run(uow, actor, clock.now_utc(), _site_ids(snapshot))
+            _execute(run, plan)
+            require_open_sites(uow, plan, run.sites)  # a site retired since the snapshot
             uow.commit()
     return plan, findings
 

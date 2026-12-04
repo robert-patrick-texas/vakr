@@ -1,0 +1,243 @@
+"""``DeviceBulkEditor``: move or retire many devices at once, all or nothing (E.37, META-009).
+
+The device list's selection in the web UI and two API endpoints use it.
+Both are standalone-mode features (the owner's decision of 2026-11-26);
+vakr has no mode setting, and today's behaviour is the standalone one.
+
+- ``move`` gives 1 to 500 devices one site, or no site, in one unit of
+  work. The site must exist and not be retired. Each device is checked
+  with the rules its own edit would meet, and any problem refuses the
+  whole change, named by its position (``devices[n].credential``).
+- ``retire`` retires 1 to 500 devices: the soft delete (META-009).
+
+Neither carries a version, for the reason E.37 gives bulk tags: a move
+changes only the site and merges over the stored record, so it cannot
+undo another admin's change to another field, and retiring twice is the
+same as once. A device ``inventory.toml`` manages refuses the whole change
+(409 ``managed_by_file``, fields ``devices[n]``). Each device that changes
+gets its own audit event, ``device.update`` or ``device.retire``.
+
+Dependencies:
+    vakr.inventory.edits: Fields, checks, ownership, records, the shared device writes.
+
+Safety:
+    Bounded: at most ``MAX_BULK_DEVICES`` devices. Synchronous: the API calls it
+    in a worker thread.
+
+Example:
+    >>> MAX_BULK_DEVICES
+    500
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from vakr.domain.enums import AdminState, ManagedByKind
+from vakr.domain.errors import NotFoundError, ValidationError
+from vakr.domain.ids import DeviceId
+from vakr.domain.inventory import Device
+from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
+from vakr.inventory.edits.checks import device_findings
+from vakr.inventory.edits.device_writes import Author, store_change, store_retire
+from vakr.inventory.edits.devices import ChecksSource
+from vakr.inventory.edits.fields import device_table, parse_device
+from vakr.inventory.edits.ownership import FileManagedError
+from vakr.inventory.edits.records import stored_device
+from vakr.inventory.errors import InventoryError, Issue
+from vakr.inventory.model import DeviceEntry
+from vakr.inventory.plan import device_diff
+from vakr.inventory.reads import all_devices, all_sites
+from vakr.inventory.snapshot import StoredDevice
+from vakr.inventory.validate import Checks
+from vakr.ports.clock import Clock
+from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
+
+MAX_BULK_DEVICES = MAX_BULK_INTERFACES
+"""Devices one move or retirement may name: the largest list page, as for bulk tags (E.19, E.37)."""
+
+type Move = tuple[StoredDevice, DeviceEntry, tuple[str, ...]]
+"""A device as read, as the move leaves it, and the change lines."""
+
+
+@dataclass(frozen=True, slots=True)
+class BulkOutcome:
+    """What a bulk change did.
+
+    Attributes:
+        changed: Devices that changed, in request order.
+        unchanged: Devices that already had the result.
+    """
+
+    changed: tuple[DeviceId, ...]
+    unchanged: tuple[DeviceId, ...]
+
+
+def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId]) -> list[Device]:
+    """Check the selection's bounds and read every device it names.
+
+    Args:
+        uow: The open unit of work.
+        device_ids: The selection.
+
+    Returns:
+        list[Device]: The devices, in request order.
+
+    Raises:
+        ValidationError: Fewer than 1 or more than ``MAX_BULK_DEVICES``, or a repeat (422).
+        NotFoundError: A device does not exist (404).
+        FileManagedError: ``inventory.toml`` manages some of them (409), listing ``devices[n]``.
+    """
+    if not 1 <= len(device_ids) <= MAX_BULK_DEVICES:
+        raise ValidationError(f"name 1 to {MAX_BULK_DEVICES} devices", field="devices")
+    if len(set(device_ids)) != len(device_ids):
+        raise ValidationError("a device is named twice", field="devices")
+    found = []
+    for device_id in device_ids:
+        device = uow.devices.get(device_id)
+        if device is None:
+            raise NotFoundError("device", device_id)
+        found.append(device)
+    owned = [(n, d) for n, d in enumerate(found) if d.managed_by.kind is not ManagedByKind.API]
+    if owned:
+        first = owned[0][1]
+        name = first.name + (f" and {len(owned) - 1} more" if len(owned) > 1 else "")
+        raise FileManagedError("device", name, first.managed_by,
+                               [f"devices[{n}]" for n, _ in owned])  # fmt: skip
+    return found
+
+
+def _require_site(uow: MetadataUnitOfWork, site: str | None) -> None:
+    """Refuse a move to a site that does not exist or is retired.
+
+    Args:
+        uow: The open unit of work.
+        site: The site's name, or ``None`` for no site.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: At ``site`` (422).
+    """
+    found = uow.sites.get_by_name(site) if site is not None else None
+    if site is not None and found is None:
+        raise InventoryError("move", [Issue("site", f"no site {site!r}")])
+    if found is not None and found.retired:
+        raise InventoryError("move", [Issue("site", f"site {site!r} is retired")])  # E.37
+
+
+def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, checks: Checks
+           ) -> tuple[list[Move], list[DeviceId]]:  # fmt: skip
+    """Check every device as its own edit would be; collect each problem by position.
+
+    Args:
+        uow: The open unit of work.
+        found: The devices, in request order.
+        site: The site's name, or ``None``.
+        checks: Credential names and target guardrails.
+
+    Returns:
+        tuple[list[Move], list[DeviceId]]: The moves, and the devices already there.
+
+    Raises:
+        InventoryError: Every problem, at ``devices[n].<field>`` (422).
+    """
+    devices, sites = all_devices(uow), all_sites(uow)
+    moves: list[Move] = []
+    same: list[DeviceId] = []
+    problems: list[Issue] = []
+    for n, device in enumerate(found):
+        stored = stored_device(uow, device)
+        if stored.site == site:
+            same.append(device.id)
+            continue
+        try:
+            entry = parse_device(device_table(stored) | {"site": site})
+        except InventoryError as exc:
+            problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in exc.issues]
+            continue
+        bad, _ = device_findings(entry, devices, sites, checks, device.id)
+        problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in bad]
+        moves.append((stored, entry, device_diff(entry, stored)))
+    if problems:
+        raise InventoryError("move", problems)
+    return moves, same
+
+
+class DeviceBulkEditor:
+    """Moves and retirements of many devices in one unit of work."""
+
+    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock, checks: ChecksSource
+                 ) -> None:  # fmt: skip
+        """Bind the editor.
+
+        Args:
+            metadata: Opens metadata units of work.
+            clock: Time source for ``updated_at`` and the audit events.
+            checks: Returns credential names and target guardrails when called.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._metadata = metadata
+        self._clock = clock
+        self._checks = checks
+
+    def move(self, device_ids: Sequence[DeviceId], site: str | None, *, actor: str,
+             request_id: str | None = None) -> BulkOutcome:  # fmt: skip
+        """Give every named device one site, or none; all or nothing.
+
+        Args:
+            device_ids: 1 to ``MAX_BULK_DEVICES`` distinct devices, retired ones allowed.
+            site: An existing site's name, or ``None`` for no site.
+            actor: Who moves them.
+            request_id: The API request, if any.
+
+        Returns:
+            BulkOutcome: Which devices moved and which were there already.
+
+        Raises:
+            ValidationError: Too few or too many devices, or a repeat (422).
+            NotFoundError: A device does not exist (404).
+            FileManagedError: ``inventory.toml`` manages some of them (409).
+            InventoryError: The site, or any device's check, by field (422).
+        """
+        author = Author(actor, request_id, self._clock.now_utc())
+        with self._metadata() as uow:
+            found = _found(uow, device_ids)
+            _require_site(uow, site)
+            moves, same = _moves(uow, found, site, self._checks())
+            for stored, entry, details in moves:
+                store_change(uow, stored, entry, details, author, version=None)
+            uow.commit()
+        return BulkOutcome(tuple(m[0].device.id for m in moves), tuple(same))
+
+    def retire(self, device_ids: Sequence[DeviceId], *, actor: str, request_id: str | None = None
+               ) -> BulkOutcome:  # fmt: skip
+        """Retire every named device: the soft delete (META-009); all or nothing.
+
+        Args:
+            device_ids: 1 to ``MAX_BULK_DEVICES`` distinct devices.
+            actor: Who retires them.
+            request_id: The API request, if any.
+
+        Returns:
+            BulkOutcome: Which devices were retired and which were retired already.
+
+        Raises:
+            ValidationError: Too few or too many devices, or a repeat (422).
+            NotFoundError: A device does not exist (404).
+            FileManagedError: ``inventory.toml`` manages some of them (409).
+        """
+        author = Author(actor, request_id, self._clock.now_utc())
+        with self._metadata() as uow:
+            found = _found(uow, device_ids)
+            changed = [d.id for d in found if d.admin_state is not AdminState.RETIRED]
+            for device in found:
+                if device.admin_state is not AdminState.RETIRED:
+                    store_retire(uow, device, author, version=None)
+            uow.commit()
+        return BulkOutcome(tuple(changed), tuple(d.id for d in found if d.id not in changed))

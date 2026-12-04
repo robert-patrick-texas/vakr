@@ -95,7 +95,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	const NOTES: Record<DeviceField, string> = {
 		name: 'Unique, retired devices included.',
 		address: 'IP address or DNS name to poll; not one another device polls.',
-		site: 'Sites come from inventory.toml.',
+		site: 'An existing site. Admins add sites on the Sites page.',
 		credential: 'The SNMP credential’s name in the credentials file, never the community.',
 		tags: 'Comma-separated; missing tags are created.',
 		groups: 'Comma-separated; missing groups are created.',
@@ -184,7 +184,9 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 						>
 							{#if field === 'site'}
 								<option value="">No site</option>
-								{#each options.value.sites as s (s.id)}<option value={s.name}>
+								{#each options.value.sites.filter((s) => !s.retired) as s (s.id)}<option
+										value={s.name}
+									>
 										{s.name}
 									</option>{/each}
 							{/if}

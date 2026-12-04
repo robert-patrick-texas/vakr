@@ -5,9 +5,10 @@ makes sense as a whole:
 
 - no two sites or devices share a name or UUID, no two devices share an
   address, and no interface is annotated twice;
-- every site a device names exists in the file or in storage, every
-  annotated device is declared in the file, and every credential name
-  exists in the protected provider (names only; no secret is read here);
+- every site a device names exists in the file or in storage and is not
+  retired (E.37), every annotated device is declared in the file, and
+  every credential name exists in the protected provider (names only; no
+  secret is read here);
 - every IP literal passes the target guardrails (15.5);
 - no entry collides with an API-managed record by name, UUID, or address.
   File and API ownership never resolve by last writer (CONF-008): the
@@ -37,7 +38,7 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.ownership import ownership_problems
-from vakr.inventory.snapshot import Snapshot
+from vakr.inventory.snapshot import Snapshot, retired_sites
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,10 +144,12 @@ def _devices(
     problems: list[Issue] = []
     warnings: list[Issue] = []
     sites = {s.name for s in inv.sites} | {s.name for s in snapshot.sites}
-    names = checks.credentials
+    retired, names = retired_sites(snapshot.sites), checks.credentials
     for d in inv.devices:
         if d.site is not None and d.site not in sites:
             problems.append(Issue(f"{d.at}.site", f"no site {d.site!r} in the file or storage"))
+        elif d.site in retired:
+            problems.append(Issue(f"{d.at}.site", f"site {d.site!r} is retired"))  # E.37
         if d.credential is None and d.reachability is not ReachabilityStrategy.ICMP_ONLY:
             why = 'not set; SNMP polling will fail unless reachability = "icmp_only"'
             warnings.append(Issue(f"{d.at}.credential", why))

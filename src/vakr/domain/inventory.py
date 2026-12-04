@@ -35,6 +35,7 @@ from datetime import datetime
 from vakr.domain.addressing import require_poll_address
 from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.checks import (
+    require_bool,
     require_enum,
     require_int,
     require_name,
@@ -78,6 +79,8 @@ class Site:
         description: Free-form text.
         tags: Tags applied to the site.
         version: Optimistic-concurrency version.
+        retired: Removed by an admin: the soft delete (META-009, E.37). It keeps
+            its name; no device may name it.
     """
 
     id: SiteId
@@ -89,6 +92,7 @@ class Site:
     description: str = ""
     tags: frozenset[TagId] = frozenset()
     version: int = 1
+    retired: bool = False
 
     def __post_init__(self) -> None:
         """Validate the site.
@@ -109,6 +113,7 @@ class Site:
         require_name(self.timezone, "timezone", optional=True)
         require_text(self.description, "description")
         require_uuid_set(self.tags, "tags")
+        require_bool(self.retired, "retired")
         require_record(self.version, self.managed_by)
 
 

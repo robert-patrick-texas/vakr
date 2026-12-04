@@ -82,8 +82,10 @@ class MetadataCrudContract:
                 display_rank=1),
         )  # fmt: skip
         pol, col = s.policy(), s.collector()
+        gone = s.site("Closed DC9", code="CLS9", retired=True)  # E.37: the soft delete
         with metadata_uow_factory() as uow:
             uow.sites.add(site)
+            uow.sites.add(gone)
             uow.tags.add(tag)
             uow.groups.add(group)
             uow.policies.add(pol)
@@ -93,6 +95,7 @@ class MetadataCrudContract:
             uow.commit()
         with metadata_uow_factory() as uow:
             assert (uow.sites.get(site.id), uow.sites.get_by_name(site.name)) == (site, site)
+            assert uow.sites.get(gone.id) == gone
             assert (uow.tags.get(tag.id), uow.tags.get_by_name(tag.name)) == (tag, tag)
             assert (uow.groups.get(group.id), uow.groups.get_by_name(group.name)) == (group, group)
             assert (uow.policies.get(pol.id), uow.policies.get_by_name(pol.name)) == (pol, pol)

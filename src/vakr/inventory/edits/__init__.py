@@ -1,4 +1,4 @@
-"""Manual inventory edits: devices and interface annotations from the web UI, API, and CLI.
+"""Manual inventory edits: sites, devices, and annotations from the web UI, API, and CLI.
 
 ``inventory.toml`` is one way to declare devices (META-010); this package is
 the other (27.4: "manual device entry"). Records created here are
@@ -14,7 +14,11 @@ Modules:
     checks: Cross-record checks: names, addresses, guardrails, sites, credentials.
     ownership: The refusal of a change to a file-managed record, by field.
     records: What an edit answers, and record lookups.
+    device_writes: The shared steps of every device write.
     devices: ``DeviceEditor``: create, change, retire (META-009).
+    device_bulk: ``DeviceBulkEditor``: move or retire many devices (E.37).
+    site_writes: The shared steps of a site write; a removal is refused while devices remain.
+    sites: ``SiteEditor``: create, change, retire, restore (META-006, E.37).
     annotations: ``AnnotationEditor``: annotate one interface; tag many (META-013).
     bulk: Bounds and refusals of a bulk tag change.
 

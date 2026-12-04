@@ -81,7 +81,7 @@ There are two roles ([users](users.md)). Every endpoint checks the caller's role
 | A process on the node | the Unix socket | By account: root and members of `vakr-admin` are admin, members of `vakr-view` and `vakr` are operator, anyone else is refused on every endpoint |
 | The partner node of a two-position pair | `Authorization: Bearer vkr_...`, a replication token this node issued (`sudo vakr replication token create`) | none: only `/api/v1/replication/*`, and 403 `replication_only` everywhere else ([two positions](two-positions.md)) |
 
-Operators read everything the API offers. Admins can also change things: devices and interface annotations, identity-review decisions, rediscovery, dashboards, and kiosk tokens. On a peer node every change but sign-in and kiosk tokens is refused with 409 `peer_read_only`, naming the primary ([two positions](two-positions.md#what-a-peer-refuses)). An anonymous request to a protected endpoint gets 401, and a role that lacks the permission gets 403. Both use the error envelope below.
+Operators read everything the API offers. Admins can also change things: sites, devices and interface annotations, identity-review decisions, rediscovery, dashboards, and kiosk tokens. On a peer node every change but sign-in and kiosk tokens is refused with 409 `peer_read_only`, naming the primary ([two positions](two-positions.md#what-a-peer-refuses)). An anonymous request to a protected endpoint gets 401, and a role that lacks the permission gets 403. Both use the error envelope below.
 
 ## The local socket
 
@@ -183,6 +183,8 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `POST /api/v1/devices` | admin | Add a device (below): 201 with the record and any `warnings`; 422 naming each field |
 | `PATCH /api/v1/devices/{device_uuid}` | admin | `{"version": N, ...}` with the fields that change, `null` to clear one; 409 `managed_by_file` for a device the file manages, 409 `conflict` for a stale version |
 | `DELETE /api/v1/devices/{device_uuid}` | admin | Retire the device (the soft delete): 200 with the retired record; optional `version` |
+| `POST /api/v1/devices/move` | admin | `{"devices": [...], "site": "dal1"}` (`null` for no site): give 1 to 500 devices one site, all or nothing; answers `changed` and `unchanged` |
+| `POST /api/v1/devices/retire` | admin | `{"devices": [...]}`: retire 1 to 500 devices, all or nothing; answers `changed` and `unchanged` |
 | `GET /api/v1/devices/{device_uuid}/history/reachability` | operator | Latency, loss, jitter, and the per-probe smoke, one set per position (graph parameters below) |
 | `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `tag`, `group`, `provider`, `wan`, `interest`, `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
 | `GET /api/v1/interfaces/{interface_uuid}` | operator | Identity and annotations (names, `ifIndex`, speeds, addresses, lifecycle, provider, circuit, contracted rate) plus current values from one position |
@@ -200,7 +202,11 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/operations` | operator | Admin operations newest first; `device`, `state` (repeatable); paged |
 | `GET /api/v1/operations/{operation_uuid}` | operator | One operation: state, requester, times, collector, and the result or the reason |
 | `GET /api/v1/identity-reviews` | operator | Open reviews with candidates, oldest first; `device`; paged |
-| `GET /api/v1/sites`, `/tags`, `/groups` | operator | Name-ordered pages; their UUIDs are the `site`, `tag`, `group` filters |
+| `GET /api/v1/sites`, `/tags`, `/groups` | operator | Name-ordered pages; their UUIDs are the `site`, `tag`, `group` filters. Every site is listed, with `retired` |
+| `GET /api/v1/sites/{site_uuid}` | operator | The site's editable record: the `[[sites]]` fields, `retired`, `devices` (how many devices name it, retired ones included), `managed_by`, `managed_by_source`, `editable`, `version` |
+| `POST /api/v1/sites` | admin | Add a site (below): 201 with the record; 422 naming each field |
+| `PATCH /api/v1/sites/{site_uuid}` | admin | `{"version": N, ...}` with the fields that change, `null` to clear one; `"retired": false` restores a retired site; 409 `managed_by_file`, `conflict`, or `refused` |
+| `DELETE /api/v1/sites/{site_uuid}` | admin | Retire the site (the soft delete): 200 with the retired record; optional `version`; 409 `refused` while any device names it |
 | `GET /api/v1/collectors` | operator | Each polling position with its latest health report and spool level; paged |
 | `GET /api/v1/collectors/{collector_uuid}/health` | operator | One collector |
 | `GET /api/v1/rankings/utilization` | operator | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with coverage and excluded interfaces |
@@ -236,11 +242,15 @@ $ curl -s --unix-socket /run/vakr/api.sock -X POST http://localhost/api/v1/devic
     -d '{"name": "edge9.example.net", "address": "192.0.2.9", "credential": "network-v2c", "tags": ["wan"]}'
 ```
 
+**Adding and changing sites.** `POST /api/v1/sites` takes the keys of a `[[sites]]` table ([inventory](inventory.md#adding-and-changing-sites-by-hand)): `name` (required, unique among all sites, retired ones included), `code` (left out: the name in capitals), `region` (free text), `timezone` (an IANA name), and `description` (at most 4,096 characters). A refusal is 422 with one entry per field. The site is API-managed. A change to a site `inventory.toml` manages is 409 `managed_by_file`. `DELETE` retires the site, the soft delete: it keeps its name, and no device may name it until a `PATCH` with `"retired": false` restores it. While any device names the site, retired devices included, `DELETE` answers 409 `refused` with the count; move them first with `POST /api/v1/devices/move`. A rename of a site that devices in `inventory.toml` name is saved with a warning, because the file names sites by name. Each change is audited (`site.create`, `site.update`, `site.retire`) with the admin's name and the request ID.
+
+**Moving and retiring many devices.** `POST /api/v1/devices/move` and `POST /api/v1/devices/retire` take 1 to 500 distinct device UUIDs and change all of them or none. A move gives each device the named site, which must exist and not be retired, or no site with `null`; retired devices may be moved. Each device is checked as its own `PATCH` would be, and a problem is named by its position, such as `body.devices[2].credential`. A device `inventory.toml` manages refuses the whole change with 409 `managed_by_file` and `body.devices[n]`. Neither carries a version: a move changes only the site, and retiring is the same however often it is done. Each device that changes gets its own audit event (`device.update` or `device.retire`).
+
 **Manual rediscovery.** `POST /api/v1/devices/{device_uuid}/rediscovery` (no body) answers at once and never waits for SNMP (DISC-010): 202 with an operation in state `queued` and `Location: /api/v1/operations/{id}`. Follow that address: `running` once a collector claimed it, then `succeeded` with `result` (`interfaces`, `new`, `renumbered`, `missing`, `reviews_opened`, `capability_changes`, `partial`, `duration_ms`), or `failed` or `expired` with `error`. A request for a device that already has one queued or running answers 200 with that operation. A device no collector would discover (disabled, retired, no SNMP credential, `icmp_only`) and a full queue (1,000 active operations) answer 409 `refused` with the reason. Each request is audited with the admin's name; the bounds are in Appendix E.32 of the blueprint. `vakr inventory rediscover` does the same on the node ([inventory](inventory.md#rediscovering-a-device-now)).
 
 ## Not in this release
 
-These parts of the blueprint's API (section 14) come in later releases: sites (`POST /sites`; sites come from `inventory.toml`), inventory imports, policies, dashboard publication (`POST /dashboards/{uuid}/publish`), events, asynchronous exports (`/exports/{operation_uuid}`), the server-sent event stream, and public dashboards (`/public/v1`).
+These parts of the blueprint's API (section 14) come in later releases: inventory imports, policies, dashboard publication (`POST /dashboards/{uuid}/publish`), events, asynchronous exports (`/exports/{operation_uuid}`), the server-sent event stream, and public dashboards (`/public/v1`).
 
 ## OpenAPI document
 

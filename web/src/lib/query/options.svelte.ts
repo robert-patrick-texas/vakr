@@ -3,12 +3,16 @@
  *
  * Call `filterOptions()` while a component initializes; it starts the four
  * cached catalog queries and exposes their names and UUIDs. Until an
- * answer arrives, a list is empty and the filter offers only "Any".
+ * answer arrives, a list is empty and the filter offers only "Any". A
+ * retired site stays in the list, named "<name> (retired)", so a filter, a
+ * link, or a dashboard widget that refers to it still shows its name. Only
+ * where an admin chooses a site for a device is it left out, because no
+ * device may name it (E.37).
  *
  * @example
  * ```ts
  * const options = filterOptions();
- * options.value.sites; // [{ id, name }, ...]
+ * options.value.sites; // [{ id, name, retired }, ...]
  * ```
  *
  * @packageDocumentation
@@ -28,7 +32,12 @@ export function filterOptions(): { readonly value: FilterOptions } {
 	const groups = createQuery(() => labelsQuery('groups'));
 	const collectors = createQuery(() => ({ ...collectorsQuery(), refetchInterval: false as const }));
 	const value = $derived<FilterOptions>({
-		sites: sites.data?.items.map((s) => ({ id: s.id, name: s.name })) ?? [],
+		sites:
+			sites.data?.items.map((s) => ({
+				id: s.id,
+				name: s.retired ? `${s.name} (retired)` : s.name,
+				retired: s.retired
+			})) ?? [],
 		tags: tags.data?.items.map((t) => ({ id: t.id, name: t.name })) ?? [],
 		groups: groups.data?.items.map((g) => ({ id: g.id, name: g.name })) ?? [],
 		collectors: collectors.data?.items.map((c) => ({ id: c.id, name: c.position })) ?? []

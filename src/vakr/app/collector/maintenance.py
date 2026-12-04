@@ -20,7 +20,8 @@ that pass no job, and without a projector rankings scan native data.
 Each pass runs in a worker thread, one at a time, after the first pass at
 startup. A failed pass is logged and retried at the next interval; it
 never stops collection, because the spool keeps every observation until
-it is stored (invariant 8).
+it is stored (invariant 8). A stop lets the pass in progress finish and
+skips the rest, so a storage outage does not hold up the stop.
 
 Dependencies:
     asyncio: The timer loop and worker threads.
@@ -181,6 +182,9 @@ class TelemetryUpkeep:
     async def run(self) -> None:
         """Run passes on their cadences until ``stop``; a pass in progress finishes.
 
+        A stop skips the due passes not yet started. Each is safe to skip:
+        it resumes from what the store holds, and the next start runs it first.
+
         Args:
             None
 
@@ -197,7 +201,8 @@ class TelemetryUpkeep:
                  "retention": timings.retention_interval_s}  # fmt: skip
         while not self._stop.is_set():
             for kind in _KINDS:
-                if clock.monotonic() >= due[kind]:
+                # Check for a stop before each pass: in an outage each waits out the busy timeout.
+                if clock.monotonic() >= due[kind] and not self._stop.is_set():
                     await self._pass(kind)
                     due[kind] = clock.monotonic() + every[kind]
             delay = max(0.0, min(due.values()) - clock.monotonic())

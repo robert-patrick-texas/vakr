@@ -12,7 +12,8 @@ next start, and the backend skips what it already has (STORE-009).
 When the backend fails, the batch stays in memory and in the spool, the
 write is retried with capped exponential backoff and jitter (at most
 ``WRITE_ATTEMPTS`` per cycle), and health reports the backlog and the
-error. Polling is unaffected while the spool has room (STORE-014), and
+error. A stop ends the retries and any backoff at once; ``stop`` then makes
+one last attempt. Polling is unaffected while the spool has room (STORE-014), and
 storage trouble is never reported as a target being down (invariant 2).
 
 Dependencies:
@@ -47,7 +48,7 @@ from vakr.ingest.ingest_steps import (
 )
 from vakr.ingest.reader import SpoolReader
 from vakr.ingest.spool import Spool
-from vakr.ingest.status import SpoolHealth, spool_health, write_status
+from vakr.ingest.status import SpoolHealth, publish_status, spool_health
 from vakr.ports.telemetry import ObservationWriter, TelemetryCapabilities
 
 WRITE_ATTEMPTS = 5
@@ -94,6 +95,7 @@ class Ingester:
         self._reader: SpoolReader | None = None
         self._pending: DecodedBatch | None = None
         self._task: asyncio.Task[None] | None = None
+        self._nap: asyncio.Future[None] | None = None  # the backoff sleep, which stop() ends
         self._cycling = asyncio.Lock()
         self._stopping = False
 
@@ -124,7 +126,9 @@ class Ingester:
     async def stop(self) -> None:
         """Stop the loop, make one last write attempt (16.4 step 7), and close.
 
-        Close the spool first (16.4 step 6), so this last batch includes everything.
+        A backoff ends at once, and the loop makes no further attempt; a write
+        already in flight finishes. Close the spool first (16.4 step 6), so this
+        last batch includes everything.
 
         Args:
             None
@@ -136,6 +140,8 @@ class Ingester:
             None
         """
         self._stopping = True
+        if self._nap is not None:  # a write in flight still finishes: it is never cancelled
+            self._nap.cancel()
         if self._task is not None:
             await self._task
         if self._reader is not None:
@@ -182,7 +188,7 @@ class Ingester:
                 self._pending = None
             elif batch is not None:
                 self.status.oldest_unacked_us = batch.oldest_append_us
-            await self._publish()
+            await asyncio.to_thread(publish_status, self.spool, self.health())
         return len(batch.frames) if batch is not None and done else 0
 
     async def _run(self) -> None:
@@ -235,7 +241,8 @@ class Ingester:
 
         Returns:
             bool: ``True`` once the backend accepted (or definitively rejected,
-            and the batch was quarantined); ``False`` to retry next cycle.
+            and the batch was quarantined); ``False`` to retry next cycle, or
+            in the next run after a stop.
 
         Raises:
             None
@@ -260,30 +267,16 @@ class Ingester:
                 _LOG.warning("telemetry write failed (attempt %d); observations stay in the "
                              "spool: %s", attempt, text,
                              extra={"event_id": "ingest.write_failed"})  # fmt: skip
-                if attempt < attempts and not self._stopping:
-                    await self._sleep(backoff_s(attempt, self._jitter()))
+                if attempt == attempts or self._stopping:
+                    return False  # no retry after a stop: stop() makes the last attempt (16.4)
+                self._nap = asyncio.ensure_future(self._sleep(backoff_s(attempt, self._jitter())))
+                await asyncio.wait([self._nap])  # stop() cancels the nap, so no stop waits it out
+                if self._stopping:
+                    return False
                 continue
             self.status.succeeded(result)
             return True
         return False
-
-    async def _publish(self) -> None:
-        """Write ``status.json`` for ``vakr check health``; failures only cost freshness.
-
-        Args:
-            None
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        try:
-            await asyncio.to_thread(write_status, self.spool.directory, self.health(),
-                                    self.spool.ops)  # fmt: skip
-        except OSError as exc:
-            _LOG.debug("cannot write spool status (%s)", type(exc).__name__)
 
     def _now_us(self) -> int:
         """Current time in epoch microseconds.

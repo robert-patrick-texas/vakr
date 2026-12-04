@@ -28,6 +28,7 @@ Example:
 """
 
 import dataclasses
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,8 @@ from vakr.ingest.fileops import FileOps
 from vakr.ingest.ingest_steps import IngestStatus
 from vakr.ingest.spool import Spool
 from vakr.ingest.state import STATUS_FILE, read_json, write_json_atomic
+
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,6 +228,27 @@ def write_status(directory: Path, health: SpoolHealth, ops: FileOps) -> None:
         OSError: If the file cannot be written.
     """
     write_json_atomic(directory / STATUS_FILE, health.to_dict(), ops, durable=False)
+
+
+def publish_status(spool: Spool, health: SpoolHealth) -> None:
+    """Write ``status.json`` for ``vakr check health``; failures only cost freshness.
+
+    Blocking: the ingester calls it in a worker thread after every cycle.
+
+    Args:
+        spool: The spool, open or closed: only its directory and file operations are used.
+        health: The snapshot.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    try:
+        write_status(spool.directory, health, spool.ops)
+    except OSError as exc:
+        _LOG.debug("cannot write spool status (%s)", type(exc).__name__)
 
 
 def read_status(directory: Path) -> SpoolHealth | None:

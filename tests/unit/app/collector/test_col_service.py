@@ -20,7 +20,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests.integration.collector.collector_lab import make_root
+from tests.integration.collector.collector_lab import make_root, wait_until
 from tests.unit.adapters.sqlite.sqlite_testkit import NEXT, family_with, synthetic
 from tests.unit.credentials.credentials_testkit import (
     FakeSecrets,
@@ -102,6 +102,23 @@ def test_empty_inventory_starts_idles_and_stops_cleanly(tmp_path: Path) -> None:
         service = CollectorService(await build_parts(paths), FAST)
         task = asyncio.create_task(service.run())
         await asyncio.sleep(0.7)
+
+        async def first_passes_done() -> bool:
+            """Tell whether upkeep's first passes ended, retention last; a stop skips the rest.
+
+            Args:
+                None
+
+            Returns:
+                bool: The state.
+
+            Raises:
+                None
+            """
+            upkeep = service.upkeep
+            return upkeep.passes["retention"] + upkeep.failures["retention"] > 0
+
+        assert await wait_until(first_passes_done, 15)
         service.request_stop()
         assert await asyncio.wait_for(task, 20) == 0
         return service

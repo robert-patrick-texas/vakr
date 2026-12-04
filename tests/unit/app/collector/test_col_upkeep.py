@@ -9,6 +9,7 @@ Example:
 """
 
 import asyncio
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -295,6 +296,146 @@ def test_upkeep_moves_staging_and_runs_retention_and_survives_failures() -> None
     assert upkeep.passes["retention"] >= 2
     assert upkeep.failures["move"] >= 1
     assert NoRollups().run(T0) == 0
+
+
+class HeldTelemetry(FakeTelemetry):
+    """Upkeep's store, whose staging move waits until the test releases it.
+
+    The held move stands for a pass waiting out the busy timeout while a
+    stop arrives.
+
+    Attributes:
+        entered: Set when the move starts.
+        release: Set by the test to let the move finish.
+        applied: Retention passes run.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing run.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        super().__init__()
+        self.entered, self.release = threading.Event(), threading.Event()
+        self.applied: list[datetime] = []
+
+    def maintain(self, now: datetime) -> Any:
+        """Hold the move until released, then record it.
+
+        Args:
+            now: Reference time.
+
+        Returns:
+            Any: Nothing useful.
+
+        Raises:
+            None
+        """
+        self.entered.set()
+        self.release.wait(10)
+        return super().maintain(now)
+
+    def apply(self, now: datetime) -> str:
+        """Record a retention pass.
+
+        Args:
+            now: Reference time.
+
+        Returns:
+            str: A report stand-in.
+
+        Raises:
+            None
+        """
+        self.applied.append(now)
+        return super().apply(now)
+
+
+class CountingHook:
+    """A rollup or projection hook that counts its runs.
+
+    Attributes:
+        runs: Times run.
+    """
+
+    def __init__(self) -> None:
+        """Start at zero.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.runs = 0
+
+    def run(self, now: datetime) -> int:  # noqa: ARG002 - hook shape
+        """Count a run.
+
+        Args:
+            now: Reference time.
+
+        Returns:
+            int: 0 buckets.
+
+        Raises:
+            None
+        """
+        self.runs += 1
+        return 0
+
+
+def test_svc003_a_stop_starts_no_further_upkeep_pass() -> None:
+    """SVC-003, SVC-T03, E.27: the pass in progress finishes; the due passes after it never start.
+
+    At a start every pass is due at once. During a storage outage each one
+    waits out the busy timeout, so running them all would hold up the stop.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    telemetry, rollups, projection = HeldTelemetry(), CountingHook(), CountingHook()
+
+    async def scenario() -> TelemetryUpkeep:
+        """Ask to stop while the first pass, the staging move, is in progress.
+
+        Args:
+            None
+
+        Returns:
+            TelemetryUpkeep: The upkeep after the run.
+
+        Raises:
+            None
+        """
+        upkeep = TelemetryUpkeep(telemetry, SystemClock(), ServiceTimings(), rollups, projection)  # ty: ignore[invalid-argument-type]
+        task = asyncio.create_task(upkeep.run())
+        await asyncio.to_thread(telemetry.entered.wait, 10)
+        upkeep.stop()
+        telemetry.release.set()
+        await asyncio.wait_for(task, 10)
+        return upkeep
+
+    upkeep = asyncio.run(scenario())
+    assert len(telemetry.moves) == 1  # the pass in progress finished
+    assert upkeep.passes == {"move": 1, "projection": 0, "retention": 0}
+    assert (projection.runs, rollups.runs, telemetry.applied) == (0, 0, [])
 
 
 class VanishingInventory(LabInventory):

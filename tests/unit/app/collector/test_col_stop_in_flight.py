@@ -15,6 +15,8 @@ the path that run seemed to break, without timing luck.
   treats as stored would leave one of them out.
 - The spool pump must append a record it took from the outbox in the same
   loop turn as its stop (STORE-004). ``drain`` sees only what is still queued.
+- A stop while the ingester retries refused writes ends the retries: at most
+  one write in flight and the stop's last attempt follow (E.36 decision 10).
 
 Dependencies:
     tests.integration.collector.collector_lab: The install and lab inventory.
@@ -383,6 +385,96 @@ async def restart_until_stored(paths: InstallPaths, spooled: Sequence[Observatio
     service.request_stop()
     assert await asyncio.wait_for(task, 30) == 0
     return found
+
+
+async def stop_while_retrying(
+    paths: InstallPaths, writer: RefusingWriter, monkeypatch: pytest.MonkeyPatch
+) -> int:
+    """Run until a telemetry write is refused, then stop while the ingester retries.
+
+    Args:
+        paths: The install.
+        writer: Replaces the telemetry writer, so no write succeeds.
+        monkeypatch: Notes when the service tells the ingester to stop.
+
+    Returns:
+        int: Writes refused before the ingester was told to stop.
+
+    Raises:
+        None
+    """
+    parts = await build_parts(paths)
+    prober = GatedProber()
+    prober.gate.set()
+    parts.prober = prober  # ty: ignore[invalid-assignment]
+    parts.telemetry.writer = writer  # ty: ignore[invalid-assignment]
+    service = CollectorService(parts, TIMINGS)
+    stop, told = service.ingester.stop, []
+
+    async def noting_stop() -> None:
+        """Note the refusals so far, then stop the ingester.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        told.append(writer.refused)
+        await stop()
+
+    async def refused() -> bool:
+        """Tell whether the ingester has had a write refused, so it now backs off.
+
+        Args:
+            None
+
+        Returns:
+            bool: The state.
+
+        Raises:
+            None
+        """
+        return writer.refused > 0
+
+    monkeypatch.setattr(service.ingester, "stop", noting_stop)
+    task = asyncio.create_task(service.run())
+    assert await wait_for_condition(refused, 10, step_s=0.01)
+    service.request_stop()
+    assert await asyncio.wait_for(task, 30) == 0
+    return told[0]
+
+
+def test_a_clean_stop_while_storage_refuses_writes_ends_the_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SVC-T03, SVC-003: once told to stop, the ingester makes at most two more write attempts.
+
+    One may already be in flight; the other is the stop's last attempt (16.4
+    step 7). Before E.36 decision 10 the stop made every attempt left in the
+    cycle, and each waits out the busy timeout during an outage.
+
+    Args:
+        tmp_path: Test directory.
+        monkeypatch: Sets the lab inventory; notes the ingester's stop.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    paths = make_root(tmp_path, 161)
+    device = lab_device("rtr-retry-001", 1, reachability=ReachabilityStrategy.ICMP_ONLY)
+    inventory = LabInventory([device])
+    monkeypatch.setattr(inventory_seam, "INVENTORY_FACTORY", lambda _ctx: inventory)
+    writer = RefusingWriter()
+    told = asyncio.run(stop_while_retrying(paths, writer, monkeypatch))
+    assert told >= 1
+    assert 1 <= writer.refused - told <= 2
 
 
 def test_a_clean_stop_while_storage_refuses_writes_loses_nothing_it_spooled(

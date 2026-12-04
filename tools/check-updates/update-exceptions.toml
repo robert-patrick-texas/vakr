@@ -33,8 +33,23 @@
 # (ESLint 10.16.0, Svelte 5.60.0, svelte-check 4.7.9, Vite 8.4.1): the same
 # three failures. No TypeScript, typescript-eslint, SvelteKit, or
 # openapi-typescript release since 2026-11-26.
+# Retested 2026-12-04 with SvelteKit 3.5.0, which accepts TypeScript 6, or 7.1
+# and later: lint (typescript-eslint 8.74.0), svelte-check (SvelteKit reports
+# typescript_unsupported and asks for 7.1 or later) and check:api
+# (openapi-typescript 7.13.0) still fail. The unit tests and the build now pass.
 [[exception]]
 item = "typescript"
 version = "7.0.2"
-reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.74.0 refuses it (lint), SvelteKit 3.4.1 stops with typescript_compiler_api_missing (svelte-check, vitest, build), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
-recorded = 2026-12-03
+reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.74.0 refuses it (lint), SvelteKit 3.5.0 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
+recorded = 2026-12-04
+
+# opentelemetry-api 1.46.0 (2026-12-04) deprecates opentelemetry._logs and
+# changes get_logger() there. fastapi 0.165.1, the newest release, still calls
+# it with positional arguments in fastapi/telemetry/_asgi.py, so every request
+# through the ASGI app answers 500. Tested again when fastapi or
+# opentelemetry-api publishes its next release.
+[[exception]]
+item = "opentelemetry-api"
+version = "1.46.0"
+reason = "fastapi 0.165.1 calls opentelemetry._logs.get_logger() with positional arguments that 1.46.0 no longer takes (TypeError), so vakr-api answers 500 to every request: 138 tests fail (make test); 1.45.3 passes all"
+recorded = 2026-12-04

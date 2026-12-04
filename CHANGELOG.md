@@ -6,6 +6,10 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+## 0.6.4 - 2026-12-04
+
+Admins now add, change, and retire sites in the web UI and the API, and move or retire devices in bulk. A collector restart during a storage outage resumes collection sooner, and every component and dependency is on its newest release, with TypeScript held on 6.0.3. The update migrates `metadata.db` to schema 8 after backing it up, so the update timer installs it; on two positions, update the peer right after the primary.
+
 ### New
 
 - Documentation: [a feature list](docs/features.md) of what vakr does, by functional area, with what is planned after the MVP, what is out of scope, and a comparison with MRTG and SmokePing. The README now links to it, and its status line describes MVP acceptance instead of "pre-alpha".
@@ -41,7 +45,8 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 ### Additional Notes
 
 - Metadata migration `0008_site_retired.sql` adds a site's retired state to `metadata.db` (schema 8) when the package runs `vakr db migrate`. Every existing site stays in use, and no record's version changes, so collectors do not re-plan. Self-update backs up `metadata.db` before migrating and restores it on rollback, so no manual update is needed. On two positions, update the peer right after the primary, as for every release: the metadata pull requires both to have the same schema.
-- **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, retested 2026-11-14, 2026-11-26, and 2026-12-03). TypeScript 7.0 has no JavaScript API until 7.1. typescript-eslint 8.74.0 refuses it (lint), SvelteKit 3.4.1 stops with `typescript_compiler_api_missing` and asks for TypeScript 6 (svelte-check, the unit tests, and the build), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). 6.0.3 passes all of them. TypeScript 7 is tested again when TypeScript publishes its next release, and whenever SvelteKit or typescript-eslint adds support for the 7.x API.
+- **opentelemetry-api 1.46.0 is held back; vakr stays on 1.45.3** (TOOLS-004, recorded 2026-12-04). 1.46.0 came out on the release day. fastapi 0.165.1, the newest release, calls `opentelemetry._logs.get_logger()` in a way 1.46.0 no longer accepts, so `vakr-api` answered 500 to every request and 138 tests failed. 1.45.3 passes all of them and has no known vulnerability. It is tested again when fastapi or opentelemetry-api publishes its next release.
+- **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, retested 2026-11-14, 2026-11-26, 2026-12-03, and 2026-12-04). TypeScript 7.0 has no JavaScript API until 7.1. typescript-eslint 8.74.0 refuses it (lint), SvelteKit 3.5.0 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). The unit tests and the build pass with it since SvelteKit 3.5.0. 6.0.3 passes all of them. TypeScript 7 is tested again when TypeScript publishes its next release, and whenever SvelteKit or typescript-eslint adds support for the 7.x API.
 
 ## 0.6.3 - 2026-10-28
 

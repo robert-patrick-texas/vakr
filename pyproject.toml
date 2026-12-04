@@ -61,6 +61,9 @@ tools = [
 
 [tool.uv]
 default-groups = ["dev", "tools"]
+# Held packages (TOOLS-004): each has an exception with its reason in
+# tools/check-updates/update-exceptions.toml.
+constraint-dependencies = ["opentelemetry-api<1.46.0"]
 # Rebuild the editable install when VERSION changes, so `vakr --version` and
 # package metadata follow the single version source (VER-001).
 cache-keys = [{ file = "pyproject.toml" }, { file = "VERSION" }, { file = "src/**/*.py" }]

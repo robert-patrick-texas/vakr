@@ -16,8 +16,8 @@ ARG BASE_IMAGE=ubuntu:26.04
 FROM golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS nfpm
 RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 
-# uv 0.13.12, pinned by image digest.
-FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
+# uv 0.13.13, pinned by image digest.
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 # Node.js 26.14.0 and its npm 11.21.3, pinned by image digest: the LTS line of
 # web/.node-version. They only build the web UI (ADR-035); the package ships

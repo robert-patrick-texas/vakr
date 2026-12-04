@@ -28,12 +28,12 @@
 		"licenses": "node scripts/check-licenses.js"
 	},
 	"dependencies": {
-		"@sveltejs/kit": "3.4.1",
+		"@sveltejs/kit": "3.5.0",
 		"@tanstack/svelte-query": "6.4.7",
 		"@tanstack/svelte-table": "9.3.2",
 		"echarts": "6.1.0",
 		"openapi-fetch": "0.17.0",
-		"svelte": "5.60.1",
+		"svelte": "5.60.2",
 		"uplot": "1.6.32"
 	},
 	"devDependencies": {
@@ -44,7 +44,7 @@
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@types/node": "26.6.11",
 		"eslint": "10.16.0",
-		"eslint-plugin-jsdoc": "65.6.3",
+		"eslint-plugin-jsdoc": "65.7.1",
 		"eslint-plugin-svelte": "3.24.1",
 		"eslint-plugin-tsdoc": "0.5.4",
 		"globals": "17.15.0",

@@ -36,8 +36,10 @@ Turn off any browser extensions that change pages. Use the browser's default zoo
 
 Use the seeded end-to-end fleet. It has devices in every state, interfaces with gaps and markers, an identity review, a WAN circuit, and an admin and an operator account. Do not use a production node: the review creates and deletes dashboards and kiosk tokens.
 
+Run these commands from the repository root:
+
 ```console
-$ cd ~/code/vakr && make web-build
+$ make web-build
 $ export VAKR_E2E_ADMIN_PASSWORD=$(openssl rand -base64 18)      # never commit or print it
 $ export VAKR_E2E_OPERATOR_PASSWORD=$(openssl rand -base64 18)
 $ uv run python -m tests.e2e.serve --port 8080 --web-dir web/build --fixtures-out /tmp/fx.json

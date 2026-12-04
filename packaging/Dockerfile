@@ -16,13 +16,13 @@ ARG BASE_IMAGE=ubuntu:26.04
 FROM golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS nfpm
 RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 
-# uv 0.13.10, pinned by image digest.
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+# uv 0.13.12, pinned by image digest.
+FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
 
-# Node.js 26.13.1 and its npm 11.20.0, pinned by image digest: the LTS line of
+# Node.js 26.14.0 and its npm 11.21.3, pinned by image digest: the LTS line of
 # web/.node-version. They only build the web UI (ADR-035); the package ships
 # the built files and never Node. Change with web/.node-version and engines.
-FROM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS node
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS node
 
 FROM ${BASE_IMAGE}
 # binutils provides readelf for the glibc symbol-version gate in build.sh.

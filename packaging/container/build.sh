@@ -90,8 +90,11 @@ install_venv() {
     rm -f "$OPT/venv/.gitignore"
     uv export --frozen --no-dev --no-group tools --no-emit-project --quiet \
         --format requirements.txt -o /build/requirements.txt
-    uv pip install --python "$OPT/venv/bin/python3" --require-hashes --only-binary :all: \
-        --no-deps -r /build/requirements.txt
+    # --no-config: the export is uv.lock, pinned and hashed. A held package's
+    # `NAME<VERSION` constraint in pyproject.toml (TOOLS-004) is not a pin, and a
+    # hash-checked install refuses it.
+    uv pip install --no-config --python "$OPT/venv/bin/python3" --require-hashes \
+        --only-binary :all: --no-deps -r /build/requirements.txt
     uv build --wheel --python "$PY" --out-dir /build/wheel \
         --build-constraint packaging/build-constraints.txt --require-hashes .
     # --no-cache: a cached wheel of the same name must never stand in for

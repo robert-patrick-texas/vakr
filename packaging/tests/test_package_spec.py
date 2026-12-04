@@ -255,6 +255,10 @@ def test_build_inputs_are_pinned() -> None:
     ]
     assert requirements
     assert all(re.fullmatch(r"[a-z0-9-]+==\S+ \\", line) for line in requirements)
+    # TOOLS-004: a held package's constraint in pyproject.toml must not reach the
+    # hash-checked install of uv.lock's export, which accepts exact pins only.
+    build = (PKG / "container/build.sh").read_text(encoding="utf-8")
+    assert re.search(r"uv pip install --no-config [^\n]*--require-hashes", build)
 
 
 def test_systemd_test_nodes_set_the_icmp_range() -> None:

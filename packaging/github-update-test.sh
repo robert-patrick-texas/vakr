@@ -25,6 +25,9 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# For ICMP_RANGE_OPT, the systemd node's ICMP range.
+# shellcheck source=packaging/container/testlib.sh
+. packaging/container/testlib.sh
 TO=${TO:-$(cat VERSION)}
 REPO=${REPO:-$(sed -n 's/^repo = "\(.*\)"$/\1/p' tools/release/release.toml)}
 if [ -z "${FROM:-}" ]; then
@@ -49,7 +52,7 @@ name=vakr-github-update-$$
 docker build --quiet --tag vakr-systemd-test - <packaging/container/Dockerfile.systemd >/dev/null
 cleanup() { docker rm --force "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-docker run --detach --name "$name" --privileged --cgroupns=private \
+docker run --detach --name "$name" --privileged --cgroupns=private "${ICMP_RANGE_OPT[@]}" \
     --tmpfs /run --tmpfs /run/lock -v "$PWD/packaging/container:/test:ro" \
     vakr-systemd-test >/dev/null
 for _ in $(seq 60); do

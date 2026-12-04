@@ -103,7 +103,7 @@ check "snmpsim listens on all $DEVICE_COUNT device addresses" wait_until 120 sim
 
 # Boot, install, and first-run setup the way docs/operations/install.md describes.
 docker run --detach --name "$NODE" --hostname acc06 --privileged --cgroupns=private \
-    --tmpfs /run --tmpfs /run/lock --network "$NETWORK" --ip "$NODE_IP" \
+    "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network "$NETWORK" --ip "$NODE_IP" \
     "${mounts[@]}" vakr-systemd-test >/dev/null
 check "the node boots systemd" wait_systemd
 check "the package installs (${installed_deb##*/})" on_sh "export DEBIAN_FRONTEND=noninteractive; \

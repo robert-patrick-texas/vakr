@@ -255,3 +255,42 @@ def test_build_inputs_are_pinned() -> None:
     ]
     assert requirements
     assert all(re.fullmatch(r"[a-z0-9-]+==\S+ \\", line) for line in requirements)
+
+
+def test_systemd_test_nodes_set_the_icmp_range() -> None:
+    """Every systemd test node starts with the shared ICMP range option (ICMP-012).
+
+    Docker leaves ``net.ipv4.ping_group_range`` at the kernel default when it
+    runs in a user namespace, and the collector's startup check then fails in
+    the node, so each script that boots one passes ``ICMP_RANGE_OPT``.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If a node's ``docker run`` lacks the option, or a script
+            that boots a node is not one of the four known ones.
+    """
+    testlib = (PKG / "container" / "testlib.sh").read_text(encoding="utf-8")
+    assert 'ICMP_RANGE_OPT=(--sysctl "net.ipv4.ping_group_range=0 65535")' in testlib
+    booting = set()
+    for script in sorted([*PKG.rglob("*.sh"), *(REPO / "tests" / "system").rglob("*.sh")]):
+        text = script.read_text(encoding="utf-8").replace("\\\n", " ")
+        nodes = [
+            ln for ln in text.splitlines() if "docker run" in ln and "--cgroupns=private" in ln
+        ]
+        if not nodes:
+            continue
+        booting.add(script.relative_to(REPO).as_posix())
+        assert ". packaging/container/testlib.sh" in text, script.name
+        for node in nodes:
+            assert '"${ICMP_RANGE_OPT[@]}"' in node, script.name
+    assert booting == {
+        "packaging/package-test.sh",
+        "packaging/github-update-test.sh",
+        "tests/system/mpos/run.sh",
+        "tests/system/resilience/run.sh",
+    }

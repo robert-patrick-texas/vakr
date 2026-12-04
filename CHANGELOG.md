@@ -28,6 +28,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 - Runtime: opentelemetry-api 1.45.3 (1.45.1), which fastapi depends on. pip-audit reports CVE-2026-126360 in 1.45.1, fixed in 1.45.2, so CI's `audit` job failed from 2026-11-14 on (QG-008).
 - Developers: cross-spawn 7.1.2 (7.0.6), which ESLint depends on. npm reports GHSA-ghv9-86vm-4v8m, a critical command injection on Windows, in 7.0.0 to 7.0.6, so `make web-audit` and CI's `audit` job failed from 2026-12-01 on (QG-008). It is a development tool only: nothing in the package uses it.
+- Developers: the systemd test nodes of `make package-test`, `make mpos-test`, `make resilience-test`, and `make github-update-test` set `net.ipv4.ping_group_range` themselves, with one shared `docker run` option, `ICMP_RANGE_OPT` in `packaging/container/testlib.sh` (owner, 2026-12-03). Docker leaves the range at the kernel default when Docker itself runs in a user namespace, such as nested in an unprivileged LXC container. The collector's ICMP startup check then failed in the node (exit 78), and every check that needs a running collector failed with it (ICMP-012, PKG-003, MVP-ACC-06). Nothing in the package changed.
 
 ### Additional Notes
 

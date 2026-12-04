@@ -27,6 +27,9 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# For ICMP_RANGE_OPT, the systemd node's ICMP range.
+# shellcheck source=packaging/container/testlib.sh
+. packaging/container/testlib.sh
 work=dist/package-test
 version_as() { uv run --quiet tools/release/release.py --print-version "$1" --version "$2"; }
 
@@ -83,7 +86,7 @@ run_systemd_test() {
     trap remove_systemd_container EXIT
     # systemd as PID 1 needs a privileged container with its own cgroup tree.
     docker run --detach --name "$systemd_container" --privileged --cgroupns=private \
-        --tmpfs /run --tmpfs /run/lock "${mounts[@]}" "$image" >/dev/null
+        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock "${mounts[@]}" "$image" >/dev/null
     for _ in $(seq 60); do
         state=$(docker exec "$systemd_container" systemctl is-system-running 2>/dev/null || true)
         case $state in running | degraded) break ;; esac

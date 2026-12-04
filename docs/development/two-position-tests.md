@@ -112,6 +112,10 @@ Decided with MPOS-T05 (2026-10-27):
 10. **Edits on both sides.** Each node appends a different `comment` to every device in its own `/etc/vakr/inventory.toml` and applies it. West's edit must survive and east's must be reported as discarded. The two digests are compared through the replica itself (`probe.py digest`), which is exactly what the pull compares.
 11. **The digest probe runs as `vakr`.** Opening the metadata store as root could leave root-owned journal files that the services cannot write, so the probe runs under `runuser -u vakr`.
 
+Decided by the owner (2026-12-03):
+
+12. **The nodes set their own ICMP range.** The collector's startup check needs the `vakr` group inside `net.ipv4.ping_group_range` (ICMP-012). Docker opens that range in each container it starts, but not when Docker itself runs in a user namespace, as it does nested in an unprivileged LXC container. There the nodes kept the kernel default, which admits no group, and `vakr-collector` stopped with exit 78 on both. Each node's `docker run` now passes `--sysctl "net.ipv4.ping_group_range=0 65535"`, one option (`ICMP_RANGE_OPT` in `packaging/container/testlib.sh`) shared with the package tests and the resilience tests.
+
 ## When it fails
 
 A failing run copies each node's journal, `vakr status --json`, row counts, and firewall rules, and the simulator's log, into `dist/mpos-test/logs/` before it removes the containers. `MPOS_KEEP=1` keeps the containers for `docker exec vakr-mpos-west ...`. Remove them afterwards with `docker rm --force vakr-mpos-east vakr-mpos-west vakr-mpos-sim` and `docker network rm vakr-mpos-inter vakr-mpos-dev`.

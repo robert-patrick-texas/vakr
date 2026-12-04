@@ -101,7 +101,7 @@ start_node() {
     local node=$1 inter=$2 dev=$3 name
     name=$(container_of "$node")
     docker run --detach --name "$name" --hostname "$node" --privileged --cgroupns=private \
-        --tmpfs /run --tmpfs /run/lock --network vakr-mpos-inter --ip "$inter" \
+        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network vakr-mpos-inter --ip "$inter" \
         "${mounts[@]}" vakr-systemd-test >/dev/null &&
         docker network connect --ip "$dev" vakr-mpos-dev "$name" && wait_systemd "$node" &&
         on_sh "$node" "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && \

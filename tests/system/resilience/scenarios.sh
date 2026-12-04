@@ -7,6 +7,7 @@
 
 INTERVAL_S=30
 DBLOCK=acc06-dblock
+UNIT_STOPPING=de5b426a63be47a7b6ac3eaac82e2f6f # systemd's catalog id for "Stopping ..." (journal.py)
 
 # --- small helpers -------------------------------------------------------------
 
@@ -19,9 +20,12 @@ sleep_until_us() {
 }
 mid_poll() {
     # mid_poll: wait until a device's poll is under way (its slot + 0.3 s; ICMP takes ~0.8 s).
+    # POLL_SLOT keeps that slot, so a scenario can find the poll's record afterwards.
     local next
+    POLL_SLOT=
     # shellcheck disable=SC2046  # one argument per device ID
     next=$(probe_vakr next-slot $(device_ids)) || return 0
+    POLL_SLOT=$next
     sleep_until_us "$(awk -v t="$next" 'BEGIN { printf "%d", t + 300000 }')"
 }
 incident_count() { probe_vakr incidents | grep -c . || true; }
@@ -60,6 +64,30 @@ api_mentions() {
     body=$(probe api "$1") && grep -qF -- "$2" <<<"$body"
 }
 last_start() { awk -F'\t' '$1 == "run_start" { t = $2 } END { print t }' "$EVENTS"; }
+last_end() { awk -F'\t' '$1 == "run_end" { t = $2 } END { print t }' "$EVENTS"; }
+stop_in_poll() {
+    # stop_in_poll SINCE_US: print where systemd's first collector stop after SINCE_US
+    # (PID 1's "Stopping", in the journal) fell in the poll mid_poll waited for. Fails
+    # unless that poll is stored and started before the stop and ended after it.
+    local stop polls
+    [ -n "${POLL_SLOT:-}" ] || { echo "mid_poll found no slot to wait for"; return 1; }
+    stop=$(on journalctl --since "@$(($1 / 1000000))" -o short-unix --no-pager _PID=1 \
+        UNIT=vakr-collector.service MESSAGE_ID=$UNIT_STOPPING |
+        awk '$1 ~ /^[0-9]+\.[0-9]+$/ { sub(/\./, "", $1); print $1; exit }')
+    # shellcheck disable=SC2046  # one argument per device ID
+    polls=$(probe_vakr polls "$((POLL_SLOT - 1000000))" "$((POLL_SLOT + 60000000))" \
+        $(device_ids)) || return 1
+    awk -F'\t' -v slot="$POLL_SLOT" -v stop="$stop" '
+        $1 == "poll" && $3 == slot { found = 1; how = $4; from = $5; to = $6 }
+        END {
+            if (stop == "") { print "systemd logged no stop of the collector"; exit 1 }
+            if (!found) { printf "no record of the poll at slot %s\n", slot; exit 1 }
+            if (from == "-" || to == "-") { printf "the poll at slot %s did not run (%s)\n", slot, how; exit 1 }
+            printf "systemd stopped the collector %d ms after a slot; that poll ran from +%d to +%d ms and is stored (%s)\n",
+                (stop - slot) / 1000, (from - slot) / 1000, (to - slot) / 1000, how
+            exit !(from < stop && stop < to)
+        }' <<<"$polls"
+}
 resumed() {
     # resumed: every device has a stored poll scheduled after the newest run started, so
     # collection really resumed (a status can still read Active from older data).
@@ -127,8 +155,8 @@ scenario_reboot() {
 }
 
 scenario_storage() {
-    section "S3: telemetry store unavailable for $1 s (MVP-ACC-06, STORE-014, SPOOL-T03, SPOOL-T04)"
-    local outage=$1 old seq
+    section "S3: telemetry store unavailable for $1 s (MVP-ACC-06, STORE-014, SPOOL-T03, SPOOL-T04, SVC-T03)"
+    local outage=$1 old seq said rc
     check "a writer holds the telemetry database's lock (writes now fail)" \
         on systemd-run --unit "$DBLOCK" --property User=vakr "$PY" /acc06/faults.py lock \
         /var/lib/vakr/telemetry.db
@@ -141,8 +169,12 @@ scenario_storage() {
     seq=$(spool_field 1)
     check "polling continues into the spool (STORE-014)" wait_until 60 durable_grows "$seq"
     old=$(invocation)
+    # The restart lands while a poll runs, so every run stops cleanly with a poll in flight
+    # and the store refusing writes (E.36 decision 9).
+    mid_poll
     record_end clean "restart during the outage"
-    check "the collector restarts while the database is locked" on systemctl restart vakr-collector.service
+    check "the collector restarts while the database is locked and a poll runs" \
+        on systemctl restart vakr-collector.service
     check "the restarted collector runs (its preflight only reads the schema)" \
         record_start "restart during the outage" "$old"
     seq=$(spool_field 1)
@@ -153,8 +185,13 @@ scenario_storage() {
     check "no device is Down at the end of the outage" none_down
     check "every device reads Unknown — not Down — once its data is stale (E.2 row 3)" \
         all_unknown_not_down
+    note "the store was unavailable for $((SECONDS - started)) s"
     check "the database is available again" on systemctl stop "$DBLOCK"
     check "the backlog drains (SPOOL-T04)" wait_until 180 drained
+    said=$(stop_in_poll "$(last_end)")
+    rc=$?
+    note "$said"
+    check "the stop came while a poll ran, and that poll is stored (SVC-T03)" test "$rc" -eq 0
     check "check health: the spool no longer reports trouble" wait_until 60 spool_quiet
     steady "S3"
 }

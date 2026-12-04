@@ -24,7 +24,13 @@ EVENTS=$WORK/events.tsv
 skip() { printf 'SKIP  %s (%s)\n' "$1" "$2"; }
 note() { printf '      %s\n' "$*"; }
 indent() { while IFS= read -r line; do printf '        %s\n' "$line"; done; }
-now_us() { date +%s%6N; }
+now_us() {
+    # now_us: epoch microseconds from bash's own clock. Not `date +%s%6N`: uutils date
+    # (Ubuntu 26.04) drops the leading zeros of %N before it cuts six digits, so in the
+    # first 0.1 s of each second it read up to 0.98 s late (E.36 decision 8). The locale
+    # may write the decimal point as a comma, so drop whichever character it is.
+    echo "${EPOCHREALTIME/[!0-9]/}"
+}
 
 on() { docker exec "$NODE" "$@"; }
 on_sh() { docker exec "$NODE" bash -c "$1"; }

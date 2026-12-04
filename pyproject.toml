@@ -110,10 +110,39 @@ python-version = "3.15"
 [tool.pytest.ini_options]
 testpaths = ["tests", "tools", "packaging/tests"]
 # Portable tools import their sibling modules the way their scripts do at runtime.
-pythonpath = ["tools/md2html", "tools/check-loc", "tools/check-version", "tools/check-docstrings", "tools/check-updates", "tools/fieldkit", "tools/release", "tools/snmpsim", "tools/acceptance"]
+pythonpath = ["tools/md2html", "tools/check-loc", "tools/check-version", "tools/check-docstrings", "tools/check-updates", "tools/fieldkit", "tools/release", "tools/snmpsim", "tools/acceptance", "tools/testrun"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
 markers = [
     "real_icmp_preflight: keep the collector's ICMP startup check even on a host that cannot ping",
+]
+
+# Test runs (QG-013, QG-014, Appendix E.40), read by tools/testrun. The test folders come
+# from testpaths in [tool.pytest.ini_options] above.
+[tool.testrun]
+base = "origin/main"  # make test-changed compares with the merge base of HEAD and this ref
+sources = ["src"]
+dist = "worksteal"
+min-workers = 2
+max-workers = 8
+memory-per-worker-mib = 1024
+sample-seconds = 1
+poll-seconds = 15
+max-wait-seconds = 600
+# make test-changed narrows the run only for these; any other change runs every test
+# (docs/development/testing.md). Each tool folder has its own tests beside its code.
+tool-folders = ["tools/*"]
+documents = ["docs/**", "web/**", ".github/**", "*.md"]
+# Tests that read files by pattern, such as the source tree as text: they run on every change.
+always = [
+    "tests/unit/test_evidence_reports.py",
+    "tests/unit/adapters/sqlite/telemetry/test_telemetry_boundaries.py",
+    "tests/unit/api/test_api_architecture.py",
+    "tests/unit/config/test_support.py",
+    "tests/unit/domain/test_domain_boundaries.py",
+    "tests/unit/lifecycle/test_static_rules.py",
+    "tests/unit/logic/test_logic_purity.py",
+    "tests/unit/query/test_query_architecture.py",
+    "tests/unit/scheduler/test_sched_boundaries.py",
 ]
 
 [tool.coverage.run]

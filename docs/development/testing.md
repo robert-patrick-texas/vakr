@@ -1,0 +1,78 @@
+# Running the tests
+
+`make check` runs every gate, the full Python test suite included, and is the gate before every push and release. Between releases, `make test-changed` runs fewer tests when you changed only a tool, a document, or a test file. Both spread the tests over parallel workers when the host has CPUs and memory free.
+
+| Command | What it runs | Requirement |
+|---|---|---|
+| `make check` | Every gate: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, and the dependency audit. CI runs it on every push and pull request. | Blueprint 17.8 |
+| `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
+| `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
+| `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
+
+## Parallel workers (QG-013)
+
+`make test` and `make test-changed` run pytest with [pytest-xdist](https://pypi.org/project/pytest-xdist/) through [`tools/testrun`](../../tools/testrun/README.md). Before it starts, testrun measures the host for one second:
+
+- It allows one worker for each idle CPU, rounded to a whole CPU, as far as the free memory allows (1 GiB for each worker), and never more than 8 workers. On this project's tests, 8, 16 and 32 workers all take about the same time.
+- In a container or a systemd scope with a cgroup v2 CPU quota or memory limit, the smaller of the host and the limit counts.
+- When fewer than 2 workers fit, the host is busy. A host with only one CPU is free when that CPU is idle. testrun checks a busy host again every 15 seconds, for at most 10 minutes, and then starts anyway with what is free, at least one worker.
+- Each decision is one `testrun:` line before pytest's output. Ctrl-C stops the wait with status 130.
+
+The values are in `[tool.testrun]` in `pyproject.toml`, and blueprint Appendix E.40 records them. Coverage is measured in every worker and combined, so `make test` reports the same total as a serial run.
+
+Run one `make test` at a time in a checkout. Every run with coverage first deletes the coverage data files in the repository folder (`.coverage*`), so a second run started meanwhile destroys the first run's data, and the first reports 0% coverage.
+
+To choose the worker count yourself, and skip the load check, set `TEST_WORKERS`:
+
+```sh
+make test TEST_WORKERS=4     # four workers
+make test TEST_WORKERS=1     # one process, no workers: the order of a serial run
+```
+
+A GitHub-hosted runner for a public repository has 4 CPUs and 16 GB, so CI's `make check` runs up to 4 workers.
+
+### Writing tests that run in parallel
+
+Each worker is a separate process with its own copy of every module and fixture. Tests run in no fixed order across workers. So:
+
+- Write files under `tmp_path` (or `tmp_path_factory`). Where the code under test needs a folder in the repository, as the spool tests need one under `.claude/tmp`, give each test its own uniquely named folder and remove it afterwards.
+- Take ports from the operating system (bind to port 0), never a fixed number.
+- Don't rely on another test's side effects, or on the order of tests.
+- A session-scoped fixture runs once in each worker, not once in the run. Keep it cheap, or scope it to the tests that need it.
+
+## Changed-area runs (QG-014)
+
+`make test-changed` asks git which files changed since the merge base of `HEAD` and `origin/main`: your commits, staged and unstaged edits, and new untracked files. `BASE` compares with another ref:
+
+```sh
+make test-changed               # changes since origin/main
+make test-changed BASE=HEAD     # uncommitted changes only
+```
+
+The first `testrun:` line says what it found, for example `changed files: 3; test files selected: 12`, or why it runs everything. It starts no more workers than there are selected test files.
+
+### Which changes run fewer tests
+
+The rule is coarse on purpose: a missed test is worse than a slow run. Only three kinds of change can narrow the run. Every other change runs every test, without coverage.
+
+1. **A file in a tool folder** (`tools/<name>/`) runs that tool's own tests, and every test file elsewhere that names the changed file or any module of the tool.
+2. **A test file outside the tools** runs by itself.
+3. **A document** (anything under `docs/`, `web/` or `.github/`, or a Markdown file at the top of the repository) runs the test files that name it.
+
+A name counts as a whole word in the text of any Python file: `fieldkit.toml`, or a module name such as `acc_render`. Three checks then widen the run:
+
+- When code that is not a test names the changed file (or, for a tool file, any module of the tool), every test runs. Code in another tool folder runs that tool's tests instead.
+- When a file outside the selection names a selected test file (it imports it), every test runs.
+- When a Python file cannot be read, every test runs.
+
+The architecture tests, and the other tests that read files by pattern rather than by name (the `always` list in `[tool.testrun]`), run on every change. They take about 2 seconds.
+
+So a change under `src/`, a test helper or `conftest.py`, packaging, configuration such as `pyproject.toml` or `uv.lock`, a deleted or renamed file, or any file the rule does not know runs every test. In practice, `make test-changed` saves time for work on a tool, on the documents, or on one test file. When nothing changed, no test runs and the command exits 0.
+
+### What a changed-area run can miss
+
+A tool's code reached only through a subprocess or a string built at run time, and a file a test finds with a pattern rather than by name, can escape the name search. So a passing `make test-changed` is not a gate: `make check` runs the full suite before every push, CI runs it on every push and pull request, and a release needs CI green on `main`.
+
+## In CI
+
+CI's `gates` job runs `make check` on every push to `main` and on every pull request: both run the full suite with coverage. A pull request gets the full suite, not a changed-area run, because CI is the gate and a changed-area run can miss a test (see above). Most pull requests are dependency updates, and a new dependency release can break any test.

@@ -21,8 +21,25 @@ lint:
 types:
 	uv run ty check $(TY_PATHS)
 
+# The tests run on parallel pytest-xdist workers, one per idle CPU within the free
+# memory and a cap (QG-013, Appendix E.40). tools/testrun waits while the host is busy,
+# for at most 10 minutes, then starts anyway. Coverage is combined over every worker.
+# TEST_WORKERS=N skips the load check; TEST_WORKERS=1 runs one process, in file order.
+TEST_WORKERS ?=
+TESTRUN = uv run python tools/testrun/testrun.py $(if $(TEST_WORKERS),--workers $(TEST_WORKERS))
+TY_PATHS += --extra-search-path tools/testrun
+
 test:
-	uv run pytest -p no:cacheprovider --cov --cov-report=term --cov-fail-under=90
+	$(TESTRUN) -- -p no:cacheprovider --cov --cov-report=term --cov-fail-under=90
+
+# Between releases: fewer tests when only a tool, a document or a test file changed since
+# the merge base with BASE (default origin/main); any other change runs every test
+# (QG-014). Not a gate and no coverage: make check runs the full suite.
+# docs/development/testing.md gives the rule.
+BASE ?=
+.PHONY: test-changed
+test-changed:
+	$(TESTRUN) --changed $(if $(BASE),--base $(BASE)) -- -p no:cacheprovider
 
 loc:
 	uv run python tools/check-loc/check_loc.py src tools --exceptions docs/architecture/loc-exceptions.md

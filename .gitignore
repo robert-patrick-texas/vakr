@@ -5,6 +5,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+# Data of each test worker (QG-013); merged and removed when a run ends, left by an interrupted one
+.coverage.*
 htmlcov/
 dist/
 build/

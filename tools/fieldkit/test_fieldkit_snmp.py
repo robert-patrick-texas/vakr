@@ -54,7 +54,7 @@ walks = {
         ".1.3.6.1.2.1.1.5.0 = STRING: rtr-east-1.corp.example",
         ".1.3.6.1.2.1.1.6.0 = STRING: Dallas DC2"],
     "1.3.6.1.2.1.2.2": [".1.3.6.1.2.1.2.2.1.6.1 = STRING: 0:1a:2b:3c:4d:5e"],
-    "1.3.6.1.2.1.31.1.1": [".1.3.6.1.2.1.31.1.1.1.18.1 = STRING: WAN-ISP_Carrier ckt 77123"],
+    "1.3.6.1.2.1.31.1.1": [".1.3.6.1.2.1.31.1.1.1.18.1 = STRING: WAN-ISP_Carrier ckt QZ77123"],
     "1.3.6.1.2.1.4.34": [".1.3.6.1.2.1.4.34.1.3.1.4.10.20.30.5 = INTEGER: 1"],
     "1.3.6.1.2.1.4.20": [".1.3.6.1.2.1.4.20.1.1.10.20.30.5 = IpAddress: 10.20.30.5"],
     "1.3.6.1.2.1.1.3.0": [".1.3.6.1.2.1.1.3.0 = %d" % int(time.time() * 100)],
@@ -184,8 +184,14 @@ def test_pseudonymized_bundle_hides_identities_and_is_stable(snmp_env: dict[str,
     walks = {k: v for k, v in first.items() if k.endswith("Table.txt")}
     assert walks == {k: v for k, v in second.items() if k.endswith("Table.txt")}
     blob = b"\n".join([*(name.encode() for name in first), *first.values()])
-    for leaked in (b"10.20.30", b"rtr-east-1", b"corp.example", b"Dallas", b"77123", b"0:1a:2b"):
-        assert leaked not in blob
+    # The bundle also holds random text: a random key's pseudonyms, SHA-256
+    # digests, and clock readings. Each identity below is one that text cannot
+    # hold by chance: a plain "77123" turned up in 3 bundles of 1,500 on
+    # 2026-12-04. Letters outside 0-9a-f, or two dots between digits (random
+    # addresses are 198.18.x.y), or the whole MAC (a random MAC is hex too).
+    identities = (b"10.20.30", b"rtr-east-1", b"corp.example", b"Dallas", b"QZ77123")
+    for leaked in (*identities, b"0:1a:2b:3c:4d:5e"):
+        assert leaked not in blob, leaked
     xtable = next(v for k, v in first.items() if k.endswith("ifXTable.txt"))
     assert b"STRING: WAN-" in xtable
     key = Path(os.environ["HOME"]) / ".config" / "fieldkit" / "pseudonym.key"

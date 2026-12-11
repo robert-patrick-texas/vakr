@@ -46,7 +46,7 @@ Each worker is a separate process with its own copy of every module and fixture.
 
 ## How make check runs
 
-`make check` runs its gates side by side, so it takes about as long as its slowest gate, the test suite. On a 64-CPU host it took about 33 s, against about 60 s when the gates ran one after another. On 4 CPUs it took about 61 s, against 78 s (2026-12-11).
+`make check` runs its gates side by side, so it takes about as long as its slowest gate, the test suite. On a 64-CPU host it took about 35 s, against about 60 s when the gates ran one after another. On 4 CPUs it took about 57 s, against about 79 s (2026-12-11).
 
 - Every gate runs, even when another fails, so no result hides another. Any failed gate fails `make check`. Look for `***` lines to find which gate failed.
 - Each gate's output appears in one piece when the gate ends. The tests are the slowest gate, so their output usually comes last.

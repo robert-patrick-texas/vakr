@@ -23,6 +23,7 @@ from uuid import UUID
 from tests.contract import contract_samples as s
 from vakr.adapters.sqlite.connection import DEFAULT_SETTINGS, SqliteSettings
 from vakr.adapters.sqlite.telemetry import (
+    COMPACT_POLICY,
     TELEMETRY_FILE,
     SqliteTelemetry,
     SqliteTelemetryStore,
@@ -80,9 +81,7 @@ def open_store(
     """
     path = tmp_path / TELEMETRY_FILE
     telemetry_migrations(path).migrate()
-    if policy is None:
-        return SqliteTelemetryStore(path, settings)
-    return SqliteTelemetryStore(path, settings, policy=policy)
+    return SqliteTelemetryStore(path, settings, policy=COMPACT_POLICY if policy is None else policy)
 
 
 def write(backend: SqliteTelemetry, rows: Sequence[Observation]) -> WriteResult:

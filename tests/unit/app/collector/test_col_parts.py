@@ -110,7 +110,9 @@ def test_pump_appends_in_bounded_chunks_and_drains(tmp_path: Path) -> None:
         Raises:
             None
         """
-        settings = SpoolSettings.defaults(tmp_path).with_values(queue_capacity=100)
+        # A short fsync interval: each append waits for its fsync, and chunking is the subject.
+        settings = SpoolSettings.defaults(tmp_path).with_values(queue_capacity=100,
+                                                               fsync_interval_s=0.05)  # fmt: skip
         spool, outbox = Spool(settings, CID), Outbox(1000, SystemClock())
         await spool.open()
         pump = SpoolPump(outbox, spool)

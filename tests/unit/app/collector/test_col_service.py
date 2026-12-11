@@ -319,6 +319,8 @@ def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
     paths = root(tmp_path)
     config = paths.config_dir / "config.toml"
     text = config.read_text(encoding="utf-8")
+    # The poll in flight never answers, so any grace ends the same way: cancelled and recorded.
+    text = text.replace('shutdown_grace = "2s"', 'shutdown_grace = "100ms"')
     config.write_text(text.replace("[scheduler]\n", "[scheduler]\nworkers = 1\n"), encoding="utf-8")
     icmp = ReachabilityStrategy.ICMP_ONLY
     devices = [lab_device(f"rtr-crash-00{i}", i, reachability=icmp) for i in (1, 2)]

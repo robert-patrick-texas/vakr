@@ -69,7 +69,7 @@ from vakr.scheduler.records import missed_result
 
 TIMINGS = ServiceTimings(
     checkpoint_interval_s=0.5, health_interval_s=1.0, change_poll_s=0.1,
-    discovery_spread_s=0.0, poll_interval_override_s=2,
+    discovery_spread_s=0.0, poll_interval_override_s=1,
 )  # fmt: skip
 REPLIES: list[int | str] = [500, 600]  # two answered probes, as the lab configuration sends
 

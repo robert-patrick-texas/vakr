@@ -21,8 +21,14 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.ingest.spool_testkit import COLLECTOR, FlakyWriter, interface_samples, run
-from vakr.ingest import Ingester, Spool, SpoolSettings
+from tests.unit.ingest.spool_testkit import (
+    COLLECTOR,
+    FlakyWriter,
+    interface_samples,
+    run,
+    spool_settings,
+)
+from vakr.ingest import Ingester, Spool
 from vakr.ingest import segment_writer as segment_writer_module
 from vakr.ingest.fileops import FileOps
 from vakr.ports.telemetry import TelemetryCapabilities
@@ -82,7 +88,7 @@ def test_store006_ingester_started_at_once_stores_every_record(
         Raises:
             None
         """
-        spool = Spool(SpoolSettings.defaults(tmp_path / "spool"), COLLECTOR)
+        spool = Spool(spool_settings(tmp_path / "spool"), COLLECTOR)
         await spool.open()
         assert created.is_set()
         writer = FlakyWriter()

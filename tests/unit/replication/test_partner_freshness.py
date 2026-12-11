@@ -131,14 +131,14 @@ def test_e39_the_freshness_bound_and_what_each_view_shows(east: InstallPaths) ->
     now = datetime.now(UTC)
     assert timedelta(minutes=5) == FRESH_FOR
     _seen(east, "primary", FRESH_FOR - timedelta(seconds=5))
-    found = conflict_at(east.state_dir, EAST, now)
+    found = conflict_at(east.state_dir, EAST, now, UTC)
     assert found is not None
     assert found.critical
     line = replication_reader(east.state_dir, EAST)()
     assert line is not None
     assert "TWO PRIMARIES" in line.text
     _seen(east, "primary", FRESH_FOR + timedelta(seconds=5))
-    found = conflict_at(east.state_dir, EAST, now)
+    found = conflict_at(east.state_dir, EAST, now, UTC)
     assert found is not None
     assert not found.critical
     assert "remove node.peer_url" in found.text

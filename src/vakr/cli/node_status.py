@@ -55,7 +55,7 @@ def node_status(
     pull = status.read_status(state / status.FILE) if node.is_peer else None
     partner = role_record.read_json(state / role_record.PARTNER_FILE)
     changes = role_record.read_changes(state / role_record.ROLE_FILE)
-    conflict = conflict_at(state, node, now)
+    conflict = conflict_at(state, node, now, zone)
     critical = conflict.text if conflict and conflict.critical else None
     stale = conflict.text if conflict and not conflict.critical else None
     resync = role_record.read_json(state / role_record.RESYNC_FILE)

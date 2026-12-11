@@ -21,7 +21,8 @@ Safety:
 
 Example:
     >>> from vakr.config.node import NodeSettings
-    >>> two_primaries(NodeSettings("primary", "east", "", "https://w"), {"role": "peer"}, None)
+    >>> east = NodeSettings("primary", "east", "", "https://w")
+    >>> two_primaries(east, {"role": "peer"}, None, UTC)
 """
 
 from collections.abc import Mapping
@@ -55,7 +56,7 @@ class Conflict:
 
 
 def conflict_at(state_dir: Path, node: NodeSettings, now: datetime,
-                zone: tzinfo = UTC) -> Conflict | None:  # fmt: skip
+                zone: tzinfo) -> Conflict | None:  # fmt: skip
     """Read the records and say whether this node's partner is, or was lately, a primary too.
 
     Args:
@@ -88,7 +89,7 @@ def conflict_at(state_dir: Path, node: NodeSettings, now: datetime,
 
 
 def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
-                  own_promoted_at: str | None, zone: tzinfo = UTC) -> str | None:  # fmt: skip
+                  own_promoted_at: str | None, zone: tzinfo) -> str | None:  # fmt: skip
     """Say why this node and its partner are both primaries, or ``None`` (E.39).
 
     A partner seen before this node's own promotion does not count: as a

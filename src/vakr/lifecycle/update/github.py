@@ -17,13 +17,13 @@ Safety:
     has checked the signature and checksum.
 
 Example:
-    >>> fetch_releases(client, "robert-patrick-texas/vakr")[0].tag  # doctest: +SKIP
+    >>> fetch_releases(client, "robert-patrick-texas/vakr", zone=UTC)[0].tag  # doctest: +SKIP
     'v0.2.0'
 """
 
 import re
 from collections.abc import Mapping
-from datetime import UTC, datetime, tzinfo
+from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -75,7 +75,7 @@ class HttpGetter(Protocol):
 
 
 def fetch_releases(
-    http: HttpGetter, repo: str, api_base: str = GITHUB_API, zone: tzinfo = UTC
+    http: HttpGetter, repo: str, api_base: str = GITHUB_API, *, zone: tzinfo
 ) -> list[Release]:
     """List the 30 most recent releases of ``repo`` with parseable tags.
 
@@ -102,7 +102,7 @@ def fetch_releases(
 
 
 def fetch_release_by_tag(
-    http: HttpGetter, repo: str, tag: str, api_base: str = GITHUB_API, zone: tzinfo = UTC
+    http: HttpGetter, repo: str, tag: str, api_base: str = GITHUB_API, *, zone: tzinfo
 ) -> Release:
     """Fetch the release named by ``tag``, for example to re-download for rollback.
 

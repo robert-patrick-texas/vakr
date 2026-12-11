@@ -13,6 +13,7 @@ Example:
     $ uv run pytest tests/unit/lifecycle/test_egress_tls.py
 """
 
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -97,7 +98,7 @@ def test_egress_t01_issuer_named_then_trusted(
     https_server.routes["/repos/o/r/releases?per_page=30"] = Route(200, as_json([]))
     client = HttpsClient(_settings(root))
     with pytest.raises(CertificateVerifyError, match="unable to get local issuer"):
-        fetch_releases(client, "o/r", https_server.base)
+        fetch_releases(client, "o/r", https_server.base, zone=UTC)
     diagnosis = diagnose(f"{https_server.base}/", _settings(root), cmd_tls.TRUST_HINT)
     assert [s.name for s in diagnosis.steps] == ["dns", "tcp", "tls"]
     assert not diagnosis.ok
@@ -110,7 +111,7 @@ def test_egress_t01_issuer_named_then_trusted(
     installed = root.ca_dir / "corp.pem"
     assert installed.stat().st_mode & 0o777 == 0o644
     assert "SHA-256" in capsys.readouterr().out
-    assert fetch_releases(HttpsClient(_settings(root)), "o/r", https_server.base) == []
+    assert fetch_releases(HttpsClient(_settings(root)), "o/r", https_server.base, zone=UTC) == []
     healthy = diagnose(f"{https_server.base}/", _settings(root))
     assert healthy.ok
     assert [s.name for s in healthy.steps] == ["dns", "tcp", "tls", "http"]

@@ -66,7 +66,8 @@ def replication_reader(state_dir: Path, node: NodeSettings) -> Callable[[], Read
             return None
         now = datetime.now(UTC)
         parts = [_metadata(state_dir, now)] if node.is_peer else []
-        if (conflict := conflict_at(state_dir, node, now)) is not None:
+        # Only ``critical`` is read here, so the zone of the text does not matter.
+        if (conflict := conflict_at(state_dir, node, now, UTC)) is not None:
             parts.append("TWO PRIMARIES: the partner is a primary too; see vakr node status"
                          if conflict.critical else "the partner was last seen as a primary; "
                          "see vakr node status")  # fmt: skip

@@ -7,6 +7,7 @@ Example:
     $ uv run pytest tests/unit/lifecycle/test_update_versions.py
 """
 
+from datetime import UTC
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -232,11 +233,11 @@ def test_fetch_releases_parses_and_skips_unknown_tags() -> None:
     """
     body = as_json([release_json("v7.3.0", {}), release_json("latest", {})])
     stub = _stub({LIST_URL: Response(LIST_URL, 200, {}, body)})
-    releases = fetch_releases(stub, "o/r", API)
+    releases = fetch_releases(stub, "o/r", API, zone=UTC)
     assert [r.tag for r in releases] == ["v7.3.0"]
     tag_url = f"{API}/repos/o/r/releases/tags/v7.3.0"
     stub.responses[tag_url] = Response(tag_url, 200, {}, as_json(release_json("v7.3.0", {})))
-    assert fetch_release_by_tag(stub, "o/r", "7.3.0", API).tag == "v7.3.0"
+    assert fetch_release_by_tag(stub, "o/r", "7.3.0", API, zone=UTC).tag == "v7.3.0"
 
 
 def test_time_t14_release_lookup_names_times_in_the_layout_zone(harness: Harness) -> None:
@@ -270,13 +271,13 @@ def test_rate_limit_is_reported_clearly() -> None:
     headers = {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1800000000"}
     stub = _stub({LIST_URL: Response(LIST_URL, 403, headers, b"{}")})
     with pytest.raises(RateLimitError, match=r"rate limit exhausted.*resets at \d\d:\d\d UTC"):
-        fetch_releases(stub, "o/r", API)
+        fetch_releases(stub, "o/r", API, zone=UTC)
     # TIME-T14: the caller's master time zone names the reset time (ADR-039).
     with pytest.raises(RateLimitError, match="resets at 03:00 EST"):
-        fetch_releases(stub, "o/r", API, ZoneInfo("America/New_York"))
+        fetch_releases(stub, "o/r", API, zone=ZoneInfo("America/New_York"))
     stub.responses[LIST_URL] = Response(LIST_URL, 429, {"x-ratelimit-remaining": "0"}, b"")
     with pytest.raises(RateLimitError, match="later"):
-        fetch_releases(stub, "o/r", API)
+        fetch_releases(stub, "o/r", API, zone=UTC)
 
 
 @pytest.mark.parametrize(
@@ -304,7 +305,7 @@ def test_api_errors(status: int, body: bytes, message: str) -> None:
     """
     stub = _stub({LIST_URL: Response(LIST_URL, status, {}, body)})
     with pytest.raises(ReleaseError, match=message):
-        fetch_releases(stub, "o/r", API)
+        fetch_releases(stub, "o/r", API, zone=UTC)
 
 
 def test_repository_name_is_validated() -> None:
@@ -320,8 +321,8 @@ def test_repository_name_is_validated() -> None:
         None
     """
     with pytest.raises(ReleaseError, match="invalid repository"):
-        fetch_releases(_stub({}), "o/r/../../x?y", API)
+        fetch_releases(_stub({}), "o/r/../../x?y", API, zone=UTC)
     tag_url = f"{API}/repos/o/r/releases/tags/v7.3.0"
     stub = _stub({tag_url: Response(tag_url, 200, {}, as_json({"tag_name": "junk"}))})
     with pytest.raises(ReleaseError, match="unparseable"):
-        fetch_release_by_tag(stub, "o/r", "v7.3.0", API)
+        fetch_release_by_tag(stub, "o/r", "v7.3.0", API, zone=UTC)

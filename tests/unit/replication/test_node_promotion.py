@@ -274,25 +274,25 @@ def test_mpos006_two_primaries_names_the_node_to_demote() -> None:
         None
     """
     later = {"role": "primary", "position": "west", "promoted_at": "2026-10-27T11:00:00+00:00"}
-    why = conflict.two_primaries(PRIMARY, later, None)
+    why = conflict.two_primaries(PRIMARY, later, None, UTC)
     assert why is not None
     assert "this node looks like the old primary" in why
     assert "demote` here" in why
     promoted_here = "2026-10-27T11:00:00+00:00"
     seen_after = {"role": "primary", "position": "west", "seen_at": "2026-10-27T11:00:30.5+00:00"}
-    own = conflict.two_primaries(PRIMARY, seen_after, promoted_here)
+    own = conflict.two_primaries(PRIMARY, seen_after, promoted_here, UTC)
     assert own is not None
     assert "west looks like the old primary" in own
     # As a peer this node saw its primary say "primary"; that is not a conflict after promotion.
     seen_before = {**seen_after, "seen_at": "2026-10-27T10:59:00+00:00"}
-    assert conflict.two_primaries(PRIMARY, seen_before, promoted_here) is None
-    assert conflict.two_primaries(PRIMARY, {"role": "primary"}, promoted_here) is None
-    neither = conflict.two_primaries(PRIMARY, {"role": "primary"}, None)
+    assert conflict.two_primaries(PRIMARY, seen_before, promoted_here, UTC) is None
+    assert conflict.two_primaries(PRIMARY, {"role": "primary"}, promoted_here, UTC) is None
+    neither = conflict.two_primaries(PRIMARY, {"role": "primary"}, None, UTC)
     assert neither is not None
     assert "may be discarded" in neither
-    assert conflict.two_primaries(PRIMARY, {"role": "peer"}, None) is None
-    assert conflict.two_primaries(PEER, later, None) is None
-    assert conflict.two_primaries(PRIMARY, None, None) is None
+    assert conflict.two_primaries(PRIMARY, {"role": "peer"}, None, UTC) is None
+    assert conflict.two_primaries(PEER, later, None, UTC) is None
+    assert conflict.two_primaries(PRIMARY, None, None, UTC) is None
     # TIME-T14: the records keep UTC; the text names the master time zone (ADR-039).
     new_york = ZoneInfo("America/New_York")
     assert "west was promoted at 2026-10-27 07:00:00 EDT:" in str(

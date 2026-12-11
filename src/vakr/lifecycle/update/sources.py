@@ -22,7 +22,7 @@ Example:
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, tzinfo
+from datetime import tzinfo
 from pathlib import Path
 
 from vakr.lifecycle.egress.errors import EgressError
@@ -70,7 +70,7 @@ class Online:
 
     project: Project
     http: HttpGetter
-    zone: tzinfo = UTC
+    zone: tzinfo
 
     def get_releases(self) -> list[Release]:
         """Fetch recent releases.
@@ -86,7 +86,9 @@ class Online:
             EgressError: When GitHub cannot be reached.
         """
         project = self.project
-        return github.fetch_releases(self.http, project.repository, project.api_base, self.zone)
+        return github.fetch_releases(
+            self.http, project.repository, project.api_base, zone=self.zone
+        )
 
     def get_tag(self, version: Version) -> Release:
         """Fetch one release by version tag.
@@ -102,7 +104,7 @@ class Online:
             EgressError: When GitHub cannot be reached.
         """
         repo, base = self.project.repository, self.project.api_base
-        return github.fetch_release_by_tag(self.http, repo, version.tag(), base, self.zone)
+        return github.fetch_release_by_tag(self.http, repo, version.tag(), base, zone=self.zone)
 
 
 @dataclass(frozen=True, slots=True)

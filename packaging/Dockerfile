@@ -26,9 +26,10 @@ FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe6407
 
 FROM ${BASE_IMAGE}
 # binutils provides readelf for the glibc symbol-version gate in build.sh.
+# tzdata lets `vakr config defaults` check the default time zone (ADR-039).
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        binutils ca-certificates lintian systemd \
+        binutils ca-certificates lintian systemd tzdata \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=nfpm /out/nfpm /usr/local/bin/nfpm

@@ -36,9 +36,10 @@ RestartSec=10s
 # an operator must act, so systemd does not restart it.
 RestartPreventExitStatus=78
 TimeoutStartSec=120s
-# The stop takes scheduler.shutdown_grace (15 s, at most 60 s) plus at most
-# 45 s to spool, ingest, checkpoint, and close: 105 s at most, so 120 s
-# leaves margin (Appendix E.27).
+# The stop is planned for scheduler.shutdown_grace (15 s, at most 60 s)
+# plus 45 s to spool, ingest, checkpoint, and close. That budget is not a
+# hard limit: the collector logs a warning when a stop takes longer. At the
+# largest grace the budget is 105 s, so 120 s leaves margin (Appendix E.27).
 TimeoutStopSec=120s
 KillSignal=SIGTERM
 # Resource limits for the 100-device Compact workload (SVC-009, E.27).

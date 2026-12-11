@@ -20,8 +20,15 @@ from uuid import uuid4
 
 import pytest
 
-from tests.integration.collector.collector_lab import make_root, wait_until
+from tests.integration.collector.collector_lab import (
+    LabInventory,
+    lab_device,
+    make_root,
+    wait_until,
+)
 from tests.unit.adapters.sqlite.sqlite_testkit import NEXT, family_with, synthetic
+from tests.unit.app.collector.test_col_stop_in_flight import TIMINGS as STOP_TIMINGS
+from tests.unit.app.collector.test_col_stop_in_flight import GatedProber, note_appends
 from tests.unit.credentials.credentials_testkit import (
     FakeSecrets,
     Install,
@@ -49,8 +56,15 @@ from vakr.app.collector.rollup_job import RollupJob
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import EX_PREFLIGHT, ServiceTimings
 from vakr.credentials import FileCredentialProvider
-from vakr.domain.enums import CollectorState, ObservationType
+from vakr.domain.enums import (
+    CollectorState,
+    ObservationType,
+    PollExecution,
+    ReachabilityStrategy,
+)
+from vakr.domain.observations import Observation
 from vakr.domain.paging import PageRequest
+from vakr.domain.polls import DevicePoll
 from vakr.domain.series import TimeWindow
 from vakr.paths import InstallPaths
 
@@ -193,20 +207,108 @@ def test_a_failing_component_stops_the_service_with_status_one(
     assert asyncio.run(scenario()) == (1, "telemetry upkeep")
 
 
-@pytest.mark.parametrize("when", ["collecting", "stopping"])
+async def crash_with_a_poll_in_flight(
+    paths: InstallPaths, monkeypatch: pytest.MonkeyPatch, spooled: list[Observation], when: str
+) -> tuple[int, str | None]:
+    """Hold one poll in flight and one slot waiting, then break the scheduler.
+
+    Args:
+        paths: An install with one worker and two ICMP-only devices.
+        monkeypatch: Breaks dispatch or the drain; notes the spool's appends.
+        spooled: Receives every record the run made durable in the spool.
+        when: ``collecting`` breaks dispatch, ``stopping`` breaks the drain of
+            a stop, and ``crash then stop`` asks to stop during a crash's drain.
+
+    Returns:
+        tuple[int, str | None]: Exit status and the failed component.
+
+    Raises:
+        None
+    """
+    gate = GatedProber()  # its probes never answer, so the poll in flight is cut off
+    parts = await build_parts(paths)
+    parts.prober = gate  # ty: ignore[invalid-assignment]
+    note_appends(parts.spool, monkeypatch, spooled)
+    service = CollectorService(parts, STOP_TIMINGS)
+    scheduler = service.scheduler
+    drain = scheduler._drain
+
+    async def waiting() -> bool:
+        """Tell whether a slot waits for the one busy worker.
+
+        Args:
+            None
+
+        Returns:
+            bool: The state.
+
+        Raises:
+            None
+        """
+        return scheduler.snapshot().waiting > 0
+
+    async def draining() -> bool:
+        """Tell whether the scheduler stopped admitting and drains.
+
+        Args:
+            None
+
+        Returns:
+            bool: The state.
+
+        Raises:
+            None
+        """
+        return scheduler.snapshot().draining
+
+    async def broken() -> None:
+        """Fail like a bug would, after the real drain when stopping.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            RuntimeError: Always.
+        """
+        if when == "stopping":
+            await drain()
+        raise RuntimeError("bug")
+
+    task = asyncio.create_task(service.run())
+    await asyncio.wait_for(gate.started.wait(), 10)
+    assert await wait_until(waiting, 10, step_s=0.01)
+    if when == "stopping":
+        monkeypatch.setattr(scheduler, "_drain", broken)
+        service.request_stop()
+    else:
+        monkeypatch.setattr(scheduler._dispatch, "tick", broken)
+        scheduler._dispatch.wake()
+    if when == "crash then stop":
+        assert await wait_until(draining, 5, step_s=0.01)
+        service.request_stop()
+    code = await asyncio.wait_for(task, 30)
+    return code, service.failed
+
+
+@pytest.mark.parametrize("when", ["collecting", "stopping", "crash then stop"])
 def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, when: str
 ) -> None:
-    """SVC-T07, SVC-009, E.25 #11: one log line with its event ID, a clean stop, and exit 1.
+    """SVC-T07, SVC-009, E.25 #8 and #11: a crash drains, is logged once, and exits 1.
 
-    A crash during the stop used to be hidden: the stop gathered the
-    scheduler with ``return_exceptions=True``, logged nothing, and exited 0.
+    A crash used to leave the scheduler at once: the poll in flight and the
+    waiting slot were never recorded. A crash during the stop was hidden:
+    the stop gathered the scheduler with ``return_exceptions=True``, logged
+    nothing, and exited 0.
 
     Args:
         tmp_path: Test directory.
-        monkeypatch: Breaks the scheduler's dispatch, or its drain.
+        monkeypatch: Sets the lab inventory; breaks the scheduler.
         caplog: Captures the log.
-        when: ``collecting`` breaks dispatch; ``stopping`` breaks the drain after it ran.
+        when: See ``crash_with_a_poll_in_flight``.
 
     Returns:
         None
@@ -215,53 +317,29 @@ def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
         None
     """
     paths = root(tmp_path)
-
-    async def scenario() -> tuple[int, str | None]:
-        """Run until the scheduler fails, asking to stop first when the drain fails.
-
-        Args:
-            None
-
-        Returns:
-            tuple[int, str | None]: Exit status and the failed component.
-
-        Raises:
-            None
-        """
-        service = CollectorService(await build_parts(paths), FAST)
-        drain = service.scheduler._drain
-
-        async def broken() -> None:
-            """Fail like a bug would, after the real drain when stopping.
-
-            Args:
-                None
-
-            Returns:
-                None
-
-            Raises:
-                RuntimeError: Always.
-            """
-            if when == "stopping":
-                await drain()
-            raise RuntimeError("bug")
-
-        if when == "collecting":
-            monkeypatch.setattr(service.scheduler._dispatch, "tick", broken)
-        else:
-            monkeypatch.setattr(service.scheduler, "_drain", broken)
-            asyncio.get_running_loop().call_later(0.5, service.request_stop)
-        code = await asyncio.wait_for(service.run(), 20)
-        return code, service.failed
-
-    assert asyncio.run(scenario()) == (1, "scheduler")
+    config = paths.config_dir / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(text.replace("[scheduler]\n", "[scheduler]\nworkers = 1\n"), encoding="utf-8")
+    icmp = ReachabilityStrategy.ICMP_ONLY
+    devices = [lab_device(f"rtr-crash-00{i}", i, reachability=icmp) for i in (1, 2)]
+    inventory = LabInventory(devices)
+    monkeypatch.setattr(inventory_seam, "INVENTORY_FACTORY", lambda _ctx: inventory)
+    spooled: list[Observation] = []
+    result = asyncio.run(crash_with_a_poll_in_flight(paths, monkeypatch, spooled, when))
+    assert result == (1, "scheduler")
     failed = [
         r for r in caplog.records if getattr(r, "event_id", None) == "collector.component_failed"
     ]
+    end = "; shutting down" if when == "collecting" else " during the stop"
     assert [r.getMessage() for r in failed] == [
-        "scheduler stopped unexpectedly (RuntimeError); shutting down"
+        f"scheduler stopped unexpectedly (RuntimeError){end}"
     ]
+    polls = [o for o in spooled if isinstance(o, DevicePoll)]
+    cut = [p for p in polls if p.execution is PollExecution.CANCELLED]
+    assert len(cut) == 1  # the poll in flight got the grace, then was cancelled and recorded
+    other = {d.id for d in devices} - {cut[0].device_id}
+    assert [p for p in polls if p.device_id in other]  # the waiting slot was recorded
+    assert all(p.execution is PollExecution.NOT_ATTEMPTED for p in polls if p.device_id in other)
 
 
 def test_reload_refuses_an_invalid_candidate_and_applies_a_valid_one(

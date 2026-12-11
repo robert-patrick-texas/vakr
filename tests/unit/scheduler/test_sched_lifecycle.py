@@ -29,13 +29,14 @@ from tests.unit.scheduler.sched_fakes import (
 from tests.unit.scheduler.sched_simloop import new_clock, run_virtual
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import CollectorState, PollExecution
-from vakr.domain.ids import ObservationId, new_id
+from vakr.domain.ids import DeviceId, ObservationId, new_id
 from vakr.domain.polls import CollectorHealthObservation
 from vakr.domain.quality import Quality
 from vakr.ports.clock import ManualClock
 from vakr.scheduler.admission import MissReason
 from vakr.scheduler.driver import Scheduler
 from vakr.scheduler.outbox import Outbox
+from vakr.scheduler.plan import Slot
 from vakr.scheduler.records import PollResult
 from vakr.scheduler.settings import _get
 from vakr.scheduler.steps import IcmpResult, PollContext, PollSteps, StepStatus
@@ -63,7 +64,7 @@ def test_shutdown_records_waiting_cancelled_and_due_slots() -> None:
     began = clock.monotonic()
     records = run_for(clock, scheduler, 200)
     assert abs(clock.monotonic() - began - 215) < 0.01  # stop at 200 s plus the 15 s grace
-    assert_every_slot_recorded(records)
+    assert_every_slot_recorded(records, scheduler=scheduler)
     hung = next(r for r in records if r.poll.device_id == device_id(0) and r.miss is None)
     assert [s.status for s in hung.steps] == [StepStatus.CANCELLED]
     assert hung.poll.execution is PollExecution.CANCELLED  # shutdown, not the device
@@ -169,13 +170,169 @@ def test_svc_t07_a_crashed_scheduler_still_drains(
     records, error = run_virtual(clock, _crash_at(scheduler, lambda: broken.append(1), 200))
     assert isinstance(error, RuntimeError)  # the crash still reaches the service
     assert abs(clock.monotonic() - began - 215) < 0.01  # the poll in flight got the 15 s grace
-    assert_every_slot_recorded(records)
+    assert_every_slot_recorded(records, scheduler=scheduler)
     hung = next(r for r in records if r.poll.device_id == device_id(0) and r.miss is None)
     assert hung.poll.execution is PollExecution.CANCELLED
     draining = [r for r in records if r.miss is MissReason.DRAINING]
     assert draining  # waiting slots, and slots that came due in the grace
     assert all(r.poll.execution is PollExecution.NOT_ATTEMPTED for r in draining)
     assert scheduler.snapshot().draining
+
+
+@pytest.mark.parametrize("part", ["admits", "offer", "emit_miss", "_launch"])
+def test_svc_t07_a_crash_in_the_middle_of_tick_records_the_slot_in_hand(
+    part: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SVC-T07, SVC-003, E.25 #8 and #11: a slot ``tick`` held when it failed is still recorded.
+
+    ``tick`` takes a slot out of the plan or the wait queue, and then calls
+    the part that fails. The drain used to find that slot in neither place,
+    so it got no record: 74 slots taken, 73 recorded.
+
+    Args:
+        part: The dispatcher part that raises, once.
+        monkeypatch: Breaks that part, and notes every slot taken from the plan.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    clock = new_clock()
+    # A hung poll holds the one worker, so slots wait and expire; ``_launch`` needs a free one.
+    hung = {} if part == "_launch" else {device_id(0): Behaviour(icmp_s=10_000)}
+    scheduler = new_scheduler(
+        clock, ScriptedSteps(clock, hung), [make_target(i) for i in range(20)], workers=1,
+        poll_deadline_s=3600,
+    )  # fmt: skip
+    d = scheduler._dispatch
+    owner = d.gate if part == "offer" else d
+    real, pop_due, broken = getattr(owner, part), d.plan.pop_due, []
+    taken: list[tuple[DeviceId, int]] = []
+    in_hand: list[Slot] = []
+
+    def take(now_us: int) -> Slot | None:
+        """Pop a due slot from the plan, and note it.
+
+        Args:
+            now_us: As ``Plan.pop_due``.
+
+        Returns:
+            Slot | None: As ``Plan.pop_due``.
+
+        Raises:
+            None
+        """
+        slot = pop_due(now_us)
+        if slot is not None:
+            taken.append((slot.target.device_id, slot.due_us))
+        return slot
+
+    def fail_once() -> None:
+        """Fail the first call after the test breaks the part, noting the slots held.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            RuntimeError: On that call.
+        """
+        if broken:
+            broken.clear()
+            in_hand.extend(d.held)
+            raise RuntimeError("a bug in dispatch")
+
+    def sync_part(*args: object) -> object:
+        """Call the real part unless it fails now.
+
+        Args:
+            *args: As the real part.
+
+        Returns:
+            object: As the real part.
+
+        Raises:
+            RuntimeError: Once.
+        """
+        fail_once()
+        return real(*args)
+
+    async def async_part(*args: object) -> object:
+        """Await the real part unless it fails now.
+
+        Args:
+            *args: As the real part.
+
+        Returns:
+            object: As the real part.
+
+        Raises:
+            RuntimeError: Once.
+        """
+        fail_once()
+        return await real(*args)
+
+    monkeypatch.setattr(d.plan, "pop_due", take)
+    monkeypatch.setattr(owner, part, async_part if part == "emit_miss" else sync_part)
+    records, error = run_virtual(clock, _crash_at(scheduler, lambda: broken.append(1), 200))
+    assert isinstance(error, RuntimeError)
+    assert in_hand  # the crash came while ``tick`` held a slot
+    assert sorted((r.poll.device_id, r.slot_us) for r in records) == sorted(taken)
+    assert_every_slot_recorded(records, scheduler=scheduler)
+    held = {(slot.target.device_id, slot.due_us) for slot in in_hand}
+    misses = {r.miss for r in records if (r.poll.device_id, r.slot_us) in held}
+    assert misses == {MissReason.DRAINING}
+
+
+def test_svc_t07_a_cancelled_scheduler_ends_at_once_without_a_drain() -> None:
+    """SVC-T07, E.25 #11: a stop or a crash drains, but a cancelled ``run()`` ends at once.
+
+    The drain waits up to the grace for the polls in flight. A cancelled
+    run must not wait it out.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    clock = new_clock()
+    steps = ScriptedSteps(clock, behaviours={device_id(0): Behaviour(icmp_s=10_000)})
+    scheduler = new_scheduler(
+        clock, steps, [make_target(i) for i in range(20)], workers=1, poll_deadline_s=3600
+    )
+
+    async def cancel_at(at_s: float) -> asyncio.Task[None]:
+        """Run the scheduler, and cancel it at ``at_s``, with a poll in flight.
+
+        Args:
+            at_s: Virtual seconds before the cancel.
+
+        Returns:
+            asyncio.Task[None]: The ended run.
+
+        Raises:
+            None
+        """
+        runner = asyncio.create_task(scheduler.run())
+        await asyncio.sleep(at_s)
+        assert scheduler._dispatch.jobs  # the hung poll is in flight
+        runner.cancel()
+        await asyncio.wait([runner])
+        return runner
+
+    began = clock.monotonic()
+    runner = run_virtual(clock, cancel_at(200))
+    assert runner.cancelled()
+    assert abs(clock.monotonic() - began - 200) < 0.01  # no 15 s grace
+    assert not scheduler.snapshot().draining
 
 
 def test_shutdown_lets_short_polls_finish_and_keeps_partial_evidence() -> None:

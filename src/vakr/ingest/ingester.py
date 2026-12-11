@@ -13,8 +13,9 @@ When the backend fails, the batch stays in memory and in the spool, the
 write is retried with capped exponential backoff and jitter (at most
 ``WRITE_ATTEMPTS`` per cycle), and health reports the backlog and the
 error. ``begin_stop`` ends the retries and any backoff at once; ``stop`` then
-makes one last attempt. Polling is unaffected while the spool has room (STORE-014), and
-storage trouble is never reported as a target being down (invariant 2).
+makes the last write, with one attempt for each of at most two batches.
+Polling is unaffected while the spool has room (STORE-014), and storage
+trouble is never reported as a target being down (invariant 2).
 
 Dependencies:
     asyncio, random: Scheduling, worker threads, and backoff jitter.
@@ -143,9 +144,11 @@ class Ingester:
             self._nap.cancel()
 
     async def stop(self) -> None:
-        """Stop the loop, make one last write attempt (16.4 step 7), and close.
+        """Stop the loop, make the last write (16.4 step 7), and close.
 
-        Close the spool first (16.4 step 6), so this last batch includes everything.
+        Close the spool first (16.4 step 6), so the last write sees everything.
+        A batch whose write failed before the stop goes first. If it is stored,
+        one batch of the records after it follows. Each gets one attempt.
 
         Args:
             None
@@ -160,7 +163,10 @@ class Ingester:
         if self._task is not None:
             await self._task
         if self._reader is not None:
+            retry = self._pending is not None
             await self.cycle(attempts=1)
+            if retry and self._pending is None:  # what the drain spooled after it
+                await self.cycle(attempts=1)
             self._reader.close()
 
     def health(self) -> SpoolHealth:

@@ -12,6 +12,8 @@ and the next run stores it once (STORE-010, SPOOL-T04, INGEST-T03).
 
 ``shut_down`` also calls ``begin_stop`` when the stop begins (16.4 step 1),
 so the loop starts no cycle while the scheduler drains (E.36 decision 11).
+When the last attempt stores a batch that failed before, ``stop`` makes one
+more attempt, with the records spooled after that batch.
 
 Dependencies:
     pytest; vakr.ingest; tests.unit.ingest.spool_testkit.
@@ -298,3 +300,54 @@ def test_svc_t08_begin_stop_starts_no_cycle_and_stop_still_writes_last(tmp_path:
     assert run(scenario()) == 0  # the loop started no cycle after begin_stop
     assert [size for _, size in writer.calls] == [3]  # stop() wrote every record, once
     assert set(writer.store.observations) == {o.observation_id for o in records}
+
+
+def test_svc_t08_the_last_write_also_stores_what_came_after_a_failed_batch(tmp_path: Path) -> None:
+    """SVC-T08, SVC-003, STORE-010, STORE-014: the last write retries a failed batch, then the rest.
+
+    The write in flight when a stop begins can fail once and leave its batch
+    pending. The last write used to try only that batch. Records spooled
+    during the drain, the stop's own health report among them, then waited
+    for the next start, even when the store took writes again (E.36
+    decision 11).
+
+    Args:
+        tmp_path: Spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    first, later = interface_samples(3), interface_samples(2)
+    writer = FlakyWriter()
+    writer.failures = 1  # the write in flight fails once; then the store takes writes
+
+    async def scenario() -> int:
+        """Spool, begin the stop, fail one write, spool more, close the spool, and stop.
+
+        Args:
+            None
+
+        Returns:
+            int: What the failed cycle acknowledged.
+
+        Raises:
+            None
+        """
+        spool = Spool(spool_settings(tmp_path), COLLECTOR)
+        await spool.open()
+        ingester = Ingester(spool, writer, CAPS)
+        await ingester.start(run=False)
+        await spool.append(first)
+        ingester.begin_stop()
+        acknowledged = await ingester.cycle()  # one attempt: no retry once a stop began
+        await spool.append(later)  # spooled during the drain
+        await spool.close()
+        await asyncio.wait_for(ingester.stop(), 10)
+        return acknowledged
+
+    assert run(scenario()) == 0
+    assert [size for _, size in writer.calls] == [3, 3, 2]  # failed, retried, then the rest
+    assert set(writer.store.observations) == {o.observation_id for o in first + later}

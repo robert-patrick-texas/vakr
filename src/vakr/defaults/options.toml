@@ -447,7 +447,7 @@ max = 60
 default = "15s"
 since = "0.2.0"
 reload = "restart"
-description = "On shutdown, how long running polls get to finish before they are cancelled; every cancelled poll is still recorded, with the results of its finished steps (section 16.4). The rest of the stop takes up to 45s more, and systemd kills the collector when its stop takes longer than 120s, so the grace is at most 60s (Appendix E.27)."
+description = "On shutdown, how long running polls get to finish before they are cancelled; every cancelled poll is still recorded, with the results of its finished steps (section 16.4). The rest of the stop is planned for 45s more, and systemd kills the collector when its stop takes longer than 120s, so the grace is at most 60s (Appendix E.27)."
 
 [[options]]
 key = "icmp.probes"

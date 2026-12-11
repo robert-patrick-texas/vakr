@@ -374,12 +374,19 @@ def slots_by_device(records: Sequence[PollResult]) -> dict[DeviceId, list[int]]:
     return out
 
 
-def assert_every_slot_recorded(records: Sequence[PollResult], interval_s: int = 60) -> None:
+def assert_every_slot_recorded(
+    records: Sequence[PollResult], interval_s: int = 60, scheduler: Scheduler | None = None
+) -> None:
     """Assert each device has one record per slot: no gap, no duplicate (invariant 10).
+
+    The gaps between records cannot show a lost last slot. Given the
+    scheduler, the check also asks that each device's last record is the
+    slot just before its next planned one.
 
     Args:
         records: Scheduler records.
         interval_s: Expected spacing.
+        scheduler: The scheduler that made the records, after ``run()`` ended.
 
     Returns:
         None
@@ -387,11 +394,15 @@ def assert_every_slot_recorded(records: Sequence[PollResult], interval_s: int = 
     Raises:
         AssertionError: If any device skipped or repeated a slot.
     """
+    interval_us = interval_s * 1_000_000
     for device, slots in slots_by_device(records).items():
         ordered = sorted(slots)
         assert len(set(ordered)) == len(ordered), f"duplicate slot for {device}"
         gaps = {b - a for a, b in itertools.pairwise(ordered)}
-        assert gaps <= {interval_s * 1_000_000}, f"unrecorded slot for {device}: {gaps}"
+        assert gaps <= {interval_us}, f"unrecorded slot for {device}: {gaps}"
+        if scheduler is not None:
+            following = scheduler._dispatch.plan.next_slot_us(device)
+            assert following == ordered[-1] + interval_us, f"unrecorded last slot for {device}"
 
 
 def new_scheduler(

@@ -78,6 +78,7 @@ class Dispatcher:
         jobs: Polls in flight, by task.
         stopping: True once shutdown began; no new polls start.
         admits: False while storage refuses new work (6.4); due slots are then missed.
+        held: Slots that ``tick`` took out and has not yet placed; a drain records them.
     """
 
     def __init__(
@@ -108,6 +109,7 @@ class Dispatcher:
         self.jobs: dict[asyncio.Task[None], Job] = {}
         self.stopping = False
         self.admits: Callable[[], bool] = lambda: True
+        self.held: list[Slot] = []
         self._waker: asyncio.Future[None] | None = None
 
     def wake(self) -> None:
@@ -161,6 +163,10 @@ class Dispatcher:
     async def tick(self) -> None:
         """Expire, admit, and start everything that is due now.
 
+        A slot stays in ``held`` from when it leaves the plan or the wait
+        queue until it is recorded, queued, or started. If this step fails,
+        the drain records it, so a crash loses no slot (E.25 #8 and #11).
+
         Args:
             None
 
@@ -172,15 +178,23 @@ class Dispatcher:
         """
         self.timeline.check_step()
         now, max_delay = self.timeline.now_us(), self._settings.max_start_delay_us
-        for miss in self.gate.expire(now, max_delay):
+        expired = self.gate.expire(now, max_delay)
+        self.held = [miss.slot for miss in expired]
+        for miss in expired:
             await self.emit_miss(miss)
+            del self.held[0]
         while (slot := self.plan.pop_due(now)) is not None:
+            self.held = [slot]
             if not self.admits():
                 await self.emit_miss(Miss(slot, MissReason.STORAGE_FULL))
             elif (miss := self.gate.offer(slot, now, max_delay)) is not None:
+                self.held = [miss.slot]  # when it supersedes an older slot, ``slot`` waits
                 await self.emit_miss(miss)
+            self.held = []
         while not self.stopping and (ready := self.gate.start_next()) is not None:
+            self.held = [ready]
             self._launch(ready)
+            self.held = []
 
     async def pause(self) -> None:
         """Sleep until the next due slot or wait expiry, or until woken.
@@ -233,21 +247,7 @@ class Dispatcher:
         job = Job(started, PollProgress())
         task = asyncio.create_task(self._execute(job))
         self.jobs[task] = job
-        task.add_done_callback(self._forget)
-
-    def _forget(self, task: asyncio.Task[None]) -> None:
-        """Drop a finished task from the in-flight table.
-
-        Args:
-            task: The finished task.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self.jobs.pop(task, None)
+        task.add_done_callback(lambda done: self.jobs.pop(done, None))
 
     async def _execute(self, job: Job) -> None:
         """Run a poll, record it, and free its worker.

@@ -48,7 +48,7 @@ _LOG = logging.getLogger(__name__)
 
 
 async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[None]]) -> None:
-    """Stop in 16.4 order within the stop budget.
+    """Stop in 16.4 order, and log how long it took against the stop budget.
 
     Args:
         service: The service.
@@ -63,7 +63,7 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
     began = service.clock.monotonic()
     ended = {name: task for name, task in tasks.items() if task.done()}
     for name, task in ended.items():  # every part runs until the stop: one that ended failed
-        note_failure(service, name, task)
+        note_failure(service, name, task, stopping=False)
     notify("STOPPING=1\nSTATUS=draining")
     service.loops_stop.set()
     service.upkeep.stop()
@@ -79,7 +79,7 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
     await asyncio.gather(*tasks.values(), *service.reloads, return_exceptions=True)
     for name, task in tasks.items():
         if name not in ended and not task.cancelled() and task.exception() is not None:
-            note_failure(service, name, task)  # return_exceptions above must not hide it
+            note_failure(service, name, task, stopping=True)  # return_exceptions must not hide it
     await service.parts.spool.close()
     await service.ingester.stop()
     await write_checkpoint(service)
@@ -96,13 +96,17 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
     )
 
 
-def note_failure(service: CollectorService, name: str, task: asyncio.Task[None]) -> None:
+def note_failure(
+    service: CollectorService, name: str, task: asyncio.Task[None], *, stopping: bool
+) -> None:
     """Log a part that ended on its own, and make the run exit 1.
 
     Args:
         service: The service.
         name: The part's name, as the log shows it.
         task: The part's finished task.
+        stopping: True when the part failed after the stop began, so the
+            line does not say the failure starts the stop.
 
     Returns:
         None
@@ -113,8 +117,9 @@ def note_failure(service: CollectorService, name: str, task: asyncio.Task[None])
     service.failed = name
     error = None if task.cancelled() else task.exception()
     _LOG.error(
-        "%s stopped unexpectedly (%s); shutting down",
+        "%s stopped unexpectedly (%s)%s",
         name,
         type(error).__name__,
+        " during the stop" if stopping else "; shutting down",
         extra={"event_id": "collector.component_failed"},
     )

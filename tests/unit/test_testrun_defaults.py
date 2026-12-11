@@ -51,7 +51,7 @@ def test_qg013_pyproject_holds_the_appendix_e40_defaults() -> None:
     """
     config = load_config(ROOT / "pyproject.toml")
     limits, rules = config.limits, config.rules
-    assert (limits.min_workers, limits.max_workers) == (2, 8)
+    assert (limits.min_workers, limits.max_workers) == (2, 16)
     assert (limits.sample, limits.poll, limits.max_wait) == (1, 15, 600)
     assert limits.small_host_cpus == 8  # the Architect, 2026-12-11
     assert limits.memory_per_worker == 1024 * 2**20

@@ -4786,7 +4786,7 @@ Decisions taken with the M6 review (2026-10-27):
 | Setting | Default | Notes |
 |---|---|---|
 | Workers | One per idle CPU, as far as the free memory allows | Idle CPUs: the idle share of all CPU time during the sample, times the CPUs the process may use, rounded to a whole CPU. A cgroup v2 CPU quota (`cpu.max`) or memory limit (`memory.max` less `memory.current`) above the process narrows both |
-| Most workers | 8 | Measured on 2026-12-04 on a shared 32-CPU host, with coverage: serial 161 s; 4 workers 50 s; 6 workers 37 s; 8, 16 and 32 workers about 34 s each. The two slowest tests, 12 s each, and the coverage merge set the floor. The host is shared, so the cap stays at 8; raise it in `[tool.testrun]` |
+| Most workers | 16 | The Architect raised the cap from 8 to 16 on 2026-12-11, when 16 workers took 30 to 32 s against 35 s for 8 on a 64-CPU host, with coverage. Measured on 2026-12-04 on a shared 32-CPU host: serial 161 s; 4 workers 50 s; 6 workers 37 s; 8, 16 and 32 workers about 34 s each, when the two slowest tests, 12 s each, and the coverage merge set the floor |
 | Memory per worker | 1024 MiB | The largest worker used 318 MiB |
 | Busy host | Fewer than 2 workers fit; on a host with one CPU, fewer than one | Then a small host waits |
 | Small host | 8 CPUs or fewer (`small-host-cpus`) | Only a small host waits while busy. A busy host with more CPUs starts at once with what is free, at least one worker (decision 6). The CPUs that count are the ones the process may use: its CPU affinity, narrowed by a cgroup v2 CPU quota |

@@ -13,7 +13,7 @@
 
 `make test` and `make test-changed` run pytest with [pytest-xdist](https://pypi.org/project/pytest-xdist/) through [`tools/testrun`](../../tools/testrun/README.md). Before it starts, testrun measures the host for one second:
 
-- It allows one worker for each idle CPU, rounded to a whole CPU, as far as the free memory allows (1 GiB for each worker), and never more than 8 workers. On this project's tests, 8, 16 and 32 workers all take about the same time.
+- It allows one worker for each idle CPU, rounded to a whole CPU, as far as the free memory allows (1 GiB for each worker), and never more than 16 workers (the Architect's decision of 2026-12-11).
 - In a container or a systemd scope with a cgroup v2 CPU quota or memory limit, the smaller of the host and the limit counts.
 - When fewer than 2 workers fit, the host is busy. A host with only one CPU is free when that CPU is idle.
 - Only a small host waits: one with 8 CPUs or fewer. testrun checks a busy small host again every 15 seconds, for at most 10 minutes, and then starts anyway with what is free, at least one worker. The wait keeps the tests from overloading a small development host, which makes them flaky.

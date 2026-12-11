@@ -27,7 +27,7 @@ Example:
 import asyncio
 import math
 import selectors
-from collections.abc import Coroutine, Mapping
+from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -40,23 +40,12 @@ class VirtualDeadlockError(RuntimeError):
     """The loop had nothing ready and no timer: a real loop would hang."""
 
 
-def _fd(fileobj: Any) -> int:
-    """Return the file descriptor of a selectable object.
+class _TimeOnlySelector(selectors.SelectSelector):
+    """Keeps the loop's registrations, reports no I/O, and advances virtual time.
 
-    Args:
-        fileobj: An integer descriptor or an object with ``fileno()``.
-
-    Returns:
-        int: The descriptor.
-
-    Raises:
-        None
+    Only ``select`` is replaced, so the self-pipe is registered as usual and
+    ``select.select`` is never called.
     """
-    return fileobj if isinstance(fileobj, int) else fileobj.fileno()
-
-
-class _TimeOnlySelector(selectors.BaseSelector):
-    """Accepts registrations, reports no I/O, and advances virtual time."""
 
     def __init__(self, clock: ManualClock) -> None:
         """Bind the selector to the clock it advances.
@@ -70,40 +59,8 @@ class _TimeOnlySelector(selectors.BaseSelector):
         Raises:
             None
         """
+        super().__init__()
         self._clock = clock
-        self._keys: dict[int, selectors.SelectorKey] = {}
-
-    def register(self, fileobj: Any, events: int, data: Any = None) -> selectors.SelectorKey:
-        """Remember a registration (the loop's self-pipe).
-
-        Args:
-            fileobj: The selectable object.
-            events: Event mask.
-            data: Attached data.
-
-        Returns:
-            selectors.SelectorKey: The key.
-
-        Raises:
-            None
-        """
-        key = selectors.SelectorKey(fileobj, _fd(fileobj), events, data)
-        self._keys[key.fd] = key
-        return key
-
-    def unregister(self, fileobj: Any) -> selectors.SelectorKey:
-        """Forget a registration.
-
-        Args:
-            fileobj: The selectable object.
-
-        Returns:
-            selectors.SelectorKey: The removed key.
-
-        Raises:
-            KeyError: If it was not registered.
-        """
-        return self._keys.pop(_fd(fileobj))
 
     def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
         """Advance the clock to the next timer instead of waiting.
@@ -123,34 +80,6 @@ class _TimeOnlySelector(selectors.BaseSelector):
             # Round up to the clock's microsecond step so the timer is due on wake-up.
             self._clock.advance(timedelta(microseconds=math.ceil(timeout * 1e6)))
         return []
-
-    def get_map(self) -> Mapping[Any, selectors.SelectorKey]:
-        """Return the registrations.
-
-        Args:
-            None
-
-        Returns:
-            Mapping[Any, selectors.SelectorKey]: Keys by descriptor.
-
-        Raises:
-            None
-        """
-        return self._keys
-
-    def close(self) -> None:
-        """Drop all registrations.
-
-        Args:
-            None
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self._keys.clear()
 
 
 class VirtualTimeLoop(asyncio.SelectorEventLoop):

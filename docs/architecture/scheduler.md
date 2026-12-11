@@ -115,6 +115,6 @@ On stop (section 16.4), the scheduler stops starting polls, gives running polls 
 - `Scheduler(clock, settings, ids, steps, sink)` with `replan(targets)`, `run()`, `stop()`, and `snapshot()` is the whole interface. Build targets with `targets_from_devices` and settings with `settings_from_config`. Call `replan` just before `run`.
 - The ICMP and SNMP collectors implement the `IcmpStep` and `SnmpStep` protocols in `vakr.scheduler.steps`. A step returns what the target did and raises only for collector-side failures.
 - `scheduler_problems(config)` reports the cross-key rule (`late_after` must not exceed `max_start_delay`) for `vakr config validate`.
-- Tests run the real scheduler on a virtual-time event loop (`tests/unit/scheduler/sched_simloop.py`): a simulated day of 100 devices takes about 20 seconds and shows healthy completion p95 under 15 s and p99 under 30 s (TEST-004).
+- Tests run the real scheduler on a virtual-time event loop (`tests/unit/scheduler/sched_simloop.py`): a simulated day of 100 devices takes about 12 seconds and shows healthy completion p95 under 15 s and p99 under 30 s (TEST-004).
 
 Not in the MVP: worker affinity across several worker processes (SCHED-014), cost-weighted ordering (SCHED-015), and adaptive interval changes (ADAPT-002 to ADAPT-007).

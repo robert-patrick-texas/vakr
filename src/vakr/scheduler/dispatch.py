@@ -245,9 +245,7 @@ class Dispatcher:
             ctx, slot.due_us, start_us, self._clock.now_utc(), self._ids.worker_id
         )
         job = Job(started, PollProgress())
-        task = asyncio.create_task(self._execute(job))
-        self.jobs[task] = job
-        task.add_done_callback(lambda done: self.jobs.pop(done, None))
+        self.jobs[asyncio.create_task(self._execute(job))] = job
 
     async def _execute(self, job: Job) -> None:
         """Run a poll, record it, and free its worker.
@@ -272,6 +270,8 @@ class Dispatcher:
         finally:
             self.gate.end_session(device_id)
             self.gate.release_worker()
+            # Leave ``jobs`` here: a done callback would cost the loop one more round per poll.
+            self.jobs.pop(asyncio.current_task(), None)
             if self.gate.waiting:
                 self.wake()
 

@@ -26,7 +26,6 @@ tag="$image:run-$$"
 playwright=$(node -p "require('./web/package-lock.json').packages['node_modules/playwright-core'].version")
 
 trap 'docker image rm "$tag" >/dev/null 2>&1 || true' EXIT
-trap 'exit 130' INT TERM
 
 echo "web-e2e: building $image (the first build takes a few minutes)"
 # The build context is only the files the image copies, not the whole checkout.
@@ -35,6 +34,19 @@ tar -cf - tests/e2e/container/Containerfile .python-version pyproject.toml uv.lo
     | docker build --quiet --build-arg "PLAYWRIGHT=$playwright" \
         --file tests/e2e/container/Containerfile --tag "$image" --tag "$tag" - >/dev/null
 
+# Playwright itself is the child of the container's init, which hands it a stop;
+# npx would not pass the stop on.
 docker run --rm --init --network=none --shm-size=1g --name "vakr-e2e-$$" \
     --user "$(id -u):$(id -g)" --env CI --env VAKR_E2E_SERVER_LOG \
-    --volume "$PWD:/work" --workdir /work/web "$tag" npx playwright test "$@"
+    --volume "$PWD:/work" --workdir /work/web "$tag" ./node_modules/.bin/playwright test "$@" &
+pid=$!
+# The shell runs a trap only when `wait` returns, so the client runs in the
+# background. A stop goes on to the client, which hands it to the container;
+# then the script waits again, until the tests have stopped.
+trap 'kill -INT "$pid" 2>/dev/null || true' INT
+trap 'kill -TERM "$pid" 2>/dev/null || true' TERM
+while :; do
+    if wait "$pid"; then status=0; else status=$?; fi
+    kill -0 "$pid" 2>/dev/null || break
+done
+exit "$status"

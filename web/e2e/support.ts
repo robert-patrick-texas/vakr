@@ -29,8 +29,8 @@ export const test = playwrightTest.extend<
 	files: [
 		// Playwright reads the first argument's fixture names, so it must be a pattern.
 		// eslint-disable-next-line no-empty-pattern
-		async ({}, use, worker) => {
-			const files = new FileServers(worker.workerIndex);
+		async ({}, use) => {
+			const files = new FileServers();
 			await use(files);
 			await files.close();
 		},
@@ -40,6 +40,7 @@ export const test = playwrightTest.extend<
 		const server = await files.get('normal', info.file);
 		current = server.fixtures;
 		await use(server);
+		current = undefined;
 	},
 	degraded: async ({ files }, use, info) => use(await files.get('no-telemetry', info.file)),
 	baseURL: async ({ normal }, use) => use(normal.url)

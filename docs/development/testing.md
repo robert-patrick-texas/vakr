@@ -101,7 +101,7 @@ A tool's code reached only through a subprocess or a string built at run time, a
 
 ## Browser tests
 
-`make web-e2e` runs the web UI's Playwright suite (WEB-T01 to WEB-T11). It is not part of `make check`. It runs on one Playwright worker for each CPU, at most 16, and gives each spec file fresh servers on ports the operating system picks (blueprint Appendix E.40 decision 5). So a spec file never depends on another file's changes, and two runs can go side by side.
+`make web-e2e` runs the web UI's Playwright suite (WEB-T01 to WEB-T11). It is not part of `make check`. It runs on one Playwright worker for each CPU, at most 16, and gives each spec file fresh servers on ports the operating system picks (blueprint Appendix E.40 decision 5). So a spec file never depends on another file's changes, and runs from two checkouts can go side by side.
 
 It runs in a container with no network, so it can run beside `make package-test` and other work that starts containers: on the host, each such start or stop makes Chromium fail the requests it has in flight. `VAKR_E2E_CONTAINER=0` runs it on the host, as CI does. [Developing the web UI](web.md#end-to-end-tests) has the details.
 

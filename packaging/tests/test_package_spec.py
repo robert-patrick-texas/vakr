@@ -247,6 +247,11 @@ def test_build_inputs_are_pinned() -> None:
     # ADR-035 #16: the builder, CI, and the release host run the release web/.node-version pins.
     pinned = (PKG.parent / "web/.node-version").read_text(encoding="utf-8").strip()
     assert node.group(1) == pinned
+    # The browser tests' image takes the same uv and Node images (WEB-T01 to WEB-T11).
+    e2e = (PKG.parent / "tests/e2e/container/Containerfile").read_text(encoding="utf-8")
+    for image in ("ghcr.io/astral-sh/uv:", "node:"):
+        line = re.compile(rf"^FROM {re.escape(image)}\S+", re.MULTILINE)
+        assert line.findall(e2e) == line.findall(dockerfile), image
     assert "nfpm/v2/cmd/nfpm@v2.49.1" in dockerfile
     requirements = [
         line

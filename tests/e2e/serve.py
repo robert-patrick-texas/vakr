@@ -151,33 +151,46 @@ def temp_root() -> Path:
     return root
 
 
-def start_server(install: Install, web_dir: Path, port: int) -> subprocess.Popen[bytes]:
-    """Start ``vakr api serve`` on the install and wait until it answers.
+def start_server(install: Install, web_dir: Path) -> subprocess.Popen[bytes]:
+    """Start ``vakr api serve`` on the install, as the unit does.
 
     Args:
         install: The seeded install.
         web_dir: The web build.
+
+    Returns:
+        subprocess.Popen[bytes]: The server, maybe not answering yet.
+
+    Raises:
+        OSError: If the process cannot start.
+    """
+    env = {k: v for k, v in os.environ.items() if k not in PASSWORD_ENV.values()}
+    env |= {"VAKR_ROOT": str(install.paths.root), "VAKR_WEB_DIR": str(web_dir.resolve())}
+    return subprocess.Popen([sys.executable, "-m", "vakr.cli.main", "api", "serve"], env=env)
+
+
+def wait_ready(child: subprocess.Popen[bytes], port: int) -> None:
+    """Wait until the server answers ``/api/v1/health/live``.
+
+    Args:
+        child: The server.
         port: Its TCP port.
 
     Returns:
-        subprocess.Popen[bytes]: The running server.
+        None
 
     Raises:
         RuntimeError: If it exits or does not answer within ``READY_TIMEOUT_S``.
     """
-    env = {k: v for k, v in os.environ.items() if k not in PASSWORD_ENV.values()}
-    env |= {"VAKR_ROOT": str(install.paths.root), "VAKR_WEB_DIR": str(web_dir.resolve())}
-    child = subprocess.Popen([sys.executable, "-m", "vakr.cli.main", "api", "serve"], env=env)
     deadline = time.monotonic() + READY_TIMEOUT_S
     while time.monotonic() < deadline:
         if child.poll() is not None:
             raise RuntimeError(f"vakr api serve exited with {child.returncode}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/health/live", timeout=2):
-                return child
+                return
         except OSError:
             time.sleep(0.2)
-    child.terminate()
     raise RuntimeError(f"vakr api serve did not answer on port {port}")
 
 
@@ -247,7 +260,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         fixtures = install.seeded.fixtures(args.scenario, install.anchor)
         args.fixtures_out.parent.mkdir(parents=True, exist_ok=True)
         args.fixtures_out.write_text(json.dumps(fixtures, indent=2, sort_keys=True) + "\n")
-        child = start_server(install, args.web_dir, port)
+        # main holds the server before the wait, so a stop during it stops the server too.
+        child = start_server(install, args.web_dir)
+        wait_ready(child, port)
         holder.close()
         print(f"e2e-serve: ready on http://127.0.0.1:{port} ({args.scenario})", flush=True)
         return run_until_stopped(install, child)

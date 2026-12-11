@@ -5,16 +5,19 @@
  * A server is `python -m tests.e2e.serve`, run from the repository root: a real
  * `vakr api serve` on a freshly seeded SQLite install, on a loopback port the operating
  * system picks. It prints its address when it answers, and writes the seeded UUIDs to a
- * file, which is read once and deleted. Each spec file gets new servers, so a file never
- * sees what another file changed, whatever the order and the worker. Two runs can go side
- * by side, since no port is fixed. The passwords reach the servers through the
- * environment only. `VAKR_E2E_SERVER_LOG=1` shows the servers' logs; a server that fails
- * to start puts its last log lines in the error.
+ * file in a new temporary folder, which is read once and deleted. Each spec file gets new
+ * servers, so a file never sees what another file changed, whatever the order and the
+ * worker. Runs from two checkouts can go side by side, since no port is fixed; two runs
+ * from one checkout would share its report folders. The passwords reach the servers
+ * through the environment only. `VAKR_E2E_SERVER_LOG=1` shows the servers' logs; a
+ * server that fails to start puts its last log lines in the error.
  *
  * @packageDocumentation
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 /** The seeded fleet's names and UUIDs. */
@@ -91,21 +94,24 @@ function readyUrl(child: ChildProcess, scenario: Scenario): Promise<string> {
  * Start one server and wait until it answers.
  *
  * @param scenario - Which install to seed.
- * @param name - Unique in the run; names the fixtures file.
  * @returns The running server.
  */
-async function start(scenario: Scenario, name: string): Promise<Running> {
-	const out = `test-results/.fixtures/${name}-${scenario}.json`;
-	const child = spawn(
-		'uv',
-		['run', 'python', '-m', 'tests.e2e.serve', '--port', '0', '--web-dir', 'web/build',
-			'--fixtures-out', `web/${out}`, '--scenario', scenario], // prettier-ignore
-		{ cwd: '..', stdio: ['ignore', 'pipe', 'pipe'] }
-	);
-	const url = await readyUrl(child, scenario);
-	const fixtures = JSON.parse(readFileSync(out, 'utf8')) as Fixtures;
-	rmSync(out);
-	return { child, server: { url, fixtures } };
+async function start(scenario: Scenario): Promise<Running> {
+	const folder = mkdtempSync(join(tmpdir(), 'vakr-e2e-fixtures-'));
+	const out = join(folder, `${scenario}.json`);
+	try {
+		const child = spawn(
+			'uv',
+			['run', 'python', '-m', 'tests.e2e.serve', '--port', '0', '--web-dir', 'web/build',
+				'--fixtures-out', out, '--scenario', scenario], // prettier-ignore
+			{ cwd: '..', stdio: ['ignore', 'pipe', 'pipe'] }
+		);
+		const url = await readyUrl(child, scenario);
+		const fixtures = JSON.parse(readFileSync(out, 'utf8')) as Fixtures;
+		return { child, server: { url, fixtures } };
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
 }
 
 /**
@@ -128,14 +134,8 @@ function stop(child: ChildProcess): Promise<void> {
 /** One worker's servers: those of the spec file it runs now, started when a test asks. */
 export class FileServers {
 	private file = '';
-	private count = 0;
 	private readonly running = new Map<Scenario, Promise<Running>>();
 	private readonly stopping: Promise<void>[] = [];
-
-	/**
-	 * @param worker - The worker's index, unique in the run.
-	 */
-	constructor(private readonly worker: number) {}
 
 	/**
 	 * The current file's server of a scenario; a new file stops the last file's servers.
@@ -151,8 +151,7 @@ export class FileServers {
 		}
 		let started = this.running.get(scenario);
 		if (!started) {
-			this.count += 1;
-			started = start(scenario, `w${this.worker}-${this.count}`);
+			started = start(scenario);
 			this.running.set(scenario, started);
 		}
 		return (await started).server;

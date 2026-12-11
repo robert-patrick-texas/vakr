@@ -30,7 +30,7 @@ $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote   # and MP
 | `MPOS_HOLD_SECONDS` | 300 | 120 | MPOS-T01's composite window, MPOS-T02's backfill window, and MPOS-T03's outage |
 | `MPOS_DEVICES` | 8 | 8 | Simulated devices (2 to 200); west is cut from the first half |
 | `MPOS_FEATURES` | none | none | `roles`, `replication`: turn on the checks that need M5 parts A and B; `promote` (with both) runs MPOS-T05 |
-| `MPOS_KEEP` | 0 | 0 | 1 keeps the containers afterwards, to look inside with `docker exec` |
+| `MPOS_KEEP` | 0 | 0 | 1 keeps the containers afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<pid>`: remove it by name when done |
 
 The **Two positions** GitHub workflow (`.github/workflows/mpos.yml`) runs quick mode by hand only (Actions → Two positions → Run workflow), with an optional features list. It uploads the logs when it fails.
 

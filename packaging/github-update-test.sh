@@ -49,12 +49,18 @@ EXPECTED_FP=$(grep -v '^#' packaging/release-signers | awk 'NF {print $3, $4}' |
 echo "github-update-test: $REPO $FROM -> $TO (release key $EXPECTED_FP)"
 
 name=vakr-github-update-$$
-docker build --quiet --tag vakr-systemd-test - <packaging/container/Dockerfile.systemd >/dev/null
-cleanup() { docker rm --force "$name" >/dev/null 2>&1 || true; }
+# This run's own tag: a build elsewhere that moves the shared tag must not take the
+# image this run's containers start from (a tag of its own per build, as package-test).
+image=vakr-systemd-test:run-$$
+cleanup() {
+    docker rm --force "$name" >/dev/null 2>&1 || true
+    docker image rm "$image" >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
+docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
 docker run --detach --name "$name" --privileged --cgroupns=private "${ICMP_RANGE_OPT[@]}" \
     --tmpfs /run --tmpfs /run/lock -v "$PWD/packaging/container:/test:ro" \
-    vakr-systemd-test >/dev/null
+    "$image" >/dev/null
 for _ in $(seq 60); do
     state=$(docker exec "$name" systemctl is-system-running 2>/dev/null || true)
     case $state in running | degraded) break ;; esac

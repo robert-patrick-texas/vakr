@@ -23,7 +23,7 @@
 #   MPOS_HOLD_SECONDS       T01's composite and T03's windows (default 300, quick 120)
 #   MPOS_DEVICES            simulated devices, 2 to 200 (default 8)
 #   MPOS_FEATURES           comma list: roles, replication, promote (default none)
-#   MPOS_KEEP               1 keeps the containers after the run, for debugging
+#   MPOS_KEEP               1 keeps the containers and the run's image tag, for debugging
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
@@ -38,10 +38,18 @@ partition=${MPOS_PARTITION_SECONDS:-$partition}
 window=${MPOS_HOLD_SECONDS:-$window}
 devices=${MPOS_DEVICES:-8}
 work=dist/mpos-test
+# This run's own tag: a build elsewhere that moves the shared tag must not take the
+# image this run's containers start from (a tag of its own per build, as package-test).
+image=vakr-systemd-test:run-$$
 
 cleanup() {
     if [ "$failures" -gt 0 ]; then collect_logs; fi
-    if [ "${MPOS_KEEP:-0}" = 1 ]; then echo "mpos: containers kept (MPOS_KEEP=1)"; else remove_all; fi
+    if [ "${MPOS_KEEP:-0}" = 1 ]; then
+        echo "mpos: containers and image $image kept (MPOS_KEEP=1)"
+    else
+        remove_all
+        docker image rm "$image" >/dev/null 2>&1 || true
+    fi
 }
 
 section "setup: package, fleet, containers"
@@ -73,7 +81,7 @@ kept_names=("${names[@]:half}")
 export DEVICE_COUNT
 
 trap cleanup EXIT
-docker build --quiet --tag vakr-systemd-test - <packaging/container/Dockerfile.systemd >/dev/null
+docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
 docker network create --subnet "${INTER_PREFIX}0/24" vakr-mpos-inter >/dev/null
 docker network create --subnet "${DEV_PREFIX}0/24" vakr-mpos-dev >/dev/null
 mounts=(--volume "$PWD/$work:/work:ro" --volume "$PWD/tests/system/mpos:/mpos:ro")
@@ -102,7 +110,7 @@ start_node() {
     name=$(container_of "$node")
     docker run --detach --name "$name" --hostname "$node" --privileged --cgroupns=private \
         "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network vakr-mpos-inter --ip "$inter" \
-        "${mounts[@]}" vakr-systemd-test >/dev/null &&
+        "${mounts[@]}" "$image" >/dev/null &&
         docker network connect --ip "$dev" vakr-mpos-dev "$name" && wait_systemd "$node" &&
         on_sh "$node" "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && \
             cp /work/vakr.deb /tmp/ && chmod 0644 /tmp/vakr.deb && \

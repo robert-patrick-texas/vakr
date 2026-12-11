@@ -28,7 +28,7 @@ $ make resilience-test DEB=... RESIL_SCENARIOS=restart,power   # some scenarios 
 | `RESIL_OUTAGE` | 180 | Seconds the telemetry store stays unavailable in S3 |
 | `RESIL_SCENARIOS` | `update,restart,reboot,storage,power` | Which scenarios run; they always run in this order. Without `update`, the node installs the package under test directly. |
 | `RESIL_FROM` | the newest published release before the package | The release S0 installs first and updates from |
-| `RESIL_KEEP` | 0 | 1 keeps the containers afterwards, to look inside with `docker exec` |
+| `RESIL_KEEP` | 0 | 1 keeps the containers afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<pid>`: remove it by name when done |
 | `RESIL_NET_PREFIX` | `172.29.86.` | The device network's first three octets |
 
 Each check prints `PASS` or `FAIL`, as the package tests do, the accounting prints its report, and the run ends with a summary. Any `FAIL` makes it exit 1.

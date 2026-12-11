@@ -27,7 +27,7 @@
 #   RESIL_SCENARIOS    comma list of update, restart, reboot, storage, power (default all)
 #   RESIL_FROM         the release S0 updates from (default: the newest published
 #                      release before the package)
-#   RESIL_KEEP         1 keeps the containers after the run, for debugging
+#   RESIL_KEEP         1 keeps the containers and the run's image tag, for debugging
 #   RESIL_NET_PREFIX   the device network's first three octets (default 172.29.86.)
 # See docs/development/resilience-tests.md.
 set -uo pipefail
@@ -44,10 +44,18 @@ devices=${RESIL_DEVICES:-8}
 outage=${RESIL_OUTAGE:-180}
 scenarios=${RESIL_SCENARIOS:-update,restart,reboot,storage,power}
 wants() { [[ ",$scenarios," == *",$1,"* ]]; }
+# This run's own tag: a build elsewhere that moves the shared tag must not take the
+# image this run's containers start from (a tag of its own per build, as package-test).
+image=vakr-systemd-test:run-$$
 
 cleanup() {
     if [ "$failures" -gt 0 ]; then collect_logs; fi
-    if [ "${RESIL_KEEP:-0}" = 1 ]; then echo "resilience: containers kept (RESIL_KEEP=1)"; else remove_all; fi
+    if [ "${RESIL_KEEP:-0}" = 1 ]; then
+        echo "resilience: containers and image $image kept (RESIL_KEEP=1)"
+    else
+        remove_all
+        docker image rm "$image" >/dev/null 2>&1 || true
+    fi
 }
 
 section "setup: package, fleet, containers"
@@ -79,7 +87,7 @@ DEVICE_COUNT=${#ips[@]}
 export DEVICE_COUNT
 
 trap cleanup EXIT
-docker build --quiet --tag vakr-systemd-test - <packaging/container/Dockerfile.systemd >/dev/null
+docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
 docker network create --subnet "${NET_PREFIX}0/24" "$NETWORK" >/dev/null ||
     { fail "network $NETWORK (${NET_PREFIX}0/24) is created"; exit 1; }
 mounts=(--volume "$PWD/$WORK:/work:ro" --volume "$PWD/tests/system/resilience:/acc06:ro")
@@ -104,7 +112,7 @@ check "snmpsim listens on all $DEVICE_COUNT device addresses" wait_until 120 sim
 # Boot, install, and first-run setup the way docs/operations/install.md describes.
 docker run --detach --name "$NODE" --hostname acc06 --privileged --cgroupns=private \
     "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network "$NETWORK" --ip "$NODE_IP" \
-    "${mounts[@]}" vakr-systemd-test >/dev/null
+    "${mounts[@]}" "$image" >/dev/null
 check "the node boots systemd" wait_systemd
 check "the package installs (${installed_deb##*/})" on_sh "export DEBIAN_FRONTEND=noninteractive; \
     apt-get -qq update && cp $installed_deb /tmp/vakr.deb && chmod 0644 /tmp/vakr.deb && \

@@ -2,7 +2,8 @@
 
 A small, portable test runner: it runs pytest on as many workers as the host has free, and between releases it runs fewer tests when only a tool, a document or a test file changed.
 
-- **Load-aware workers.** It samples the host's CPU use for a second and reads the free memory. It starts one pytest-xdist worker per idle CPU, rounded to a whole CPU, as far as the free memory and a cap allow. A cgroup v2 CPU quota or memory limit (`cpu.max`, `memory.max`), as in a container, narrows both. When fewer workers than the minimum are free (or fewer than all CPUs, on a host with fewer CPUs than the minimum), the host is busy: it checks again every poll period, and after the longest wait it starts anyway with what is free, at least one worker.
+- **Load-aware workers.** It samples the host's CPU use for a second and reads the free memory. It starts one pytest-xdist worker per idle CPU, rounded to a whole CPU, as far as the free memory and a cap allow. A cgroup v2 CPU quota or memory limit (`cpu.max`, `memory.max`), as in a container, narrows both. When fewer workers than the minimum are free (or fewer than all CPUs, on a host with fewer CPUs than the minimum), the host is busy.
+- **Only a small host waits.** A busy host with `small-host-cpus` CPUs or fewer checks again every poll period, and after the longest wait it starts anyway with what is free, at least one worker. The wait keeps a run from overloading a small host and making its tests flaky. A busy host with more CPUs starts that way at once: it never waits. The CPUs that count are the ones the process may use: its CPU affinity (`taskset`, a cpuset), narrowed by a cgroup CPU quota. So a container with a 4-CPU quota on a 64-CPU host is a small host: the run can use only 4 CPUs, and they overload as easily as a small host's.
 - **Changed-area runs.** With `--changed`, it asks git which files changed since a base ref. A change to a tool, a document or a test file selects the test files that cover it; any other change runs every test.
 
 It needs Python 3.15, pytest and pytest-xdist in the project's environment, git for `--changed`, and Linux (`/proc`) for the load check. The folder of the config file must be the repository's top folder. It never imports the code it maps: it reads Python files with `ast`.
@@ -27,6 +28,7 @@ Each decision is one line on stderr, then pytest's own output follows:
 testrun: changed files: 3; test files selected: 12
 testrun: host busy (0.8 of 4 CPUs idle, 12 GiB memory free); checking again in 15 s
 testrun: 3 workers (3.4 of 4 CPUs idle, 12 GiB memory free)
+testrun: host busy; more than 8 CPUs, so no wait; starting anyway with 1 worker (1.4 of 64 CPUs idle, 370 GiB memory free)
 ```
 
 | Exit status | Meaning |
@@ -68,6 +70,7 @@ memory-per-worker-mib = 1024
 sample-seconds = 1         # how long CPU use is sampled
 poll-seconds = 15          # how often a busy host is checked again
 max-wait-seconds = 600     # the longest wait for a busy host
+small-host-cpus = 8        # only a host with this many CPUs or fewer waits while busy
 tool-folders = []          # self-contained tool folders with their own tests, such as ["tools/*"]
 documents = []             # files no code runs, such as ["docs/**", "*.md"]
 always = []                # test files that run on every change

@@ -128,6 +128,7 @@ memory-per-worker-mib = 1024
 sample-seconds = 1
 poll-seconds = 15
 max-wait-seconds = 600
+small-host-cpus = 8  # only a host with this many CPUs or fewer waits while busy
 # make test-changed narrows the run only for these; any other change runs every test
 # (docs/development/testing.md). Each tool folder has its own tests beside its code.
 tool-folders = ["tools/*"]

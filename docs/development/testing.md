@@ -15,7 +15,10 @@
 
 - It allows one worker for each idle CPU, rounded to a whole CPU, as far as the free memory allows (1 GiB for each worker), and never more than 8 workers. On this project's tests, 8, 16 and 32 workers all take about the same time.
 - In a container or a systemd scope with a cgroup v2 CPU quota or memory limit, the smaller of the host and the limit counts.
-- When fewer than 2 workers fit, the host is busy. A host with only one CPU is free when that CPU is idle. testrun checks a busy host again every 15 seconds, for at most 10 minutes, and then starts anyway with what is free, at least one worker.
+- When fewer than 2 workers fit, the host is busy. A host with only one CPU is free when that CPU is idle.
+- Only a small host waits: one with 8 CPUs or fewer. testrun checks a busy small host again every 15 seconds, for at most 10 minutes, and then starts anyway with what is free, at least one worker. The wait keeps the tests from overloading a small development host, which makes them flaky.
+- A busy host with more than 8 CPUs never waits: it starts at once with what is free, at least one worker (the Architect's decision of 2026-12-11).
+- The CPUs that count are the ones testrun may use: its CPU affinity, narrowed by a cgroup CPU quota. A container with a 4-CPU quota on a 64-CPU host counts as 4 CPUs, so it waits: the tests can use only 4 CPUs there.
 - Each decision is one `testrun:` line before pytest's output. Ctrl-C stops the wait with status 130.
 
 The values are in `[tool.testrun]` in `pyproject.toml`, and blueprint Appendix E.40 records them. Coverage is measured in every worker and combined, so `make test` reports the same total as a serial run.

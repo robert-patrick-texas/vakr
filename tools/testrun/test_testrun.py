@@ -61,11 +61,14 @@ def test_qg013_settings_come_from_both_tables(tmp_path: Path) -> None:
         tmp_path,
         '[tool.testrun]\nsources = ["src"]\nmax-workers = 6\nmemory-per-worker-mib = 512\n'
         'tool-folders = ["tools/*"]\ndocuments = ["docs/**"]\ndist = "worksteal"\n'
+        "small-host-cpus = 16\n"
         '[tool.pytest.ini_options]\ntestpaths = ["tests", "tools"]\n',
     )
     config = load_config(path)
     assert (config.limits.max_workers, config.limits.memory_per_worker) == (6, 512 * 2**20)
     assert (config.limits.min_workers, config.limits.max_wait) == (2, 600)
+    assert config.limits.small_host_cpus == 16
+    assert load_config(_config(tmp_path, "")).limits.small_host_cpus == 8
     assert config.rules.trees == ("src", "tests", "tools")
     assert (config.rules.tools, config.rules.documents) == (("tools/*",), ("docs/**",))
     assert config.rules.base == "origin/main"
@@ -80,6 +83,8 @@ def test_qg013_settings_come_from_both_tables(tmp_path: Path) -> None:
         ("[tool.testrun]\npoll-seconds = 0\n", "poll-seconds must be a positive number"),
         ("[tool.testrun]\nmin-workers = true\n", "min-workers must be a positive number"),
         ("[tool.testrun]\nmin-workers = 9\nmax-workers = 4\n", "must not exceed"),
+        ("[tool.testrun]\nsmall-host-cpus = 0\n", "small-host-cpus must be a positive number"),
+        ("[tool.testrun]\nsmall-host-cpus = 8.5\n", "small-host-cpus must be a whole number"),
         ("[tool.testrun]\nalways = 'test_a.py'\n", "always must be a list of strings"),
         ("[tool.testrun]\nfull = ['uv.lock']\n", "unknown \\[tool.testrun\\] keys: full"),
         ("[tool.testrun\n", "pyproject.toml"),

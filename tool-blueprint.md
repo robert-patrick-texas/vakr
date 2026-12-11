@@ -2390,7 +2390,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | QG-010 | Build | Clean locked install | A clean Ubuntu runner installs from lockfile and builds wheel/sdist reproducibly | PROD-005, Section 16 |
 | QG-011 | Packaging | Release artifact contents | Units, migrations, static assets, sample config, SBOM, checksums, and notices are present | Section 16.2 |
 | QG-012 | Traceability | Requirement mapping | Every mandatory requirement maps to at least one code location, test, and document or an approved deferred decision | Section 1, completion criteria |
-| QG-013 | Development, CI | Concurrent test runs | `make test` runs the full suite on parallel workers, one per idle CPU within the free memory and a cap. A busy host is checked again each poll period, for at most 10 minutes, then the run starts anyway. Coverage is combined over every worker, and the QG-006 gate still applies. The defaults are in Appendix E.40 | Section 17.8, QG-006 |
+| QG-013 | Development, CI | Concurrent test runs | `make test` runs the full suite on parallel workers, one per idle CPU within the free memory and a cap. A busy small host (8 CPUs or fewer) is checked again each poll period, for at most 10 minutes, then the run starts anyway; a busy larger host starts at once. Coverage is combined over every worker, and the QG-006 gate still applies. The defaults are in Appendix E.40 | Section 17.8, QG-006 |
 | QG-014 | Development | Changed-area test runs | `make test-changed` runs only the test files that cover a change to a tool, a document, or a test file since a base ref, and every test for any other change. It never misses a test that names the changed file. It is not a gate: `make check` and CI run the full suite | Section 17.8, Appendix E.40 |
 
 ### 19.2 Configuration, inventory, credential, and security tests
@@ -4788,10 +4788,11 @@ Decisions taken with the M6 review (2026-10-27):
 | Workers | One per idle CPU, as far as the free memory allows | Idle CPUs: the idle share of all CPU time during the sample, times the CPUs the process may use, rounded to a whole CPU. A cgroup v2 CPU quota (`cpu.max`) or memory limit (`memory.max` less `memory.current`) above the process narrows both |
 | Most workers | 8 | Measured on 2026-12-04 on a shared 32-CPU host, with coverage: serial 161 s; 4 workers 50 s; 6 workers 37 s; 8, 16 and 32 workers about 34 s each. The two slowest tests, 12 s each, and the coverage merge set the floor. The host is shared, so the cap stays at 8; raise it in `[tool.testrun]` |
 | Memory per worker | 1024 MiB | The largest worker used 318 MiB |
-| Busy host | Fewer than 2 workers fit; on a host with one CPU, fewer than one | Then the run waits |
+| Busy host | Fewer than 2 workers fit; on a host with one CPU, fewer than one | Then a small host waits |
+| Small host | 8 CPUs or fewer (`small-host-cpus`) | Only a small host waits while busy. A busy host with more CPUs starts at once with what is free, at least one worker (decision 6). The CPUs that count are the ones the process may use: its CPU affinity, narrowed by a cgroup v2 CPU quota |
 | CPU sample | 1 s, from `/proc/stat` | Not the 1-minute load average: it lags a minute behind, for example just after `npm ci` in CI |
 | Check period while busy | 15 s | |
-| Longest wait | 600 s (10 minutes) | Then the run starts anyway with what is free, at least one worker (owner, 2026-11-14) |
+| Longest wait | 600 s (10 minutes), on a small host | Then the run starts anyway with what is free, at least one worker (owner, 2026-11-14) |
 | Worker count by hand | `make test TEST_WORKERS=N` | Skips the check; `N = 1` runs one process, in file order |
 | Distribution | `--dist worksteal` | An idle worker takes queued tests from a busy one. At 16 workers: 32 to 33 s, against 30 to 32 s for `load` with small chunks and 37 to 39 s for `loadfile`; within the noise of a shared host, the simplest wins |
 | Changed-area base | `origin/main` | `make test-changed BASE=HEAD` compares with the last commit |
@@ -4805,3 +4806,7 @@ Decisions taken with the test runs (2026-12-04):
 3. **Changed-area runs fail safe, with a coarse rule.** Only a change inside a tool folder, a document, or a test file outside the tools may narrow the run, to the tests that name it (and the tool's own tests). Every other change runs every test: source code, test helpers and `conftest.py` files, packaging, configuration, and deleted or renamed files. A first rule, which followed imports through the source code, missed six real breakages on 2026-12-04 (a TOML default, a command loaded by name, scripts and units read by packaging tests) and saved no time for source changes, so it was dropped. The rule is in the [testing guide](docs/development/testing.md#which-changes-run-fewer-tests).
 4. **CI runs the full suite on every push and pull request.** `make check` is the gate, a changed-area run can miss a test, and most pull requests are dependency updates, which can break any test.
 5. **The end-to-end tests stay on one Playwright worker.** They share two seeded servers, and several of them change server state, so parallel workers would interfere.
+
+Decision taken on 2026-12-11:
+
+6. **Only a small host waits** (the Architect's decision of 2026-12-11). Word for word: "Remove the potential 10 minute delay when the underlying host has more than eight virtual cpu cores, as the delay is useful primarily on development hosts with limited resources to avoid running too many tests that can overwhelm the host and result in flaky results". `small-host-cpus` in `[tool.testrun]` holds the size, 8, because testrun is portable and hard-codes no project value. A busy host with more CPUs starts on the first measurement with what is free, at least one worker, by the same path that ends the wait on a small host. The CPUs that count are the ones the run may use: the process's CPU affinity, narrowed by a cgroup v2 CPU quota, as for the worker count. That is what the tests can use: a container with a 4-CPU quota on a 64-CPU host overloads as easily as a 4-CPU host, so it still waits. A GitHub-hosted runner has 4 CPUs, so it is a small host too.

@@ -9,8 +9,10 @@ samples the host's CPU use and free memory, and allows one worker for each
 idle CPU (rounded to a whole CPU), as far as the free memory and a cap allow.
 A cgroup v2 CPU quota or memory limit, as in a container or a systemd scope,
 narrows both. While fewer workers than the minimum are free (or fewer than
-the CPUs, on a smaller host), it checks again every poll period. When the
-wait reaches its bound, it starts anyway with what is free, at least one.
+the CPUs, on a smaller host), the host is busy. A small host, with at most
+``small_host_cpus`` CPUs this process may use, checks again every poll
+period. When the wait reaches its bound, it starts anyway with what is free,
+at least one. A larger host starts that way at once: it never waits.
 
 Dependencies:
     math, os, pathlib, time: Read ``/proc/stat``, ``/proc/meminfo`` and the
@@ -46,6 +48,7 @@ class Limits:
         sample: Seconds over which CPU use is measured.
         poll: Seconds between checks while the host is busy.
         max_wait: Seconds to wait for a free host before starting anyway.
+        small_host_cpus: Only a host with this many CPUs or fewer waits while busy.
     """
 
     min_workers: int = 2
@@ -54,6 +57,7 @@ class Limits:
     sample: float = 1.0
     poll: float = 15.0
     max_wait: float = 600.0
+    small_host_cpus: int = 8
 
 
 @dataclass(frozen=True)
@@ -221,16 +225,37 @@ def workers_for(host: Host, limits: Limits) -> int:
     return max(0, min(limits.max_workers, round(host.free_cpus), by_memory))
 
 
+def _start_anyway(reason: str, workers: int, host: Host, log: Callable[[str], None]) -> int:
+    """Start on a busy host with the workers that fit now, at least one.
+
+    Args:
+        reason: Why the run starts on a busy host, for the log line.
+        workers: The workers that fit now; may be 0.
+        host: The measurement, for the log line.
+        log: Receives the decision.
+
+    Returns:
+        int: ``workers``, at least 1.
+
+    Raises:
+        None
+    """
+    workers = max(workers, 1)
+    plural = "s" if workers > 1 else ""
+    log(f"{reason}; starting anyway with {workers} worker{plural} ({host.describe()})")
+    return workers
+
+
 def wait_for_workers(
     limits: Limits,
     log: Callable[[str], None],
     probe: Callable[[], Host] | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
-    """Wait, at most ``limits.max_wait`` seconds, until enough workers are free.
+    """Choose the workers; on a busy small host, wait at most ``limits.max_wait`` first.
 
     Args:
-        limits: Thresholds, poll period, and the bound on the wait.
+        limits: Thresholds, poll period, the bound on the wait, and the small-host size.
         log: Receives one line per busy check and the final decision.
         probe: Measures the host; ``measure`` with ``limits.sample`` if None.
         sleep: Waits between checks; a test passes a fake clock's sleep.
@@ -252,14 +277,13 @@ def wait_for_workers(
         if workers >= min(limits.min_workers, host.cpus):
             log(f"{workers} worker{'s' if workers > 1 else ''} ({host.describe()})")
             return workers
+        # The wait keeps a run from overloading a small host and making its tests flaky.
+        # A larger host has room for the run beside other work, so it never waits.
+        if host.cpus > limits.small_host_cpus:
+            reason = f"host busy; more than {limits.small_host_cpus} CPUs, so no wait"
+            return _start_anyway(reason, workers, host, log)
         if elapsed + limits.sample >= limits.max_wait:
-            workers = max(workers, 1)
-            plural = "s" if workers > 1 else ""
-            log(
-                f"host still busy after {elapsed:.0f} s; starting anyway with {workers} "
-                f"worker{plural} ({host.describe()})"
-            )
-            return workers
+            return _start_anyway(f"host still busy after {elapsed:.0f} s", workers, host, log)
         step = min(limits.poll, limits.max_wait - elapsed - limits.sample)
         log(f"host busy ({host.describe()}); checking again in {step:.0f} s")
         sleep(step)

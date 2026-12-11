@@ -6,6 +6,20 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+### Changed
+
+- Runtime: opentelemetry-api 1.46.1 (1.45.3), which fastapi depends on, is no longer held back (TOOLS-004). fastapi 0.165.2 fixed the call that made `vakr-api` answer 500 with opentelemetry-api 1.46.0. The full suite passes with fastapi 0.167.0 and opentelemetry-api 1.46.1.
+- Runtime: fastapi 0.167.0 (0.165.1), uvicorn 0.56.0 (0.55.0), pysnmp 7.1.35 (7.1.34), idna 3.22 (3.21), and platformdirs 4.14.10 (4.14.9). The web UI built into the package: SvelteKit 3.5.2 (3.5.0) and TanStack Svelte Query 6.4.10 (6.4.7) (TOOLS-002).
+- Package builder: uv 0.13.14 (0.13.13), Go 1.27.5 (1.27.4), nfpm 2.49.1 (2.49.0), and Node.js 26.15.0 (26.14.0), each pinned by digest or checksum (PKG-004, TOOLS-002). The bundled CPython stays 3.15.2, with python-build-standalone's build of 2026-12-01.
+- Developers: the web UI builds on Node.js 26.15.0 (26.14.0). `web/.node-version` and the package builder move together; `engines` in `web/package.json` stays `>=26.14.0 <27` (ADR-035, TOOLS-002).
+- Developers: ruff 0.17.7 (0.17.6), ty 1.4.0 (1.1.0), hypothesis 6.170.43 (6.170.28), httpx2 2.18.1 (2.18.0), snmpsim 1.3.0 (1.2.2), and pysmi 2.0.1 (2.0.0) (TOOLS-002).
+- Developers: Playwright 1.66.0 (1.65.2), typescript-eslint 8.75.0 (8.74.0), eslint-plugin-jsdoc 65.7.5 (65.7.1), jsdom 31.2.0 (31.0.1), Vite 8.4.2 (8.4.1), and @types/node 26.6.12 (26.6.11) (TOOLS-002). Playwright 1.66.0 needs its own Chromium build: run `npx playwright install chromium` in `web/`.
+
+### Additional Notes
+
+- **CPython 3.15.3 is held back; vakr stays on 3.15.2** (the `make updates` row `Python (interpreter uv selects)`; TOOLS-004, recorded 2026-12-10). 3.15.3 came out on 2026-12-08. python-build-standalone built it on 2026-12-10, after uv 0.13.14, the newest uv, came out. uv installs only the builds its own release lists, so neither development hosts nor the package builder can install 3.15.3 yet. It is tested again when uv publishes its next release.
+- **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, retested 2026-11-14, 2026-11-26, 2026-12-03, 2026-12-04, and 2026-12-10). TypeScript 7.0 has no JavaScript API until 7.1, which is only a release candidate. typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). The unit tests and the build pass with it. 6.0.3 passes all of them. TypeScript 7 is tested again when TypeScript publishes its next release, and whenever SvelteKit or typescript-eslint adds support for the 7.x API.
+
 ## 0.6.4 - 2026-12-04
 
 Admins now add, change, and retire sites in the web UI and the API, and move or retire devices in bulk. A collector restart during a storage outage resumes collection sooner, and every component and dependency is on its newest release, with TypeScript held on 6.0.3. The update migrates `metadata.db` to schema 8 after backing it up, so the update timer installs it; on two positions, update the peer right after the primary.

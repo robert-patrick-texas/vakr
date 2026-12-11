@@ -37,19 +37,23 @@
 # and later: lint (typescript-eslint 8.74.0), svelte-check (SvelteKit reports
 # typescript_unsupported and asks for 7.1 or later) and check:api
 # (openapi-typescript 7.13.0) still fail. The unit tests and the build now pass.
+# Retested 2026-12-10 with SvelteKit 3.5.2, which accepts TypeScript
+# `^6 || ^7.1`, and typescript-eslint 8.75.0: lint, svelte-check and check:api
+# fail the same way. The unit tests and the build pass. TypeScript 7.1 is only
+# a release candidate (7.1.1-rc).
 [[exception]]
 item = "typescript"
 version = "7.0.2"
-reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.74.0 refuses it (lint), SvelteKit 3.5.0 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
-recorded = 2026-12-04
+reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
+recorded = 2026-12-10
 
-# opentelemetry-api 1.46.0 (2026-12-04) deprecates opentelemetry._logs and
-# changes get_logger() there. fastapi 0.165.1, the newest release, still calls
-# it with positional arguments in fastapi/telemetry/_asgi.py, so every request
-# through the ASGI app answers 500. Tested again when fastapi or
-# opentelemetry-api publishes its next release.
+# CPython 3.15.3 came out on 2026-12-08. python-build-standalone built it in
+# its release 20261210 (18:35 UTC), after uv 0.13.14, the newest uv, came out
+# (15:16 UTC). uv installs only the builds its release lists, so neither the
+# development hosts nor the package builder can install 3.15.3 yet. Tested
+# again when uv publishes its next release.
 [[exception]]
-item = "opentelemetry-api"
-version = "1.46.0"
-reason = "fastapi 0.165.1 calls opentelemetry._logs.get_logger() with positional arguments that 1.46.0 no longer takes (TypeError), so vakr-api answers 500 to every request: 138 tests fail (make test); 1.45.3 passes all"
-recorded = 2026-12-04
+item = "Python (interpreter uv selects)"
+version = "3.15.3"
+reason = "uv 0.13.14, the newest uv, offers no download for 3.15.3: `uv python upgrade 3.15` says 3.15.2 is the latest supported patch release; python-build-standalone built 3.15.3 after that uv release"
+recorded = 2026-12-10

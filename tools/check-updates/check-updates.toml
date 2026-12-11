@@ -58,7 +58,7 @@ binary = ["node", "--version"]
 pyproject = "pyproject.toml"
 lockfile = "uv.lock"
 direct_dependencies = true
-extra = ["opentelemetry-api"]  # transitive, through fastapi; held, so it needs its own row (update-exceptions.toml)
+extra = []
 # Requirements files outside uv.lock whose exact `name==version` pins are
 # compared with PyPI one by one: the hash-pinned build backend that the
 # package build installs (PKG-004).

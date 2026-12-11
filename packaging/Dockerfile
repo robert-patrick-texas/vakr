@@ -11,18 +11,18 @@
 
 ARG BASE_IMAGE=ubuntu:26.04
 
-# nfpm v2.49.0, built statically. `go install` verifies every module against
+# nfpm v2.49.1, built statically. `go install` verifies every module against
 # the Go checksum database, so a tampered module fails the build.
-FROM golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS nfpm
-RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+FROM golang:1.27.5@sha256:136941523eae697a27517a6ecc060bdb3638096779dc6159a0760eb4f784a0cd AS nfpm
+RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
 
-# uv 0.13.13, pinned by image digest.
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+# uv 0.13.14, pinned by image digest.
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
-# Node.js 26.14.0 and its npm 11.21.3, pinned by image digest: the LTS line of
+# Node.js 26.15.0 and its npm 11.21.3, pinned by image digest: the LTS line of
 # web/.node-version. They only build the web UI (ADR-035); the package ships
 # the built files and never Node. Change with web/.node-version and engines.
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS node
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS node
 
 FROM ${BASE_IMAGE}
 # binutils provides readelf for the glibc symbol-version gate in build.sh.

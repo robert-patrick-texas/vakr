@@ -210,6 +210,37 @@ def test_lintian_overrides_are_justified_and_confined() -> None:
         assert preceding.startswith("#") or preceding.startswith("vakr: "), "no justification"
 
 
+def test_only_a_test_build_may_skip_lintian(tmp_path: Path) -> None:
+    """PKG-004: ``build-deb.sh --no-lintian`` refuses a build of the real version.
+
+    package-test skips lintian only on its N+1 test build, which sets
+    ``VERSION_OVERRIDE``. Without it the script stops before building anything,
+    so a release build cannot lose lintian by accident.
+
+    Args:
+        tmp_path: An output directory that must stay empty.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If the script accepts the flag or builds anything.
+    """
+    env = {"PATH": "/usr/bin:/bin"}
+    run = subprocess.run(  # noqa: S603
+        [str(PKG / "build-deb.sh"), "--no-lintian", str(tmp_path / "out")],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert run.returncode == 2
+    assert "only for test builds" in run.stderr
+    assert not (tmp_path / "out").exists()
+    build = (PKG / "container/build.sh").read_text(encoding="utf-8")
+    assert '[ "${VAKR_TEST_BUILD:-0}" = 1 ] || die "only a test build may skip lintian"' in build
+
+
 def test_release_signers_entries_use_the_release_identity() -> None:
     """ADR-026: any listed key uses principal and namespace ``vakr-release``.
 

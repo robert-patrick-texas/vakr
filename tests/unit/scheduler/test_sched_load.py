@@ -19,7 +19,7 @@ Pass conditions:
 * misses never carry observations or read as anything but unknown.
 
 Records are aggregated as they arrive, so memory stays flat over 144,000
-polls. The run takes about 20 s of real time.
+polls. The run takes about 12 s of real time.
 
 Dependencies:
     random: Seeded per-device latency streams.
@@ -53,6 +53,14 @@ DOWN = {device_id(i) for i in (90, 91, 92)}
 SNMP_DEAD = {device_id(i) for i in (93, 94)}
 HANGS = device_id(95)
 HEALTHY = {device_id(i) for i in range(100)} - DOWN - SNMP_DEAD - {HANGS}
+
+# Step results are frozen, so the steps share these instead of building and
+# validating about 420,000 equal ones over the day.
+ICMP_ALL, ICMP_LOST_ONE, ICMP_NONE = IcmpResult(5, 5), IcmpResult(4, 5), IcmpResult(0, 5)
+STATUS_READ = SnmpResult(StepStatus.OK, up_up=12)
+STATUS_RETRIED = SnmpResult(StepStatus.OK, up_up=12, quality=Quality.RETRIED)
+NO_RESPONSE = SnmpResult(StepStatus.NO_RESPONSE)
+COUNTERS_READ = SnmpResult(StepStatus.OK)
 
 
 class LoadSteps:
@@ -109,10 +117,10 @@ class LoadSteps:
         rng = self._cpu(device)
         if device in DOWN:
             await asyncio.sleep(1.8)
-            return IcmpResult(0, 5)
+            return ICMP_NONE
         lost = rng.random() < 0.08  # CoPP drops a probe now and then (E.1)
         await asyncio.sleep(0.8 + rng.lognormvariate(-5.5, 0.6) + (1.0 if lost else 0.0))
-        return IcmpResult(4 if lost else 5, 5)
+        return ICMP_LOST_ONE if lost else ICMP_ALL
 
     async def stage1(self, ctx: PollContext, fallback: bool) -> SnmpResult:  # noqa: ARG002
         """Status read: ~60 ms, rarely a 2 s timeout then a retry, dead agents time out.
@@ -130,13 +138,11 @@ class LoadSteps:
         device = ctx.target.device_id
         if device in SNMP_DEAD:
             await asyncio.sleep(4.0)  # 2 s timeout x (1 + 1 retry), SNMP-011
-            return SnmpResult(StepStatus.NO_RESPONSE)
+            return NO_RESPONSE
         rng = self._cpu(device)
         retried = rng.random() < 0.003
         await asyncio.sleep(rng.lognormvariate(-2.8, 0.5) + (2.0 if retried else 0.0))
-        return SnmpResult(
-            StepStatus.OK, up_up=12, quality=Quality.RETRIED if retried else Quality.NONE
-        )
+        return STATUS_RETRIED if retried else STATUS_READ
 
     async def stage2(self, ctx: PollContext, stage1: SnmpResult) -> SnmpResult:  # noqa: ARG002
         """Counter walk: ~250 ms, a rare 8-20 s slow agent, and one device that hangs.
@@ -156,7 +162,7 @@ class LoadSteps:
             await asyncio.sleep(200.0)  # cut by the 90 s poll deadline
         slow = rng.random() < 0.002
         await asyncio.sleep(rng.uniform(8, 20) if slow else rng.lognormvariate(-1.4, 0.6))
-        return SnmpResult(StepStatus.OK)
+        return COUNTERS_READ
 
 
 @dataclass

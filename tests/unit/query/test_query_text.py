@@ -92,7 +92,7 @@ def test_small_formats() -> None:
 
 
 def test_display_zone_follows_time_timezone() -> None:
-    """TIME-002/003: an IANA zone, the host zone when empty, UTC when unknown.
+    """TIME-002/003: an IANA zone; UTC when unknown or empty, never the host's (ADR-039).
 
     Args:
         None
@@ -106,7 +106,7 @@ def test_display_zone_follows_time_timezone() -> None:
     when = datetime(2026, 10, 20, 19, 0, tzinfo=UTC)
     assert local_time(when, display_zone("America/Chicago")) == "2026-10-20 14:00:00 CDT"
     assert local_time(when, display_zone("Not/AZone")) == "2026-10-20 19:00:00 UTC"
-    assert display_zone("") is not None
+    assert local_time(when, display_zone("")) == "2026-10-20 19:00:00 UTC"
 
 
 def test_every_quality_flag_has_words() -> None:

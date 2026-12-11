@@ -15,7 +15,8 @@ Dependencies:
     vakr.query: Ranking views, ``to_jsonable``, ``safe_name``.
 
 Safety:
-    Rankings hold no secrets. The filename uses safe characters only.
+    Rankings hold no secrets. The filename uses safe characters only; its
+    time is in the master time zone, with its offset (ADR-039).
 
 Example:
     >>> cell("=1+1"), cell("Gi0/1")
@@ -26,10 +27,12 @@ import csv
 import io
 import json
 
+from vakr.domain.timestamps import file_stamp
 from vakr.query import ExportFormat, to_jsonable
 from vakr.query.export import ExportFile
 from vakr.query.jsonable import iso_utc
 from vakr.query.ranking_views import ErrorRow, RankingView, UtilizationRow
+from vakr.query.text import display_zone
 
 COMMON = ("rank", "device", "interface", "alias", "site", "provider", "circuit_id",
           "interface_id", "device_id")  # fmt: skip
@@ -94,7 +97,8 @@ def export_ranking(
         None
     """
     window = view.window
-    stem = f"vakr-top-{view.kind}-{view.window_name}-{iso_utc(window.end)}".replace(":", "")
+    end = file_stamp(window.end, display_zone(window.timezone))
+    stem = f"vakr-top-{view.kind}-{view.window_name}-{end}"
     if fmt is ExportFormat.JSON:
         body = json.dumps(to_jsonable(view), separators=(",", ":")).encode()
         return ExportFile(f"{stem}.json", "application/json; charset=utf-8", body, len(view.rows))

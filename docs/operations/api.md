@@ -95,7 +95,7 @@ No cookie, token, or CSRF header is used on the socket, and the sign-in endpoint
 
 ```console
 $ sudo curl -s --unix-socket /run/vakr/api.sock http://localhost/api/v1/auth/session
-{"kind":"local","name":"local:root","role":"admin","csrf_token":null,...}
+{"kind":"local","name":"local:root","role":"admin","timezone":"America/New_York","csrf_token":null,...}
 ```
 
 ## Signing in over HTTP
@@ -166,9 +166,9 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/health/detail` | operator | Components with reasons, the release, the start time, every collector's self-report |
 | `GET /api/v1/version` | operator | `{"version": "<release>", "api": "v1"}` |
 | `GET /api/v1/metrics` | operator | vakr's self-metrics in Prometheus text format (`text/plain; version=0.0.4`): the API, the collector, the inventory, and the databases. See [self-metrics](metrics.md) |
-| `POST /api/v1/auth/login` | anyone | The session (`kind`, `name`, `role`, `csrf_token`, `expires_at`, `idle_timeout_s`); sets the cookie |
+| `POST /api/v1/auth/login` | anyone | The session (`kind`, `name`, `role`, `timezone`, `csrf_token`, `expires_at`, `idle_timeout_s`); sets the cookie |
 | `POST /api/v1/auth/logout` | a session | 204; clears the cookie |
-| `GET /api/v1/auth/session` | any caller | Who you are, your role, and for users the CSRF token and expiry; for a kiosk display the token's expiry |
+| `GET /api/v1/auth/session` | any caller | Who you are, your role, the master time zone (`timezone`, ADR-039), and for users the CSRF token and expiry; for a kiosk display the token's expiry |
 | `POST /api/v1/auth/kiosk` | anyone | Sets a kiosk display up: `{"token": "vkk_..."}` as JSON, exchanged for an `HttpOnly`, `SameSite=Strict` kiosk cookie (`__Host-vakr_kiosk` over HTTPS). HTTPS only beyond loopback; a refused token is 401 `kiosk_refused` after 1 s. A session cookie in the same browser wins over the kiosk cookie |
 | `POST /api/v1/auth/kiosk/forget` | anyone | 204; clears this browser's kiosk cookie (the token stays valid elsewhere) |
 | `GET /api/v1/kiosk-tokens` | admin | Kiosk token records by label (label, creator, expiry, last use, `live`), never the tokens; paged |
@@ -228,9 +228,9 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `DELETE /api/v1/dashboards/{dashboard_uuid}` | admin | 204; kiosk displays showing it say so at their next refresh |
 | `GET /api/v1/dashboards/{dashboard_uuid}/view` | operator | Every widget resolved with current values from one position (`collector`), in one bounded answer: pinned interfaces in order (retired or missing ones keep their place with a `note`), selection rows with `total` and `more`, rankings |
 
-**Graph parameters.** `range` is a preset: `1h`, `6h`, `24h` (the default), `7d`, `30d`, `90d`, or `400d`. Or give `start` and `end` in ISO 8601 with a timezone; a custom range is 1 minute to 400 days and may end at most 5 minutes in the future. `source` is `auto` (the default: rollups beyond 30 days), `native`, or `rollup`. `max_points` is 1 to 1,200 per series. `collector` asks for one position. A range out of bounds is refused with 422; nothing is silently widened (API-006). Each series says what it rests on: `resolutions` (the source and bucket width of each part of the window), `gaps`, `markers` (restart, discontinuity, baseline, partial, collector, over capacity, gap), and `truncated`. `window.timezone` is the display zone and `window.site_timezone` the subject's site zone. The [query services guide](../architecture/queries.md) explains the source choice and the markers.
+**Graph parameters.** `range` is a preset: `1h`, `6h`, `24h` (the default), `7d`, `30d`, `90d`, or `400d`. Or give `start` and `end` in ISO 8601 with a timezone; a custom range is 1 minute to 400 days and may end at most 5 minutes in the future. `source` is `auto` (the default: rollups beyond 30 days), `native`, or `rollup`. `max_points` is 1 to 1,200 per series. `collector` asks for one position. A range out of bounds is refused with 422; nothing is silently widened (API-006). Each series says what it rests on: `resolutions` (the source and bucket width of each part of the window), `gaps`, `markers` (restart, discontinuity, baseline, partial, collector, over capacity, gap), and `truncated`. `window.timezone` is the master time zone and `window.site_timezone` the subject's site zone. The [query services guide](../architecture/queries.md) explains the source choice and the markers.
 
-**Exports** answer `Content-Disposition: attachment`. CSV has one row per point with `time_utc`, the position, the value, its unit, source, bucket width, the display timezone, and flags; a missing value is an empty cell. An export over 20,000 rows or 4 MiB is refused with 422 (API-012). Exports are synchronous within those bounds.
+**Exports** answer `Content-Disposition: attachment`. CSV has one row per point with `time_utc`, the position, the value, its unit, source, bucket width, the master time zone, and flags; a missing value is an empty cell. The file name carries the window in the master time zone with its offset, such as `20261019T230000-0400`. An export over 20,000 rows or 4 MiB is refused with 422 (API-012). Exports are synchronous within those bounds.
 
 **Identity resolution.** When discovery cannot tell which existing interface a row is, it opens a review ([inventory](inventory.md)). An admin answers it with `POST /api/v1/interfaces/{interface_uuid}/identity-resolution` and `{"review_id": "...", "decision": "map"}` (the row is this interface; its history continues) or `"decision": "new"` (the row is a different interface and gets its own identity; the interface in the path must be on the review's device). It is the same decision as `vakr interface review map|new`: one transaction updates identities, closes the review, writes identity history and an audit record that name the admin. A closed review or an interface on another device is 409.
 

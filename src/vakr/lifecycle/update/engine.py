@@ -125,7 +125,11 @@ def apply_update(
     """
     state, layout = current_state(kit), kit.layout
     archive = backups.create_backup(
-        layout.config_dir, layout.db_dir, layout.backups_dir, kit.now(), names=layout.db_names
+        layout.config_dir,
+        layout.db_dir,
+        layout.backups_dir,
+        kit.now().astimezone(layout.zone),
+        names=layout.db_names,
     )
     backups.prune_backups(layout.backups_dir, layout.keep_backups)
     kit.emit("update.backup.done", f"backup written to {archive}")
@@ -219,7 +223,7 @@ def manual_rollback(
         layout.config_dir,
         layout.db_dir,
         layout.backups_dir,
-        kit.now(),
+        kit.now().astimezone(layout.zone),
         prefix="pre-rollback",
         names=layout.db_names,
     )

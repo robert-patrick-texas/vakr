@@ -20,7 +20,7 @@ Safety:
     credential reference.
 
 Example:
-    >>> SessionInfo("local", "local:root", "admin").csrf_token is None
+    >>> SessionInfo("local", "local:root", "admin", "America/New_York").csrf_token is None
     True
 """
 
@@ -94,6 +94,8 @@ class SessionInfo:
             ``local`` (socket).
         name: Username, ``kiosk:<label>``, or ``local:<account>``.
         role: ``admin`` or ``operator``.
+        timezone: The master time zone's IANA name: the browser shows every time
+            in it (TIME-003, ADR-039).
         csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).
         expires_at: Absolute expiry of the session, or of a kiosk display's token.
         idle_timeout_s: The session ends after this long without a request (users only).
@@ -103,6 +105,7 @@ class SessionInfo:
     kind: str
     name: str
     role: str
+    timezone: str
     csrf_token: str | None = None
     expires_at: datetime | None = None
     idle_timeout_s: int | None = None

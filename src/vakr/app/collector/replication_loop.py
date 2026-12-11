@@ -85,12 +85,14 @@ def _resync(service: Any) -> Resync | None:
         None
     """
     from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
+    from vakr.cli.times import zone_of
 
     state = service.parts.paths.state_dir
     if not Resync.pending(state):
         return None
     manager = metadata_migrations(state / METADATA_FILE)
-    return Resync(state, service.parts.uow_factory, lambda: manager.backup(state / "backups"),
+    zone = zone_of(service.parts.config)  # for the backup's file name
+    return Resync(state, service.parts.uow_factory, lambda: manager.backup(state / "backups", zone),
                   service.clock.now_utc)  # fmt: skip
 
 

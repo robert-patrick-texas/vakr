@@ -23,7 +23,7 @@ Safety:
 
 Example:
     $ sudo vakr kiosk create noc-wall
-    created kiosk token noc-wall, expires 2026-11-20 14:03 UTC (id 0190...)
+    created kiosk token noc-wall, expires 2026-11-20 09:03:00 EST (id 0190...)
 """
 
 import argparse
@@ -43,6 +43,7 @@ from vakr.cli.inventory_support import (
     require_store,
 )
 from vakr.cli.kiosk_support import created_lines, kiosk_lines, kiosk_row, kiosk_service
+from vakr.cli.times import cli_zone
 from vakr.cli.user_support import cli_actor
 from vakr.domain.ids import KioskTokenId
 from vakr.domain.sessions import KioskToken
@@ -112,7 +113,7 @@ def run_create(args: argparse.Namespace) -> int:
         issued = kiosk_service(store).create(args.label, actor=cli_actor(), lifetime=lifetime)
     finally:
         store.close()
-    print("\n".join(created_lines(issued)))
+    print("\n".join(created_lines(issued, cli_zone())))
     return EXIT_OK
 
 
@@ -135,7 +136,8 @@ def run_list(args: argparse.Namespace) -> int:
     finally:
         store.close()
     now = SystemClock().now_utc()
-    emit(args, kiosk_lines(tokens, now), {"kiosk_tokens": [kiosk_row(t, now) for t in tokens]})
+    lines = kiosk_lines(tokens, now, cli_zone())
+    emit(args, lines, {"kiosk_tokens": [kiosk_row(t, now) for t in tokens]})
     return EXIT_OK
 
 

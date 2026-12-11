@@ -17,7 +17,7 @@ Example:
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import Protocol
 
@@ -64,6 +64,8 @@ class Layout:
         legacy_backups_dir: Where an older release kept its archives, adopted
             once (``vakr.lifecycle.update.private``); ``None`` for none.
         legacy_state_file: Where an older release kept its state, likewise.
+        zone: The zone of the times in backup names: the project's master
+            time zone, written with its offset.
     """
 
     cache_root: Path
@@ -77,6 +79,7 @@ class Layout:
     keep_backups: int = 5
     legacy_backups_dir: Path | None = None
     legacy_state_file: Path | None = None
+    zone: tzinfo = UTC
 
 
 @dataclass(frozen=True, slots=True)

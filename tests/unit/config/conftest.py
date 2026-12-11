@@ -1,6 +1,6 @@
 """Shared fixtures for configuration tests: a four-version schema and its migrations.
 
-The packaged catalog is at ``config_version`` 1 with no migrations, so
+The packaged catalog is at ``config_version`` 2 with one small migration, so
 upgrade behaviour (CFGM-002, CFGM-003, CFGM-T02, CFGM-T05) is exercised
 against this fixture schema. Its release numbers (1.0.0 to 2.0.0) are made
 up and deliberately unlike vakr's real version.

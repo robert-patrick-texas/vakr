@@ -17,8 +17,9 @@ says so, so an admin can hand over a new one in time.
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { describeFailure } from '#lib/api/errors.ts';
-	import { loadSession, session } from '#lib/api/session.svelte.ts';
-	import { expiresSoon, formatDate } from '#lib/kiosk/expiry.ts';
+	import { loadSession, masterZone, session } from '#lib/api/session.svelte.ts';
+	import { formatZoned } from '#lib/format/time.ts';
+	import { expiresSoon } from '#lib/kiosk/expiry.ts';
 	import KioskNotice from '#lib/kiosk/KioskNotice.svelte';
 	import { setKioskMode } from '#lib/state/kiosk-context.ts';
 	import { REFRESH_MIN_S } from '#lib/state/kiosk.ts';
@@ -58,8 +59,8 @@ says so, so an admin can hand over a new one in time.
 	{:else if session.status === 'signed-in'}
 		{#if ending}
 			<p class="notice notice-amber" role="status" data-state="kiosk-expiring">
-				This display's kiosk token expires on {formatDate(ending)}. Ask an admin for a new one
-				before then (<code>sudo vakr kiosk create LABEL</code>) and paste it at
+				This display's kiosk token expires {formatZoned(ending, masterZone())}. Ask an admin for a
+				new one before then (<code>sudo vakr kiosk create LABEL</code>) and paste it at
 				<a href="/kiosk/setup">set up this display</a>.
 			</p>
 		{/if}

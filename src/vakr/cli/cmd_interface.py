@@ -32,6 +32,7 @@ Example:
 
 import argparse
 import sys
+from datetime import tzinfo
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
@@ -48,6 +49,7 @@ from vakr.cli.inventory_support import (
     require_store,
 )
 from vakr.cli.node_guard import refused_on_peer
+from vakr.cli.times import cli_zone, shown
 from vakr.discovery.reconcile.admin import ReviewError, create_identity, map_review
 from vakr.domain.ids import InterfaceId, ReviewId, parse_id
 from vakr.domain.reviews import IdentityReview
@@ -167,13 +169,14 @@ def _candidate_text(uow: MetadataUnitOfWork, review: IdentityReview) -> list[str
 
 
 def _review_entry(
-    uow: MetadataUnitOfWork, r: IdentityReview
+    uow: MetadataUnitOfWork, r: IdentityReview, zone: tzinfo
 ) -> tuple[list[str], dict[str, object]]:
     """Describe one open review as text lines and as JSON data.
 
     Args:
         uow: The open unit of work.
         r: The review.
+        zone: The master time zone, for the text.
 
     Returns:
         tuple[list[str], dict[str, object]]: Lines and data.
@@ -184,7 +187,7 @@ def _review_entry(
     device = uow.devices.get(r.device_id)
     name = device.name if device else str(r.device_id)
     head = (f"review {r.id}: {name} ifIndex {r.if_index} {r.if_name or r.if_descr!r} "
-            f"[{r.outcome.value}] since {r.opened_at:%Y-%m-%d %H:%M}Z")  # fmt: skip
+            f"[{r.outcome.value}] since {shown(r.opened_at, zone)}")  # fmt: skip
     lines = [head, *(f"  candidate {c}" for c in _candidate_text(uow, r))]
     data: dict[str, object] = {
         "id": str(r.id), "device": name, "if_index": r.if_index, "if_name": r.if_name,
@@ -207,13 +210,13 @@ def run_review_list(args: argparse.Namespace) -> int:
     Raises:
         StorageUnavailableError: Translated by ``guarded``.
     """
-    store = require_store()
+    store, zone = require_store(), cli_zone()
     lines: list[str] = []
     data: list[dict[str, object]] = []
     try:
         with sqlite_uow_factory(store)() as uow:
             for r in open_reviews(uow, None):
-                text, entry = _review_entry(uow, r)
+                text, entry = _review_entry(uow, r, zone)
                 lines.extend(text)
                 data.append(entry)
     finally:

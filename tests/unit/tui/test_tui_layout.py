@@ -160,7 +160,7 @@ def test_tui_command_line(
     assert main(["tui"]) == 0
     assert started == {
         "refresh": 10.0,
-        "zone": "",
+        "zone": "America/New_York",  # TIME-T05: the master time zone by default
         "data": "local databases (vakr-api is not running)",
     }
     assert main(["tui", "--refresh", "5"]) == 0

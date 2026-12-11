@@ -92,7 +92,7 @@ Guides: [inventory](operations/inventory.md), [policies](operations/policies.md)
 - **Sites by hand** in the web UI or through the API: add, change, retire, and restore a site. A site that still holds devices is not retired.
 - **Many devices at once:** select devices in the web UI and move them to a site, or retire them, in one all-or-nothing change of up to 500.
 - **Bulk import and export** of devices and interface annotations as CSV or TOML (`vakr inventory import` and `export`), with a plan before anything changes.
-- **Sites, tags, and groups** for browsing and filtering. Each site can have its own time zone.
+- **Sites, tags, and groups** for browsing and filtering. Each site can record its own time zone, as information.
 - **Interface annotations:** interest class (high priority), sticky ordering, WAN circuit, provider, circuit ID, contracted rate, capacity override, and comments.
 - **Classification from descriptions.** Policy rules match interface descriptions and decide whether an interface is graphed, how important it is, and which tags it gets. `vakr policy explain` shows why a rule applied.
 - **Suppressed interfaces stay known.** An interface excluded from collection stays in the inventory, keeps its history, and is still rediscovered.
@@ -123,7 +123,8 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
   - global search, so any interface's history is two steps from the search box.
 - **SmokePing-style latency graphs.** Each graph plots every probe's round-trip time as a dot (the "smoke"), the median as a line, and loss as bars, with one graph per collector position.
 - **Traffic graphs** of utilization, packets, and errors, with optional capacity and contracted-rate lines.
-- **Ranges from 1 hour to 400 days**, or any custom range, in the display time zone. The page states the resolution and any point cap.
+- **Ranges from 1 hour to 400 days**, or any custom range, in the master time zone. The page states the resolution and any point cap.
+- **One master time zone.** Every page, the TUI, and the command line show every time in one zone, `time.timezone` (America/New_York by default), with the zone named, the same for everyone. Backup and download file names use it too; storage, the API, and exports stay in UTC.
 - **Exact values.** A table under each graph gives the last, minimum, mean, and maximum of each series, and how many points are missing.
 - **Downloads** of any graph's window as CSV or JSON.
 - **Admin tasks in the browser:** add and edit sites and devices, move or retire many devices at once, classify interfaces, decide identity reviews, and start a rediscovery.

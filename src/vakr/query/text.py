@@ -7,7 +7,7 @@ a real number; missing values never reach them, so a missing rate can never
 print as ``0 b/s`` (invariant 1). A measured zero still prints as zero.
 
 Dependencies:
-    datetime, zoneinfo: Display timezone (TIME-002, TIME-003).
+    datetime, zoneinfo, vakr.query.zone: The master time zone (TIME-002, TIME-003).
 
 Safety:
     Pure functions.
@@ -20,7 +20,9 @@ Example:
 """
 
 from datetime import UTC, datetime, tzinfo
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
+
+from vakr.query.zone import UTC_NAME, zone_name
 
 _PREFIXES = ("", "k", "M", "G", "T")
 
@@ -170,31 +172,27 @@ def interval_text(seconds: float) -> str:
 
 
 def display_zone(name: str) -> tzinfo:
-    """Return the display timezone: the configured IANA zone, else the host's (TIME-002/003).
+    """Return the master time zone (TIME-002, TIME-003, ADR-039).
 
     Args:
-        name: ``time.timezone``; empty means the host timezone.
+        name: ``time.timezone``.
 
     Returns:
-        tzinfo: The zone; UTC if the host zone cannot be determined.
+        tzinfo: The zone; UTC when this host does not know the name.
 
     Raises:
         None
     """
-    if name:
-        try:
-            return ZoneInfo(name)
-        except ZoneInfoNotFoundError, ValueError:
-            return UTC
-    return datetime.now(UTC).astimezone().tzinfo or UTC
+    known = zone_name(name)
+    return UTC if known == UTC_NAME else ZoneInfo(known)
 
 
 def local_time(when: datetime, zone: tzinfo) -> str:
-    """Format an aware time in the display timezone.
+    """Format an aware time in the master time zone, on the 24-hour clock, with the zone named.
 
     Args:
         when: Aware time (stored as UTC).
-        zone: Display timezone.
+        zone: The master time zone.
 
     Returns:
         str: Such as ``"2026-10-20 14:03:22 CDT"``.

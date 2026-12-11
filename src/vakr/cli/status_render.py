@@ -92,7 +92,7 @@ def render_list(view: DeviceListView, zone_name: str, source: str = "") -> str:
 
     Args:
         view: The device list.
-        zone_name: Display timezone name (``time.timezone``; empty is the host's).
+        zone_name: The master time zone's name (``time.timezone``, ADR-039).
         source: The data path, shown under the health line; empty to omit.
 
     Returns:

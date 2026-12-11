@@ -239,7 +239,7 @@ def test_mig005_destructive_step_needs_flag_and_verified_backup(tmp_path: Path) 
         assert [m.name for m in caught.value.destructive] == ["drop_site_index"]
         assert "--allow-destructive" in str(caught.value)
     copy = later.backup(tmp_path / "backups")
-    assert copy.name == "metadata-20261020T031500Z.db"
+    assert copy.name == "metadata-20261020T031500+0000.db"
     assert verify_backup(copy, later.family, CURRENT)
     with pytest.raises(DestructiveMigrationError):
         later.migrate(allow_destructive=False, verified_backup=copy)

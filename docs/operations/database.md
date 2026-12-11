@@ -16,8 +16,8 @@ Neither database holds device credentials. Devices name their SNMP credential, a
 | `/var/lib/vakr/metadata.db` | The metadata database. |
 | `/var/lib/vakr/telemetry.db` | The telemetry database. At the MVP workload it grows to about 40 GB per node and then stays there, because space freed by retention is reused. |
 | `*.db-wal`, `*.db-shm` beside each | The write-ahead log and its index. While vakr runs they are part of the database: never delete them, and never copy a `.db` file on its own. |
-| `/var/lib/vakr/backups/metadata-<UTC time>.db`, `telemetry-<UTC time>.db` | Verified online backups written by `vakr db migrate` and `vakr db backup`. Each is a single self-contained file at mode 0600 in a 0700 directory. |
-| `/var/lib/vakr-update/backups/pre-update-<UTC time>.tar.gz` | Self-update's archive of the configuration and the metadata database, taken before each update, in a directory only root may write ([updates](updates.md#files)). Earlier releases kept it in `/var/lib/vakr/backups/`. |
+| `/var/lib/vakr/backups/metadata-<time>.db`, `telemetry-<time>.db` | Verified online backups written by `vakr db migrate` and `vakr db backup`. Each is a single self-contained file at mode 0600 in a 0700 directory. The time is in the master time zone with its offset, such as `20261019T231500-0400` (ADR-039). |
+| `/var/lib/vakr-update/backups/pre-update-<time>.tar.gz` | Self-update's archive of the configuration and the metadata database, taken before each update, in a directory only root may write ([updates](updates.md#files)). Earlier releases kept it in `/var/lib/vakr/backups/`. |
 
 The package creates `/var/lib/vakr` (owner `vakr:vakr`, mode 0750). `VAKR_ROOT` relocates every path for tests and containers. Provision at least 100 GB of SSD-class storage for it ([blueprint 27.3](../../tool-blueprint.md#273-storage-sizing-measured-by-adr-021)): the telemetry file, one backup copy of it, the spool, and the logs must all fit.
 
@@ -35,7 +35,7 @@ Every `vakr db` subcommand acts on both databases, metadata first, unless you na
 
 The package runs `vakr db migrate` on every install and upgrade, so both databases are always migrated. When it runs as root, `vakr db` switches to the `vakr` service user before it opens anything, so the files it creates stay vakr-owned.
 
-All subcommands accept `--database FILE` to work on another file, such as a backup you want to check before restoring it. vakr reads the file's kind from its header, so `vakr db status --database /var/lib/vakr/backups/telemetry-20261020T031500Z.db` checks it as a telemetry database.
+All subcommands accept `--database FILE` to work on another file, such as a backup you want to check before restoring it. vakr reads the file's kind from its header, so `vakr db status --database /var/lib/vakr/backups/telemetry-20261019T231500-0400.db` checks it as a telemetry database.
 
 | Exit status | Meaning |
 |---|---|
@@ -51,7 +51,7 @@ state:     current: schema 1 is current
 pending:   none
 integrity: ok (PRAGMA quick_check of the 12 fixed tables; --full checks all)
 history:
-  0001 initial applied 2026-10-20T03:15:00Z in 0.004 s by vakr 1.4.0
+  0001 initial applied 2026-10-19 23:15:00 EDT in 0.004 s by vakr 1.4.0
 wal:       3.9 MiB
 staging:   oldest staged row 412 s old
 ```

@@ -28,7 +28,7 @@
 # purpose, like changelog headings (VER-003).
 
 [catalog]
-config_version = 1
+config_version = 2
 
 [[options]]
 key = "profile.name"
@@ -78,11 +78,12 @@ description = "HTTPS URL of the peer node, for example https://vakr-west.example
 [[options]]
 key = "time.timezone"
 type = "str"
+pattern = '^[A-Za-z0-9_+/-]+$'
 format = "timezone"
-default = ""
+default = "America/New_York"
 since = "0.1.0"
 reload = "restart"
-description = "IANA timezone for displayed times and day boundaries, for example America/New_York. Empty means the host timezone."
+description = "The master time zone: the IANA zone in which vakr shows every time, the same for every user, for example Europe/Berlin. It holds for the web UI, the TUI, the command line, and the names of backup and export files. Storage, the API, JSON and CSV content, and logs stay in UTC (ADR-039)."
 
 [[options]]
 key = "update.repository"

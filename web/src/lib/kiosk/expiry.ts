@@ -3,7 +3,8 @@
  *
  * A kiosk token lives 30 days by default and nobody watches the display's
  * sign-in, so for the last 7 days the display says on screen when the
- * token expires, which gives an admin a week to hand over a new one.
+ * token expires, which gives an admin a week to hand over a new one. The
+ * display shows that time in the master time zone (`formatZoned`, ADR-039).
  *
  * @example
  * ```ts
@@ -27,21 +28,4 @@ export function expiresSoon(expiresAt: string | null, now: number): Date | null 
 	if (expiresAt === null) return null;
 	const at = Date.parse(expiresAt);
 	return Number.isFinite(at) && at - now <= EXPIRY_WARNING_MS ? new Date(at) : null;
-}
-
-/**
- * Format the expiry for the display, in the browser's zone (the display is the reader).
- *
- * @param at - The expiry.
- * @returns Such as `25 Oct 2026, 14:03`.
- */
-export function formatDate(at: Date): string {
-	return at.toLocaleString(undefined, {
-		day: 'numeric',
-		month: 'short',
-		year: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit',
-		hour12: false
-	});
 }

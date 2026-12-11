@@ -129,7 +129,7 @@ Before it opens, the TUI checks that `vakr-api` answers on the socket, and it ex
 | ↑ ↓ PageUp PageDown | Move |
 | `q` | Quit |
 
-The header shows the release and where the data comes from (`data: vakr-api socket`, or why the databases are read directly), the current time in the display timezone (`time.timezone`, or the host's timezone when that is empty), the health of the databases and collectors, how long the last read took, and the refresh interval. The line under the table shows the bucket counts, the filter, the sort, and the page.
+The header shows the release and where the data comes from (`data: vakr-api socket`, or why the databases are read directly), the current time in the master time zone (`time.timezone`, America/New_York by default) with the zone named, the health of the databases and collectors, how long the last read took, and the refresh interval. The line under the table shows the bucket counts, the filter, the sort, and the page.
 
 The device screen shows a compact summary first: status, poll address, site, tags, and collector; ICMP probes, latency, and jitter; SNMP and `sysUpTime`; the last poll and the data's age; and any quality warnings. With two collectors, each position's own verdict is listed as well. Below the summary is the interface table: name, flags, alias, admin/oper state, in/out rate, utilization, packet rates, errors since the previous sample, capacity and its source, and sample age. Sticky interfaces come first, then WAN circuits, then primary (high-priority) interfaces, then the rest in natural name order.
 

@@ -1,21 +1,25 @@
 /**
- * Times shown in vakr's configured display zone, never silently in the browser's (TIME-003, 12.6).
+ * Times shown in vakr's master time zone, never in the browser's own (TIME-003, 12.6, ADR-039).
  *
- * The API sends every time as UTC ISO 8601 and names the display zone in
- * each graph and ranking answer (`window.timezone`, E.28 #6), with the
+ * The API sends every time as UTC ISO 8601. The session answer names the
+ * master time zone (`masterZone()` in the session store), and each graph
+ * and ranking answer names it again (`window.timezone`, E.28 #6), with the
  * subject's site zone beside it when the site has one. Pages format times
- * in that zone and say which zone it is. A zone the browser does not know
- * falls back to UTC, and the label says so.
+ * in that zone, on the 24-hour clock, and name the zone: beside each time
+ * (`formatZoned`), or once above a graph (`zoneLabel`). A zone the browser
+ * does not know falls back to UTC, and the label says so.
  *
  * @example
  * ```ts
  * formatInstant('2026-10-20T11:20:00Z', 'UTC'); // '2026-10-20 11:20:00'
+ * formatZoned('2026-12-10T19:03:22Z', 'America/New_York'); // '2026-12-10 14:03:22 EST'
  * ```
  *
  * @packageDocumentation
  */
 
 const cache = new Map<string, Intl.DateTimeFormat>();
+const names = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * Tell whether the browser knows an IANA zone name.
@@ -58,6 +62,18 @@ function formatter(zone: string): Intl.DateTimeFormat {
 }
 
 /**
+ * Read a time from the API.
+ *
+ * @param iso - UTC ISO 8601 time, a `Date`, or nothing.
+ * @returns The date, or null for a missing or unreadable time.
+ */
+function toDate(iso: string | Date | null | undefined): Date | null {
+	if (iso === null || iso === undefined) return null;
+	const date = typeof iso === 'string' ? new Date(iso) : iso;
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
  * Format an instant as `YYYY-MM-DD HH:MM:SS` in a zone.
  *
  * @param iso - UTC ISO 8601 time, or a `Date`.
@@ -65,15 +81,34 @@ function formatter(zone: string): Intl.DateTimeFormat {
  * @returns The formatted time, or `—` for a missing time.
  */
 export function formatInstant(iso: string | Date | null | undefined, zone: string): string {
-	if (iso === null || iso === undefined) return '—';
-	const date = typeof iso === 'string' ? new Date(iso) : iso;
-	if (Number.isNaN(date.getTime())) return '—';
+	const date = toDate(iso);
+	if (date === null) return '—';
 	const parts = Object.fromEntries(
 		formatter(zone)
 			.formatToParts(date)
 			.map((p) => [p.type, p.value])
 	);
 	return `${parts['year']}-${parts['month']}-${parts['day']} ${parts['hour']}:${parts['minute']}:${parts['second']}`;
+}
+
+/**
+ * Format an instant in a zone, with the zone's short name, such as `EST`, `UTC`, or `GMT+1`.
+ *
+ * @param iso - UTC ISO 8601 time, or a `Date`.
+ * @param zone - The master time zone.
+ * @returns Such as `2026-12-10 14:03:22 EST`, or `—` for a missing time.
+ */
+export function formatZoned(iso: string | Date | null | undefined, zone: string): string {
+	const date = toDate(iso);
+	if (date === null) return '—';
+	const name = knownZone(zone) ? zone : 'UTC';
+	let f = names.get(name);
+	if (f === undefined) {
+		f = new Intl.DateTimeFormat('en-US', { timeZone: name, timeZoneName: 'short' });
+		names.set(name, f);
+	}
+	const short = f.formatToParts(date).find((p) => p.type === 'timeZoneName')?.value ?? name;
+	return `${formatInstant(date, name)} ${short}`;
 }
 
 /**

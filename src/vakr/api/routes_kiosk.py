@@ -114,7 +114,7 @@ async def exchange(request: Request, body: KioskExchange, context: Context) -> R
     _LOG.info("kiosk display %s set up from %s", kiosk.label, view.address,
               extra={"event_id": "api.kiosk_setup"})  # fmt: skip
     info = SessionInfo(principal.kind.value, principal.name, principal.role.value,
-                       expires_at=kiosk.expires_at)  # fmt: skip
+                       context.settings.timezone, expires_at=kiosk.expires_at)  # fmt: skip
     response = view_response(info)
     set_kiosk_cookie(response, token, view, kiosk.expires_at, context.clock.now_utc())
     return response

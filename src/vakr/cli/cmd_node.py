@@ -41,6 +41,7 @@ from vakr.cli import node_support
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_support import emit
 from vakr.cli.node_apply import apply_change
+from vakr.cli.times import cli_zone, zone_of
 from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_config
 from vakr.config.node import NodeSettings, node_settings
 from vakr.paths import InstallPaths
@@ -153,7 +154,8 @@ def run_promote(args: argparse.Namespace) -> int:
     pull = status.read_status(paths.state_dir / status.FILE)
     probe = promotion.probe_partner(node.primary_url, CLIENTS(paths, config)) if node.is_peer \
         else PartnerProbe("", None)  # fmt: skip
-    found = promotion.promote_decision(node, pull, probe, force=args.force, now=now)
+    found = promotion.promote_decision(node, pull, probe, force=args.force, now=now,
+                                       zone=zone_of(config))  # fmt: skip
     extra = {"last_pull_at": None if pull is None else pull.last_success_at,
              "pull_age_s": None if pull is None else pull.success_age_s(now)}  # fmt: skip
     return apply_change(args, paths, node, found, "promote", promotion.promoted(node), probe, extra)
@@ -202,6 +204,6 @@ def run_status(args: argparse.Namespace) -> int:
         node = node_settings(load_effective_config(paths.config_dir))
     except ConfigError:
         node = NodeSettings()
-    lines, data = node_status(paths, node, datetime.now(UTC))
+    lines, data = node_status(paths, node, datetime.now(UTC), cli_zone())
     emit(args, lines, data)
     return EXIT_OK

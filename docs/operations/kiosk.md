@@ -32,7 +32,7 @@ On the monitoring node:
 
 ```console
 $ sudo vakr kiosk create noc-wall
-created kiosk token noc-wall, expires 2026-11-20 14:03 UTC (id 0190a3c4-...)
+created kiosk token noc-wall, expires 2026-11-20 09:03:00 EST (id 0190a3c4-...)
 
 This is the only time the token is shown; vakr keeps only its digest:
 

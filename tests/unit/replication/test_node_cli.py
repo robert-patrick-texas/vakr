@@ -440,8 +440,9 @@ def test_e39_node_status_summarises_the_resync_report(
     assert code == 0
     assert f"primary {EAST}" in out
     assert "newest metadata pull: 20" in out
-    assert "25 local row(s) discarded, 1 metadata edit(s) here since 2026-10-27T09:58:12" in out
+    # TIME-T05: times in the master time zone (America/New_York by default), zone named.
+    assert "25 local row(s) discarded, 1 metadata edit(s) here since 2026-10-27 05:58:12 EDT" in out
     assert "  discarded removed device edge0" in out
-    assert "  edit 2026-10-27T11:20:05+00:00 cli:bob device.create: created edge9" in out
+    assert "  edit 2026-10-27 07:20:05 EDT cli:bob device.create: created edge9" in out
     assert "vakr node status --json" in out
     assert "edge24" not in out

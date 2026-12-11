@@ -5213,7 +5213,7 @@
         "type": "object"
       },
       "SessionInfo": {
-        "description": "Who the caller is (``GET /api/v1/auth/session`` and the login answer).\n\nAttributes:\n    kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or\n        ``local`` (socket).\n    name: Username, ``kiosk:<label>``, or ``local:<account>``.\n    role: ``admin`` or ``operator``.\n    csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).\n    expires_at: Absolute expiry of the session, or of a kiosk display's token.\n    idle_timeout_s: The session ends after this long without a request (users only).\n    user_id: The account (users only).",
+        "description": "Who the caller is (``GET /api/v1/auth/session`` and the login answer).\n\nAttributes:\n    kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or\n        ``local`` (socket).\n    name: Username, ``kiosk:<label>``, or ``local:<account>``.\n    role: ``admin`` or ``operator``.\n    timezone: The master time zone's IANA name: the browser shows every time\n        in it (TIME-003, ADR-039).\n    csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).\n    expires_at: Absolute expiry of the session, or of a kiosk display's token.\n    idle_timeout_s: The session ends after this long without a request (users only).\n    user_id: The account (users only).",
         "properties": {
           "csrf_token": {
             "anyOf": [
@@ -5261,6 +5261,10 @@
             "title": "Role",
             "type": "string"
           },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
           "user_id": {
             "anyOf": [
               {
@@ -5277,7 +5281,8 @@
         "required": [
           "kind",
           "name",
-          "role"
+          "role",
+          "timezone"
         ],
         "title": "SessionInfo",
         "type": "object"
@@ -6169,7 +6174,7 @@
         ]
       },
       "WindowView": {
-        "description": "The time window a view covers and the zone to show it in (12.6, API-006).\n\nAttributes:\n    start: Window start (UTC, inclusive).\n    end: Window end (UTC, exclusive).\n    preset: The preset used, such as ``24h``; ``None`` for a custom range.\n    timezone: Display timezone (IANA name; TIME-002, TIME-003).\n    site_timezone: The subject's site zone, when it has one.",
+        "description": "The time window a view covers and the zone to show it in (12.6, API-006).\n\nAttributes:\n    start: Window start (UTC, inclusive).\n    end: Window end (UTC, exclusive).\n    preset: The preset used, such as ``24h``; ``None`` for a custom range.\n    timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).\n    site_timezone: The subject's site zone, when it has one.",
         "properties": {
           "end": {
             "format": "date-time",
@@ -6583,7 +6588,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Who am I (role, CSRF token, expiry)",
+        "summary": "Who am I (role, time zone, CSRF token, expiry)",
         "tags": [
           "auth"
         ]

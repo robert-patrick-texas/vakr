@@ -27,6 +27,7 @@ Example:
 import getpass
 import os
 import sys
+from datetime import tzinfo
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import SqliteMetadataStore, sqlite_uow_factory
@@ -35,6 +36,7 @@ from vakr.auth.keys import KEY_FILE, AuthKeyError, load_or_create_keys
 from vakr.auth.passwords import Passwords
 from vakr.auth.settings import auth_settings_from_config
 from vakr.cli.inventory_support import local_actor
+from vakr.cli.times import shown
 from vakr.config.loader import load_effective_config
 from vakr.credentials.secret import Secret
 from vakr.domain.errors import ValidationError
@@ -207,11 +209,12 @@ def user_row(u: User) -> dict[str, object]:
     }  # fmt: skip
 
 
-def user_lines(users: tuple[User, ...]) -> list[str]:
-    """Render accounts as an aligned table.
+def user_lines(users: tuple[User, ...], zone: tzinfo) -> list[str]:
+    """Render accounts as an aligned table, with times in the master time zone.
 
     Args:
         users: The accounts.
+        zone: The master time zone.
 
     Returns:
         list[str]: Header and one line per account, or a hint when there are none.
@@ -222,10 +225,10 @@ def user_lines(users: tuple[User, ...]) -> list[str]:
     if not users:
         return ["no accounts; run `sudo vakr setup`"]
     width = max(len("USERNAME"), *(len(u.username) for u in users))
-    lines = [f"{'USERNAME':<{width}}  {'ROLE':<8}  {'STATE':<8}  {'LAST LOGIN (UTC)':<16}  NAME"]
+    lines = [f"{'USERNAME':<{width}}  {'ROLE':<8}  {'STATE':<8}  {'LAST LOGIN':<23}  NAME"]
     for u in users:
-        last = f"{u.last_login_at:%Y-%m-%d %H:%M}" if u.last_login_at else "never"
+        last = shown(u.last_login_at, zone)
         state = "enabled" if u.enabled else "disabled"
-        row = f"{u.username:<{width}}  {u.role.value:<8}  {state:<8}  {last:<16}  {u.display_name}"
+        row = f"{u.username:<{width}}  {u.role.value:<8}  {state:<8}  {last:<23}  {u.display_name}"
         lines.append(row.rstrip())
     return lines

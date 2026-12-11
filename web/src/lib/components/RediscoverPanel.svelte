@@ -19,8 +19,9 @@ Example: `<RediscoverPanel deviceId={id} />`
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
+	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { OperationOut } from '#lib/api/types.ts';
-	import { formatInstant } from '#lib/format/time.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { isActive, outcomeText } from '#lib/operations/words.ts';
 	import { operationQuery, operationsQuery } from '#lib/query/reads-operations.ts';
 
@@ -100,8 +101,10 @@ Example: `<RediscoverPanel deviceId={id} />`
 		<p role="status" data-testid="rediscovery-status" data-state={op.state}>
 			{outcomeText(op)}.
 			<span class="muted">
-				Requested by {op.requested_by} at {formatInstant(op.requested_at, 'UTC')} UTC{#if op.finished_at};
-					ended {formatInstant(op.finished_at, 'UTC')} UTC{/if}.
+				Requested by {op.requested_by} at {formatZoned(
+					op.requested_at,
+					masterZone()
+				)}{#if op.finished_at}; ended {formatZoned(op.finished_at, masterZone())}{/if}.
 			</span>
 		</p>
 	{/if}

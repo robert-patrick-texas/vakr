@@ -23,6 +23,7 @@ Example:
 import argparse
 import sys
 from collections.abc import Sequence
+from datetime import datetime
 
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
@@ -130,13 +131,15 @@ def run_upgrade(args: argparse.Namespace) -> int:
     Raises:
         None
     """
+    from vakr.cli.times import cli_zone  # vakr.query, which it reads, imports vakr.config
+
     paths = InstallPaths.from_environment()
     layout = project.layout(args.config_dir or paths.config_dir)
     catalog = project.catalog()
+    now = datetime.now(cli_zone(layout.config_dir))  # the backup's name (ADR-039)
     try:
-        result = upgrade(
-            catalog, project.migrations(), layout, project.backup_root(paths), dry_run=args.dry_run
-        )
+        result = upgrade(catalog, project.migrations(), layout, project.backup_root(paths),
+                         dry_run=args.dry_run, now=now)  # fmt: skip
     except UpgradeError as exc:
         _report(exc.issues, "config upgrade refused, operator files unchanged")
         return 1

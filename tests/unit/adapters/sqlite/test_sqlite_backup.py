@@ -56,7 +56,7 @@ def test_backup_is_a_consistent_verified_single_file(tmp_path: Path) -> None:
     assert raw_rows(copy, "PRAGMA journal_mode") == [("delete",)]
     assert not list((tmp_path / "backups").glob("*.part"))
     second = manager(path).backup(tmp_path / "backups")  # same second: a new name, not a clobber
-    assert second.name == f"metadata-{NOW:%Y%m%dT%H%M%SZ}-1.db"
+    assert second.name == f"metadata-{NOW:%Y%m%dT%H%M%S%z}-1.db"
 
 
 def test_backup_failures_are_storage_errors(

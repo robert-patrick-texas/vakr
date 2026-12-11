@@ -29,4 +29,12 @@
 #                              or list (separator)
 #   split       from, into     split by separator, or copy into several keys
 #
-# Schema version 1 is the first; there are no migrations yet.
+# Schema version 1 is the first.
+
+[[migrations]]
+from = 1
+to = 2
+description = "time.timezone: an empty value (the host's zone) becomes America/New_York, the master time zone (ADR-039)"
+operations = [
+    { op = "map_values", key = "time.timezone", map = { "" = "America/New_York" } },
+]

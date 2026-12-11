@@ -50,6 +50,7 @@ from vakr.domain.paging import DEFAULT_PAGE_LIMIT
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import MigrationError
 from vakr.query import DeviceListRequest, DeviceListView, DeviceSort, SourceUnavailableError
+from vakr.query.settings import zone_from_config
 
 EXIT_OK = 0
 EXIT_ATTENTION = 1
@@ -155,8 +156,7 @@ def _show_list(args: argparse.Namespace, data: DataSource) -> int:
     if args.json:
         sys.stdout.write(list_document(view, code, data.kind))
     else:
-        zone = str(data.config.get("time.timezone", ""))
-        sys.stdout.write(render_list(view, zone, data.label))
+        sys.stdout.write(render_list(view, zone_from_config(data.config), data.label))
         if view.total == 0 and code == EXIT_UNKNOWN:
             print(f"{COMMAND}: no devices in inventory yet", file=sys.stderr)
     return code

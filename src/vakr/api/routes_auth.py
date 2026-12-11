@@ -12,7 +12,8 @@
   network only inside TLS (SEC-013).
 - ``POST /api/v1/auth/logout`` ends the session (CSRF token required) and
   clears the cookie.
-- ``GET /api/v1/auth/session``: the caller's kind, name, role, and, for a
+- ``GET /api/v1/auth/session``: the caller's kind, name, role, the master
+  time zone in which the web UI shows every time (ADR-039), and, for a
   signed-in user, the CSRF token and the session's expiry.
 
 The local socket needs none of this: its caller is the connecting account,
@@ -33,6 +34,7 @@ Example:
 """
 
 import math
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -113,7 +115,7 @@ def not_on_socket(request: Request) -> None:
 
 
 def session_info(context: ApiContext, principal: Principal) -> SessionInfo:
-    """Describe a principal: CSRF token and expiry for a user, expiry for a kiosk (blocking).
+    """Describe a principal, with the master time zone; CSRF token and expiry for a user (blocking).
 
     Args:
         context: The services.
@@ -125,11 +127,11 @@ def session_info(context: ApiContext, principal: Principal) -> SessionInfo:
     Raises:
         StorageError: If the sessions cannot be read.
     """
-    base = SessionInfo(principal.kind.value, principal.name, principal.role.value)
+    base = SessionInfo(principal.kind.value, principal.name, principal.role.value,
+                       context.settings.timezone)  # fmt: skip
     if principal.kind is PrincipalKind.KIOSK and principal.kiosk_id is not None:
         kiosk = context.auth.kiosk.get(principal.kiosk_id)  # the display shows when it expires
-        return SessionInfo(base.kind, base.name, base.role, expires_at=kiosk.expires_at
-                           if kiosk is not None else None)  # fmt: skip
+        return replace(base, expires_at=kiosk.expires_at if kiosk is not None else None)
     if principal.kind is not PrincipalKind.USER or principal.session_id is None:
         return base
     expires = None
@@ -138,8 +140,8 @@ def session_info(context: ApiContext, principal: Principal) -> SessionInfo:
                  if s.id == principal.session_id]  # fmt: skip
         expires = found[0].expires_at if found else None
     idle = int(context.auth.settings.session_idle.total_seconds())
-    return SessionInfo(base.kind, base.name, base.role, context.auth.csrf.token_for(
-        principal.session_id), expires, idle, principal.user_id)  # fmt: skip
+    return replace(base, csrf_token=context.auth.csrf.token_for(principal.session_id),
+                   expires_at=expires, idle_timeout_s=idle, user_id=principal.user_id)  # fmt: skip
 
 
 @router.post(
@@ -219,7 +221,7 @@ async def logout(request: Request, context: Context) -> Response:
     "/auth/session",
     response_model=SessionInfo,
     responses={401: {"model": ErrorEnvelope, "description": "not signed in"}},
-    summary="Who am I (role, CSRF token, expiry)",
+    summary="Who am I (role, time zone, CSRF token, expiry)",
 )
 async def session(
     context: Context, principal: Annotated[Principal | None, Depends(current_principal)]

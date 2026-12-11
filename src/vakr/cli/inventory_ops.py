@@ -42,6 +42,7 @@ from vakr.cli.inventory_support import EXIT_INVALID, EXIT_OK, emit, guarded, req
 from vakr.cli.node_guard import refused_on_peer
 from vakr.cli.operation_render import operation_lines, operation_row
 from vakr.cli.status_stores import load_config
+from vakr.cli.times import cli_zone
 from vakr.cli.user_support import cli_actor
 from vakr.domain.ids import OperationId
 from vakr.domain.operations import Operation, OperationState
@@ -257,5 +258,5 @@ def run_operations(args: argparse.Namespace) -> int:
     finally:
         store.close()
     rows = [operation_row(o, names.get(o.device_id)) for o in ops]
-    emit(args, operation_lines(ops, names), {"operations": rows})
+    emit(args, operation_lines(ops, names, cli_zone()), {"operations": rows})
     return EXIT_OK

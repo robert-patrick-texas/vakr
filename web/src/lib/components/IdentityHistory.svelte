@@ -6,11 +6,11 @@ Each decision says when, how (automatic or by whom), the outcome, the
 `ifIndex` before and after, the match scores, and the evidence, so a
 renumbered interface's history is explained.
 
-Example: `<IdentityHistory interfaceId={id} zone="UTC" />`
+Example: `<IdentityHistory interfaceId={id} zone="America/New_York" />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { formatInstant } from '#lib/format/time.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { identityHistoryQuery } from '#lib/query/reads.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from './PageStatus.svelte';
@@ -43,7 +43,7 @@ Example: `<IdentityHistory interfaceId={id} zone="UTC" />`
 				<tbody>
 					{#each d.items as e (e.id)}
 						<tr>
-							<td>{formatInstant(e.decided_at, zone)}</td>
+							<td>{formatZoned(e.decided_at, zone)}</td>
 							<td>{e.outcome}</td>
 							<td>{e.actor ?? e.source}</td>
 							<td class="num">{e.previous_if_index ?? '—'} → {e.observed_if_index ?? '—'}</td>

@@ -9,7 +9,8 @@ devices are not declared down (invariant 2).
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { formatInstant } from '#lib/format/time.ts';
+	import { masterZone } from '#lib/api/session.svelte.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { collectorsQuery, healthQuery } from '#lib/query/reads-catalog.ts';
 	import { devicesHref } from '#lib/links.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -102,7 +103,7 @@ devices are not declared down (invariant 2).
 		{#snippet children(h)}
 			<p>
 				State: <strong>{h.status}</strong>{#if h.version}; release {h.version}{/if}{#if h.started_at};
-					running since {formatInstant(h.started_at, 'UTC')} UTC{/if}.
+					running since {formatZoned(h.started_at, masterZone())}{/if}.
 			</p>
 			<ul>
 				{#each h.checks as check (check.name)}

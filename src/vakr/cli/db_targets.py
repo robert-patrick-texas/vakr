@@ -21,12 +21,14 @@ Example:
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import tzinfo
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.adapters.sqlite.migrations import SqliteMigrationManager
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE
 from vakr.adapters.sqlite.telemetry.health import FIXED_TABLES, measure
+from vakr.cli.times import shown
 from vakr.domain.errors import StorageError
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import IntegrityReport, SchemaState, SchemaStatus
@@ -142,13 +144,16 @@ def vitals_lines(target: Target, now_s: float) -> list[str]:
             f"staging:   oldest staged row {v.mover_lag_s:.0f} s old"]  # fmt: skip
 
 
-def render_status(status: SchemaStatus, report: IntegrityReport | None, label: str) -> list[str]:
+def render_status(
+    status: SchemaStatus, report: IntegrityReport | None, label: str, zone: tzinfo
+) -> list[str]:
     """Format a status report.
 
     Args:
         status: The schema status.
         report: The integrity result, or ``None`` when there is no file.
         label: What the integrity check covered.
+        zone: The master time zone, for the migration history.
 
     Returns:
         list[str]: Output lines.
@@ -176,7 +181,7 @@ def render_status(status: SchemaStatus, report: IntegrityReport | None, label: s
     if status.applied:
         lines.append("history:")
     for a in status.applied:
-        when = a.applied_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        when = shown(a.applied_at, zone)
         seconds = a.duration.total_seconds()
         lines.append(
             f"  {a.version:04d} {a.name} applied {when} in {seconds:.3f} s by {a.applied_by}"

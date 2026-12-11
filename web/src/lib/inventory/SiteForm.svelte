@@ -27,7 +27,8 @@ Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record
 		name: 'Unique, retired sites included.',
 		code: 'Short code, such as DAL1. Blank: the name in capitals.',
 		region: 'Free text, such as US-South.',
-		timezone: 'IANA name, such as America/Chicago. Blank: the display time zone.',
+		timezone:
+			'IANA name, such as America/Chicago. Information only: times show in the master time zone.',
 		description: 'Up to 4,096 characters.'
 	};
 </script>

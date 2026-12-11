@@ -6,7 +6,9 @@ configuration directory and the state directory's databases (every
 manual rollback can put both back exactly (UPD-002, UPD-005). A project
 leaves out a database that is too large to copy before every update.
 Databases are copied with SQLite's online backup API, which gives a
-consistent snapshot while services keep writing.
+consistent snapshot while services keep writing. Archive names carry the
+time in the caller's zone with its offset, which does not sort as text
+across a change of offset, so archives are ordered by modification time.
 
 Dependencies:
     tarfile, sqlite3, shutil, tempfile: Standard library only.
@@ -22,7 +24,7 @@ Safety:
 Example:
     >>> archive = create_backup(config_dir, state_dir, backups, now)  # doctest: +SKIP
     >>> archive.name  # doctest: +SKIP
-    'pre-update-20261020T031500Z.tar.gz'
+    'pre-update-20261019T231500-0400.tar.gz'
 """
 
 import contextlib
@@ -37,6 +39,7 @@ from datetime import datetime
 from pathlib import Path
 
 ARCHIVE_MODE = 0o600
+STAMP = "%Y%m%dT%H%M%S%z"  # such as 20261112T210000-0500
 BACKUP_PREFIX = "pre-update"
 SIDECARS = ("-wal", "-shm", "-journal")
 
@@ -55,19 +58,19 @@ def create_backup(
         config_dir: Operator configuration directory.
         db_dir: Directory whose databases are snapshotted.
         backups_dir: Destination directory; created at mode 0700.
-        now: Timestamp for the archive name (UTC).
+        now: Aware time for the archive name, in the zone the name shows.
         prefix: Archive name prefix.
         names: Database file names to snapshot, skipping absent ones;
             empty means every ``*.db`` in ``db_dir``.
 
     Returns:
-        Path: ``<prefix>-<YYYYmmddTHHMMSSZ>.tar.gz``.
+        Path: ``<prefix>-<YYYYmmddTHHMMSS±HHMM>.tar.gz``.
 
     Raises:
         OSError: When reading sources or writing the archive fails.
     """
     backups_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    archive = _unique(backups_dir / f"{prefix}-{now:%Y%m%dT%H%M%SZ}.tar.gz")
+    archive = _unique(backups_dir / f"{prefix}-{now.strftime(STAMP)}.tar.gz")
     part = archive.with_name(f"{archive.name}.part")
     with tempfile.TemporaryDirectory(dir=backups_dir) as scratch, tarfile.open(part, "w:gz") as tar:
         if config_dir.is_dir():

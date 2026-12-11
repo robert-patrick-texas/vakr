@@ -66,8 +66,8 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
 
 Graphs follow blueprint 12.6:
 
-- **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the display time zone. The range stays in the address.
-- **Time zone.** Times are in vakr's display zone (`time.timezone`), named under each graph with the site's zone when it differs.
+- **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the master time zone. The range stays in the address.
+- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named under each graph, with the site's zone when it differs. The site's zone is information only.
 - **Resolution.** Under each graph: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
@@ -148,4 +148,4 @@ Public dashboards, policy explanations, and live updates (server-sent events) co
 | `https://vakr.example.net/` answers `{"code":"not_found",...}` | The web files are missing. `journalctl -u vakr-api` names the directory in an `api.web_unavailable` line; reinstall the package. |
 | The page is blank | Use a current browser with JavaScript on. The page loads only files from vakr's own address; a proxy that rewrites pages or adds scripts will be blocked by the page's Content-Security-Policy. |
 | Everything shows Unknown | Read the **Partial** note: telemetry unavailable or a silent collector. `vakr check health` and the Collectors/Health page say which. |
-| Times look an hour off | Times are in vakr's display zone, named under each graph. Set `time.timezone` in `/etc/vakr/config.toml` ([configuration](configuration.md)). |
+| Times look an hour off | Every page shows times in the master time zone, never in your browser's zone, and names it beside each time or under each graph. Set `time.timezone` in `/etc/vakr/config.toml` ([configuration](configuration.md)). |

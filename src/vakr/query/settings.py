@@ -31,6 +31,7 @@ from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.lifecycle.configmerge import parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
 from vakr.logic.status import RECENT_RESTART_WINDOW_S
+from vakr.query.zone import DEFAULT_ZONE, zone_name
 from vakr.scheduler.hashing import resolve_collector_name
 
 DEFAULT_REFRESH_S = 10.0
@@ -69,7 +70,7 @@ class QuerySettings:
         strategy: ``polling.reachability_strategy``.
         icmp_policy: ICMP thresholds, for the "Packet loss / Latency" label.
         restart_window_s: How long a detected restart keeps a device amber.
-        timezone: ``time.timezone``; empty means the host timezone.
+        timezone: ``time.timezone``, the master time zone (ADR-039).
         limits: Read bounds.
         local_collector: This node's collector name (``scheduler.collector_name``,
             else the short host name); empty when unknown. Traffic graphs and
@@ -80,7 +81,7 @@ class QuerySettings:
     strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED
     icmp_policy: IcmpPolicy = DEFAULT_POLICY
     restart_window_s: float = RECENT_RESTART_WINDOW_S
-    timezone: str = ""
+    timezone: str = DEFAULT_ZONE
     limits: QueryLimits = field(default_factory=QueryLimits)
     local_collector: str = ""
 
@@ -149,3 +150,18 @@ def refresh_from_config(config: EffectiveConfig) -> float:
         ValueError: If the value is not a duration.
     """
     return parse_duration(_get(config, "tui.refresh_interval"))
+
+
+def zone_from_config(config: EffectiveConfig) -> str:
+    """Read the master time zone's name (TIME-002, TIME-003, ADR-039).
+
+    Args:
+        config: Effective configuration; one without the key gives the default.
+
+    Returns:
+        str: An IANA zone name; ``UTC`` when this host does not know the configured one.
+
+    Raises:
+        None
+    """
+    return zone_name(str(_get(config, "time.timezone")))

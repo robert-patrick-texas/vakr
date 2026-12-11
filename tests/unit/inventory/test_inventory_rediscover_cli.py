@@ -71,16 +71,24 @@ def node(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Collector:
     return east
 
 
-def collector_stand_in(root: Path, east: Collector, error: str | None) -> threading.Thread:
-    """Start a thread that claims the first queued operation and records an outcome.
+def collector_stand_in(
+    monkeypatch: pytest.MonkeyPatch, root: Path, east: Collector, error: str | None
+) -> threading.Thread:
+    """Make a collector stand-in that the CLI starts when it follows the operation.
+
+    The stand-in claims the first queued operation and records an outcome. The
+    CLI's collector check starts it, after the CLI queued or found the operation.
+    A stand-in started before the CLI call could finish the old operation first;
+    the CLI then queued a new one and waited out its 300 s default.
 
     Args:
+        monkeypatch: Replaces ``collectors_reporting``, which then reports a collector.
         root: The install root.
         east: The collector that claims.
         error: Record this failure; ``None`` records ``RESULT``.
 
     Returns:
-        threading.Thread: The running thread.
+        threading.Thread: The stand-in, started by the CLI's collector check.
 
     Raises:
         None
@@ -116,33 +124,6 @@ def collector_stand_in(root: Path, east: Collector, error: str | None) -> thread
             store.close()
 
     thread = threading.Thread(target=work, daemon=True)
-    thread.start()
-    return thread
-
-
-def stand_in_when_followed(
-    monkeypatch: pytest.MonkeyPatch, root: Path, east: Collector, error: str | None
-) -> list[threading.Thread]:
-    """Start the collector stand-in only once the CLI has the operation it follows.
-
-    The CLI asks ``collectors_reporting`` after it queued or found the operation
-    and before it follows it. A stand-in started before the CLI call could finish
-    the old operation first; the CLI then queued a new one and waited out its
-    300 s default (seen on a loaded host on 2026-12-11).
-
-    Args:
-        monkeypatch: Replaces ``collectors_reporting``, which then reports a collector.
-        root: The install root.
-        east: The collector that claims.
-        error: Record this failure; ``None`` records ``RESULT``.
-
-    Returns:
-        list[threading.Thread]: Gets the stand-in's thread when the CLI starts it.
-
-    Raises:
-        None
-    """
-    started: list[threading.Thread] = []
 
     def reporting(_command: str) -> bool:
         """Start the stand-in and report a collector.
@@ -156,11 +137,11 @@ def stand_in_when_followed(
         Raises:
             None
         """
-        started.append(collector_stand_in(root, east, error))
+        thread.start()
         return True
 
     monkeypatch.setattr(inventory_ops, "collectors_reporting", reporting)
-    return started
+    return thread
 
 
 def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str]:
@@ -205,9 +186,9 @@ def test_disc003_rediscover_answers_at_once_and_wait_follows_to_the_result(
     assert "no collector has reported lately" in out  # no telemetry database at all
     code, out = run(capsys, "inventory", "rediscover", "core1")
     assert (code, "already queued; following" in out) == (0, True)
-    started = stand_in_when_followed(monkeypatch, tmp_path, node, None)
+    stand_in = collector_stand_in(monkeypatch, tmp_path, node, None)
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait")
-    started[0].join(5)
+    stand_in.join(5)
     assert code == 0
     assert "core1: succeeded: 24 interfaces, 1 new, 0 renumbered, 2 missing" in out
     code, out = run(capsys, "inventory", "operations", "--json")
@@ -247,9 +228,9 @@ def test_wait_reports_failure_timeout_and_a_missing_collector(
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait", "--timeout", "1")
     assert code == 3
     assert "still queued after 1 s" in out
-    started = stand_in_when_followed(monkeypatch, tmp_path, node, "the agent did not answer")
+    stand_in = collector_stand_in(monkeypatch, tmp_path, node, "the agent did not answer")
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait", "--timeout", "30")
-    started[0].join(5)
+    stand_in.join(5)
     assert code == 1
     assert "core1: failed: the agent did not answer" in out
     code, out = run(capsys, "inventory", "operations", "core1")

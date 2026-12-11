@@ -111,7 +111,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-wait_for_systemd() {
+run_systemd_test() {
     local state=""
     for _ in $(seq 60); do
         state=$(docker exec "$systemd_node" systemctl is-system-running 2>/dev/null || true)
@@ -119,6 +119,7 @@ wait_for_systemd() {
         sleep 1
     done
     echo "package-test: container systemd state: $state"
+    docker exec "${test_env[@]}" "$systemd_node" bash /test/systemd-test.sh
 }
 
 rm -rf "$work"
@@ -144,19 +145,17 @@ docker create --rm --name "$install_node" "${mounts[@]}" "${test_env[@]}" ubuntu
 if [ "${PACKAGE_TEST_SYSTEMD:-1}" = 1 ]; then
     docker build --quiet --tag vakr-systemd-test --tag "$systemd_tag" - \
         <packaging/container/Dockerfile.systemd >/dev/null
-    # systemd as PID 1 needs a privileged container with its own cgroup tree.
+    # systemd as PID 1 needs a privileged container with its own cgroup
+    # tree. It boots while the packages build.
     docker run --detach --name "$systemd_node" --privileged --cgroupns=private \
         "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock "${mounts[@]}" "$systemd_tag" >/dev/null
-    start_job systemd-boot "boot the systemd test node" wait_for_systemd
 fi
 
 await_jobs "${builds[@]}"
 start_job install-test "install, remove, reinstall, upgrade, purge in ubuntu:26.04" \
     docker start --attach "$install_node"
 if [ "${PACKAGE_TEST_SYSTEMD:-1}" = 1 ]; then
-    await_jobs systemd-boot
-    start_job systemd-test "unit behaviour under a running systemd" \
-        docker exec "${test_env[@]}" "$systemd_node" bash /test/systemd-test.sh
+    start_job systemd-test "unit behaviour under a running systemd" run_systemd_test
 fi
 await_jobs "${!job_pid[@]}"
 

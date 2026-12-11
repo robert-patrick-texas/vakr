@@ -10,10 +10,11 @@
 # Environment:
 #   VERSION_OVERRIDE  build as this version instead of VERSION. Test builds
 #                     only (the upgrade test); tools/release refuses it.
-#   BUILDER_IMAGE     the builder image's shared tag (default:
-#                     vakr-deb-builder). Each run also tags the image
-#                     <BUILDER_IMAGE>:build-<pid>, runs that tag, and removes
-#                     only it, so builds side by side never lose their image.
+#   BUILDER_IMAGE     the builder image's repository name, without a tag
+#                     (default: vakr-deb-builder). Each run also tags the
+#                     image <BUILDER_IMAGE>:build-<pid>, runs that tag, and
+#                     removes only it, so builds side by side never lose
+#                     their image.
 #   VAKR_UV_CACHE     docker volume caching uv downloads between builds
 #                     (default: vakr-uv-cache; set empty to disable). Every
 #                     download is hash-checked, so the cache cannot change output.
@@ -86,14 +87,16 @@ docker build --quiet --tag "$image" --tag "$run_tag" - <packaging/Dockerfile >/d
 cache_mount=()
 if [ -n "$cache" ]; then cache_mount=(--volume "$cache:/root/.cache/uv"); fi
 if [ -n "$npm_cache" ]; then cache_mount+=(--volume "$npm_cache:/root/.npm"); fi
-# In the background, so a trapped signal ends the wait at once (bash runs a
-# trap only after a foreground command returns).
-docker run --rm --name "$container" \
+# Created in the foreground, so cleanup always finds it by name; started in
+# the background, so a trapped signal ends the wait at once (bash runs a trap
+# only after a foreground command returns).
+docker create --rm --name "$container" \
     --volume "$stage:/in:ro" --volume "$out_dir:/out" "${cache_mount[@]}" \
     --env VAKR_VERSION="$version" --env VAKR_DEB_VERSION="$deb_version" \
     --env VAKR_TEST_BUILD="$test_build" --env VAKR_SKIP_LINTIAN="$skip_lintian" \
     --env SOURCE_DATE_EPOCH="$epoch" --env HOST_UID="$(id -u)" --env HOST_GID="$(id -g)" \
-    "$run_tag" bash ${VAKR_BUILD_TRACE:+-x} /in/build.sh &
+    "$run_tag" bash ${VAKR_BUILD_TRACE:+-x} /in/build.sh >/dev/null
+docker start --attach "$container" &
 wait "$!"
 
 echo "build-deb: $out_dir/vakr_${deb_version}_amd64.deb"

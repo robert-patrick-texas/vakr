@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.app.collector.col_fakes import CID, T0, iface, make_device, make_target
+from tests.unit.ingest.spool_testkit import spool_settings
 from vakr.app.collector.health import health_observation, probe_state, worst
 from vakr.app.collector.pipeline import SpoolPump, flatten
 from vakr.app.collector.plans import EMPTY_PLAN, PlanBook
@@ -110,7 +111,8 @@ def test_pump_appends_in_bounded_chunks_and_drains(tmp_path: Path) -> None:
         Raises:
             None
         """
-        settings = SpoolSettings.defaults(tmp_path).with_values(queue_capacity=100)
+        # The kit's 50 ms fsync: each append waits for one, and chunking is the subject.
+        settings = spool_settings(tmp_path, queue_capacity=100)
         spool, outbox = Spool(settings, CID), Outbox(1000, SystemClock())
         await spool.open()
         pump = SpoolPump(outbox, spool)

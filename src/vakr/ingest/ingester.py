@@ -12,8 +12,8 @@ next start, and the backend skips what it already has (STORE-009).
 When the backend fails, the batch stays in memory and in the spool, the
 write is retried with capped exponential backoff and jitter (at most
 ``WRITE_ATTEMPTS`` per cycle), and health reports the backlog and the
-error. ``begin_stop`` ends the retries and any backoff at once; ``stop`` then
-makes the last write, with one attempt for each of at most two batches.
+error. ``begin_stop`` ends the retries, any backoff and any idle wait at once;
+``stop`` then makes the last write, with one attempt for each of at most two batches.
 Polling is unaffected while the spool has room (STORE-014), and storage
 trouble is never reported as a target being down (invariant 2).
 
@@ -55,7 +55,6 @@ from vakr.ports.telemetry import ObservationWriter, TelemetryCapabilities
 WRITE_ATTEMPTS = 5
 """Write attempts per cycle (E.24); a failed batch is kept and retried next cycle."""
 
-_WAKE_S = 0.5  # longest a waiting ingester goes without checking for stop
 _LOG = logging.getLogger(__name__)
 
 
@@ -96,7 +95,7 @@ class Ingester:
         self._reader: SpoolReader | None = None
         self._pending: DecodedBatch | None = None
         self._task: asyncio.Task[None] | None = None
-        self._nap: asyncio.Future[None] | None = None  # the backoff sleep, which a stop ends
+        self._nap: asyncio.Future[None] | None = None  # the backoff or idle wait a stop ends
         self._cycling = asyncio.Lock()
         self._stopping = False
 
@@ -125,7 +124,7 @@ class Ingester:
             self._task = asyncio.create_task(self._run(reader), name="vakr-ingest")
 
     def begin_stop(self) -> None:
-        """Start no new write cycle, and end any backoff at once (16.4 step 1).
+        """Start no new write cycle, and end any backoff or idle wait at once (16.4 step 1).
 
         A write already in flight finishes: it is never cancelled. ``stop``
         makes the last write.
@@ -227,14 +226,16 @@ class Ingester:
         Raises:
             None
         """
-        clock = self.spool.clock
+        spool = self.spool
         while not self._stopping:
-            deadline = clock.monotonic() + self.spool.settings.ingest_interval_s
+            deadline = spool.clock.monotonic() + spool.settings.ingest_interval_s
             while not self._stopping and reader.waiting < self.max_rows:
-                remaining = deadline - clock.monotonic()
+                remaining = deadline - spool.clock.monotonic()
                 if remaining <= 0:
                     break
-                await self.spool.wait_durable(min(remaining, _WAKE_S))
+                # Eager start: the wait clears its event now, so a notice after the check wakes it.
+                self._nap = asyncio.create_task(spool.wait_durable(remaining), eager_start=True)
+                await asyncio.wait([self._nap])  # begin_stop cancels it, so a stop never waits
             if not self._stopping:
                 await self.cycle()
 

@@ -12,6 +12,7 @@ and the next run stores it once (STORE-010, SPOOL-T04, INGEST-T03).
 
 ``shut_down`` also calls ``begin_stop`` when the stop begins (16.4 step 1),
 so the loop starts no cycle while the scheduler drains (E.36 decision 11).
+``begin_stop`` also ends the loop's wait between cycles at once.
 When the last attempt stores a batch that failed before, ``stop`` makes one
 more attempt, with the records spooled after that batch.
 
@@ -26,6 +27,8 @@ import asyncio
 import threading
 from collections.abc import Sequence
 from pathlib import Path
+
+import pytest
 
 from tests.unit.ingest.spool_testkit import (
     COLLECTOR,
@@ -253,6 +256,52 @@ def test_svc003_a_stop_ends_the_backoff_at_once(tmp_path: Path) -> None:
     before, delays, after = run(scenario())
     assert (before, delays) == (1, [1.0])  # one refused write, then the first backoff
     assert after == 2  # the backoff ended at once, and stop() made one last attempt
+
+
+def test_svc003_a_stop_ends_the_idle_wait_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SVC-003, SVC-T03: a stop while the loop waits for records or its interval ends that wait.
+
+    The wait never ends by itself here, so a stop that waited it out would
+    time out. The loop used to look for a stop every 0.5 s instead.
+
+    Args:
+        tmp_path: Spool root.
+        monkeypatch: Makes the spool's wait for durable records endless.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> list[int]:
+        """Stop while the loop waits, with records spooled during the wait.
+
+        Args:
+            None
+
+        Returns:
+            list[int]: The size of each write.
+
+        Raises:
+            None
+        """
+        spool = Spool(spool_settings(tmp_path), COLLECTOR)
+        await spool.open()
+        waits, writer = EndlessSleeps(), FlakyWriter()
+        monkeypatch.setattr(spool, "wait_durable", waits)
+        ingester = Ingester(spool, writer, CAPS)
+        await ingester.start()
+        await asyncio.wait_for(waits.started.wait(), 10)
+        await spool.append(interface_samples(3))
+        await spool.close()
+        await asyncio.wait_for(ingester.stop(), 10)
+        return [size for _, size in writer.calls]
+
+    assert run(scenario()) == [3]  # no cycle ran during the wait; stop() wrote every record
 
 
 def test_svc_t08_begin_stop_starts_no_cycle_and_stop_still_writes_last(tmp_path: Path) -> None:

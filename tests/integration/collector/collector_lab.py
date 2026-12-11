@@ -5,7 +5,8 @@ test configuration and migrated SQLite metadata and telemetry databases.
 ``LabInventory`` implements the collector's ``InventorySource`` contract in
 memory, as ``vakr.inventory.service.InventoryService`` will: it gives every
 discovered interface a stable UUID (never its ``ifIndex``) and returns the
-plan, and its change counter moves on every change. ``wait_until`` polls a
+plan, and its change counter moves on every change. ``lab_parts`` builds the
+collector's parts with a short ingest interval. ``wait_until`` polls a
 condition on the event loop with a deadline.
 
 Dependencies:
@@ -23,12 +24,14 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from vakr.adapters.icmp import wire
 from vakr.adapters.icmp.base import SocketOpenError
 from vakr.adapters.icmp.sockets import open_socket
 from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, telemetry_migrations
+from vakr.app.collector.build import CollectorParts, build_parts
 from vakr.collectors.snmp import PollPlan, plan_from_discovery
 from vakr.discovery import DiscoveryResult
 from vakr.domain.ids import DeviceId, InterfaceId
@@ -58,6 +61,8 @@ max_size_mib = 256
 segment_size_mib = 16
 """
 """A configuration that keeps cycles short; the interval itself is a test-only override."""
+INGEST_S = 0.2
+"""The ingest interval ``lab_parts`` sets, below the catalog's 1 s minimum."""
 
 NOW = datetime(2026, 10, 20, tzinfo=UTC)
 _NS = uuid.UUID("0190a3c4-0000-7000-8000-00000000e2e0")
@@ -107,6 +112,27 @@ def make_root(tmp_path: Path, port: int, extra: str = "") -> InstallPaths:
     metadata_migrations(paths.state_dir / METADATA_FILE).migrate()
     telemetry_migrations(paths.state_dir / TELEMETRY_FILE).migrate()
     return paths
+
+
+async def lab_parts(paths: InstallPaths, **options: Any) -> CollectorParts:
+    """Build the collector's parts as ``vakr collector run`` does, but ingest every 0.2 s.
+
+    The tests that use it are not about the ingest cadence. At the catalog's
+    1 s minimum, each wait for a stored record would take up to 1 s longer.
+
+    Args:
+        paths: The install.
+        **options: Passed to ``build_parts``, such as ``snmp_factory``.
+
+    Returns:
+        CollectorParts: The parts, with the spool's ingest interval set.
+
+    Raises:
+        PreflightError: If a startup check fails.
+    """
+    parts = await build_parts(paths, **options)
+    parts.spool.settings = parts.spool.settings.with_values(ingest_interval_s=INGEST_S)
+    return parts
 
 
 def lab_device(name: str, number: int, **changes: object) -> Device:
@@ -248,7 +274,7 @@ class LabInventory:
 
 
 async def wait_until(
-    check: Callable[[], Awaitable[bool]], timeout_s: float, step_s: float = 0.25
+    check: Callable[[], Awaitable[bool]], timeout_s: float, step_s: float = 0.05
 ) -> bool:
     """Poll an async condition until it holds or the deadline passes.
 

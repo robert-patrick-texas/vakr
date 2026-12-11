@@ -75,7 +75,8 @@ class Site:
         code: Short code such as ``DAL1``.
         managed_by: Owning source.
         region: Optional region label.
-        timezone: Optional IANA zone name for local displays (TIME-003).
+        timezone: Optional IANA zone name, information only: times are
+            shown in the master time zone (TIME-003, ADR-039).
         description: Free-form text.
         tags: Tags applied to the site.
         version: Optimistic-concurrency version.

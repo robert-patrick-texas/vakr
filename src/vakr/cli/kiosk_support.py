@@ -94,12 +94,12 @@ def kiosk_lines(tokens: tuple[KioskToken, ...], now: datetime, zone: tzinfo) -> 
     if not tokens:
         return ["no kiosk tokens; create one with `sudo vakr kiosk create LABEL`"]
     width = max(len("LABEL"), *(len(t.label) for t in tokens))
-    head = f"{'LABEL':<{width}}  {'STATE':<7}  {'EXPIRES':<23}  {'LAST USED':<23}  ID"
-    lines = [head]
-    for t in tokens:
+    times = [(shown(t.expires_at, zone), shown(t.last_used_at, zone)) for t in tokens]
+    tw = max(len("LAST USED"), *(len(s) for pair in times for s in pair))  # +0545 is 5 letters
+    lines = [f"{'LABEL':<{width}}  {'STATE':<7}  {'EXPIRES':<{tw}}  {'LAST USED':<{tw}}  ID"]
+    for t, (expires, last) in zip(tokens, times, strict=True):
         state = "live" if t.is_live(now) else "expired"
-        expires, last = shown(t.expires_at, zone), shown(t.last_used_at, zone)
-        lines.append(f"{t.label:<{width}}  {state:<7}  {expires:<23}  {last:<23}  {t.id}")
+        lines.append(f"{t.label:<{width}}  {state:<7}  {expires:<{tw}}  {last:<{tw}}  {t.id}")
     return lines
 
 

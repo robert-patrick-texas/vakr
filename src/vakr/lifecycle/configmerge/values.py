@@ -3,10 +3,12 @@
 Every option in a catalog carries a value specification: its type, allowed
 choices, numeric range, pattern, or textual format. ``checks`` validates
 values against these specifications; this module defines them, parses
-durations such as ``"15m"``, and masks credentials for display.
+durations such as ``"15m"``, tells IANA time zones from other names, and
+masks credentials for display.
 
 Dependencies:
     re, urllib.parse: Duration parsing and URL handling.
+    zoneinfo: The IANA zone names the host knows.
 
 Safety:
     ``redact`` masks ``user:password@`` in URLs so effective-configuration
@@ -15,12 +17,16 @@ Safety:
 Example:
     >>> parse_duration("1m30s")
     90.0
+    >>> known_zone("America/New_York"), known_zone("localtime")
+    (True, False)
     >>> redact(ValueSpec("str", text_format="url"), "http://u:p@proxy:3128")
     'http://***@proxy:3128'
 """
 
 import re
+import zoneinfo
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -97,6 +103,43 @@ def parse_duration(text: object) -> float:
     if not isinstance(text, str) or not text or _DURATION_PART.sub("", text):
         raise ValueError("expected a duration such as 200ms, 60s, 15m, 24h, or 1d")
     return sum(int(n) * _UNIT_SECONDS[unit] for n, unit in _DURATION_PART.findall(text))
+
+
+@cache
+def _zones() -> frozenset[str]:
+    """Read the IANA zone names the host knows, once.
+
+    ``ZoneInfo`` opens any file under the zoneinfo folder, so it takes names
+    that are not IANA zones: ``localtime`` (the host's own zone) and
+    ``posixrules``. The list leaves those out. ``Factory``, a zone with no
+    time, is taken out too.
+
+    Args:
+        None
+
+    Returns:
+        frozenset[str]: Zone names such as ``America/New_York``.
+
+    Raises:
+        None
+    """
+    return frozenset(zoneinfo.available_timezones() - {"Factory"})
+
+
+def known_zone(name: str) -> bool:
+    """Tell whether ``name`` is an IANA time zone that the host's tz database holds.
+
+    Args:
+        name: Candidate zone name.
+
+    Returns:
+        bool: True for a name such as ``Europe/Berlin``; False for ``""``,
+        ``localtime``, ``posixrules``, ``Factory``, and unknown names.
+
+    Raises:
+        None
+    """
+    return name in _zones()
 
 
 def redact(spec: ValueSpec, value: Any) -> Any:

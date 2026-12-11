@@ -31,7 +31,7 @@ Example:
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, tzinfo
+from datetime import datetime, tzinfo
 
 from vakr.config.node import PEER, PRIMARY, NodeSettings
 from vakr.query.text import age_text, shown
@@ -125,7 +125,7 @@ def probe_partner(url: str, client_of: Callable[[str], PartnerReader]) -> Partne
 
 
 def promote_decision(node: NodeSettings, pull: PullStatus | None, probe: PartnerProbe, *,
-                     force: bool, now: datetime, zone: tzinfo = UTC) -> Decision:  # fmt: skip
+                     force: bool, now: datetime, zone: tzinfo) -> Decision:  # fmt: skip
     """Check promotion's preconditions on this node.
 
     Args:

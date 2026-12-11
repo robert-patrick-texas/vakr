@@ -225,10 +225,13 @@ def user_lines(users: tuple[User, ...], zone: tzinfo) -> list[str]:
     if not users:
         return ["no accounts; run `sudo vakr setup`"]
     width = max(len("USERNAME"), *(len(u.username) for u in users))
-    lines = [f"{'USERNAME':<{width}}  {'ROLE':<8}  {'STATE':<8}  {'LAST LOGIN':<23}  NAME"]
-    for u in users:
-        last = shown(u.last_login_at, zone)
+    lasts = [shown(u.last_login_at, zone) for u in users]
+    tw = max(len("LAST LOGIN"), *map(len, lasts))  # a zone's short name may be +0545
+    lines = [f"{'USERNAME':<{width}}  {'ROLE':<8}  {'STATE':<8}  {'LAST LOGIN':<{tw}}  NAME"]
+    for u, last in zip(users, lasts, strict=True):
         state = "enabled" if u.enabled else "disabled"
-        row = f"{u.username:<{width}}  {u.role.value:<8}  {state:<8}  {last:<23}  {u.display_name}"
+        row = (
+            f"{u.username:<{width}}  {u.role.value:<8}  {state:<8}  {last:<{tw}}  {u.display_name}"
+        )
         lines.append(row.rstrip())
     return lines

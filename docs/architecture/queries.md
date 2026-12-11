@@ -67,7 +67,7 @@ Traffic graphs carry `references`. One is `capacity`: the RATE-008 denominator w
 
 ## Timezone
 
-All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (TIME-001, TIME-004). `window.timezone` names the zone to draw in, the master time zone (TIME-002, TIME-003, ADR-039). That is `time.timezone`, `America/New_York` by default; a name the host's tz database does not know gives `UTC`. The host's own zone plays no part. `window.site_timezone` is the subject's site zone when that site has one.
+All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (TIME-001, TIME-004). `window.timezone` names the zone to draw in, the master time zone (TIME-002, TIME-003, ADR-039). That is `time.timezone`, `America/New_York` by default. A name that is not an IANA zone in the host's tz database, such as `localtime`, gives the default zone. The host's own zone plays no part. `window.site_timezone` is the subject's site zone when that site has one.
 
 ## Latency "smoke" and state timelines
 

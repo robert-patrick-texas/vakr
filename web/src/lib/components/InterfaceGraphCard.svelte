@@ -7,7 +7,8 @@ The card asks for its graph only once it scrolls into view (an
 page of cards never issues one unbounded request for every interface. The
 graph follows the same rules as the full one: gaps stay gaps, inbound is
 solid and outbound dashed. The current errors are shown in words, and the
-title links to the interface's full history.
+title links to the interface's full history. A line under the graph names
+the master time zone (ADR-039).
 
 Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 -->
@@ -15,6 +16,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	import { onMount } from 'svelte';
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import { zoneLabel } from '#lib/format/time.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { interfaceHref } from '#lib/links.ts';
 	import { CARD_POINTS, interfaceGraphQuery, type GraphParams } from '#lib/query/reads-history.ts';
@@ -79,6 +81,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 			{#snippet children(view)}
 				{#if view.available}
 					<TimeSeriesChart {view} height={120} compact />
+					<p class="muted zone" data-testid="zone">{zoneLabel(view.window.timezone)}</p>
 				{/if}
 			{/snippet}
 		</PageStatus>
@@ -96,6 +99,10 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	.now {
 		margin: 0.1rem 0;
 		font-size: 0.85rem;
+	}
+	.zone {
+		margin: 0.1rem 0;
+		font-size: 0.75rem;
 	}
 	.tag {
 		font-size: 0.75rem;

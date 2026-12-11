@@ -75,7 +75,8 @@ def annotate(
         layout: Where operator files live.
         options: Options to describe, usually from ``new_options``.
         backup_root: Directory receiving the timestamped backup.
-        now: Backup timestamp; ``None`` means now.
+        now: Backup timestamp, in the zone the name shows, with its offset;
+            ``None`` means now, in UTC.
 
     Returns:
         tuple[UpgradeResult, tuple[str, ...]]: The file changes (with backup

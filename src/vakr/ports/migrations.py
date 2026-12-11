@@ -23,7 +23,7 @@ Example:
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import datetime, timedelta, tzinfo
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -262,7 +262,7 @@ class MigrationManager(Protocol):
         """
         ...
 
-    def backup(self, directory: Path, zone: tzinfo = UTC) -> Path:
+    def backup(self, directory: Path, zone: tzinfo) -> Path:
         """Write a consistent, verified copy while writers keep running.
 
         Args:

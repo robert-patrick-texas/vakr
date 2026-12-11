@@ -15,6 +15,7 @@ Example:
 
 import json
 from dataclasses import replace
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
@@ -144,7 +145,7 @@ def test_bak_t01_a_metadata_backup_restores_dashboards_intact(tmp_path: Path) ->
         uow.dashboards.add(noc)
         changed = uow.dashboards.update(replace(noc, description="v2"))
         uow.commit()
-    copy = manager(db).backup(tmp_path / "backups")
+    copy = manager(db).backup(tmp_path / "backups", UTC)
     store.close()
     restored = SqliteMetadataStore(copy)
     with sqlite_uow_factory(restored)() as uow:

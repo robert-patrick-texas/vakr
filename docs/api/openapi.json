@@ -5359,7 +5359,7 @@
         "type": "object"
       },
       "SiteOut": {
-        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code.\n    region: Region label, free text.\n    timezone: IANA zone for local displays.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
+        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code.\n    region: Region label, free text.\n    timezone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
         "properties": {
           "code": {
             "title": "Code",

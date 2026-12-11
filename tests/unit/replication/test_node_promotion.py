@@ -156,14 +156,14 @@ def test_mpos003_promote_refuses_on_a_primary_and_without_a_pull() -> None:
     Raises:
         None
     """
-    found = promotion.promote_decision(PRIMARY, None, GONE, force=True, now=NOW)
+    found = promotion.promote_decision(PRIMARY, None, GONE, force=True, now=NOW, zone=UTC)
     assert not found.allowed
     assert "already a primary" in found.refusals[0]
-    found = promotion.promote_decision(PEER, None, GONE, force=False, now=NOW)
+    found = promotion.promote_decision(PEER, None, GONE, force=False, now=NOW, zone=UTC)
     assert not found.allowed
     assert "never copied" in found.refusals[0]
     assert "none has succeeded" in found.lines[0]
-    forced = promotion.promote_decision(PEER, PullStatus(), GONE, force=True, now=NOW)
+    forced = promotion.promote_decision(PEER, PullStatus(), GONE, force=True, now=NOW, zone=UTC)
     assert forced.allowed
     assert forced.forced
 
@@ -180,7 +180,7 @@ def test_mpos003_promote_reports_the_newest_pull_and_goes_ahead_when_the_primary
     Raises:
         None
     """
-    found = promotion.promote_decision(PEER, _pulled(42), GONE, force=False, now=NOW)
+    found = promotion.promote_decision(PEER, _pulled(42), GONE, force=False, now=NOW, zone=UTC)
     assert found.allowed
     assert not found.forced
     assert "42 min" in found.lines[0] or "42m" in found.lines[0]
@@ -200,18 +200,22 @@ def test_mpos003_promote_refuses_while_the_old_primary_answers_unless_forced() -
         None
     """
     alive = PartnerProbe(EAST, True, "primary", "east", "answers as primary")
-    found = promotion.promote_decision(PEER, _pulled(1), alive, force=False, now=NOW)
+    found = promotion.promote_decision(PEER, _pulled(1), alive, force=False, now=NOW, zone=UTC)
     assert not found.allowed
     assert "still answers" in found.refusals[0]
     assert "two primaries" in found.refusals[0]
     assert "--force" in found.refusals[0]
     unknown = PartnerProbe(EAST, None, detail="tls: handshake failed")
-    assert not promotion.promote_decision(PEER, _pulled(1), unknown, force=False, now=NOW).allowed
-    forced = promotion.promote_decision(PEER, _pulled(1), alive, force=True, now=NOW)
+    assert not promotion.promote_decision(
+        PEER, _pulled(1), unknown, force=False, now=NOW, zone=UTC
+    ).allowed
+    forced = promotion.promote_decision(PEER, _pulled(1), alive, force=True, now=NOW, zone=UTC)
     assert forced.allowed
     assert "still answers" in forced.forced[0]
     swapped = PartnerProbe(EAST, True, "peer", "east", "answers as peer")
-    assert promotion.promote_decision(PEER, _pulled(1), swapped, force=False, now=NOW).allowed
+    assert promotion.promote_decision(
+        PEER, _pulled(1), swapped, force=False, now=NOW, zone=UTC
+    ).allowed
 
 
 def test_mpos003_promotion_makes_the_old_primary_the_observation_partner() -> None:

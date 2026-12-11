@@ -5,46 +5,30 @@ shown to a person is in one zone, the same for every user and view: the
 master time zone, ``time.timezone``, which is ``America/New_York`` unless
 the operator sets another (ADR-039). The host's own zone plays no part.
 The services disclose the zone's *name*, because a browser can draw any
-IANA zone. A name this host's tz database does not know gives ``UTC``,
-which is then the name shown. A site's own zone (``Site.timezone``) is
-information only: it is disclosed beside the master time zone when the
-subject belongs to a site that has one.
+IANA zone. A name that is not an IANA zone in this host's tz database
+gives the one fallback, the default zone; only an unvalidated
+configuration can hold one. ``localtime`` and ``posixrules`` are such
+names: they are files, and ``localtime`` is the host's own zone. A site's
+own zone (``Site.timezone``) is information only: it is disclosed beside
+the master time zone when the subject belongs to a site that has one.
 
 Dependencies:
-    zoneinfo: Zone validation.
+    vakr.lifecycle.configmerge: ``known_zone``, the check that validates
+        ``time.timezone``.
 
 Safety:
     Pure; no secrets.
 
 Example:
-    >>> zone_name("America/Chicago"), zone_name("Not/AZone")
-    ('America/Chicago', 'UTC')
+    >>> zone_name("America/Chicago"), zone_name("localtime")
+    ('America/Chicago', 'America/New_York')
 """
 
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from vakr.lifecycle.configmerge import known_zone
 
 DEFAULT_ZONE = "America/New_York"
 """``time.timezone`` default (the Architect, 2026-12-10; ADR-039)."""
 UTC_NAME = "UTC"
-
-
-def _known(name: str) -> bool:
-    """Tell whether ``name`` is an IANA zone this host's tz database knows.
-
-    Args:
-        name: Candidate zone name.
-
-    Returns:
-        bool: True when ``ZoneInfo`` accepts it.
-
-    Raises:
-        None
-    """
-    try:
-        ZoneInfo(name)
-    except ZoneInfoNotFoundError, ValueError:
-        return False
-    return True
 
 
 def zone_name(configured: str) -> str:
@@ -54,13 +38,17 @@ def zone_name(configured: str) -> str:
         configured: ``time.timezone``.
 
     Returns:
-        str: ``configured`` when it is a known IANA zone, else ``UTC``
-        (only an unvalidated configuration can hold another value).
+        str: ``configured`` when it is a known IANA zone, else the default
+        zone (only an unvalidated configuration can hold another value);
+        ``UTC`` on a host whose tz database lacks both.
 
     Raises:
         None
     """
-    return configured if configured and _known(configured) else UTC_NAME
+    for name in (configured, DEFAULT_ZONE):
+        if known_zone(name):
+            return name
+    return UTC_NAME
 
 
 def site_zone(name: str | None) -> str | None:
@@ -75,4 +63,4 @@ def site_zone(name: str | None) -> str | None:
     Raises:
         None
     """
-    return name if name and _known(name) else None
+    return name if name and known_zone(name) else None

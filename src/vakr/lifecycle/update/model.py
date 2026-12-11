@@ -17,7 +17,7 @@ Example:
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, tzinfo
+from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Protocol
 
@@ -58,14 +58,15 @@ class Layout:
         lock_file: Update lock, in the root-only update directory (UPD-005).
         config_dir: Configuration directory to back up and restore.
         db_dir: Directory whose databases are backed up.
+        zone: The zone of the times in backup names: the project's master
+            time zone, written with its offset. Required, so no caller gets
+            UTC by mistake.
         db_names: Database file names to back up; empty means every ``*.db``.
         keep_packages: Older cached versions kept (E.14: 2).
         keep_backups: Backups kept.
         legacy_backups_dir: Where an older release kept its archives, adopted
             once (``vakr.lifecycle.update.private``); ``None`` for none.
         legacy_state_file: Where an older release kept its state, likewise.
-        zone: The zone of the times in backup names: the project's master
-            time zone, written with its offset.
     """
 
     cache_root: Path
@@ -74,12 +75,12 @@ class Layout:
     lock_file: Path
     config_dir: Path
     db_dir: Path
+    zone: tzinfo
     db_names: tuple[str, ...] = ()
     keep_packages: int = 2
     keep_backups: int = 5
     legacy_backups_dir: Path | None = None
     legacy_state_file: Path | None = None
-    zone: tzinfo = UTC
 
 
 @dataclass(frozen=True, slots=True)

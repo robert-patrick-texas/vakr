@@ -54,7 +54,7 @@ from .model import (
 from .render import render_defaults, render_template, toml_literal
 from .state import DeploymentState, read_state, record_version
 from .upgrade import FileChange, UpgradeError, UpgradeResult, plan_upgrade, upgrade
-from .values import parse_duration, redact
+from .values import known_zone, parse_duration, redact
 
 __all__ = [
     "DEFAULT_ORIGIN",
@@ -74,6 +74,7 @@ __all__ = [
     "UpgradeError",
     "UpgradeResult",
     "annotate",
+    "known_zone",
     "load_catalog",
     "load_config",
     "load_migrations",

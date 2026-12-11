@@ -8,6 +8,7 @@ Example:
 """
 
 import sqlite3
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -48,14 +49,15 @@ def test_backup_is_a_consistent_verified_single_file(tmp_path: Path) -> None:
         uow.tags.add(s.tag("committed"))
         uow.commit()
         uow.tags.add(s.tag("uncommitted"))  # held open while the backup runs
-        copy = manager(path).backup(tmp_path / "backups")
+        copy = manager(path).backup(tmp_path / "backups", UTC)
     store.close()
     assert copy.stat().st_mode & 0o777 == 0o600
     assert (tmp_path / "backups").stat().st_mode & 0o777 == 0o700
     assert raw_rows(copy, "SELECT name FROM tag") == [("committed",)]
     assert raw_rows(copy, "PRAGMA journal_mode") == [("delete",)]
     assert not list((tmp_path / "backups").glob("*.part"))
-    second = manager(path).backup(tmp_path / "backups")  # same second: a new name, not a clobber
+    # The same second gives a new name, not a clobber.
+    second = manager(path).backup(tmp_path / "backups", UTC)
     assert second.name == f"metadata-{NOW:%Y%m%dT%H%M%S%z}-1.db"
 
 
@@ -108,7 +110,7 @@ def test_verify_backup_rejects_unsound_copies(tmp_path: Path) -> None:
     family = metadata_family()
     path = tmp_path / "metadata.db"
     manager(path).migrate()
-    copy = manager(path).backup(tmp_path / "backups")
+    copy = manager(path).backup(tmp_path / "backups", UTC)
     assert verify_backup(copy, family, CURRENT)
     assert not verify_backup(copy, family, CURRENT + 1)
     assert not verify_backup(tmp_path / "absent.db", family, CURRENT)

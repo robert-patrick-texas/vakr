@@ -12,6 +12,7 @@ with the interfaces it replicated (ADR-024).
 Dependencies:
     vakr.replication: The client, token file, and puller.
     vakr.cli.cmd_tls: The shared outbound HTTPS settings (proxy, private CAs).
+    vakr.query: The master time zone, in which a resync's backup is named.
 
 Safety:
     A failed pull is logged as node health and the loop goes on; the peer
@@ -32,6 +33,8 @@ from vakr.collectors.snmp import PollPlan, plan_from_discovery
 from vakr.config.node import node_settings
 from vakr.discovery import DiscoveryResult
 from vakr.domain.ids import DeviceId
+from vakr.query.settings import zone_from_config
+from vakr.query.text import display_zone
 from vakr.replication import status
 from vakr.replication.client import PartnerClient
 from vakr.replication.metadata_pull import MetadataPuller, PullError
@@ -85,13 +88,12 @@ def _resync(service: Any) -> Resync | None:
         None
     """
     from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
-    from vakr.cli.times import zone_of
 
     state = service.parts.paths.state_dir
     if not Resync.pending(state):
         return None
     manager = metadata_migrations(state / METADATA_FILE)
-    zone = zone_of(service.parts.config)  # for the backup's file name
+    zone = display_zone(zone_from_config(service.parts.config))  # for the backup's file name
     return Resync(state, service.parts.uow_factory, lambda: manager.backup(state / "backups", zone),
                   service.clock.now_utc)  # fmt: skip
 

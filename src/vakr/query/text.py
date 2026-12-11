@@ -216,7 +216,7 @@ def shown(when: datetime | str | None, zone: tzinfo, missing: str = "never") -> 
         when: An aware time; an ISO 8601 text with an offset, as state files
             hold; or ``None``.
         zone: The master time zone.
-        missing: The text for ``None``.
+        missing: The text for ``None`` or an empty text.
 
     Returns:
         str: Such as ``2026-12-10 14:03:22 EST``. A text that is not an
@@ -225,7 +225,7 @@ def shown(when: datetime | str | None, zone: tzinfo, missing: str = "never") -> 
     Raises:
         None
     """
-    if when is None:
+    if when is None or when == "":
         return missing
     if isinstance(when, str):
         try:

@@ -79,9 +79,11 @@ def operation_lines(
         return ["no operations"]
     width = max(len(names.get(o.device_id, "?")) for o in ops)
     width = max(width, len("DEVICE"))
-    lines = [f"{'REQUESTED':<23}  {'DEVICE':<{width}}  {'BY':<20}  OUTCOME"]
-    for op in ops:
+    times = [shown(op.requested_at, zone) for op in ops]
+    tw = max(len("REQUESTED"), *map(len, times))  # a zone's short name may be +0545
+    lines = [f"{'REQUESTED':<{tw}}  {'DEVICE':<{width}}  {'BY':<20}  OUTCOME"]
+    for op, when in zip(ops, times, strict=True):
         name = names.get(op.device_id, str(op.device_id))
-        lines.append(f"{shown(op.requested_at, zone):<23}  {name:<{width}}  "
+        lines.append(f"{when:<{tw}}  {name:<{width}}  "
                      f"{op.requested_by[:20]:<20}  {outcome_words(op)}  ({op.id})")  # fmt: skip
     return lines

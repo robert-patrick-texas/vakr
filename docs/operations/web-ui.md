@@ -67,7 +67,7 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
 Graphs follow blueprint 12.6:
 
 - **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the master time zone. The range stays in the address.
-- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named under each graph, with the site's zone when it differs. The site's zone is information only.
+- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named under each graph, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
 - **Resolution.** Under each graph: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.

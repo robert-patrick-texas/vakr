@@ -5,10 +5,12 @@ comes from ``time.timezone`` alone, ``America/New_York`` by default, and
 never from the host. TIME-T04: a time in a file name is in the master time
 zone with its offset, so the hour that comes twice in autumn still gives
 two names, while the file's content stays in UTC (TIME-004). TIME-T05: command
-output names the zone on the 24-hour clock.
+output names the zone on the 24-hour clock. TIME-T12: a command's time
+columns fit a zone whose short name is longer than three letters.
 
 Dependencies:
     tests.unit.query.history_testkit: A fleet with one interface graph.
+    tests.contract: Account, kiosk-token, and operation records.
 
 Example:
     $ uv run pytest tests/unit/query/test_master_zone.py
@@ -23,10 +25,17 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.contract.contract_auth_samples import kiosk, user
+from tests.contract.contract_metadata_operations import operation
+from tests.contract.contract_samples import T0
 from tests.unit.query.history_testkit import history, minutes, physical_fleet
 from vakr.api.settings import ApiSettings, api_settings_from_config
+from vakr.cli.kiosk_support import kiosk_lines
+from vakr.cli.operation_render import operation_lines
+from vakr.cli.user_support import user_lines
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
+from vakr.domain.ids import DeviceId, new_id
 from vakr.domain.timestamps import file_stamp
 from vakr.paths import InstallPaths
 from vakr.query.export import ExportFormat, export_view
@@ -69,9 +78,10 @@ def test_time_t01_the_setting_alone_names_the_zone(
     assert (
         api_settings_from_config(berlin, InstallPaths.under(tmp_path)).timezone == "Europe/Berlin"
     )
-    assert zone_name("Not/AZone") == zone_name("") == "UTC"  # only unvalidated input gets here
+    # Only unvalidated input gets here; the one fallback is the default zone (TIME-T11).
+    assert zone_name("Not/AZone") == zone_name("") == zone_name("localtime") == DEFAULT_ZONE
     when = datetime(2026, 12, 10, 19, 3, 22, tzinfo=UTC)
-    assert local_time(when, display_zone("")) == "2026-12-10 19:03:22 UTC"  # never Tokyo
+    assert local_time(when, display_zone("")) == "2026-12-10 14:03:22 EST"  # never Tokyo
     assert local_time(when, display_zone(DEFAULT_ZONE)) == "2026-12-10 14:03:22 EST"
     summer = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
     assert local_time(summer, display_zone(DEFAULT_ZONE)) == "2026-07-01 08:00:00 EDT"
@@ -137,5 +147,30 @@ def test_time_t05_cli_text_names_the_zone_on_the_24_hour_clock() -> None:
     assert shown("2026-10-27T11:20:05+00:00", zone) == "2026-10-27 07:20:05 EDT"
     assert shown(None, zone) == "never"
     assert shown(None, zone, "an unknown fork point") == "an unknown fork point"
+    assert shown("", zone, "an unknown fork point") == "an unknown fork point"  # an empty field
     assert shown("not a time", zone) == "not a time"
     assert shown("2026-10-27T11:20:05", zone) == "2026-10-27T11:20:05"  # no zone: left as is
+
+
+def test_time_t12_time_columns_fit_a_long_zone_name() -> None:
+    """TIME-T12: ``+0545`` (Asia/Kathmandu) is five letters; the next column still lines up.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    zone, device = ZoneInfo("Asia/Kathmandu"), new_id(DeviceId)
+    token = kiosk(last_used_at=T0)
+    head, row = kiosk_lines((token,), T0, zone)
+    assert "+0545" in row
+    assert head.index("LAST USED") == row.index(shown(T0, zone))
+    assert head.rindex("ID") == row.index(str(token.id))
+    head, row = user_lines((user(last_login_at=T0),), zone)
+    assert head.rindex("NAME") == row.index("Alice")
+    head, row = operation_lines((operation(device),), {device: "edge1"}, zone)
+    assert head.index("DEVICE") == row.index("edge1")

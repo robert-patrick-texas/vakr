@@ -78,7 +78,6 @@ description = "HTTPS URL of the peer node, for example https://vakr-west.example
 [[options]]
 key = "time.timezone"
 type = "str"
-pattern = '^[A-Za-z0-9_+/-]+$'
 format = "timezone"
 default = "America/New_York"
 since = "0.1.0"

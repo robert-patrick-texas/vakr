@@ -35,12 +35,31 @@ from vakr.api.web_files import load_web_build, web_directory
 from vakr.paths import InstallPaths
 
 
-@pytest.fixture
-def client(tmp_path: Path) -> TestClient:
-    """Return a client of the real app with a fake build attached.
+@pytest.fixture(scope="module")
+def build(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return a fake build that the tests of this module share.
 
     Args:
-        tmp_path: Test directory.
+        tmp_path_factory: Module temporary directories.
+
+    Returns:
+        Path: The build directory.
+
+    Raises:
+        None
+    """
+    return fake_build(tmp_path_factory.mktemp("site"))
+
+
+@pytest.fixture(scope="module")
+def client(build: Path) -> TestClient:
+    """Return a client of the real app with the fake build attached.
+
+    One app serves the whole module: FastAPI compiles an app's routes on its
+    first request (about 0.4 s), and these tests only read.
+
+    Args:
+        build: The shared build.
 
     Returns:
         TestClient: The client.
@@ -48,7 +67,7 @@ def client(tmp_path: Path) -> TestClient:
     Raises:
         None
     """
-    web = mount_web(fake_build(tmp_path))
+    web = mount_web(build)
     assert web is not None
     return TestClient(create_app(ApiKit.create().context, web=web), client=("127.0.0.1", 1))
 
@@ -118,11 +137,11 @@ def test_adr035_client_routes_get_the_fallback_and_api_paths_keep_the_envelope(
     assert client.get("/api/v1/health/live").json()["status"] == "ok"
 
 
-def test_web_t10_path_traversal_cannot_leave_the_build(tmp_path: Path, client: TestClient) -> None:
+def test_web_t10_path_traversal_cannot_leave_the_build(build: Path, client: TestClient) -> None:
     """15.4: requests are looked up in the in-memory index; nothing outside the build is served.
 
     Args:
-        tmp_path: Test directory (holds a file beside the build).
+        build: The build; a file is written beside it.
         client: The app with the build.
 
     Returns:
@@ -131,7 +150,7 @@ def test_web_t10_path_traversal_cannot_leave_the_build(tmp_path: Path, client: T
     Raises:
         None
     """
-    secret = tmp_path / "outside.txt"
+    secret = build.parent / "outside.txt"
     secret.write_text("not part of the web build", encoding="utf-8")
     probes = [
         "/../outside.txt",
@@ -258,7 +277,7 @@ def test_missing_build_is_logged_once_and_the_api_still_serves(
     assert web is None
     assert len(events) == 1
     assert str(tmp_path / "absent") in events[0].getMessage()
-    client = TestClient(create_app(ApiKit.create().context, web=web), client=("127.0.0.1", 1))
+    client = TestClient(ApiKit.create().app, client=("127.0.0.1", 1))  # no front end attached
     assert client.get("/api/v1/health/live").status_code == 200
     assert client.get("/").json()["code"] == "not_found"
 

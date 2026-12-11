@@ -22,10 +22,10 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.unit.api.api_testkit import shared_app
 from tests.unit.auth.auth_testkit import cheap_hasher
 from tests.unit.replication import obs_testkit as k
 from tests.unit.replication.repl_testkit import open_store, seed
-from vakr.api.app import create_app
 from vakr.app.api.build import ApiParts, build_parts
 from vakr.app.collector.identity import identity_path
 from vakr.auth import Passwords
@@ -91,7 +91,7 @@ def test_mpos004_a_partner_reads_the_state_and_pages_with_its_token(
     parts, east = node
     token = parts.context.auth.replication.create("west", actor="test").token.reveal()
     bearer = {"Authorization": f"Bearer {token}"}
-    with TestClient(create_app(parts.context), base_url="http://127.0.0.1") as client:
+    with TestClient(shared_app(parts.context), base_url="http://127.0.0.1") as client:
         state = client.get("/api/v1/replication/observations/state", headers=bearer)
         assert state.status_code == 200, state.text
         found = state.json()["collectors"]

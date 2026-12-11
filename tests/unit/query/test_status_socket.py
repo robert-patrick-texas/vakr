@@ -29,10 +29,10 @@ from typing import Any
 
 import pytest
 
+from tests.unit.api.api_testkit import shared_app
 from tests.unit.auth.auth_testkit import cheap_hasher
 from tests.unit.client.client_testkit import ROOT, api_socket, short_dir
 from tests.unit.query.test_status_cli import run, seed
-from vakr.api.app import create_app
 from vakr.app.api.build import build_parts
 from vakr.auth import Passwords
 from vakr.cli import status_stores
@@ -104,7 +104,7 @@ def served(node: Node, *, refuse: bool = False) -> Generator[None]:
     """
     parts = build_parts(node.paths, clock=node.clock, passwords=CHEAP)
     try:
-        with api_socket(create_app(parts.context), node.socket, refuse=refuse):
+        with api_socket(shared_app(parts.context), node.socket, refuse=refuse):
             yield
     finally:
         parts.close()

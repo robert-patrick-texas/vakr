@@ -19,13 +19,12 @@ from pathlib import Path
 from typing import Any
 
 from tests.contract import contract_samples as samples
-from tests.unit.api.api_testkit import peer_client
+from tests.unit.api.api_testkit import peer_client, shared_app
 from tests.unit.api.test_api_server import install
 from tests.unit.auth.auth_testkit import cheap_hasher
 from tests.unit.query.query_testkit import NOW
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
-from vakr.api.app import create_app
 from vakr.app.api.build import build_parts
 from vakr.auth import Passwords
 from vakr.domain.ids import BatchId, new_id
@@ -96,7 +95,7 @@ def test_6_2_api_reads_while_the_collector_writes(tmp_path: Path) -> None:
             row = samples.sample(device.id, iface.id, collector.id, at, in_bps=1000.0 + minute)
             backend.writer.write_batch(new_id(BatchId), [row])
 
-    client = peer_client(create_app(parts.context), Role.OPERATOR)
+    client = peer_client(shared_app(parts.context), Role.OPERATOR)
     url = f"/api/v1/interfaces/{iface.id}/history/traffic"
     thread = threading.Thread(target=collect)
     statuses: list[int] = []

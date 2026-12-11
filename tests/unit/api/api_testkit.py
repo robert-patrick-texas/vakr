@@ -58,9 +58,9 @@ from vakr.domain.users import Role
 from vakr.query import HistoryQueries, OverviewQueries
 
 LOOPBACK = "127.0.0.1"
-_APPS: dict[tuple[tuple[str, ...], int], FastAPI] = {}
+_APPS: dict[tuple[tuple[Any, ...], int], FastAPI] = {}
 """Apps by middleware settings: FastAPI compiles routes on an app's first request (~0.4 s),
-so kits share apps and only swap the services (``app.state.vakr``): use one kit per
+so tests share apps and only swap the services (``app.state.vakr``): use one context per
 settings at a time."""
 REMOTE = "198.51.100.20"
 PROXY = "127.0.0.1"
@@ -142,11 +142,7 @@ class ApiKit:
         state = "ok" if telemetry else "no telemetry database yet"
         context = ApiContext(auth, overview, history, fleet.uow, fleet.clock, settings,
                              fleet.clock.now_utc(), state, record)  # fmt: skip
-        app = _APPS.get((proxies, max_body))
-        if app is None:
-            app = _APPS[(proxies, max_body)] = create_app(context)
-        app.state.vakr = context
-        return cls(fleet, auth, context, app, sleeps)
+        return cls(fleet, auth, context, shared_app(context), sleeps)
 
     def add_user(self, username: str, role: Role) -> str:
         """Create an account with an invented password.
@@ -231,6 +227,29 @@ class ApiKit:
         return peer_client(self.app, role)
 
 
+def shared_app(context: ApiContext) -> FastAPI:
+    """Return this process's app for the context's middleware settings, serving ``context``.
+
+    ``create_app`` reads only the middleware settings from the context; every
+    request reads the services from ``app.state.vakr``, which this replaces.
+
+    Args:
+        context: The services, as ``build_parts`` or ``ApiKit`` builds them.
+
+    Returns:
+        FastAPI: The shared app, now serving ``context``.
+
+    Raises:
+        None
+    """
+    key = (context.settings.trusted_proxies, context.settings.max_body_bytes)
+    app = _APPS.get(key)
+    if app is None:
+        app = _APPS[key] = create_app(context)
+    app.state.vakr = context
+    return app
+
+
 def peer_client(app: Any, role: Role | None) -> TestClient:
     """Return a client of ``app`` that behaves as a Unix-socket peer with ``role``.
 
@@ -269,6 +288,27 @@ def peer_client(app: Any, role: Role | None) -> TestClient:
     return TestClient(with_peer, base_url="http://localhost", raise_server_exceptions=False)
 
 
+class _PromptServer(QuietServer):
+    """A ``QuietServer`` that sees a stop request within 5 ms instead of uvicorn's 0.1 s."""
+
+    async def main_loop(self) -> None:
+        """Run uvicorn's ticks, as ``uvicorn.Server.main_loop`` does, at a short interval.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        counter = 0
+        while not await self.on_tick(counter):
+            counter = (counter + 1) % 864_000
+            await asyncio.sleep(0.005)
+
+
 @contextmanager
 def serving(app: Any, sock: socket.socket, http: Any = "h11") -> Generator[QuietServer]:
     """Run one uvicorn server on ``sock`` in a background thread.
@@ -284,7 +324,7 @@ def serving(app: Any, sock: socket.socket, http: Any = "h11") -> Generator[Quiet
     Raises:
         None
     """
-    server = QuietServer(uvicorn_config(app, concurrency=8, http=http))
+    server = _PromptServer(uvicorn_config(app, concurrency=8, http=http))
     thread = threading.Thread(target=lambda: asyncio.run(server.serve(sockets=[sock])),
                               daemon=True)  # fmt: skip
     thread.start()

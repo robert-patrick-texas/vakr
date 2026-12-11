@@ -18,9 +18,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.unit.api.api_testkit import shared_app
 from tests.unit.auth.auth_testkit import cheap_hasher
 from tests.unit.replication.repl_testkit import open_store, seed
-from vakr.api.app import create_app
 from vakr.app.api.build import ApiParts, build_parts
 from vakr.auth import Passwords
 from vakr.config.node import NodeSettings
@@ -93,7 +93,7 @@ def test_mpos006_a_replication_token_reads_replication_and_nothing_else(
     caplog.set_level(logging.DEBUG)
     token = _token(parts)
     bearer = {"Authorization": f"Bearer {token}"}
-    with TestClient(create_app(parts.context), base_url="http://127.0.0.1") as client:
+    with TestClient(shared_app(parts.context), base_url="http://127.0.0.1") as client:
         state = client.get("/api/v1/replication/metadata/state", headers=bearer)
         assert state.status_code == 200, state.text
         doc = state.json()
@@ -134,7 +134,7 @@ def test_mpos_t03_a_peer_refuses_metadata_writes_naming_the_primary(parts: ApiPa
         None
     """
     parts.context.node = NodeSettings("peer", "west", "https://vakr-east.example.net")
-    with TestClient(create_app(parts.context), base_url="http://127.0.0.1") as client:
+    with TestClient(shared_app(parts.context), base_url="http://127.0.0.1") as client:
         for method, url in (("POST", "/api/v1/dashboards"),
                             ("POST", f"/api/v1/devices/{ONE}/rediscovery"),
                             ("POST", f"/api/v1/interfaces/{ONE}/identity-resolution")):  # fmt: skip
@@ -165,7 +165,7 @@ def test_version_reports_role_and_position(parts: ApiParts) -> None:
 
     assert version.__name__ == "version"
     parts.context.node = NodeSettings("primary", "east", "")
-    app = create_app(parts.context)
+    app = shared_app(parts.context)
     with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as client:
         right = {"username": "alice", "password": "a long enough test password"}
         login = client.post("/api/v1/auth/login", json=right)
@@ -190,7 +190,7 @@ def test_e39_both_state_answers_carry_the_newest_promotion(parts: ApiParts) -> N
 
     bearer = {"Authorization": f"Bearer {_token(parts)}"}
     record = InstallPaths.from_environment().state_dir / role_record.ROLE_FILE
-    with TestClient(create_app(parts.context), base_url="http://127.0.0.1") as client:
+    with TestClient(shared_app(parts.context), base_url="http://127.0.0.1") as client:
         doc = client.get("/api/v1/replication/metadata/state", headers=bearer).json()
         assert doc["promotion"] is None
         change = {"action": "promote", "at": "2026-10-27T12:00:00+00:00",

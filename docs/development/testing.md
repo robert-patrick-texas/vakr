@@ -8,6 +8,7 @@
 | `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
+| `uv run pytest --count 20 -n 16 TEST` | 20 copies of each given test, at the same time. Use it to check a changed test for flakes. | QG-013 |
 
 ## Parallel workers (QG-013)
 
@@ -43,6 +44,16 @@ Each worker is a separate process with its own copy of every module and fixture.
 - Take ports from the operating system (bind to port 0), never a fixed number.
 - Don't rely on another test's side effects, or on the order of tests.
 - A session-scoped fixture runs once in each worker, not once in the run. Keep it cheap, or scope it to the tests that need it.
+
+### Checking a changed test for flakes
+
+Run the changed test many times in one command, with [pytest-repeat](https://pypi.org/project/pytest-repeat/):
+
+```sh
+uv run pytest --count 20 -n 16 tests/integration/collector/test_manual_device_e2e.py
+```
+
+The 20 copies run at the same time on 16 workers, so they also load the host, as a busy CI runner does. One command takes about as long as a few single runs: on 2026-12-11, 20 copies of the manual-device end-to-end test took 12 s, against about 100 s one at a time. Don't run a test 20 times in a shell loop: each run starts a new pytest process.
 
 ## How make check runs
 

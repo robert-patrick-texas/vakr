@@ -320,6 +320,7 @@ def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
     config = paths.config_dir / "config.toml"
     text = config.read_text(encoding="utf-8")
     # The poll in flight never answers, so any grace ends the same way: cancelled and recorded.
+    assert 'shutdown_grace = "2s"' in text, "the lab config no longer sets a 2 s grace"
     text = text.replace('shutdown_grace = "2s"', 'shutdown_grace = "100ms"')
     config.write_text(text.replace("[scheduler]\n", "[scheduler]\nworkers = 1\n"), encoding="utf-8")
     icmp = ReachabilityStrategy.ICMP_ONLY

@@ -7,6 +7,7 @@
 #   VAKR_VERSION       VERSION string, e.g. 7.2.0-rc.1
 #   VAKR_DEB_VERSION   its Debian form, e.g. 7.2.0~rc.1 (tools/release, VER-002)
 #   VAKR_TEST_BUILD    1 when VERSION_OVERRIDE set the version (test builds only)
+#   VAKR_SKIP_LINTIAN  1 skips lintian (build-deb.sh --no-lintian); test builds only
 #   SOURCE_DATE_EPOCH  commit time; every packaged file gets this mtime
 #   HOST_UID, HOST_GID owner for the files written to /out
 # Output: /out/vakr_<deb version>_amd64.deb, plus vakr-fieldkit.pyz if built.
@@ -215,9 +216,14 @@ package_and_lint() {
     log "nfpm package -> $(basename "$DEB")"
     VAKR_DEB_VERSION=$VAKR_DEB_VERSION nfpm package --config packaging/nfpm.yaml \
         --packager deb --target "$DEB"
-    log "lintian"
-    # lintian warns when run as root; it only needs to read the package.
-    runuser -u nobody -- env HOME=/tmp lintian --fail-on error --tag-display-limit 0 "$DEB"
+    if [ "${VAKR_SKIP_LINTIAN:-0}" = 1 ]; then
+        [ "${VAKR_TEST_BUILD:-0}" = 1 ] || die "only a test build may skip lintian"
+        log "lintian skipped (build-deb.sh --no-lintian, a test build)"
+    else
+        log "lintian"
+        # lintian warns when run as root; it only needs to read the package.
+        runuser -u nobody -- env HOME=/tmp lintian --fail-on error --tag-display-limit 0 "$DEB"
+    fi
     cp "$DEB" /out/
     [ ! -f /build/out/vakr-fieldkit.pyz ] || cp /build/out/vakr-fieldkit.pyz /out/
     chown "${HOST_UID:-0}:${HOST_GID:-0}" /out/*

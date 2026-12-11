@@ -307,7 +307,7 @@ The job is `src/vakr/app/collector/rollup_job.py` (with `rollup_build.py` and `r
 | RET-004 (rollup precision) | Approved | `adapters/sqlite/telemetry/rollup_codec.py` | `test_e21_*` | ADR-021 amendment 3, E.21 | float32 interface rollup values; 40.1 GB per node. |
 | E.27 #7 | Approved | collector | | E.27 | Down interfaces get no traffic records. |
 | SCHED-013, POLICY-003 (Option A) | Implemented | `vakr.policy.scope.unapplied_settings`, `cli/cmd_policy.py`, `policy/render.py`, `app/collector/inventory_service.py` | `test_policy_scope.py`, `test_validate_reports_success_and_every_problem`, `test_collector_uses_the_inventory_service_and_reloads_its_rules` | E.25 #10, `policies.md` | Device-level intervals only; rule settings are explained, warned about, and logged, never silently ignored. |
-| PKG-004 (lintian) | Implemented | `packaging/lintian/vakr`, `packaging/tests/test_package_spec.py` (`UNIT_OVERRIDES`) | `test_lintian_overrides_are_justified_and_confined` | | Owner approval 2026-10-20: one override outside `/opt/vakr`, for `vakr.target` in unit files. |
+| PKG-004 (lintian) | Implemented | `packaging/lintian/vakr`, `packaging/tests/test_package_spec.py` (`UNIT_OVERRIDES`), `packaging/build-deb.sh` (`--no-lintian`) | `test_lintian_overrides_are_justified_and_confined`, `test_only_a_test_build_may_skip_lintian` | `docs/development/release.md` | Owner approval 2026-10-20: one override outside `/opt/vakr`, for `vakr.target` in unit files. Only a `VERSION_OVERRIDE` test build may skip lintian: `make package-test`'s N+1 build, which differs from release N only in its version. |
 
 ## Scheduler and poll planning (M3)
 

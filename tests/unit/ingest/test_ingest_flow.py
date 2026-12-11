@@ -16,6 +16,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from tests.unit.ingest.spool_testkit import (
     COLLECTOR,
     CountingOps,
@@ -26,6 +28,8 @@ from tests.unit.ingest.spool_testkit import (
     spool_settings,
 )
 from vakr.ingest import Ingester, Spool
+from vakr.ingest import ingester as ingester_module
+from vakr.ingest.reader import SpoolReader
 from vakr.ingest.segments import list_segments
 from vakr.ingest.state import OFFSET_FILE, load_offset
 from vakr.ingest.status import read_status
@@ -133,6 +137,88 @@ def test_ingest_t02_row_threshold_flushes_without_waiting(tmp_path: Path) -> Non
         assert len(writer.store.observations) == 250
         await spool.close()
 
+    run(scenario())
+
+
+class LateNoticeReader(SpoolReader):
+    """A reader that once reads a new count too early, just before the fsync notice.
+
+    The writer thread raises ``durable_seq`` and then queues its notice on the
+    loop. Once armed, this reader acts out a count read between the two: it
+    reports nothing waiting and queues the notice the thread would send.
+
+    Attributes:
+        notice: The spool's notice; while set, the next count above zero is read too early.
+    """
+
+    notice: Callable[[], None] | None = None
+
+    @property
+    def waiting(self) -> int:
+        """Committed records not yet read; the armed count reads as none.
+
+        Args:
+            None
+
+        Returns:
+            int: The count.
+
+        Raises:
+            None
+        """
+        count, notice = super().waiting, LateNoticeReader.notice
+        if notice is None or count == 0:
+            return count
+        LateNoticeReader.notice = None
+        asyncio.get_running_loop().call_soon(notice)  # as the writer thread queues it
+        return 0
+
+
+def test_ingest_t02_a_full_batch_noticed_during_the_check_is_written_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """INGEST-T02, STORE-003: a notice that comes just after the loop's check still wakes it.
+
+    The idle wait must not lose that notice: the full batch would then wait
+    for the 30 s interval.
+
+    Args:
+        tmp_path: Spool root.
+        monkeypatch: Gives the ingester the early-reading reader, and arms it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Append one full batch against a 10-row backend and a 30 s interval.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        spool = Spool(spool_settings(tmp_path, ingest_interval_s=30.0), COLLECTOR)
+        await spool.open()
+        writer = FlakyWriter()
+        ingester = Ingester(spool, writer, TelemetryCapabilities(rollups=False, max_batch_rows=10))
+        await ingester.start()
+        monkeypatch.setattr(LateNoticeReader, "notice", spool._durable.set)
+        await spool.append(interface_samples(10))
+        await _wait_for(lambda: len(writer.store.observations) == 10, 5.0)
+        assert LateNoticeReader.notice is None  # the early read happened
+        assert [size for _, size in writer.calls] == [10]
+        await ingester.stop()
+        await spool.close()
+
+    monkeypatch.setattr(ingester_module, "SpoolReader", LateNoticeReader)
     run(scenario())
 
 

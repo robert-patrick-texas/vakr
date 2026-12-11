@@ -226,14 +226,15 @@ class Ingester:
         Raises:
             None
         """
-        clock = self.spool.clock
+        spool = self.spool
         while not self._stopping:
-            deadline = clock.monotonic() + self.spool.settings.ingest_interval_s
+            deadline = spool.clock.monotonic() + spool.settings.ingest_interval_s
             while not self._stopping and reader.waiting < self.max_rows:
-                remaining = deadline - clock.monotonic()
+                remaining = deadline - spool.clock.monotonic()
                 if remaining <= 0:
                     break
-                self._nap = asyncio.ensure_future(self.spool.wait_durable(remaining))
+                # Eager start: the wait clears its event now, so a notice after the check wakes it.
+                self._nap = asyncio.create_task(spool.wait_durable(remaining), eager_start=True)
                 await asyncio.wait([self._nap])  # begin_stop cancels it, so a stop never waits
             if not self._stopping:
                 await self.cycle()

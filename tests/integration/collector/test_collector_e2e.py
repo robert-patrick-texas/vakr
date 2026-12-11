@@ -4,9 +4,10 @@ One scenario drives ``CollectorService`` as ``vakr-collector.service``
 runs it: real ICMP ping sockets to loopback, the real PySNMP adapter
 against the in-process IOS XE simulator, real SQLite metadata and
 telemetry in ``tmp_path``, the durable spool, and ingestion. Only the
-inventory is a fake (``LabInventory``) and the poll interval is the
-test-only 1 s override (``ServiceTimings.poll_interval_override_s``). Every
-assertion reads through the telemetry ports, as the views will:
+inventory is a fake (``LabInventory``), the poll interval is the test-only
+1 s override (``ServiceTimings.poll_interval_override_s``), and ingestion
+runs every 0.2 s (``lab_parts``). Every assertion reads through the
+telemetry ports, as the views will:
 
 * both devices are discovered (DISC-T01, DISC-001) and reachable over ICMP
   and SNMP (ICMP-T01, SNMP-T03);
@@ -20,12 +21,11 @@ assertion reads through the telemetry ports, as the views will:
   resumed from the checkpoint (RATE-004, 6.2), and the shutdown wrote
   every record (SVC-T03).
 
-The run takes about 6 s. Most of it is polls on the 1 s grid and the 1 s
-ingest interval, the catalog minimum.
+The run takes about 4 to 6 s, most of it polls on the 1 s grid.
 
 Dependencies:
     tests.simulators.snmp.simlab: The in-process agent and adapter factory.
-    tests.integration.collector.collector_lab: Root, inventory, waits.
+    tests.integration.collector.collector_lab: Root, inventory, parts, waits.
 
 Example:
     $ uv run pytest tests/integration/collector
@@ -41,6 +41,7 @@ from tests.integration.collector.collector_lab import (
     LabInventory,
     icmp_unavailable,
     lab_device,
+    lab_parts,
     make_root,
     wait_until,
 )
@@ -48,7 +49,6 @@ from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import Lab, lab
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.app.collector import inventory as inventory_seam
-from vakr.app.collector.build import build_parts
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import ServiceTimings
 from vakr.domain.enums import (
@@ -124,8 +124,7 @@ async def start(paths: InstallPaths, sim: Lab) -> Run:
     Raises:
         PreflightError: If a startup check fails.
     """
-    parts = await build_parts(paths, snmp_factory=sim.factory)
-    service = CollectorService(parts, TIMINGS)
+    service = CollectorService(await lab_parts(paths, snmp_factory=sim.factory), TIMINGS)
     return Run(service, asyncio.create_task(service.run()))
 
 

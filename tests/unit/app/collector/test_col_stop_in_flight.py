@@ -22,7 +22,7 @@ the path that run seemed to break, without timing luck.
   write still stores everything spooled (E.36 decision 11).
 
 Dependencies:
-    tests.integration.collector.collector_lab: The install and lab inventory.
+    tests.integration.collector.collector_lab: The install, lab inventory and parts.
     vakr.app.collector: Build, service, and the spool pump.
 
 Example:
@@ -38,13 +38,12 @@ from uuid import UUID
 
 import pytest
 
-from tests.integration.collector.collector_lab import LabInventory, lab_device, make_root
+from tests.integration.collector.collector_lab import LabInventory, lab_device, lab_parts, make_root
 from tests.integration.collector.collector_lab import wait_until as wait_for_condition
 from tests.unit.app.collector.col_fakes import CID, make_device, make_target
 from tests.unit.collectors.icmp.icmp_results import make_result
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.app.collector import inventory as inventory_seam
-from vakr.app.collector.build import build_parts
 from vakr.app.collector.pipeline import SpoolPump
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import ServiceTimings
@@ -321,7 +320,7 @@ async def stop_with_a_poll_in_flight(
         None
     """
     gate = GatedProber()
-    parts = await build_parts(paths)
+    parts = await lab_parts(paths)
     # Fakes in place of the socket prober and the SQLite writer: same protocols.
     parts.prober = gate  # ty: ignore[invalid-assignment]
     parts.telemetry.writer = writer  # ty: ignore[invalid-assignment]
@@ -365,7 +364,7 @@ async def restart_until_stored(paths: InstallPaths, spooled: Sequence[Observatio
     Raises:
         None
     """
-    parts = await build_parts(paths)
+    parts = await lab_parts(paths)
     prober = GatedProber()
     prober.gate.set()
     parts.prober = prober  # ty: ignore[invalid-assignment]
@@ -408,7 +407,7 @@ async def stop_while_retrying(
     Raises:
         None
     """
-    parts = await build_parts(paths)
+    parts = await lab_parts(paths)
     prober = GatedProber()
     prober.gate.set()
     parts.prober = prober  # ty: ignore[invalid-assignment]
@@ -535,7 +534,7 @@ async def stop_and_note_starts(
         None
     """
     gate = GatedProber()
-    parts = await build_parts(paths)
+    parts = await lab_parts(paths)
     parts.prober = gate  # ty: ignore[invalid-assignment]
     note_appends(parts.spool, monkeypatch, spooled)
     # Upkeep passes come due every 0.2 s, so a pass would start while the drain is held.
@@ -610,7 +609,7 @@ async def stop_and_note_starts(
     assert await wait_for_condition(running, 10)
     service.request_stop()
     assert await wait_for_condition(draining, 5, step_s=0.01)
-    await asyncio.sleep(1.5)  # over one ingest interval (1 s), within the 2 s grace
+    await asyncio.sleep(0.5)  # over two ingest and upkeep intervals (0.2 s), within the 2 s grace
     gate.gate.set()
     assert await asyncio.wait_for(task, 30) == 0
     return cycles, passes

@@ -9,9 +9,9 @@
  *
  * @packageDocumentation
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { fixtures, OPERATOR, settled, signIn } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 /**
  * Add a device through the API.

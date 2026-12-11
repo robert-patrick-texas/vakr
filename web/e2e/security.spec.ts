@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
-import { fixtures, settled, signIn, watchCsp, watchOrigins } from './support.ts';
+import { expect, fixtures, settled, signIn, test, watchCsp, watchOrigins } from './support.ts';
 
 /**
  * Every page of the app, with seeded subjects.

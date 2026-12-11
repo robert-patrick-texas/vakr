@@ -3,8 +3,8 @@
  *
  * @packageDocumentation
  */
-import { expect, test, type Page } from '@playwright/test';
-import { fixtures, settled, signIn } from './support.ts';
+import type { Page } from '@playwright/test';
+import { expect, fixtures, settled, signIn, test } from './support.ts';
 
 /**
  * The cells of one column, top to bottom, found by its header (an admin also has "Select").

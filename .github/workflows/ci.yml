@@ -61,8 +61,10 @@ jobs:
         run: uv sync --locked && make web-install
       - name: Install Chromium and its system libraries
         run: cd web && npx playwright install --with-deps chromium
+      # On the runner itself, not in the test container: nothing else starts
+      # containers here, and the image would be built from nothing each run.
       - name: Build the web UI and run the Playwright suite
-        run: make web-e2e
+        run: make web-e2e VAKR_E2E_CONTAINER=0
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

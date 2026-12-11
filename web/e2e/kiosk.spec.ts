@@ -11,9 +11,8 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
 import { newToken, setUp, shown, unique } from './kiosk-support.ts';
-import { ADMIN, passwordOf, watchCsp, watchOrigins } from './support.ts';
+import { ADMIN, expect, passwordOf, test, watchCsp, watchOrigins } from './support.ts';
 
 test('UI-013, WEB-T10: a pasted token sets the display up; no navigation, no links, no other origin', async ({
 	page,

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support.ts';
 import { newToken, setUp, shown } from './kiosk-support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];

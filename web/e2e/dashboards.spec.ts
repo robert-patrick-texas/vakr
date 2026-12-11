@@ -4,10 +4,9 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
 import { newDashboard } from './dashboards-support.ts';
 import { newToken, setUp, shown, unique } from './kiosk-support.ts';
-import { OPERATOR, fixtures, settled, signIn } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 test('UI-004: an admin creates a dashboard, edits it, and pins an interface from its page', async ({
 	page

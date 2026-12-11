@@ -112,12 +112,20 @@ web-build: $(WEB_STAMP)
 	cd web && npm run build
 
 # End-to-end tests (WEB-T01..T11) in Chromium against a real `vakr api serve` on
-# seeded SQLite databases (tests/e2e). Install the browser once with
-# `cd web && npx playwright install chromium` (CI adds --with-deps). Where
-# Chromium's system libraries are missing, run the browser in the Playwright
-# container and set PW_WS_ENDPOINT (docs/development/web.md).
+# seeded SQLite databases (tests/e2e), on several Playwright workers, with fresh
+# servers for each spec file (blueprint E.40 decision 5). They run in a container
+# with no network (tests/e2e/container/run.sh), so containers that start and stop
+# on this host cannot break them. VAKR_E2E_CONTAINER=0 runs them on the host,
+# as CI does: install the browser once with `cd web && npx playwright install
+# chromium`. E2E_ARGS goes to `playwright test`, for example a spec file.
+VAKR_E2E_CONTAINER ?= 1
+E2E_ARGS ?=
 web-e2e: web-build
-	cd web && npx playwright test
+ifeq ($(VAKR_E2E_CONTAINER),0)
+	cd web && npx playwright test $(E2E_ARGS)
+else
+	tests/e2e/container/run.sh $(E2E_ARGS)
+endif
 
 # Known vulnerabilities in every npm package, then in the bundled runtime ones
 # (QG-008, SEC-017): high or critical fails.

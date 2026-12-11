@@ -21,7 +21,9 @@ from typing import Any
 from uuid import UUID
 
 from tests.contract import contract_samples as s
+from vakr.adapters.sqlite.connection import DEFAULT_SETTINGS, SqliteSettings
 from vakr.adapters.sqlite.telemetry import (
+    COMPACT_POLICY,
     TELEMETRY_FILE,
     SqliteTelemetry,
     SqliteTelemetryStore,
@@ -59,12 +61,17 @@ def at(day: int, hour: int = 0, minute: int = 0, second: int = 0) -> datetime:
     return T0 + timedelta(days=day, hours=hour, minutes=minute, seconds=second)
 
 
-def open_store(tmp_path: Path, policy: RetentionPolicy | None = None) -> SqliteTelemetryStore:
+def open_store(
+    tmp_path: Path,
+    policy: RetentionPolicy | None = None,
+    settings: SqliteSettings = DEFAULT_SETTINGS,
+) -> SqliteTelemetryStore:
     """Create, migrate, and open a telemetry database in ``tmp_path``.
 
     Args:
         tmp_path: Directory for ``telemetry.db``.
         policy: Retention policy, or the Compact default.
+        settings: Connection bounds, or the E.20 defaults.
 
     Returns:
         SqliteTelemetryStore: The open store.
@@ -74,9 +81,7 @@ def open_store(tmp_path: Path, policy: RetentionPolicy | None = None) -> SqliteT
     """
     path = tmp_path / TELEMETRY_FILE
     telemetry_migrations(path).migrate()
-    return (
-        SqliteTelemetryStore(path) if policy is None else SqliteTelemetryStore(path, policy=policy)
-    )
+    return SqliteTelemetryStore(path, settings, policy=COMPACT_POLICY if policy is None else policy)
 
 
 def write(backend: SqliteTelemetry, rows: Sequence[Observation]) -> WriteResult:

@@ -78,8 +78,11 @@ async def settle(app: VakrTui, pilot: Pilot[None]) -> None:
     Raises:
         None
     """
+    # pause(0) runs the queued messages without Textual's idle wait (20 ms or more per
+    # call); the last pause keeps one idle wait, so short timers such as the resize
+    # debounce still fire before a test reads the screen.
     for _ in range(3):
-        await pilot.pause()
+        await pilot.pause(0)
         await app.workers.wait_for_complete()
     await pilot.pause()
 

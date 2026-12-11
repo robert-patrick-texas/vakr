@@ -32,6 +32,7 @@ from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import (
     tables_named,
     write,
 )
+from vakr.adapters.sqlite.connection import SqliteSettings
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry, SqliteTelemetryStore
 from vakr.domain.enums import ObservationType
 from vakr.domain.ids import CollectorId, InterfaceId, new_id
@@ -149,7 +150,9 @@ def test_state001_concurrent_readers_never_see_a_row_twice_or_miss_one(tmp_path:
     Raises:
         None
     """
-    store = open_store(tmp_path)
+    # The truncating checkpoint after each move waits out the busy timeout while
+    # readers hold the WAL (E.20: 5 s). This race is about snapshots, not that wait.
+    store = open_store(tmp_path, settings=SqliteSettings(busy_timeout_ms=100))
     iface = new_id(InterfaceId)
     rows = _samples(range(240), iface)
     committed: list[int] = [0]

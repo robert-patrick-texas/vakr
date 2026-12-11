@@ -77,7 +77,12 @@ class Truth:
         Raises:
             None
         """
-        return sum(r * max(0.0, min(b, e) - max(a, s)) for s, e, r in self.intervals())
+        # Only intervals lo..hi-1 overlap [a, b); the others add exactly 0.0, so
+        # skipping them gives the same sum without a pass over every interval.
+        base = self.start + OFFSET
+        lo, hi = max(0, int((a - base) // 60)), min(self.minutes, int((b - base) // 60) + 1)
+        spans = ((base + 60 * k, base + 60 * (k + 1), self.rate(k)) for k in range(lo, hi))
+        return sum(r * max(0.0, min(b, e) - max(a, s)) for s, e, r in spans)
 
 
 def mrtg_log(truth: Truth, phase: int, *, step: int = 300, edit: Callable | None = None) -> str:

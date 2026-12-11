@@ -47,6 +47,9 @@ from vakr.lifecycle.update.verify import ReleaseTrust
 from vakr.lifecycle.update.versions import Version
 
 NOW = datetime.now(UTC)
+# ``serve_forever`` looks for a shutdown request this often; at its 0.5 s
+# default, each server stop waited up to half a second.
+STOP_POLL_S = 0.01
 
 
 @dataclass
@@ -354,7 +357,7 @@ def start_https_server(cert: Cert) -> tuple[HttpsServer, Callable[[], None]]:
     server.socket = context.wrap_socket(server.socket, server_side=True)
     server.routes, server.requests = {}, []
     port = server.server_address[1]
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(STOP_POLL_S,), daemon=True).start()
 
     def stop() -> None:
         """Stop the server and close its socket.
@@ -456,7 +459,7 @@ def connect_proxy() -> Iterator[Proxy]:
     server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Tunnel)
     server.daemon_threads = True
     state.url = f"http://127.0.0.1:{server.server_address[1]}"
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(STOP_POLL_S,), daemon=True).start()
     yield state
     server.shutdown()
     server.server_close()

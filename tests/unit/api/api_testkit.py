@@ -289,10 +289,16 @@ def peer_client(app: Any, role: Role | None) -> TestClient:
 
 
 class _PromptServer(QuietServer):
-    """A ``QuietServer`` that sees a stop request within 5 ms instead of uvicorn's 0.1 s."""
+    """A ``QuietServer`` that stops at once, for tests that have read every answer.
+
+    uvicorn looks for a stop request every 0.1 s, then waits a fixed 0.1 s for
+    connections to finish: up to 0.2 s for each test server. A request still in
+    progress at the stop is cancelled. The two methods mirror ``main_loop`` and
+    ``shutdown`` of ``uvicorn.Server`` 0.56: compare them at each uvicorn upgrade.
+    """
 
     async def main_loop(self) -> None:
-        """Run uvicorn's ticks, as ``uvicorn.Server.main_loop`` does, at a short interval.
+        """Run uvicorn's ticks, as ``uvicorn.Server.main_loop`` does, every 5 ms.
 
         Args:
             None
@@ -307,6 +313,23 @@ class _PromptServer(QuietServer):
         while not await self.on_tick(counter):
             counter = (counter + 1) % 864_000
             await asyncio.sleep(0.005)
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:  # noqa: ARG002
+        """Stop listening and close the connections, without the fixed 0.1 s wait.
+
+        Args:
+            sockets: Unused: ``serving`` closes its socket.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        for server in self.servers:
+            server.close()
+        for connection in list(self.server_state.connections):
+            connection.shutdown()
 
 
 @contextmanager

@@ -12,16 +12,18 @@ Example:
     $ uv run pytest tests/unit/query/test_acceptance_bounds.py
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import cast
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from tests.unit.query.acceptance_testkit import NOT_ATTEMPTED, OK, T0, Fleet
 from vakr.domain.errors import ValidationError
+from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.acceptance import AcceptanceBackend, Marks
 from vakr.query.acceptance_limits import MAX_ROWS, MAX_WINDOW, MIN_WINDOW
-from vakr.query.acceptance_request import AcceptanceRequest
+from vakr.query.acceptance_request import AcceptanceRequest, notes_of
 from vakr.query.acceptance_views import CollectorGaps, Verdict
 
 NOW = T0 + timedelta(hours=6, minutes=5)
@@ -133,3 +135,25 @@ def test_e35_unknown_collector_is_refused() -> None:
     f = Fleet(rollups=False)
     with pytest.raises(ValidationError):
         f.queries(NOW).schedule(AcceptanceRequest(timedelta(hours=6), collector="west"))
+
+
+def test_time_t14_the_rollup_note_names_the_master_zone_and_json_keeps_utc() -> None:
+    """TIME-T14, TIME-004: text names the master time zone; ``--json`` keeps UTC ISO 8601.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    frontier = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    end = to_epoch_us(frontier + timedelta(hours=7))
+    text = notes_of((), frontier, end, ZoneInfo("America/New_York"))
+    assert text == ("rollups end at 2026-12-10 07:00:00 EST; later samples were read natively",)
+    machine = notes_of((), frontier, end, AcceptanceRequest().zone)
+    assert machine == (
+        "rollups end at 2026-12-10T12:00:00+00:00; later samples were read natively",
+    )

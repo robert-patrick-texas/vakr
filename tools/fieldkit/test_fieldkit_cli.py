@@ -23,12 +23,16 @@ Example:
 
 import json
 import os
+import re
+from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import fieldkit
 import fieldkit_collect
 import pytest
 from fieldkit_crypto import decrypt
+from fieldkit_plan import bundle_zone
 from fieldkit_run import BuildInfo
 from fieldkit_testkit import Pki, fake_command, read_bundle
 
@@ -264,3 +268,45 @@ def test_no_command_and_final_line_wording(capsys: pytest.CaptureFixture[str]) -
     line = fieldkit_collect.final_line(BuildInfo(), Path("b.tar.gz"), 0, encrypted=False)
     assert "NOT encrypted" in line
     assert "\n" not in line
+
+
+def test_time_t13_bundle_name_is_in_the_kit_zone_with_its_offset(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TIME-T13, FIELD-003: America/New_York by default, ``--timezone`` otherwise (ADR-039).
+
+    The name's time is the manifest's ``created_utc`` in that zone, and the
+    manifest names the zone. An unknown ``--timezone`` stops the run before
+    any collection; a default this host lacks gives UTC.
+
+    Args:
+        tmp_path: Per-test directory.
+        capsys: Captures the refusal.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    common = ["collect", "--no-egress", "--no-encrypt"]
+    for zone, extra in (
+        ("America/New_York", []),
+        # vakr field collect puts the master zone first; the operator's own comes later and wins.
+        ("Europe/Berlin", ["--timezone", "America/New_York", "--timezone", "Europe/Berlin"]),
+    ):
+        out = tmp_path / zone.replace("/", "-")
+        out.mkdir()
+        assert fieldkit.main([*common, "--output-dir", str(out), *extra]) == 0
+        (bundle,) = out.glob("*.tar.gz")
+        manifest = json.loads(read_bundle(bundle)["manifest.json"])
+        assert manifest["timezone"] == zone
+        made = datetime.fromisoformat(manifest["created_utc"])
+        assert made.tzinfo is UTC
+        stamp = made.astimezone(ZoneInfo(zone)).strftime("%Y%m%dT%H%M%S%z")
+        assert re.fullmatch(rf"field-[^/]+-{re.escape(stamp)}\.tar\.gz", bundle.name)
+    capsys.readouterr()
+    assert fieldkit.main([*common, "--output-dir", str(tmp_path), "--timezone", "Not/AZone"]) == 2
+    assert "--timezone Not/AZone: unknown time zone" in capsys.readouterr().out
+    assert bundle_zone(None, "Not/AZone") is UTC
+    assert bundle_zone(None, "UTC") is UTC

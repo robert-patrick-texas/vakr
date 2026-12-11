@@ -136,7 +136,7 @@ $ journalctl EVENT_ID=update.failed
 | `update.rollback.unavailable` | No verified previous package could be cached, so a rollback could restore only configuration and data. |
 | `tls.ca.trusted`, `tls.ca.system`, `tls.ca.removed`, `tls.ca.system.removed` | Audit trail of trust changes (`journalctl -t vakr-tls`). |
 
-`vakr check health` and CheckMK report the outcome of the last update. The `update` check is WARNING after a failed or refused update. It reads only the local state file, never the network.
+`vakr check health` and CheckMK report the outcome of the last update. The `update` check is WARNING after a failed or refused update. It reads only the local state file, never the network. The state file keeps the time of the attempt in UTC; the check shows it in the master time zone.
 
 ## Proxies
 
@@ -339,7 +339,7 @@ During the MVP, telemetry migrations are additive, so a rollback doesn't need a 
 
 | Message | What to do |
 |---|---|
-| `GitHub API rate limit exhausted ... resets at HH:MM UTC` | Unauthenticated API calls are limited per source address, and every host behind one NAT shares that limit. Wait until the reset time, or use `--file`. |
+| `GitHub API rate limit exhausted ... resets at HH:MM EST` (the master time zone) | Unauthenticated API calls are limited per source address, and every host behind one NAT shares that limit. Wait until the reset time, or use `--file`. |
 | `signature verification failed` | Treat this as possible tampering. Don't install by other means. Compare the release files with the GitHub release and report it. |
 | `release signers file missing` | The installed package is damaged. Reinstall the current version with `--file`. |
 | `another update is already running` | Wait for the other run (the timer or another operator) to finish. |

@@ -110,7 +110,8 @@ def run_trust(args: argparse.Namespace) -> int:
     Raises:
         None
     """
-    paths, now = InstallPaths.from_environment(), datetime.now(UTC)
+    paths, zone = InstallPaths.from_environment(), cli_zone()
+    now = datetime.now(zone)  # a refusal names its times in the master time zone (ADR-039)
     try:
         data = args.file.read_bytes()
         cert = certinfo.validate_ca(data, now)
@@ -122,7 +123,7 @@ def run_trust(args: argparse.Namespace) -> int:
         return _fail(tls_strict.refusal(args.file, gaps))
     summary = certinfo.summarize(cert)
     print(f"subject:  {summary.subject}\nissuer:   {summary.issuer}")
-    print(f"SHA-256:  {summary.sha256}\nexpires:  {shown(summary.not_after, cli_zone())}")
+    print(f"SHA-256:  {summary.sha256}\nexpires:  {shown(summary.not_after, zone)}")
     if gaps:
         print(tls_strict.relaxed_warning(gaps), file=sys.stderr)
     if not confirmer(args.yes)(f"Trust this CA as {name!r} for vakr outbound HTTPS?"):

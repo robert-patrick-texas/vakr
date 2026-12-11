@@ -23,8 +23,9 @@ Example:
 
 import io
 import json
+import os
 import tarfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -39,12 +40,15 @@ WHEN = datetime(2026, 10, 20, 10, 15, tzinfo=UTC)
 LIMIT = 10**7
 
 
-def good_bundle(path: Path, bundle_id: str = "vakr-field-east1-20261020T101500Z") -> Path:
+def good_bundle(
+    path: Path, bundle_id: str = "vakr-field-east1-20261020T061500-0400", zone: str = ""
+) -> Path:
     """Write a valid bundle with the real writer.
 
     Args:
         path: Destination ``.tar.gz``.
         bundle_id: Manifest bundle id.
+        zone: The kit's time zone, recorded with ``WHEN`` in the manifest; ``""`` records none.
 
     Returns:
         Path: The bundle.
@@ -55,7 +59,8 @@ def good_bundle(path: Path, bundle_id: str = "vakr-field-east1-20261020T101500Z"
     writer = BundleWriter(path, WHEN, (LIMIT, LIMIT))
     writer.add_text("host/os-release.txt", "NAME=Ubuntu\n")
     writer.add_text("snmp/host-1/system.txt", ".1.3.6.1.2.1.1.5.0 = STRING: host-1\n")
-    return writer.close({"bundle_id": bundle_id, "profiles": ["host", "snmp"]})
+    made = {"created_utc": f"{WHEN:%Y-%m-%dT%H:%M:%SZ}", "timezone": zone} if zone else {}
+    return writer.close({"bundle_id": bundle_id, "profiles": ["host", "snmp"], **made})
 
 
 def evil_bundle(path: Path, attrs: dict[str, Any]) -> Path:
@@ -227,16 +232,57 @@ def test_process_decrypts_verifies_extracts_and_files_away(
     box = tmp_path / "box"
     box.mkdir()
     pki.recipient_key.chmod(0o600)
-    plain = good_bundle(tmp_path / "vakr-field-east1-20261020T101500Z.tar.gz")
+    plain = good_bundle(tmp_path / "vakr-field-east1-20261020T061500-0400.tar.gz")
     encrypt("openssl", pki.recipient, plain, box / (plain.name + ".p7m"))
     assert field_inbox.main(_args(tmp_path, pki, "process")) == 0
     out = capsys.readouterr().out
-    assert "vakr-field-east1-20261020T101500Z" in out
+    assert "vakr-field-east1-20261020T061500-0400" in out
     assert "SNMP devices: 1" in out
     assert (box / "processed" / (plain.name + ".p7m")).is_file()
-    assert (tmp_path / "inbox/vakr-field-east1-20261020T101500Z/host/os-release.txt").is_file()
+    assert (tmp_path / "inbox/vakr-field-east1-20261020T061500-0400/host/os-release.txt").is_file()
     assert field_inbox.main(_args(tmp_path, pki, "process")) == 0
     assert "nothing to process" in capsys.readouterr().out
+
+
+def test_time_t13_process_orders_bundles_by_arrival_never_by_name(
+    tmp_path: Path, pki: Pki, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TIME-T13, FIELD-008: the hour that comes twice, and a name east of UTC (ADR-039).
+
+    The bundle from 01:10 EST arrived after the one from 01:30 EDT, but its
+    name sorts first as text; ``process`` takes them by arrival. A name with
+    ``+`` is accepted, and the summary shows the creation time in the
+    bundle's zone.
+
+    Args:
+        tmp_path: Per-test directory.
+        pki: Session PKI.
+        capsys: Captures the summaries.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    box = tmp_path / "box"
+    box.mkdir()
+    names = ("vakr-field-a-20261101T013000-0400", "vakr-field-a-20261101T011000-0500",
+             "vakr-field-b-20261101T071500+0100")  # fmt: skip
+    first = datetime(2026, 11, 1, 5, 30, tzinfo=UTC)
+    for minutes, name in zip((0, 40, 45), names, strict=True):
+        plain = good_bundle(box / f"{name}.tar.gz", name, "America/New_York")
+        arrived = (first + timedelta(minutes=minutes)).timestamp()
+        os.utime(plain, (arrived, arrived))
+    assert sorted(names)[0] == names[1]  # as text, the later bundle comes first
+    assert field_inbox.main(_args(tmp_path, pki, "process")) == 0
+    out = capsys.readouterr().out
+    assert [line.split()[1] for line in out.splitlines() if line.startswith("field-inbox:")] == [
+        *names
+    ]
+    assert "created 2026-10-20 06:15:00 EDT by" in out
+    assert (tmp_path / "inbox" / names[2] / "host/os-release.txt").is_file()
+    assert field_inbox.NAME_RE.match(f"{names[2]}.tar.gz.p7m")
 
 
 def test_process_leaves_undecryptable_bundle_in_place(

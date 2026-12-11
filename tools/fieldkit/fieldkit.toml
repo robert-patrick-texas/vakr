@@ -5,7 +5,8 @@
 
 [fieldkit]
 tool_name = "vakr-fieldkit"
-bundle_prefix = "vakr-field"            # bundles are <prefix>-<host>-<UTC>.tar.gz
+bundle_prefix = "vakr-field"            # bundles are <prefix>-<host>-<time>.tar.gz
+timezone = "America/New_York"           # zone of <time>, with its offset; --timezone overrides
 python = "3.15"                         # the project's Python; the zipapp refuses older ones
 version_file = "../../VERSION"          # single version source (VER-001), relative to this file
 recipient = "recipients/vakr-dev.pem"   # development host's recipient certificate (public)

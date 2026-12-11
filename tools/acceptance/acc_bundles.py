@@ -10,7 +10,10 @@ host doing both. ``field_inbox.py`` extracts each bundle into
 days (a window or sample counts once), puts MRTG's windows in the
 application's in/out orientation (a reversed target swaps them, and its
 limits), and records each tool's vantage host. Pseudonymized bundles join
-only when they share one pseudonym key; a mix is reported.
+only when they share one pseudonym key; a mix is reported. Bundles are read
+oldest first by the ``created_utc`` of their manifests, never by name: a
+name's time carries its offset from UTC, so its text does not sort by time
+(ADR-039).
 
 Dependencies:
     acc_sources, acc_vakr: File formats.
@@ -26,6 +29,7 @@ Example:
 
 import json
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from acc_sources import Round, Window, mrtg_windows, parse_log, smokeping_rounds
@@ -219,6 +223,31 @@ def _smokeping(inbox: Inbox, bundle: Path) -> None:
                 series.rounds[r.end] = r
 
 
+EARLIEST = datetime.min.replace(tzinfo=UTC)
+"""When a bundle whose manifest gives no readable ``created_utc`` counts as made."""
+
+
+def created_at(bundle: Path) -> tuple[datetime, str]:
+    """Order bundles by when the field kit made them, never by the text of their names.
+
+    Args:
+        bundle: Bundle directory.
+
+    Returns:
+        tuple[datetime, str]: The manifest's ``created_utc``, or ``EARLIEST``
+        when it cannot be read, then the name for a tie.
+
+    Raises:
+        None
+    """
+    try:
+        manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+        when = datetime.fromisoformat(manifest["created_utc"])
+    except OSError, ValueError, KeyError, TypeError:
+        return EARLIEST, bundle.name
+    return (when if when.tzinfo is not None else EARLIEST), bundle.name
+
+
 def load_inbox(root: Path, step: int, max_bundles: int, only: list[str] | None = None) -> Inbox:
     """Read and merge every bundle under ``root`` that holds parallel-run members.
 
@@ -235,9 +264,10 @@ def load_inbox(root: Path, step: int, max_bundles: int, only: list[str] | None =
         None
     """
     inbox = Inbox()
-    found = sorted(p.parent for p in root.glob("*/manifest.json"))
+    found = [p.parent for p in root.glob("*/manifest.json")]
     if only is not None:
         found = [p for p in found if p.name in only]
+    found.sort(key=created_at)
     if len(found) > max_bundles:
         inbox.problems.append(f"{len(found)} bundles found; only the newest {max_bundles} read")
         found = found[-max_bundles:]

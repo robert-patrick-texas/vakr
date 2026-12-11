@@ -3,7 +3,8 @@
 Once vakr is installed, ``vakr field collect`` must run the packaged
 ``vakr-fieldkit.pyz`` with vakr's own interpreter and pass every argument
 through untouched, so both ways of running the kit accept the same options.
-A missing zipapp must produce a clear error rather than a traceback.
+It puts only the master time zone first (TIME-T13). A missing zipapp must
+produce a clear error rather than a traceback.
 
 Dependencies:
     pytest: ``monkeypatch`` relocates the install root, ``capsys`` captures output.
@@ -21,6 +22,7 @@ import pytest
 
 from vakr.cli import cmd_field
 from vakr.cli.main import main
+from vakr.paths import InstallPaths
 
 STAND_IN = """\
 import json, sys
@@ -49,7 +51,9 @@ def _install_stand_in(path: Path) -> Path:
 def test_collect_runs_packaged_zipapp_with_arguments_passed_through(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """The packaged kit runs under vakr's interpreter with every option unchanged.
+    """The packaged kit runs under vakr's interpreter with every option unchanged (TIME-T13).
+
+    The master time zone goes first, so an operator's own ``--timezone`` wins.
 
     Args:
         tmp_path: Install root for ``VAKR_ROOT``.
@@ -69,7 +73,12 @@ def test_collect_runs_packaged_zipapp_with_arguments_passed_through(
     assert main(["field", "collect", *options]) == 7
     seen = json.loads(capfd.readouterr().out)
     assert seen["exe"] == sys.executable
-    assert seen["argv"] == ["collect", *options]
+    assert seen["argv"] == ["collect", "--timezone", "America/New_York", *options]
+    config = InstallPaths.from_environment().config_dir / "config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text('[time]\ntimezone = "Europe/Berlin"\n', encoding="utf-8")
+    assert main(["field", "collect"]) == 7
+    assert json.loads(capfd.readouterr().out)["argv"] == ["collect", "--timezone", "Europe/Berlin"]
 
 
 def test_environment_override_wins(
@@ -92,7 +101,7 @@ def test_environment_override_wins(
     monkeypatch.setenv(cmd_field.FIELDKIT_ENV, str(override))
     assert cmd_field.fieldkit_path() == override
     assert main(["field", "collect"]) == 7
-    assert json.loads(capfd.readouterr().out)["argv"] == ["collect"]
+    assert json.loads(capfd.readouterr().out)["argv"][0] == "collect"
 
 
 def test_missing_zipapp_is_a_clear_error(

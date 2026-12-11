@@ -134,9 +134,11 @@ def run(args: argparse.Namespace, paths: InstallPaths | None = None) -> int:
     Raises:
         None
     """
-    command = f"vakr acceptance {args.report}"
+    command, zone = f"vakr acceptance {args.report}", cli_zone()
     try:
-        request = AcceptanceRequest(args.window, args.limit, args.collector)
+        # --json keeps UTC (TIME-004); text names the master time zone (ADR-039).
+        request = AcceptanceRequest(args.window, args.limit, args.collector,
+                                    None if args.json else zone)  # fmt: skip
         stores = open_acceptance(paths or InstallPaths.from_environment(), command)
     except ValidationError as exc:
         print(f"{command}: {exc}", file=sys.stderr)
@@ -159,5 +161,5 @@ def run(args: argparse.Namespace, paths: InstallPaths | None = None) -> int:
         document = {"format": FORMAT, **body} if isinstance(body, dict) else {"report": body}
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
-        print("\n".join(render(report, cli_zone())))
+        print("\n".join(render(report, zone)))
     return EXIT[report.verdict]

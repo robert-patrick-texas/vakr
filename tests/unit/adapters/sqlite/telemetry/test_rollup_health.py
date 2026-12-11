@@ -10,8 +10,9 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/telemetry/test_rollup_health.py
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -166,13 +167,31 @@ def test_judge_ranks_lag_and_waiting_age() -> None:
     h = 3_600_000_000
     frontier = now - now % (h // 4) - 4 * h
     fresh = RollupVitals(frontier, frontier + 1, frontier + 2 * h)
-    assert judge(fresh, now, 30 * DAY).status is Status.OK
+    assert judge(fresh, now, 30 * DAY, UTC).status is Status.OK
     late = RollupVitals(frontier, frontier + 1, frontier + 3 * h + 1)
-    assert judge(late, now, 30 * DAY).status is Status.WARNING
-    assert judge(late, now, timedelta(hours=1)).status is Status.CRITICAL
+    assert judge(late, now, 30 * DAY, UTC).status is Status.WARNING
+    assert judge(late, now, timedelta(hours=1), UTC).status is Status.CRITICAL
     first = RollupVitals(None, frontier + 5, frontier + 5)
-    found = judge(first, now, 30 * DAY)
+    found = judge(first, now, 30 * DAY, UTC)
     assert found.status is Status.OK
     assert found.summary.startswith("up to nothing yet, ")
-    idle = judge(RollupVitals(frontier, None, None), now, 30 * DAY)
+    idle = judge(RollupVitals(frontier, None, None), now, 30 * DAY, UTC)
     assert (idle.status, [p.value for p in idle.perfdata]) == (Status.OK, [0.0, 0.0])
+
+
+def test_time_t14_the_frontier_is_shown_in_the_master_zone() -> None:
+    """TIME-T14, ROLL-T04: the summary names the frontier in the master time zone (ADR-039).
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    frontier = to_epoch_us(datetime(2026, 10, 20, 11, 45, tzinfo=UTC))
+    vitals = RollupVitals(frontier, frontier + 1, frontier + 1)
+    found = judge(vitals, frontier + 1, 30 * DAY, ZoneInfo("America/New_York"))
+    assert found.summary.startswith("up to 2026-10-20 07:45:00 EDT, ")

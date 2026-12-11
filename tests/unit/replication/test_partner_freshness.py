@@ -17,6 +17,7 @@ Example:
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -26,6 +27,7 @@ from vakr.config.node import NodeSettings
 from vakr.health.model import Status
 from vakr.health.replication_check import check_replication
 from vakr.paths import InstallPaths
+from vakr.query.text import shown
 from vakr.replication import role_record
 from vakr.replication.conflict import FRESH_FOR, conflict_at
 from vakr.replication.overview import replication_reader
@@ -84,6 +86,8 @@ def test_mpos006_stale_evidence_of_a_second_primary_is_a_warning_not_critical(
 ) -> None:
     """MPOS-006, E.39: CRITICAL while fresh; WARNING with the time once stale; clear on a peer.
 
+    TIME-T14: the WARNING names that time in the master time zone (ADR-039).
+
     Args:
         east: The node.
 
@@ -102,6 +106,9 @@ def test_mpos006_stale_evidence_of_a_second_primary_is_a_warning_not_critical(
     assert stale.status is Status.WARNING
     assert "two primaries" not in stale.summary
     assert "last seen as a primary at" in stale.summary
+    partner = role_record.read_json(east.state_dir / role_record.PARTNER_FILE)
+    assert partner is not None
+    assert f"at {shown(partner['seen_at'], ZoneInfo('America/New_York'))}, and" in stale.summary
     assert not any(p.label == "replication_primaries" for p in stale.perfdata)
     _seen(east, "peer", timedelta(minutes=20))
     summary = check_replication().summary

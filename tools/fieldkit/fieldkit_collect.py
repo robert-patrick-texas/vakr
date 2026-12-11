@@ -40,7 +40,7 @@ from typing import Any
 
 from fieldkit_acceptance import collect_acceptance
 from fieldkit_app import collect_app
-from fieldkit_bundle import FORMAT_VERSION, BundleError, BundleWriter, safe_label, utc_stamp
+from fieldkit_bundle import FORMAT_VERSION, BundleError, BundleWriter, name_stamp, safe_label
 from fieldkit_compare import compare_hosts, redactable
 from fieldkit_context import Context, make_scrub_hook
 from fieldkit_crypto import CryptoError, encrypt, key_id
@@ -148,6 +148,7 @@ def _manifest(ctx: Context, plan: Plan, bundle_id: str, when: datetime) -> dict[
         "format": FORMAT_VERSION,
         "bundle_id": bundle_id,
         "created_utc": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timezone": str(plan.zone),
         "tool": {
             "name": info.tool_name,
             "version": info.version,
@@ -190,7 +191,7 @@ def _collect(args: argparse.Namespace, info: BuildInfo, plan: Plan) -> tuple[Pat
     host = socket.gethostname()
     scrubber = _scrubber(args, info, plan, host)
     host_label = safe_label(scrubber.p.hostname(host) if scrubber else host.split(".")[0])
-    bundle_id = f"{info.bundle_prefix}-{host_label}-{utc_stamp(when)}"
+    bundle_id = f"{info.bundle_prefix}-{host_label}-{name_stamp(when, plan.zone)}"
     secrets = [s.encode() for s in ([plan.community] if plan.community else [])]
     secrets += [s.encode() for s in redactable(plan.secrets)]
     limits = (args.max_bytes, args.max_member_bytes)

@@ -8,7 +8,10 @@ into the inbox directory. ``process`` then decrypts each bundle with the
 recipient private key kept outside the repository, verifies every member
 against ``manifest.json``, extracts it into the git-ignored ``inbox/<bundle-id>/``,
 prints a summary, and moves the encrypted file to ``processed/``.
-``init-recipient`` creates the key pair once per development host.
+Waiting bundles are processed in the order they arrived (file modification
+time), never by name: a name's time carries its offset from UTC, so its
+text does not sort by time (ADR-039). ``init-recipient`` creates the key
+pair once per development host.
 
 Dependencies:
     field_inbox_setup: Paths from ``fieldkit.toml`` and ``init-recipient``.
@@ -26,7 +29,7 @@ Safety:
 Example:
     $ uv run tools/fieldkit/field_inbox.py init-recipient
     $ uv run tools/fieldkit/field_inbox.py process
-    field-inbox: vakr-field-east1-20261020T101500Z -> inbox/vakr-field-east1-20261020T101500Z
+    field-inbox: vakr-field-east1-20261020T061500-0400 -> inbox/vakr-field-east1-2026...
 """
 
 import argparse
@@ -45,7 +48,7 @@ from fieldkit_crypto import CryptoError, decrypt
 from fieldkit_egress import tls_context
 
 HERE = Path(__file__).resolve().parent
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.p7m$")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*\.p7m$")
 MAX_BUNDLE_BYTES = 2 * 1024 * 1024 * 1024
 CHUNK = 1024 * 1024
 
@@ -124,6 +127,25 @@ def process_one(path: Path, cfg: InboxConfig) -> Path:
     return dest
 
 
+def arrival(path: Path) -> tuple[float, str]:
+    """Order waiting bundles by when they arrived, never by the text of their names.
+
+    Args:
+        path: A waiting bundle.
+
+    Returns:
+        tuple[float, str]: Modification time, then the name for a tie. A
+        file that vanished sorts first; processing it then reports why.
+
+    Raises:
+        None
+    """
+    try:
+        return path.stat().st_mtime, path.name
+    except OSError:
+        return 0.0, path.name
+
+
 def process(files: list[Path], cfg: InboxConfig) -> int:
     """Process the given bundles, or every bundle waiting in the inbox.
 
@@ -137,7 +159,7 @@ def process(files: list[Path], cfg: InboxConfig) -> int:
     Raises:
         None
     """
-    pending = files or sorted([*cfg.inbox.glob("*.p7m"), *cfg.inbox.glob("*.tar.gz")])
+    pending = files or sorted([*cfg.inbox.glob("*.p7m"), *cfg.inbox.glob("*.tar.gz")], key=arrival)
     if not pending:
         print(f"{TOOL}: nothing to process in {cfg.inbox}")
     failures = 0

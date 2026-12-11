@@ -7,7 +7,8 @@ then the data it rests on (bundles, period, vantage points), then one
 table per criterion with every compared subject, the explanation
 categories with their counts, the out-of-tolerance windows (the first
 ``max_listed`` per subject; the JSON has every one), and what could not be
-compared and why. Times are UTC.
+compared and why. Times are in the report's time zone, ``[report]
+timezone``, with the zone named; the JSON keeps UTC (ADR-039).
 
 Dependencies:
     acc_traffic_run, acc_latency, acc_explain: Results and categories.
@@ -26,7 +27,7 @@ Example:
 """
 
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, tzinfo
 
 from acc_bundles import Inbox
 from acc_config import Rules
@@ -87,9 +88,9 @@ def traffic_section(report: TrafficReport, rules: Rules) -> list[str]:
         if not listed:
             continue
         out += [f"#### {cell(r.target)}", ""]
-        out += table(("Window end (UTC)", "MRTG in", "vakr in", "MRTG out", "vakr out",
+        out += table(("Window end", "MRTG in", "vakr in", "MRTG out", "vakr out",
                        "Category"),
-                      [(when(w["end"]), rate(w["mrtg"][0]), rate(w["vakr"][0]),
+                      [(when(w["end"], rules.zone), rate(w["mrtg"][0]), rate(w["vakr"][0]),
                         rate(w["mrtg"][1]), rate(w["vakr"][1]), f"`{w['category']}`")
                        for w in listed[: rules.max_listed]])  # fmt: skip
         if len(listed) > rules.max_listed:
@@ -174,11 +175,12 @@ def vantage_section(inbox: Inbox, latency: LatencyReport) -> list[str]:
     return out
 
 
-def periods(inbox: Inbox) -> list[tuple[str, str, str, str]]:
+def periods(inbox: Inbox, zone: tzinfo) -> list[tuple[str, str, str, str]]:
     """Say which span each tool's data covers (MVP-ACC-10 asks for 14 days).
 
     Args:
         inbox: The bundles.
+        zone: The report's time zone.
 
     Returns:
         list[tuple[str, str, str, str]]: Tool, first, last, and days covered.
@@ -192,8 +194,8 @@ def periods(inbox: Inbox) -> list[tuple[str, str, str, str]]:
         "vakr samples": [t for i in inbox.export.interfaces.values() for t in i.samples],
         "vakr ICMP cycles": [t for d in inbox.export.devices.values() for t in d.cycles],
     }
-    return [(name, when(min(ts)), when(max(ts)), f"{(max(ts) - min(ts)) / 86400:.1f}")
-            for name, ts in spans.items() if ts]  # fmt: skip
+    return [(name, when(min(ts), zone), when(max(ts), zone),
+             f"{(max(ts) - min(ts)) / 86400:.1f}") for name, ts in spans.items() if ts]  # fmt: skip
 
 
 def render_markdown(inbox: Inbox, traffic: TrafficReport, latency: LatencyReport,
@@ -205,7 +207,7 @@ def render_markdown(inbox: Inbox, traffic: TrafficReport, latency: LatencyReport
         traffic: MVP-ACC-03 results.
         latency: MVP-ACC-04 results.
         rules: The rules.
-        generated: Report time (UTC).
+        generated: Report time (aware).
 
     Returns:
         str: The report.
@@ -216,8 +218,9 @@ def render_markdown(inbox: Inbox, traffic: TrafficReport, latency: LatencyReport
     acc03 = overall(r.verdict for r in traffic.results)
     acc04 = overall(r.verdict for r in latency.results)
     lines = [f"# {rules.title}", "",
-             f"Generated {generated:%Y-%m-%d %H:%M} UTC from {len(inbox.bundles)} field bundles "
-             "by `tools/acceptance/acceptance_report.py`; the rules are in `acceptance.toml` "
+             f"Generated {when(generated.timestamp(), rules.zone)} from {len(inbox.bundles)} "
+             "field bundles by `tools/acceptance/acceptance_report.py`; the rules and the time "
+             "zone are in `acceptance.toml` "
              "(blueprint Appendix E.34).", "", NAMES[inbox.pseudonymized], ""]  # fmt: skip
     lines += table(("Criterion", "Result", "Subjects"), [
         ("MVP-ACC-03: 5-minute traffic rates agree with MRTG within the tolerance",
@@ -226,9 +229,9 @@ def render_markdown(inbox: Inbox, traffic: TrafficReport, latency: LatencyReport
          summary(r.verdict for r in latency.results)),
     ])  # fmt: skip
     lines += ["## Bundles", ""]
-    lines += table(("Bundle", "Created (UTC)", "Data"),
-                    [(b, c, ", ".join(p)) for b, c, p in inbox.bundles])  # fmt: skip
-    lines += ["## Period", "", *table(("Data", "From (UTC)", "To (UTC)", "Days"), periods(inbox))]
+    made = [(b, when(c, rules.zone), ", ".join(p)) for b, c, p in inbox.bundles]
+    lines += table(("Bundle", "Created", "Data"), made)
+    lines += ["## Period", "", *table(("Data", "From", "To", "Days"), periods(inbox, rules.zone))]
     lines += vantage_section(inbox, latency)
     lines += traffic_section(traffic, rules) + latency_section(latency, rules)
     if inbox.problems or inbox.export.truncated:

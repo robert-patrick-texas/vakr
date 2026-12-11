@@ -14,6 +14,7 @@ display's browser exchanges its token once for a kiosk cookie
 Dependencies:
     vakr.auth.audit, principal, settings, tokens: Records and token helpers.
     vakr.ports: The metadata unit of work and the clock.
+    vakr.query.text: The expiry in the audit summary, in the master time zone.
 
 Safety:
     The token is returned once as a ``Secret`` and stored only as a digest.
@@ -40,6 +41,7 @@ from vakr.domain.sessions import KioskToken
 from vakr.domain.users import clean_source
 from vakr.ports.clock import Clock
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
+from vakr.query.text import local_time
 
 _LOG = logging.getLogger(__name__)
 
@@ -123,7 +125,8 @@ class KioskService:
                     field="label",
                 )
             uow.kiosk_tokens.add(kiosk)
-            summary = f"created kiosk token {kiosk.label}, expires {kiosk.expires_at:%Y-%m-%d}"
+            expires = local_time(kiosk.expires_at, self._settings.zone)
+            summary = f"created kiosk token {kiosk.label}, expires {expires}"
             record(uow, "kiosk.create", kiosk.id, summary, at=now, actor=actor,
                    request_id=request_id)  # fmt: skip
             uow.commit()

@@ -8,10 +8,11 @@ the traffic tolerance and window length (MVP-ACC-03), the latency
 tolerance and loss-consistency test (MVP-ACC-04), how far MRTG's poll phase
 is searched, how much of a window the application's samples must cover,
 and how many windows make a verdict. vakr's values are in blueprint
-Appendix E.34.
+Appendix E.34. ``[report] timezone`` names the zone of the times in the
+Markdown report, ``America/New_York`` unless set (ADR-039).
 
 Dependencies:
-    tomllib, dataclasses: Standard library only.
+    tomllib, dataclasses, zoneinfo: Standard library only.
 
 Safety:
     Reads one local file. Values outside their ranges are refused with
@@ -25,8 +26,13 @@ Example:
 
 import tomllib
 from dataclasses import dataclass, field, fields
+from datetime import tzinfo
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+DEFAULT_ZONE = "America/New_York"
+"""The report's time zone unless ``[report] timezone`` names another (ADR-039)."""
 
 
 class ConfigError(Exception):
@@ -90,6 +96,7 @@ class Rules:
         max_listed: Out-of-tolerance windows listed per subject in Markdown.
         traffic: MVP-ACC-03 rules.
         latency: MVP-ACC-04 rules.
+        zone: The time zone of the times in the Markdown report.
     """
 
     title: str = "Parallel run: comparison with MRTG and SmokePing"
@@ -98,6 +105,7 @@ class Rules:
     max_listed: int = 40
     traffic: TrafficRules = field(default_factory=TrafficRules)
     latency: LatencyRules = field(default_factory=LatencyRules)
+    zone: tzinfo = field(default_factory=lambda: ZoneInfo(DEFAULT_ZONE))
 
 
 _RANGES = {
@@ -137,6 +145,24 @@ def _section(kind: type[Any], data: dict[str, Any], name: str) -> Any:
     return kind(**values)
 
 
+def _zone(name: object) -> tzinfo:
+    """Resolve ``[report] timezone``.
+
+    Args:
+        name: The setting's value.
+
+    Returns:
+        tzinfo: The zone.
+
+    Raises:
+        ConfigError: If it is not a zone this host's tz database knows.
+    """
+    try:
+        return ZoneInfo(str(name))
+    except ZoneInfoNotFoundError, ValueError:
+        raise ConfigError(f"[report] timezone: unknown time zone {name!r}") from None
+
+
 def rules_from(data: dict[str, Any], base: Path = Path()) -> Rules:
     """Build the rules from parsed TOML.
 
@@ -153,10 +179,11 @@ def rules_from(data: dict[str, Any], base: Path = Path()) -> Rules:
     report = dict(data.get("report", {}))
     title = str(report.pop("title", Rules.title))
     inbox = base / str(report.pop("inbox", "inbox"))
+    zone = _zone(report.pop("timezone", DEFAULT_ZONE))
     limits = _section(_Limits, report, "report")
     return Rules(title, inbox, limits.max_bundles, limits.max_listed,
                  _section(TrafficRules, data.get("traffic", {}), "traffic"),
-                 _section(LatencyRules, data.get("latency", {}), "latency"))  # fmt: skip
+                 _section(LatencyRules, data.get("latency", {}), "latency"), zone)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

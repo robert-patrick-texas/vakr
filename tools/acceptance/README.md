@@ -2,7 +2,7 @@
 
 A portable report that turns a parallel run's field bundles into acceptance evidence: does the new monitor's 5-minute traffic agree with MRTG's, and does its latency and loss agree with SmokePing's?
 
-For vakr these are [MVP-ACC-03 and MVP-ACC-04](../../tool-blueprint.md#276-mvp-acceptance-criteria). The rules (tolerances, window length, alignment search, minimum windows) are in `acceptance.toml` and in [Appendix E.34](../../tool-blueprint.md#e34-parallel-run-comparison-mvp-acc-03-mvp-acc-04). How the operator collects the bundles is in [field data: the parallel run](../../docs/operations/field-data.md#the-parallel-run-with-mrtg-and-smokeping), and the method is explained in [the parallel-run comparison](../../docs/development/parallel-run.md).
+For vakr these are [MVP-ACC-03 and MVP-ACC-04](../../tool-blueprint.md#276-mvp-acceptance-criteria). The rules (tolerances, window length, alignment search, minimum windows) and the report's time zone are in `acceptance.toml` and in [Appendix E.34](../../tool-blueprint.md#e34-parallel-run-comparison-mvp-acc-03-mvp-acc-04). How the operator collects the bundles is in [field data: the parallel run](../../docs/operations/field-data.md#the-parallel-run-with-mrtg-and-smokeping), and the method is explained in [the parallel-run comparison](../../docs/development/parallel-run.md).
 
 ## Requirements
 
@@ -31,6 +31,8 @@ make acceptance-report ACCEPTANCE_OUT=docs/acceptance
 | `--config TOML` | `acceptance.toml` beside the script | The rules |
 | `--gate` | off | Exit 1 unless both criteria pass |
 
+The Markdown report shows each time in `[report] timezone` (America/New_York unless set), with the zone named. The JSON report keeps UTC.
+
 Exit status: 0 the reports were written (with `--gate`, and both criteria pass), 1 a criterion did not pass with `--gate`, 2 a usage or configuration error.
 
 ## What it reads
@@ -45,7 +47,7 @@ Every `inbox/<bundle-id>/` that holds any of these members (the field kit's `mrt
 | `smokeping/targets.csv`, `smokeping/summary.json`, `smokeping/rrd/*.fetch.txt` | Each probed host from each vantage point, and its RRD rows: loss, median, ping1..N |
 | `acceptance/export.json`, `devices.csv`, `interfaces.csv`, `rates/*.csv`, `icmp/*.csv` | The application's export: every interface sample (interval, in/out bit/s, `ifIndex`, flags) and every ICMP cycle (per-probe RTTs) |
 
-Bundles from consecutive days overlap; rows are merged so each window, sample, and cycle counts once. The MRTG and SmokePing bundle can come from a different host than the application's; pseudonymized bundles join when they were made with the same pseudonym key, and the report says so when they were not.
+Bundles from consecutive days overlap; rows are merged so each window, sample, and cycle counts once. Bundles are read in the order the field kit made them (`created_utc` in each manifest), never by name, because a name's time carries its offset from UTC and does not sort as text. The MRTG and SmokePing bundle can come from a different host than the application's; pseudonymized bundles join when they were made with the same pseudonym key, and the report says so when they were not.
 
 ## Files
 

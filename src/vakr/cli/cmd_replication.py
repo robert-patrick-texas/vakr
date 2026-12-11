@@ -138,16 +138,16 @@ def run_create(args: argparse.Namespace) -> int:
     """
     from datetime import timedelta
 
-    days = _days(args.lifetime)
+    days, zone = _days(args.lifetime), cli_zone()
     store = require_store()
     try:
-        service = ReplicationTokenService(sqlite_uow_factory(store), SystemClock())
+        service = ReplicationTokenService(sqlite_uow_factory(store), SystemClock(), zone)
         life = None if days is None else timedelta(days=days)
         issued = service.create(args.label, actor=cli_actor(), lifetime=life)
     finally:
         store.close()
     made = issued.record
-    print(f"created replication token {made.label}, expires {shown(made.expires_at, cli_zone())} "
+    print(f"created replication token {made.label}, expires {shown(made.expires_at, zone)} "
           f"(id {made.id}). It is shown once:\n\n    {issued.token.reveal()}\n\n"
           f"On the partner node, put it alone in /etc/vakr/secrets/{TOKEN_FILE} (mode 0640, "
           "owner root:vakr), then restart vakr.target there.")  # fmt: skip

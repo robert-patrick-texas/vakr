@@ -139,5 +139,5 @@ def build_auth_services(
         kiosk=KioskService(uow_factory, clock, chosen),
         users=UserAdmin(uow_factory, clock, hashing, chosen),
         csrf=CsrfGuard(keys.csrf),
-        replication=ReplicationTokenService(uow_factory, clock),
+        replication=ReplicationTokenService(uow_factory, clock, chosen.zone),
     )

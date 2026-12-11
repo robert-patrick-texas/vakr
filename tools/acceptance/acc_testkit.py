@@ -131,7 +131,8 @@ def table(header: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
     return buffer.getvalue()
 
 
-def bundle(root: Path, name: str, members: dict[str, str], *, key_id: str = "") -> Path:
+def bundle(root: Path, name: str, members: dict[str, str], *, key_id: str = "",
+           created: str = "2026-10-20T12:05:00Z") -> Path:  # fmt: skip
     """Write one extracted bundle.
 
     Args:
@@ -139,6 +140,7 @@ def bundle(root: Path, name: str, members: dict[str, str], *, key_id: str = "") 
         name: Bundle id.
         members: Member path to text.
         key_id: Pseudonym key id, or ``""`` for a clear bundle.
+        created: The manifest's ``created_utc``.
 
     Returns:
         Path: The bundle directory.
@@ -150,7 +152,7 @@ def bundle(root: Path, name: str, members: dict[str, str], *, key_id: str = "") 
     for member, text in members.items():
         (path / member).parent.mkdir(parents=True, exist_ok=True)
         (path / member).write_text(text, encoding="utf-8")
-    manifest = {"bundle_id": name, "created_utc": "2026-10-20T12:05:00Z",
+    manifest = {"bundle_id": name, "created_utc": created,
                 "pseudonymization": {"enabled": bool(key_id),
                                      "key_id": key_id or None}}  # fmt: skip
     (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")

@@ -7,6 +7,7 @@ title = "vakr parallel run: comparison with MRTG and SmokePing"
 inbox = "../../inbox"              # field_inbox.py extracts bundles here (relative to this file)
 max_bundles = 1000
 max_listed = 40                    # out-of-tolerance windows listed per subject in Markdown (JSON has all)
+timezone = "America/New_York"      # times in the Markdown report, named (ADR-039); the JSON stays UTC
 
 [traffic]                          # MVP-ACC-03
 tolerance = 0.02                   # +-2 % of MRTG's 5-minute average

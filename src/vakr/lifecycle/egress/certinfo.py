@@ -135,7 +135,8 @@ def validate_ca(data: bytes, now: datetime) -> x509.Certificate:
 
     Args:
         data: Candidate PEM file contents.
-        now: Current time (timezone-aware UTC).
+        now: Current time, aware. A refusal shows times in its zone, so the
+            caller passes it in the project's master time zone (ADR-039).
 
     Returns:
         x509.Certificate: The validated CA certificate.
@@ -157,12 +158,12 @@ def validate_ca(data: bytes, now: datetime) -> x509.Certificate:
         raise CertificateRejectedError(
             "keyUsage does not include keyCertSign, so it cannot sign certificates"
         )
-    if now < cert.not_valid_before_utc:
-        raise CertificateRejectedError(
-            f"not valid until {cert.not_valid_before_utc:%Y-%m-%d %H:%M}Z"
-        )
-    if now > cert.not_valid_after_utc:
-        raise CertificateRejectedError(f"expired on {cert.not_valid_after_utc:%Y-%m-%d %H:%M}Z")
+    start = cert.not_valid_before_utc.astimezone(now.tzinfo)
+    end = cert.not_valid_after_utc.astimezone(now.tzinfo)
+    if now < start:
+        raise CertificateRejectedError(f"not valid until {start:%Y-%m-%d %H:%M %Z}")
+    if now > end:
+        raise CertificateRejectedError(f"expired on {end:%Y-%m-%d %H:%M %Z}")
     return cert
 
 

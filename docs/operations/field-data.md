@@ -48,8 +48,10 @@ Progress goes to standard error. The run always ends with exactly one line on st
 vakr-fieldkit: collecting profile host
 vakr-fieldkit: collecting profile snmp
 vakr-fieldkit: collecting profile paths
-vakr-fieldkit: wrote ./vakr-field-host-3fa2c1d0-20261020T101500Z.tar.gz.p7m; next: scp it to ~/vakr-inbox/ on the development host or put it at an HTTPS URL and send the link
+vakr-fieldkit: wrote ./vakr-field-host-3fa2c1d0-20261020T061500-0400.tar.gz.p7m; next: scp it to ~/vakr-inbox/ on the development host or put it at an HTTPS URL and send the link
 ```
+
+The time in the name is when the run started, in the master time zone with its offset from UTC, as in vakr's other file names ([ADR-039](../adr/ADR-039-master-time-zone.md)). `vakr field collect` passes vakr's `time.timezone`. Without vakr, the kit uses America/New_York; `--timezone` names another zone.
 
 If some steps failed (for example, one router didn't answer), the line says how many failures `manifest.json` lists. Send the bundle anyway, because the failures are useful information too.
 
@@ -183,10 +185,10 @@ For each bundle, `process`:
 1. decrypts it with `~/.config/vakr-field/recipient-key.pem`, which must be mode 0600 and must stay outside the repository;
 2. checks every member against the SHA-256 in `manifest.json`;
 3. extracts it into the git-ignored `inbox/<bundle-id>/` of the repository, refusing absolute paths, `..`, links, and devices;
-4. prints a summary: host, tool version, profiles, device count, the reachability result with the presented certificate issuer, and the step errors;
+4. prints a summary: host, when the bundle was made (in the zone its name uses), tool version, profiles, device count, the reachability result with the presented certificate issuer, and the step errors;
 5. moves the encrypted file to `~/vakr-inbox/processed/`.
 
-A bundle that fails any check stays where it is, and nothing is extracted. Back up the recipient key: without it, bundles that are already encrypted can't be opened.
+`process` takes waiting bundles in the order they arrived, by file time. It never sorts them by name: in the hour that comes twice when clocks go back, a later bundle can have a name that sorts first. A bundle that fails any check stays where it is, and nothing is extracted. Back up the recipient key: without it, bundles that are already encrypted can't be opened.
 
 To replace the recipient, generate a new key pair, commit the new certificate in `tools/fieldkit/recipients/vakr-dev.pem`, and release a new field kit. Old kits keep encrypting to the old key until they are replaced.
 
@@ -293,5 +295,6 @@ After `field_inbox.py process`, run `uv run tools/acceptance/acceptance_report.p
 | `--no-strict-x509` | off (strict) | Relax only the strict X.509 profile in the reachability test |
 | `--openssl` | `openssl` | OpenSSL program to use |
 | `--recipient` | built in | Encrypt to a different certificate |
+| `--timezone` | `time.timezone` with `vakr field collect`, else America/New_York | Zone of the time in the bundle name |
 
 See [tools/fieldkit/README.md](../../tools/fieldkit/README.md) for how the tool is built and how another project can reuse it.

@@ -202,7 +202,7 @@ def raw_server(path: Path, reply: Reply) -> Generator[None]:
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(path))
     listener.listen(4)
-    listener.settimeout(0.1)
+    listener.settimeout(0.01)  # how often the loop looks for a stop, so the stop is quick
     stop = threading.Event()
 
     def loop() -> None:

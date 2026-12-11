@@ -35,6 +35,10 @@ from pathlib import Path
 import pytest
 from testing_servers import ProxyServer, TlsServer
 
+# ``serve_forever`` looks for a shutdown request this often; at its 0.5 s
+# default, each server stop waited up to half a second.
+STOP_POLL_S = 0.01
+
 
 @dataclass(frozen=True)
 class Pki:
@@ -208,7 +212,7 @@ def _serve(cert: Path, key: Path) -> Generator[int]:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(str(cert), str(key))
     server = TlsServer(context)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, args=(STOP_POLL_S,), daemon=True)
     thread.start()
     yield server.server_address[1]
     server.shutdown()
@@ -229,7 +233,7 @@ def connect_proxy() -> Generator[tuple[int, list[bytes]]]:
         None
     """
     server = ProxyServer()
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, args=(STOP_POLL_S,), daemon=True)
     thread.start()
     yield server.server_address[1], server.seen
     server.shutdown()

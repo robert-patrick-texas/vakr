@@ -159,6 +159,41 @@ def test_qg014_workers_never_outnumber_the_selected_files(
     )
 
 
+@pytest.mark.parametrize(("given", "printed"), [([], "3\n"), (["--workers", "5"], "5\n")])
+def test_qg013_print_workers_prints_the_count_and_runs_no_test(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    given: list[str],
+    printed: str,
+) -> None:
+    """QG-013: ``--print-workers`` writes only the count to stdout and starts no pytest.
+
+    ``make check`` reads the count this way before it starts the other gates,
+    so they cannot make the host look busy to the tests.
+
+    Args:
+        tmp_path: Holds the config file.
+        capsys: Reads stdout.
+        monkeypatch: Fakes the host and pytest.
+        given: Extra command-line options.
+        printed: The expected stdout.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    started: list[list[str]] = []
+    monkeypatch.setattr(testrun, "wait_for_workers", lambda *_args: 3)
+    monkeypatch.setattr(testrun.subprocess, "call", lambda argv: started.append(argv) or 0)
+    argv = ["--config", str(_config(tmp_path, "")), "--print-workers", *given]
+    assert testrun.main(argv) == 0
+    assert capsys.readouterr().out == printed
+    assert started == []
+
+
 def test_qg013_ctrl_c_during_the_wait_exits_130_without_a_traceback(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

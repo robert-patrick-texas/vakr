@@ -5,10 +5,19 @@ TY_PATHS := --extra-search-path tools/md2html --extra-search-path tools/snmpsim
 
 .PHONY: check fmt lint types test loc version docs docs-check
 
-# `audit` (QG-008) runs last, so a newly published vulnerability never hides
-# another gate's result; it is the one gate that needs the network, to read
-# the vulnerability database.
-check: lint types test loc version docstrings docs-check web-check audit
+# Every gate of `make check`. `audit` (QG-008) is the one gate that needs the network, to
+# read the vulnerability database.
+GATES := lint types test loc version docstrings docs-check web-check audit
+
+# The gates run side by side, so `make check` takes as long as its slowest gate. -k runs
+# every gate even when another fails, so no result hides another, such as a newly
+# published vulnerability; any failed gate fails `make check`. --output-sync prints each
+# gate's output in one piece when it ends. The tests' worker count is measured first:
+# once the other gates run, their load would make the host look busy (Appendix E.40).
+check:
+	@workers='$(TEST_WORKERS)'; \
+	[ -n "$$workers" ] || workers=$$($(TESTRUN) --print-workers) || exit; \
+	$(MAKE) -j -k --output-sync=target --no-print-directory TEST_WORKERS=$$workers $(GATES)
 
 fmt:
 	uv run ruff format .
@@ -22,8 +31,9 @@ types:
 	uv run ty check $(TY_PATHS)
 
 # The tests run on parallel pytest-xdist workers, one per idle CPU within the free
-# memory and a cap (QG-013, Appendix E.40). tools/testrun waits while the host is busy,
-# for at most 10 minutes, then starts anyway. Coverage is combined over every worker.
+# memory and a cap (QG-013, Appendix E.40). On a busy host with 8 CPUs or fewer,
+# tools/testrun waits at most 10 minutes, then starts anyway; a larger busy host starts
+# at once. Coverage is combined over every worker.
 # TEST_WORKERS=N skips the load check; TEST_WORKERS=1 runs one process, in file order.
 TEST_WORKERS ?=
 TESTRUN = uv run python tools/testrun/testrun.py $(if $(TEST_WORKERS),--workers $(TEST_WORKERS))
@@ -85,16 +95,30 @@ docs-check:
 # svelte-check, Prettier, Vitest, the OpenAPI type drift check, the production
 # build (CSP manifest and the E.31 size budget), and the licence allowlist.
 WEB_STAMP := web/node_modules/.package-lock.json
-.PHONY: web-install web-check web-build web-e2e web-audit
+.PHONY: web-install web-check web-lint web-format web-api-types web-sveltekit web-build \
+	web-e2e web-audit
 
 $(WEB_STAMP): web/package.json web/package-lock.json
 	cd web && npm ci --ignore-scripts
 
 web-install: $(WEB_STAMP)
 
-web-check: $(WEB_STAMP)
-	cd web && npm run lint && npm run check:svelte && npm run format:check && npm test \
-		&& npm run check:api && npm run build && npm run licenses
+# `make check` runs these parts side by side. svelte-check (after svelte-kit sync), Vitest
+# and the build each write web/.svelte-kit, and SvelteKit reads its own files there
+# without a lock, so web-sveltekit runs them one after another. The others write nothing.
+web-check: web-lint web-format web-api-types web-sveltekit
+
+web-lint: $(WEB_STAMP)
+	cd web && npm run lint
+
+web-format: $(WEB_STAMP)
+	cd web && npm run format:check
+
+web-api-types: $(WEB_STAMP)
+	cd web && npm run check:api
+
+web-sveltekit: $(WEB_STAMP)
+	cd web && npm run check:svelte && npm test && npm run build && npm run licenses
 
 web-build: $(WEB_STAMP)
 	cd web && npm run build

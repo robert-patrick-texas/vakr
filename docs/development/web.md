@@ -90,7 +90,7 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 
 ## Checks in make check
 
-`make check` runs `make web-check` after the Python gates:
+`make check` runs `make web-check` beside the Python gates. ESLint, Prettier and the API type check run side by side. svelte-check, Vitest, the build and the licence check run one after another, because the first three each write `web/.svelte-kit`:
 
 | Check | Command | Enforces |
 |---|---|---|

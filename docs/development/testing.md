@@ -4,7 +4,7 @@
 
 | Command | What it runs | Requirement |
 |---|---|---|
-| `make check` | Every gate: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, and the dependency audit. CI runs it on every push and pull request. | Blueprint 17.8 |
+| `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, and the dependency audit. CI runs it on every push and pull request. | Blueprint 17.8 |
 | `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
@@ -33,6 +33,15 @@ make test TEST_WORKERS=1     # one process, no workers: the order of a serial ru
 ```
 
 A GitHub-hosted runner for a public repository has 4 CPUs and 16 GB, so CI's `make check` runs up to 4 workers.
+
+## How make check runs
+
+`make check` runs its gates side by side, so it takes about as long as its slowest gate, the test suite. On a 64-CPU host it took 36 s, against about 60 s when the gates ran one after another (2026-12-11).
+
+- Every gate runs, even when another fails, so no result hides another. Any failed gate fails `make check`. Look for `***` lines to find which gate failed.
+- Each gate's output appears in one piece when the gate ends. The tests are the slowest gate, so their output usually comes last.
+- `make check` measures the tests' worker count first, before the other gates start (`testrun --print-workers`), and gives that count to the test gate. Once the other gates run, their load would make the host look busy: a small host, such as CI's 4-CPU runner, would wait, or the tests would start with fewer workers. `make check TEST_WORKERS=N` skips the measurement.
+- The web gates run side by side too. svelte-check, Vitest and the build each write `web/.svelte-kit`, so they run one after another (`make web-sveltekit`). `make web-check` on its own runs its parts one after another; `make -j web-check` runs them side by side.
 
 ### Writing tests that run in parallel
 

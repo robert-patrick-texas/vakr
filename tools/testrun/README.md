@@ -20,7 +20,12 @@ uv run python tools/testrun/testrun.py --changed
 # Compare with another ref (HEAD: uncommitted changes only), or fix the worker count
 uv run python tools/testrun/testrun.py --changed --base HEAD
 uv run python tools/testrun/testrun.py --workers 4
+
+# Only measure: print the worker count a run would start, and run no test
+uv run python tools/testrun/testrun.py --print-workers
 ```
+
+`--print-workers` lets a caller measure the host before it starts other work beside the tests, which would make the host look busy. It writes the count alone on stdout; the `testrun:` lines go to stderr. A caller then passes the count back with `--workers`.
 
 Each decision is one line on stderr, then pytest's own output follows:
 
@@ -34,7 +39,7 @@ testrun: host busy; more than 8 CPUs, so no wait; starting anyway with 1 worker 
 | Exit status | Meaning |
 |---|---|
 | pytest's | pytest ran; its status is returned unchanged. |
-| 0 | `--changed` found no test to run: nothing changed, or no test covers the change and `always` is empty. |
+| 0 | `--changed` found no test to run: nothing changed, or no test covers the change and `always` is empty. Or `--print-workers` printed the count. |
 | 2 | Usage or configuration error, git failed (for example, an unknown base ref), or the host could not be measured (give `--workers`). |
 
 One worker runs pytest without xdist (`-n 0`). `--workers` skips the load check. A changed-area run starts no more workers than it selected test files. Ctrl-C exits with status 130.

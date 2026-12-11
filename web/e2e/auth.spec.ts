@@ -3,8 +3,7 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
-import { ADMIN, passwordOf, signIn } from './support.ts';
+import { ADMIN, expect, passwordOf, signIn, test } from './support.ts';
 
 test('SEC-010: sign-in returns to the page that was asked for', async ({ page }) => {
 	await page.goto('/devices?bucket=attention');

@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
-import { DEGRADED, OPERATOR, fixtures, settled, signIn } from './support.ts';
+import { OPERATOR, expect, settled, signIn, test } from './support.ts';
 
 const ENVELOPE = {
 	code: 'storage_unavailable',
@@ -23,17 +22,17 @@ test('UI-015: an unhealthy collector makes the page partial, in words', async ({
 });
 
 test('UI-014: without telemetry, devices are Unknown, never Down, and graphs say why', async ({
-	page
+	page,
+	degraded
 }) => {
-	const fx = fixtures('no-telemetry');
-	await signIn(page, 'e2e-admin', DEGRADED);
-	await page.goto(`${DEGRADED}/devices`);
+	await signIn(page, 'e2e-admin', degraded.url);
+	await page.goto(`${degraded.url}/devices`);
 	await settled(page);
 	await expect(page.locator('[data-state="partial"]')).toContainText('Telemetry unavailable');
 	await expect(page.locator('table tbody [data-status="red"]')).toHaveCount(0);
 	await expect(page.getByText('Down', { exact: true })).toHaveCount(0);
 	await expect(page.getByText(/Unknown — telemetry unavailable/).first()).toBeVisible();
-	await page.goto(`${DEGRADED}/interfaces/${fx.interfaces['core1/Gi0/0/1']}`);
+	await page.goto(`${degraded.url}/interfaces/${degraded.fixtures.interfaces['core1/Gi0/0/1']}`);
 	await expect(page.locator('[data-graph="traffic"] [data-state="partial"]')).toContainText(
 		'Not available'
 	);

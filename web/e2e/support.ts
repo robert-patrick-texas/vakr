@@ -1,42 +1,58 @@
 /**
- * Shared helpers of the end-to-end tests: seeded UUIDs, sign-in, and watchers for CSP
- * violations and requests that leave the origin (WEB-T01 to WEB-T11).
+ * Shared helpers of the end-to-end tests: the `test` every spec file uses, seeded UUIDs,
+ * sign-in, and watchers for CSP violations and requests that leave the origin (WEB-T01 to
+ * WEB-T11).
  *
- * The harness (`tests/e2e/serve.py`) writes the UUIDs of the seeded fleet to
- * `test-results/.fixtures/<scenario>.json`. Sign-in goes through the API with
- * the page's own cookie jar, so every test starts signed in without typing
- * (the sign-in page itself is covered by `auth.spec.ts`).
+ * `test` gives each spec file fresh servers (`servers.ts`): `baseURL` is the file's
+ * `normal` server, and the `degraded` fixture is its `no-telemetry` server, started only
+ * for a test that asks for it. Sign-in goes through the API with the page's own cookie
+ * jar, so every test starts signed in without typing (the sign-in page itself is covered
+ * by `auth.spec.ts`).
  *
  * @packageDocumentation
  */
-import { readFileSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { test as playwrightTest, expect, type Page } from '@playwright/test';
+import { FileServers, type Fixtures, type Server } from './servers.ts';
 
-/** The seeded fleet's names and UUIDs. */
-export interface Fixtures {
-	scenario: string;
-	anchor: string;
-	devices: Record<string, string>;
-	interfaces: Record<string, string>;
-	collectors: Record<string, string>;
-	sites: Record<string, string>;
-	tags: Record<string, string>;
-	groups: Record<string, string>;
-	reviews: string[];
-}
+export { expect };
 
 export const ADMIN = 'e2e-admin';
 export const OPERATOR = 'e2e-operator';
-export const DEGRADED = `http://127.0.0.1:${Number(process.env['VAKR_E2E_PORT'] ?? 18920) + 1}`;
+
+/** The fixtures of the `normal` server of the test that runs now, in this worker. */
+let current: Fixtures | undefined;
+
+export const test = playwrightTest.extend<
+	{ normal: Server; degraded: Server },
+	{ files: FileServers }
+>({
+	files: [
+		// Playwright reads the first argument's fixture names, so it must be a pattern.
+		// eslint-disable-next-line no-empty-pattern
+		async ({}, use, worker) => {
+			const files = new FileServers(worker.workerIndex);
+			await use(files);
+			await files.close();
+		},
+		{ scope: 'worker' }
+	],
+	normal: async ({ files }, use, info) => {
+		const server = await files.get('normal', info.file);
+		current = server.fixtures;
+		await use(server);
+	},
+	degraded: async ({ files }, use, info) => use(await files.get('no-telemetry', info.file)),
+	baseURL: async ({ normal }, use) => use(normal.url)
+});
 
 /**
- * Read a scenario's fixtures.
+ * The seeded names and UUIDs of the test's `normal` server.
  *
- * @param scenario - `normal` or `no-telemetry`.
  * @returns The names and UUIDs.
  */
-export function fixtures(scenario = 'normal'): Fixtures {
-	return JSON.parse(readFileSync(`test-results/.fixtures/${scenario}.json`, 'utf8')) as Fixtures;
+export function fixtures(): Fixtures {
+	if (!current) throw new Error('fixtures() needs a test that uses the page or baseURL');
+	return current;
 }
 
 /**

@@ -1,0 +1,61 @@
+# The image of the browser tests (WEB-T01 to WEB-T11; blueprint Appendix E.40).
+#
+# It holds tools and no source: uv's CPython with vakr's locked packages, Node.js,
+# and the headless Chromium of the locked Playwright with its system libraries.
+# tests/e2e/container/run.sh builds it from a context of only the files copied
+# below, and runs the Playwright suite in a container with no network, with the
+# checkout mounted at /work. The build fetches what it needs; the run fetches
+# nothing. Every file here is readable by any user, since the run uses the
+# caller's user ID.
+
+# uv 0.13.14, pinned by image digest, as packaging/Dockerfile pins it.
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
+
+# Node.js, the version of web/.node-version, pinned by image digest, as
+# packaging/Dockerfile pins it. Change it with web/.node-version.
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS node
+
+FROM ubuntu:26.04
+# Node's binary needs libatomic. tzdata: the seeded install's display zone,
+# America/Chicago (TIME-003).
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates libatomic1 tzdata \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=uv /uv /uvx /usr/local/bin/
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node --version && npm --version
+
+ENV HOME=/tmp \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+    UV_PYTHON_INSTALL_DIR=/opt/uv-python \
+    UV_PYTHON_PREFERENCE=only-managed \
+    UV_PROJECT_ENVIRONMENT=/opt/vakr-venv \
+    UV_LINK_MODE=copy \
+    npm_config_update_notifier=false
+
+# Chromium of the Playwright version in web/package-lock.json (run.sh reads it),
+# and the system libraries Playwright lists for it. Only a Playwright update
+# builds this layer again.
+ARG PLAYWRIGHT
+RUN test -n "$PLAYWRIGHT" \
+    && npx --yes "playwright-core@$PLAYWRIGHT" install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/* /tmp/.npm
+
+# vakr's locked packages, the development ones too (the seed uses test helpers),
+# and vakr itself as an editable install: its path file points at /work/src,
+# where the run mounts the checkout's source.
+WORKDIR /work
+COPY .python-version pyproject.toml uv.lock VERSION README.md LICENSE NOTICE ./
+COPY src/vakr/__init__.py src/vakr/
+RUN --mount=type=cache,target=/tmp/.cache/uv \
+    uv sync --locked \
+    && chmod -R a+rX /opt/uv-python /opt/vakr-venv
+
+# The run uses the environment as built, so it needs no network.
+ENV UV_NO_SYNC=1 \
+    UV_CACHE_DIR=/tmp/uv-cache \
+    PYTHONDONTWRITEBYTECODE=1

@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
-import { OPERATOR, settled, signIn } from './support.ts';
+import { OPERATOR, expect, settled, signIn, test } from './support.ts';
 
 test.describe.configure({ mode: 'serial' });
 

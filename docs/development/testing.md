@@ -99,6 +99,14 @@ So a change under `src/`, a test helper or `conftest.py`, packaging, configurati
 
 A tool's code reached only through a subprocess or a string built at run time, and a file a test finds with a pattern rather than by name, can escape the name search. So a passing `make test-changed` is not a gate: `make check` runs the full suite before every push, CI runs it on every push and pull request, and a release needs CI green on `main`.
 
+## Browser tests
+
+`make web-e2e` runs the web UI's Playwright suite (WEB-T01 to WEB-T11). It is not part of `make check`. It runs on one Playwright worker for each CPU, at most 16, and gives each spec file fresh servers on ports the operating system picks (blueprint Appendix E.40 decision 5). So a spec file never depends on another file's changes, and two runs can go side by side.
+
+It runs in a container with no network, so it can run beside `make package-test` and other work that starts containers: on the host, each such start or stop makes Chromium fail the requests it has in flight. `VAKR_E2E_CONTAINER=0` runs it on the host, as CI does. [Developing the web UI](web.md#end-to-end-tests) has the details.
+
+Measured on 2026-12-11 in the container: 78 tests in 31 s on 16 workers on a shared 32-CPU host, against 167 s on one worker before. With a 4-CPU quota, as on CI's runner, 4 workers took 85 s.
+
 ## In CI
 
-CI's `gates` job runs `make check` on every push to `main` and on every pull request: both run the full suite with coverage. A pull request gets the full suite, not a changed-area run, because CI is the gate and a changed-area run can miss a test (see above). Most pull requests are dependency updates, and a new dependency release can break any test.
+CI's `gates` job runs `make check` on every push to `main` and on every pull request: both run the full suite with coverage. The `web-e2e` job runs the browser tests on the runner itself. A pull request gets the full suite, not a changed-area run, because CI is the gate and a changed-area run can miss a test (see above). Most pull requests are dependency updates, and a new dependency release can break any test.

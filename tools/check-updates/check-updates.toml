@@ -114,6 +114,13 @@ regex = 'astral-sh/uv:(\d+\.\d+\.\d+)@'
 pypi = "uv"
 
 [[tools]]
+# The image of the browser tests (make web-e2e); it moves with the uv above.
+name = "uv (tests/e2e/container/Containerfile)"
+file = "tests/e2e/container/Containerfile"
+regex = 'astral-sh/uv:(\d+\.\d+\.\d+)@'
+pypi = "uv"
+
+[[tools]]
 # Built in the package builder; no developer host needs it installed.
 name = "nfpm (packaging/Dockerfile)"
 file = "packaging/Dockerfile"

@@ -5,8 +5,7 @@
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { fixtures, settled, signIn } from './support.ts';
+import { expect, fixtures, settled, signIn, test } from './support.ts';
 
 const zoned = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'America/Chicago',

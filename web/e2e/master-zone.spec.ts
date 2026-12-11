@@ -9,8 +9,7 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
-import { fixtures, OPERATOR, settled, signIn } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 const ZONED = /\d{4}-\d\d-\d\d [0-2]\d:\d\d:\d\d C[DS]T/;
 

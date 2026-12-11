@@ -109,11 +109,21 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 The automated accessibility checks run with the suite below. The manual part, a screen-reader walk-through of every core workflow, is [a separate script](screen-reader-review.md). It has not been run yet, and is an open follow-up action.
 
 ```console
-$ cd web && npx playwright install chromium     # once; CI adds --with-deps
-$ make web-e2e                                  # builds, then runs Playwright
+$ make web-e2e                                  # builds, then runs Playwright in a container
+$ make web-e2e E2E_ARGS=states.spec.ts          # one spec file
+$ make web-e2e VAKR_E2E_CONTAINER=0             # on this host, as CI does
 ```
 
-`web/playwright.config.ts` starts two harness servers from the repository root, `python -m tests.e2e.serve`, each on a freshly seeded SQLite install served by a real `vakr api serve`: `normal` (the fleet) and `no-telemetry` (no telemetry database). The config generates both accounts' passwords for the run and passes them through the environment; they are never written to disk or printed. The harness writes the seeded UUIDs to `web/test-results/.fixtures/<scenario>.json`.
+The tests run on one Playwright worker for each CPU, at most 16 (blueprint Appendix E.40 decision 5). A spec file's tests run in order, on one worker. Each spec file gets fresh servers, so no file sees what another file changed, in any order. The worker that runs the file starts them from the repository root, `python -m tests.e2e.serve`, when a test first asks: `normal` (the fleet) for every file, and `no-telemetry` (no telemetry database) for the tests that use the `degraded` fixture. Each is a real `vakr api serve` on a freshly seeded SQLite install, on a loopback port the operating system picks, so two runs can go side by side. `web/e2e/servers.ts` starts and stops them, and every spec file takes `test` and `expect` from `web/e2e/support.ts`. The config generates both accounts' passwords for the run and passes them through the environment; they are never written to disk or printed.
+
+**The container.** `make web-e2e` runs the suite in a container with no network (`docker run --network=none`), with `tests/e2e/container/run.sh`. On a shared host, each container that starts or stops on a Docker bridge network changes the host's network, and the host's Chromium then fails the requests it has in flight (`net::ERR_NETWORK_CHANGED`). Tests then fail at random whenever other work, such as `make package-test`, starts containers. A container with no network adds no interface to the host, so other containers cannot upset it, and it upsets no other run.
+
+- The image, `tests/e2e/container/Containerfile`, holds tools and no source: uv's CPython with the locked Python packages, Node.js, and the headless Chromium of the Playwright version in `web/package-lock.json` with its system libraries. The script builds it from only the files it copies, so after a Playwright, lock file or `VERSION` change the next run builds again; the first build takes a few minutes.
+- The checkout is mounted at `/work`, and the image's environment has vakr as an editable install of `/work/src`, so the run tests the source as it is. `web/build` comes from the host's `make web-build`.
+- The tests run as your user, so `web/test-results` (traces of failures) and `web/playwright-report` belong to you, as after a run on the host.
+- Each run builds and runs a tag of its own, `vakr-e2e:run-<pid>`, and removes it at the end; `vakr-e2e:latest` stays as the next build's cache. A run killed with SIGKILL leaves its tag: `docker images vakr-e2e` lists it, and `docker image rm vakr-e2e:run-<pid>` removes it.
+
+CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else starts containers there, and the image would be built from nothing on each run. To run on your host too, install the browser once with `cd web && npx playwright install chromium`, and read a failed test's trace for `net::ERR_NETWORK_CHANGED` before you believe the failure.
 
 | File | Covers |
 |---|---|
@@ -124,17 +134,9 @@ $ make web-e2e                                  # builds, then runs Playwright
 | `a11y.spec.ts` | WEB-T08 (axe, WCAG 2.0 to 2.2 A/AA, light and dark, reduced motion; keyboard path), WEB-T09 (icon and words, no icon for two colours) |
 | `security.spec.ts` | WEB-T10: no request leaves the origin, no CSP violation on any page, CSP and 15.4 headers, cache headers, envelopes |
 | `auth.spec.ts`, `navigation.spec.ts`, `reviews.spec.ts` | Sign-in and an ended session, navigation and search (UI-017), the dashboards, collector health, the admin's review decision with CSRF |
-| `inventory.spec.ts`, `inventory-a11y.spec.ts` | Manual entry (27.4, E.37): add, change, conflict and reload, and retire a device; problems beside their fields; a file-managed device and interface read-only (META-008); a peer's refusal (MPOS-003); an annotation; bulk tagging of the not-yet-classified (META-013); operators see no edit controls; axe on every form and a keyboard-only add. The seeded `edge-b` and `edge-b` `Gi0/0/1` are managed by `inventory.toml`; tests that change shared interfaces put them back |
+| `inventory.spec.ts`, `inventory-a11y.spec.ts` | Manual entry (27.4, E.37): add, change, conflict and reload, and retire a device; problems beside their fields; a file-managed device and interface read-only (META-008); a peer's refusal (MPOS-003); an annotation; bulk tagging of the not-yet-classified (META-013); operators see no edit controls; axe on every form and a keyboard-only add. The seeded `edge-b` and `edge-b` `Gi0/0/1` are managed by `inventory.toml`; tests that change shared interfaces put them back for the later tests in the file |
 
-On a host without Chromium's system libraries (and without root to install them), run the browser in the Playwright container and point the tests at it; the test servers stay on the host:
-
-```console
-$ docker run --rm --network host --init mcr.microsoft.com/playwright:v1.65.2-noble \
-    /bin/sh -c "cd /tmp && npx -y playwright@1.65.2 run-server --port 3123 --host 127.0.0.1" &
-$ cd web && PW_WS_ENDPOINT=ws://127.0.0.1:3123/ npx playwright test
-```
-
-Keep the container's Playwright version equal to `@playwright/test` in `package.json`. `VAKR_E2E_SERVER_LOG=1` shows the servers' logs; `VAKR_E2E_PORT` moves them (default 18920 and 18921).
+`VAKR_E2E_SERVER_LOG=1` shows the servers' logs. A server that fails to start puts its last log lines in the test's error.
 
 ## How the API serves the build
 

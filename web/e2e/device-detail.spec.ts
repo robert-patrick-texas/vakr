@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import { expect, test } from '@playwright/test';
-import { fixtures, settled, signIn } from './support.ts';
+import { expect, fixtures, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => {
 	await signIn(page);

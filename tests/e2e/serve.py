@@ -3,25 +3,30 @@
 ``python -m tests.e2e.serve --port PORT --web-dir DIR --fixtures-out FILE
 [--scenario normal|no-telemetry]``:
 
-1. builds a temporary install (``tests.e2e.seed``) with the fleet, the
+1. takes the loopback port, or with ``--port 0`` one the operating system
+   picks, and holds it until the server listens on it, so no other program
+   takes it meanwhile;
+2. builds a temporary install (``tests.e2e.seed``) with the fleet, the
    accounts ``e2e-admin`` and ``e2e-operator``, and the display zone
    ``America/Chicago``;
-2. writes ``FILE``: the scenario, the seed's anchor time, and UUIDs by
+3. writes ``FILE``: the scenario, the seed's anchor time, and UUIDs by
    name (devices, ``device/ifName`` interfaces, collectors, sites, tags,
    groups, open reviews); no secret is in it;
-3. starts ``vakr api serve`` exactly as the unit does, with
+4. starts ``vakr api serve`` exactly as the unit does, with
    ``VAKR_ROOT`` set to the install and ``VAKR_WEB_DIR`` to the web build,
-   and waits until ``/api/v1/health/live`` answers;
-4. writes one fresh poll a minute for every polled device (the "fixture
+   waits until ``/api/v1/health/live`` answers, and prints
+   ``e2e-serve: ready on http://127.0.0.1:PORT (SCENARIO)``;
+5. writes one fresh poll a minute for every polled device (the "fixture
    collector"), so freshness never decays during a long run, until SIGTERM
    or SIGINT; then it stops the server and deletes the install.
 
 Passwords come from ``VAKR_E2E_ADMIN_PASSWORD`` and
 ``VAKR_E2E_OPERATOR_PASSWORD``; the Playwright config generates them per
-run. Unset, random ones are made, and are never printed.
+run, and each Playwright worker starts its own servers
+(``web/e2e/servers.ts``). Unset, random ones are made, and are never printed.
 
 Dependencies:
-    subprocess, signal, urllib: The server process and its readiness.
+    socket, subprocess, signal, urllib: The port, the server process, and its readiness.
     tests.e2e.seed: The install.
 
 Safety:
@@ -29,7 +34,7 @@ Safety:
     at exit. Passwords are never logged, written, or put on a command line.
 
 Example:
-    $ uv run python -m tests.e2e.serve --port 18990 --web-dir web/build --fixtures-out fx.json
+    $ uv run python -m tests.e2e.serve --port 0 --web-dir web/build --fixtures-out fx.json
 """
 
 import argparse
@@ -38,6 +43,7 @@ import os
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -74,7 +80,9 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m tests.e2e.serve", description=__doc__.split("\n")[0]
     )
-    parser.add_argument("--port", type=int, required=True, help="loopback TCP port of the API")
+    parser.add_argument(
+        "--port", type=int, required=True, help="loopback TCP port of the API; 0 picks a free one"
+    )
     parser.add_argument("--web-dir", type=Path, required=True, help="the web build (web/build)")
     parser.add_argument("--fixtures-out", type=Path, required=True, help="where to write UUIDs")
     parser.add_argument("--scenario", choices=SCENARIOS, default="normal")
@@ -96,6 +104,32 @@ def passwords_from(environ: dict[str, str]) -> dict[str, str]:
     return {
         user: environ.get(var) or secrets.token_urlsafe(24) for user, var in PASSWORD_ENV.items()
     }
+
+
+def hold_port(port: int) -> socket.socket:
+    """Bind a loopback port without listening on it, so no other program takes it.
+
+    The API's listener sets ``SO_REUSEADDR`` as this socket does, and Linux
+    lets two such sockets bind one port while neither listens. So the server
+    binds the held port, and this socket is closed once the server answers.
+
+    Args:
+        port: The port, or 0 for one the operating system picks.
+
+    Returns:
+        socket.socket: The bound socket; ``getsockname()[1]`` is the port.
+
+    Raises:
+        OSError: If the port cannot be bound.
+    """
+    holder = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    holder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        holder.bind(("127.0.0.1", port))
+    except OSError:
+        holder.close()
+        raise
+    return holder
 
 
 def temp_root() -> Path:
@@ -201,18 +235,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         None
     """
     args = parse(argv)
+    # A stop before the server is ready still runs the clean-up below.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    holder = hold_port(args.port)
+    port = holder.getsockname()[1]
     root = temp_root()
     child: subprocess.Popen[bytes] | None = None
     install: Install | None = None
     try:
-        install = build_install(root, args.port, args.scenario, passwords_from(dict(os.environ)))
+        install = build_install(root, port, args.scenario, passwords_from(dict(os.environ)))
         fixtures = install.seeded.fixtures(args.scenario, install.anchor)
         args.fixtures_out.parent.mkdir(parents=True, exist_ok=True)
         args.fixtures_out.write_text(json.dumps(fixtures, indent=2, sort_keys=True) + "\n")
-        child = start_server(install, args.web_dir, args.port)
-        print(f"e2e-serve: ready on http://127.0.0.1:{args.port} ({args.scenario})", flush=True)
+        child = start_server(install, args.web_dir, port)
+        holder.close()
+        print(f"e2e-serve: ready on http://127.0.0.1:{port} ({args.scenario})", flush=True)
         return run_until_stopped(install, child)
     finally:
+        holder.close()
         if child is not None and child.poll() is None:
             child.terminate()
             try:

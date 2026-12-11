@@ -9,8 +9,8 @@
  *
  * @packageDocumentation
  */
-import { expect, test, type Page } from '@playwright/test';
-import { fixtures, OPERATOR, settled, signIn } from './support.ts';
+import type { Page } from '@playwright/test';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 const OP = '0190a3c4-0000-7000-8000-00000000f00d';
 const RESULT = {

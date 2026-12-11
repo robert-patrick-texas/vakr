@@ -5,7 +5,7 @@ runs it: real ICMP ping sockets to loopback, the real PySNMP adapter
 against the in-process IOS XE simulator, real SQLite metadata and
 telemetry in ``tmp_path``, the durable spool, and ingestion. Only the
 inventory is a fake (``LabInventory``) and the poll interval is the
-test-only 2 s override (``ServiceTimings.poll_interval_override_s``). Every
+test-only 1 s override (``ServiceTimings.poll_interval_override_s``). Every
 assertion reads through the telemetry ports, as the views will:
 
 * both devices are discovered (DISC-T01, DISC-001) and reachable over ICMP
@@ -20,7 +20,8 @@ assertion reads through the telemetry ports, as the views will:
   resumed from the checkpoint (RATE-004, 6.2), and the shutdown wrote
   every record (SVC-T03).
 
-The run takes about 20 s.
+The run takes about 6 s. Most of it is polls on the 1 s grid and the 1 s
+ingest interval, the catalog minimum.
 
 Dependencies:
     tests.simulators.snmp.simlab: The in-process agent and adapter factory.
@@ -71,8 +72,8 @@ ICMP_SKIP = icmp_unavailable()
 pytestmark = pytest.mark.skipif(ICMP_SKIP is not None, reason=ICMP_SKIP or "")
 
 TIMINGS = ServiceTimings(
-    checkpoint_interval_s=0.5, health_interval_s=1.0, change_poll_s=0.25,
-    discovery_spread_s=0.0, discovery_retry_min_s=1.0, poll_interval_override_s=2,
+    checkpoint_interval_s=0.5, health_interval_s=1.0, change_poll_s=0.1,
+    discovery_spread_s=0.0, discovery_retry_min_s=1.0, poll_interval_override_s=1,
 )  # fmt: skip
 
 

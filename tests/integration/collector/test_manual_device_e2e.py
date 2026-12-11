@@ -41,8 +41,9 @@ from tests.unit.auth.auth_testkit import cheap_hasher
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.api.app import create_app
 from vakr.app.api.build import build_parts
+from vakr.app.collector.service import CollectorService
 from vakr.auth import Passwords
-from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
+from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.users import Role
 from vakr.inventory.validate import Checks
 
@@ -85,8 +86,7 @@ def test_27_4_a_device_added_through_the_api_is_discovered_and_polled(tmp_path: 
             run = await start(paths, sim)
             store = SqliteTelemetryStore(paths.state_dir / TELEMETRY_FILE)
             try:
-                await _add_poll_retire(client, run.service.parts.collector.id,
-                                       SqliteTelemetry(store))  # fmt: skip
+                await _add_poll_retire(client, run.service, SqliteTelemetry(store))
             finally:
                 assert await run.stop() == 0
                 store.close()
@@ -95,12 +95,14 @@ def test_27_4_a_device_added_through_the_api_is_discovered_and_polled(tmp_path: 
     asyncio.run(scenario())
 
 
-async def _add_poll_retire(client: TestClient, cid: CollectorId, reads: SqliteTelemetry) -> None:
+async def _add_poll_retire(
+    client: TestClient, service: CollectorService, reads: SqliteTelemetry
+) -> None:
     """Add the device, wait for discovery and samples, then retire it.
 
     Args:
         client: The admin's socket client.
-        cid: The collector's ID.
+        service: The running collector.
         reads: The telemetry ports.
 
     Returns:
@@ -109,6 +111,7 @@ async def _add_poll_retire(client: TestClient, cid: CollectorId, reads: SqliteTe
     Raises:
         AssertionError: If any expectation fails.
     """
+    cid = service.parts.collector.id
     body = {"name": NAME, "address": "127.0.0.1", "credential": NAME, "tags": ["lab"]}
     made = await asyncio.to_thread(client.post, "/api/v1/devices", json=body)
     assert made.status_code == 201, made.text
@@ -136,10 +139,82 @@ async def _add_poll_retire(client: TestClient, cid: CollectorId, reads: SqliteTe
     assert await asyncio.to_thread(polls, reads, cid, device)
     gone = await asyncio.to_thread(client.delete, f"/api/v1/devices/{device}")
     assert gone.json()["admin_state"] == "retired"
-    await asyncio.sleep(3)  # let a poll already started finish
+    await _stored_after_removal(service)  # a poll already started is stored, not counted later
     settled = len(await asyncio.to_thread(polls, reads, cid, device))
-    await asyncio.sleep(5)  # 2.5 poll intervals at the test's 2 s override
+    await asyncio.sleep(2.5)  # 2.5 poll intervals at the test's 1 s override
     assert len(await asyncio.to_thread(polls, reads, cid, device)) == settled
     kept = await asyncio.to_thread(client.get, url, params={"include_retired": True})
     rows = kept.json()["rows"]
     assert rows, "a retired device keeps its interfaces and history (META-009)"
+
+
+async def _stored_after_removal(service: CollectorService) -> None:
+    """Wait until the plan is empty and the store holds every record the collector spooled.
+
+    Once no poll runs or waits and the outbox and the spool's memory queue
+    are empty, every record is durable. The second look, one step later,
+    covers a record the spool pump took but had not yet appended. The
+    ingester then acknowledges up to the durable position.
+
+    Args:
+        service: The running collector; the retired device was its only one.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If that does not happen within the deadline.
+    """
+    spool = service.parts.spool
+
+    def idle() -> bool:
+        """Report whether no poll and no record is still on its way to the spool.
+
+        Args:
+            None
+
+        Returns:
+            bool: True when idle.
+
+        Raises:
+            None
+        """
+        snap = service.scheduler.snapshot()
+        return not (snap.devices or snap.busy_workers or snap.waiting or snap.queue_depth
+                    or spool.gate.depth)  # fmt: skip
+
+    async def quiet() -> bool:
+        """Report whether the collector stayed idle across one step.
+
+        Args:
+            None
+
+        Returns:
+            bool: True when idle at both looks.
+
+        Raises:
+            None
+        """
+        if not idle():
+            return False
+        await asyncio.sleep(0.05)
+        return idle()
+
+    assert await wait_until(quiet, 30), "the retired device stayed planned or busy"
+    durable = spool.durable_seq
+
+    async def stored() -> bool:
+        """Report whether the ingester acknowledged every record durable when idle.
+
+        Args:
+            None
+
+        Returns:
+            bool: True once it has.
+
+        Raises:
+            None
+        """
+        return service.ingester.status.acked_seq >= durable
+
+    assert await wait_until(stored, 30), "the spooled records never reached the store"

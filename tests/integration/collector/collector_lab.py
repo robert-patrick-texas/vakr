@@ -248,7 +248,7 @@ class LabInventory:
 
 
 async def wait_until(
-    check: Callable[[], Awaitable[bool]], timeout_s: float, step_s: float = 0.25
+    check: Callable[[], Awaitable[bool]], timeout_s: float, step_s: float = 0.05
 ) -> bool:
     """Poll an async condition until it holds or the deadline passes.
 

@@ -26,14 +26,14 @@ From then on `vakr.target` starts the collector at boot, and `systemctl restart 
 
 **Stopping** follows a fixed order, so nothing that was collected is lost:
 
-1. Discovery stops, and no new poll starts.
+1. Discovery, database maintenance, and the regular writes to the database stop, and no new poll starts. A maintenance pass or a write already under way finishes.
 2. Polls already running get `scheduler.shutdown_grace` (15 seconds) to finish. Any still running after that are cancelled and recorded with whatever they had already measured.
 3. Every finished result goes into the spool, followed by one last health report.
 4. The spool is fsynced and marked as cleanly stopped.
 5. Ingestion writes whatever is left in the spool to the database. If the database can't take it now, it stays in the spool for the next start.
 6. The rate baselines are saved (see below), and the databases are closed.
 
-The unit allows 120 seconds for this. The log line `collector stopped in N s` reports how long it actually took.
+The unit allows 120 seconds for this. `scheduler.shutdown_grace` is at most 60 seconds, so the stop's budget, the grace plus 45 seconds, stays below 120 seconds. The log line `collector stopped in N s` reports how long it actually took.
 
 ## Startup checks
 
@@ -113,7 +113,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `telemetry.move_failed`, `telemetry.projection_failed`, `telemetry.retention_failed` | A maintenance pass failed. It runs again later, and no data is lost. |
 | `telemetry.rollups`, `telemetry.rollups_behind` | What the hourly rollup pass did, and whether it stopped at its bounds with backlog left (see [rollups](rollups.md)). |
 | `collector.checkpoint_failed` | The rate baselines could not be saved. A restart now would cost one rate interval. |
-| `collector.component_failed` | An internal part stopped unexpectedly. The collector shuts down cleanly, exits 1, and systemd restarts it (at most five times in ten minutes). |
+| `collector.component_failed` | An internal part stopped unexpectedly, or failed during a stop. The collector shuts down cleanly, exits 1, and systemd restarts it (at most five times in ten minutes). Polls already running still get `scheduler.shutdown_grace`, and every poll that will not run is still recorded. |
 | `collector.stopped` | The graceful stop finished, and how long it took. |
 
 No log line ever contains a community or any other secret.

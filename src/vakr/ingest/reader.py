@@ -80,6 +80,21 @@ class SpoolReader:
         """
         return self._cursor.next_seq - (1 if self._peeked is not None else 0)
 
+    @property
+    def waiting(self) -> int:
+        """Committed records not yet read.
+
+        Args:
+            None
+
+        Returns:
+            int: The count.
+
+        Raises:
+            None
+        """
+        return self._spool.durable_seq - self.next_seq + 1
+
     def start(self, acked: int | None) -> None:
         """Position the reader just after the last acknowledged record.
 

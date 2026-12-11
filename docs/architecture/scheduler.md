@@ -108,7 +108,7 @@ The collector is reported **overloaded** when the period had capacity misses or 
 
 ## Shutdown
 
-On stop (section 16.4), the scheduler stops starting polls, gives running polls `scheduler.shutdown_grace` (15 s) to finish, cancels the rest, and records each cancelled poll with whatever its finished steps produced. Slots that were waiting, and slots that came due during the drain, are recorded as not attempted. The service then flushes the queue to the spool and exits within systemd's stop timeout.
+On stop (section 16.4), the scheduler stops starting polls, gives running polls `scheduler.shutdown_grace` (15 s) to finish, cancels the rest, and records each cancelled poll with whatever its finished steps produced. Slots that were waiting, and slots that came due during the drain, are recorded as not attempted. An internal error in dispatch drains the same way before `run()` raises it (E.25 #11). The service then flushes the queue to the spool and exits within systemd's stop timeout.
 
 ## For developers
 

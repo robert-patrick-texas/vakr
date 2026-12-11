@@ -6,7 +6,8 @@ event-loop lag monitor, and the statistics, and it exposes four operations:
 * ``replan(targets)``: apply an inventory or policy change. Unchanged devices
   keep their phase and next slot; new and changed ones join their own grid,
   so a reload never bursts (``vakr.scheduler.plan``).
-* ``run()``: dispatch until ``stop()``, then drain.
+* ``run()``: dispatch until ``stop()``, then drain. A crash drains too,
+  and then its exception goes on to the caller.
 * ``stop()``: begin graceful shutdown (16.4): stop admitting, give active
   polls ``shutdown_grace`` to finish, cancel the rest, and record every one
   of them with whatever evidence their finished steps produced; then record
@@ -141,6 +142,9 @@ class Scheduler:
     async def run(self) -> None:
         """Dispatch until ``stop()``, then drain (16.4 steps 1-5).
 
+        Every way out drains, a crash included: polls in flight get the grace
+        and every slot is recorded before the exception goes on (E.25 #11).
+
         Args:
             None
 
@@ -148,7 +152,7 @@ class Scheduler:
             None
 
         Raises:
-            None
+            Exception: Whatever made dispatch fail, after the drain.
         """
         d = self._dispatch
         lag = asyncio.create_task(self._lag.run(), name="event-loop lag")
@@ -157,10 +161,13 @@ class Scheduler:
                 await d.tick()
                 if not d.stopping:
                     await d.pause()
-            await self._drain()
         finally:
-            lag.cancel()
-            await asyncio.wait([lag])
+            d.stopping = True  # after a crash too: admit nothing, report draining
+            try:
+                await self._drain()
+            finally:
+                lag.cancel()
+                await asyncio.wait([lag])
 
     async def _drain(self) -> None:
         """Let active polls finish, cancel the rest, and record every occurrence.

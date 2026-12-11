@@ -9,6 +9,7 @@ Example:
 """
 
 import asyncio
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
@@ -72,6 +73,107 @@ def test_shutdown_records_waiting_cancelled_and_due_slots() -> None:
     assert all(r.poll.execution is PollExecution.NOT_ATTEMPTED for r in draining)
     stop_us = scheduler._dispatch.timeline.now_us() - 15 * S
     assert any(r.slot_us > stop_us for r in draining)  # slots that came due during the grace
+    assert scheduler.snapshot().draining
+
+
+async def _crash_at(scheduler: Scheduler, crash: Callable[[], None], at_s: float) -> tuple:
+    """Run the scheduler, break it at ``at_s``, and collect what it records before it fails.
+
+    Args:
+        scheduler: A planned scheduler whose sink is an ``Outbox``.
+        crash: Makes its next dispatch step raise.
+        at_s: Virtual seconds before the crash.
+
+    Returns:
+        tuple: Every record, the error ``run()`` raised, and the seconds it ran.
+
+    Raises:
+        None
+    """
+    box, records = scheduler.sink, []
+    assert isinstance(box, Outbox)
+    began = asyncio.get_running_loop().time()
+
+    async def consume() -> None:
+        """Move records out of the outbox forever.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        while True:
+            records.append(await box.get())
+
+    consumer = asyncio.create_task(consume())
+    runner = asyncio.create_task(scheduler.run())
+    await asyncio.sleep(at_s)
+    crash()
+    scheduler._dispatch.wake()
+    error = (await asyncio.gather(runner, return_exceptions=True))[0]
+    ran = asyncio.get_running_loop().time() - began
+    consumer.cancel()
+    while (item := box.get_nowait()) is not None:
+        records.append(item)
+    return records, error, ran
+
+
+@pytest.mark.parametrize("part", ["tick", "pause"])
+def test_svc_t07_a_crashed_scheduler_still_drains(
+    part: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SVC-T07, SVC-003, E.25 #8 and #11: a crash drains as a stop does, then propagates.
+
+    A crash used to leave ``run()`` at once: the poll in flight got no grace
+    and no record, and the waiting slots were never recorded.
+
+    Args:
+        part: The dispatch step that raises.
+        monkeypatch: Breaks that step.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    clock = new_clock()
+    steps = ScriptedSteps(clock, behaviours={device_id(0): Behaviour(icmp_s=10_000)})
+    scheduler = new_scheduler(
+        clock, steps, [make_target(i) for i in range(20)], workers=1, poll_deadline_s=3600
+    )
+    real, broken = getattr(scheduler._dispatch, part), []
+
+    async def step() -> None:
+        """Run the real step until the test breaks it.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            RuntimeError: Once broken.
+        """
+        if broken:
+            raise RuntimeError("a bug in dispatch")
+        await real()
+
+    monkeypatch.setattr(scheduler._dispatch, part, step)
+    records, error, ran = run_virtual(clock, _crash_at(scheduler, lambda: broken.append(1), 200))
+    assert isinstance(error, RuntimeError)  # the crash still reaches the service
+    assert abs(ran - 215) < 0.01  # the poll in flight got the 15 s grace
+    assert_every_slot_recorded(records)
+    hung = next(r for r in records if r.poll.device_id == device_id(0) and r.miss is None)
+    assert hung.poll.execution is PollExecution.CANCELLED
+    draining = [r for r in records if r.miss is MissReason.DRAINING]
+    assert draining  # waiting slots, and slots that came due in the grace
+    assert all(r.poll.execution is PollExecution.NOT_ATTEMPTED for r in draining)
     assert scheduler.snapshot().draining
 
 

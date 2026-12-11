@@ -12,8 +12,8 @@ next start, and the backend skips what it already has (STORE-009).
 When the backend fails, the batch stays in memory and in the spool, the
 write is retried with capped exponential backoff and jitter (at most
 ``WRITE_ATTEMPTS`` per cycle), and health reports the backlog and the
-error. A stop ends the retries and any backoff at once; ``stop`` then makes
-one last attempt. Polling is unaffected while the spool has room (STORE-014), and
+error. ``begin_stop`` ends the retries and any backoff at once; ``stop`` then
+makes one last attempt. Polling is unaffected while the spool has room (STORE-014), and
 storage trouble is never reported as a target being down (invariant 2).
 
 Dependencies:
@@ -95,7 +95,7 @@ class Ingester:
         self._reader: SpoolReader | None = None
         self._pending: DecodedBatch | None = None
         self._task: asyncio.Task[None] | None = None
-        self._nap: asyncio.Future[None] | None = None  # the backoff sleep, which stop() ends
+        self._nap: asyncio.Future[None] | None = None  # the backoff sleep, which a stop ends
         self._cycling = asyncio.Lock()
         self._stopping = False
 
@@ -121,14 +121,13 @@ class Ingester:
         await asyncio.to_thread(reader.release, self.status.acked_seq)
         self._reader = reader
         if run:
-            self._task = asyncio.create_task(self._run(), name="vakr-ingest")
+            self._task = asyncio.create_task(self._run(reader), name="vakr-ingest")
 
-    async def stop(self) -> None:
-        """Stop the loop, make one last write attempt (16.4 step 7), and close.
+    def begin_stop(self) -> None:
+        """Start no new write cycle, and end any backoff at once (16.4 step 1).
 
-        A backoff ends at once, and the loop makes no further attempt; a write
-        already in flight finishes. Close the spool first (16.4 step 6), so this
-        last batch includes everything.
+        A write already in flight finishes: it is never cancelled. ``stop``
+        makes the last write.
 
         Args:
             None
@@ -140,8 +139,24 @@ class Ingester:
             None
         """
         self._stopping = True
-        if self._nap is not None:  # a write in flight still finishes: it is never cancelled
+        if self._nap is not None:
             self._nap.cancel()
+
+    async def stop(self) -> None:
+        """Stop the loop, make one last write attempt (16.4 step 7), and close.
+
+        Close the spool first (16.4 step 6), so this last batch includes everything.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.begin_stop()
         if self._task is not None:
             await self._task
         if self._reader is not None:
@@ -191,14 +206,14 @@ class Ingester:
             await asyncio.to_thread(publish_status, self.spool, self.health())
         return len(batch.frames) if batch is not None and done else 0
 
-    async def _run(self) -> None:
+    async def _run(self, reader: SpoolReader) -> None:
         """Flush on the interval, or at once while ``max_rows`` records wait.
 
         A backlog is therefore written in full batches back to back, while a
         steady trickle is still batched by the interval (STORE-003).
 
         Args:
-            None
+            reader: The started reader, to count the records waiting.
 
         Returns:
             None
@@ -209,28 +224,13 @@ class Ingester:
         clock = self.spool.clock
         while not self._stopping:
             deadline = clock.monotonic() + self.spool.settings.ingest_interval_s
-            while not self._stopping and self._waiting() < self.max_rows:
+            while not self._stopping and reader.waiting < self.max_rows:
                 remaining = deadline - clock.monotonic()
                 if remaining <= 0:
                     break
                 await self.spool.wait_durable(min(remaining, _WAKE_S))
             if not self._stopping:
                 await self.cycle()
-
-    def _waiting(self) -> int:
-        """Committed records not yet read.
-
-        Args:
-            None
-
-        Returns:
-            int: The count.
-
-        Raises:
-            None
-        """
-        reader = self._reader
-        return 0 if reader is None else self.spool.durable_seq - reader.next_seq + 1
 
     async def _write(self, batch: DecodedBatch, attempts: int) -> bool:
         """Write a batch with bounded, backed-off retries.

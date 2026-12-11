@@ -10,6 +10,9 @@ flight still finishes, because a database call is never cancelled.
 The batch that the stop leaves unstored stays in the spool, unacknowledged,
 and the next run stores it once (STORE-010, SPOOL-T04, INGEST-T03).
 
+``shut_down`` also calls ``begin_stop`` when the stop begins (16.4 step 1),
+so the loop starts no cycle while the scheduler drains (E.36 decision 11).
+
 Dependencies:
     pytest; vakr.ingest; tests.unit.ingest.spool_testkit.
 
@@ -248,3 +251,52 @@ def test_svc003_a_stop_ends_the_backoff_at_once(tmp_path: Path) -> None:
     before, delays, after = run(scenario())
     assert (before, delays) == (1, [1.0])  # one refused write, then the first backoff
     assert after == 2  # the backoff ended at once, and stop() made one last attempt
+
+
+def test_svc_t08_begin_stop_starts_no_cycle_and_stop_still_writes_last(tmp_path: Path) -> None:
+    """SVC-T08, SVC-003, STORE-010: after ``begin_stop`` no cycle starts; ``stop`` writes all.
+
+    ``shut_down`` calls ``begin_stop`` when the stop begins (16.4 step 1) and
+    ``stop`` once the spool is closed (16.4 step 7), so nothing spooled
+    between the two is left out of the last write (E.36 decision 11).
+
+    Args:
+        tmp_path: Spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    records = interface_samples(3)
+
+    async def scenario() -> tuple[int, FlakyWriter]:
+        """Begin the stop, spool records over several ingest intervals, then stop.
+
+        Args:
+            None
+
+        Returns:
+            tuple: Writes made before ``stop``, and the writer.
+
+        Raises:
+            None
+        """
+        spool = Spool(spool_settings(tmp_path, ingest_interval_s=0.05), COLLECTOR)
+        await spool.open()
+        writer = FlakyWriter()
+        ingester = Ingester(spool, writer, CAPS)
+        await ingester.start()
+        ingester.begin_stop()
+        await spool.append(records)
+        await asyncio.sleep(0.3)  # six ingest intervals: a running loop would have written
+        before = len(writer.calls)
+        await spool.close()
+        await asyncio.wait_for(ingester.stop(), 10)
+        return before, writer
+
+    before, writer = run(scenario())
+    assert before == 0  # the loop started no cycle after begin_stop
+    assert [size for _, size in writer.calls] == [3]  # stop() wrote every record, once
+    assert set(writer.store.observations) == {o.observation_id for o in records}

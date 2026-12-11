@@ -17,6 +17,9 @@ the path that run seemed to break, without timing luck.
   loop turn as its stop (STORE-004). ``drain`` sees only what is still queued.
 - A stop while the ingester retries refused writes ends the retries: at most
   one write in flight and the stop's last attempt follow (E.36 decision 10).
+- The ingester and telemetry upkeep learn of a stop at its start. While the
+  scheduler drains, no write cycle and no upkeep pass starts; the stop's last
+  write still stores everything spooled (E.36 decision 11).
 
 Dependencies:
     tests.integration.collector.collector_lab: The install and lab inventory.
@@ -28,6 +31,7 @@ Example:
 
 import asyncio
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -52,6 +56,7 @@ from vakr.domain.paging import MAX_PAGE_LIMIT, PageRequest
 from vakr.domain.polls import CollectorHealthObservation, DevicePoll
 from vakr.domain.series import TimeWindow
 from vakr.ingest import Spool, SpoolSettings
+from vakr.ingest.ingester import WRITE_ATTEMPTS
 from vakr.ingest.requests import AppendReceipt
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -510,6 +515,135 @@ def test_a_clean_stop_while_storage_refuses_writes_loses_nothing_it_spooled(
     assert poll[0].execution is PollExecution.COMPLETE
     slots = [p.scheduled_at for p in kept if isinstance(p, DevicePoll)]
     assert len(slots) == len(set(slots))  # one record per slot (SVC-T04, STORE-009)
+
+
+async def stop_and_note_starts(
+    paths: InstallPaths, monkeypatch: pytest.MonkeyPatch, spooled: list[Observation]
+) -> tuple[list[tuple[bool, int]], list[tuple[bool, str]]]:
+    """Stop with a poll in flight, hold the drain, and note each write cycle and upkeep pass.
+
+    Args:
+        paths: The install.
+        monkeypatch: Wraps the ingester's cycle and upkeep's pass; notes spool appends.
+        spooled: Receives every record the run made durable in the spool.
+
+    Returns:
+        tuple: For each cycle, whether the stop had begun and its attempts; for
+        each upkeep pass, whether the stop had begun and its kind.
+
+    Raises:
+        None
+    """
+    gate = GatedProber()
+    parts = await build_parts(paths)
+    parts.prober = gate  # ty: ignore[invalid-assignment]
+    note_appends(parts.spool, monkeypatch, spooled)
+    # Upkeep passes come due every 0.2 s, so a pass would start while the drain is held.
+    timings = replace(TIMINGS, maintenance_interval_s=0.2, retention_interval_s=0.2)
+    service = CollectorService(parts, timings)
+    cycles: list[tuple[bool, int]] = []
+    passes: list[tuple[bool, str]] = []
+    cycle, run_pass = service.ingester.cycle, service.upkeep._pass
+
+    async def noting_cycle(attempts: int = WRITE_ATTEMPTS) -> int:
+        """Note the cycle, then run it.
+
+        Args:
+            attempts: As ``Ingester.cycle``.
+
+        Returns:
+            int: As ``Ingester.cycle``.
+
+        Raises:
+            SpoolClosedError: As ``Ingester.cycle``.
+        """
+        cycles.append((service.loops_stop.is_set(), attempts))
+        return await cycle(attempts)
+
+    async def noting_pass(kind: str) -> None:
+        """Note the pass, then run it.
+
+        Args:
+            kind: As ``TelemetryUpkeep._pass``.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        passes.append((service.loops_stop.is_set(), kind))
+        await run_pass(kind)
+
+    async def running() -> bool:
+        """Tell whether a write cycle and an upkeep pass ran, so both loops are at work.
+
+        Args:
+            None
+
+        Returns:
+            bool: The state.
+
+        Raises:
+            None
+        """
+        return bool(cycles and passes)
+
+    async def draining() -> bool:
+        """Tell whether the scheduler stopped admitting and waits for its polls.
+
+        Args:
+            None
+
+        Returns:
+            bool: The state.
+
+        Raises:
+            None
+        """
+        return service.scheduler.snapshot().draining
+
+    monkeypatch.setattr(service.ingester, "cycle", noting_cycle)
+    monkeypatch.setattr(service.upkeep, "_pass", noting_pass)
+    task = asyncio.create_task(service.run())
+    await asyncio.wait_for(gate.started.wait(), 10)
+    assert await wait_for_condition(running, 10)
+    service.request_stop()
+    assert await wait_for_condition(draining, 5, step_s=0.01)
+    await asyncio.sleep(1.5)  # over one ingest interval (1 s), within the 2 s grace
+    gate.gate.set()
+    assert await asyncio.wait_for(task, 30) == 0
+    return cycles, passes
+
+
+def test_svc_t08_a_stop_starts_no_write_cycle_or_upkeep_pass_and_still_writes_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SVC-T08, SVC-003, STORE-010, STORE-014: nothing new starts in a stop; the last write stays.
+
+    The ingester and upkeep used to learn of a stop only after the drain.
+    While the scheduler drained, the ingester could start a write cycle, with
+    its retries and backoff, and upkeep a new pass (E.36 decision 11).
+
+    Args:
+        tmp_path: Test directory.
+        monkeypatch: Sets the lab inventory; notes cycles, passes, and appends.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    paths = make_root(tmp_path, 161)
+    device = lab_device("rtr-drain-001", 1, reachability=ReachabilityStrategy.ICMP_ONLY)
+    inventory = LabInventory([device])
+    monkeypatch.setattr(inventory_seam, "INVENTORY_FACTORY", lambda _ctx: inventory)
+    spooled: list[Observation] = []
+    cycles, passes = asyncio.run(stop_and_note_starts(paths, monkeypatch, spooled))
+    assert [attempts for stopping, attempts in cycles if stopping] == [1]  # only the last write
+    assert [kind for stopping, kind in passes if stopping] == []
+    assert unstored(paths, spooled) == []  # the last write stored everything spooled
 
 
 def test_a_record_taken_as_the_pump_stops_still_reaches_the_spool(tmp_path: Path) -> None:

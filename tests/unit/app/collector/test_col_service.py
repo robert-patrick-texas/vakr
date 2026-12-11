@@ -193,6 +193,80 @@ def test_a_failing_component_stops_the_service_with_status_one(
     assert asyncio.run(scenario()) == (1, "telemetry upkeep")
 
 
+@pytest.mark.parametrize("when", ["collecting", "stopping"])
+def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, when: str
+) -> None:
+    """SVC-T07, SVC-009, E.25 #11: one log line with its event ID, a clean stop, and exit 1.
+
+    A crash during the stop used to be hidden: the stop gathers the
+    scheduler with ``return_exceptions=True``, logged nothing, and exited 0.
+
+    Args:
+        tmp_path: Test directory.
+        monkeypatch: Breaks the scheduler's dispatch, or its drain.
+        caplog: Captures the log.
+        when: ``collecting`` breaks dispatch; ``stopping`` breaks the drain after it ran.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    paths = root(tmp_path)
+
+    async def scenario() -> tuple[int, str | None]:
+        """Run until the scheduler fails, asking to stop first when the drain fails.
+
+        Args:
+            None
+
+        Returns:
+            tuple[int, str | None]: Exit status and the failed component.
+
+        Raises:
+            None
+        """
+        service = CollectorService(await build_parts(paths), FAST)
+        drain = service.scheduler._drain
+
+        async def broken() -> None:
+            """Fail like a bug would, after the real drain when stopping.
+
+            Args:
+                None
+
+            Returns:
+                None
+
+            Raises:
+                RuntimeError: Always.
+            """
+            if when == "stopping":
+                await drain()
+            raise RuntimeError("bug")
+
+        if when == "collecting":
+            monkeypatch.setattr(service.scheduler._dispatch, "tick", broken)
+        else:
+            monkeypatch.setattr(service.scheduler, "_drain", broken)
+        task = asyncio.create_task(service.run())
+        if when == "stopping":
+            await asyncio.sleep(0.5)
+            service.request_stop()
+        code = await asyncio.wait_for(task, 20)
+        return code, service.failed
+
+    assert asyncio.run(scenario()) == (1, "scheduler")
+    failed = [
+        r for r in caplog.records if getattr(r, "event_id", None) == "collector.component_failed"
+    ]
+    assert [r.getMessage() for r in failed] == [
+        "scheduler stopped unexpectedly (RuntimeError); shutting down"
+    ]
+
+
 def test_reload_refuses_an_invalid_candidate_and_applies_a_valid_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

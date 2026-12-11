@@ -1,7 +1,8 @@
 """Graceful shutdown of the collector service, in the order of 16.4 (SVC-003, SVC-T03).
 
-1. Mark the service draining (``STOPPING=1``) and stop the timers and
-   discovery: nothing new starts.
+1. Mark the service draining (``STOPPING=1``), and stop the timers,
+   telemetry upkeep, the ingester's write cycles, and discovery: nothing new
+   starts. An upkeep pass or a write already in progress finishes.
 2. Stop the scheduler: running polls get ``scheduler.shutdown_grace``, the
    rest are cancelled and recorded with what their finished steps produced,
    and every slot that will not run is recorded as not attempted.
@@ -14,9 +15,10 @@
 6. Write the final rate-baseline checkpoint, so the next start resumes rates.
 7. Close the adapters and both databases.
 
+A part that fails during the stop is logged once, and the run exits 1.
 The steps are bounded by ``scheduler.shutdown_grace`` plus the adapters'
-own bounds; the total is logged against the budget in Appendix E.27, which
-the unit's ``TimeoutStopSec`` comfortably exceeds.
+own bounds; the total is logged against the budget in Appendix E.27. The
+option's maximum keeps that budget below the unit's ``TimeoutStopSec``.
 
 Dependencies:
     asyncio: Waiting for tasks.
@@ -58,8 +60,11 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
         None
     """
     began = service.clock.monotonic()
+    ended = {name for name, task in tasks.items() if task.done()}  # run() logged these
     notify("STOPPING=1\nSTATUS=draining")
     service.loops_stop.set()
+    service.upkeep.stop()
+    service.ingester.begin_stop()  # its last write comes after the spool closes
     await service.discovery.stop()
     service.scheduler.stop()
     await asyncio.gather(tasks["scheduler"], return_exceptions=True)
@@ -68,8 +73,10 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
     await service.pump.drain()
     with contextlib.suppress(Exception):
         await health_tick(service, stopping=True)
-    service.upkeep.stop()
     await asyncio.gather(*tasks.values(), *service.reloads, return_exceptions=True)
+    for name, task in tasks.items():
+        if name not in ended and not task.cancelled() and task.exception() is not None:
+            note_failure(service, name, task)  # return_exceptions above must not hide it
     await service.parts.spool.close()
     await service.ingester.stop()
     await write_checkpoint(service)
@@ -83,4 +90,31 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
         took,
         budget,
         extra={"event_id": "collector.stopped"},
+    )
+
+
+def note_failure(service: CollectorService, name: str, task: asyncio.Task[None]) -> None:
+    """Log a part that ended on its own, and make the run exit 1.
+
+    Call it once for each such part: ``run`` for a part that ended before
+    the stop, ``shut_down`` for one that failed during it.
+
+    Args:
+        service: The service.
+        name: The part's name, as the log shows it.
+        task: The part's finished task.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    service.failed = name
+    error = None if task.cancelled() else task.exception()
+    _LOG.error(
+        "%s stopped unexpectedly (%s); shutting down",
+        name,
+        type(error).__name__,
+        extra={"event_id": "collector.component_failed"},
     )

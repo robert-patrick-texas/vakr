@@ -9,12 +9,13 @@ by the operation watcher), and timers checkpoint rate baselines every minute, wr
 collector-health observation every minute, and keep the telemetry store in
 shape. A watcher follows the inventory change counter; SIGHUP reloads config.
 
-Shutdown follows 16.4 in order: stop discovery and the timers; stop the
-scheduler, which gives running polls ``scheduler.shutdown_grace`` and
-records every slot it will not run; drain the outbox into the spool; write
-a last health observation; close the spool (fsync and the clean-stop
-marker); stop the ingester after its last write; write the final baseline
-checkpoint; close the adapters and databases.
+Shutdown follows 16.4 in order: stop discovery, the timers, telemetry
+upkeep, and the ingester's write cycles; stop the scheduler, which gives
+running polls ``scheduler.shutdown_grace`` and records every slot it will
+not run, even after a crash; drain the outbox into the spool; write a last
+health observation; close the spool (fsync and the clean-stop marker); stop
+the ingester after its last write; write the final baseline checkpoint;
+close the adapters and databases.
 
 Dependencies:
     vakr.scheduler, vakr.ingest, vakr.service.sdnotify: Scheduling, spool, readiness.
@@ -48,7 +49,7 @@ from vakr.app.collector.reload import reload_service
 from vakr.app.collector.replan import Replanner
 from vakr.app.collector.replication_loop import replication_loops
 from vakr.app.collector.rollup_job import collector_job
-from vakr.app.collector.shutdown import shut_down
+from vakr.app.collector.shutdown import note_failure, shut_down
 from vakr.app.collector.snmp_step import CollectorSnmpStep
 from vakr.app.collector.status_tracker import lifecycle_loop
 from vakr.app.collector.tally import FaultTally
@@ -220,14 +221,7 @@ class CollectorService:
         stopper.cancel()
         for name, task in tasks.items():
             if task in done:
-                self.failed = name
-                error = None if task.cancelled() else task.exception()
-                _LOG.error(
-                    "%s stopped unexpectedly (%s); shutting down",
-                    name,
-                    type(error).__name__,
-                    extra={"event_id": "collector.component_failed"},
-                )
+                note_failure(self, name, task)
         await shut_down(self, tasks)
         if self.exit_code is not None:
             return self.exit_code

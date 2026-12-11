@@ -53,7 +53,7 @@ Each worker is a separate process with its own copy of every module and fixture.
 - `make check` measures the tests' worker count first, before the other gates start (`testrun --print-workers`), and gives that count to the test gate. Once the other gates run, their load would make the host look busy: a small host, such as CI's 4-CPU runner, would wait, or the tests would start with fewer workers. `make check TEST_WORKERS=N` skips the measurement.
 - `make -n check` still measures the worker count, because make runs a line that calls `$(MAKE)` even in a dry run. Add `TEST_WORKERS=N` to skip it.
 - `make -jN check` ignores `N`: every gate starts at once, and make warns that it resets the jobserver.
-- The web gates run side by side too. svelte-check, Vitest and the build each write `web/.svelte-kit`, so they run one after another (`make web-sveltekit`). `make web-check` on its own runs its parts one after another; `make -j web-check` runs them side by side.
+- The web gate stays one chain of checks. Split into parts that ran side by side, it made `make check` no faster on 64 CPUs, where the tests take longest anyway. On 4 CPUs it made `make check` about 3 s slower, because the parts took CPU time from the tests.
 
 ## Changed-area runs (QG-014)
 

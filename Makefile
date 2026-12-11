@@ -97,30 +97,16 @@ docs-check:
 # svelte-check, Prettier, Vitest, the OpenAPI type drift check, the production
 # build (CSP manifest and the E.31 size budget), and the licence allowlist.
 WEB_STAMP := web/node_modules/.package-lock.json
-.PHONY: web-install web-check web-lint web-format web-api-types web-sveltekit web-build \
-	web-e2e web-audit
+.PHONY: web-install web-check web-build web-e2e web-audit
 
 $(WEB_STAMP): web/package.json web/package-lock.json
 	cd web && npm ci --ignore-scripts
 
 web-install: $(WEB_STAMP)
 
-# `make check` runs these parts side by side. svelte-check (after svelte-kit sync), Vitest
-# and the build each write web/.svelte-kit, and SvelteKit reads its own files there
-# without a lock, so web-sveltekit runs them one after another. The others write nothing.
-web-check: web-lint web-format web-api-types web-sveltekit
-
-web-lint: $(WEB_STAMP)
-	cd web && npm run lint
-
-web-format: $(WEB_STAMP)
-	cd web && npm run format:check
-
-web-api-types: $(WEB_STAMP)
-	cd web && npm run check:api
-
-web-sveltekit: $(WEB_STAMP)
-	cd web && npm run check:svelte && npm test && npm run build && npm run licenses
+web-check: $(WEB_STAMP)
+	cd web && npm run lint && npm run check:svelte && npm run format:check && npm test \
+		&& npm run check:api && npm run build && npm run licenses
 
 web-build: $(WEB_STAMP)
 	cd web && npm run build

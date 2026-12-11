@@ -31,10 +31,8 @@ GATE_COMMANDS = (
     "check_docstrings.py",
     "coverage report --fail-under=90",
     "tools/md2html/md2html.py",
-    "npm run lint",
-    "npm run format:check",
-    "npm run check:api",
-    "npm run check:svelte && npm test && npm run build && npm run licenses",
+    "npm run lint && npm run check:svelte && npm run format:check && npm test",
+    "npm run check:api && npm run build && npm run licenses",
     "pip-audit",
 )
 

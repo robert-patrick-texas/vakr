@@ -2,7 +2,9 @@
 
 A small, portable test runner: it runs pytest on as many workers as the host has free, and between releases it runs fewer tests when only a tool, a document or a test file changed.
 
-- **Load-aware workers.** It samples the host's CPU use for a second and reads the free memory. It starts one pytest-xdist worker per idle CPU, rounded to a whole CPU, as far as the free memory and a cap allow. A cgroup v2 CPU quota or memory limit (`cpu.max`, `memory.max`), as in a container, narrows both. When fewer workers than the minimum are free (or fewer than all CPUs, on a host with fewer CPUs than the minimum), the host is busy: it checks again every poll period, and after the longest wait it starts anyway with what is free, at least one worker.
+- **Load-aware workers.** It samples the host's CPU use for a second and reads the free memory. It starts one pytest-xdist worker per idle CPU, rounded to a whole CPU, as far as the free memory and a cap allow. A cgroup v2 CPU quota or memory limit (`cpu.max`, `memory.max`), as in a container, narrows both. When fewer workers than the minimum are free (or fewer than all CPUs, on a host with fewer CPUs than the minimum), the host is busy.
+- **Only a small host waits.** A busy host with `small-host-cpus` CPUs or fewer checks again every poll period, and after the longest wait it starts anyway with what is free, at least one worker. The wait keeps a run from overloading a small host and making its tests flaky. A busy host with more CPUs starts that way at once: it never waits. The CPUs that count are the ones the process may use: its CPU affinity (`taskset`, a cpuset), narrowed by a cgroup CPU quota. So a container with a 4-CPU quota on a 64-CPU host is a small host: the run can use only 4 CPUs, and they overload as easily as a small host's.
+- **Fast exit.** testrun loads its pytest plugin, `testrun_plugin`, into every run. Each pytest process then exits without the garbage collection Python runs at exit: on a large suite that took each worker more than a second, and the run waits for the slowest worker.
 - **Changed-area runs.** With `--changed`, it asks git which files changed since a base ref. A change to a tool, a document or a test file selects the test files that cover it; any other change runs every test.
 
 It needs Python 3.15, pytest and pytest-xdist in the project's environment, git for `--changed`, and Linux (`/proc`) for the load check. The folder of the config file must be the repository's top folder. It never imports the code it maps: it reads Python files with `ast`.
@@ -19,7 +21,12 @@ uv run python tools/testrun/testrun.py --changed
 # Compare with another ref (HEAD: uncommitted changes only), or fix the worker count
 uv run python tools/testrun/testrun.py --changed --base HEAD
 uv run python tools/testrun/testrun.py --workers 4
+
+# Only measure: print the worker count a run would start, and run no test
+uv run python tools/testrun/testrun.py --print-workers
 ```
+
+`--print-workers` lets a caller measure the host before it starts other work beside the tests, which would make the host look busy. It writes the count alone on stdout; the `testrun:` lines go to stderr. A caller then passes the count back with `--workers`.
 
 Each decision is one line on stderr, then pytest's own output follows:
 
@@ -27,12 +34,13 @@ Each decision is one line on stderr, then pytest's own output follows:
 testrun: changed files: 3; test files selected: 12
 testrun: host busy (0.8 of 4 CPUs idle, 12 GiB memory free); checking again in 15 s
 testrun: 3 workers (3.4 of 4 CPUs idle, 12 GiB memory free)
+testrun: host busy; more than 8 CPUs, so no wait; starting anyway with 1 worker (1.4 of 64 CPUs idle, 370 GiB memory free)
 ```
 
 | Exit status | Meaning |
 |---|---|
 | pytest's | pytest ran; its status is returned unchanged. |
-| 0 | `--changed` found no test to run: nothing changed, or no test covers the change and `always` is empty. |
+| 0 | `--changed` found no test to run: nothing changed, or no test covers the change and `always` is empty. Or `--print-workers` printed the count. |
 | 2 | Usage or configuration error, git failed (for example, an unknown base ref), or the host could not be measured (give `--workers`). |
 
 One worker runs pytest without xdist (`-n 0`). `--workers` skips the load check. A changed-area run starts no more workers than it selected test files. Ctrl-C exits with status 130.
@@ -68,6 +76,7 @@ memory-per-worker-mib = 1024
 sample-seconds = 1         # how long CPU use is sampled
 poll-seconds = 15          # how often a busy host is checked again
 max-wait-seconds = 600     # the longest wait for a busy host
+small-host-cpus = 8        # only a host with this many CPUs or fewer waits while busy
 tool-folders = []          # self-contained tool folders with their own tests, such as ["tools/*"]
 documents = []             # files no code runs, such as ["docs/**", "*.md"]
 always = []                # test files that run on every change
@@ -77,7 +86,7 @@ Patterns are relative to the repository root; `*` stays within one folder, and `
 
 ## Using it in another project
 
-Copy this folder, add `pytest-xdist` to the development dependencies, add the folder to pytest's `pythonpath` for its tests, and set `[tool.testrun]`. The folder holds `testrun.py` (the entry point), `testrun_config.py` (settings), `testrun_load.py` (worker count and wait), `testrun_select.py` (git and the mapping rule), their tests, and this README. The tests use only synthetic trees and config files, so they pass in any project.
+Copy this folder, add `pytest-xdist` to the development dependencies, add the folder to pytest's `pythonpath` for its tests and its plugin, and set `[tool.testrun]`. The folder holds `testrun.py` (the entry point), `testrun_config.py` (settings), `testrun_load.py` (worker count and wait), `testrun_select.py` (git and the mapping rule), `testrun_plugin.py` (the fast exit), their tests, and this README. The tests use only synthetic trees and config files, so they pass in any project.
 
 **Portability rule:** testrun must never import anything from the project that hosts it, and must never hard-code anything about that project. Every project-specific value comes from the config table or the command line.
 

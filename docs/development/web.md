@@ -90,7 +90,7 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 
 ## Checks in make check
 
-`make check` runs `make web-check` after the Python gates:
+`make check` runs `make web-check` beside the Python gates:
 
 | Check | Command | Enforces |
 |---|---|---|

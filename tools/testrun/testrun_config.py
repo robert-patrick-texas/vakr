@@ -32,7 +32,7 @@ from testrun_select import Rules
 _LISTS = ("sources", "tool-folders", "documents", "always")
 _NUMBERS = (
     *("min-workers", "max-workers", "memory-per-worker-mib"),
-    *("sample-seconds", "poll-seconds", "max-wait-seconds"),
+    *("sample-seconds", "poll-seconds", "max-wait-seconds", "small-host-cpus"),
 )
 KEYS = frozenset({"base", "dist", *_LISTS, *_NUMBERS})
 
@@ -134,6 +134,7 @@ def _limits(table: dict[str, Any]) -> Limits:
         sample=_number(table, "sample-seconds", base.sample),
         poll=_number(table, "poll-seconds", base.poll),
         max_wait=_number(table, "max-wait-seconds", base.max_wait),
+        small_host_cpus=int(_number(table, "small-host-cpus", base.small_host_cpus, whole=True)),
     )
     if limits.min_workers > limits.max_workers:
         raise ConfigError("[tool.testrun] min-workers must not exceed max-workers")

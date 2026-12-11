@@ -8,14 +8,18 @@ as free memory and a cap allow, and waits a bounded time when the host is
 busy (``testrun_load``). With ``--changed`` it runs only the test files that
 cover the files changed since a base ref (``testrun_select``), and every
 test whenever a change cannot be mapped. Arguments after ``--`` go to pytest
-unchanged. Every project value comes from ``[tool.testrun]`` and pytest's
-own ``[tool.pytest.ini_options]`` in ``pyproject.toml``.
+unchanged. ``--print-workers`` prints the worker count and runs no test, so a
+caller can measure the host before it starts other work beside the tests.
+Every project value comes from ``[tool.testrun]`` and pytest's own
+``[tool.pytest.ini_options]`` in ``pyproject.toml``.
 
 Dependencies:
     argparse, subprocess: Read the command line; run git and pytest without
         a shell.
     testrun_config, testrun_load, testrun_select: Settings, worker count,
         and test selection.
+    testrun_plugin: pytest loads it by name (``-p``), so its processes exit
+        at once; it must be on pytest's ``pythonpath``.
 
 Safety:
     Runs only ``python -m pytest`` with the interpreter running this script.
@@ -26,6 +30,9 @@ Example:
     testrun: 8 workers (30.2 of 32 CPUs idle, 370 GiB memory free)
     $ uv run python tools/testrun/testrun.py --changed
     testrun: changed files: 3; test files selected: 12
+    $ uv run python tools/testrun/testrun.py --print-workers
+    testrun: 8 workers (30.2 of 32 CPUs idle, 370 GiB memory free)
+    8
 """
 
 import argparse
@@ -98,7 +105,7 @@ def log(message: str) -> None:
 
 
 def command(workers: int, config: Config, selection: Selection, extra: list[str]) -> list[str]:
-    """Build the pytest command line.
+    """Build the pytest command line, with ``testrun_plugin`` loaded.
 
     Args:
         workers: Worker processes; 1 runs pytest without xdist (``-n 0``).
@@ -113,7 +120,8 @@ def command(workers: int, config: Config, selection: Selection, extra: list[str]
         None
     """
     spread = ["-n", str(workers), "--dist", config.dist] if workers > 1 else ["-n", "0"]
-    return [sys.executable, "-m", "pytest", *spread, *extra, *selection.tests]
+    base = [sys.executable, "-m", "pytest", "-p", "testrun_plugin"]
+    return [*base, *spread, *extra, *selection.tests]
 
 
 def _positive(text: str) -> int:
@@ -155,6 +163,9 @@ def parse_args(argv: list[str] | None) -> tuple[argparse.Namespace, list[str]]:
     )
     parser.add_argument("--changed", action="store_true", help="run only the changed areas' tests")
     parser.add_argument("--base", help="git ref to compare with (default: the configured base)")
+    parser.add_argument(
+        "--print-workers", action="store_true", help="print the worker count; run no test"
+    )
     return parser.parse_args(own), extra
 
 
@@ -202,8 +213,9 @@ def run(argv: list[str] | None) -> int:
         argv: Arguments without the program name; ``sys.argv[1:]`` if None.
 
     Returns:
-        int: pytest's exit status; 0 when no test covers the changes; 2 on a
-        configuration or git error, or when the host cannot be measured.
+        int: pytest's exit status; 0 when no test covers the changes or with
+        ``--print-workers``; 2 on a configuration or git error, or when the
+        host cannot be measured.
 
     Raises:
         SystemExit: On a usage error (status 2).
@@ -233,6 +245,9 @@ def run(argv: list[str] | None) -> int:
     if not selection.everything and workers > len(selection.tests):
         workers = len(selection.tests)  # a worker with no file to run only costs a start
         log(f"{workers} workers: one for each selected test file")
+    if opts.print_workers:
+        print(workers)  # the count alone on stdout; every log line goes to stderr
+        return 0
     return subprocess.call(command(workers, config, selection, extra))  # noqa: S603
 
 

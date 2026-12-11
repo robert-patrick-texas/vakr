@@ -4,7 +4,7 @@
 
 | Command | What it runs | Requirement |
 |---|---|---|
-| `make check` | Every gate: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, and the dependency audit. CI runs it on every push and pull request. | Blueprint 17.8 |
+| `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, and the dependency audit. CI runs it on every push and pull request. | Blueprint 17.8 |
 | `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
@@ -15,10 +15,14 @@
 
 - It allows one worker for each idle CPU, rounded to a whole CPU, as far as the free memory allows (1 GiB for each worker), and never more than 8 workers. On this project's tests, 8, 16 and 32 workers all take about the same time.
 - In a container or a systemd scope with a cgroup v2 CPU quota or memory limit, the smaller of the host and the limit counts.
-- When fewer than 2 workers fit, the host is busy. A host with only one CPU is free when that CPU is idle. testrun checks a busy host again every 15 seconds, for at most 10 minutes, and then starts anyway with what is free, at least one worker.
+- When fewer than 2 workers fit, the host is busy. A host with only one CPU is free when that CPU is idle.
+- Only a small host waits: one with 8 CPUs or fewer. testrun checks a busy small host again every 15 seconds, for at most 10 minutes, and then starts anyway with what is free, at least one worker. The wait keeps the tests from overloading a small development host, which makes them flaky.
+- A busy host with more than 8 CPUs never waits: it starts at once with what is free, at least one worker (the Architect's decision of 2026-12-11).
+- The CPUs that count are the ones testrun may use: its CPU affinity, narrowed by a cgroup CPU quota. A container with a 4-CPU quota on a 64-CPU host counts as 4 CPUs, so it waits: the tests can use only 4 CPUs there.
 - Each decision is one `testrun:` line before pytest's output. Ctrl-C stops the wait with status 130.
+- Each pytest process exits without the garbage collection Python runs at exit. It took each worker about 1.4 s, and the run waits for the slowest worker (`tools/testrun/testrun_plugin.py`).
 
-The values are in `[tool.testrun]` in `pyproject.toml`, and blueprint Appendix E.40 records them. Coverage is measured in every worker and combined, so `make test` reports the same total as a serial run.
+The values are in `[tool.testrun]` in `pyproject.toml`, and blueprint Appendix E.40 records them. Coverage is measured in every worker and combined, so `make test` reports the same total as a serial run. `coverage report` then prints the files with missed lines and fails the gate below 90%. It reads every source file once; pytest-cov's own report read them twice, 2.2 s each time.
 
 Run one `make test` at a time in a checkout. Every run with coverage first deletes the coverage data files in the repository folder (`.coverage*`), so a second run started meanwhile destroys the first run's data, and the first reports 0% coverage.
 
@@ -39,6 +43,17 @@ Each worker is a separate process with its own copy of every module and fixture.
 - Take ports from the operating system (bind to port 0), never a fixed number.
 - Don't rely on another test's side effects, or on the order of tests.
 - A session-scoped fixture runs once in each worker, not once in the run. Keep it cheap, or scope it to the tests that need it.
+
+## How make check runs
+
+`make check` runs its gates side by side, so it takes about as long as its slowest gate, the test suite. On a 64-CPU host it took about 35 s, against about 60 s when the gates ran one after another. On 4 CPUs it took about 57 s, against about 79 s (2026-12-11).
+
+- Every gate runs, even when another fails, so no result hides another. Any failed gate fails `make check`. Look for `***` lines to find which gate failed.
+- Each gate's output appears in one piece when the gate ends. The tests are the slowest gate, so their output usually comes last.
+- `make check` measures the tests' worker count first, before the other gates start (`testrun --print-workers`), and gives that count to the test gate. Once the other gates run, their load would make the host look busy: a small host, such as CI's 4-CPU runner, would wait, or the tests would start with fewer workers. `make check TEST_WORKERS=N` skips the measurement.
+- `make -n check` still measures the worker count, because make runs a line that calls `$(MAKE)` even in a dry run. Add `TEST_WORKERS=N` to skip it.
+- `make -jN check` ignores `N`: every gate starts at once, and make warns that it resets the jobserver.
+- The web gate stays one chain of checks. Split into parts that ran side by side, it made `make check` no faster on 64 CPUs, where the tests take longest anyway. On 4 CPUs it made `make check` about 3 s slower, because the parts took CPU time from the tests.
 
 ## Changed-area runs (QG-014)
 

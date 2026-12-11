@@ -6,7 +6,7 @@ vakr builds and ships with the newest release of every tool and dependency: the 
 |---|---|---|
 | `make updates` | Lists every pinned toolchain (Python, Go, Node), PyPI and npm dependency, action, builder-image pin, and tool version next to the latest stable release, with release-notes links. | TOOLS-001 |
 | `make updates UPDATES_FLAGS=--gate` | The release gate: exits 1 unless every item is current or held by a recorded exception. `tools/release` runs it in preflight. | TOOLS-005 |
-| `make audit` | Fails if any locked runtime or development dependency has a known vulnerability. `make check` runs it last. | QG-008 |
+| `make audit` | Fails if any locked runtime or development dependency has a known vulnerability. `make check` runs it too. | QG-008 |
 | Dependabot | Opens weekly pull requests for GitHub Actions, `uv`, and npm dependencies, with no waiting period. | TOOLS-002 (supplement only) |
 
 ## Running the update check
@@ -122,7 +122,7 @@ Re-run `make updates` afterwards. The Python rows should all be `current`.
 
 ## Dependency vulnerability audit (QG-008)
 
-`make audit` exports the locked runtime and development dependencies (`uv export --frozen --format requirements-txt --all-groups`) and scans them with [pip-audit](https://pypi.org/project/pip-audit/), pinned in the `Makefile` and run through `uvx`. Because the export has hashes for every package, pip-audit installs nothing. `--strict` makes a package that cannot be audited a failure too. `make check` runs it as its last gate, so a local check finds a vulnerability before CI does; it is the one gate that needs network access, to read the vulnerability database. The CI `audit` job runs the same command on every push and pull request, as does the `gates` job through `make check`.
+`make audit` exports the locked runtime and development dependencies (`uv export --frozen --format requirements-txt --all-groups`) and scans them with [pip-audit](https://pypi.org/project/pip-audit/), pinned in the `Makefile` and run through `uvx`. Because the export has hashes for every package, pip-audit installs nothing. `--strict` makes a package that cannot be audited a failure too. `make check` runs it beside the other gates, so a local check finds a vulnerability before CI does; it is the one gate that needs network access, to read the vulnerability database. A vulnerability found never hides another gate's result: every gate runs and reports. The CI `audit` job runs the same command on every push and pull request, as does the `gates` job through `make check`.
 
 When a vulnerability is reported, upgrade the package (`uv lock --upgrade-package NAME`) if a fixed version exists. Only when the vulnerability provably cannot affect vakr, or no fix exists yet, add its ID to [`tools/check-updates/audit-ignore.txt`](../../tools/check-updates/audit-ignore.txt):
 

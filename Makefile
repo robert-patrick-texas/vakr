@@ -5,10 +5,19 @@ TY_PATHS := --extra-search-path tools/md2html --extra-search-path tools/snmpsim
 
 .PHONY: check fmt lint types test loc version docs docs-check
 
-# `audit` (QG-008) runs last, so a newly published vulnerability never hides
-# another gate's result; it is the one gate that needs the network, to read
-# the vulnerability database.
-check: lint types test loc version docstrings docs-check web-check audit
+# Every gate of `make check`. `audit` (QG-008) is the one gate that needs the network, to
+# read the vulnerability database.
+GATES := lint types test loc version docstrings docs-check web-check audit
+
+# The gates run side by side, so `make check` takes as long as its slowest gate. -k runs
+# every gate even when another fails, so no result hides another, such as a newly
+# published vulnerability; any failed gate fails `make check`. --output-sync prints each
+# gate's output in one piece when it ends. The tests' worker count is measured first:
+# once the other gates run, their load would make the host look busy (Appendix E.40).
+check:
+	@workers='$(TEST_WORKERS)'; \
+	[ -n "$$workers" ] || workers=$$($(TESTRUN) --print-workers) || exit; \
+	$(MAKE) -j -k --output-sync=target --no-print-directory TEST_WORKERS=$$workers $(GATES)
 
 fmt:
 	uv run ruff format .
@@ -22,15 +31,18 @@ types:
 	uv run ty check $(TY_PATHS)
 
 # The tests run on parallel pytest-xdist workers, one per idle CPU within the free
-# memory and a cap (QG-013, Appendix E.40). tools/testrun waits while the host is busy,
-# for at most 10 minutes, then starts anyway. Coverage is combined over every worker.
+# memory and a cap (QG-013, Appendix E.40). On a busy host with 8 CPUs or fewer,
+# tools/testrun waits at most 10 minutes, then starts anyway; a larger busy host starts
+# at once. Coverage is combined over every worker. `coverage report` then prints it and
+# holds the 90% gate (QG-006): pytest-cov's own report reads every source file twice.
 # TEST_WORKERS=N skips the load check; TEST_WORKERS=1 runs one process, in file order.
 TEST_WORKERS ?=
 TESTRUN = uv run python tools/testrun/testrun.py $(if $(TEST_WORKERS),--workers $(TEST_WORKERS))
 TY_PATHS += --extra-search-path tools/testrun
 
 test:
-	$(TESTRUN) -- -p no:cacheprovider --cov --cov-report=term --cov-fail-under=90
+	$(TESTRUN) -- -p no:cacheprovider --cov --cov-report=
+	uv run coverage report --fail-under=90
 
 # Between releases: fewer tests when only a tool, a document or a test file changed since
 # the merge base with BASE (default origin/main); any other change runs every test

@@ -4,11 +4,13 @@
 
 The settings come from ``[tool.testrun]`` and pytest's own table, with every
 unknown key and bad value refused. The pytest command spreads the run over
-the chosen workers. The tool is portable, so no module imports vakr.
+the chosen workers, with a plugin that lets each process exit at once. The
+tool is portable, so no module imports vakr.
 
 Dependencies:
     pytest: Test runner; ``tmp_path`` holds config files.
-    testrun, testrun_config: Modules under test, on the pytest path.
+    testrun, testrun_config, testrun_plugin: Modules under test, on the
+        pytest path.
 
 Safety:
     Tests only write beneath ``tmp_path``; pytest itself is never started.
@@ -18,11 +20,13 @@ Example:
 """
 
 import ast
+import gc
 import sys
 from pathlib import Path
 
 import pytest
 import testrun
+import testrun_plugin
 from testrun_config import ConfigError, load_config
 from testrun_select import Selection
 
@@ -61,11 +65,14 @@ def test_qg013_settings_come_from_both_tables(tmp_path: Path) -> None:
         tmp_path,
         '[tool.testrun]\nsources = ["src"]\nmax-workers = 6\nmemory-per-worker-mib = 512\n'
         'tool-folders = ["tools/*"]\ndocuments = ["docs/**"]\ndist = "worksteal"\n'
+        "small-host-cpus = 16\n"
         '[tool.pytest.ini_options]\ntestpaths = ["tests", "tools"]\n',
     )
     config = load_config(path)
     assert (config.limits.max_workers, config.limits.memory_per_worker) == (6, 512 * 2**20)
     assert (config.limits.min_workers, config.limits.max_wait) == (2, 600)
+    assert config.limits.small_host_cpus == 16
+    assert load_config(_config(tmp_path, "")).limits.small_host_cpus == 8
     assert config.rules.trees == ("src", "tests", "tools")
     assert (config.rules.tools, config.rules.documents) == (("tools/*",), ("docs/**",))
     assert config.rules.base == "origin/main"
@@ -80,6 +87,8 @@ def test_qg013_settings_come_from_both_tables(tmp_path: Path) -> None:
         ("[tool.testrun]\npoll-seconds = 0\n", "poll-seconds must be a positive number"),
         ("[tool.testrun]\nmin-workers = true\n", "min-workers must be a positive number"),
         ("[tool.testrun]\nmin-workers = 9\nmax-workers = 4\n", "must not exceed"),
+        ("[tool.testrun]\nsmall-host-cpus = 0\n", "small-host-cpus must be a positive number"),
+        ("[tool.testrun]\nsmall-host-cpus = 8.5\n", "small-host-cpus must be a whole number"),
         ("[tool.testrun]\nalways = 'test_a.py'\n", "always must be a list of strings"),
         ("[tool.testrun]\nfull = ['uv.lock']\n", "unknown \\[tool.testrun\\] keys: full"),
         ("[tool.testrun\n", "pyproject.toml"),
@@ -120,10 +129,31 @@ def test_qg013_the_command_spreads_over_workers_and_keeps_pytest_arguments(
     config = load_config(_config(tmp_path, '[tool.testrun]\ndist = "worksteal"\n'))
     some = Selection(("tests/unit/test_a.py",), everything=False, reason="")
     every = Selection((), everything=True, reason="")
+    base = [sys.executable, "-m", "pytest", "-p", "testrun_plugin"]
     many = testrun.command(8, config, every, ["--cov"])
-    assert many == [sys.executable, "-m", "pytest", "-n", "8", "--dist", config.dist, "--cov"]
+    assert many == [*base, "-n", "8", "--dist", config.dist, "--cov"]
     one = testrun.command(1, config, some, ["-x"])
-    assert one == [sys.executable, "-m", "pytest", "-n", "0", "-x", "tests/unit/test_a.py"]
+    assert one == [*base, "-n", "0", "-x", "tests/unit/test_a.py"]
+
+
+def test_qg013_the_plugin_freezes_the_garbage_collector_at_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """QG-013: each pytest process skips the garbage collection at exit, about 1.4 s.
+
+    Args:
+        monkeypatch: Records the exit handler instead of registering it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    registered: list[object] = []
+    monkeypatch.setattr(testrun_plugin.atexit, "register", registered.append)
+    testrun_plugin.pytest_configure()
+    assert registered == [gc.freeze]
 
 
 def test_qg014_workers_never_outnumber_the_selected_files(
@@ -148,10 +178,45 @@ def test_qg014_workers_never_outnumber_the_selected_files(
     monkeypatch.setattr(testrun, "wait_for_workers", lambda *_args: 8)
     monkeypatch.setattr(testrun.subprocess, "call", lambda argv: started.append(argv) or 0)
     assert testrun.main(["--config", str(_config(tmp_path, "")), "--changed"]) == 0
-    assert started[0][3:5] == ["-n", "2"]
+    assert started[0][5:7] == ["-n", "2"]
     assert capsys.readouterr().err.splitlines()[-1] == (
         "testrun: 2 workers: one for each selected test file"
     )
+
+
+@pytest.mark.parametrize(("given", "printed"), [([], "3\n"), (["--workers", "5"], "5\n")])
+def test_qg013_print_workers_prints_the_count_and_runs_no_test(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    given: list[str],
+    printed: str,
+) -> None:
+    """QG-013: ``--print-workers`` writes only the count to stdout and starts no pytest.
+
+    ``make check`` reads the count this way before it starts the other gates,
+    so they cannot make the host look busy to the tests.
+
+    Args:
+        tmp_path: Holds the config file.
+        capsys: Reads stdout.
+        monkeypatch: Fakes the host and pytest.
+        given: Extra command-line options.
+        printed: The expected stdout.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    started: list[list[str]] = []
+    monkeypatch.setattr(testrun, "wait_for_workers", lambda *_args: 3)
+    monkeypatch.setattr(testrun.subprocess, "call", lambda argv: started.append(argv) or 0)
+    argv = ["--config", str(_config(tmp_path, "")), "--print-workers", *given]
+    assert testrun.main(argv) == 0
+    assert capsys.readouterr().out == printed
+    assert started == []
 
 
 def test_qg013_ctrl_c_during_the_wait_exits_130_without_a_traceback(

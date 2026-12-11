@@ -3,9 +3,10 @@
 """Tests for testrun's worker count and its bounded wait (QG-013, Appendix E.40).
 
 The worker count follows the idle CPUs, the free memory, and the cap. A busy
-host is checked again every poll period, and the run starts anyway once the
-wait reaches its bound. A fake proc tree and a fake sleep make every case
-exact and instant.
+small host is checked again every poll period, and the run starts anyway once
+the wait reaches its bound. A busy host with more CPUs than the small-host
+size starts at once. A fake proc tree and a fake sleep make every case exact
+and instant.
 
 Dependencies:
     pytest: Test runner; ``tmp_path`` holds the fake proc tree.
@@ -115,6 +116,65 @@ def test_qg013_the_wait_is_bounded_and_the_run_starts_anyway() -> None:
     assert wait_for_workers(limits, lines.append, probe, slept.append) == 1
     assert slept == [25, 25, 6]
     assert sum(slept) + (len(slept) + 1) * limits.sample == limits.max_wait
+    assert lines[-1].startswith("host still busy after 60 s; starting anyway with 1 worker (")
+
+
+@pytest.mark.parametrize(
+    ("host", "workers"),
+    [
+        (Host(9, 0.3, 16 * GIB), 1),
+        (Host(64, 1.4, 375 * GIB), 1),
+        (Host(64, 60.0, int(1.5 * GIB)), 1),
+    ],
+)
+def test_qg013_a_busy_host_above_the_small_host_size_starts_at_once(
+    host: Host, workers: int
+) -> None:
+    """QG-013: more CPUs than ``small_host_cpus`` (8) never waits (the Architect, 2026-12-11).
+
+    The run starts on the first measurement with what is free, at least one
+    worker, through the same path that ends a wait on a small host. A host
+    short of memory is busy too, and starts the same way.
+
+    Args:
+        host: A busy host with more than 8 CPUs.
+        workers: The workers it starts with.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    slept: list[float] = []
+    lines: list[str] = []
+    assert wait_for_workers(LIMITS, lines.append, lambda: host, slept.append) == workers
+    assert slept == []
+    assert lines == [
+        f"host busy; more than 8 CPUs, so no wait; starting anyway with 1 worker "
+        f"({host.describe()})"
+    ]
+
+
+def test_qg013_a_busy_host_at_the_small_host_size_still_waits() -> None:
+    """QG-013: a host with exactly ``small_host_cpus`` CPUs keeps the bounded wait.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    slept: list[float] = []
+    lines: list[str] = []
+    limits = Limits(min_workers=2, max_workers=8, poll=15, max_wait=60, small_host_cpus=4)
+    probe = lambda: Host(4, 0.4, 16 * GIB)  # noqa: E731 - a one-line fake
+    assert wait_for_workers(limits, lines.append, probe, slept.append) == 1
+    assert slept == [15, 15, 15, 10]
+    assert lines[0] == "host busy (0.4 of 4 CPUs idle, 16 GiB memory free); checking again in 15 s"
     assert lines[-1].startswith("host still busy after 60 s; starting anyway with 1 worker (")
 
 
@@ -287,3 +347,44 @@ def test_qg013_without_cgroup_files_nothing_is_limited(tmp_path: Path) -> None:
     (tmp_path / "self").mkdir()
     (tmp_path / "self/cgroup").write_text("0::/\n", encoding="ascii")
     assert cgroup_limits(tmp_path, tmp_path / "cgroup") == (math.inf, math.inf)
+
+
+@pytest.mark.parametrize(("quota", "waits"), [("400000 100000", True), ("max 100000", False)])
+def test_qg013_the_cpus_that_count_are_those_left_after_affinity_and_the_quota(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, quota: str, waits: bool
+) -> None:
+    """QG-013: a busy 4-CPU container on a 64-CPU host is a small host, so it waits.
+
+    The process may run on 64 CPUs (its affinity), and a cgroup CPU quota of
+    4 CPUs narrows that to 4, at or under the small-host size of 8. Without
+    the quota, the same busy host has 64 CPUs and starts at once.
+
+    Args:
+        tmp_path: Holds the fake proc and cgroup trees.
+        monkeypatch: Fixes the CPU affinity and makes every CPU busy.
+        quota: The container's ``cpu.max``.
+        waits: True when the run must wait.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    proc, cgroup = tmp_path / "proc", tmp_path / "cgroup"
+    _proc(proc, idle=1000, total_busy=0, available_kib=64 * 2**20)
+    (proc / "self").mkdir()
+    (proc / "self/cgroup").write_text("0::/box\n", encoding="ascii")
+    _cgroup(cgroup, {"box/cpu.max": quota})
+    busy = iter(range(100, 10**6, 100))
+    monkeypatch.setattr(testrun_load.os, "process_cpu_count", lambda: 64)
+    monkeypatch.setattr(
+        testrun_load.time, "sleep", lambda _s: _proc(proc, 1000, next(busy), 64 * 2**20)
+    )
+    slept: list[float] = []
+    lines: list[str] = []
+    probe = lambda: measure(1.0, proc, cgroup)  # noqa: E731 - a one-line fake
+    assert wait_for_workers(LIMITS, lines.append, probe, slept.append) == 1
+    assert (slept != []) is waits
+    cpus = 4 if waits else 64
+    assert f"0.0 of {cpus} CPUs idle" in lines[-1]

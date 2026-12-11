@@ -76,7 +76,9 @@ def test_shutdown_records_waiting_cancelled_and_due_slots() -> None:
     assert scheduler.snapshot().draining
 
 
-async def _crash_at(scheduler: Scheduler, crash: Callable[[], None], at_s: float) -> tuple:
+async def _crash_at(
+    scheduler: Scheduler, crash: Callable[[], None], at_s: float
+) -> tuple[list[PollResult], BaseException | None]:
     """Run the scheduler, break it at ``at_s``, and collect what it records before it fails.
 
     Args:
@@ -85,14 +87,13 @@ async def _crash_at(scheduler: Scheduler, crash: Callable[[], None], at_s: float
         at_s: Virtual seconds before the crash.
 
     Returns:
-        tuple: Every record, the error ``run()`` raised, and the seconds it ran.
+        tuple[list[PollResult], BaseException | None]: Every record, and what ``run()`` raised.
 
     Raises:
         None
     """
     box, records = scheduler.sink, []
     assert isinstance(box, Outbox)
-    began = asyncio.get_running_loop().time()
 
     async def consume() -> None:
         """Move records out of the outbox forever.
@@ -115,11 +116,10 @@ async def _crash_at(scheduler: Scheduler, crash: Callable[[], None], at_s: float
     crash()
     scheduler._dispatch.wake()
     error = (await asyncio.gather(runner, return_exceptions=True))[0]
-    ran = asyncio.get_running_loop().time() - began
     consumer.cancel()
     while (item := box.get_nowait()) is not None:
         records.append(item)
-    return records, error, ran
+    return records, error
 
 
 @pytest.mark.parametrize("part", ["tick", "pause"])
@@ -165,9 +165,10 @@ def test_svc_t07_a_crashed_scheduler_still_drains(
         await real()
 
     monkeypatch.setattr(scheduler._dispatch, part, step)
-    records, error, ran = run_virtual(clock, _crash_at(scheduler, lambda: broken.append(1), 200))
+    began = clock.monotonic()
+    records, error = run_virtual(clock, _crash_at(scheduler, lambda: broken.append(1), 200))
     assert isinstance(error, RuntimeError)  # the crash still reaches the service
-    assert abs(ran - 215) < 0.01  # the poll in flight got the 15 s grace
+    assert abs(clock.monotonic() - began - 215) < 0.01  # the poll in flight got the 15 s grace
     assert_every_slot_recorded(records)
     hung = next(r for r in records if r.poll.device_id == device_id(0) and r.miss is None)
     assert hung.poll.execution is PollExecution.CANCELLED

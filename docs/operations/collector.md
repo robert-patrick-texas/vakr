@@ -33,7 +33,7 @@ From then on `vakr.target` starts the collector at boot, and `systemctl restart 
 5. Ingestion writes whatever is left in the spool to the database. If the database can't take it now, it stays in the spool for the next start.
 6. The rate baselines are saved (see below), and the databases are closed.
 
-The unit allows 120 seconds for this. `scheduler.shutdown_grace` is at most 60 seconds, so the stop's budget, the grace plus 45 seconds, stays below 120 seconds. The log line `collector stopped in N s` reports how long it actually took.
+The unit allows 120 seconds for this. A stop takes at most `scheduler.shutdown_grace` plus 45 seconds, and the grace is at most 60 seconds. The log line `collector stopped in N s` reports how long it actually took.
 
 ## Startup checks
 

@@ -269,23 +269,22 @@ def test_svc_t08_begin_stop_starts_no_cycle_and_stop_still_writes_last(tmp_path:
     Raises:
         None
     """
-    records = interface_samples(3)
+    records, writer = interface_samples(3), FlakyWriter()
 
-    async def scenario() -> tuple[int, FlakyWriter]:
+    async def scenario() -> int:
         """Begin the stop, spool records over several ingest intervals, then stop.
 
         Args:
             None
 
         Returns:
-            tuple: Writes made before ``stop``, and the writer.
+            int: Writes made before ``stop``.
 
         Raises:
             None
         """
         spool = Spool(spool_settings(tmp_path, ingest_interval_s=0.05), COLLECTOR)
         await spool.open()
-        writer = FlakyWriter()
         ingester = Ingester(spool, writer, CAPS)
         await ingester.start()
         ingester.begin_stop()
@@ -294,9 +293,8 @@ def test_svc_t08_begin_stop_starts_no_cycle_and_stop_still_writes_last(tmp_path:
         before = len(writer.calls)
         await spool.close()
         await asyncio.wait_for(ingester.stop(), 10)
-        return before, writer
+        return before
 
-    before, writer = run(scenario())
-    assert before == 0  # the loop started no cycle after begin_stop
+    assert run(scenario()) == 0  # the loop started no cycle after begin_stop
     assert [size for _, size in writer.calls] == [3]  # stop() wrote every record, once
     assert set(writer.store.observations) == {o.observation_id for o in records}

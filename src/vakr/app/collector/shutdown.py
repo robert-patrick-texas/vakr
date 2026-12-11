@@ -15,7 +15,8 @@
 6. Write the final rate-baseline checkpoint, so the next start resumes rates.
 7. Close the adapters and both databases.
 
-A part that fails during the stop is logged once, and the run exits 1.
+A part that ended before the stop, or fails during it, is logged once, and
+the run exits 1.
 The steps are bounded by ``scheduler.shutdown_grace`` plus the adapters'
 own bounds; the total is logged against the budget in Appendix E.27. The
 option's maximum keeps that budget below the unit's ``TimeoutStopSec``.
@@ -60,7 +61,9 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
         None
     """
     began = service.clock.monotonic()
-    ended = {name for name, task in tasks.items() if task.done()}  # run() logged these
+    ended = {name: task for name, task in tasks.items() if task.done()}
+    for name, task in ended.items():  # every part runs until the stop: one that ended failed
+        note_failure(service, name, task)
     notify("STOPPING=1\nSTATUS=draining")
     service.loops_stop.set()
     service.upkeep.stop()
@@ -95,9 +98,6 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
 
 def note_failure(service: CollectorService, name: str, task: asyncio.Task[None]) -> None:
     """Log a part that ended on its own, and make the run exit 1.
-
-    Call it once for each such part: ``run`` for a part that ended before
-    the stop, ``shut_down`` for one that failed during it.
 
     Args:
         service: The service.

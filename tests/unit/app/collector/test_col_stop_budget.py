@@ -23,23 +23,6 @@ from vakr.config import project
 UNIT = Path(__file__).resolve().parents[4] / "packaging/systemd/vakr-collector.service"
 
 
-def stop_timeout_s() -> float:
-    """Read ``TimeoutStopSec`` from the collector unit.
-
-    Args:
-        None
-
-    Returns:
-        float: Seconds.
-
-    Raises:
-        AssertionError: If the unit does not give it in whole seconds.
-    """
-    found = re.search(r"^TimeoutStopSec=(\d+)s$", UNIT.read_text(encoding="utf-8"), re.M)
-    assert found is not None, "write TimeoutStopSec in whole seconds, such as 120s"
-    return float(found[1])
-
-
 def test_svc_t06_the_longest_stop_fits_the_unit_stop_timeout() -> None:
     """SVC-T06, SVC-003, E.27: the largest valid grace plus the stop budget ends before the kill.
 
@@ -56,4 +39,6 @@ def test_svc_t06_the_longest_stop_fits_the_unit_stop_timeout() -> None:
     assert option is not None
     longest_grace_s = option.spec.maximum
     assert longest_grace_s is not None  # an unbounded grace can always outlast the timeout
-    assert longest_grace_s + ServiceTimings().stop_budget_s < stop_timeout_s()
+    timeout = re.search(r"^TimeoutStopSec=(\d+)s$", UNIT.read_text(encoding="utf-8"), re.M)
+    assert timeout is not None, "write TimeoutStopSec in whole seconds, such as 120s"
+    assert longest_grace_s + ServiceTimings().stop_budget_s < int(timeout[1])

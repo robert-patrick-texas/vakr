@@ -49,7 +49,7 @@ from vakr.app.collector.reload import reload_service
 from vakr.app.collector.replan import Replanner
 from vakr.app.collector.replication_loop import replication_loops
 from vakr.app.collector.rollup_job import collector_job
-from vakr.app.collector.shutdown import note_failure, shut_down
+from vakr.app.collector.shutdown import shut_down
 from vakr.app.collector.snmp_step import CollectorSnmpStep
 from vakr.app.collector.status_tracker import lifecycle_loop
 from vakr.app.collector.tally import FaultTally
@@ -215,13 +215,8 @@ class CollectorService:
             extra={"event_id": "collector.started"},
         )
         stopper = asyncio.ensure_future(self._stop.wait())
-        done, _ = await asyncio.wait(
-            [stopper, *tasks.values()], return_when=asyncio.FIRST_COMPLETED
-        )
+        await asyncio.wait([stopper, *tasks.values()], return_when=asyncio.FIRST_COMPLETED)
         stopper.cancel()
-        for name, task in tasks.items():
-            if task in done:
-                note_failure(self, name, task)
         await shut_down(self, tasks)
         if self.exit_code is not None:
             return self.exit_code

@@ -199,7 +199,7 @@ def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
 ) -> None:
     """SVC-T07, SVC-009, E.25 #11: one log line with its event ID, a clean stop, and exit 1.
 
-    A crash during the stop used to be hidden: the stop gathers the
+    A crash during the stop used to be hidden: the stop gathered the
     scheduler with ``return_exceptions=True``, logged nothing, and exited 0.
 
     Args:
@@ -251,11 +251,8 @@ def test_svc_t07_a_scheduler_crash_is_logged_once_and_exits_one(
             monkeypatch.setattr(service.scheduler._dispatch, "tick", broken)
         else:
             monkeypatch.setattr(service.scheduler, "_drain", broken)
-        task = asyncio.create_task(service.run())
-        if when == "stopping":
-            await asyncio.sleep(0.5)
-            service.request_stop()
-        code = await asyncio.wait_for(task, 20)
+            asyncio.get_running_loop().call_later(0.5, service.request_stop)
+        code = await asyncio.wait_for(service.run(), 20)
         return code, service.failed
 
     assert asyncio.run(scenario()) == (1, "scheduler")

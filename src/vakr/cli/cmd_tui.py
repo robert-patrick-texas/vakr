@@ -41,7 +41,12 @@ from vakr.domain.errors import StorageError
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import MigrationError
 from vakr.query import SourceUnavailableError
-from vakr.query.settings import MAX_REFRESH_S, MIN_REFRESH_S, refresh_from_config
+from vakr.query.settings import (
+    MAX_REFRESH_S,
+    MIN_REFRESH_S,
+    refresh_from_config,
+    zone_from_config,
+)
 from vakr.tui.app import VakrTui
 
 COMMAND = "vakr tui"
@@ -142,7 +147,7 @@ def run(args: argparse.Namespace) -> int:
         if isinstance(data.source, SocketStatusSource):
             data.source.check()  # 13.4: say at once that the API is unusable, not after a refresh
         configured = min(max(refresh_from_config(data.config), MIN_REFRESH_S), MAX_REFRESH_S)
-        zone = str(data.config.get("time.timezone", ""))
+        zone = zone_from_config(data.config)
         node = node_settings(data.config).header()
         VakrTui(data.source, refresh_s=args.refresh or configured, zone=zone, data=data.label,
                 node=node).run()  # fmt: skip

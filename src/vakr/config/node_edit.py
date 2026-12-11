@@ -31,6 +31,7 @@ Example:
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import tomlkit
@@ -180,13 +181,16 @@ def _checked(layers: list[Layer], docs: list[tuple[Path, tomlkit.TOMLDocument]])
     return NodeEdit(changes, node_settings(config))
 
 
-def write_node_edit(config_dir: Path, edit: NodeEdit, backup_root: Path) -> Path | None:
+def write_node_edit(
+    config_dir: Path, edit: NodeEdit, backup_root: Path, now: datetime | None = None
+) -> Path | None:
     """Back up and write a checked change atomically.
 
     Args:
         config_dir: ``/etc/vakr``.
         edit: From ``plan_node_edit``.
         backup_root: ``/var/lib/vakr/config-backups``.
+        now: The backup's time, in the master time zone its name shows.
 
     Returns:
         Path | None: The backup directory, or ``None`` when nothing changed.
@@ -196,4 +200,4 @@ def write_node_edit(config_dir: Path, edit: NodeEdit, backup_root: Path) -> Path
     """
     if not edit.changes:
         return None
-    return commit(config_dir, edit.changes, backup_root)
+    return commit(config_dir, edit.changes, backup_root, now)

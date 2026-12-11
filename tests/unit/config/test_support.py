@@ -127,7 +127,7 @@ def test_backups_never_overwrite_and_commit_rolls_back_new_files(
     now = datetime(2026, 10, 20, tzinfo=UTC)
     first = write_backup(base, [(base / "config.toml", b"a = 1\n")], tmp_path / "bk", now)
     second = write_backup(base, [(Path("/elsewhere/x.toml"), b"x\n")], tmp_path / "bk", now)
-    assert (first.name, second.name) == ("20261020T000000Z", "20261020T000000Z-1")
+    assert (first.name, second.name) == ("20261020T000000+0000", "20261020T000000+0000-1")
     assert (second / "x.toml").read_bytes() == b"x\n"
 
     real = fileio.atomic_write

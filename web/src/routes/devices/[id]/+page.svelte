@@ -15,7 +15,7 @@ reviews. Facts from stale evidence say so.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { isAdmin, masterZone } from '#lib/api/session.svelte.ts';
 	import { deviceQuery } from '#lib/query/reads.ts';
 	import { reviewsQuery } from '#lib/query/reads-catalog.ts';
 	import { reachabilityQuery } from '#lib/query/reads-history.ts';
@@ -38,7 +38,7 @@ reviews. Facts from stale evidence say so.
 	const reviews = createQuery(() => reviewsQuery(id, null));
 	// The same request as the reachability section's (TanStack shares it): it names the zone.
 	const reach = createQuery(() => reachabilityQuery(id, params));
-	const zone = $derived(reach.data?.window.timezone ?? 'UTC');
+	const zone = $derived(reach.data?.window.timezone ?? masterZone());
 	const shown = $derived(
 		pageState(query, {
 			partial: (d) => [

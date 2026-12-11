@@ -7,7 +7,7 @@ Example:
     $ uv run pytest tests/unit/test_acceptance_render.py
 """
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from tests.unit.query.acceptance_testkit import OK, T0, Fleet, SlotPlan
 from vakr.cli.acceptance_render import render
@@ -58,7 +58,7 @@ def test_mvp_acc10_text_marks_unexplained_rows_and_caps_the_list() -> None:
     Raises:
         None
     """
-    lines = render(fleet().queries(NOW).gaps(SIX_HOURS))
+    lines = render(fleet().queries(NOW).gaps(SIX_HOURS), UTC)
     assert any(line.startswith(" ! interface core1 Gi1, Gi2, Gi3, Gi4, Gi5 (+1)") for line in lines)
     assert any("more rows (raise --limit or use --json)" in line for line in lines)
     assert lines[-1] == "RESULT MVP-ACC-10: FAIL"
@@ -77,10 +77,10 @@ def test_mvp_acc01_and_acc02_text_sections() -> None:
         None
     """
     queries = fleet().queries(NOW)
-    schedule = render(queries.schedule(SIX_HOURS))
-    assert any(line.startswith("  day 2026-10-01: ") for line in schedule)
+    schedule = render(queries.schedule(SIX_HOURS), UTC)
+    assert any(line.startswith("  UTC day 2026-10-01: ") for line in schedule)
     assert any("[INCOMPLETE] drift" in line for line in schedule)
-    coverage = render(queries.coverage(SIX_HOURS))
+    coverage = render(queries.coverage(SIX_HOURS), UTC)
     assert any(line.startswith("    1h traffic  data 6") for line in coverage)
     assert any(line.startswith(" ! discontinuity core1 Gi1") for line in coverage)
     assert coverage[-1] == "RESULT MVP-ACC-02: FAIL"

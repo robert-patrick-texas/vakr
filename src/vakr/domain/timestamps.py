@@ -6,7 +6,9 @@ Every canonical timestamp in vakr is an aware ``datetime`` in UTC
 rejected rather than guessed at. On the wire and in storage a timestamp is an
 integer count of microseconds since 1970-01-01T00:00:00Z: integers sort,
 compare, and round-trip exactly in every language, while ``datetime`` itself
-has microsecond resolution, so nothing is lost (blueprint 7.4).
+has microsecond resolution, so nothing is lost (blueprint 7.4). A time in a
+file name is for people: ``file_stamp`` writes it in the master time zone
+with its offset from UTC (ADR-039).
 
 Dependencies:
     datetime: Aware UTC datetimes and exact ``timedelta`` arithmetic.
@@ -22,14 +24,19 @@ Example:
     1000000
     >>> from_epoch_us(1_000_000).isoformat()
     '1970-01-01T00:00:01+00:00'
+    >>> file_stamp(datetime(2026, 11, 13, 2, 0, tzinfo=UTC), UTC)
+    '20261113T020000+0000'
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 from vakr.domain.errors import ValidationError
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 """The zero point of the microsecond encoding."""
+
+FILE_STAMP = "%Y%m%dT%H%M%S%z"
+"""A time in a file name, such as ``20261112T210000-0500``, as hirdir writes it (ADR-039)."""
 
 _ONE_US = timedelta(microseconds=1)
 _MIN_US = (datetime(1, 1, 1, tzinfo=UTC) - EPOCH) // _ONE_US
@@ -132,3 +139,23 @@ def from_epoch_us(value: int) -> datetime:
     if not _MIN_US <= value <= _MAX_US:
         raise ValidationError(f"timestamp {value} us is outside the representable range")
     return EPOCH + timedelta(microseconds=value)
+
+
+def file_stamp(moment: datetime, zone: tzinfo) -> str:
+    """Write a moment for a file name, in the master time zone with its offset (ADR-039).
+
+    The offset tells apart two names made in the hour that comes twice when
+    clocks go back. Code that orders such names compares the moments, never
+    the text.
+
+    Args:
+        moment: An aware time.
+        zone: The master time zone.
+
+    Returns:
+        str: Such as ``20261112T210000-0500``.
+
+    Raises:
+        None
+    """
+    return moment.astimezone(zone).strftime(FILE_STAMP)

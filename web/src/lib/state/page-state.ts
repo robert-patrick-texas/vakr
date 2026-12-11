@@ -20,7 +20,9 @@
  * @packageDocumentation
  */
 import { ApiFailure, describeFailure } from '#lib/api/errors.ts';
+import { masterZone } from '#lib/api/session.svelte.ts';
 import type { HealthView } from '#lib/api/types.ts';
+import { formatZoned } from '#lib/format/time.ts';
 
 export type Blocking = 'loading' | 'signed-out' | 'denied' | 'not-found' | 'unavailable' | 'failed';
 
@@ -54,13 +56,13 @@ const BLOCKING: Record<string, Blocking> = {
 };
 
 /**
- * Format a fetch time for a stale note, in the browser's zone (the note is about the browser).
+ * Format a fetch time for a stale note, in the master time zone (ADR-039).
  *
  * @param epochMs - When the shown answer arrived.
- * @returns Such as `14:05:09`.
+ * @returns Such as `14:05:09 EST`.
  */
 export function fetchedAt(epochMs: number): string {
-	return new Date(epochMs).toLocaleTimeString(undefined, { hour12: false });
+	return formatZoned(new Date(epochMs), masterZone()).slice(11);
 }
 
 /**

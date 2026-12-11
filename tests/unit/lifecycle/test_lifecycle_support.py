@@ -176,9 +176,9 @@ def test_backup_restore_prune_and_naming(tmp_path: Path) -> None:
     _db(state / "meta.db", "before")
     (state / "odd.db").write_bytes(b"not sqlite")
     archive = backup.create_backup(config, state, store, T0)
-    assert archive.name == "pre-update-20261020T031500Z.tar.gz"
+    assert archive.name == "pre-update-20261020T031500+0000.tar.gz"
     assert archive.stat().st_mode & 0o777 == 0o600
-    assert backup.create_backup(config, state, store, T0).name.endswith("Z-1.tar.gz")
+    assert backup.create_backup(config, state, store, T0).name.endswith("+0000-1.tar.gz")
     (config / "conf.d/10.toml").write_text("a = 2\n")
     (config / "new.toml").write_text("added later\n")
     (state / "meta.db").unlink()

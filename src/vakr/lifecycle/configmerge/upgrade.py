@@ -202,9 +202,10 @@ def upgrade(
         catalog: Option catalog.
         migrations: Full migration chain.
         layout: Where operator files live.
-        backup_root: Directory receiving ``<UTC timestamp>/`` backups.
+        backup_root: Directory receiving ``<timestamp>/`` backups.
         dry_run: Compute and return the diff without writing.
-        now: Backup timestamp; ``None`` means now.
+        now: Backup timestamp, in the zone the name shows, with its offset;
+            ``None`` means now, in UTC.
 
     Returns:
         UpgradeResult: The changes, their diff, and the backup location.

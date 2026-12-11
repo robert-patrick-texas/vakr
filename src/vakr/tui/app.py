@@ -27,6 +27,7 @@ from textual.app import App
 from textual.binding import Binding, BindingType
 
 from vakr.query import StatusSource
+from vakr.query.zone import DEFAULT_ZONE
 from vakr.tui.list_screen import DeviceListScreen
 from vakr.tui.modals import HelpScreen
 from vakr.version import get_version
@@ -61,7 +62,7 @@ class VakrTui(App[None]):
         source: StatusSource,
         *,
         refresh_s: float,
-        zone: str = "",
+        zone: str = DEFAULT_ZONE,
         data: str = "",
         node: str = "",
     ) -> None:
@@ -70,7 +71,7 @@ class VakrTui(App[None]):
         Args:
             source: Where the views come from.
             refresh_s: Seconds between automatic refreshes (E.29 bounds).
-            zone: Display timezone name; empty means the host's (TIME-002).
+            zone: The master time zone's name (TIME-002, ADR-039).
             data: The data path for the header, such as ``"vakr-api socket"``; empty to omit.
             node: This node's position and role (MPOS-003), such as ``"west (peer of ...)"``.
 

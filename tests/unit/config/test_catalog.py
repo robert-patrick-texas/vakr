@@ -64,8 +64,8 @@ def test_packaged_catalog_matches_appendix_e15_and_the_task_list() -> None:
     """
     catalog = project.catalog()
     defaults = catalog.defaults()
-    assert catalog.config_version == 1
-    assert project.migrations() == ()
+    assert catalog.config_version == 2
+    assert [(m.source, m.target) for m in project.migrations()] == [(1, 2)]  # ADR-039
     assert defaults["profile.name"] == "compact"
     profile = catalog.option("profile.name")
     assert profile is not None

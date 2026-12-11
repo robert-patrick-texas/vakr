@@ -117,7 +117,7 @@ def test_rename_and_move_keep_values_comments_backup_and_diff(
     assert "[upgrade]" not in text
     assert "[legacy]" not in text
     assert text.index("channel =") < text.index("hold_version =") < text.index("[poll]")
-    assert result.backup == tmp_path / "backups/20261020T010203Z"
+    assert result.backup == tmp_path / "backups/20261020T010203+0000"
     assert (result.backup / "config.toml").read_text() == v1_config
     assert '-track = "beta"  # pilot channel' in result.diff
     assert '+channel = "prerelease"  # pilot channel' in result.diff
@@ -334,4 +334,4 @@ def test_file_without_config_version_is_treated_as_version_one(
     assert result.versions == {str(dropin): 1}
     upgrade(catalog4, migrations4, layout, tmp_path / "backups")
     assert dropin.read_text().startswith("# mine\nconfig_version = 4\n")
-    assert fileio.stamp(NOW) == "20261020T010203Z"
+    assert fileio.stamp(NOW) == "20261020T010203+0000"

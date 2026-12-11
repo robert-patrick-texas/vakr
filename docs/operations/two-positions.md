@@ -43,7 +43,7 @@ The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a
 $ sudo vakr setup --role primary --position east
 $ sudo systemctl restart vakr.target
 $ sudo vakr replication token create west
-created replication token west, expires 2027-10-22 (id 0190...). It is shown once:
+created replication token west, expires 2027-10-22 10:40:12 EDT (id 0190...). It is shown once:
 
     vkr_...
 
@@ -124,7 +124,7 @@ A partition needs nothing from you: the peer polls on with its last-known metada
    $ vakr node status
    role peer, position west
    primary https://vakr-east.example.net (east)
-   newest metadata pull: 2026-10-27T09:58:12+00:00 (42 min ago)
+   newest metadata pull: 2026-10-27 05:58:12 EDT (42 min ago)
    ```
 
    Edits made on the primary after that pull are not on the peer.
@@ -132,10 +132,10 @@ A partition needs nothing from you: the peer polls on with its last-known metada
 
    ```console
    $ sudo vakr node promote
-   newest metadata pull: 2026-10-27T09:58:12+00:00 (42 min ago); edits made on the old primary after it are not on this node
+   newest metadata pull: 2026-10-27 05:58:12 EDT (42 min ago); edits made on the old primary after it are not on this node
    old primary https://vakr-east.example.net: tcp: cannot connect to vakr-east.example.net:443: timed out
    Promote this node now? [y/N]: y
-   promoted: node.role = primary in /etc/vakr/config.toml; backup /var/lib/vakr/config-backups/20261027T104012Z
+   promoted: node.role = primary in /etc/vakr/config.toml; backup /var/lib/vakr/config-backups/20261027T064012-0400
    restarted vakr-collector.service and vakr-api.service (if they were running)
    ```
 
@@ -167,7 +167,7 @@ Make the old primary a peer of the new one:
 $ sudo vakr node demote
 new primary https://vakr-west.example.net: answers as primary
 Demote this node now? [y/N]: y
-demoted: node.role = peer in /etc/vakr/config.toml; backup /var/lib/vakr/config-backups/20261027T120301Z
+demoted: node.role = peer in /etc/vakr/config.toml; backup /var/lib/vakr/config-backups/20261027T080301-0400
 the collector replaces this node's metadata with https://vakr-west.example.net's at its next successful pull, after a backup; `vakr node status` reports it
 restarted vakr-collector.service and vakr-api.service (if they were running)
 ```
@@ -184,12 +184,12 @@ restarted vakr-collector.service and vakr-api.service (if they were running)
 $ vakr node status
 role peer, position east
 primary https://vakr-west.example.net (west)
-newest metadata pull: 2026-10-27T12:04:10+00:00 (20 s ago)
-newest role change: demote at 2026-10-27T12:03:01+00:00 by cli:alice (sudo)
-resynced at 2026-10-27T12:03:15+00:00 from https://vakr-west.example.net: 3 local row(s) discarded, 2 metadata edit(s) here since 2026-10-27T09:58:12+00:00; backup /var/lib/vakr/backups/metadata-20261027T120315Z.db
+newest metadata pull: 2026-10-27 08:04:10 EDT (20 s ago)
+newest role change: demote at 2026-10-27 08:03:01 EDT by cli:alice (sudo)
+resynced at 2026-10-27 08:03:15 EDT from https://vakr-west.example.net: 3 local row(s) discarded, 2 metadata edit(s) here since 2026-10-27 05:58:12 EDT; backup /var/lib/vakr/backups/metadata-20261027T080315-0400.db
   discarded replaced device edge-sw1
   discarded removed device lab-r7
-  edit 2026-10-27T11:20:05+00:00 cli:bob (sudo) device.create: ...
+  edit 2026-10-27 07:20:05 EDT cli:bob (sudo) device.create: ...
 ```
 
 To keep a discarded edit, make it again on the new primary. The rows are in the backup if you need the old values: `vakr db status --database FILE` checks it.

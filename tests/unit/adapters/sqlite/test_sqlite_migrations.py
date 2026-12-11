@@ -11,6 +11,7 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/test_sqlite_migrations.py
 """
 
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -238,8 +239,8 @@ def test_mig005_destructive_step_needs_flag_and_verified_backup(tmp_path: Path) 
             later.migrate(allow_destructive=allow, verified_backup=backup)
         assert [m.name for m in caught.value.destructive] == ["drop_site_index"]
         assert "--allow-destructive" in str(caught.value)
-    copy = later.backup(tmp_path / "backups")
-    assert copy.name == "metadata-20261020T031500Z.db"
+    copy = later.backup(tmp_path / "backups", UTC)
+    assert copy.name == "metadata-20261020T031500+0000.db"
     assert verify_backup(copy, later.family, CURRENT)
     with pytest.raises(DestructiveMigrationError):
         later.migrate(allow_destructive=False, verified_backup=copy)

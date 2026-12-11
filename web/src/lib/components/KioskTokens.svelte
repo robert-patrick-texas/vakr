@@ -16,7 +16,8 @@ Example: `<KioskTokens />`
 	import { api, unwrap, unwrapEmpty } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import type { KioskIssued, KioskTokenOut } from '#lib/api/types.ts';
-	import { formatDate } from '#lib/kiosk/expiry.ts';
+	import { masterZone } from '#lib/api/session.svelte.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from './PageStatus.svelte';
 
@@ -134,7 +135,7 @@ Example: `<KioskTokens />`
 			</p>
 			<p>
 				On the display, open <code>{issued.setup_path}</code> on this vakr address and paste the
-				token. It expires {formatDate(new Date(issued.kiosk.expires_at))}.
+				token. It expires {formatZoned(issued.kiosk.expires_at, masterZone())}.
 			</p>
 		</div>
 	{/if}
@@ -160,8 +161,8 @@ Example: `<KioskTokens />`
 							<tr>
 								<th scope="row">{t.label}</th>
 								<td>{t.live ? 'live' : 'expired'}</td>
-								<td>{formatDate(new Date(t.expires_at))}</td>
-								<td>{t.last_used_at ? formatDate(new Date(t.last_used_at)) : 'never'}</td>
+								<td>{formatZoned(t.expires_at, masterZone())}</td>
+								<td>{t.last_used_at ? formatZoned(t.last_used_at, masterZone()) : 'never'}</td>
 								<td>{t.created_by}</td>
 								<td>
 									{#if confirming?.id === t.id}

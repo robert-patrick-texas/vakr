@@ -92,7 +92,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Who am I (role, CSRF token, expiry)
+         * Who am I (role, time zone, CSRF token, expiry)
          * @description Describe the caller.
          */
         get: operations["session_api_v1_auth_session_get"];
@@ -3850,6 +3850,8 @@ export interface components {
          *             ``local`` (socket).
          *         name: Username, ``kiosk:<label>``, or ``local:<account>``.
          *         role: ``admin`` or ``operator``.
+         *         timezone: The master time zone's IANA name: the browser shows every time
+         *             in it (TIME-003, ADR-039).
          *         csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).
          *         expires_at: Absolute expiry of the session, or of a kiosk display's token.
          *         idle_timeout_s: The session ends after this long without a request (users only).
@@ -3868,6 +3870,8 @@ export interface components {
             name: string;
             /** Role */
             role: string;
+            /** Timezone */
+            timezone: string;
             /** User Id */
             user_id?: string | null;
         };
@@ -3905,7 +3909,7 @@ export interface components {
          *         name: Display name.
          *         code: Short code.
          *         region: Region label, free text.
-         *         timezone: IANA zone for local displays.
+         *         timezone: IANA zone, information only; times are shown in the master time zone.
          *         description: Free text.
          *         retired: Removed by an admin; no device may name it (E.37).
          */
@@ -4318,7 +4322,7 @@ export interface components {
          *         start: Window start (UTC, inclusive).
          *         end: Window end (UTC, exclusive).
          *         preset: The preset used, such as ``24h``; ``None`` for a custom range.
-         *         timezone: Display timezone (IANA name; TIME-002, TIME-003).
+         *         timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).
          *         site_timezone: The subject's site zone, when it has one.
          */
         WindowView: {

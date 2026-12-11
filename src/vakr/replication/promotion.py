@@ -31,10 +31,10 @@ Example:
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, tzinfo
 
 from vakr.config.node import PEER, PRIMARY, NodeSettings
-from vakr.query.text import age_text
+from vakr.query.text import age_text, shown
 from vakr.replication.client import EgressError, PartnerError, PartnerReader
 from vakr.replication.status import PullStatus
 from vakr.replication.token_file import TokenFileError
@@ -125,7 +125,7 @@ def probe_partner(url: str, client_of: Callable[[str], PartnerReader]) -> Partne
 
 
 def promote_decision(node: NodeSettings, pull: PullStatus | None, probe: PartnerProbe, *,
-                     force: bool, now: datetime) -> Decision:  # fmt: skip
+                     force: bool, now: datetime, zone: tzinfo) -> Decision:  # fmt: skip
     """Check promotion's preconditions on this node.
 
     Args:
@@ -134,6 +134,7 @@ def promote_decision(node: NodeSettings, pull: PullStatus | None, probe: Partner
         probe: What the primary answered just now.
         force: ``--force``: override the refusals that concern the old primary.
         now: Current time (UTC).
+        zone: The master time zone, for the newest pull's time (ADR-039).
 
     Returns:
         Decision: The preconditions and any refusals.
@@ -153,7 +154,7 @@ def promote_decision(node: NodeSettings, pull: PullStatus | None, probe: Partner
                 "it would start with no inventory or accounts; pass --force to promote it "
                 "anyway")  # fmt: skip
     else:
-        found.lines.append(f"newest metadata pull: {pull.last_success_at} "
+        found.lines.append(f"newest metadata pull: {shown(pull.last_success_at, zone)} "
                            f"({age_text(age)} ago); edits made on the old primary after it "
                            "are not on this node")  # fmt: skip
     found.lines.append(f"old primary {probe.url}: {probe.detail}")

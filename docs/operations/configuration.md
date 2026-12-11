@@ -31,7 +31,7 @@ Useful commands: `vakr config show-effective --sources` prints every effective v
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `time.timezone` | str (timezone) | `""` | restart | v0.1.0 | IANA timezone for displayed times and day boundaries, for example America/New_York. Empty means the host timezone. |
+| `time.timezone` | str (timezone) | `"America/New_York"` | restart | v0.1.0 | The master time zone: the IANA zone in which vakr shows every time, the same for every user, for example Europe/Berlin. It holds for the web UI, the TUI, the command line, and the names of backup and export files. Storage, the API, JSON and CSV content, and logs stay in UTC (ADR-039). |
 
 ### `[update]`
 

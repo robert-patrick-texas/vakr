@@ -867,8 +867,8 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | ID | Requirement |
 |---|---|
 | TIME-001 | Canonical stored timestamps shall be UTC. |
-| TIME-002 | Display timezone defaults to the Linux host timezone. |
-| TIME-003 | An administrator may configure an IANA timezone for web, TUI, reports, and operator-facing event times. |
+| TIME-002 | vakr shows every time in one master time zone, the same for every person and view: the `time.timezone` setting, `America/New_York` by default. The host's zone plays no part (ADR-039). |
+| TIME-003 | An administrator may configure the master time zone as any IANA zone. It holds for web, TUI, command-line text, reports, operator-facing event times, and the times in backup and export file names. Each shown time names its zone and uses the 24-hour clock (ADR-039). |
 | TIME-004 | Machine-readable API timestamps shall be ISO 8601 with `Z` or an explicit offset; UTC is preferred. |
 | TIME-005 | Current-state read models shall expose observation age and freshness, not just the latest state value. |
 | TIME-006 | Freshness thresholds shall derive from effective interval with configurable minimums and multipliers; stale data shall not be presented as current. |
@@ -1766,7 +1766,7 @@ Interface detail contains:
 
 All graphs shall:
 
-- use the configured display timezone;
+- use the master time zone (TIME-002), named on the graph;
 - show range presets 1h, 6h, 24h, 7d, 30d, 90d, and 400d;
 - support a custom bounded range;
 - show cursor time/value and series legend;
@@ -2564,6 +2564,18 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | WEB-T09 | Accessibility | Non-color state | State remains unambiguous in grayscale/color-blind simulation and screen-reader labels | UI-011 |
 | WEB-T10 | Security | Local assets/CSP | No external runtime asset requests; CSP and headers pass assertions | UI-012, SEC-013 |
 | WEB-T11 | UI/Performance | Device interface graph view | Compact graph cards render in required order, lazy-load in bounded pages, and do not issue one unbounded query for all interfaces | UI-016, UI-006 |
+| TIME-T01 | Unit | Master time zone source | The zone is `time.timezone`, `America/New_York` by default; the host's zone (`TZ`) changes nothing; an unknown name gives the default zone | TIME-002 |
+| TIME-T02 | Unit | Config migration 1 to 2 | An empty `time.timezone` at version 1 loads, and `config upgrade` writes, as `America/New_York`; another zone is kept; an empty zone at version 2 is refused | TIME-002, CFGM-002 |
+| TIME-T03 | Contract | Session answer | Sign-in, `GET /api/v1/auth/session`, and the kiosk exchange name the master time zone; times in the answer stay UTC | TIME-003, TIME-004 |
+| TIME-T04 | Unit | File names | Backup and export names carry the master time zone with its offset (`20261112T210000-0500`); the hour that comes twice gives two names; archives are ordered by time, never by the text of the name; export content stays UTC | TIME-003, TIME-004 |
+| TIME-T05 | CLI | Command-line text | Text output shows each time in the master time zone on the 24-hour clock with the zone named; `--json` stays UTC | TIME-003, TIME-004 |
+| TIME-T06 | UI unit | Web zone store | Pages read the zone from the session answer, never from the browser; before the answer it is `UTC`, named | TIME-003 |
+| TIME-T07 | UI unit | Web time formats | Each time is `YYYY-MM-DD HH:MM:SS` with the zone's short name, across daylight saving time and the repeated hour; an unknown zone gives `UTC`, named | TIME-003 |
+| TIME-T08 | UI | Single times on pages | With the browser in another zone, reviews and collector health show times in the master time zone, named | TIME-003 |
+| TIME-T09 | UI | One zone in every view | The session answer, a graph's zone label, the state timeline, the device's graph cards, and the overview's event times name the same zone | TIME-002, TIME-003 |
+| TIME-T10 | Unit | Only IANA zones | `time.timezone` and a site's zone refuse `localtime`, `posixrules`, `Factory`, and the empty name, with a message that names an example zone; a real zone passes | TIME-002, CONF-009 |
+| TIME-T11 | CLI | One fallback | A command that cannot read the configuration, or finds no IANA zone in it, uses `America/New_York`, says why on stderr in one line, and still names the zone beside each time | TIME-002, TIME-003 |
+| TIME-T12 | CLI | Long zone names | Time columns in command tables fit a zone whose short name is longer than three letters, such as `+0545` | TIME-003 |
 | DASH-T01 | Unit | Top utilization ranking | Default 15-minute p95 directional utilization and denominator are exact | DASH-003, RATE-008 |
 | DASH-T02 | Unit | Top error ranking | Valid error deltas/ppm rank correctly; raw cumulative values never rank | DASH-004 |
 | DASH-T03 | Unit | Incomplete coverage | Ranking excludes/labels invalid baselines and partial coverage | DASH-005 |
@@ -3625,6 +3637,7 @@ Statuses: `Not started`, `In progress`, `Implemented`, `Verified`, `Deferred-app
 | ADR-036 | Dependency currency: the newest release of everything with no minimum age; a recorded exception only after a failed vakr test, revisited at the dependency's next release; the release gate runs when the release starts ([ADR-036](docs/adr/ADR-036-dependency-currency.md)) | Accepted 2026-10-27 (owner's direction); details for owner review |
 | ADR-037 | Inventory from hirdir: hirdir's HID as the key of a site, a device, an operator and a circuit; shared fields under hirdir's names; a circuit's IDs and rates as hirdir and sunstone hold them; inventory pulled from hirdir and what vakr sees reported back; an integration reader ([ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md)) | Proposed 2026-11-26 (the owner's direction; details for review); to be built before the production install (owner, 2026-11-26) |
 | ADR-038 | Observed hardware (ENTITY-MIB serial numbers and models), a copy of hirdir's catalog, a device's form (stack, cluster), and object sets matched by model and form ([ADR-038](docs/adr/ADR-038-observed-hardware-and-object-sets.md)) | Proposed 2026-11-26 (the owner's direction; details for review); after the 14-day parallel run (owner, 2026-11-26) |
+| ADR-039 | One master time zone for the whole application, as in hirdir and sunstone: `time.timezone`, `America/New_York` by default; every shown time and every file name in it, named; storage, the API, and machine output in UTC ([ADR-039](docs/adr/ADR-039-master-time-zone.md)) | Accepted 2026-12-10 (the Architect's decision) |
 
 ## Appendix D. Recommended first implementation milestone
 
@@ -4271,7 +4284,7 @@ Decisions taken with the M4 query services:
 3. **Error rankings include logical interfaces.** E.17 #15 removes tunnels and other logical interfaces from utilization rankings, because their speed is nominal. Errors need no denominator, so those interfaces still rank by errors.
 4. **Packets for errors per million.** Interface samples store packet rates, not packet deltas. The packets of a sample are `(in_pps + out_pps) × elapsed`, summed over the counted samples and rounded once.
 5. **Default positions.** The local collector is `scheduler.collector_name`, else the short host name when the caller passes it (`settings_from_config(config, hostname)`). Traffic graphs, rankings, and lists default to the local collector. Without one, traffic graphs show every position, and rankings and lists use the first position in natural order. Latency graphs always show every position (MPOS-T04). A view never merges positions (MPOS-008).
-6. **Display timezone.** The zone is `time.timezone` when it is a known IANA zone. Otherwise it is the host's zone (TIME-002), from `TZ` or the `/etc/localtime` link, and otherwise `UTC`. The subject's site zone is disclosed beside it when the site has one.
+6. **The master time zone** (ADR-039, the Architect's decision of 2026-12-10). The zone is `time.timezone`, `America/New_York` by default; the host's zone plays no part (TIME-002). A name that is not an IANA zone in the host's tz database, which only an unvalidated configuration can hold, gives the default zone; `localtime`, the host's own zone, is such a name. The session answer and every graph and ranking answer name the zone, and the subject's site zone is disclosed beside it, as information only, when the site has one.
 7. **Gap points and markers.** A native gap point sits one interval after the earlier sample. Quality flags become merged marker stretches: restart, discontinuity, baseline, partial, collector, over capacity, and gap. The stretch before the first point and the stretch after the last point are gaps when they are longer than the threshold.
 8. **Loss in buckets.** Rollup buckets compute loss from summed probe counts (RET-008). Native buckets average per-poll loss percentages, which is equal to counted loss when every poll sent the same number of probes. That holds at the E.9 default of 5; a mixed probe count would need a probe-count series.
 9. **Smoke.** Every probe is shown for windows of at most 1,200 polls. Longer windows show the band between the lowest and highest per-poll median in each bucket. Re-bucketed rollups do not show their p95, because the p95 values of different buckets cannot be combined.

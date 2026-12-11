@@ -6,8 +6,8 @@ a service reads the value, which keeps a bad edit from silently changing
 collection behaviour (CONF-009, section 11.4).
 
 Dependencies:
-    re, urllib.parse, zoneinfo: Pattern, URL, and IANA timezone checks from
-        the standard library only.
+    re, urllib.parse: Pattern and URL checks from the standard library only.
+    values: The specifications, durations, and the IANA time zone names.
 
 Safety:
     Messages never repeat the offending value, because an operator may paste
@@ -19,12 +19,11 @@ Example:
 """
 
 import re
-import zoneinfo
 from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
-from .values import ValueSpec, parse_duration
+from .values import ValueSpec, known_zone, parse_duration
 
 
 def problems(spec: ValueSpec, value: Any) -> list[tuple[str, str]]:
@@ -144,7 +143,7 @@ def _check_str(spec: ValueSpec, value: Any) -> str | None:
         return "expected a string"
     if spec.pattern and not re.search(spec.pattern, value):
         return f"must match {spec.pattern}"
-    return _FORMATS[spec.text_format](value) if value and spec.text_format else None
+    return _FORMATS[spec.text_format](value) if spec.text_format else None
 
 
 def _check_number(spec: ValueSpec, value: Any) -> str | None:
@@ -190,7 +189,7 @@ def _check_url(value: str) -> str | None:
     """Require an http(s) URL without embedded credentials (EGRESS-001).
 
     Args:
-        value: Non-empty string.
+        value: The string; empty means no URL.
 
     Returns:
         str | None: Error message, or ``None`` when valid.
@@ -198,6 +197,8 @@ def _check_url(value: str) -> str | None:
     Raises:
         None
     """
+    if not value:
+        return None
     try:
         parts = urlsplit(value)
         has_credentials = parts.username is not None or parts.password is not None
@@ -211,10 +212,10 @@ def _check_url(value: str) -> str | None:
 
 
 def _check_timezone(value: str) -> str | None:
-    """Require an IANA timezone name known to the host's tz database.
+    """Require an IANA time zone known to the host's tz database, never the host's own zone.
 
     Args:
-        value: Non-empty string.
+        value: The string; empty names no zone.
 
     Returns:
         str | None: Error message, or ``None`` when valid.
@@ -222,18 +223,14 @@ def _check_timezone(value: str) -> str | None:
     Raises:
         None
     """
-    try:
-        zoneinfo.ZoneInfo(value)
-    except ValueError, zoneinfo.ZoneInfoNotFoundError:
-        return "expected an IANA timezone such as America/New_York"
-    return None
+    return None if known_zone(value) else "expected an IANA timezone such as America/New_York"
 
 
 def _check_pattern(value: str) -> str | None:
     """Require ``re:`` patterns to compile; other values are plain keywords.
 
     Args:
-        value: Non-empty string.
+        value: The string; empty means no pattern.
 
     Returns:
         str | None: Error message, or ``None`` when valid.

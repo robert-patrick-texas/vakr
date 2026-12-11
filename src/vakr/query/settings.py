@@ -9,6 +9,7 @@ every query is bounded).
 
 Dependencies:
     vakr.config: The effective configuration and option catalog.
+    vakr.query.zone, vakr.query.text: The master time zone (ADR-039).
     vakr.logic.icmp, vakr.logic.status: ICMP policy and restart window.
     vakr.scheduler.hashing: The local collector's name, resolved as the collector does.
 
@@ -22,15 +23,19 @@ Example:
 """
 
 from dataclasses import dataclass, field
+from datetime import tzinfo
+from pathlib import Path
 from typing import Any
 
 from vakr.config import project
-from vakr.config.loader import EffectiveConfig
+from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_config
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
-from vakr.lifecycle.configmerge import parse_duration
+from vakr.lifecycle.configmerge import known_zone, parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
 from vakr.logic.status import RECENT_RESTART_WINDOW_S
+from vakr.query.text import display_zone
+from vakr.query.zone import DEFAULT_ZONE, zone_name
 from vakr.scheduler.hashing import resolve_collector_name
 
 DEFAULT_REFRESH_S = 10.0
@@ -69,7 +74,7 @@ class QuerySettings:
         strategy: ``polling.reachability_strategy``.
         icmp_policy: ICMP thresholds, for the "Packet loss / Latency" label.
         restart_window_s: How long a detected restart keeps a device amber.
-        timezone: ``time.timezone``; empty means the host timezone.
+        timezone: ``time.timezone``, the master time zone (ADR-039).
         limits: Read bounds.
         local_collector: This node's collector name (``scheduler.collector_name``,
             else the short host name); empty when unknown. Traffic graphs and
@@ -80,7 +85,7 @@ class QuerySettings:
     strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED
     icmp_policy: IcmpPolicy = DEFAULT_POLICY
     restart_window_s: float = RECENT_RESTART_WINDOW_S
-    timezone: str = ""
+    timezone: str = DEFAULT_ZONE
     limits: QueryLimits = field(default_factory=QueryLimits)
     local_collector: str = ""
 
@@ -149,3 +154,66 @@ def refresh_from_config(config: EffectiveConfig) -> float:
         ValueError: If the value is not a duration.
     """
     return parse_duration(_get(config, "tui.refresh_interval"))
+
+
+def zone_from_config(config: EffectiveConfig) -> str:
+    """Read the master time zone's name (TIME-002, TIME-003, ADR-039).
+
+    Args:
+        config: Effective configuration; one without the key gives the default.
+
+    Returns:
+        str: An IANA zone name; the default zone when the configured one is
+        not an IANA zone on this host.
+
+    Raises:
+        None
+    """
+    return zone_name(str(_get(config, "time.timezone")))
+
+
+def config_zone(config: EffectiveConfig, problem: str | None = None) -> tuple[tzinfo, str | None]:
+    """Return the master time zone, and why it may not be the zone the operator meant.
+
+    Args:
+        config: Effective configuration.
+        problem: Why the configuration may be incomplete; ``None`` when it
+            loaded cleanly.
+
+    Returns:
+        tuple[tzinfo, str | None]: The zone, and the problem to warn about,
+        or ``None``. A ``time.timezone`` that is not an IANA zone is such a
+        problem; the zone is then the default one, America/New_York.
+
+    Raises:
+        None
+    """
+    configured = config.get("time.timezone")
+    if configured is not None and not known_zone(str(configured)):
+        problem = "time.timezone is not an IANA time zone"
+    return display_zone(zone_from_config(config)), problem
+
+
+def read_zone(config_dir: Path) -> tuple[tzinfo, str | None]:
+    """Read the master time zone from the operator files, leniently (ADR-039).
+
+    Commands use it, so a broken file never stops a listing; services load
+    strictly and use ``zone_from_config``. Every failure gives the one
+    fallback, the default zone.
+
+    Args:
+        config_dir: The operator files.
+
+    Returns:
+        tuple[tzinfo, str | None]: As ``config_zone``; the problem also
+        covers files that cannot be read or that have problems.
+
+    Raises:
+        None
+    """
+    try:
+        config = load_effective_config(config_dir, strict=False)
+    except (ConfigError, OSError) as exc:
+        reason = str(exc).partition("\n")[0]
+        return config_zone(EffectiveConfig({}), f"cannot read the configuration ({reason})")
+    return config_zone(config, "the configuration has problems" if config.issues else None)

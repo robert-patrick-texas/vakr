@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from cryptography import x509
@@ -951,6 +952,7 @@ def make_harness(root: Path, signer: Signer, http: FakeHttp | None) -> Harness:
         lock_file=root / "run/self-update.lock",
         config_dir=root / "etc",
         db_dir=root / "state",
+        zone=ZoneInfo("America/New_York"),  # backup names, as vakr binds it (ADR-039)
     )
     events: list[tuple[str, str]] = []
 

@@ -17,6 +17,7 @@ import os
 import sqlite3
 import tarfile
 import time
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -84,7 +85,7 @@ def _layout(tmp_path: Path) -> Layout:
     """
     return Layout(cache_root=tmp_path / "cache", backups_dir=tmp_path / "update/backups",
                   state_file=tmp_path / "update/update-state.json", lock_file=tmp_path / "lock",
-                  config_dir=tmp_path / "etc", db_dir=tmp_path / "state",
+                  config_dir=tmp_path / "etc", db_dir=tmp_path / "state", zone=UTC,
                   legacy_backups_dir=tmp_path / "state/backups",
                   legacy_state_file=tmp_path / "state/update-state.json")  # fmt: skip
 

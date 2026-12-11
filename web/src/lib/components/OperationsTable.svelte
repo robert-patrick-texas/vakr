@@ -10,7 +10,8 @@ Example: `<OperationsTable />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { formatInstant } from '#lib/format/time.ts';
+	import { masterZone } from '#lib/api/session.svelte.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import { outcomeText } from '#lib/operations/words.ts';
 	import { operationsQuery } from '#lib/query/reads-operations.ts';
@@ -31,7 +32,7 @@ Example: `<OperationsTable />`
 					<caption class="sr-only">Recent admin operations, newest first</caption>
 					<thead>
 						<tr>
-							<th scope="col">Requested (UTC)</th>
+							<th scope="col">Requested</th>
 							<th scope="col">Device</th>
 							<th scope="col">By</th>
 							<th scope="col">Outcome</th>
@@ -40,7 +41,7 @@ Example: `<OperationsTable />`
 					<tbody>
 						{#each d.rows as op (op.id)}
 							<tr data-state={op.state}>
-								<td class="mono">{formatInstant(op.requested_at, 'UTC')}</td>
+								<td class="mono">{formatZoned(op.requested_at, masterZone())}</td>
 								<td><a href={deviceHref(op.device_id)}>{op.device_name ?? op.device_id}</a></td>
 								<td>{op.requested_by}</td>
 								<td>{outcomeText(op)}</td>

@@ -1,94 +1,54 @@
-"""The display timezone's IANA name, disclosed with history answers (TIME-002, TIME-003, UI-010).
+"""The master time zone's IANA name (TIME-002, TIME-003, UI-010, ADR-039).
 
-Stored and returned timestamps are UTC (TIME-001, TIME-004). A graph must
-still say which zone its axis is drawn in (12.6, API-006), and a browser
-can draw any IANA zone, so the services disclose a *name*: the configured
-``time.timezone`` when it is a known IANA zone, else the host's zone
-(TIME-002) from ``TZ`` or the ``/etc/localtime`` link, else ``UTC``. A
-site's own zone (``Site.timezone``) is disclosed beside it when the
-subject belongs to a site that has one, for views that offer site-local
-time.
+Stored and returned timestamps are UTC (TIME-001, TIME-004). Every time
+shown to a person is in one zone, the same for every user and view: the
+master time zone, ``time.timezone``, which is ``America/New_York`` unless
+the operator sets another (ADR-039). The host's own zone plays no part.
+The services disclose the zone's *name*, because a browser can draw any
+IANA zone. A name that is not an IANA zone in this host's tz database
+gives the one fallback, the default zone; only an unvalidated
+configuration can hold one. ``localtime`` and ``posixrules`` are such
+names: they are files, and ``localtime`` is the host's own zone. A site's
+own zone (``Site.timezone``) is information only: it is disclosed beside
+the master time zone when the subject belongs to a site that has one.
 
 Dependencies:
-    os, zoneinfo: Host zone lookup and validation.
+    vakr.lifecycle.configmerge: ``known_zone``, the check that validates
+        ``time.timezone``.
 
 Safety:
-    Reads one environment variable and one symbolic link; no secrets.
+    Pure; no secrets.
 
 Example:
-    >>> zone_name("America/Chicago"), zone_name("Not/AZone", host=False)
-    ('America/Chicago', 'UTC')
+    >>> zone_name("America/Chicago"), zone_name("localtime")
+    ('America/Chicago', 'America/New_York')
 """
 
-import os
-from functools import lru_cache
-from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from vakr.lifecycle.configmerge import known_zone
 
+DEFAULT_ZONE = "America/New_York"
+"""``time.timezone`` default (the Architect, 2026-12-10; ADR-039)."""
 UTC_NAME = "UTC"
-_LINK = "/etc/localtime"
 
 
-def _known(name: str) -> bool:
-    """Tell whether ``name`` is an IANA zone this host's tz database knows.
+def zone_name(configured: str) -> str:
+    """Return the master time zone's name (TIME-002, TIME-003).
 
     Args:
-        name: Candidate zone name.
+        configured: ``time.timezone``.
 
     Returns:
-        bool: True when ``ZoneInfo`` accepts it.
+        str: ``configured`` when it is a known IANA zone, else the default
+        zone (only an unvalidated configuration can hold another value);
+        ``UTC`` on a host whose tz database lacks both.
 
     Raises:
         None
     """
-    try:
-        ZoneInfo(name)
-    except ZoneInfoNotFoundError, ValueError:
-        return False
-    return True
-
-
-@lru_cache(maxsize=1)
-def host_zone_name() -> str:
-    """Return the host's IANA zone name, or ``UTC`` when it cannot be told.
-
-    Args:
-        None
-
-    Returns:
-        str: From ``TZ`` (without a leading ``:``), else the part of the
-        ``/etc/localtime`` link after ``zoneinfo/``, else ``UTC``.
-
-    Raises:
-        None
-    """
-    env = os.environ.get("TZ", "").lstrip(":")
-    if env and _known(env):
-        return env
-    try:
-        target = str(Path(_LINK).readlink())
-    except OSError:
-        return UTC_NAME
-    _, found, name = target.partition("zoneinfo/")
-    return name if found and _known(name) else UTC_NAME
-
-
-def zone_name(configured: str, *, host: bool = True) -> str:
-    """Return the display timezone name (TIME-002, TIME-003).
-
-    Args:
-        configured: ``time.timezone``; empty means the host's zone.
-        host: Fall back to the host's zone (False falls back to UTC; for tests).
-
-    Returns:
-        str: An IANA zone name.
-
-    Raises:
-        None
-    """
-    if configured:
-        return configured if _known(configured) else UTC_NAME
-    return host_zone_name() if host else UTC_NAME
+    for name in (configured, DEFAULT_ZONE):
+        if known_zone(name):
+            return name
+    return UTC_NAME
 
 
 def site_zone(name: str | None) -> str | None:
@@ -103,4 +63,4 @@ def site_zone(name: str | None) -> str | None:
     Raises:
         None
     """
-    return name if name and _known(name) else None
+    return name if name and known_zone(name) else None

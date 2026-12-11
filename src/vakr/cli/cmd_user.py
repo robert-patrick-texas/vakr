@@ -38,6 +38,7 @@ from vakr.cli.inventory_support import (
     require_store,
 )
 from vakr.cli.node_guard import refused_on_peer
+from vakr.cli.times import cli_zone
 from vakr.cli.user_support import (
     cli_actor,
     prompt_new_password,
@@ -123,7 +124,7 @@ def run_list(args: argparse.Namespace) -> int:
         users = user_admin(store).users()
     finally:
         store.close()
-    emit(args, user_lines(users), {"users": [user_row(u) for u in users]})
+    emit(args, user_lines(users, cli_zone()), {"users": [user_row(u) for u in users]})
     return EXIT_OK
 
 

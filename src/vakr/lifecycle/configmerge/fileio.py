@@ -17,7 +17,7 @@ Safety:
 
 Example:
     >>> stamp(datetime(2026, 10, 20, 1, 2, 3, tzinfo=UTC))
-    '20261020T010203Z'
+    '20261020T010203+0000'
 """
 
 import contextlib
@@ -33,18 +33,22 @@ NEW_FILE_MODE = 0o644
 
 
 def stamp(now: datetime | None = None) -> str:
-    """Format a UTC timestamp for backup directory names.
+    """Format a time for a backup directory name, with its offset from UTC.
+
+    The caller gives the moment in the zone the name shows (a project's
+    master time zone); the offset tells apart two names in the hour that
+    comes twice when clocks go back.
 
     Args:
-        now: Moment to format; ``None`` means the current time.
+        now: Aware moment to format; ``None`` means now, in UTC.
 
     Returns:
-        str: ``YYYYMMDDTHHMMSSZ``.
+        str: ``YYYYMMDDTHHMMSS±HHMM``, such as ``20261019T210203-0400``.
 
     Raises:
         None
     """
-    return (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S%z")
 
 
 def atomic_write(path: Path, data: bytes, like: Path | None = None) -> None:

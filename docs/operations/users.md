@@ -47,7 +47,7 @@ All `vakr user` commands are admin operations. Run them with `sudo` on the monit
 
 | Command | What it does |
 |---|---|
-| `vakr user list [--json]` | Lists accounts with role, state, and last login (UTC). JSON output never includes a password hash. |
+| `vakr user list [--json]` | Lists accounts with role, state, and last login, in the master time zone (`--json`: UTC). JSON output never includes a password hash. |
 | `vakr user add NAME --role admin\|operator [--display-name TEXT]` | Creates an account. Asks for the password twice. |
 | `vakr user passwd NAME` | Sets a new password. Asks twice. Ends all of that account's sessions. |
 | `vakr user disable NAME` | Locks the account and ends its sessions. |

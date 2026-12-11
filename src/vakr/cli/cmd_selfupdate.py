@@ -33,6 +33,7 @@ from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.cli.cmd_tls import DIAGNOSIS_TIMEOUT, STRICT_HINT, TRUST_HINT, build_egress_settings
 from vakr.cli.common import SubParsers
 from vakr.cli.selfupdate_extras import health_hook, new_options_lines
+from vakr.cli.times import zone_of
 from vakr.cli.tls_strict import FALLBACK
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.health.lifecycle_checks import check_update  # noqa: F401 - re-export for callers
@@ -236,6 +237,7 @@ def _updater(
         db_names=(METADATA_FILE,),
         legacy_backups_dir=paths.state_dir / "backups",
         legacy_state_file=paths.state_dir / "update-state.json",
+        zone=zone_of(config),  # backup names, as hirdir writes them (ADR-039)
     )
     emit = EventSink("vakr-update", echo_always=not unattended)
     kit = Toolkit(layout, hooks, (restart,), INSTALLER(run_command), run_command, emit, UTC_NOW)

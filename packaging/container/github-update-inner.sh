@@ -17,7 +17,12 @@ recommends_installed() {
     done
 }
 # Releases before root-only update storage (UPD-005) kept the archives beside the databases.
-newest_backup() { find /var/lib/vakr-update/backups /var/lib/vakr/backups -name 'pre-update-*.tar.gz' 2>/dev/null | sort | tail -1; }
+# Newest by modification time: names carry the master time zone's offset (ADR-039), and
+# such names do not sort by time as text.
+newest_backup() {
+    find /var/lib/vakr-update/backups /var/lib/vakr/backups -name 'pre-update-*.tar.gz' \
+        -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-
+}
 
 section "install v$FROM from GitHub (docs/operations/install.md)"
 apt_get update && apt_get install --no-install-recommends curl openssh-client ca-certificates

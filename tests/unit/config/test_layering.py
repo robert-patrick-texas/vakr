@@ -347,7 +347,7 @@ def test_overridden_invalid_values_are_not_reported(
         (b"[update\nchannel = 1\n", "invalid TOML"),
         (b"\xff\xfe[update]\n", "not valid UTF-8"),
         (b'config_version = "one"\n', "config_version: must be a positive integer"),
-        (b"config_version = 7\n", "newer than this release supports (1)"),
+        (b"config_version = 7\n", "newer than this release supports (2)"),
     ],
 )
 def test_unreadable_or_wrongly_versioned_files_are_reported(

@@ -13,7 +13,7 @@ Example: `<OverviewPanels overview={data} />`
 -->
 <script lang="ts">
 	import type { OverviewAnswer } from '#lib/query/reads.ts';
-	import { formatInstant } from '#lib/format/time.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { devicesHref, interfacesHref, deviceHref } from '#lib/links.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import Link from './Link.svelte';
@@ -76,7 +76,7 @@ Example: `<OverviewPanels overview={data} />`
 			<ul class="plain small">
 				{#each feed.rows as e, i (i)}
 					<li>
-						{formatInstant(e.at, zone)}
+						{formatZoned(e.at, zone)}
 						{#if e.device_id}<Link href={deviceHref(e.device_id)}>
 								{e.subject}
 							</Link>{:else}{e.subject}{/if}:

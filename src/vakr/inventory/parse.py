@@ -11,6 +11,7 @@ import row that omits a field keeps the stored value.
 Dependencies:
     vakr.policy.reader: Typed table reads that collect problems.
     vakr.inventory.parse_fields: Field readers.
+    vakr.lifecycle.configmerge: ``known_zone``, the IANA zone check.
 
 Safety:
     Pure: no I/O. Values are data; nothing is executed or included.
@@ -23,12 +24,12 @@ Example:
 
 from collections.abc import Callable, Collection, Mapping
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from vakr.domain.enums import AddressFamily, AdminState, InterestClass, ReachabilityStrategy
 from vakr.inventory import parse_fields as fields
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import AnnotationEntry, DeviceEntry, InventoryFile, SiteEntry
+from vakr.lifecycle.configmerge import known_zone
 from vakr.policy.reader import TableReader
 
 MAX_SITES = 1_000
@@ -97,11 +98,8 @@ def parse_site(
     before, r = len(issues), TableReader(table, at, issues, _SITE)
     name, code = fields.name(r, "name", required=True), fields.name(r, "code")
     region, zone = fields.name(r, "region"), fields.name(r, "timezone")
-    if zone is not None:
-        try:
-            ZoneInfo(zone)
-        except ZoneInfoNotFoundError, ValueError:
-            r.problem("timezone", f"{zone!r} is not an IANA timezone")
+    if zone is not None and not known_zone(zone):  # never localtime, the host's own zone
+        r.problem("timezone", f"{zone!r} is not an IANA timezone")
     description, uuid = (r.text("description") or "").strip(), fields.uuid_value(r, "uuid")
     if name is None or len(issues) > before:
         return None

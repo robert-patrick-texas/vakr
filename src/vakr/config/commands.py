@@ -9,6 +9,7 @@ defines the arguments; this module does the work.
 Dependencies:
     vakr.config.project: vakr's catalog, layout, and rendered texts.
     vakr.lifecycle.configmerge: Upgrade, annotation, and state tracking.
+    vakr.query.settings: The master time zone, in which backups are named.
 
 Safety:
     ``show-effective``, ``validate``, ``new-options`` (without
@@ -23,6 +24,7 @@ Example:
 import argparse
 import sys
 from collections.abc import Sequence
+from datetime import datetime
 
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
@@ -130,13 +132,15 @@ def run_upgrade(args: argparse.Namespace) -> int:
     Raises:
         None
     """
+    from vakr.query.settings import read_zone  # vakr.query imports vakr.config
+
     paths = InstallPaths.from_environment()
     layout = project.layout(args.config_dir or paths.config_dir)
     catalog = project.catalog()
+    now = datetime.now(read_zone(layout.config_dir)[0])  # the backup's name (ADR-039)
     try:
-        result = upgrade(
-            catalog, project.migrations(), layout, project.backup_root(paths), dry_run=args.dry_run
-        )
+        result = upgrade(catalog, project.migrations(), layout, project.backup_root(paths),
+                         dry_run=args.dry_run, now=now)  # fmt: skip
     except UpgradeError as exc:
         _report(exc.issues, "config upgrade refused, operator files unchanged")
         return 1
@@ -233,11 +237,13 @@ def _annotate(args: argparse.Namespace, paths: InstallPaths, options: Sequence) 
     Raises:
         OSError: If writing fails; written files are rolled back.
     """
+    from vakr.query.settings import read_zone  # vakr.query imports vakr.config
+
     layout = project.layout(args.config_dir or paths.config_dir)
+    now = datetime.now(read_zone(layout.config_dir)[0])  # the backup's name (ADR-039)
     try:
-        result, added = annotate(
-            project.catalog(), project.migrations(), layout, options, project.backup_root(paths)
-        )
+        result, added = annotate(project.catalog(), project.migrations(), layout, options,
+                                 project.backup_root(paths), now)  # fmt: skip
     except UpgradeError as exc:
         _report(exc.issues, "annotation refused, operator files unchanged")
         return 1

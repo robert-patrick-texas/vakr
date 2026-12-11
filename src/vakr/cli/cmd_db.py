@@ -58,6 +58,7 @@ from vakr.cli.db_targets import (
 )
 from vakr.cli.db_targets import targets as resolve_targets
 from vakr.cli.service_user import drop_to_service_user
+from vakr.cli.times import cli_zone
 from vakr.domain.errors import StorageError
 from vakr.ports.migrations import MigrationError, SchemaState, SchemaTooNewError
 
@@ -185,7 +186,7 @@ def run_status(args: argparse.Namespace) -> int:
     Raises:
         None
     """
-    blocks, codes = [], []
+    blocks, codes, zone = [], [], cli_zone()
     for target, manager in _targets(args):
         try:
             status = manager.status()
@@ -199,7 +200,7 @@ def run_status(args: argparse.Namespace) -> int:
             _fail(f"cannot read {target.path}: {exc}")
             codes.append(EXIT_PROBLEM)
             continue
-        blocks.append("\n".join([*render_status(status, report, label), *extra]))
+        blocks.append("\n".join([*render_status(status, report, label, zone), *extra]))
         sound = report is not None and report.ok
         current = status.state is SchemaState.CURRENT
         too_new = status.state is SchemaState.TOO_NEW
@@ -250,7 +251,8 @@ def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Nam
             _fail(status.detail)
             return EXIT_TOO_NEW if status.state is SchemaState.TOO_NEW else EXIT_PROBLEM
         # A version-0 database holds no data, so there is nothing to back up.
-        backup = manager.backup(path.parent / BACKUPS_DIR) if status.version > 0 else None
+        backups = path.parent / BACKUPS_DIR
+        backup = manager.backup(backups, cli_zone()) if status.version > 0 else None
         if backup is not None:
             print(f"backup: {backup}")
         confirmed = backup if args.backup_confirmed else None
@@ -281,10 +283,10 @@ def run_backup(args: argparse.Namespace) -> int:
     Raises:
         None
     """
-    codes = []
+    codes, zone = [], cli_zone()
     for target, manager in _targets(args):
         try:
-            copy = manager.backup(args.output or target.path.parent / BACKUPS_DIR)
+            copy = manager.backup(args.output or target.path.parent / BACKUPS_DIR, zone)
         except StorageError as exc:
             _fail(str(exc))
             codes.append(EXIT_PROBLEM)

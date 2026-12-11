@@ -2,7 +2,7 @@
 @component
 A kiosk dashboard's heading, how fresh its data is, and where a rotation stands (UI-013, UI-015).
 
-"Data as of 14:05:09 · refreshes every 30 s" says when the answer on
+"Data as of 14:05:09 EST · refreshes every 30 s" says when the answer on
 screen arrived, so a wall display never implies it is current when it is
 not; a failed refresh adds the page's own stale note below. In a
 rotation, "2 of 3 · next: WAN circuits in 40 s" and a pause button follow.

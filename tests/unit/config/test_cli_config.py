@@ -7,6 +7,7 @@ Every test relocates the installation with ``VAKR_ROOT`` so nothing touches
 
 Dependencies:
     pytest: Output capture, monkeypatching, temporary directories.
+    tests.unit.config.conftest: ``root``, a relocated installation.
 
 Example:
     $ uv run pytest tests/unit/config/test_cli_config.py
@@ -26,27 +27,6 @@ from vakr.health.model import Status
 from vakr.lifecycle.configmerge import Catalog, LoadResult
 from vakr.paths import InstallPaths
 from vakr.version import get_version
-
-
-@pytest.fixture
-def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> InstallPaths:
-    """Relocate the installation under ``tmp_path`` with a starter config.toml.
-
-    Args:
-        tmp_path: Temporary directory.
-        monkeypatch: Sets ``VAKR_ROOT``.
-
-    Returns:
-        InstallPaths: The relocated layout.
-
-    Raises:
-        None
-    """
-    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
-    paths = InstallPaths.from_environment()
-    (paths.config_dir / "conf.d").mkdir(parents=True)
-    (paths.config_dir / "config.toml").write_text(project.template_text())
-    return paths
 
 
 def _dropin(paths: InstallPaths, text: str) -> Path:
@@ -119,15 +99,15 @@ def test_upgrade_records_release_and_refuses_invalid_config(
     """
     site = _dropin(root, '# no version yet\n[update]\nchannel = "stable"\n')
     assert main(["config", "upgrade", "--dry-run"]) == 0
-    assert "+config_version = 1" in capsys.readouterr().out
+    assert "+config_version = 2" in capsys.readouterr().out
     assert not (root.state_dir / "config-state.json").exists()
     assert main(["config", "upgrade"]) == 0
     assert "upgraded 1 file(s)" in capsys.readouterr().out
-    assert site.read_text().startswith("# no version yet\nconfig_version = 1\n")
+    assert site.read_text().startswith("# no version yet\nconfig_version = 2\n")
     state = json.loads((root.state_dir / "config-state.json").read_text())
     assert (state["current_version"], state["previous_version"]) == (get_version(), None)
     assert main(["config", "upgrade"]) == 0
-    assert "already at config_version 1" in capsys.readouterr().out
+    assert "already at config_version 2" in capsys.readouterr().out
     before = site.read_bytes()
     site.write_text(before.decode() + "colour = 1\n")
     assert main(["config", "upgrade"]) == 1

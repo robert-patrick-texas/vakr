@@ -4,16 +4,17 @@ An interface's admin and oper state over time (12.5 "state timeline", 12.8).
 
 The segment table is always shown: start, end, admin and oper state, and
 the number of samples, with "no data" for a stretch without samples, so a
-gap is never read as "up". The chart beside it is ECharts, loaded on
-demand as its own chunk (E.31 lists the reason). If the chart cannot load,
-the table still says everything.
+gap is never read as "up". A line under the chart names the master time
+zone, as under every graph (ADR-039). The chart beside it is ECharts,
+loaded on demand as its own chunk (E.31 lists the reason). If the chart
+cannot load, the table still says everything.
 
 Example: `<StatusTimeline view={timeline} />`
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { TimelineView } from '#lib/api/types.ts';
-	import { formatInstant, knownZone } from '#lib/format/time.ts';
+	import { formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
 	import { readPalette } from './uplot-options.ts';
 
 	interface Props {
@@ -76,6 +77,9 @@ Example: `<StatusTimeline view={timeline} />`
 {#if failed}<p class="muted">
 		The timeline chart could not be loaded; the table has every segment.
 	</p>{/if}
+<p class="muted zone" data-testid="zone">
+	{zoneLabel(view.window.timezone, view.window.site_timezone)}
+</p>
 <details>
 	<summary>State segments ({view.segments.length})</summary>
 	<table class="density-compact">
@@ -107,5 +111,9 @@ Example: `<StatusTimeline view={timeline} />`
 	.timeline {
 		width: 100%;
 		height: 110px;
+	}
+	.zone {
+		font-size: 0.85rem;
+		margin: 0.3rem 0;
 	}
 </style>

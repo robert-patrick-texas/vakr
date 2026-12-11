@@ -10,8 +10,8 @@ decision controls.
 <script lang="ts">
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
-	import { formatInstant } from '#lib/format/time.ts';
+	import { isAdmin, masterZone } from '#lib/api/session.svelte.ts';
+	import { formatZoned } from '#lib/format/time.ts';
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
 	import { reviewsQuery } from '#lib/query/reads-catalog.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
@@ -46,7 +46,7 @@ decision controls.
 					<span class="muted">{r.if_name} {r.if_descr !== r.if_name ? `(${r.if_descr})` : ''}</span>
 				</h2>
 				<p>
-					Opened {formatInstant(r.opened_at, 'UTC')} UTC · outcome so far: {r.outcome}{#if r.if_alias}
+					Opened {formatZoned(r.opened_at, masterZone())} · outcome so far: {r.outcome}{#if r.if_alias}
 						· alias “{r.if_alias}”{/if}
 				</p>
 				{#if r.evidence.length > 0}<p class="muted">Evidence: {r.evidence.join('; ')}</p>{/if}

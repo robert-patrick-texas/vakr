@@ -61,7 +61,7 @@ class DeviceListScreen(Screen[None]):
         Args:
             source: Where the views come from.
             refresh_s: Seconds between automatic refreshes.
-            zone: Display timezone name (empty for the host's).
+            zone: The master time zone's name (ADR-039).
             title: Product, version, and data path for the header.
 
         Returns:

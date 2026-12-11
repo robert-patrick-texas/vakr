@@ -28,6 +28,7 @@ Example:
 
 import sqlite3
 from contextlib import closing
+from datetime import tzinfo
 from pathlib import Path
 
 from vakr.adapters.sqlite.connection import (
@@ -183,11 +184,12 @@ class SqliteMigrationManager:
             problems = integrity_problems(conn)
         return IntegrityReport(not problems, problems)
 
-    def backup(self, directory: Path) -> Path:
+    def backup(self, directory: Path, zone: tzinfo) -> Path:
         """Write a verified online backup into ``directory``.
 
         Args:
             directory: Destination directory.
+            zone: The master time zone, for the time in the file name.
 
         Returns:
             Path: The verified copy.
@@ -195,7 +197,7 @@ class SqliteMigrationManager:
         Raises:
             StorageError: If the file is missing or the copy fails.
         """
-        now = self._clock.now_utc()
+        now = self._clock.now_utc().astimezone(zone)
         return online_backup(self.path, directory, self.family, now=now, settings=self._settings)
 
     def migrate(

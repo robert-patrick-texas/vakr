@@ -14,7 +14,8 @@ Dependencies:
     vakr.query.history_views, latency_views, jsonable, history_limits.
 
 Safety:
-    Views hold no secrets. The filename is built from safe characters only.
+    Views hold no secrets. The filename is built from safe characters only;
+    its times are in the master time zone, with their offset (ADR-039).
 
 Example:
     >>> safe_name("core1 Gi0/0/1")
@@ -29,10 +30,12 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from vakr.domain.errors import ValidationError
+from vakr.domain.timestamps import file_stamp
 from vakr.query.history_limits import EXPORT_MAX_BYTES, EXPORT_MAX_ROWS
 from vakr.query.history_views import GraphView, ResolutionView, SeriesView
 from vakr.query.jsonable import iso_utc, to_jsonable
 from vakr.query.latency_views import LatencyView
+from vakr.query.text import display_zone
 
 COLUMNS = (
     "time_utc",
@@ -200,8 +203,9 @@ def export_view(view: GraphView | LatencyView, fmt: ExportFormat) -> ExportFile:
     rows = _rows(series, unit, view.window.timezone)
     kind = view.kind if isinstance(view, GraphView) else "latency"
     name = view.subject if isinstance(view, GraphView) else view.device
-    stem = f"vakr-{kind}-{safe_name(name)}-{iso_utc(view.window.start)}-{iso_utc(view.window.end)}"
-    stem = stem.replace(":", "")
+    window, zone = view.window, display_zone(view.window.timezone)
+    when = f"{file_stamp(window.start, zone)}-{file_stamp(window.end, zone)}"
+    stem = f"vakr-{kind}-{safe_name(name)}-{when}"
     if fmt is ExportFormat.JSON:
         body = json.dumps(to_jsonable(view), separators=(",", ":")).encode()
         media, suffix = "application/json; charset=utf-8", "json"

@@ -1,42 +1,31 @@
 """Text and JSON shapes of admin operations for ``vakr inventory`` (API-011, DISC-T03).
 
-``operation_row`` is the ``--json`` shape, the same fields the API answers;
-``operation_lines`` is the table of ``vakr inventory operations``; the words
-come from ``vakr.query.operation_text``.
+``operation_row`` is the ``--json`` shape, the same fields the API answers,
+with UTC times; ``operation_lines`` is the table of ``vakr inventory
+operations``, with times in the master time zone (ADR-039); the words come
+from ``vakr.query.operation_text``.
 
 Dependencies:
     vakr.domain.operations, vakr.query: The record, JSON times, and the words.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Pure; operations hold no secret.
 
 Example:
-    >>> operation_lines((), {})
+    >>> from datetime import UTC
+    >>> operation_lines((), {}, UTC)
     ['no operations']
 """
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import tzinfo
 
 from vakr.domain.ids import DeviceId
 from vakr.domain.operations import Operation
 from vakr.query.jsonable import iso_utc
 from vakr.query.operation_text import outcome_words
-
-
-def _utc(moment: datetime | None) -> str:
-    """Format a time for the table.
-
-    Args:
-        moment: Aware time, or ``None``.
-
-    Returns:
-        str: Such as ``2026-10-21 14:03:07``, or ``-``.
-
-    Raises:
-        None
-    """
-    return "-" if moment is None else f"{moment.astimezone(UTC):%Y-%m-%d %H:%M:%S}"
+from vakr.query.text import shown
 
 
 def operation_row(op: Operation, device_name: str | None) -> dict[str, object]:
@@ -70,12 +59,15 @@ def operation_row(op: Operation, device_name: str | None) -> dict[str, object]:
     }  # fmt: skip
 
 
-def operation_lines(ops: tuple[Operation, ...], names: Mapping[DeviceId, str]) -> list[str]:
+def operation_lines(
+    ops: tuple[Operation, ...], names: Mapping[DeviceId, str], zone: tzinfo
+) -> list[str]:
     """Return the operations table, newest first.
 
     Args:
         ops: The operations.
         names: Device names by ID.
+        zone: The master time zone.
 
     Returns:
         list[str]: A header and one line per operation, or a single note.
@@ -87,9 +79,11 @@ def operation_lines(ops: tuple[Operation, ...], names: Mapping[DeviceId, str]) -
         return ["no operations"]
     width = max(len(names.get(o.device_id, "?")) for o in ops)
     width = max(width, len("DEVICE"))
-    lines = [f"{'REQUESTED (UTC)':<19}  {'DEVICE':<{width}}  {'BY':<20}  OUTCOME"]
-    for op in ops:
+    times = [shown(op.requested_at, zone) for op in ops]
+    tw = max(len("REQUESTED"), *map(len, times))  # a zone's short name may be +0545
+    lines = [f"{'REQUESTED':<{tw}}  {'DEVICE':<{width}}  {'BY':<20}  OUTCOME"]
+    for op, when in zip(ops, times, strict=True):
         name = names.get(op.device_id, str(op.device_id))
-        lines.append(f"{_utc(op.requested_at):<19}  {name:<{width}}  "
+        lines.append(f"{when:<{tw}}  {name:<{width}}  "
                      f"{op.requested_by[:20]:<20}  {outcome_words(op)}  ({op.id})")  # fmt: skip
     return lines

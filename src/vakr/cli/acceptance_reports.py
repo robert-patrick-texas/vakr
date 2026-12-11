@@ -31,6 +31,7 @@ from vakr.cli.acceptance_render import render
 from vakr.cli.acceptance_stores import open_acceptance
 from vakr.cli.common import SubParsers
 from vakr.cli.status_stores import NoDataYetError
+from vakr.cli.times import cli_zone
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import MigrationError
@@ -158,5 +159,5 @@ def run(args: argparse.Namespace, paths: InstallPaths | None = None) -> int:
         document = {"format": FORMAT, **body} if isinstance(body, dict) else {"report": body}
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
-        print("\n".join(render(report)))
+        print("\n".join(render(report, cli_zone())))
     return EXIT[report.verdict]

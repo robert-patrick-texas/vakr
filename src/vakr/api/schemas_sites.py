@@ -50,7 +50,7 @@ class SiteOut:
         name: Display name.
         code: Short code.
         region: Region label, free text.
-        timezone: IANA zone for local displays.
+        timezone: IANA zone, information only; times are shown in the master time zone.
         description: Free text.
         retired: Removed by an admin; no device may name it (E.37).
     """

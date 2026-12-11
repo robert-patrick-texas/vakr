@@ -13,7 +13,7 @@ A link back keeps the list's filters when the user came from a list.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { isAdmin, masterZone } from '#lib/api/session.svelte.ts';
 	import StatusTimeline from '#lib/charts/StatusTimeline.svelte';
 	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
@@ -38,7 +38,7 @@ A link back keeps the list's filters when the user came from a list.
 	const query = createQuery(() => interfaceQuery(id));
 	// The same request as the traffic panel's (TanStack shares it): it names the display zone.
 	const traffic = createQuery(() => interfaceGraphQuery(id, 'traffic', params));
-	const zone = $derived(traffic.data?.window.timezone ?? 'UTC');
+	const zone = $derived(traffic.data?.window.timezone ?? masterZone());
 	const timeline = createQuery(() => timelineQuery(id, params));
 	const shown = $derived(pageState(query));
 	const timelineShown = $derived(

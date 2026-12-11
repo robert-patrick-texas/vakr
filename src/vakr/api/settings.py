@@ -7,14 +7,17 @@ host, which terminates TLS (SEC-013). The Unix socket
 connection by the connecting account (Appendix E.12). Forwarded headers
 are believed only from ``api.trusted_proxies``.
 
-The operator options are read here; the remaining values are bounds that
-keep every connection, body, and loop finite. They are constants listed in
+The operator options are read here, with the master time zone that the
+session answer names for the web UI (``time.timezone``, ADR-039); the
+remaining values are bounds that keep every connection, body, and loop
+finite. They are constants listed in
 Appendix E.30, because none of them is a site decision.
 
 Dependencies:
     ipaddress: Listener and proxy addresses.
     vakr.config: The effective configuration and option catalog.
     vakr.paths: The run directory, for the default socket path.
+    vakr.query.settings: The master time zone.
 
 Safety:
     Reads configuration only. ``api_problems`` names options and values,
@@ -34,6 +37,8 @@ from typing import Any
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.paths import InstallPaths
+from vakr.query.settings import zone_from_config
+from vakr.query.zone import DEFAULT_ZONE
 
 type Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -55,7 +60,7 @@ PURGE_MAX_BATCHES = 10
 
 @dataclass(frozen=True, slots=True)
 class ApiSettings:
-    """Everything the API process reads from ``[api]`` (E.30).
+    """Everything the API process reads from ``[api]`` (E.30), and the master time zone.
 
     Attributes:
         listen_address: TCP listener address; empty turns the TCP listener off.
@@ -63,6 +68,7 @@ class ApiSettings:
         socket_path: The local Unix socket.
         trusted_proxies: Networks whose forwarded headers are believed (SEC-013).
         max_body_bytes: Largest request body accepted.
+        timezone: The master time zone's IANA name (``time.timezone``, ADR-039).
     """
 
     listen_address: str = "127.0.0.1"
@@ -70,6 +76,7 @@ class ApiSettings:
     socket_path: Path = Path("/run/vakr") / SOCKET_NAME
     trusted_proxies: tuple[Network, ...] = field(default_factory=tuple)
     max_body_bytes: int = 65536
+    timezone: str = DEFAULT_ZONE
 
 
 def _get(config: EffectiveConfig, key: str) -> Any:
@@ -128,6 +135,7 @@ def api_settings_from_config(config: EffectiveConfig, paths: InstallPaths) -> Ap
         socket_path=Path(socket_text) if socket_text else paths.run_dir / SOCKET_NAME,
         trusted_proxies=parse_networks(list(_get(config, "api.trusted_proxies"))),
         max_body_bytes=int(_get(config, "api.max_body_bytes")),
+        timezone=zone_from_config(config),
     )
 
 

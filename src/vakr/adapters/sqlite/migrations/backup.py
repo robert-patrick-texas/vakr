@@ -4,7 +4,8 @@
 which yields a consistent snapshot while services keep reading and
 writing. The copy is written as ``<name>.part``, verified, set to mode
 0600, and only then renamed into place, so a file named
-``metadata-<UTC time>.db`` is always a complete, checked copy.
+``metadata-<time>.db`` is always a complete, checked copy. The time in the
+name is in the master time zone, with its offset (ADR-039).
 ``verify_backup`` checks a copy before a destructive migration trusts it:
 it must open, pass ``PRAGMA quick_check``, carry the family's application
 ID, and be at the expected schema version.
@@ -21,7 +22,7 @@ Safety:
 Example:
     >>> copy = online_backup(db, backups, family, now=now)  # doctest: +SKIP
     >>> copy.name  # doctest: +SKIP
-    'metadata-20261020T031500Z.db'
+    'metadata-20261019T231500-0400.db'
 """
 
 import sqlite3
@@ -35,6 +36,7 @@ from vakr.adapters.sqlite.errors import translated
 from vakr.adapters.sqlite.migrations.journal import read_facts
 from vakr.adapters.sqlite.migrations.model import SchemaFamily
 from vakr.domain.errors import StorageError
+from vakr.domain.timestamps import FILE_STAMP
 
 BACKUP_MODE = 0o600
 BACKUP_DIR_MODE = 0o700
@@ -55,11 +57,12 @@ def online_backup(
         source: The live database.
         directory: Destination; created at mode 0700 if missing.
         family: The database's family, for verification.
-        now: UTC time for the file name.
+        now: Aware time for the file name, in the zone the name shows
+            (the master time zone).
         settings: Timeouts for reading the source.
 
     Returns:
-        Path: ``<source stem>-<YYYYmmddTHHMMSSZ>.db``, verified.
+        Path: ``<source stem>-<YYYYmmddTHHMMSS±HHMM>.db``, verified.
 
     Raises:
         StorageError: If the source is missing or unreadable, or the copy
@@ -69,7 +72,7 @@ def online_backup(
         raise StorageError(f"there is no database at {source} to back up", retryable=False)
     try:
         directory.mkdir(parents=True, exist_ok=True, mode=BACKUP_DIR_MODE)
-        target = _unique(directory / f"{source.stem}-{now:%Y%m%dT%H%M%SZ}.db")
+        target = _unique(directory / f"{source.stem}-{now.strftime(FILE_STAMP)}.db")
     except OSError as exc:
         reason = exc.strerror or type(exc).__name__
         raise StorageError(

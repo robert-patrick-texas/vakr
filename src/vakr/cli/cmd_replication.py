@@ -40,6 +40,7 @@ from vakr.cli.inventory_support import (
     guarded,
     require_store,
 )
+from vakr.cli.times import cli_zone
 from vakr.cli.user_support import cli_actor
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import TOKEN_FILE, NodeSettings, node_settings
@@ -47,6 +48,7 @@ from vakr.domain.ids import KioskTokenId
 from vakr.domain.replication import ReplicationToken
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import shown
 from vakr.replication import observation_status as obs_status
 from vakr.replication import status
 from vakr.replication.overview import replication_reader as reader_of
@@ -145,7 +147,7 @@ def run_create(args: argparse.Namespace) -> int:
     finally:
         store.close()
     made = issued.record
-    print(f"created replication token {made.label}, expires {made.expires_at:%Y-%m-%d} "
+    print(f"created replication token {made.label}, expires {shown(made.expires_at, cli_zone())} "
           f"(id {made.id}). It is shown once:\n\n    {issued.token.reveal()}\n\n"
           f"On the partner node, put it alone in /etc/vakr/secrets/{TOKEN_FILE} (mode 0640, "
           "owner root:vakr), then restart vakr.target there.")  # fmt: skip
@@ -170,13 +172,11 @@ def run_list(args: argparse.Namespace) -> int:
         found = ReplicationTokenService(sqlite_uow_factory(store), SystemClock()).tokens()
     finally:
         store.close()
-    now = SystemClock().now_utc()
+    now, zone = SystemClock().now_utc(), cli_zone()
     rows = [_token_row(t, now) for t in found]
-    lines = [f"{t.label}  expires {t.expires_at:%Y-%m-%d}  last used "
-             f"{t.last_used_at:%Y-%m-%d %H:%M} UTC" if t.last_used_at else
-             f"{t.label}  expires {t.expires_at:%Y-%m-%d}  never used" for t in found]  # fmt: skip
-    lines = [f"{line}  id {t.id}" for line, t in zip(lines, found, strict=True)] or [
-        "no replication tokens"]  # fmt: skip
+    lines = [f"{t.label}  expires {shown(t.expires_at, zone)}  last used "
+             f"{shown(t.last_used_at, zone)}  id {t.id}" for t in found]  # fmt: skip
+    lines = lines or ["no replication tokens"]
     emit(args, lines, {"replication_tokens": rows})
     return EXIT_OK
 
@@ -278,7 +278,7 @@ def run_status(args: argparse.Namespace) -> int:
     Raises:
         None
     """
-    paths = InstallPaths.from_environment()
+    paths, zone = InstallPaths.from_environment(), cli_zone()
     try:
         node = node_settings(load_effective_config(paths.config_dir))
     except ConfigError:
@@ -293,8 +293,8 @@ def run_status(args: argparse.Namespace) -> int:
     if node.is_peer:
         lines.append(f"primary {node.primary_url}")
         lines.append("no metadata pull recorded yet" if pull is None else
-                     f"newest success {pull.last_success_at or 'never'}; newest attempt "
-                     f"{pull.last_attempt_at}{_failed(pull.last_error)}")  # fmt: skip
+                     f"newest success {shown(pull.last_success_at, zone)}; newest attempt "
+                     f"{shown(pull.last_attempt_at, zone)}{_failed(pull.last_error)}")  # fmt: skip
     lines += [f"observations: {r.text}"] if (r := reader_of(paths.state_dir, node)()) else []
     emit(args, lines, data)
     return EXIT_OK

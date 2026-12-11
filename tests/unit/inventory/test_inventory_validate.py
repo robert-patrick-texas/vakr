@@ -95,6 +95,8 @@ def test_sample_is_valid_and_canonical() -> None:
          "inventory.toml: devices[0].uuid: uuid must be a hyphenated UUID string"),
         ('[[sites]]\nname = "x"\ntimezone = "Mars/Olympus"\n',
          "inventory.toml: sites[0].timezone: 'Mars/Olympus' is not an IANA timezone"),
+        ('[[sites]]\nname = "x"\ntimezone = "localtime"\n',  # TIME-T10: a file, not a zone
+         "inventory.toml: sites[0].timezone: 'localtime' is not an IANA timezone"),
         ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\nhigh_priority = true\n'
          'interest = "secondary"\n', "contradicts interest = 'secondary'"),
         ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\ncontracted_bps = 0\n',

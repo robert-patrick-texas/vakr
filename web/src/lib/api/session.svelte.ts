@@ -13,10 +13,15 @@
  * once, and the API answers with an `HttpOnly` kiosk cookie, so the token is
  * never kept in page script (E.30 #17). `forgetDisplay` drops that cookie.
  *
+ * Every session answer also names the master time zone (`timezone`, an IANA
+ * name; ADR-039). `masterZone()` is the one place pages read it, so every
+ * person sees every time in the same zone, never in the browser's own.
+ *
  * @example
  * ```ts
  * await loadSession();
  * if (session.info?.role === 'admin') { ... }
+ * formatZoned(op.requested_at, masterZone()); // '2026-12-10 14:03:22 EST'
  * ```
  *
  * @packageDocumentation
@@ -145,6 +150,15 @@ export async function forgetDisplay(): Promise<void> {
 	} finally {
 		if (session.info?.kind === 'kiosk') end('signed-out');
 	}
+}
+
+/**
+ * Name the master time zone, in which every page shows every time (TIME-003, ADR-039).
+ *
+ * @returns The session answer's IANA zone; `UTC` before the session is known.
+ */
+export function masterZone(): string {
+	return session.info?.timezone ?? 'UTC';
 }
 
 /**

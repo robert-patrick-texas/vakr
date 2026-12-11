@@ -3,10 +3,13 @@
 Each report prints its window, one block per collector with the measured
 figures and every check, and ends with one line an operator can grep:
 ``RESULT MVP-ACC-01: PASS`` (or ``FAIL`` or ``INCOMPLETE``). Unexplained gaps
-are listed first and marked ``!`` so they stand out.
+are listed first and marked ``!`` so they stand out. Times are in the
+master time zone (ADR-039); ``--json`` keeps UTC. Days are UTC days, as the
+judges count them.
 
 Dependencies:
-    vakr.query.acceptance_views, acceptance_coverage_views, jsonable: Views and times.
+    vakr.query.acceptance_views, acceptance_coverage_views: The views.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Prints names, counts, and times only.
@@ -15,9 +18,11 @@ Example:
     >>> from datetime import UTC, datetime
     >>> from vakr.query.acceptance_views import AcceptanceReport, Verdict
     >>> t = datetime(2026, 10, 1, tzinfo=UTC)
-    >>> render(AcceptanceReport("gaps", "MVP-ACC-10", t, t, t, (), Verdict.INCOMPLETE))[-1]
+    >>> render(AcceptanceReport("gaps", "MVP-ACC-10", t, t, t, (), Verdict.INCOMPLETE), UTC)[-1]
     'RESULT MVP-ACC-10: INCOMPLETE'
 """
+
+from datetime import tzinfo
 
 from vakr.query.acceptance_coverage_views import CollectorCoverage
 from vakr.query.acceptance_views import (
@@ -26,7 +31,7 @@ from vakr.query.acceptance_views import (
     CollectorGaps,
     CollectorSchedule,
 )
-from vakr.query.jsonable import iso_utc
+from vakr.query.text import shown
 
 
 def _checks(checks: tuple[Check, ...]) -> list[str]:
@@ -44,11 +49,12 @@ def _checks(checks: tuple[Check, ...]) -> list[str]:
     return [f"  [{c.verdict.value.upper():10}] {c.name}: {c.detail}" for c in checks]
 
 
-def _schedule(c: CollectorSchedule) -> list[str]:
+def _schedule(c: CollectorSchedule, zone: tzinfo) -> list[str]:
     """Render one collector's MVP-ACC-01 section.
 
     Args:
         c: The section.
+        zone: The master time zone.
 
     Returns:
         list[str]: Lines.
@@ -66,18 +72,19 @@ def _schedule(c: CollectorSchedule) -> list[str]:
         f"  intervals {c.intervals}; drift slopes: offset {c.offset_slope_ms_per_day} "
         f"ms/day, phase {c.phase_slope_ms_per_day} ms/day",
     ]  # fmt: skip
-    lines += [f"  day {d.day}: {d.polls} polls, median offset {d.median_offset_ms} ms, "
+    lines += [f"  UTC day {d.day}: {d.polls} polls, median offset {d.median_offset_ms} ms, "
               f"median phase {d.median_phase_ms} ms" for d in c.days]  # fmt: skip
-    lines += [f"  overlap {o.device} at {iso_utc(o.scheduled_at)}: {o.overlap_ms} ms"
+    lines += [f"  overlap {o.device} at {shown(o.scheduled_at, zone)}: {o.overlap_ms} ms"
               for o in c.overlap_rows]  # fmt: skip
     return lines + _checks(c.checks)
 
 
-def _gaps(c: CollectorGaps) -> list[str]:
+def _gaps(c: CollectorGaps, zone: tzinfo) -> list[str]:
     """Render one collector's MVP-ACC-10 section.
 
     Args:
         c: The section.
+        zone: The master time zone.
 
     Returns:
         list[str]: Lines.
@@ -93,18 +100,19 @@ def _gaps(c: CollectorGaps) -> list[str]:
         mark = " " if r.explained else "!"
         who = r.device if not r.subjects else f"{r.device} {', '.join(r.subjects[:5])}" + (
             f" (+{len(r.subjects) - 5})" if len(r.subjects) > 5 else "")  # fmt: skip
-        lines.append(f" {mark} {r.kind:9} {who}: {iso_utc(r.start)} → {iso_utc(r.end)} "
+        lines.append(f" {mark} {r.kind:9} {who}: {shown(r.start, zone)} → {shown(r.end, zone)} "
                      f"({r.slots} slots) {r.cause}: {r.detail}")  # fmt: skip
     if len(c.rows) < c.rows_total:
         lines.append(f"  … {c.rows_total - len(c.rows)} more rows (raise --limit or use --json)")
     return lines + _checks(c.checks)
 
 
-def _coverage(c: CollectorCoverage) -> list[str]:
+def _coverage(c: CollectorCoverage, zone: tzinfo) -> list[str]:
     """Render one collector's MVP-ACC-02 section.
 
     Args:
         c: The section.
+        zone: The master time zone.
 
     Returns:
         list[str]: Lines.
@@ -126,16 +134,17 @@ def _coverage(c: CollectorCoverage) -> list[str]:
         lines.append(f" {mark} {row.device} {row.interface}: {'; '.join(p for p in parts if p)}")
     for e in c.events:
         mark = "!" if e.spikes else " "
-        lines.append(f" {mark} {e.kind} {e.device} {e.interface} at {iso_utc(e.at)}: "
+        lines.append(f" {mark} {e.kind} {e.device} {e.interface} at {shown(e.at, zone)}: "
                      f"{e.resets} reset, {e.spikes} spikes; {e.detail}")  # fmt: skip
     return lines + _checks(c.checks)
 
 
-def render(report: AcceptanceReport) -> list[str]:
+def render(report: AcceptanceReport, zone: tzinfo) -> list[str]:
     """Render a report as text lines, ending with the ``RESULT`` line.
 
     Args:
         report: The report.
+        zone: The master time zone.
 
     Returns:
         list[str]: Lines.
@@ -144,14 +153,14 @@ def render(report: AcceptanceReport) -> list[str]:
         None
     """
     lines = [f"vakr acceptance {report.report} ({report.criterion}): "
-             f"{iso_utc(report.window_start)} → {iso_utc(report.window_end)}"]  # fmt: skip
+             f"{shown(report.window_start, zone)} → {shown(report.window_end, zone)}"]  # fmt: skip
     for section in report.collectors:
         if isinstance(section, CollectorSchedule):
-            lines += _schedule(section)
+            lines += _schedule(section, zone)
         elif isinstance(section, CollectorGaps):
-            lines += _gaps(section)
+            lines += _gaps(section, zone)
         elif isinstance(section, CollectorCoverage):
-            lines += _coverage(section)
+            lines += _coverage(section, zone)
     if not report.collectors:
         lines.append("no collectors to judge")
     lines.append(f"RESULT {report.criterion}: {report.verdict.value.upper()}")

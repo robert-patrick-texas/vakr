@@ -24,7 +24,7 @@ The four built-in dashboards of the [web UI](web-ui.md), without the navigation 
 | WAN circuits | `/kiosk/wan` | 1 |
 | Top utilization and top errors, 10 rows each | `/kiosk/rankings` | 2 |
 
-Each dashboard says when its data arrived and how often it refreshes: "Data as of 14:05:09 · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads.
+Each dashboard says when its data arrived, in the master time zone, and how often it refreshes: "Data as of 14:05:09 EST · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads. After `time.timezone` changes, reload each display: it keeps the old zone until then.
 
 ## Creating a token
 
@@ -32,7 +32,7 @@ On the monitoring node:
 
 ```console
 $ sudo vakr kiosk create noc-wall
-created kiosk token noc-wall, expires 2026-11-20 14:03 UTC (id 0190a3c4-...)
+created kiosk token noc-wall, expires 2026-11-20 09:03:00 EST (id 0190a3c4-...)
 
 This is the only time the token is shown; vakr keeps only its digest:
 
@@ -101,7 +101,7 @@ A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`
 
 | The display shows | Why | What to do |
 |---|---|---|
-| "Stale: The last refresh failed …; showing the answer from 14:05:09." | vakr-api did not answer the last refresh, so the rows are older than they look. | Check `systemctl status vakr-api` and the proxy. The display keeps trying. |
+| "Stale: The last refresh failed …; showing the answer from 14:05:09 EST." | vakr-api did not answer the last refresh, so the rows are older than they look. | Check `systemctl status vakr-api` and the proxy. The display keeps trying. |
 | "vakr-api is not answering" (whole screen) | The display could not reach vakr-api when it started. | As above; the display asks again every 15 s. |
 | "This display is not signed in" (whole screen) | The token was never set up on this browser, has expired, or was revoked. | Create a new token and paste it at `/kiosk/setup`. |
 | "This display's kiosk token expires on …" | Fewer than 7 days are left. | [Replace the token](#replacing-a-token-before-it-expires). |

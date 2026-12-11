@@ -165,7 +165,7 @@ class WindowView:
         start: Window start (UTC, inclusive).
         end: Window end (UTC, exclusive).
         preset: The preset used, such as ``24h``; ``None`` for a custom range.
-        timezone: Display timezone (IANA name; TIME-002, TIME-003).
+        timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).
         site_timezone: The subject's site zone, when it has one.
     """
 

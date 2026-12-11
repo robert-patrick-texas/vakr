@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from vakr.cli import node_support
+from vakr.cli.times import cli_zone
 from vakr.cli.user_support import cli_actor
 from vakr.config import project
 from vakr.config.node import NodeSettings
@@ -172,7 +173,8 @@ def write_role(paths: InstallPaths, action: str, edit: NodeEdit,
             raise OSError(f"cannot write the resync marker {marker} ({exc}); without it the "
                           "demoted node would keep its divergent metadata") from None  # fmt: skip
     try:
-        return write_node_edit(paths.config_dir, edit, project.backup_root(paths))
+        now = datetime.now(cli_zone(paths.config_dir))  # the backup's name (ADR-039)
+        return write_node_edit(paths.config_dir, edit, project.backup_root(paths), now)
     except OSError:
         if action == "demote":
             marker.unlink(missing_ok=True)

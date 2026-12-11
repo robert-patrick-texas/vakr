@@ -27,6 +27,7 @@ Example:
 import getpass
 import os
 import sys
+from datetime import tzinfo
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import SqliteMetadataStore, sqlite_uow_factory
@@ -41,6 +42,7 @@ from vakr.domain.errors import ValidationError
 from vakr.domain.users import User
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import shown
 
 PASSWORD_ATTEMPTS = 3
 
@@ -207,11 +209,12 @@ def user_row(u: User) -> dict[str, object]:
     }  # fmt: skip
 
 
-def user_lines(users: tuple[User, ...]) -> list[str]:
-    """Render accounts as an aligned table.
+def user_lines(users: tuple[User, ...], zone: tzinfo) -> list[str]:
+    """Render accounts as an aligned table, with times in the master time zone.
 
     Args:
         users: The accounts.
+        zone: The master time zone.
 
     Returns:
         list[str]: Header and one line per account, or a hint when there are none.
@@ -222,10 +225,13 @@ def user_lines(users: tuple[User, ...]) -> list[str]:
     if not users:
         return ["no accounts; run `sudo vakr setup`"]
     width = max(len("USERNAME"), *(len(u.username) for u in users))
-    lines = [f"{'USERNAME':<{width}}  {'ROLE':<8}  {'STATE':<8}  {'LAST LOGIN (UTC)':<16}  NAME"]
-    for u in users:
-        last = f"{u.last_login_at:%Y-%m-%d %H:%M}" if u.last_login_at else "never"
+    lasts = [shown(u.last_login_at, zone) for u in users]
+    tw = max(len("LAST LOGIN"), *map(len, lasts))  # a zone's short name may be +0545
+    lines = [f"{'USERNAME':<{width}}  {'ROLE':<8}  {'STATE':<8}  {'LAST LOGIN':<{tw}}  NAME"]
+    for u, last in zip(users, lasts, strict=True):
         state = "enabled" if u.enabled else "disabled"
-        row = f"{u.username:<{width}}  {u.role.value:<8}  {state:<8}  {last:<16}  {u.display_name}"
+        row = (
+            f"{u.username:<{width}}  {u.role.value:<8}  {state:<8}  {last:<{tw}}  {u.display_name}"
+        )
         lines.append(row.rstrip())
     return lines

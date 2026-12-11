@@ -37,6 +37,7 @@ from urllib.parse import urlsplit
 
 from vakr.cli import tls_strict
 from vakr.cli.common import SubParsers
+from vakr.cli.times import cli_zone
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.health.lifecycle_checks import (
     check_trusted_cas,  # noqa: F401 - re-export for callers
@@ -52,6 +53,7 @@ from vakr.lifecycle.update.console import confirmer
 from vakr.lifecycle.update.journal import EventSink
 from vakr.lifecycle.update.process import run_command
 from vakr.paths import InstallPaths
+from vakr.query.text import shown
 from vakr.version import get_version
 
 TRUST_HINT = "verify its fingerprint out of band, then run: vakr tls trust-ca FILE"
@@ -120,7 +122,7 @@ def run_trust(args: argparse.Namespace) -> int:
         return _fail(tls_strict.refusal(args.file, gaps))
     summary = certinfo.summarize(cert)
     print(f"subject:  {summary.subject}\nissuer:   {summary.issuer}")
-    print(f"SHA-256:  {summary.sha256}\nexpires:  {summary.not_after:%Y-%m-%d %H:%M}Z")
+    print(f"SHA-256:  {summary.sha256}\nexpires:  {shown(summary.not_after, cli_zone())}")
     if gaps:
         print(tls_strict.relaxed_warning(gaps), file=sys.stderr)
     if not confirmer(args.yes)(f"Trust this CA as {name!r} for vakr outbound HTTPS?"):
@@ -156,7 +158,7 @@ def run_list(args: argparse.Namespace) -> int:  # noqa: ARG001 - uniform handler
     Raises:
         None
     """
-    paths, now = InstallPaths.from_environment(), datetime.now(UTC)
+    paths, now, zone = InstallPaths.from_environment(), datetime.now(UTC), cli_zone()
     entries = castore.list_installed(paths.ca_dir)
     if not entries:
         print(f"no extra trusted CAs in {paths.ca_dir}")
@@ -165,7 +167,7 @@ def run_list(args: argparse.Namespace) -> int:  # noqa: ARG001 - uniform handler
             print(f"{entry.name}: UNREADABLE ({entry.error})")
             continue
         state = certinfo.expiry_state(entry.summary.not_after, now)
-        print(f"{entry.name}: {state}, expires {entry.summary.not_after:%Y-%m-%d}")
+        print(f"{entry.name}: {state}, expires {shown(entry.summary.not_after, zone)}")
         print(f"    subject {entry.summary.subject}\n    SHA-256 {entry.summary.sha256}")
     return 0
 

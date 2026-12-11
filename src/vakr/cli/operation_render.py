@@ -7,7 +7,7 @@ from ``vakr.query.operation_text``.
 
 Dependencies:
     vakr.domain.operations, vakr.query: The record, JSON times, and the words.
-    vakr.cli.times: Times in the master time zone.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Pure; operations hold no secret.
@@ -21,11 +21,11 @@ Example:
 from collections.abc import Mapping
 from datetime import tzinfo
 
-from vakr.cli.times import shown
 from vakr.domain.ids import DeviceId
 from vakr.domain.operations import Operation
 from vakr.query.jsonable import iso_utc
 from vakr.query.operation_text import outcome_words
+from vakr.query.text import shown
 
 
 def operation_row(op: Operation, device_name: str | None) -> dict[str, object]:

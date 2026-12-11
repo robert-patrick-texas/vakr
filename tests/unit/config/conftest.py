@@ -8,6 +8,7 @@ up and deliberately unlike vakr's real version.
 Dependencies:
     pytest: Fixtures.
     vakr.lifecycle.configmerge: The library under test.
+    vakr.config.project, vakr.paths: The packaged template and a relocated install.
 
 Example:
     $ uv run pytest tests/unit/config
@@ -18,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from vakr.config import project
 from vakr.lifecycle.configmerge import (
     Catalog,
     ConfigLayout,
@@ -25,6 +27,7 @@ from vakr.lifecycle.configmerge import (
     parse_catalog,
     parse_migrations,
 )
+from vakr.paths import InstallPaths
 
 FIXTURE_CATALOG = """
 [catalog]
@@ -204,6 +207,27 @@ def layout(tmp_path: Path) -> ConfigLayout:
     """
     (tmp_path / "etc/conf.d").mkdir(parents=True)
     return ConfigLayout(tmp_path / "etc")
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> InstallPaths:
+    """Relocate the installation under ``tmp_path`` with a starter config.toml.
+
+    Args:
+        tmp_path: Temporary directory.
+        monkeypatch: Sets ``VAKR_ROOT``.
+
+    Returns:
+        InstallPaths: The relocated layout.
+
+    Raises:
+        None
+    """
+    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
+    paths = InstallPaths.from_environment()
+    (paths.config_dir / "conf.d").mkdir(parents=True)
+    (paths.config_dir / "config.toml").write_text(project.template_text())
+    return paths
 
 
 @pytest.fixture

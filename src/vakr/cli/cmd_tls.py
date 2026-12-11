@@ -37,7 +37,7 @@ from urllib.parse import urlsplit
 
 from vakr.cli import tls_strict
 from vakr.cli.common import SubParsers
-from vakr.cli.times import cli_zone, shown
+from vakr.cli.times import cli_zone
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.health.lifecycle_checks import (
     check_trusted_cas,  # noqa: F401 - re-export for callers
@@ -53,6 +53,7 @@ from vakr.lifecycle.update.console import confirmer
 from vakr.lifecycle.update.journal import EventSink
 from vakr.lifecycle.update.process import run_command
 from vakr.paths import InstallPaths
+from vakr.query.text import shown
 from vakr.version import get_version
 
 TRUST_HINT = "verify its fingerprint out of band, then run: vakr tls trust-ca FILE"

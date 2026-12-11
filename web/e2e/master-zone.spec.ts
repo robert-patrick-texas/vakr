@@ -3,7 +3,7 @@
  *
  * The seeded server's `time.timezone` is America/Chicago, and the browser
  * runs in Asia/Tokyo, so a time drawn in the browser's own zone would show.
- * TIME-T08: single times name the master zone on the 24-hour clock.
+ * TIME-T08: single times name the master time zone on the 24-hour clock.
  * TIME-T09: the session answer, a graph and the overview use the same zone.
  *
  * @packageDocumentation

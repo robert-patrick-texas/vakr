@@ -5,6 +5,8 @@ Rates use SI prefixes on bits per second, as interface speeds are quoted
 operator scanning a list needs "3 min", not "187.4 s". Every formatter takes
 a real number; missing values never reach them, so a missing rate can never
 print as ``0 b/s`` (invariant 1). A measured zero still prints as zero.
+``local_time`` and ``shown`` write a time in the master time zone, on the
+24-hour clock, with the zone named (ADR-039).
 
 Dependencies:
     datetime, zoneinfo, vakr.query.zone: The master time zone (TIME-002, TIME-003).
@@ -17,6 +19,10 @@ Example:
     ('1.23 Mb/s', '3 min', '37.2%')
     >>> uptime_text(123_456_789)
     '14 d 6 h'
+    >>> shown(datetime(2026, 12, 10, 19, 3, tzinfo=UTC), display_zone("America/New_York"))
+    '2026-12-10 14:03:00 EST'
+    >>> shown(None, UTC), shown("2026-12-10T19:03:00+00:00", UTC)
+    ('never', '2026-12-10 19:03:00 UTC')
 """
 
 from datetime import UTC, datetime, tzinfo
@@ -201,6 +207,35 @@ def local_time(when: datetime, zone: tzinfo) -> str:
         None
     """
     return when.astimezone(zone).strftime("%Y-%m-%d %H:%M:%S %Z").strip()
+
+
+def shown(when: datetime | str | None, zone: tzinfo, missing: str = "never") -> str:
+    """Format a time for text output, as ``local_time`` does, also from state-file text.
+
+    Args:
+        when: An aware time; an ISO 8601 text with an offset, as state files
+            hold; or ``None``.
+        zone: The master time zone.
+        missing: The text for ``None``.
+
+    Returns:
+        str: Such as ``2026-12-10 14:03:22 EST``. A text that is not an
+        ISO 8601 time with an offset comes back unchanged.
+
+    Raises:
+        None
+    """
+    if when is None:
+        return missing
+    if isinstance(when, str):
+        try:
+            parsed = datetime.fromisoformat(when)
+        except ValueError:
+            return when
+        if parsed.tzinfo is None:
+            return when
+        when = parsed
+    return local_time(when, zone)
 
 
 def utc_iso(when: datetime | None) -> str | None:

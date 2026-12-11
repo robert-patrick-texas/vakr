@@ -99,5 +99,5 @@ def test_time_t04_self_update_names_its_archive_in_the_master_zone(harness: Harn
     h.publish("7.3.0")
     assert h.updater.update(Version.parse("7.2.0"), Request(), lambda _q: True).status == "updated"
     (archive,) = backup.list_backups(h.kit.layout.backups_dir)
-    made = datetime.strptime(archive.name.removeprefix("pre-update-")[:20], "%Y%m%dT%H%M%S%z")
+    made = datetime.strptime(archive.name.removeprefix("pre-update-")[:20], backup.STAMP)
     assert made.utcoffset() == made.astimezone(NEW_YORK).utcoffset()

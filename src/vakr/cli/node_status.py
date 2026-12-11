@@ -8,7 +8,7 @@ zone (ADR-039); the JSON document keeps the records' UTC times.
 
 Dependencies:
     vakr.replication: The records and the two-primaries rule.
-    vakr.cli.times: Times in the master time zone.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Read-only. The output names URLs, positions, keys, and audit summaries,
@@ -27,10 +27,9 @@ from dataclasses import asdict
 from datetime import datetime, tzinfo
 from typing import Any
 
-from vakr.cli.times import shown
 from vakr.config.node import NodeSettings
 from vakr.paths import InstallPaths
-from vakr.query.text import age_text
+from vakr.query.text import age_text, shown
 from vakr.replication import role_record, status
 from vakr.replication.conflict import conflict_at
 

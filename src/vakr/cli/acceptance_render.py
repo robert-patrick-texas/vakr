@@ -9,7 +9,7 @@ judges count them.
 
 Dependencies:
     vakr.query.acceptance_views, acceptance_coverage_views: The views.
-    vakr.cli.times: Times in the master time zone.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Prints names, counts, and times only.
@@ -24,7 +24,6 @@ Example:
 
 from datetime import tzinfo
 
-from vakr.cli.times import shown
 from vakr.query.acceptance_coverage_views import CollectorCoverage
 from vakr.query.acceptance_views import (
     AcceptanceReport,
@@ -32,6 +31,7 @@ from vakr.query.acceptance_views import (
     CollectorGaps,
     CollectorSchedule,
 )
+from vakr.query.text import shown
 
 
 def _checks(checks: tuple[Check, ...]) -> list[str]:

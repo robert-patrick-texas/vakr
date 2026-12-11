@@ -10,7 +10,7 @@ once, by ``created_lines``, right after it is made.
 Dependencies:
     vakr.auth: ``KioskService`` and settings.
     vakr.adapters.sqlite.metadata: The installed store.
-    vakr.cli.times: Times in the master time zone.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Records carry no token and no digest, so ``list`` output cannot leak
@@ -27,11 +27,11 @@ from datetime import datetime, tzinfo
 from vakr.adapters.sqlite.metadata import SqliteMetadataStore, sqlite_uow_factory
 from vakr.auth.kiosk import IssuedKiosk, KioskService
 from vakr.auth.settings import auth_settings_from_config
-from vakr.cli.times import shown
 from vakr.config.loader import load_effective_config
 from vakr.domain.sessions import KioskToken
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import shown
 
 SETUP_PATH = "/kiosk/setup"
 """The web UI page on which a display takes its token."""

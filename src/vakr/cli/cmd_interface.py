@@ -49,7 +49,7 @@ from vakr.cli.inventory_support import (
     require_store,
 )
 from vakr.cli.node_guard import refused_on_peer
-from vakr.cli.times import cli_zone, shown
+from vakr.cli.times import cli_zone
 from vakr.discovery.reconcile.admin import ReviewError, create_identity, map_review
 from vakr.domain.ids import InterfaceId, ReviewId, parse_id
 from vakr.domain.reviews import IdentityReview
@@ -57,6 +57,7 @@ from vakr.inventory.claim import ClaimError, claim_interface
 from vakr.inventory.reads import open_reviews
 from vakr.ports.clock import SystemClock
 from vakr.ports.metadata import MetadataUnitOfWork
+from vakr.query.text import shown
 
 
 def register(subparsers: SubParsers) -> None:

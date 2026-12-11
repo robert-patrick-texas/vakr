@@ -36,13 +36,13 @@ from vakr.auth.keys import KEY_FILE, AuthKeyError, load_or_create_keys
 from vakr.auth.passwords import Passwords
 from vakr.auth.settings import auth_settings_from_config
 from vakr.cli.inventory_support import local_actor
-from vakr.cli.times import shown
 from vakr.config.loader import load_effective_config
 from vakr.credentials.secret import Secret
 from vakr.domain.errors import ValidationError
 from vakr.domain.users import User
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import shown
 
 PASSWORD_ATTEMPTS = 3
 

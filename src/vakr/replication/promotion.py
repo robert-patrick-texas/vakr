@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
 
 from vakr.config.node import PEER, PRIMARY, NodeSettings
-from vakr.query.text import age_text, local_time
+from vakr.query.text import age_text, shown
 from vakr.replication.client import EgressError, PartnerError, PartnerReader
 from vakr.replication.status import PullStatus
 from vakr.replication.token_file import TokenFileError
@@ -154,8 +154,7 @@ def promote_decision(node: NodeSettings, pull: PullStatus | None, probe: Partner
                 "it would start with no inventory or accounts; pass --force to promote it "
                 "anyway")  # fmt: skip
     else:
-        when = local_time(datetime.fromisoformat(pull.last_success_at or ""), zone)
-        found.lines.append(f"newest metadata pull: {when} "
+        found.lines.append(f"newest metadata pull: {shown(pull.last_success_at, zone)} "
                            f"({age_text(age)} ago); edits made on the old primary after it "
                            "are not on this node")  # fmt: skip
     found.lines.append(f"old primary {probe.url}: {probe.detail}")

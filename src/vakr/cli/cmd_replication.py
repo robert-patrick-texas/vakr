@@ -40,7 +40,7 @@ from vakr.cli.inventory_support import (
     guarded,
     require_store,
 )
-from vakr.cli.times import cli_zone, shown
+from vakr.cli.times import cli_zone
 from vakr.cli.user_support import cli_actor
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import TOKEN_FILE, NodeSettings, node_settings
@@ -48,6 +48,7 @@ from vakr.domain.ids import KioskTokenId
 from vakr.domain.replication import ReplicationToken
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import shown
 from vakr.replication import observation_status as obs_status
 from vakr.replication import status
 from vakr.replication.overview import replication_reader as reader_of
@@ -171,9 +172,8 @@ def run_list(args: argparse.Namespace) -> int:
         found = ReplicationTokenService(sqlite_uow_factory(store), SystemClock()).tokens()
     finally:
         store.close()
-    now = SystemClock().now_utc()
+    now, zone = SystemClock().now_utc(), cli_zone()
     rows = [_token_row(t, now) for t in found]
-    zone = cli_zone()
     lines = [f"{t.label}  expires {shown(t.expires_at, zone)}  last used "
              f"{shown(t.last_used_at, zone)}  id {t.id}" for t in found]  # fmt: skip
     lines = lines or ["no replication tokens"]

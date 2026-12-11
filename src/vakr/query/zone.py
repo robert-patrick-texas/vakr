@@ -7,8 +7,8 @@ the operator sets another (ADR-039). The host's own zone plays no part.
 The services disclose the zone's *name*, because a browser can draw any
 IANA zone. A name this host's tz database does not know gives ``UTC``,
 which is then the name shown. A site's own zone (``Site.timezone``) is
-information only: it is disclosed beside the master zone when the subject
-belongs to a site that has one.
+information only: it is disclosed beside the master time zone when the
+subject belongs to a site that has one.
 
 Dependencies:
     zoneinfo: Zone validation.

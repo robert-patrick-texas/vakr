@@ -59,11 +59,10 @@ const BLOCKING: Record<string, Blocking> = {
  * Format a fetch time for a stale note, in the master time zone (ADR-039).
  *
  * @param epochMs - When the shown answer arrived.
- * @param zone - The master time zone; the session's by default.
  * @returns Such as `14:05:09 EST`.
  */
-export function fetchedAt(epochMs: number, zone: string = masterZone()): string {
-	return formatZoned(new Date(epochMs), zone).slice(11);
+export function fetchedAt(epochMs: number): string {
+	return formatZoned(new Date(epochMs), masterZone()).slice(11);
 }
 
 /**

@@ -28,10 +28,10 @@ from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.adapters.sqlite.migrations import SqliteMigrationManager
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE
 from vakr.adapters.sqlite.telemetry.health import FIXED_TABLES, measure
-from vakr.cli.times import shown
 from vakr.domain.errors import StorageError
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import IntegrityReport, SchemaState, SchemaStatus
+from vakr.query.text import shown
 
 EXIT_OK = 0
 EXIT_PROBLEM = 1

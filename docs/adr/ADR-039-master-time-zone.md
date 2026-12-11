@@ -52,7 +52,7 @@ zone named:
 
 - **Web UI.** A single time carries the zone's short name, such as
   `2026-12-10 14:03:22 EST`. A graph says "Times in America/New_York" once. A custom graph
-  range is typed in the master zone, named beside the fields.
+  range is typed in the master time zone, named beside the fields.
 - **TUI and command-line text.** A time reads `2026-12-10 14:03:22 EST`. Table headings no
   longer say "(UTC)".
 - **Operator-facing event times:** the overview's events, identity reviews, operations,
@@ -64,7 +64,7 @@ zone named:
 The Architect, 2026-12-10, as in hirdir: file names use the master time zone too. This
 replaces an earlier draft that kept them in UTC.
 
-- **The form** is hirdir's: the time in the master zone with its offset from UTC,
+- **The form** is hirdir's: the time in the master time zone with its offset from UTC,
   `20261112T210000-0500` (`%Y%m%dT%H%M%S%z`). The offset keeps two names apart in the hour
   that comes twice when clocks go back.
 - **Where:** `vakr db` backups (`metadata-<time>.db`), self-update's `pre-update-` and
@@ -85,7 +85,7 @@ replaces an earlier draft that kept them in UTC.
 - Text that vakr stores or hands to other programs: audit summaries, health-check
   messages, and the update state file.
 - The field kit's bundles and their names. The kit runs before vakr is installed, so it has
-  no master zone, and the inbox reads its names.
+  no master time zone, and the inbox reads its names.
 - Telemetry partition tables (`<family>_dYYYYMMDD`) and acceptance-report days: they count
   UTC days.
 
@@ -183,4 +183,4 @@ the pages in a browser set to another zone.
 
 - Set `time.timezone = "UTC"` to show UTC everywhere.
 - Revisit if the sibling tools change their rule, or if people need their own zone beside
-  the master zone.
+  the master time zone.

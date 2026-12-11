@@ -7,6 +7,7 @@ Every test relocates the installation with ``VAKR_ROOT`` so nothing touches
 
 Dependencies:
     pytest: Output capture, monkeypatching, temporary directories.
+    tests.unit.config.conftest: ``root``, a relocated installation.
 
 Example:
     $ uv run pytest tests/unit/config/test_cli_config.py
@@ -26,27 +27,6 @@ from vakr.health.model import Status
 from vakr.lifecycle.configmerge import Catalog, LoadResult
 from vakr.paths import InstallPaths
 from vakr.version import get_version
-
-
-@pytest.fixture
-def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> InstallPaths:
-    """Relocate the installation under ``tmp_path`` with a starter config.toml.
-
-    Args:
-        tmp_path: Temporary directory.
-        monkeypatch: Sets ``VAKR_ROOT``.
-
-    Returns:
-        InstallPaths: The relocated layout.
-
-    Raises:
-        None
-    """
-    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
-    paths = InstallPaths.from_environment()
-    (paths.config_dir / "conf.d").mkdir(parents=True)
-    (paths.config_dir / "config.toml").write_text(project.template_text())
-    return paths
 
 
 def _dropin(paths: InstallPaths, text: str) -> Path:

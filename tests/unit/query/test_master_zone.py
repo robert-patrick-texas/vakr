@@ -2,9 +2,9 @@
 
 Covers TIME-002 and TIME-003 as ADR-039 decides them. TIME-T01: the zone
 comes from ``time.timezone`` alone, ``America/New_York`` by default, and
-never from the host. TIME-T04: a time in a file name is in the master zone
-with its offset, so the hour that comes twice in autumn still gives two
-names, while the file's content stays in UTC (TIME-004). TIME-T05: command
+never from the host. TIME-T04: a time in a file name is in the master time
+zone with its offset, so the hour that comes twice in autumn still gives
+two names, while the file's content stays in UTC (TIME-004). TIME-T05: command
 output names the zone on the 24-hour clock.
 
 Dependencies:
@@ -25,7 +25,6 @@ import pytest
 
 from tests.unit.query.history_testkit import history, minutes, physical_fleet
 from vakr.api.settings import ApiSettings, api_settings_from_config
-from vakr.cli.times import shown
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.timestamps import file_stamp
@@ -34,7 +33,7 @@ from vakr.query.export import ExportFormat, export_view
 from vakr.query.history_limits import RangePreset
 from vakr.query.history_requests import GraphKind, GraphRequest, TimeRange
 from vakr.query.settings import QuerySettings, zone_from_config
-from vakr.query.text import display_zone, local_time
+from vakr.query.text import display_zone, local_time, shown
 from vakr.query.zone import DEFAULT_ZONE, zone_name
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -114,8 +113,8 @@ def test_time_t04_export_names_use_the_master_zone_and_the_content_stays_utc() -
     hour = GraphRequest(TimeRange(RangePreset.H1))
     graph = history(fleet).interface_graph(iface.id, GraphKind.TRAFFIC, hour)
     assert graph is not None
-    shown = replace(graph, window=replace(graph.window, timezone=DEFAULT_ZONE))
-    exported = export_view(shown, ExportFormat.CSV)
+    in_new_york = replace(graph, window=replace(graph.window, timezone=DEFAULT_ZONE))
+    exported = export_view(in_new_york, ExportFormat.CSV)
     assert exported.filename.endswith("-20261020T070000-0400-20261020T080000-0400.csv")
     rows = list(csv.reader(io.StringIO(exported.body.decode())))
     assert rows[1][0] == "2026-10-20T11:55:00Z"

@@ -34,6 +34,8 @@ from tests.simulators.snmp.snmprec import Record, write_snmprec
 
 READY_TIMEOUT_S = 60.0
 """How long snmpsim may take to index its data files and answer."""
+PROBE_TIMEOUT_S = 0.1
+"""How long one readiness probe waits; a probe sent before the port is bound is lost."""
 SYS_UPTIME = (1, 3, 6, 1, 2, 1, 1, 3, 0)
 
 
@@ -92,7 +94,7 @@ def _answers(port: int, community: str) -> bool:
         community: A community with a data file.
 
     Returns:
-        bool: True when a response arrived within 0.5 s.
+        bool: True when a response arrived within ``PROBE_TIMEOUT_S``.
 
     Raises:
         None
@@ -105,7 +107,7 @@ def _answers(port: int, community: str) -> bool:
     V2C.apiPDU.set_varbinds(pdu, [(rfc1902.ObjectName(SYS_UPTIME), V2C.null)])
     V2C.apiMessage.set_pdu(message, pdu)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.settimeout(0.5)
+        probe.settimeout(PROBE_TIMEOUT_S)
         probe.sendto(encoder.encode(message), ("127.0.0.1", port))
         try:
             data = probe.recv(65535)

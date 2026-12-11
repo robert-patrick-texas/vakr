@@ -23,7 +23,7 @@ Safety:
 Example:
     $ uv run --python 3.15 vakr-fieldkit.pyz collect --profile host,snmp,paths \
         --devices devices.txt --community-file ~/.vakr-community --peer vakr-west
-    vakr-fieldkit: wrote ./vakr-field-east1-20261020T101500Z.tar.gz.p7m; next: ...
+    vakr-fieldkit: wrote ./vakr-field-east1-20261020T061500-0400.tar.gz.p7m; next: ...
 """
 
 import argparse
@@ -151,6 +151,7 @@ def _add_outputs(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--keep-plaintext", action="store_true")
     group.add_argument("--recipient", type=Path, metavar="CERT", help="override recipient")
     group.add_argument("--openssl", default="openssl", metavar="PATH")
+    group.add_argument("--timezone", metavar="ZONE", help="zone of the time in the bundle name")
     egress = parser.add_argument_group("GitHub reachability test")
     egress.add_argument("--proxy", metavar="URL", help="http://[user:pass@]host:port")
     egress.add_argument("--ca-file", type=Path, metavar="PEM", help="extra trusted CA")

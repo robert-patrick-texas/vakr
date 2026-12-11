@@ -97,6 +97,7 @@ def build_values(config: dict[str, Any], base: Path, recipient: Path | None) -> 
         "tool_name": kit["tool_name"],
         "version": (base / kit["version_file"]).read_text(encoding="utf-8").strip(),
         "bundle_prefix": kit["bundle_prefix"],
+        "timezone": kit.get("timezone", "America/New_York"),
         "app_name": app.get("name", ""),
         "app_commands": [list(c) for c in app.get("commands", [])],
         "app_units": list(app.get("units", [])),

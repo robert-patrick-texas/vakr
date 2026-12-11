@@ -53,6 +53,7 @@ The tests generate throwaway keys with `openssl`, put stand-ins for `snmpbulkwal
 
 Copy the directory and edit `fieldkit.toml`:
 - the tool and bundle names;
+- `timezone`, the zone of the time in bundle names;
 - `version_file`;
 - the recipient certificate, after running `field_inbox.py init-recipient` with your own `[inbox]` paths;
 - the keywords;

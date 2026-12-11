@@ -46,7 +46,9 @@ class BuildInfo:
     Attributes:
         tool_name: Program name, also the ``~/.config/<tool_name>/`` directory.
         version: Tool version from the project's single version file.
-        bundle_prefix: Bundle files are ``<prefix>-<host>-<UTC>.tar.gz``.
+        bundle_prefix: Bundle files are ``<prefix>-<host>-<time>.tar.gz``.
+        timezone: IANA zone of the time in bundle names unless ``--timezone``
+            names another (ADR-039).
         app_name: Installed application's command and profile name, or ``""``.
         app_commands: Argument lists run by the application profile.
         app_units: journald unit globs read by the application profile.
@@ -63,6 +65,7 @@ class BuildInfo:
     tool_name: str = "fieldkit"
     version: str = "0+source"
     bundle_prefix: str = "field"
+    timezone: str = "America/New_York"
     app_name: str = ""
     app_commands: tuple[tuple[str, ...], ...] = ()
     app_units: tuple[str, ...] = ()

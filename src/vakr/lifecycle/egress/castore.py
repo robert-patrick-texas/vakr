@@ -124,7 +124,7 @@ def install(
         pem: Candidate certificate contents.
         name: Safe name (see ``check_name``).
         ca_dir: Application CA directory; created if missing.
-        now: Current UTC time for the validity check.
+        now: Current time, aware, for the validity check; a refusal shows times in its zone.
         strict_x509: Refuse a CA that fails the strict X.509 profile; the
             caller passes ``False`` only under its relaxed policy (EGRESS-007).
 

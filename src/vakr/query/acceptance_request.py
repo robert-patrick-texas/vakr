@@ -4,11 +4,14 @@
 anything outside the E.35 bounds. ``evidence_of`` reads one collector's
 health reports (its activity and spool fill level) and combines them with
 its telemetry-loss incidents; ``notes_of`` states the limits of the
-evidence that apply to a whole report.
+evidence that apply to a whole report. A note names a time in the
+request's zone: the master time zone for text, UTC ISO 8601 for ``--json``
+(ADR-039, TIME-004).
 
 Dependencies:
     vakr.domain, vakr.ports.telemetry: Observations and the acceptance port.
     vakr.query.acceptance_evidence, acceptance_limits, snapshot.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Read-only and bounded.
@@ -20,7 +23,7 @@ Example:
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import ObservationType
@@ -43,6 +46,7 @@ from vakr.query.acceptance_limits import (
 )
 from vakr.query.acceptance_subjects import as_time
 from vakr.query.snapshot import pages
+from vakr.query.text import shown
 
 type LossReader = Callable[[CollectorId], Sequence[LossRange]]
 """Returns one collector's telemetry-loss incidents (the CLI reads its spool's log)."""
@@ -56,11 +60,14 @@ class AcceptanceRequest:
         window: How far back from ``now - SETTLE`` to look.
         limit: Rows to list per collector.
         collector: Only this collector (by name), or every collector.
+        zone: The zone of times in the notes: the master time zone for text,
+            ``None`` for UTC ISO 8601 in machine output.
     """
 
     window: timedelta = SCHEDULE_DEFAULT
     limit: int = DEFAULT_ROWS
     collector: str | None = None
+    zone: tzinfo | None = None
 
     def __post_init__(self) -> None:
         """Validate the bounds (E.35).
@@ -115,13 +122,15 @@ def evidence_of(
     return CollectorEvidence.build(times, full, kept, window=window, local=local)
 
 
-def notes_of(truncated: Sequence[str], frontier: datetime | None, end_us: int) -> tuple[str, ...]:
+def notes_of(truncated: Sequence[str], frontier: datetime | None, end_us: int,
+             zone: tzinfo | None = None) -> tuple[str, ...]:  # fmt: skip
     """Describe the limits of the evidence that apply to every collector.
 
     Args:
         truncated: Inventory lists cut short by a bound.
         frontier: The rollup frontier, or ``None``.
         end_us: Window end.
+        zone: The master time zone for text; ``None`` writes UTC ISO 8601.
 
     Returns:
         tuple[str, ...]: Operator sentences.
@@ -133,5 +142,6 @@ def notes_of(truncated: Sequence[str], frontier: datetime | None, end_us: int) -
     if frontier is None:
         notes.append("no rollups yet: every sample in the window was read natively")
     elif to_epoch_us(frontier) < end_us - 6 * 3_600_000_000:
-        notes.append(f"rollups end at {frontier.isoformat()}; later samples were read natively")
+        when = frontier.isoformat() if zone is None else shown(frontier, zone)
+        notes.append(f"rollups end at {when}; later samples were read natively")
     return tuple(notes)

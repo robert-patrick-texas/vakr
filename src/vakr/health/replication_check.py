@@ -19,7 +19,8 @@ WARNING naming when the partner was last seen as a primary.
 
 Dependencies:
     vakr.replication.status: The pull record the collector writes.
-    vakr.config: The node settings.
+    vakr.config: The node settings and the master time zone.
+    vakr.query: The master time zone, for the times in the two-primaries text.
 
 Safety:
     Reads one small JSON file; the summary names the primary and the error,
@@ -30,7 +31,7 @@ Example:
     'WARNING'
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import NodeSettings, node_settings
@@ -38,6 +39,8 @@ from vakr.health import observation_check
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.settings import zone_from_config
+from vakr.query.text import display_zone
 from vakr.replication import observation_status as obs_status
 from vakr.replication import status
 from vakr.replication.conflict import conflict_at
@@ -65,7 +68,8 @@ def check_replication() -> CheckResult:
     if not paths.state_dir.exists(follow_symlinks=False):
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     try:
-        node = node_settings(load_effective_config(paths.config_dir))
+        config = load_effective_config(paths.config_dir)
+        node, zone = node_settings(config), display_zone(zone_from_config(config))
     except ConfigError:
         return CheckResult(NAME, Status.UNKNOWN, "the configuration cannot be read; see config")
     metadata = None
@@ -80,12 +84,12 @@ def check_replication() -> CheckResult:
     since = _since(found, now)
     observed = observation_check.judge(found, None if found is None else found.lag_s(now), since)
     result = observed if metadata is None else _worse(metadata, observed)
-    conflict = two_primaries_check(paths, node, now)
+    conflict = two_primaries_check(paths, node, now, zone)
     return result if conflict is None else _worse(conflict, result)
 
 
-def two_primaries_check(paths: InstallPaths, node: NodeSettings,
-                        now: datetime) -> CheckResult | None:  # fmt: skip
+def two_primaries_check(paths: InstallPaths, node: NodeSettings, now: datetime,
+                        zone: tzinfo) -> CheckResult | None:  # fmt: skip
     """Report two primaries: CRITICAL while fresh, WARNING once stale (E.39).
 
     Two primaries each accept metadata edits that the other never copies, and
@@ -98,6 +102,7 @@ def two_primaries_check(paths: InstallPaths, node: NodeSettings,
         paths: The installation layout.
         node: This node's settings.
         now: Current time (UTC).
+        zone: The master time zone, for the times in the summary.
 
     Returns:
         CheckResult | None: The result, or ``None`` without a conflict.
@@ -105,7 +110,7 @@ def two_primaries_check(paths: InstallPaths, node: NodeSettings,
     Raises:
         None
     """
-    found = conflict_at(paths.state_dir, node, now)
+    found = conflict_at(paths.state_dir, node, now, zone)
     if found is None:
         return None
     if not found.critical:

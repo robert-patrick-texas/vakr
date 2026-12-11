@@ -6,23 +6,27 @@ that command is ``uv run --python 3.15 vakr-fieldkit.pyz collect ...``; once
 vakr is installed it is ``vakr field collect ...``, which runs the zipapp the
 package ships at ``/opt/vakr/share/fieldkit/vakr-fieldkit.pyz`` with the
 bundled Python, passing every remaining argument through unchanged, so the
-two forms accept exactly the same options.
+two forms accept exactly the same options. vakr puts one option first:
+``--timezone`` with the master time zone, so the bundle's name carries the
+time as every other vakr file name does (ADR-039). An operator's own
+``--timezone`` comes later on the line and wins.
 
 Dependencies:
     subprocess: Runs the zipapp from an argument list (no shell).
     vakr.paths: Locates the package payload (``VAKR_ROOT`` relocates it).
+    vakr.cli.times: The master time zone.
 
 Safety:
-    vakr adds nothing to the field kit's arguments; the community is still
-    read from a protected file or a prompt by the kit itself, never from the
-    command line. ``VAKR_FIELDKIT`` overrides the zipapp path for testing a
+    vakr adds only the time zone to the field kit's arguments; the community
+    is still read from a protected file or a prompt by the kit itself, never
+    from the command line. ``VAKR_FIELDKIT`` overrides the zipapp path for testing a
     newer kit; it is an operator choice and is printed in the error if the
     file is missing.
 
 Example:
     $ vakr field collect --profile host,snmp,paths,vakr --devices devices.txt \
         --community-file /etc/vakr/secrets/community --peer vakr-west
-    vakr-fieldkit: wrote ./vakr-field-east1-20261020T101500Z.tar.gz.p7m; next: ...
+    vakr-fieldkit: wrote ./vakr-field-east1-20261020T061500-0400.tar.gz.p7m; next: ...
 """
 
 import argparse
@@ -33,6 +37,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from vakr.cli.common import SubParsers
+from vakr.cli.times import cli_zone
 from vakr.paths import InstallPaths
 
 FIELDKIT_ENV = "VAKR_FIELDKIT"
@@ -123,7 +128,7 @@ def fieldkit_path(environ: Mapping[str, str] | None = None) -> Path:
 
 
 def run_collect(args: argparse.Namespace) -> int:
-    """Run ``vakr-fieldkit.pyz collect`` with the remaining arguments.
+    """Run ``vakr-fieldkit.pyz collect`` in the master time zone with the remaining arguments.
 
     Args:
         args: Parsed arguments; ``fieldkit_args`` holds everything after
@@ -143,6 +148,8 @@ def run_collect(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return MISSING_EXIT
-    command = [sys.executable, str(pyz), "collect", *args.fieldkit_args]
+    # str() of the zone is its IANA name, or "UTC"; the kit resolves it the same way.
+    zone = ["--timezone", str(cli_zone())]
+    command = [sys.executable, str(pyz), "collect", *zone, *args.fieldkit_args]
     # The kit prints its own progress and final line; vakr only relays the status.
     return subprocess.run(command, check=False).returncode  # noqa: S603 - fixed argv, no shell

@@ -20,9 +20,11 @@ Example:
 import ast
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import acceptance_report
 import pytest
+from acc_bundles import load_inbox
 from acc_config import ConfigError, load_rules, rules_from
 from acc_format import overall, summary
 from acc_render import NAMES
@@ -92,10 +94,13 @@ def test_configuration_file_and_its_bounds(tmp_path: Path) -> None:
     """
     rules = load_rules(HERE / "acceptance.toml")
     assert (rules.traffic.tolerance, rules.latency.tolerance_ms) == (0.02, 1.0)
+    assert rules.zone == rules_from({}).zone == ZoneInfo("America/New_York")  # TIME-T15
+    assert rules_from({"report": {"timezone": "Europe/Berlin"}}).zone == ZoneInfo("Europe/Berlin")
     assert rules.inbox == (HERE / "../../inbox").resolve() or rules.inbox.name == "inbox"
     for data, message in (({"traffic": {"tolerence": 0.02}}, "unknown setting"),
                           ({"traffic": {"tolerance": "2%"}}, "must be a number"),
-                          ({"latency": {"tolerance_rel": 2}}, "between")):  # fmt: skip
+                          ({"latency": {"tolerance_rel": 2}}, "between"),
+                          ({"report": {"timezone": "Not/AZone"}}, "unknown time")):  # fmt: skip
         with pytest.raises(ConfigError, match=message):
             rules_from(data)
     bad = tmp_path / "bad.toml"
@@ -170,7 +175,12 @@ def test_report_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert "| rtr1_2 | Gi0/0/0 | 40 s |" in markdown
     assert "| cpu | values come from a script |" in markdown
     assert "SmokePing measured from mon1, not from vakr's host" in markdown
+    # TIME-T15: the Markdown names the zone of each time; the JSON keeps UTC.
+    assert "| field-mon1-20261020T120000Z | 2026-10-20 08:05 EDT | mrtg, smokeping |" in markdown
+    assert "| MRTG windows | 2026-10-17 08:20 EDT | 2026-10-18 13:50 EDT | 1.2 |" in markdown
+    assert "(UTC)" not in markdown
     report = json.loads((out / "parallel-run-report.json").read_text())
+    assert report["bundles"][0]["created"] == "2026-10-20T12:05:00Z"
     assert report["criteria"] == {"MVP-ACC-03": "pass", "MVP-ACC-04": "pass"}
     assert report["traffic"][0]["phase_s"] == 40
     assert report["latency"][0]["medians_ms"] == pytest.approx([12.31, 12.3], abs=0.02)
@@ -180,6 +190,34 @@ def test_report_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert "MVP-ACC-04 fail" in capsys.readouterr().out
     problems = json.loads((slow / "parallel-run-report.json").read_text())["problems"]
     assert any("different pseudonym keys" in p for p in problems)
+
+
+def test_time_t13_bundles_go_by_when_they_were_made_never_by_name(tmp_path: Path) -> None:
+    """TIME-T13: in the hour that comes twice, the newest bundles are the newest moments.
+
+    As text, ``...T011000-0500`` sorts before ``...T013000-0400``, but it was
+    made 40 minutes later (ADR-039).
+
+    Args:
+        tmp_path: The inbox.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    made = {"field-a-20261101T013000-0400": "2026-11-01T05:30:00Z",
+            "field-a-20261101T011000-0500": "2026-11-01T06:10:00Z",
+            "field-a-20261101T015000-0500": "2026-11-01T06:50:00Z"}  # fmt: skip
+    for name, created in made.items():
+        bundle(tmp_path, name, {"acceptance/note.txt": ""}, created=created)
+    inbox = load_inbox(tmp_path, 300, max_bundles=2)
+    assert [name for name, _, _ in inbox.bundles] == [
+        "field-a-20261101T011000-0500",
+        "field-a-20261101T015000-0500",
+    ]
+    assert "3 bundles found; only the newest 2 read" in inbox.problems
 
 
 def test_e34_only_a_pseudonymized_report_leaves_the_inbox(

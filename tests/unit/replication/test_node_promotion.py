@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -257,7 +258,7 @@ def test_mpos003_demote_needs_a_primary_a_url_and_a_position() -> None:
 
 
 def test_mpos006_two_primaries_names_the_node_to_demote() -> None:
-    """MPOS-006, E.39: a primary whose partner is a primary names the older one to demote.
+    """MPOS-006, E.39, TIME-T14: a primary whose partner is a primary names the older one to demote.
 
     Args:
         None
@@ -288,6 +289,14 @@ def test_mpos006_two_primaries_names_the_node_to_demote() -> None:
     assert conflict.two_primaries(PRIMARY, {"role": "peer"}, None) is None
     assert conflict.two_primaries(PEER, later, None) is None
     assert conflict.two_primaries(PRIMARY, None, None) is None
+    # TIME-T14: the records keep UTC; the text names the master time zone (ADR-039).
+    new_york = ZoneInfo("America/New_York")
+    assert "west was promoted at 2026-10-27 07:00:00 EDT:" in str(
+        conflict.two_primaries(PRIMARY, later, None, new_york)
+    )
+    assert "this node was promoted at 2026-10-27 07:00:00 EDT:" in str(
+        conflict.two_primaries(PRIMARY, seen_after, promoted_here, new_york)
+    )
 
 
 @pytest.fixture

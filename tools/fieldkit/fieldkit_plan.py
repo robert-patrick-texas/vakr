@@ -9,7 +9,8 @@ OIDs, the output directory, OpenSSL 3.0+ and the recipient certificate
 (FIELD-006), the MRTG and SmokePing configuration (whose credentials the
 bundle writer must know before the first member), then the SNMP community
 (prompting last, so nothing else can fail after the operator typed it),
-then the pseudonym key (FIELD-005).
+then the pseudonym key (FIELD-005). The time zone of the bundle name
+(``--timezone``, else the project's default) is checked first of all.
 
 Dependencies:
     fieldkit_compare: MRTG and SmokePing configuration.
@@ -27,8 +28,10 @@ Example:
 
 import argparse
 from dataclasses import dataclass, field
+from datetime import UTC, tzinfo
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fieldkit_compare import CompareError, preflight_compare
 from fieldkit_crypto import certificate_info, load_or_create_key, preflight
@@ -57,6 +60,7 @@ class Plan:
         key: Pseudonym key, or ``None``; hidden from ``repr``.
         parsed: MRTG and SmokePing configuration for those profiles.
         secrets: Credentials found in that configuration; hidden from ``repr``.
+        zone: The time zone of the bundle name (ADR-039).
     """
 
     profiles: list[str]
@@ -68,6 +72,31 @@ class Plan:
     key: bytes | None = field(default=None, repr=False)
     parsed: dict[str, Any] = field(default_factory=dict, repr=False)
     secrets: list[str] = field(default_factory=list, repr=False)
+    zone: tzinfo = UTC
+
+
+def bundle_zone(name: str | None, default: str) -> tzinfo:
+    """Return the time zone of the bundle name (ADR-039).
+
+    Args:
+        name: ``--timezone``, or ``None``.
+        default: The project's zone from ``fieldkit.toml``.
+
+    Returns:
+        tzinfo: The zone. A default this host's tz database lacks gives UTC,
+        so a host without tzdata still collects; the name's offset keeps the
+        moment exact.
+
+    Raises:
+        PreflightError: If ``--timezone`` names a zone this host does not know.
+    """
+    wanted = name or default
+    try:
+        return UTC if wanted == "UTC" else ZoneInfo(wanted)
+    except ZoneInfoNotFoundError, ValueError:
+        if name:
+            raise PreflightError(f"--timezone {name}: unknown time zone") from None
+        return UTC
 
 
 def profile_names(info: BuildInfo) -> list[str]:
@@ -146,7 +175,8 @@ def make_plan(args: argparse.Namespace, info: BuildInfo, work: Path) -> Plan:
         PreflightError, CredentialError, CryptoError, ValueError, OSError:
             On the first problem found; messages never contain the community.
     """
-    plan = Plan(ordered_profiles(args.profile, info))
+    zone = bundle_zone(args.timezone, info.timezone)
+    plan = Plan(ordered_profiles(args.profile, info), zone=zone)
     if args.devices is not None:
         text = args.devices.read_text(encoding="utf-8")
         plan.devices = parse_devices(text, args.devices.name, args.max_devices)

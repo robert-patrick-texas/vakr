@@ -193,7 +193,7 @@ class AcceptanceQueries:
         inv = read_inventory(self._uow, as_time(start), audit=True)
         backend = self._backend()
         frontier = backend.rollups.coverage_end() if backend.capabilities.rollups else None
-        notes = notes_of(inv.truncated, frontier, end)
+        notes = notes_of(inv.truncated, frontier, end, request.zone)
         sections = []
         for collector in self._collectors(inv, request.collector):
             scan = GapScan(
@@ -240,7 +240,7 @@ class AcceptanceQueries:
         backend = self._backend()
         frontier = backend.rollups.coverage_end() if backend.capabilities.rollups else None
         frontier_us = None if frontier is None else to_epoch_us(frontier)
-        notes = notes_of(inv.truncated, frontier, end)
+        notes = notes_of(inv.truncated, frontier, end, request.zone)
         sections = []
         for collector in self._collectors(inv, request.collector):
             scan = CoverageScan(backend, collector.id, to_epoch_us(now), (start, end), frontier_us)

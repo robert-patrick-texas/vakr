@@ -10,6 +10,7 @@ or an operator. Use is recorded at most once per ``TOUCH_INTERVAL``.
 Dependencies:
     vakr.auth.audit, kiosk_rules, tokens: Records, label rules, digests.
     vakr.ports: The metadata unit of work and the clock.
+    vakr.query.text: The expiry in the audit summary, in the master time zone.
 
 Safety:
     The token is returned once as a ``Secret`` and stored only as a digest.
@@ -22,7 +23,7 @@ Example:
 
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import timedelta, tzinfo
 
 from vakr.auth.audit import record
 from vakr.auth.kiosk_rules import check_label
@@ -33,6 +34,8 @@ from vakr.domain.ids import KioskTokenId, ReplicationTokenId, new_id
 from vakr.domain.replication import ReplicationToken
 from vakr.ports.clock import Clock
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
+from vakr.query.text import display_zone, local_time
+from vakr.query.zone import DEFAULT_ZONE
 
 _LOG = logging.getLogger(__name__)
 
@@ -93,12 +96,16 @@ def check_replication_lifetime(lifetime: timedelta) -> timedelta:
 class ReplicationTokenService:
     """Manages the tokens partner nodes present to pull from this node."""
 
-    def __init__(self, uow_factory: MetadataUnitOfWorkFactory, clock: Clock) -> None:
+    def __init__(
+        self, uow_factory: MetadataUnitOfWorkFactory, clock: Clock, zone: tzinfo | None = None
+    ) -> None:
         """Create the service.
 
         Args:
             uow_factory: Opens metadata units of work.
             clock: Time source.
+            zone: The master time zone, for the expiry in audit summaries
+                (ADR-039); the packaged default when ``None``.
 
         Returns:
             None
@@ -108,6 +115,7 @@ class ReplicationTokenService:
         """
         self._uow = uow_factory
         self._clock = clock
+        self._zone = zone or display_zone(DEFAULT_ZONE)
 
     def create(
         self, label: str, *, actor: str, lifetime: timedelta | None = None
@@ -138,7 +146,8 @@ class ReplicationTokenService:
                 raise ValidationError(f"at most {MAX_TOKENS} replication tokens may exist; "
                                       "revoke one first", field="label")  # fmt: skip
             uow.replication_tokens.add(made)
-            summary = f"created replication token {made.label}, expires {made.expires_at:%Y-%m-%d}"
+            expires = local_time(made.expires_at, self._zone)
+            summary = f"created replication token {made.label}, expires {expires}"
             record(uow, "replication.token_create", made.id, summary, at=now, actor=actor)
             uow.commit()
         return IssuedReplicationToken(made, token)

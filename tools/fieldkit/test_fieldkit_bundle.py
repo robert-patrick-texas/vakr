@@ -20,11 +20,19 @@ Example:
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
-from fieldkit_bundle import MANIFEST, BundleError, BundleWriter, check_member_name, safe_label
+from fieldkit_bundle import (
+    MANIFEST,
+    BundleError,
+    BundleWriter,
+    check_member_name,
+    name_stamp,
+    safe_label,
+)
 from fieldkit_testkit import read_bundle
 
 WHEN = datetime(2026, 10, 20, 10, 15, tzinfo=UTC)
@@ -226,3 +234,23 @@ def test_safe_label_never_starts_with_dot_or_contains_separators() -> None:
     assert safe_label("udp6:[2001:db8::1]:161") == "udp6__2001_db8__1__161"
     assert safe_label("../x") == "_x"
     assert safe_label("") == "unknown"
+
+
+def test_time_t13_names_carry_the_zone_and_tell_the_repeated_hour_apart() -> None:
+    """TIME-T13, FIELD-003: the time in a bundle name is local, with its offset (ADR-039).
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    new_york = ZoneInfo("America/New_York")
+    first = datetime(2026, 11, 1, 5, 30, tzinfo=UTC)  # 01:30 EDT, as clocks go back
+    assert name_stamp(first, new_york) == "20261101T013000-0400"
+    assert name_stamp(first + timedelta(hours=1), new_york) == "20261101T013000-0500"
+    assert name_stamp(first, ZoneInfo("Europe/Berlin")) == "20261101T063000+0100"
+    assert name_stamp(first, UTC) == "20261101T053000+0000"

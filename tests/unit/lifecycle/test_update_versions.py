@@ -7,9 +7,11 @@ Example:
     $ uv run pytest tests/unit/lifecycle/test_update_versions.py
 """
 
+from zoneinfo import ZoneInfo
+
 import pytest
 
-from tests.unit.lifecycle.helpers import FakeHttp, as_json, release_json
+from tests.unit.lifecycle.helpers import FakeHttp, Harness, as_json, release_json
 from vakr.lifecycle.egress.client import Response
 from vakr.lifecycle.update.github import fetch_release_by_tag, fetch_releases
 from vakr.lifecycle.update.releases import (
@@ -21,6 +23,7 @@ from vakr.lifecycle.update.releases import (
     notes_excerpt,
     parse_release,
 )
+from vakr.lifecycle.update.sources import Sources
 from vakr.lifecycle.update.versions import Version
 
 
@@ -236,8 +239,24 @@ def test_fetch_releases_parses_and_skips_unknown_tags() -> None:
     assert fetch_release_by_tag(stub, "o/r", "7.3.0", API).tag == "v7.3.0"
 
 
+def test_time_t14_release_lookup_names_times_in_the_layout_zone(harness: Harness) -> None:
+    """TIME-T14: self-update's release lookup shows times in ``Layout.zone`` (ADR-039).
+
+    Args:
+        harness: Updater with fakes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    online = Sources(harness.project, harness.kit, harness.http).online()
+    assert online.zone is harness.kit.layout.zone
+
+
 def test_rate_limit_is_reported_clearly() -> None:
-    """A 403 with an exhausted quota names the rate limit and its reset time.
+    """A 403 with an exhausted quota names the rate limit and its reset time (TIME-T14).
 
     Args:
         None
@@ -252,6 +271,9 @@ def test_rate_limit_is_reported_clearly() -> None:
     stub = _stub({LIST_URL: Response(LIST_URL, 403, headers, b"{}")})
     with pytest.raises(RateLimitError, match=r"rate limit exhausted.*resets at \d\d:\d\d UTC"):
         fetch_releases(stub, "o/r", API)
+    # TIME-T14: the caller's master time zone names the reset time (ADR-039).
+    with pytest.raises(RateLimitError, match="resets at 03:00 EST"):
+        fetch_releases(stub, "o/r", API, ZoneInfo("America/New_York"))
     stub.responses[LIST_URL] = Response(LIST_URL, 429, {"x-ratelimit-remaining": "0"}, b"")
     with pytest.raises(RateLimitError, match="later"):
         fetch_releases(stub, "o/r", API)

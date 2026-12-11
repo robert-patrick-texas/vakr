@@ -22,6 +22,7 @@ Example:
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, tzinfo
 from pathlib import Path
 
 from vakr.lifecycle.egress.errors import EgressError
@@ -64,10 +65,12 @@ class Online:
     Attributes:
         project: Project parameters.
         http: HTTPS client.
+        zone: The zone of times in error texts: the project's master time zone.
     """
 
     project: Project
     http: HttpGetter
+    zone: tzinfo = UTC
 
     def get_releases(self) -> list[Release]:
         """Fetch recent releases.
@@ -82,7 +85,8 @@ class Online:
             ReleaseError: On API errors.
             EgressError: When GitHub cannot be reached.
         """
-        return github.fetch_releases(self.http, self.project.repository, self.project.api_base)
+        project = self.project
+        return github.fetch_releases(self.http, project.repository, project.api_base, self.zone)
 
     def get_tag(self, version: Version) -> Release:
         """Fetch one release by version tag.
@@ -98,7 +102,7 @@ class Online:
             EgressError: When GitHub cannot be reached.
         """
         repo, base = self.project.repository, self.project.api_base
-        return github.fetch_release_by_tag(self.http, repo, version.tag(), base)
+        return github.fetch_release_by_tag(self.http, repo, version.tag(), base, self.zone)
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,7 +133,7 @@ class Sources:
         """
         if self.http is None:
             raise ReleaseError("no network client configured; use --file for offline installs")
-        return Online(self.project, self.http)
+        return Online(self.project, self.http, self.kit.layout.zone)
 
 
 def acquire(src: Sources, version: Version, fill: Callable[[Path], Artifacts]) -> Artifacts:

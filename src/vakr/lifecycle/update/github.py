@@ -4,7 +4,8 @@ Self-update lists recent releases of a public repository without a token.
 Unauthenticated API calls are rate limited per source address, which on an
 enterprise network is shared by many hosts behind one NAT, so a rate-limit
 reply is reported as such, with the reset time, rather than as a generic
-failure.
+failure. The caller passes the zone that reset time is shown in: the
+project's master time zone (ADR-039).
 
 Dependencies:
     vakr.lifecycle.egress.client: ``Response`` type returned by the client.
@@ -22,7 +23,7 @@ Example:
 
 import re
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -73,13 +74,16 @@ class HttpGetter(Protocol):
         ...
 
 
-def fetch_releases(http: HttpGetter, repo: str, api_base: str = GITHUB_API) -> list[Release]:
+def fetch_releases(
+    http: HttpGetter, repo: str, api_base: str = GITHUB_API, zone: tzinfo = UTC
+) -> list[Release]:
     """List the 30 most recent releases of ``repo`` with parseable tags.
 
     Args:
         http: HTTPS client.
         repo: ``owner/name``.
         api_base: API root; overridden by tests or GitHub Enterprise.
+        zone: The zone a rate limit's reset time is shown in.
 
     Returns:
         list[Release]: Releases in API order; tags that are not release
@@ -91,14 +95,14 @@ def fetch_releases(http: HttpGetter, repo: str, api_base: str = GITHUB_API) -> l
         EgressError: When the API cannot be reached.
     """
     response = http.get(f"{api_base}/repos/{_repo(repo)}/releases?per_page=30", API_HEADERS)
-    data = _checked_json(response)
+    data = _checked_json(response, zone)
     if not isinstance(data, list):
         raise ReleaseError("unexpected releases response (not a list)")
     return [r for item in data if (r := parse_release(item)) is not None]
 
 
 def fetch_release_by_tag(
-    http: HttpGetter, repo: str, tag: str, api_base: str = GITHUB_API
+    http: HttpGetter, repo: str, tag: str, api_base: str = GITHUB_API, zone: tzinfo = UTC
 ) -> Release:
     """Fetch the release named by ``tag``, for example to re-download for rollback.
 
@@ -107,6 +111,7 @@ def fetch_release_by_tag(
         repo: ``owner/name``.
         tag: Release tag such as ``v0.2.0``.
         api_base: API root.
+        zone: The zone a rate limit's reset time is shown in.
 
     Returns:
         Release: The release.
@@ -117,7 +122,7 @@ def fetch_release_by_tag(
         EgressError: When the API cannot be reached.
     """
     url = f"{api_base}/repos/{_repo(repo)}/releases/tags/{Version.parse(tag).tag()}"
-    release = parse_release(_checked_json(http.get(url, API_HEADERS)))
+    release = parse_release(_checked_json(http.get(url, API_HEADERS), zone))
     if release is None:
         raise ReleaseError(f"release {tag} has an unparseable tag")
     return release
@@ -140,11 +145,12 @@ def _repo(repo: str) -> str:
     return repo
 
 
-def _checked_json(response: Response) -> Any:
+def _checked_json(response: Response, zone: tzinfo) -> Any:
     """Return the JSON body of a successful API response.
 
     Args:
         response: API response.
+        zone: The zone a rate limit's reset time is shown in.
 
     Returns:
         Any: Decoded JSON.
@@ -157,7 +163,7 @@ def _checked_json(response: Response) -> Any:
     if response.status in {403, 429} and response.headers.get("x-ratelimit-remaining") == "0":
         reset = response.headers.get("x-ratelimit-reset", "")
         when = (
-            datetime.fromtimestamp(int(reset), UTC).strftime("%H:%M UTC")
+            datetime.fromtimestamp(int(reset), zone).strftime("%H:%M %Z")
             if reset.isdigit()
             else "later"
         )

@@ -6,10 +6,12 @@ After extraction the developer wants the essentials at a glance before
 opening any file: which host and tool version produced the bundle, which
 profiles ran, whether it was pseudonymized, how many devices were walked,
 what the GitHub reachability test found (including the issuer of the
-certificate the production host was shown), and which steps failed.
+certificate the production host was shown), and which steps failed. The
+creation time is shown in the zone the bundle's name uses (ADR-039).
 
 Dependencies:
     json: Reads ``manifest.json`` (already verified) and ``host/egress.json``.
+    zoneinfo: The bundle's time zone.
 
 Safety:
     Read-only; prints only what the bundle already contains.
@@ -17,11 +19,15 @@ Safety:
 Example:
     >>> egress_line({"method": "GET", "url": "https://x", "http": {"status": 200}})
     'GET https://x: HTTP 200'
+    >>> created({"created_utc": "2026-10-20T10:15:00Z", "timezone": "America/New_York"})
+    '2026-10-20 06:15:00 EDT'
 """
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MAX_ERRORS_SHOWN = 10
 
@@ -47,6 +53,27 @@ def egress_line(record: dict[str, Any]) -> str:
     return f"{head}: {record['error']}{issuer}"
 
 
+def created(manifest: dict[str, Any]) -> str:
+    """Show when the bundle was made, in its time zone, with the zone named.
+
+    Args:
+        manifest: Verified manifest: ``created_utc`` and ``timezone``.
+
+    Returns:
+        str: Such as ``2026-10-20 06:15:00 EDT``; ``created_utc`` as written
+        when either value cannot be read.
+
+    Raises:
+        None
+    """
+    text = str(manifest.get("created_utc"))
+    try:
+        when, zone = datetime.fromisoformat(text), ZoneInfo(str(manifest.get("timezone")))
+    except ValueError, ZoneInfoNotFoundError:
+        return text
+    return text if when.tzinfo is None else when.astimezone(zone).strftime("%Y-%m-%d %H:%M:%S %Z")
+
+
 def summarize(dest: Path, manifest: dict[str, Any]) -> str:
     """Render a multi-line summary of an extracted bundle.
 
@@ -67,7 +94,7 @@ def summarize(dest: Path, manifest: dict[str, Any]) -> str:
     pseudo = manifest.get("pseudonymization", {}).get("enabled", False)
     lines = [
         f"field-inbox: {manifest.get('bundle_id')} -> {dest}",
-        f"  created {manifest.get('created_utc')} by {tool.get('name')} {tool.get('version')}"
+        f"  created {created(manifest)} by {tool.get('name')} {tool.get('version')}"
         f" (Python {tool.get('python')})",
         f"  profiles: {', '.join(manifest.get('profiles', []))}; pseudonymized: {pseudo}",
         f"  members: {len(members)} ({size} bytes); SNMP devices: {len(devices)}",

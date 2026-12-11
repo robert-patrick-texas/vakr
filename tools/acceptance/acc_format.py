@@ -5,6 +5,8 @@ r"""Formatting helpers for the comparison report: numbers, times, tables, verdic
 Dependencies:
     collections, datetime: Standard library only.
 
+Times are written in the report's time zone, with the zone named (ADR-039).
+
 Safety:
     ``cell`` escapes ``|`` and line breaks, so a name from a bundle cannot
     break a Markdown table.
@@ -12,11 +14,13 @@ Safety:
 Example:
     >>> rate(412_300_000.0), percent(0.0042), cell("a|b")
     ('412.3 Mb/s', '+0.42 %', 'a\\|b')
+    >>> when(1_792_440_000.0, UTC), when("2026-10-20T12:05:00Z", UTC)
+    ('2026-10-19 20:00 UTC', '2026-10-20 12:05 UTC')
 """
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 
 _PREFIXES = ((1e9, "G"), (1e6, "M"), (1e3, "k"))
 
@@ -69,19 +73,30 @@ def percent(share: float | None) -> str:
     return "—" if share is None else f"{share * 100:+.2f} %"
 
 
-def when(epoch: float) -> str:
-    """Format epoch seconds as UTC.
+def when(at: float | str, zone: tzinfo) -> str:
+    """Format a time in the report's time zone, on the 24-hour clock, with the zone named.
 
     Args:
-        epoch: Seconds.
+        at: Epoch seconds, or ISO 8601 text with an offset, as manifests hold.
+        zone: The report's time zone (``[report] timezone``).
 
     Returns:
-        str: ``YYYY-MM-DD HH:MM``.
+        str: ``YYYY-MM-DD HH:MM`` and the zone's short name, such as
+        ``2026-10-20 08:05 EDT``; text that is not such a time, unchanged.
 
     Raises:
         None
     """
-    return datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%d %H:%M")
+    if isinstance(at, str):
+        try:
+            moment = datetime.fromisoformat(at)
+        except ValueError:
+            return at
+        if moment.tzinfo is None:
+            return at
+    else:
+        moment = datetime.fromtimestamp(at, UTC)
+    return moment.astimezone(zone).strftime("%Y-%m-%d %H:%M %Z")
 
 
 def overall(verdicts: Iterable[str]) -> str:

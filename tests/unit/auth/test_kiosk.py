@@ -8,11 +8,13 @@ Example:
 """
 
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from tests.unit.auth.auth_testkit import AuthKit
-from vakr.auth import AuthSettings, Permission, PrincipalKind, allows
+from vakr.auth import AuthSettings, Permission, PrincipalKind, allows, auth_settings_from_config
+from vakr.config.loader import EffectiveConfig
 from vakr.domain.errors import DuplicateError, ValidationError
 from vakr.domain.users import Role
 
@@ -97,3 +99,29 @@ def test_kiosk_revoke_labels_and_limit() -> None:
     assert kit.audit_actions()[-1] == ("kiosk.revoke", "success", "alice")
     assert "token_hash" not in repr(wall)
     assert wall.token.reveal() not in repr(wall)
+
+
+def test_time_t14_audit_summaries_name_the_expiry_in_the_master_zone() -> None:
+    """TIME-T14, SEC-018: a token's audit summary names its expiry in the master time zone.
+
+    The records keep UTC (TIME-001); the summary is written once, for a
+    person, so it carries the zone (ADR-039).
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    berlin = EffectiveConfig({"time": {"timezone": "Europe/Berlin"}})
+    assert auth_settings_from_config(berlin).zone == ZoneInfo("Europe/Berlin")
+    assert AuthSettings().zone == ZoneInfo("America/New_York")
+    kit = AuthKit.create(AuthSettings(zone=ZoneInfo("Europe/Berlin")))
+    kit.services.kiosk.create("noc-wall", actor="alice")
+    assert "created kiosk token noc-wall, expires 2026-11-19 10:00:00 CET" in kit.audit_text()
+    kit = AuthKit.create()
+    kit.services.replication.create("west", actor="alice")
+    assert "created replication token west, expires 2027-10-20 05:00:00 EDT" in kit.audit_text()

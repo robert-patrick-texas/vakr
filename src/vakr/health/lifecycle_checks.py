@@ -10,8 +10,9 @@ commands that build outbound HTTPS settings.
 Dependencies:
     vakr.lifecycle.update.state: Reads the last self-update record.
     vakr.lifecycle.egress.expiry: Summarises CA certificate expiry.
-    vakr.config.loader: Reads ``network.tls_strict_x509``.
+    vakr.config.loader: Reads ``network.tls_strict_x509`` and ``time.timezone``.
     vakr.paths: Locates the state, CA, and configuration directories.
+    vakr.query: Shows the update record's UTC time in the master time zone (ADR-039).
 
 Safety:
     No network I/O and no writes; summaries never include secrets.
@@ -28,6 +29,9 @@ from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.lifecycle.egress.expiry import expiry_report
 from vakr.lifecycle.update.state import StateError, load_state
 from vakr.paths import InstallPaths
+from vakr.query.settings import zone_from_config
+from vakr.query.text import display_zone, shown
+from vakr.query.zone import DEFAULT_ZONE
 
 _SEVERITY = {"ok": Status.OK, "warning": Status.WARNING, "critical": Status.CRITICAL}
 STRICT_X509_OPTION = "network.tls_strict_x509"
@@ -76,7 +80,12 @@ def check_update() -> CheckResult:
         return CheckResult("update", Status.WARNING, f"cannot read {state_file}")
     if state.result == "never":
         return CheckResult("update", Status.OK, "never updated")
-    summary = f"last update {state.result} {state.from_version} -> {state.to_version} at {state.at}"
+    try:
+        zone = display_zone(zone_from_config(load_effective_config(paths.config_dir, strict=False)))
+    except OSError, ValueError:
+        zone = display_zone(DEFAULT_ZONE)  # a broken file is the config check's to report
+    when = shown(state.at, zone)
+    summary = f"last update {state.result} {state.from_version} -> {state.to_version} at {when}"
     if state.result in {"failed", "refused"}:
         return CheckResult("update", Status.WARNING, f"{summary}: {state.message[:160]}")
     return CheckResult("update", Status.OK, summary)

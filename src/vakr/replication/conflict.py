@@ -8,11 +8,13 @@ the command to run there. The evidence counts as now for ``FRESH_FOR``
 (5 minutes); after that, while no newer answer arrives (the partner is
 switched off, say), it is a WARNING that says when the partner was last
 seen as a primary. An answer as a peer clears it. It never touches a
-target's state.
+target's state. The records keep UTC times; the messages show them in the
+master time zone, with the zone named (ADR-039).
 
 Dependencies:
     vakr.replication.role_record: The partner and role records.
     vakr.config.node: The node settings.
+    vakr.query.text: Times in the master time zone.
 
 Safety:
     Read-only; messages name positions, URLs, and times.
@@ -24,11 +26,12 @@ Example:
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any
 
 from vakr.config.node import PRIMARY, NodeSettings
+from vakr.query.text import shown
 from vakr.replication import role_record
 
 DOC = "docs/operations/two-positions.md#when-the-old-primary-comes-back"
@@ -51,13 +54,15 @@ class Conflict:
     text: str
 
 
-def conflict_at(state_dir: Path, node: NodeSettings, now: datetime) -> Conflict | None:
+def conflict_at(state_dir: Path, node: NodeSettings, now: datetime,
+                zone: tzinfo = UTC) -> Conflict | None:  # fmt: skip
     """Read the records and say whether this node's partner is, or was lately, a primary too.
 
     Args:
         state_dir: ``/var/lib/vakr``.
         node: This node's settings.
         now: Current time (UTC).
+        zone: The master time zone, for the times in the text.
 
     Returns:
         Conflict | None: CRITICAL while the partner said ``primary`` within
@@ -68,14 +73,14 @@ def conflict_at(state_dir: Path, node: NodeSettings, now: datetime) -> Conflict 
     """
     partner = role_record.read_json(state_dir / role_record.PARTNER_FILE)
     own = role_record.promotion(state_dir / role_record.ROLE_FILE)
-    why = two_primaries(node, partner, own["at"] if own else None)
+    why = two_primaries(node, partner, own["at"] if own else None, zone)
     if why is None or partner is None:
         return None
     seen = _moment(partner.get("seen_at"))
     if now - seen <= FRESH_FOR:
         return Conflict(True, why)
     where = partner.get("position") or node.peer_url
-    when = partner.get("seen_at") or "an unknown time"
+    when = shown(partner.get("seen_at") or None, zone, "an unknown time")
     return Conflict(False, f"partner {where} was last seen as a primary at {when}, and no "
                     "newer answer has been recorded since (it may be switched off): before it "
                     "rejoins, demote it there (`sudo vakr node demote`); if it is gone for good, "
@@ -83,7 +88,7 @@ def conflict_at(state_dir: Path, node: NodeSettings, now: datetime) -> Conflict 
 
 
 def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
-                  own_promoted_at: str | None) -> str | None:  # fmt: skip
+                  own_promoted_at: str | None, zone: tzinfo = UTC) -> str | None:  # fmt: skip
     """Say why this node and its partner are both primaries, or ``None`` (E.39).
 
     A partner seen before this node's own promotion does not count: as a
@@ -94,6 +99,7 @@ def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
         node: This node's settings.
         partner: ``partner.json``: what the partner's state reported last.
         own_promoted_at: When this node was promoted, if it was.
+        zone: The master time zone, for the times in the text.
 
     Returns:
         str | None: The CRITICAL summary, naming the node to demote.
@@ -108,11 +114,11 @@ def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
     where = partner.get("position") or node.peer_url
     theirs = partner.get("promoted_at")
     if theirs and (not own_promoted_at or _moment(theirs) > _moment(own_promoted_at)):
-        advice = f"{where} was promoted at {theirs}: this node looks like the old primary; " \
-            "run `sudo vakr node demote` here"  # fmt: skip
+        advice = f"{where} was promoted at {shown(theirs, zone)}: this node looks like the " \
+            "old primary; run `sudo vakr node demote` here"  # fmt: skip
     elif own_promoted_at:
-        advice = f"this node was promoted at {own_promoted_at}: {where} looks like the old " \
-            "primary; run `sudo vakr node demote` there"  # fmt: skip
+        advice = f"this node was promoted at {shown(own_promoted_at, zone)}: {where} looks " \
+            "like the old primary; run `sudo vakr node demote` there"  # fmt: skip
     else:
         advice = "run `sudo vakr node demote` on the node whose metadata edits may be discarded"
     return f"two primaries: this node and {where} both have node.role = primary, and " \

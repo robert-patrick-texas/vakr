@@ -272,6 +272,8 @@ def test_usage_and_environment_errors(
 def test_check_update_health(host: tuple[InstallPaths, FakeInstaller]) -> None:
     """UPD-006: ``check health`` reports the last update result without network I/O.
 
+    TIME-T14: the state file keeps UTC; the summary shows it in the master time zone.
+
     Args:
         host: Relocated installation.
 
@@ -292,6 +294,12 @@ def test_check_update_health(host: tuple[InstallPaths, FakeInstaller]) -> None:
     assert cmd_selfupdate.check_update().status is Status.OK
     state_file.write_text(json.dumps({"result": "bogus"}))
     assert cmd_selfupdate.check_update().status is Status.WARNING
+    done = UpdateState("success", "2026-12-10T19:03:22Z", "7.2.0", "7.3.0", "ok")
+    save_state(state_file, done)
+    assert cmd_selfupdate.check_update().summary.endswith(" at 2026-12-10 14:03:22 EST")
+    (paths.config_dir / "config.toml").write_text('[time]\ntimezone = "Europe/Berlin"\n')
+    assert cmd_selfupdate.check_update().summary.endswith(" at 2026-12-10 20:03:22 CET")
+    assert load_state(state_file).at == "2026-12-10T19:03:22Z"
 
 
 def test_doctor_network_names_untrusted_issuer(

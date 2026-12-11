@@ -60,6 +60,8 @@ The collector logs each pass:
 | WARNING | Rollups are more than 3 hours behind. | Expected for a few hours after the first upgrade, while the backlog drains. Otherwise check that `vakr-collector.service` runs, and look for `telemetry.retention_failed` in its journal. |
 | CRITICAL | Native data older than `telemetry.native_retention_days` is still waiting for a rollup. Retention cannot expire it, so the disk grows past its budget. | Fix the collector as for WARNING. While the backlog drains, keep an eye on free space under `/var/lib/vakr`. |
 
+The summary names the rollup frontier in the master time zone, such as `rollups: up to 2026-10-20 07:45:00 EDT, 0.4 h behind` ([ADR-039](../adr/ADR-039-master-time-zone.md)).
+
 Performance data:
 
 - `rollup_lag_s` is the time from the rollup frontier to the end of the newest complete quarter-hour that holds native data.

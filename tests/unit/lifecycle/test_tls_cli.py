@@ -8,7 +8,9 @@ Example:
 """
 
 import io
+from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -17,7 +19,7 @@ from tests.unit.lifecycle.helpers import Pki, make_cert
 from vakr.cli import cmd_tls
 from vakr.cli.main import main
 from vakr.health.model import Status
-from vakr.lifecycle.egress import castore, truststore
+from vakr.lifecycle.egress import castore, certinfo, truststore
 from vakr.lifecycle.egress.errors import EgressError
 from vakr.lifecycle.update import console
 from vakr.paths import InstallPaths
@@ -102,6 +104,34 @@ def test_egress_t02_rejects_bad_certificates(
     assert reason in err
     assert "nothing was installed" in err
     assert not root.ca_dir.exists() or not any(root.ca_dir.iterdir())
+
+
+def test_time_t14_a_refusal_names_its_times_in_the_callers_zone(pki: Pki) -> None:
+    """TIME-T14, EGRESS-003: the portable check shows times in the zone of ``now`` (ADR-039).
+
+    ``vakr tls trust-ca`` passes ``now`` in the master time zone.
+
+    Args:
+        pki: Test certificates.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    new_york = ZoneInfo("America/New_York")
+    now = datetime.now(new_york)
+    old = make_cert(pki.directory, "Old CA", ca=True, days=(-400, -1))
+    late = make_cert(pki.directory, "Future CA", ca=True, days=(5, 400))
+    cases = ((old, "expired on", old.cert.not_valid_after_utc),
+             (late, "not valid until", late.cert.not_valid_before_utc))  # fmt: skip
+    for cert, word, moment in cases:
+        shown = f"{word} {moment.astimezone(new_york):%Y-%m-%d %H:%M %Z}"
+        with pytest.raises(certinfo.CertificateRejectedError, match=shown):
+            certinfo.validate_ca(cert.pem, now)
+    with pytest.raises(certinfo.CertificateRejectedError, match=r"expired on .* UTC$"):
+        certinfo.validate_ca(old.pem, datetime.now(UTC))
 
 
 def test_trust_list_remove_with_system_store(

@@ -9,6 +9,7 @@ Appendix E.12.
 Dependencies:
     vakr.config: The effective configuration and option catalog.
     vakr.auth.throttle: The throttle policy record.
+    vakr.query: The master time zone, for times written into audit summaries.
 
 Safety:
     Reads configuration only. ``auth_problems`` names options and values,
@@ -21,13 +22,16 @@ Example:
 """
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import timedelta, tzinfo
 from typing import Any
 
 from vakr.auth.throttle import ThrottlePolicy
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.lifecycle.configmerge import parse_duration
+from vakr.query.settings import zone_from_config
+from vakr.query.text import display_zone
+from vakr.query.zone import DEFAULT_ZONE
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +50,8 @@ class AuthSettings:
         max_kiosk_tokens: Kiosk tokens allowed in total.
         max_tracked_failures: Failure runs kept; the quietest go first.
         purge_batch: Rows one purge call deletes per table.
+        zone: The master time zone (``time.timezone``), for times in audit
+            summaries (ADR-039).
     """
 
     session_idle: timedelta = timedelta(minutes=30)
@@ -58,6 +64,7 @@ class AuthSettings:
     max_kiosk_tokens: int = 100
     max_tracked_failures: int = 10_000
     purge_batch: int = 500
+    zone: tzinfo = field(default_factory=lambda: display_zone(DEFAULT_ZONE))
 
 
 def _get(config: EffectiveConfig, key: str) -> Any:
@@ -120,6 +127,7 @@ def auth_settings_from_config(config: EffectiveConfig) -> AuthSettings:
         kiosk_lifetime=_duration(config, "auth.kiosk_token_lifetime"),
         throttle=throttle,
         password_min_length=int(_get(config, "auth.password_min_length")),
+        zone=display_zone(zone_from_config(config)),
     )
 
 

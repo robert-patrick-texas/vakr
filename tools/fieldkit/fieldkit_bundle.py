@@ -3,7 +3,7 @@
 """Write one field bundle: a tar.gz with a checksummed manifest (FIELD-003).
 
 Everything a collection run produces goes into a single
-``<prefix>-<host>-<UTC>.tar.gz`` whose ``manifest.json`` lists the tool
+``<prefix>-<host>-<time>.tar.gz`` whose ``manifest.json`` lists the tool
 version, profiles, non-secret parameters, per-step timings and errors, and a
 SHA-256 for every member, so the development side can prove nothing was lost
 or altered in transfer. Members are streamed into the archive as they are
@@ -18,6 +18,11 @@ Safety:
     renamed only when complete. Every member is checked for the run's
     credentials before it is written; a hit is replaced by ``[REDACTED]`` and
     noted. Per-member and total size caps keep the bundle bounded.
+
+The ``<time>`` is the run's start in the kit's time zone with its offset
+from UTC, such as ``20261020T061500-0400`` (ADR-039). The offset tells
+apart two names made in the hour that comes twice when clocks go back, so
+code that orders bundles compares moments or file times, never name text.
 
 Example:
     >>> SAFE_NAME_RE.match("snmp/host-1a2b3c4d/system.txt") is not None
@@ -35,7 +40,7 @@ import os
 import re
 import tarfile
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -49,19 +54,20 @@ class BundleError(Exception):
     """A bundle could not be written or failed verification."""
 
 
-def utc_stamp(when: datetime) -> str:
-    """Format a UTC time as ``YYYYmmddTHHMMSSZ`` for file names.
+def name_stamp(when: datetime, zone: tzinfo) -> str:
+    """Write a moment for a bundle name, in ``zone`` with its offset (ADR-039).
 
     Args:
-        when: Timezone-aware UTC time.
+        when: Timezone-aware time.
+        zone: The kit's time zone (``--timezone``).
 
     Returns:
-        str: Compact timestamp.
+        str: Such as ``20261020T061500-0400``.
 
     Raises:
         None
     """
-    return when.strftime("%Y%m%dT%H%M%SZ")
+    return when.astimezone(zone).strftime("%Y%m%dT%H%M%S%z")
 
 
 def safe_label(text: str) -> str:

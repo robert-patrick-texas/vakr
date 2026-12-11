@@ -22,7 +22,7 @@ Safety:
     overwritten. On any failure the staging directory is removed.
 
 Example:
-    >>> BUNDLE_ID_RE.match("vakr-field-east1-20261020T101500Z") is not None
+    >>> BUNDLE_ID_RE.match("vakr-field-east1-20261020T061500-0400") is not None
     True
 """
 
@@ -40,7 +40,8 @@ from typing import IO, Any
 
 from fieldkit_bundle import MANIFEST, BundleError, check_member_name
 
-BUNDLE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
+BUNDLE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,199}$")
+"""A bundle id; ``+`` is in a name made east of UTC, such as ``...T121500+0200``."""
 MAX_MEMBERS = 100_000
 CHUNK = 1024 * 1024
 

@@ -29,6 +29,7 @@ GATE_COMMANDS = (
     "check_loc.py",
     "check_version.py",
     "check_docstrings.py",
+    "coverage report --fail-under=90",
     "tools/md2html/md2html.py",
     "npm run lint",
     "npm run format:check",
@@ -81,7 +82,9 @@ def test_qg014_every_always_entry_names_an_existing_test_file() -> None:
 def test_qg013_make_check_hands_the_test_gate_its_worker_count() -> None:
     """QG-013: ``make check`` runs every gate, the tests on a count fixed before they start.
 
-    The gates run side by side. The test gate gets ``--workers``, so it never
+    The gates run side by side. ``-k`` keeps every gate running when another
+    fails, so no result hides another, and ``--output-sync`` keeps each
+    gate's output in one piece. The test gate gets ``--workers``, so it never
     measures the host, or waits, while the other gates load it. Without
     ``TEST_WORKERS``, ``make check`` measures the count with
     ``testrun --print-workers`` before any gate starts.
@@ -107,5 +110,7 @@ def test_qg013_make_check_hands_the_test_gate_its_worker_count() -> None:
         timeout=60,
     ).stdout
     assert "--print-workers" in out
+    assert " -k " in out
+    assert "--output-sync=target" in out
     assert "tools/testrun/testrun.py --workers 3 -- -p no:cacheprovider --cov" in out
     assert [command for command in GATE_COMMANDS if command not in out] == []

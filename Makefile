@@ -33,14 +33,16 @@ types:
 # The tests run on parallel pytest-xdist workers, one per idle CPU within the free
 # memory and a cap (QG-013, Appendix E.40). On a busy host with 8 CPUs or fewer,
 # tools/testrun waits at most 10 minutes, then starts anyway; a larger busy host starts
-# at once. Coverage is combined over every worker.
+# at once. Coverage is combined over every worker. `coverage report` then prints it and
+# holds the 90% gate (QG-006): pytest-cov's own report reads every source file twice.
 # TEST_WORKERS=N skips the load check; TEST_WORKERS=1 runs one process, in file order.
 TEST_WORKERS ?=
 TESTRUN = uv run python tools/testrun/testrun.py $(if $(TEST_WORKERS),--workers $(TEST_WORKERS))
 TY_PATHS += --extra-search-path tools/testrun
 
 test:
-	$(TESTRUN) -- -p no:cacheprovider --cov --cov-report=term --cov-fail-under=90
+	$(TESTRUN) -- -p no:cacheprovider --cov --cov-report=
+	uv run coverage report --fail-under=90
 
 # Between releases: fewer tests when only a tool, a document or a test file changed since
 # the merge base with BASE (default origin/main); any other change runs every test

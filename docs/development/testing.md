@@ -20,8 +20,9 @@
 - A busy host with more than 8 CPUs never waits: it starts at once with what is free, at least one worker (the Architect's decision of 2026-12-11).
 - The CPUs that count are the ones testrun may use: its CPU affinity, narrowed by a cgroup CPU quota. A container with a 4-CPU quota on a 64-CPU host counts as 4 CPUs, so it waits: the tests can use only 4 CPUs there.
 - Each decision is one `testrun:` line before pytest's output. Ctrl-C stops the wait with status 130.
+- Each pytest process exits without the garbage collection Python runs at exit. It took each worker about 1.4 s, and the run waits for the slowest worker (`tools/testrun/testrun_plugin.py`).
 
-The values are in `[tool.testrun]` in `pyproject.toml`, and blueprint Appendix E.40 records them. Coverage is measured in every worker and combined, so `make test` reports the same total as a serial run.
+The values are in `[tool.testrun]` in `pyproject.toml`, and blueprint Appendix E.40 records them. Coverage is measured in every worker and combined, so `make test` reports the same total as a serial run. `coverage report` then prints the files with missed lines and fails the gate below 90%. It reads every source file once; pytest-cov's own report read them twice, 2.2 s each time.
 
 Run one `make test` at a time in a checkout. Every run with coverage first deletes the coverage data files in the repository folder (`.coverage*`), so a second run started meanwhile destroys the first run's data, and the first reports 0% coverage.
 
@@ -34,15 +35,6 @@ make test TEST_WORKERS=1     # one process, no workers: the order of a serial ru
 
 A GitHub-hosted runner for a public repository has 4 CPUs and 16 GB, so CI's `make check` runs up to 4 workers.
 
-## How make check runs
-
-`make check` runs its gates side by side, so it takes about as long as its slowest gate, the test suite. On a 64-CPU host it took 36 s, against about 60 s when the gates ran one after another (2026-12-11).
-
-- Every gate runs, even when another fails, so no result hides another. Any failed gate fails `make check`. Look for `***` lines to find which gate failed.
-- Each gate's output appears in one piece when the gate ends. The tests are the slowest gate, so their output usually comes last.
-- `make check` measures the tests' worker count first, before the other gates start (`testrun --print-workers`), and gives that count to the test gate. Once the other gates run, their load would make the host look busy: a small host, such as CI's 4-CPU runner, would wait, or the tests would start with fewer workers. `make check TEST_WORKERS=N` skips the measurement.
-- The web gates run side by side too. svelte-check, Vitest and the build each write `web/.svelte-kit`, so they run one after another (`make web-sveltekit`). `make web-check` on its own runs its parts one after another; `make -j web-check` runs them side by side.
-
 ### Writing tests that run in parallel
 
 Each worker is a separate process with its own copy of every module and fixture. Tests run in no fixed order across workers. So:
@@ -51,6 +43,17 @@ Each worker is a separate process with its own copy of every module and fixture.
 - Take ports from the operating system (bind to port 0), never a fixed number.
 - Don't rely on another test's side effects, or on the order of tests.
 - A session-scoped fixture runs once in each worker, not once in the run. Keep it cheap, or scope it to the tests that need it.
+
+## How make check runs
+
+`make check` runs its gates side by side, so it takes about as long as its slowest gate, the test suite. On a 64-CPU host it took about 33 s, against about 60 s when the gates ran one after another. On 4 CPUs it took about 61 s, against 78 s (2026-12-11).
+
+- Every gate runs, even when another fails, so no result hides another. Any failed gate fails `make check`. Look for `***` lines to find which gate failed.
+- Each gate's output appears in one piece when the gate ends. The tests are the slowest gate, so their output usually comes last.
+- `make check` measures the tests' worker count first, before the other gates start (`testrun --print-workers`), and gives that count to the test gate. Once the other gates run, their load would make the host look busy: a small host, such as CI's 4-CPU runner, would wait, or the tests would start with fewer workers. `make check TEST_WORKERS=N` skips the measurement.
+- `make -n check` still measures the worker count, because make runs a line that calls `$(MAKE)` even in a dry run. Add `TEST_WORKERS=N` to skip it.
+- `make -jN check` ignores `N`: every gate starts at once, and make warns that it resets the jobserver.
+- The web gates run side by side too. svelte-check, Vitest and the build each write `web/.svelte-kit`, so they run one after another (`make web-sveltekit`). `make web-check` on its own runs its parts one after another; `make -j web-check` runs them side by side.
 
 ## Changed-area runs (QG-014)
 

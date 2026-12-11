@@ -4,11 +4,13 @@
 
 The settings come from ``[tool.testrun]`` and pytest's own table, with every
 unknown key and bad value refused. The pytest command spreads the run over
-the chosen workers. The tool is portable, so no module imports vakr.
+the chosen workers, with a plugin that lets each process exit at once. The
+tool is portable, so no module imports vakr.
 
 Dependencies:
     pytest: Test runner; ``tmp_path`` holds config files.
-    testrun, testrun_config: Modules under test, on the pytest path.
+    testrun, testrun_config, testrun_plugin: Modules under test, on the
+        pytest path.
 
 Safety:
     Tests only write beneath ``tmp_path``; pytest itself is never started.
@@ -18,11 +20,13 @@ Example:
 """
 
 import ast
+import gc
 import sys
 from pathlib import Path
 
 import pytest
 import testrun
+import testrun_plugin
 from testrun_config import ConfigError, load_config
 from testrun_select import Selection
 
@@ -125,10 +129,31 @@ def test_qg013_the_command_spreads_over_workers_and_keeps_pytest_arguments(
     config = load_config(_config(tmp_path, '[tool.testrun]\ndist = "worksteal"\n'))
     some = Selection(("tests/unit/test_a.py",), everything=False, reason="")
     every = Selection((), everything=True, reason="")
+    base = [sys.executable, "-m", "pytest", "-p", "testrun_plugin"]
     many = testrun.command(8, config, every, ["--cov"])
-    assert many == [sys.executable, "-m", "pytest", "-n", "8", "--dist", config.dist, "--cov"]
+    assert many == [*base, "-n", "8", "--dist", config.dist, "--cov"]
     one = testrun.command(1, config, some, ["-x"])
-    assert one == [sys.executable, "-m", "pytest", "-n", "0", "-x", "tests/unit/test_a.py"]
+    assert one == [*base, "-n", "0", "-x", "tests/unit/test_a.py"]
+
+
+def test_qg013_the_plugin_freezes_the_garbage_collector_at_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """QG-013: each pytest process skips the garbage collection at exit, about 1.4 s.
+
+    Args:
+        monkeypatch: Records the exit handler instead of registering it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    registered: list[object] = []
+    monkeypatch.setattr(testrun_plugin.atexit, "register", registered.append)
+    testrun_plugin.pytest_configure()
+    assert registered == [gc.freeze]
 
 
 def test_qg014_workers_never_outnumber_the_selected_files(
@@ -153,7 +178,7 @@ def test_qg014_workers_never_outnumber_the_selected_files(
     monkeypatch.setattr(testrun, "wait_for_workers", lambda *_args: 8)
     monkeypatch.setattr(testrun.subprocess, "call", lambda argv: started.append(argv) or 0)
     assert testrun.main(["--config", str(_config(tmp_path, "")), "--changed"]) == 0
-    assert started[0][3:5] == ["-n", "2"]
+    assert started[0][5:7] == ["-n", "2"]
     assert capsys.readouterr().err.splitlines()[-1] == (
         "testrun: 2 workers: one for each selected test file"
     )

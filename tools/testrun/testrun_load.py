@@ -225,27 +225,6 @@ def workers_for(host: Host, limits: Limits) -> int:
     return max(0, min(limits.max_workers, round(host.free_cpus), by_memory))
 
 
-def _start_anyway(reason: str, workers: int, host: Host, log: Callable[[str], None]) -> int:
-    """Start on a busy host with the workers that fit now, at least one.
-
-    Args:
-        reason: Why the run starts on a busy host, for the log line.
-        workers: The workers that fit now; may be 0.
-        host: The measurement, for the log line.
-        log: Receives the decision.
-
-    Returns:
-        int: ``workers``, at least 1.
-
-    Raises:
-        None
-    """
-    workers = max(workers, 1)
-    plural = "s" if workers > 1 else ""
-    log(f"{reason}; starting anyway with {workers} worker{plural} ({host.describe()})")
-    return workers
-
-
 def wait_for_workers(
     limits: Limits,
     log: Callable[[str], None],
@@ -280,11 +259,16 @@ def wait_for_workers(
         # The wait keeps a run from overloading a small host and making its tests flaky.
         # A larger host has room for the run beside other work, so it never waits.
         if host.cpus > limits.small_host_cpus:
-            reason = f"host busy; more than {limits.small_host_cpus} CPUs, so no wait"
-            return _start_anyway(reason, workers, host, log)
-        if elapsed + limits.sample >= limits.max_wait:
-            return _start_anyway(f"host still busy after {elapsed:.0f} s", workers, host, log)
-        step = min(limits.poll, limits.max_wait - elapsed - limits.sample)
-        log(f"host busy ({host.describe()}); checking again in {step:.0f} s")
-        sleep(step)
-        elapsed += step
+            why = f"host busy; more than {limits.small_host_cpus} CPUs, so no wait"
+        elif elapsed + limits.sample >= limits.max_wait:
+            why = f"host still busy after {elapsed:.0f} s"
+        else:
+            step = min(limits.poll, limits.max_wait - elapsed - limits.sample)
+            log(f"host busy ({host.describe()}); checking again in {step:.0f} s")
+            sleep(step)
+            elapsed += step
+            continue
+        workers = max(workers, 1)
+        plural = "s" if workers > 1 else ""
+        log(f"{why}; starting anyway with {workers} worker{plural} ({host.describe()})")
+        return workers

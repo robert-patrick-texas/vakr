@@ -18,6 +18,8 @@ Dependencies:
         a shell.
     testrun_config, testrun_load, testrun_select: Settings, worker count,
         and test selection.
+    testrun_plugin: pytest loads it by name (``-p``), so its processes exit
+        at once; it must be on pytest's ``pythonpath``.
 
 Safety:
     Runs only ``python -m pytest`` with the interpreter running this script.
@@ -103,7 +105,7 @@ def log(message: str) -> None:
 
 
 def command(workers: int, config: Config, selection: Selection, extra: list[str]) -> list[str]:
-    """Build the pytest command line.
+    """Build the pytest command line, with ``testrun_plugin`` loaded.
 
     Args:
         workers: Worker processes; 1 runs pytest without xdist (``-n 0``).
@@ -118,7 +120,8 @@ def command(workers: int, config: Config, selection: Selection, extra: list[str]
         None
     """
     spread = ["-n", str(workers), "--dist", config.dist] if workers > 1 else ["-n", "0"]
-    return [sys.executable, "-m", "pytest", *spread, *extra, *selection.tests]
+    base = [sys.executable, "-m", "pytest", "-p", "testrun_plugin"]
+    return [*base, *spread, *extra, *selection.tests]
 
 
 def _positive(text: str) -> int:

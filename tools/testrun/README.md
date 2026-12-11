@@ -4,6 +4,7 @@ A small, portable test runner: it runs pytest on as many workers as the host has
 
 - **Load-aware workers.** It samples the host's CPU use for a second and reads the free memory. It starts one pytest-xdist worker per idle CPU, rounded to a whole CPU, as far as the free memory and a cap allow. A cgroup v2 CPU quota or memory limit (`cpu.max`, `memory.max`), as in a container, narrows both. When fewer workers than the minimum are free (or fewer than all CPUs, on a host with fewer CPUs than the minimum), the host is busy.
 - **Only a small host waits.** A busy host with `small-host-cpus` CPUs or fewer checks again every poll period, and after the longest wait it starts anyway with what is free, at least one worker. The wait keeps a run from overloading a small host and making its tests flaky. A busy host with more CPUs starts that way at once: it never waits. The CPUs that count are the ones the process may use: its CPU affinity (`taskset`, a cpuset), narrowed by a cgroup CPU quota. So a container with a 4-CPU quota on a 64-CPU host is a small host: the run can use only 4 CPUs, and they overload as easily as a small host's.
+- **Fast exit.** testrun loads its pytest plugin, `testrun_plugin`, into every run. Each pytest process then exits without the garbage collection Python runs at exit: on a large suite that took each worker more than a second, and the run waits for the slowest worker.
 - **Changed-area runs.** With `--changed`, it asks git which files changed since a base ref. A change to a tool, a document or a test file selects the test files that cover it; any other change runs every test.
 
 It needs Python 3.15, pytest and pytest-xdist in the project's environment, git for `--changed`, and Linux (`/proc`) for the load check. The folder of the config file must be the repository's top folder. It never imports the code it maps: it reads Python files with `ast`.
@@ -85,7 +86,7 @@ Patterns are relative to the repository root; `*` stays within one folder, and `
 
 ## Using it in another project
 
-Copy this folder, add `pytest-xdist` to the development dependencies, add the folder to pytest's `pythonpath` for its tests, and set `[tool.testrun]`. The folder holds `testrun.py` (the entry point), `testrun_config.py` (settings), `testrun_load.py` (worker count and wait), `testrun_select.py` (git and the mapping rule), their tests, and this README. The tests use only synthetic trees and config files, so they pass in any project.
+Copy this folder, add `pytest-xdist` to the development dependencies, add the folder to pytest's `pythonpath` for its tests and its plugin, and set `[tool.testrun]`. The folder holds `testrun.py` (the entry point), `testrun_config.py` (settings), `testrun_load.py` (worker count and wait), `testrun_select.py` (git and the mapping rule), `testrun_plugin.py` (the fast exit), their tests, and this README. The tests use only synthetic trees and config files, so they pass in any project.
 
 **Portability rule:** testrun must never import anything from the project that hosts it, and must never hard-code anything about that project. Every project-specific value comes from the config table or the command line.
 

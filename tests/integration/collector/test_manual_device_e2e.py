@@ -142,6 +142,7 @@ async def _add_poll_retire(
     await _stored_after_removal(service)  # a poll already started is stored, not counted later
     settled = len(await asyncio.to_thread(polls, reads, cid, device))
     await asyncio.sleep(2.5)  # 2.5 poll intervals at the test's 1 s override
+    await _stored_after_removal(service)  # a poll made in the window is stored before the count
     assert len(await asyncio.to_thread(polls, reads, cid, device)) == settled
     kept = await asyncio.to_thread(client.get, url, params={"include_retired": True})
     rows = kept.json()["rows"]

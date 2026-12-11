@@ -21,7 +21,8 @@ telemetry ports, as the views will:
   resumed from the checkpoint (RATE-004, 6.2), and the shutdown wrote
   every record (SVC-T03).
 
-The run takes about 4 to 6 s, most of it polls on the 1 s grid.
+The run takes 3 to 4 s, most of it polls on the 1 s grid and the silent
+router's 1 s SNMP timeout.
 
 Dependencies:
     tests.simulators.snmp.simlab: The in-process agent and adapter factory.
@@ -187,7 +188,7 @@ def polls(reads: SqliteTelemetry, cid: CollectorId, did: DeviceId) -> list[Devic
 
 
 async def first_life(paths: InstallPaths, sim: Lab, inventory: LabInventory) -> CollectorId:
-    """Collect until rates exist, silence one device, and stop gracefully.
+    """Collect until both routers answer, silence one, wait for rates and its timeout, and stop.
 
     Args:
         paths: The install.
@@ -225,8 +226,24 @@ async def first_life(paths: InstallPaths, sim: Lab, inventory: LabInventory) -> 
         found = [await asyncio.to_thread(samples, reads, cid, i) for i in ids]
         return any(len(s) >= 2 for s in found)
 
-    assert await wait_until(rated, 15), "no interface reached a second sample"
-    assert len(inventory.recorded) == 2  # DISC-001: each device discovered once
+    async def answered() -> bool:
+        """Report whether both routers have an SNMP state.
+
+        Args:
+            None
+
+        Returns:
+            bool: True once both have.
+
+        Raises:
+            None
+        """
+        now = datetime.now(UTC)
+        found = [await asyncio.to_thread(reads.current.device_state, d.id, cid, now=now)
+                 for d in (r1, r2)]  # fmt: skip
+        return all(s is not None and s.snmp is not None for s in found)
+
+    assert await wait_until(answered, 15), "a router never answered"
     now = datetime.now(UTC)
     for device in (r1, r2):
         state = await asyncio.to_thread(reads.current.device_state, device.id, cid, now=now)
@@ -235,8 +252,11 @@ async def first_life(paths: InstallPaths, sim: Lab, inventory: LabInventory) -> 
         assert state.snmp is not None
         assert state.icmp.state is IcmpState.REACHABLE
         assert state.snmp.state is SnmpState.RESPONDING
-    _check_rates(reads, cid, inventory)
+    # Silence the second router now, so its timeout runs while the first router polls again.
     sim.devices[r2.name].faults.drop_all = True
+    assert await wait_until(rated, 15), "no interface reached a second sample"
+    assert len(inventory.recorded) == 2  # DISC-001: each device discovered once
+    _check_rates(reads, cid, inventory)
 
     async def silent() -> bool:
         """Report whether the silenced router reads as an SNMP timeout.
@@ -269,6 +289,9 @@ async def first_life(paths: InstallPaths, sim: Lab, inventory: LabInventory) -> 
     assert verdict.color is not StatusColor.RED
     assert verdict.row == 7
     assert await run.stop() == 0  # SVC-T03
+    # The adapter sends one request at a time to an address and port, and both routers
+    # share the lab's, so a silent router would hold up the other's first poll after the restart.
+    sim.devices[r2.name].faults.drop_all = False
     store.close()
     return cid
 

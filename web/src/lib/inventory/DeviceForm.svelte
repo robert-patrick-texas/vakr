@@ -59,6 +59,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
+	import { showSaved } from '#lib/query/records.ts';
 	import {
 		DEVICE_FIELDS,
 		deviceDraft,
@@ -126,9 +127,9 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 			const body = toDevicePatch(draft, before, current.version);
 			return unwrap(api.PATCH('/api/v1/devices/{device_uuid}', { ...path, body }));
 		},
-		onSuccess: (answer: DeviceRecordOut) => {
+		onSuccess: async (answer: DeviceRecordOut) => {
 			refusal = null;
-			if (current) client.setQueryData(['device-record', answer.id], answer);
+			if (current) await showSaved(client, 'device-record', answer);
 			for (const key of ['devices', 'device', 'device-interfaces']) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}

@@ -21,6 +21,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { refreshPlaces } from '#lib/query/places.ts';
+	import { showSaved } from '#lib/query/records.ts';
 	import { refusalOf, sentence, type Refusal } from './edit-forms.ts';
 	import type { PlaceRecord } from './place-forms.ts';
 
@@ -44,7 +45,9 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	const { noun, record, held, retired, keeps, retire, restore, onSaved, onReload }: Props =
 		$props();
 	const client = useQueryClient();
-	let asking = $state(false);
+	/** The version the question was asked about: a newer one takes it back. */
+	let asked = $state<number | null>(null);
+	const asking = $derived(asked === record.version);
 	let refused = $state<Refusal | null>(null);
 
 	/**
@@ -53,7 +56,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	 * @param on - Whether to ask.
 	 */
 	function ask(on: boolean): void {
-		asking = on;
+		asked = on ? record.version : null;
 		void focusOn(on ? 'retire-yes' : 'retire-ask');
 	}
 
@@ -82,9 +85,9 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	}));
 	const restoring = createMutation(() => ({
 		mutationFn: () => restore(),
-		onSuccess: (answer: R) => {
+		onSuccess: async (answer: R) => {
 			refreshPlaces(client);
-			client.setQueryData([`${noun}-record`, answer.id], answer);
+			await showSaved(client, `${noun}-record`, answer);
 			announce(`Restored ${answer.name}.`);
 			onSaved(answer);
 		},

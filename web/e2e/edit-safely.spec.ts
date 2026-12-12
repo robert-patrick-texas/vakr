@@ -30,7 +30,7 @@ for (const [kind, at, field, label, needs] of FORMS) {
 		await page.getByRole('button', { name: /^Save/ }).click();
 		await expect(page.getByText(/Someone changed this/).first()).toBeVisible();
 		await expect(input).toHaveValue('typed here');
-		await page.getByRole('button', { name: /^Reload/ }).click();
+		await page.getByRole('button', { name: /^Reload the/ }).click();
 		await expect(input).toHaveValue('changed elsewhere');
 		const gone = await request.delete(`/api/v1/${kind}/${record.id}`, { headers: csrf });
 		expect(gone.ok()).toBe(true);

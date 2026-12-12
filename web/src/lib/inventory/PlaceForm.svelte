@@ -18,6 +18,7 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 	import { tick } from 'svelte';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { refreshPlaces } from '#lib/query/places.ts';
+	import { showSaved } from '#lib/query/records.ts';
 	import type { Choice } from '#lib/state/places.ts';
 	import { refusalOf, type Refusal } from './edit-forms.ts';
 	import FormField from './FormField.svelte';
@@ -56,10 +57,10 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 
 	const write = createMutation(() => ({
 		mutationFn: () => save(draft),
-		onSuccess: (answer: R) => {
+		onSuccess: async (answer: R) => {
 			refusal = null;
 			refreshPlaces(client);
-			if (current) client.setQueryData([`${noun}-record`, answer.id], answer);
+			if (current) await showSaved(client, `${noun}-record`, answer);
 			announce(answer.changes.length ? `Saved ${answer.name}.` : 'Nothing to change.');
 			onSaved(answer);
 		},

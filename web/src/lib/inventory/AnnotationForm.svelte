@@ -57,6 +57,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { AnnotationOut } from '#lib/api/types.ts';
 	import { CIRCUIT_TYPES } from '#lib/format/circuits.ts';
+	import { showSaved } from '#lib/query/records.ts';
 	import {
 		annotationDraft,
 		mbpsProblem,
@@ -108,8 +109,8 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 					body: toAnnotationPatch(draft, before, a.version)
 				})
 			),
-		onSuccess: (answer: AnnotationOut) => {
-			client.setQueryData(['annotation', answer.id], answer);
+		onSuccess: async (answer: AnnotationOut) => {
+			await showSaved(client, 'annotation', answer);
 			for (const key of SHOWN_ON) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}

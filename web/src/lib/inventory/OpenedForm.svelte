@@ -5,16 +5,17 @@ Keeps a form on the version of the record that it opened (DB-003, UI-011).
 The page goes on reading the record, so its facts and counts stay true.
 The form must not follow: a newer version would replace what the admin is
 typing. It opens anew only after a save, or after a Reload that really read
-the newest version; a stale save is refused and offers that Reload. When
-the read fails, the form stays, and the page's own "Stale" notice says why.
+the newest version. While it is behind the page, one line says so and offers
+that Reload; a stale save is refused and offers it too. When the read fails,
+the form stays, and the page's own "Stale" notice says why.
 
 `children` gets the version the form is on, `reload`, and `open` to put the
-form on another version, such as a saved one. After a Reload the keyboard goes to the form, or where
-`onReloaded` puts it.
+form on another version, such as a saved one. After a Reload the keyboard
+goes to the form, or where `onReloaded` puts it.
 
 Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children(opened, reload, open)}…`
 -->
-<script lang="ts" generics="R extends { id: string }">
+<script lang="ts" generics="R extends { id: string; version: number }">
 	import type { Snippet } from 'svelte';
 	import { tick } from 'svelte';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
@@ -64,5 +65,11 @@ Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children
 </script>
 
 <div bind:this={box} tabindex="-1">
+	{#if record.version > on.version}
+		<p class="notice notice-amber" role="status" data-testid="newer-version">
+			There is a newer version. Reload shows it and replaces what you typed.
+			<button type="button" onclick={() => void reload()}>Reload</button>
+		</p>
+	{/if}
 	{#key `${on.id} ${times}`}{@render children(on, () => void reload(), open)}{/key}
 </div>

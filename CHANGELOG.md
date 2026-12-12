@@ -38,6 +38,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 
 ### Fixed
 
+- After a save, the page of a device, a site, a region or an interface keeps the saved values. Before, a slow read that began earlier could bring the old ones back, and **Retire** was then refused (DB-003).
 - **Classification** on an open interface page refreshes with the facts above it (META-013). Before, a change that someone else made showed only after you left the tab and came back.
 - **Two or more updates or rollbacks within ten minutes no longer leave the collector and `vakr-api` stopped** (UPD-006, SVC-009, Appendix E.14 decision 7). systemd refuses a service's sixth start in ten minutes, and each update counted. The package and self-update now clear that count before they restart the services.
 - **Self-update checks that the services run again** (UPD-006). Before, it could say `health check: ok` and `updated` while both services were stopped. Now each service that ran before must run steadily after an update, or self-update takes the update back and names the service. It checks a rollback the same way. An update takes about 5 seconds longer.

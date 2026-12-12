@@ -32,11 +32,14 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.cli.cmd_tls import DIAGNOSIS_TIMEOUT, STRICT_HINT, TRUST_HINT, build_egress_settings
 from vakr.cli.common import SubParsers
-from vakr.cli.selfupdate_extras import UNFINISHED, new_options_lines, update_hooks
+from vakr.cli.selfupdate_extras import new_options_lines, update_hooks
 from vakr.cli.times import zone_of
 from vakr.cli.tls_strict import FALLBACK
 from vakr.config.loader import EffectiveConfig, load_effective_config
-from vakr.health.lifecycle_checks import check_update  # noqa: F401 - re-export for callers
+from vakr.health.lifecycle_checks import (
+    check_update,  # noqa: F401 - re-export for callers
+    unfinished_installation,
+)
 from vakr.lifecycle.egress.client import HttpsClient
 from vakr.lifecycle.egress.diagnose import diagnose, render
 from vakr.lifecycle.egress.errors import EgressError
@@ -125,7 +128,7 @@ def run(args: argparse.Namespace) -> int:
         return _fail("GitHub API is not reachable; see the steps above")
     try:
         updater = _updater(paths, config, args.unattended, offline=bool(args.file or args.rollback))
-        outcome = _dispatch(args, updater, current, request, (paths.root / UNFINISHED).exists())
+        outcome = _dispatch(args, updater, current, request)
     except (LockBusyError, ReleaseError, OSError) as exc:
         return _fail(str(exc))
     except EgressError as exc:
@@ -141,11 +144,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _dispatch(
-    args: argparse.Namespace,
-    updater: SelfUpdater,
-    current: Version,
-    request: Request,
-    unfinished: bool,
+    args: argparse.Namespace, updater: SelfUpdater, current: Version, request: Request
 ) -> Outcome:
     """Run the operation the flags select.
 
@@ -154,9 +153,6 @@ def _dispatch(
         updater: Configured updater.
         current: Installed version.
         request: Channel, hold, and mode options.
-        unfinished: Whether the package's script has still to finish its
-            work. A failed update would then end on a database that is older
-            than the release, so nothing starts (E.14 decision 8).
 
     Returns:
         Outcome: Result to summarize.
@@ -167,10 +163,9 @@ def _dispatch(
     confirm = confirmer(args.yes)
     if args.check:
         return updater.check(current, request)
-    if unfinished:
-        return Outcome("refused", "the last installation of vakr is not finished, so nothing was "
-                       "changed; run `sudo dpkg-reconfigure vakr` (after a failed migration, "
-                       "`sudo dpkg --configure vakr`), then update again")  # fmt: skip
+    # A failed update would end on a database older than the release (E.14 decision 8).
+    if todo := unfinished_installation():
+        return Outcome("refused", f"nothing was changed: {todo}, then update again")
     if args.rollback:
         return updater.rollback(current, confirm)
     if args.file:

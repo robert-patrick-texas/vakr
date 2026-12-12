@@ -123,14 +123,16 @@ def test_losing_permission_while_running_stops_the_collector() -> None:
     assert EX_PREFLIGHT == 78  # systemd's RestartPreventExitStatus keeps it stopped
 
 
+@pytest.mark.parametrize("name", ["icmp", "credentials"])
 def test_check_health_is_critical_but_does_not_roll_back_an_update(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], name: str
 ) -> None:
-    """UPD-006: monitoring sees CRITICAL; the self-update gate sees a host-setting warning.
+    """UPD-006: monitoring sees CRITICAL; the self-update gate sees a warning.
 
     Args:
         monkeypatch: Supplies a failing ICMP check and the updater's variable.
         capsys: Output capture.
+        name: A check of something that no release changes.
 
     Returns:
         None
@@ -138,11 +140,11 @@ def test_check_health_is_critical_but_does_not_roll_back_an_update(
     Raises:
         None
     """
-    refused = CheckResult("icmp", Status.CRITICAL, "unprivileged ICMP refused; fix: ...")
+    refused = CheckResult(name, Status.CRITICAL, "refused; fix: ...")
     monkeypatch.setattr(cmd_check, "run_checks", lambda: (refused,))
     monkeypatch.delenv(cmd_check.RETRY_ENV, raising=False)
     assert cmd_check.run_health(argparse.Namespace()) == Status.CRITICAL.exit_code
-    assert capsys.readouterr().out.startswith("VAKR CRITICAL - icmp:")
+    assert capsys.readouterr().out.startswith(f"VAKR CRITICAL - {name}:")
     monkeypatch.setenv(cmd_check.RETRY_ENV, "0")
     assert cmd_check.run_health(argparse.Namespace()) == Status.WARNING.exit_code
     assert "an update rollback cannot fix it" in capsys.readouterr().out

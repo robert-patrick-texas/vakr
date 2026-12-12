@@ -5,12 +5,13 @@ with 78 when they refuse a file. A running service does not notice a
 mistake that somebody saved since. So everything that restarts the services,
 or migrates the database that they use, makes the same check first (E.14
 decision 8): the package's script and self-update through ``vakr config
-validate``, and ``vakr db migrate``.
+validate``, and ``vakr db migrate``. They check only for the services that
+run, so nothing blocks an update for one that does not.
 
 Dependencies:
     vakr.config.project, cross_checks: The options and the rules of both services.
     vakr.app.collector.preflight, vakr.policy.files: What only the collector checks.
-    vakr.health.service_check: Which services are wanted on this node.
+    vakr.health.service_check: Which services run, or are enabled.
 
 Safety:
     Read-only. Run as the ``vakr`` user it also finds a file that the
@@ -21,7 +22,6 @@ Example:
     configuration valid: 1 operator file(s), config_version 3
 """
 
-import errno
 import socket
 from collections.abc import Sequence
 from pathlib import Path
@@ -29,84 +29,58 @@ from pathlib import Path
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.paths import InstallPaths
-from vakr.service.units import API, COLLECTOR, UNITS
+from vakr.service.units import COLLECTOR, UNITS
 
 type Problem = tuple[str, Sequence[str]]
 """What is wrong, and one line for each problem."""
 
-
+RUNNING_ENV = "VAKR_CHECK_RUNNING_ONLY"
+"""Set by the package's script and self-update; older releases ignore it."""
 HIDDEN = ("home", "root", "run/user", "tmp", "var/tmp")
 """What ``ProtectHome`` and ``PrivateTmp`` in both units hide from the services (15.3)."""
 
 
-def start_problem(config_dir: Path | None = None) -> Problem | None:
+def start_problem(config_dir: Path | None = None, *, running_only: bool = False) -> Problem | None:
     """Find the first thing in the files for which a service would refuse to start.
-
-    Not checked, because the answer could be wrong here: whether the API may
-    use its port and write in its socket's folder.
 
     Args:
         config_dir: Another directory to check, without the files that only
             an installed node has; ``None`` checks the installed node.
+        running_only: Check only for the services that run now, which an
+            update could stop. Otherwise for those that are enabled too.
 
     Returns:
-        Problem | None: What is wrong, or ``None`` when both services take the files.
+        Problem | None: What is wrong, or ``None`` when the services take the files.
 
     Raises:
         None
     """
     from vakr.config.cross_checks import first_problem  # the rules import vakr.config
 
+    services = frozenset[str]() if config_dir else _services(running_only)
+    if running_only and not services:
+        return None
     folder = config_dir or InstallPaths.from_environment().config_dir
     try:
         found = project.inspect(folder)
         if found.issues:
             return "configuration invalid", [str(issue) for issue in found.issues]
-        config = EffectiveConfig(found.nested(), found.sources)
-        if not config_dir and (lines := _hidden_files(config)):
-            return "files hidden from the services", lines
-        if problem := first_problem(config):
+        if problem := first_problem(EffectiveConfig(found.nested(), found.sources)):
             return f"configuration invalid: {problem[0]}", problem[1]
     except OSError as exc:
         where = exc.filename or folder
         return "configuration not readable", [f"cannot read {where}: {exc.strerror}"]
-    return None if config_dir else _node_problem(config)
+    return _collector_problem() if COLLECTOR in services else None
 
 
-def _hidden_files(config: EffectiveConfig) -> list[str]:
-    """Find files that this process can read and the services cannot.
-
-    Args:
-        config: The effective configuration, which locates the inventory.
-
-    Returns:
-        list[str]: One line for each file, or link to one, in a hidden folder.
-
-    Raises:
-        None
-    """
-    from vakr.inventory.settings import configured_path
-    from vakr.policy.files import POLICIES_FILE
-
-    paths = InstallPaths.from_environment()
-    files = (configured_path(config, paths.config_dir), paths.config_dir / POLICIES_FILE)
-    return [
-        f"{file}: the services can't see files under {paths.root / name}; keep it in "
-        f"{paths.config_dir}"
-        for file in files
-        for name in HIDDEN
-        if file.resolve().is_relative_to(paths.root / name)
-    ]
-
-
-def _node_problem(config: EffectiveConfig) -> Problem | None:
-    """Check what only one of the services needs, where that one is wanted.
+def _services(running_only: bool) -> frozenset[str]:
+    """Find the services to check for; both when systemd does not answer.
 
     Args:
-        config: The effective configuration.
+        running_only: Leave out a service that is enabled and does not run.
 
     Returns:
-        Problem | None: What is wrong for a service that runs or is enabled.
+        frozenset[str]: Their units.
 
     Raises:
         None
@@ -114,40 +88,45 @@ def _node_problem(config: EffectiveConfig) -> Problem | None:
     from vakr.health.service_check import ask_systemd, wanted
 
     found = ask_systemd(UNITS)
-    here = {name for name, unit in (found or {}).items()
-            if wanted(unit) or unit.state in ("active", "activating")}  # fmt: skip
-    if API in here and (line := _api_place_problem(config)):
-        return "configuration invalid: invalid api settings", [line]
-    # Without an answer from systemd the collector may be wanted.
-    return _collector_problem() if not found or COLLECTOR in here else None
+    if found is None and running_only:
+        return frozenset()  # without systemd no service runs
+    if not found:
+        return frozenset(UNITS)
+    return frozenset(n for n, u in found.items() if u.up or (not running_only and wanted(u)))
 
 
-def _api_place_problem(config: EffectiveConfig) -> str | None:
-    """Check that this host has the API's address and its socket's folder.
+def host_notes(config: EffectiveConfig) -> list[str]:
+    """Say what the files alone can't decide: a drop-in or the host may make it right.
 
     Args:
-        config: The effective configuration.
+        config: The effective configuration, already valid.
 
     Returns:
-        str | None: What is missing.
+        list[str]: One line for each thing that could keep a service from starting.
 
     Raises:
         None
     """
     from vakr.api.settings import api_settings_from_config
+    from vakr.inventory.settings import configured_path
+    from vakr.policy.files import POLICIES_FILE
 
-    settings = api_settings_from_config(config, InstallPaths.from_environment())
-    if not (folder := settings.socket_path.parent).is_dir():
-        return f"api.socket_path: {folder} does not exist"
-    if address := settings.listen_address:
-        family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    paths = InstallPaths.from_environment()
+    api = api_settings_from_config(config, paths)
+    files = (configured_path(config, paths.config_dir), paths.config_dir / POLICIES_FILE)
+    notes = [f"{file}: the units hide {paths.root / name} from the services" for file in files
+             for name in HIDDEN if file.resolve().is_relative_to(paths.root / name)]  # fmt: skip
+    if config.get("api.socket_path") and not api.socket_path.parent.is_dir():
+        notes.append(f"api.socket_path: {api.socket_path.parent} does not exist now")
+    if api.listen_address and api.port < 1024:
+        notes.append("api.port: a port below 1024 needs an extra right")
+    if api.listen_address:
+        family = socket.AF_INET6 if ":" in api.listen_address else socket.AF_INET
         try:
-            with socket.socket(family, socket.SOCK_STREAM) as probe:
-                probe.bind((address, 0))  # any free port: the running API holds its own
-        except OSError as exc:
-            if exc.errno == errno.EADDRNOTAVAIL:
-                return f"api.listen_address: this host does not have the address {address}"
-    return None
+            socket.create_server((api.listen_address, 0), family=family).close()
+        except OSError:
+            notes.append(f"api.listen_address: this host can't use {api.listen_address} now")
+    return notes
 
 
 def _collector_problem() -> Problem | None:

@@ -67,16 +67,38 @@ def check_update() -> CheckResult:
         None
 
     Returns:
-        CheckResult: WARNING after a failed or refused update, an unreadable
-        record, or a failed run of the update timer; otherwise OK.
+        CheckResult: WARNING for an unfinished installation, and after a
+        failed or refused update, an unreadable record, or a failed run of
+        the update timer; otherwise OK.
 
     Raises:
         None
     """
     last = _last_update()
+    if todo := unfinished_installation():
+        return CheckResult("update", Status.WARNING, f"{todo}; {last.summary}")
     if last.status is Status.OK and (failure := failed_daily_run()):
         return CheckResult("update", Status.WARNING, f"{last.summary}; {failure}")
     return last
+
+
+def unfinished_installation() -> str | None:
+    """Say how to finish an installation that the package's script could not (E.14 decision 8).
+
+    Args:
+        None
+
+    Returns:
+        str | None: The sentence, or ``None`` when the installation is finished.
+
+    Raises:
+        None
+    """
+    try:
+        command = InstallPaths.from_environment().unfinished.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return f"the installation is not finished; run `sudo {command}`"
 
 
 def _last_update() -> CheckResult:

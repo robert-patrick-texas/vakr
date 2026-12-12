@@ -14,9 +14,11 @@ set -e
 CONFIG=/etc/vakr/config.toml
 FALLBACK_TEMPLATE=/opt/vakr/share/templates/config.toml
 SERVICES="vakr-collector.service vakr-api.service"
-# Both say that this script has not finished well. Self-update starts no update
-# then, and needrestart leaves vakr alone.
-MARKS="/var/lib/vakr-update/unfinished /etc/needrestart/conf.d/vakr-unfinished.conf"
+# Both say that this script has not finished well. The first holds the command
+# that finishes it: `vakr check health` warns, and self-update starts no update.
+# The second makes needrestart leave vakr alone.
+UNFINISHED=/var/lib/vakr-update/unfinished
+NEEDRESTART=/etc/needrestart/conf.d/vakr-unfinished.conf
 
 create_config() {
     [ -e "$CONFIG" ] && return 0
@@ -40,13 +42,12 @@ mark_unfinished() {
     # needrestart, on most Ubuntu servers, restarts services after every apt
     # run. Until this script has finished well, that would start a release that
     # refuses a file or the old schema, and collection would stop.
-    for mark in $MARKS; do
-        [ -d "$(dirname "$mark")" ] || continue
-        {
-            echo "# Written by the vakr package until its installation is finished."
-            echo '$nrconf{override_rc}{qr(^vakr-)} = 0;'
-        } >"$mark"
-    done
+    echo "dpkg --configure vakr" >"$UNFINISHED" # right until this script succeeds
+    [ -d "${NEEDRESTART%/*}" ] || return 0
+    {
+        echo "# Written by the vakr package until its installation is finished."
+        echo '$nrconf{override_rc}{qr(^vakr-)} = 0;'
+    } >"$NEEDRESTART"
 }
 
 upgrade_config() {
@@ -54,7 +55,9 @@ upgrade_config() {
     # `vakr config new-options` has a baseline at the next upgrade (CFGM-002,
     # CFGM-004). Manual `apt install` upgrades get migrations this way too.
     # Both checks pass before a file is written: the first has the best message
-    # for an older file, the second is the services' own at their start.
+    # for an older file, the second is the one that each running service makes
+    # at its start.
+    export VAKR_CHECK_RUNNING_ONLY=1
     for step in "config upgrade --dry-run" "config validate" "config upgrade"; do
         code=0
         # PYTHONDONTWRITEBYTECODE: see create_config.
@@ -92,6 +95,7 @@ report_unfinished() {
     # dpkg gets a success, because a half-configured vakr would block every
     # other apt run on the host. So this message is all that the operator sees.
     # It is the last one of this script; needrestart may add its own after it.
+    echo "$1" >"$UNFINISHED"
     running=""
     for unit in $SERVICES; do
         systemctl is-active --quiet "$unit" 2>/dev/null || continue
@@ -164,8 +168,7 @@ case "$1" in
             if [ -d /run/systemd/system ]; then
                 restart_if_active "$2"
             fi
-            # shellcheck disable=SC2086  # two names
-            rm -f $MARKS
+            rm -f "$UNFINISHED" "$NEEDRESTART"
         else
             report_unfinished "dpkg-reconfigure vakr"
         fi

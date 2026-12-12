@@ -51,6 +51,21 @@ class Unit:
     run: str = ""
 
     @property
+    def up(self) -> bool:
+        """Say whether the unit runs.
+
+        Args:
+            None
+
+        Returns:
+            bool: ``True`` also while it reloads its configuration.
+
+        Raises:
+            None
+        """
+        return self.state in ("active", "reloading")
+
+    @property
     def starting(self) -> bool:
         """Say whether a start is under way, within the unit's own time limit.
 

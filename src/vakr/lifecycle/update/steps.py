@@ -95,11 +95,10 @@ def refused_files(kit: Toolkit, current: Version) -> Outcome | None:
 
     A running service read its files at its start. If the installed release
     refuses them as they are now, then neither an update nor its rollback
-    can bring the service back. With no service running, the update may be
-    the cure, so it goes on.
+    can bring the service back.
 
     Args:
-        kit: Toolkit with the checks and the services.
+        kit: Toolkit with the checks.
         current: Installed version.
 
     Returns:
@@ -108,7 +107,7 @@ def refused_files(kit: Toolkit, current: Version) -> Outcome | None:
     Raises:
         None
     """
-    if not kit.services.running() or (failure := run_hooks(kit, kit.before)) is None:
+    if (failure := run_hooks(kit, kit.before)) is None:
         return None
     message = (f"nothing was changed: a restart would stop the services that run now; {failure}; "
                "correct that, then update again")  # fmt: skip

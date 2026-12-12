@@ -33,6 +33,7 @@ from tests.unit.lifecycle.helpers import (
 )
 from vakr.cli import cmd_selfupdate, cmd_tls
 from vakr.cli.main import main
+from vakr.cli.selfupdate_extras import update_hooks
 from vakr.health.model import Status
 from vakr.lifecycle.update.lock import exclusive_lock
 from vakr.lifecycle.update.process import RunResult
@@ -228,7 +229,7 @@ def test_e36_only_a_rollback_restarts_services(
     argv = ["self-update", "--yes", "--file", str(package), "--sums", str(sums), "--sig", str(sig)]
     units = "vakr-collector.service vakr-api.service"
     ask = f"show {PROPERTIES} {units}"
-    update = [ask, ask, ask]  # before the start check, and twice before the install
+    update = [ask, ask]  # before the install: what runs, and whose start limit to clear
     assert main(argv) == 0
     assert calls.read_text().splitlines() == update
     calls.unlink()
@@ -259,11 +260,41 @@ def test_upd_t07_no_update_starts_while_an_installation_is_unfinished(
     monkeypatch.setattr(cmd_selfupdate, "API_BASE", "https://127.0.0.1:1")  # never asked
     paths, installer = host
     paths.update_dir.mkdir(parents=True)
-    (paths.update_dir / "unfinished").touch()
-    for argv in (["--yes"], ["--rollback", "--yes"]):
-        assert main(["self-update", *argv]) == 1
-        assert "run `sudo dpkg-reconfigure vakr`" in capsys.readouterr().out
+    for command in ("dpkg-reconfigure vakr", "dpkg --configure vakr"):
+        (paths.update_dir / "unfinished").write_text(f"{command}\n")
+        for argv in (["--yes"], ["--rollback", "--yes"]):
+            assert main(["self-update", *argv]) == 1
+            assert f"run `sudo {command}`" in capsys.readouterr().out
+        # An older release's updater says "updated" here, so monitoring must say it. CRITICAL
+        # would make that updater roll back, and its restart would stop collection.
+        found = cmd_selfupdate.check_update()
+        assert found.status is Status.WARNING
+        assert found.summary.startswith(
+            f"the installation is not finished; run `sudo {command}`; never updated"
+        )
     assert installer.installed == []
+
+
+def test_upd005_a_rollback_is_finished_before_its_restart(tmp_path: Path) -> None:
+    """UPD-005, UPD-006: a service that was dead before must not leave the mark behind.
+
+    The services that ran before are judged themselves, so the restart's own
+    exit status 1, for another unit, is no failure.
+
+    Args:
+        tmp_path: Temporary directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _, _, undo = update_hooks(InstallPaths.under(tmp_path), "systemctl", 30)
+    assert [hook.name for hook in undo] == [
+        "start check", "db migrate", "finish", "clear start limits", "restart services",
+    ]  # fmt: skip
+    assert undo[-1].ok_codes == {0, 1}
 
 
 def test_usage_and_environment_errors(

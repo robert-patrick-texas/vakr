@@ -236,6 +236,11 @@ def test_the_check_is_registered() -> None:
         None
     """
     assert service_check.check_services in registry.CHECKS
+    # An unfinished installation also makes these warn, with commands that refuse until then.
+    order = [check.__name__ for check in registry.CHECKS]
+    assert order.index("check_update") < min(
+        map(order.index, ("check_config", "check_metadata_db"))
+    )
 
 
 @pytest.mark.parametrize(

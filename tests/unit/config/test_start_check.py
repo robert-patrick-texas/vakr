@@ -11,12 +11,12 @@ Example:
     $ uv run pytest tests/unit/config/test_start_check.py
 """
 
-import socket
 from pathlib import Path
 
 import pytest
 
 from vakr.cli.main import main
+from vakr.config.start_check import RUNNING_ENV
 from vakr.health import service_check
 from vakr.lifecycle.configmerge import Issue, Origin
 from vakr.lifecycle.update.process import RunResult
@@ -164,32 +164,14 @@ def systemd(root: InstallPaths, monkeypatch: pytest.MonkeyPatch) -> dict[str, st
     return units
 
 
-def _options(root: InstallPaths, text: str) -> None:
-    """Write a drop-in with a few options.
-
-    Args:
-        root: Relocated installation.
-        text: TOML.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    (root.config_dir / "conf.d/50.toml").write_text(text)
-
-
-@pytest.mark.parametrize("folder", ["home/ops", "root", "tmp", "var/tmp"])
-def test_conf009_a_file_that_the_services_sandbox_hides_is_refused(
-    root: InstallPaths, capsys: pytest.CaptureFixture[str], folder: str
+def test_conf009_what_the_files_alone_cannot_decide_is_a_note(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """CONF-009, 15.3: the units hide these folders, so a file there stops both services.
+    """CONF-009: a drop-in or the host may make it right, so it never refuses anything.
 
     Args:
         root: Relocated installation.
         capsys: Output capture.
-        folder: Where the inventory is.
 
     Returns:
         None
@@ -197,58 +179,50 @@ def test_conf009_a_file_that_the_services_sandbox_hides_is_refused(
     Raises:
         None
     """
-    path = root.root / folder / "inv.toml"
-    path.parent.mkdir(parents=True)
+    path = root.root / "home/inv.toml"
+    path.parent.mkdir()
     path.write_text(DEVICE)
-    _options(root, f'[inventory]\nfile = "{path}"\n')
-    assert main(["config", "validate"]) == 78
-    assert f"{path}: the services can't see files under " in capsys.readouterr().err
-    _options(root, "")
-    (root.config_dir / "policies.toml").symlink_to(path)
-    assert main(["config", "validate"]) == 78
-
-
-def test_conf009_the_api_address_and_folder_are_checked_where_the_api_is_wanted(
-    root: InstallPaths, systemd: dict[str, str], capsys: pytest.CaptureFixture[str]
-) -> None:
-    """CONF-009: only what cannot be wrong is refused; the running API holds its own port.
-
-    Args:
-        root: Relocated installation.
-        systemd: The services.
-        capsys: Output capture.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    for options, said in (
-        ('listen_address = "192.0.2.77"', "this host does not have the address 192.0.2.77"),
-        (f'socket_path = "{root.root}/srv/x/api.sock"', "srv/x does not exist"),
-    ):
-        _options(root, f"[api]\n{options}\n")
-        assert main(["config", "validate"]) == 78
-        assert said in capsys.readouterr().err
-    systemd[UNITS[1]] = "inactive disabled"
+    (root.config_dir / "conf.d/50.toml").write_text(
+        f'[inventory]\nfile = "{path}"\n'
+        f'[api]\nlisten_address = "192.0.2.77"\nport = 80\nsocket_path = "{root.root}/x/a.sock"\n'
+    )
     assert main(["config", "validate"]) == 0
-    systemd[UNITS[1]] = "active enabled"
-    with socket.create_server(("127.0.0.1", 0)) as held:
-        _options(root, f"[api]\nport = {held.getsockname()[1]}\n")
-        assert main(["config", "validate"]) == 0
+    notes = [x for x in capsys.readouterr().out.splitlines() if x.startswith("note: not checked")]
+    assert [n.split(": ")[2] for n in notes] == [
+        str(path), "api.socket_path", "api.port", "api.listen_address",
+    ]  # fmt: skip
 
 
-@pytest.mark.parametrize("name", ["policies.toml", "secrets/credentials.toml"])
-def test_conf009_a_node_without_the_collector_is_not_held_to_its_files(
-    root: InstallPaths, systemd: dict[str, str], name: str
-) -> None:
-    """CONF-009: on an API-only node nothing reads the rules or the credentials at a start.
+@pytest.mark.parametrize("name", BAD_FILES)
+@pytest.mark.parametrize(
+    ("collector", "api", "person", "update"),
+    [
+        ("active enabled", "active enabled", True, True),
+        ("active disabled", "inactive disabled", True, True),
+        ("inactive enabled", "active enabled", True, False),
+        ("failed enabled", "active enabled", True, False),
+        ("inactive disabled", "active enabled", False, False),
+        ("failed enabled", "failed enabled", True, None),
+    ],
+)
+def test_upd_t07_an_update_checks_only_what_a_running_service_needs(
+    root: InstallPaths, systemd: dict[str, str], monkeypatch: pytest.MonkeyPatch, name: str,
+    collector: str, api: str, person: bool, update: bool | None,
+) -> None:  # fmt: skip
+    """UPD-T07, E.14 decision 8: nothing blocks an update for a service that does not run.
+
+    Both services read the options and the inventory; only the collector
+    reads the rules and the credentials.
 
     Args:
         root: Relocated installation.
         systemd: The services.
+        monkeypatch: Sets what an update sets.
         name: The bad file.
+        collector: State and enablement of the collector.
+        api: The same of the API.
+        person: Whether ``vakr config validate`` refuses the collector's own files.
+        update: Whether an update does; ``None`` when no service runs, so nothing is refused.
 
     Returns:
         None
@@ -257,22 +231,23 @@ def test_conf009_a_node_without_the_collector_is_not_held_to_its_files(
         None
     """
     _break(root, name)
-    for collector, status in (
-        ("inactive disabled", 0), ("failed disabled", 0), ("active disabled", 78),
-        ("inactive enabled", 78),
-    ):  # fmt: skip
-        systemd[UNITS[0]] = collector
-        assert main(["config", "validate"]) == status, collector
+    systemd.update({UNITS[0]: collector, UNITS[1]: api})
+    shared = name in ("config.toml", "inventory.toml")
+    assert main(["config", "validate"]) == (78 if shared or person else 0)
+    monkeypatch.setenv(RUNNING_ENV, "1")
+    refused = update is not None and (shared or update)
+    assert main(["config", "validate"]) == (78 if refused else 0)
 
 
 @pytest.mark.parametrize("name", BAD_FILES)
 def test_mig_a_database_is_not_migrated_while_a_service_would_refuse_a_file(
-    root: InstallPaths, capsys: pytest.CaptureFixture[str], name: str
+    root: InstallPaths, systemd: dict[str, str], capsys: pytest.CaptureFixture[str], name: str
 ) -> None:
     """UPD-T07, MIG-001: the old release still needs the old schema; an option goes ahead anyway.
 
     Args:
         root: Relocated installation.
+        systemd: The services, which run.
         capsys: Output capture.
         name: The bad file.
 
@@ -282,6 +257,7 @@ def test_mig_a_database_is_not_migrated_while_a_service_would_refuse_a_file(
     Raises:
         None
     """
+    assert set(systemd.values()) == {"active enabled"}
     root.state_dir.mkdir(parents=True)
     _break(root, name)
     assert main(["db", "migrate"]) == 78

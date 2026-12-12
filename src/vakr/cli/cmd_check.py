@@ -136,7 +136,7 @@ def for_update(results: tuple[CheckResult, ...]) -> tuple[CheckResult, ...]:
     Raises:
         None
     """
-    notes = dict.fromkeys(HOST_CHECKS, " (a host setting: an update rollback cannot fix it)")
+    notes = dict.fromkeys(HOST_CHECKS, " (an update rollback cannot fix it)")
     if WATCHED_ENV in os.environ:
         notes[service_check.NAME] = " (self-update checks the services that ran before)"
     return tuple(

@@ -63,7 +63,7 @@ def refusal_status(args: argparse.Namespace) -> int:
     Raises:
         None
     """
-    if args.database or args.no_start_check or (found := start_problem()) is None:
+    if args.database or args.no_start_check or (found := start_problem(running_only=True)) is None:
         return 0
     report(found[1], found[0])
     print(REFUSED, file=sys.stderr)

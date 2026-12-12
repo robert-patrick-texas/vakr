@@ -101,7 +101,8 @@ def test_upd_t01_update_to_next_release(harness: Harness) -> None:
     assert (outcome.status, outcome.exit_code) == ("updated", 0)
     assert h.installer.installed == ["vakr_7.3.0_amd64.deb"]
     # The package restarts the services (E.36), and here none runs whose start limit counts.
-    assert h.runner.calls == ["config validate", "config upgrade", "check health"]
+    check = "config validate"  # by the installed release, then by the new one
+    assert h.runner.calls == [check, check, "config upgrade", "check health"]
     state = load_state(h.kit.layout.state_file)
     assert (state.result, state.from_version, state.to_version) == ("success", "7.2.0", "7.3.0")
     with tarfile.open(state.backup) as archive:

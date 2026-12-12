@@ -66,7 +66,7 @@ def _assert_unchanged(h: Harness) -> None:
         None
     """
     assert h.installer.installed == []
-    assert h.runner.calls == []
+    assert h.runner.calls == ["config validate"]  # nothing ran but the first check
     assert not h.kit.layout.backups_dir.exists()
     assert load_state(h.kit.layout.state_file).result == "refused"
 

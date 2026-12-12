@@ -79,9 +79,9 @@ CHECKS: tuple[Check, ...] = (
     check_version,
     check_python,
     check_services,
+    check_update,
     check_config,
     check_credentials,
-    check_update,
     check_trusted_cas,
     check_tls_policy,
     check_metadata_db,
@@ -95,8 +95,10 @@ CHECKS: tuple[Check, ...] = (
 )
 
 
-HOST_CHECKS: frozenset[str] = frozenset({"icmp"})
-"""Checks of host settings that rolling an update back cannot fix (UPD-006, E.14)."""
+HOST_CHECKS: frozenset[str] = frozenset({"icmp", "credentials"})
+"""Checks of what no release changes, so rolling an update back cannot fix it (UPD-006, E.14).
+
+The start check judges the credentials for a collector that runs."""
 
 
 def run_checks(checks: tuple[Check, ...] | None = None) -> tuple[CheckResult, ...]:

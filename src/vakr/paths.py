@@ -113,6 +113,21 @@ class InstallPaths:
         return self.root / "var/lib/vakr-update"
 
     @property
+    def unfinished(self) -> Path:
+        """Mark of an installation that is not finished; holds the command that finishes it.
+
+        Args:
+            None
+
+        Returns:
+            Path: Written and removed by the package's script (E.14 decision 8).
+
+        Raises:
+            None
+        """
+        return self.update_dir / "unfinished"
+
+    @property
     def defaults_dir(self) -> Path:
         """Packaged, documented defaults for every option (read-only).
 

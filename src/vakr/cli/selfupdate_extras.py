@@ -25,16 +25,15 @@ Example:
 from collections.abc import Callable, Sequence
 
 from vakr.cli.cmd_check import RETRY_ENV, WATCHED_ENV
+from vakr.config.start_check import RUNNING_ENV
 from vakr.lifecycle.update.model import Hook
 from vakr.lifecycle.update.process import RunResult
 from vakr.paths import InstallPaths
 from vakr.service.units import UNITS
 
 ENV = "/usr/bin/env"
-UNFINISHED = "var/lib/vakr-update/unfinished"
-"""Says that an installation is not finished; the package's postinst writes and removes it."""
 NEEDRESTART = "etc/needrestart/conf.d/vakr-unfinished.conf"
-"""Keeps needrestart from restarting vakr for as long."""
+"""Keeps needrestart from restarting vakr while an installation is not finished."""
 
 
 def health_hook(new_vakr: str, settle_seconds: int) -> Hook:
@@ -82,27 +81,29 @@ def update_hooks(
         None
     """
     vakr = str(paths.opt_dir / "venv/bin/vakr")
-    start = Hook("start check", (vakr, "config", "validate"))
+    start = Hook("start check", (ENV, f"{RUNNING_ENV}=1", vakr, "config", "validate"))
     # No restart after an install: the package's postinst already restarts the services,
     # and a second restart cost another gap in collection (E.36 decision 6). A rollback
     # still needs one, because it restores the configuration and the database after the
     # reinstalled package restarted. The target starts a service that had failed; a
     # service that runs without the target is restarted by its name.
-    restart = Hook("restart services", (systemctl, "try-restart", "vakr.target", *UNITS))
-    # systemd answers 1 for a unit that it has not loaded, which has no counter.
-    clear = Hook("clear start limits", (systemctl, "reset-failed", *UNITS), frozenset({0, 1}))
+    # systemd answers 1 when any unit fails, also one that was dead before: the updater
+    # judges those that ran. It answers 1 too for the counter of a unit it has not loaded.
+    any_unit = frozenset({0, 1})
+    restart = Hook("restart services", (systemctl, "try-restart", "vakr.target", *UNITS), any_unit)
+    clear = Hook("clear start limits", (systemctl, "reset-failed", *UNITS), any_unit)
     # The restored database may be older than the release that is installed now: its own,
     # when the package could not be reinstalled.
     migrate = Hook("db migrate", (vakr, "db", "migrate"))
-    marks = (str(paths.root / mark) for mark in (UNFINISHED, NEEDRESTART))
-    done = Hook("finish", ("/usr/bin/rm", "-f", *marks))  # as the postinst does at its end
+    marks = (str(paths.unfinished), str(paths.root / NEEDRESTART))
+    finish = Hook("finish", ("/usr/bin/rm", "-f", *marks))  # as the postinst does at its end
     after = (
         start,
         # Exit 3 means "not implemented yet" until the config upgrade command lands.
         Hook("config upgrade", (vakr, "config", "upgrade"), skip_codes=frozenset({3})),
         health_hook(vakr, settle_seconds),
     )
-    return (start,), after, (start, migrate, clear, restart, done)
+    return (start,), after, (start, migrate, finish, clear, restart)
 
 
 def new_options_lines(

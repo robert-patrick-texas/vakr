@@ -254,6 +254,8 @@ check "needrestart ran, and was held back" \
 check "a later apt run of another package leaves the collector alone too" \
     bash -c 'apt-get -qq -y install --reinstall hostname >/dev/null && [ "$(systemctl show \
         -p MainPID --value vakr-collector.service)" = "$1" ]' _ "$collector"
+check "check health warns that the installation is not finished (UPD-T07)" \
+    health_is 1 "the installation is not finished; run \`sudo dpkg-reconfigure vakr\`" vakrview
 check "vakr db migrate refuses as well, and says why" \
     bash -c '! vakr db migrate 2>/tmp/migrate.err && grep -q "nothing was migrated" /tmp/migrate.err'
 systemctl restart vakr.target

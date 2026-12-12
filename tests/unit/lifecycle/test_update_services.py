@@ -196,25 +196,6 @@ def test_upd_t07_a_mistake_in_a_file_stops_the_update_before_anything_changes(
     assert h.updater.update(V("7.3.0"), timer, yes).status == "up-to-date"
 
 
-def test_upd_t07_with_no_service_running_the_update_may_be_the_cure(harness: Harness) -> None:
-    """UPD-T07: a release that takes the files can be installed when nothing is left to stop.
-
-    Args:
-        harness: Updater with fakes.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    h = harness
-    h.publish("7.3.0")
-    h.runner.codes[CHECK] = 78
-    h.installer.on_install = lambda _package: h.runner.codes.clear()
-    assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
-
-
 @pytest.mark.parametrize(
     ("command", "said"),
     [(CHECK, "start check failed (exit 78)"), (MIGRATE, "db migrate failed (exit 78)")],

@@ -16,7 +16,7 @@ The requirements behind this behavior are in the blueprint, sections [28.3 Self-
 
 1. **Lock.** It takes `/var/lib/vakr-update/self-update.lock`, so a second update (for example, the timer firing while you update by hand) fails immediately with "another update is already running".
 2. **Discover.** It lists the 30 most recent releases of `update.repository` from the GitHub API and selects the newest release on `update.channel`, at or below `update.hold_version`.
-3. **Check the installation and the files.** If the last installation isn't finished, the update stops and names the command that finishes it. While a vakr service runs, the installed release makes [the check that the services make at their start](#when-a-configuration-file-is-refused), `vakr config validate`. If it fails, the update stops here with nothing changed, because any restart would stop collection.
+3. **Check the installation and the files.** If the last installation isn't finished, the update stops and names the command that finishes it. For the services that run, the installed release makes [the check that the services make at their start](#when-a-configuration-file-is-refused), `vakr config validate`. If it fails, the update stops here with nothing changed, because any restart would stop collection.
 4. **Download.** It saves `vakr_<version>_amd64.deb`, `SHA256SUMS`, and `SHA256SUMS.sig` into `/var/cache/vakr/updates/<version>/`.
 5. **Verify.** It runs `ssh-keygen -Y verify` to check the signature on `SHA256SUMS` against the release signers in the installed package (`/opt/vakr/share/release-signers`, identity and namespace `vakr-release`). It then checks that the package's SHA-256 matches its line in `SHA256SUMS`. If either check fails, the update stops with nothing changed.
 6. **Back up.** It writes `/var/lib/vakr-update/backups/pre-update-<time>.tar.gz` (mode 0600), with the time in the master time zone and its offset, such as `20261112T210000-0500`. The archive holds `/etc/vakr`, which includes `secrets/` and the trusted-CA directory, plus a consistent snapshot of the metadata database, `/var/lib/vakr/metadata.db`. The five newest archives are kept. The telemetry database, `telemetry.db`, is not copied: at the MVP workload it grows to about 40 GB, too large to copy before every update. A rollback therefore keeps the telemetry collected so far, and releases never make a change to it that the previous release cannot read.
@@ -25,7 +25,7 @@ The requirements behind this behavior are in the blueprint, sections [28.3 Self-
 9. **Post-install hooks.** These run through the **new** binary, `/opt/vakr/venv/bin/vakr`:
    1. `config validate`, the check of step 3, now by the new release.
    2. `config upgrade`, which migrates `config.toml`, its drop-ins, the [inventory file](inventory.md#the-file-and-new-releases), and `policies.toml`, or changes none of them. It leaves a file outside `/etc/vakr` as it is, because a rollback could not restore it; vakr still [reads the older file](inventory.md#the-file-and-new-releases). Exit status 3 means the command is not available yet; this is logged and skipped.
-   3. `check health`. A CRITICAL result counts as a failure, except from a check of a host setting such as ICMP permission (`ping_group_range`): that counts as a warning, because rolling the release back cannot fix the host. Monitoring still sees it as CRITICAL.
+   3. `check health`. A CRITICAL result counts as a failure, except from a check of something that no release changes, the ICMP permission (`ping_group_range`) and the credentials file: that counts as a warning, because rolling the release back cannot fix it. Monitoring still sees it as CRITICAL.
 10. **Check the services.** Each service that ran before the update must run again, as a new process: active for 5 seconds in a row. One that is still down after `update.health_settle_seconds` is a failure, but a slow start may take up to 180 seconds. A service that was stopped before the update is not checked.
 11. **Record.** It writes the outcome to `/var/lib/vakr-update/update-state.json`. On success it prunes the package cache to the installed version plus the two most recent older versions.
 
@@ -84,13 +84,13 @@ The services read their files only when they start. So a running service doesn't
 $ sudo vakr config validate
 ```
 
-It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. It refuses a file that the services can't see, such as an inventory under `/home` or `/tmp`. For the API it also checks that this host has the address in `api.listen_address` and the folder of `api.socket_path`. Run it after each edit, before you restart anything. It exits 0, or 78 when a service would refuse to start.
+It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. Run it after each edit, before you restart anything. It exits 0, or 78 when a service that runs or is enabled would refuse to start.
 
-**It doesn't check** whether the API may use its port (one below 1024 needs an extra right) or write in its socket's folder. It doesn't check the databases or the ICMP permission either: `vakr check health` does.
+**What the files alone can't decide is only a note:** a file in a folder that the units hide from the services, such as `/home` or `/tmp`, and the API's address, port, and socket folder. A drop-in for the unit, or the host, may make it right. It doesn't check the databases or the ICMP permission: `vakr check health` does.
 
 What happens next depends on how you update:
 
-- **With `vakr self-update`,** by hand or by the timer, the installed release makes the check first. If it fails, nothing is downloaded or changed. If only the new release refuses a file, the update fails and the previous release comes back by itself. In both cases, correct the file and update again.
+- **With `vakr self-update`,** by hand or by the timer, the installed release makes the check first, for the services that run. If it fails, nothing is downloaded or changed. If only the new release refuses a file, the update fails and the previous release comes back by itself. In both cases, correct the file and update again.
 - **With `apt`,** the new release's files stay installed. `apt` reports success, and the package says what to do:
 
 ```text
@@ -111,7 +111,7 @@ vakr: Correct the cause, then run:
 
 Until that is done:
 
-- `vakr check health` is WARNING, if the new release changes a file format or a database. Otherwise it doesn't show that the installation is unfinished.
+- `vakr check health` is WARNING: `the installation is not finished`, with the command that finishes it.
 - `vakr self-update` doesn't start, and `vakr db migrate` refuses to run, because the previous release still needs the old database.
 - needrestart, which restarts services after each `apt` run, leaves vakr alone. It lists vakr's services under "Service restarts being deferred": don't run those commands. The package writes `/etc/needrestart/conf.d/vakr-unfinished.conf` for this, and removes it when the installation is finished.
 
@@ -131,18 +131,29 @@ $ sudo cp -a /var/lib/vakr/config-backups/<newest>/. /etc/vakr/
 
 ### An update without the service check
 
-The installed release runs the update. So the first update to a release that checks the services (step 10) runs without that step, and its output has no `update.services.ok` line. Step 9 still runs the new release's `check health`, which is CRITICAL when systemd gave up on a service. So the older self-update takes the update back then. Two cases are left:
+The installed release runs the update. So the first update to a release that checks the services (step 10) runs without that step, and its output has no `update.services.ok` line. Step 9 still runs the new release's `check health`, which is CRITICAL when systemd gave up on a service. So the older self-update takes the update back then. Three cases are left:
 
+- **It says `updated` when the package refused a file that only the new check finds,** such as an inventory that the services can't read. The services go on until the next restart, and `vakr check health` is WARNING: `the installation is not finished`.
 - **It doesn't notice a service that starts and dies again and again.** systemd is still trying, so the check is no alarm yet.
 - **It can't tell a service that had already failed before the update.** If that service fails again, the update is taken back. Put the service right first, or disable it.
 
-After such an update, look once:
+**Before such an update,** check the files as the services read them, and correct what is reported. The older self-update doesn't do it, and the older `vakr config validate` doesn't read `policies.toml`:
 
 ```console
+$ sudo -u vakr vakr config validate
+$ sudo -u vakr vakr policy validate /etc/vakr/policies.toml    # if you have this file
+```
+
+**After such an update,** look once:
+
+```console
+$ sudo vakr check health
 $ systemctl is-active vakr-collector vakr-api
 active
 active
 ```
+
+If the health check says `the installation is not finished`, run `sudo vakr config validate`, correct what it names, and run `sudo dpkg-reconfigure vakr`.
 
 If a service that you use isn't `active`, `journalctl -u vakr-collector` or `journalctl -u vakr-api` says why. Once the cause is gone, or if the journal says `Start request repeated too quickly`, start it again:
 

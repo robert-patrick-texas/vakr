@@ -23,6 +23,7 @@ Example:
 """
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from datetime import datetime
@@ -30,7 +31,7 @@ from datetime import datetime
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.config.option_listing import brief_lines, described_lines
-from vakr.config.start_check import start_problem
+from vakr.config.start_check import RUNNING_ENV, host_notes, start_problem
 from vakr.lifecycle.configmerge import (
     Issue,
     UpgradeError,
@@ -118,7 +119,7 @@ def validate(args: argparse.Namespace) -> int:
     Raises:
         OSError: If an operator file cannot be read.
     """
-    if found := start_problem(args.config_dir):
+    if found := start_problem(args.config_dir, running_only=RUNNING_ENV in os.environ):
         report(found[1], found[0])
         return EX_CONFIG
     # Lazy imports: the subsystem rules import vakr.config.loader themselves.
@@ -130,6 +131,9 @@ def validate(args: argparse.Namespace) -> int:
     current = project.catalog().config_version
     from vakr.inventory.settings import inventory_warnings, places_note
 
+    if args.config_dir is None:
+        for note in host_notes(config):
+            print(f"note: not checked: {note}")
     print_warnings(inventory_warnings(config, config_dir))
     for note in places_note(config, config_dir):
         print(note)

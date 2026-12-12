@@ -108,8 +108,8 @@ class Toolkit:
 
     Attributes:
         layout: File locations.
-        before: Checks by the installed release before anything changes, made
-            only while a service runs that a restart could stop.
+        before: Checks by the installed release before anything changes, of
+            what a restart could stop.
         hooks: Post-install hooks, run through the new binary.
         rollback_hooks: Commands run after a rollback (service restart).
         installer: Installs a package file.

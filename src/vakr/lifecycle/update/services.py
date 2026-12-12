@@ -39,7 +39,6 @@ START_S = 180.0
 """Longest wait for a service whose start is under way; its own time limit is shorter (E.14)."""
 ANSWER_S = 10.0
 """Seconds that systemd has for one answer."""
-UP = frozenset({"active", "reloading"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +88,7 @@ class Services:
             None
         """
         found = self._ask(self.units)
-        return {name: u.run for name, u in found.items() if u.state in UP} if found else None
+        return {name: u.run for name, u in found.items() if u.up} if found else None
 
     def clear_start_limits(self) -> None:
         """Set the start counter of every unit that is up to zero, so a restart is not refused.
@@ -159,6 +158,6 @@ def _why_down(unit: Unit | None, before: str) -> str | None:
     """
     if unit is None:
         return "unknown"
-    if unit.state not in UP:
+    if not unit.up:
         return f"failed, {unit.reason}" if unit.failed else unit.state
     return f"{unit.state}, but not restarted" if unit.run == before else None

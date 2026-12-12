@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from vakr.cli.selfupdate_extras import NEEDRESTART, UNFINISHED
+from vakr.cli.selfupdate_extras import NEEDRESTART
 from vakr.service.units import UNITS
 
 PKG = Path(__file__).resolve().parents[1]
@@ -209,13 +209,12 @@ def test_nothing_restarts_or_migrates_before_the_start_check() -> None:
     assert steps in postinst
     main = postinst[postinst.index("    configure)") :]
     order = ["mark_unfinished", "if upgrade_config && migrate_databases; then",
-             'restart_if_active "$2"', 'rm -f $MARKS', "report_unfinished",
+             'restart_if_active "$2"', 'rm -f "$UNFINISHED" "$NEEDRESTART"', "report_unfinished",
              ]  # fmt: skip
     assert [main.index(step) for step in order] == sorted(main.index(step) for step in order)
     postrm = (PKG / "scripts/deb/postrm").read_text(encoding="utf-8")
-    (marks,) = re.findall(r'^MARKS="([^"]*)"$', postinst, re.MULTILINE)
-    assert marks.split() == [f"/{UNFINISHED}", f"/{NEEDRESTART}"]
-    assert f"rm -f {marks}" in postrm
+    marks = ("/var/lib/vakr-update/unfinished", f"/{NEEDRESTART}")
+    assert all(f"={mark}\n" in postinst and mark in postrm for mark in marks)
 
 
 def test_postrm_purge_keeps_telemetry_history() -> None:

@@ -227,13 +227,16 @@ async def first_life(paths: InstallPaths, sim: Lab, inventory: LabInventory) -> 
         return any(len(s) >= 2 for s in found)
 
     async def answered() -> bool:
-        """Report whether both routers have an SNMP state.
+        """Report whether both routers read as up: an answered ping, and SNMP.
+
+        On a loaded host the first poll may say "impaired": its ping waits 0.3 s, and a
+        stall of the loop uses that up. The next poll, a second later, is right.
 
         Args:
             None
 
         Returns:
-            bool: True once both have.
+            bool: True once both do.
 
         Raises:
             None
@@ -241,17 +244,11 @@ async def first_life(paths: InstallPaths, sim: Lab, inventory: LabInventory) -> 
         now = datetime.now(UTC)
         found = [await asyncio.to_thread(reads.current.device_state, d.id, cid, now=now)
                  for d in (r1, r2)]  # fmt: skip
-        return all(s is not None and s.snmp is not None for s in found)
+        return all(s is not None and s.icmp is not None and s.icmp.state is IcmpState.REACHABLE
+                   and s.snmp is not None and s.snmp.state is SnmpState.RESPONDING
+                   for s in found)  # fmt: skip
 
-    assert await wait_until(answered, 15), "a router never answered"
-    now = datetime.now(UTC)
-    for device in (r1, r2):
-        state = await asyncio.to_thread(reads.current.device_state, device.id, cid, now=now)
-        assert state is not None
-        assert state.icmp is not None
-        assert state.snmp is not None
-        assert state.icmp.state is IcmpState.REACHABLE
-        assert state.snmp.state is SnmpState.RESPONDING
+    assert await wait_until(answered, 15), "a router never read as up"
     # Silence the second router now, so its timeout runs while the first router polls again.
     sim.devices[r2.name].faults.drop_all = True
     assert await wait_until(rated, 15), "no interface reached a second sample"

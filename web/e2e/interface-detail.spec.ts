@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openAndRead, settled, signIn, test } from './support.ts';
 
 const zoned = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'America/Chicago',
@@ -37,13 +37,14 @@ test('WEB-T04: missing and invalid-baseline intervals are gaps and markers, neve
 	page
 }) => {
 	const id = fixtures().interfaces['core1/Gi0/0/1'];
-	const api = await (
-		await page.request.get(`/api/v1/interfaces/${id}/history/traffic?range=6h`)
-	).json();
+	const api = await openAndRead(
+		page,
+		`/interfaces/${id}?range=6h`,
+		`/api/v1/interfaces/${id}/history/traffic?range=6h`
+	);
 	const inbound = api.series.find((s: { metric: string }) => s.metric === 'in_bps');
 	const nulls = inbound.points.filter((p: { value: number | null }) => p.value === null).length;
 	expect(nulls).toBeGreaterThan(0);
-	await page.goto(`/interfaces/${id}?range=6h`);
 	await settled(page);
 	const traffic = page.locator('[data-graph="traffic"]');
 	const row = traffic.locator('table.summary tr', { hasText: 'Inbound (east)' });
@@ -62,14 +63,15 @@ test('WEB-T06: the range picks native or rollup data and the zone is the configu
 	page
 }) => {
 	const id = fixtures().interfaces['core1/Gi0/0/2'];
-	await page.goto(`/interfaces/${id}?range=6h`);
+	const api = await openAndRead(
+		page,
+		`/interfaces/${id}?range=6h`,
+		`/api/v1/interfaces/${id}/history/traffic?range=6h`
+	);
 	await settled(page);
 	const traffic = page.locator('[data-graph="traffic"]');
 	await expect(traffic.getByTestId('zone')).toHaveText('Times in America/Chicago');
 	await expect(traffic.getByTestId('resolution')).toContainText('native samples');
-	const api = await (
-		await page.request.get(`/api/v1/interfaces/${id}/history/traffic?range=6h`)
-	).json();
 	const last = api.series[0].points
 		.filter((p: { value: number | null }) => p.value !== null)
 		.at(-1);

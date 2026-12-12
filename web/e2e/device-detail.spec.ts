@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openAndRead, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => {
 	await signIn(page);
@@ -101,11 +101,12 @@ test('WEB-T11, UI-016: graph cards in priority order, bounded pages, lazy bounde
 
 test('WEB-T05, ICMP-009: the smoke and loss match the source data', async ({ page }) => {
 	const id = fixtures().devices['core1'];
-	await page.goto(`/devices/${id}?range=6h`);
+	const source = await openAndRead(
+		page,
+		`/devices/${id}?range=6h`,
+		`/api/v1/devices/${id}/history/reachability?range=6h`
+	);
 	await settled(page);
-	const source = await (
-		await page.request.get(`/api/v1/devices/${id}/history/reachability?range=6h`)
-	).json();
 	const east = source.positions.find((p: { position: string }) => p.position === 'east');
 	const losses = east.loss.points.map((p: { value: number | null }) => p.value);
 	const lossy = losses.filter((v: number | null) => v !== null && v > 0).length;

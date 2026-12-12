@@ -136,3 +136,23 @@ export async function settled(page: Page): Promise<void> {
 	await expect(page.locator('main h1, main [data-state]').first()).toBeVisible();
 	await expect(page.locator('[data-state="loading"]')).toHaveCount(0);
 }
+
+/**
+ * Open a page and return the answer that the page itself got from one endpoint.
+ *
+ * A test that asks the API again reads another moment: when a poll leaves the time window
+ * in between, the page and the test differ, and both are right.
+ *
+ * @param page - The page.
+ * @param address - The page's address.
+ * @param endpoint - Path and query of the API request, such as `/api/v1/devices?limit=1`.
+ * @returns The JSON body.
+ */
+export async function openAndRead(page: Page, address: string, endpoint: string) {
+	const answer = page.waitForResponse((r) => {
+		const url = new URL(r.url());
+		return url.pathname + url.search === endpoint;
+	});
+	await page.goto(address);
+	return (await answer).json();
+}

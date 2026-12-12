@@ -16,7 +16,10 @@
 #     loopback HTTP and its socket (root admin, others refused) beside the
 #     collector and stops cleanly, and serves the web UI with its CSP and
 #     cache headers; the timer can be enabled;
-#     and an upgrade restarts vakr.target only if it was running
+#     an upgrade restarts vakr.target only if it was running, also after
+#     systemd's start limit stopped the services; a refused configuration
+#     file leaves them running and is told last; and self-update takes back
+#     a release on which the collector does not run
 #     (packaging/container/systemd-test.sh). Set
 #     PACKAGE_TEST_SYSTEMD=0 where privileged containers are not allowed.
 #

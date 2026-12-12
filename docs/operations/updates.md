@@ -103,7 +103,7 @@ active
 active
 ```
 
-If a service that you use says `failed`, `journalctl -u vakr-collector` or `journalctl -u vakr-api` says why. Once the cause is gone, or if the journal says `Start request repeated too quickly`, start it again:
+If a service that you use isn't `active`, `journalctl -u vakr-collector` or `journalctl -u vakr-api` says why. Once the cause is gone, or if the journal says `Start request repeated too quickly`, start it again:
 
 ```console
 $ sudo systemctl reset-failed vakr-collector.service vakr-api.service

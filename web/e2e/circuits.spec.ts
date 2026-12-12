@@ -2,8 +2,8 @@
  * A circuit's rates on the pages (META-007, RATE-008, 12.6, E.41 #12, #16): one capacity for each
  * direction where they differ, and one rate alone in both directions.
  *
- * The seed has both: `core1` `Gi0/0/1` (ACME-1001) has 500 Mbit/s down and 50 up, and `edge-a`
- * `Gi0/0/0` (GLX-77) has 100 Mbit/s down and no upload rate.
+ * The seed has both: `core1` `Gi0/0/1` (ACME-1001) has 500 Mb/s down and 50 up, and `edge-a`
+ * `Gi0/0/0` (GLX-77) has 100 Mb/s down and no upload rate.
  *
  * @packageDocumentation
  */
@@ -45,10 +45,10 @@ test('12.6, E.41 #16: Show capacity draws a line for each direction', async ({ p
 test('META-007: the interface page says which direction each rate is', async ({ page }) => {
 	const facts = page.getByRole('region', { name: 'Identity and circuit' });
 	await openInterface(page, 'core1/Gi0/0/1');
-	await expect(facts).toContainText('500 Mbit/s down (in), 50.0 Mbit/s up (out)');
+	await expect(facts).toContainText('500 Mb/s down (in), 50.0 Mb/s up (out)');
 	await expect(facts).toContainText('Internet');
 	await openInterface(page, 'edge-a/Gi0/0/0');
-	await expect(facts).toContainText('100 Mbit/s in both directions');
+	await expect(facts).toContainText('100 Mb/s in both directions');
 });
 
 test('RATE-008: lists name both capacities where they differ, and one where not', async ({
@@ -67,8 +67,8 @@ test('RATE-008: lists name both capacities where they differ, and one where not'
 		await page.goto('/rankings?window=1h&wan=true');
 		await settled(page);
 		const ranked = page.getByRole('row', { name: /core1 Gi0\/0\/1 .*circuit rate/ });
-		await expect(ranked).toContainText('in 500 Mbit/s (circuit rate)');
-		await expect(ranked).toContainText('out 50.0 Mbit/s (circuit rate)');
+		await expect(ranked).toContainText('in 500 Mb/s (circuit rate)');
+		await expect(ranked).toContainText('out 50.0 Mb/s (circuit rate)');
 	}
 });
 

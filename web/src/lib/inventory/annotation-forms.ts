@@ -81,7 +81,7 @@ export function mbpsProblem(text: string): string | null {
 	const t = text.trim();
 	const rate = Number(t);
 	const ok = /^\d*\.?\d{0,2}$/.test(t) && rate >= 0.01 && rate <= 10_000_000;
-	return t === '' || ok ? null : '0.01 to 10,000,000 Mbit/s, with two decimals at most.';
+	return t === '' || ok ? null : '0.01 to 10,000,000 Mb/s, with two decimals at most.';
 }
 
 /**

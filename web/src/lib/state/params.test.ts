@@ -119,9 +119,9 @@ describe('TIME-003: times in the display zone', () => {
 
 describe('12.6: SI network units; missing is a dash', () => {
 	it('formats rates, percentages, and counts', () => {
-		expect(bitRate(950)).toBe('950 bit/s');
-		expect(bitRate(1_250_000)).toBe('1.25 Mbit/s');
-		expect(bitRate(10e9)).toBe('10.0 Gbit/s');
+		expect(bitRate(950)).toBe('950 b/s');
+		expect(bitRate(1_250_000)).toBe('1.25 Mb/s');
+		expect(bitRate(10e9)).toBe('10.0 Gb/s');
 		expect(bitRate(null)).toBe('—');
 		expect(percent(42.123)).toBe('42.1%');
 		expect(count(12345)).toBe('12,345');

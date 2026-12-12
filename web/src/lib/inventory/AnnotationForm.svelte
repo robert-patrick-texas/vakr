@@ -19,12 +19,12 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		['carrier', 'Carrier', 'The company that provides the circuit.'],
 		['carrier_circuit_id', 'Carrier circuit ID', 'As the carrier writes it.'],
 		['enterprise_circuit_id', 'Enterprise circuit ID', 'Your own ID for the circuit.'],
-		['down_mbps', 'Download rate, in (Mbit/s)', `Traffic into this interface. ${ONE_RATE}`],
-		['up_mbps', 'Upload rate, out (Mbit/s)', `Traffic out of this interface. ${ONE_RATE}`],
-		['port_mbps', 'Circuit port speed (Mbit/s)', 'Counts in both directions when no rate is set.'],
+		['down_mbps', 'Download rate, in (Mb/s)', `Traffic into this interface. ${ONE_RATE}`],
+		['up_mbps', 'Upload rate, out (Mb/s)', `Traffic out of this interface. ${ONE_RATE}`],
+		['port_mbps', 'Circuit port speed (Mb/s)', 'Counts in both directions when no rate is set.'],
 		[
 			'capacity_override_bps',
-			'Capacity override (bit/s)',
+			'Capacity override (b/s)',
 			'Replaces every other speed, in both directions.'
 		],
 		['tags', 'vakr tags', 'Comma-separated; kept apart from description tags (META-013).']

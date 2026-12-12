@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * circuitRates(500, 50); // '500 Mbit/s down (in), 50.0 Mbit/s up (out)'
+ * circuitRates(500, 50); // '500 Mb/s down (in), 50.0 Mb/s up (out)'
  * ```
  *
  * @packageDocumentation
@@ -33,7 +33,7 @@ export const CIRCUIT_TYPES: Record<CircuitType, string> = {
  * Format megabits per second.
  *
  * @param mbps - Megabits per second, or `null` when not set.
- * @returns Such as `100 Mbit/s`, or `—`.
+ * @returns Such as `100 Mb/s`, or `—`.
  */
 export function megabits(mbps: number | null): string {
 	return bitRate(mbps === null ? null : mbps * 1e6);
@@ -42,8 +42,8 @@ export function megabits(mbps: number | null): string {
 /**
  * Say what a circuit is limited to, and in which direction.
  *
- * @param down - Download rate in Mbit/s, into the interface.
- * @param up - Upload rate in Mbit/s, out of the interface.
+ * @param down - Download rate in Mb/s, into the interface.
+ * @param up - Upload rate in Mb/s, out of the interface.
  * @returns Both rates with their directions, one for both directions, or `—`.
  */
 export function circuitRates(down: number | null, up: number | null): string {

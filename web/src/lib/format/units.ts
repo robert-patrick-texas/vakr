@@ -1,5 +1,6 @@
 /**
- * Network units with SI prefixes, as 12.6 asks: `kbit/s`, `Mbit/s`, `Gbit/s` (decimal, 1000).
+ * Network units with SI prefixes (decimal, 1000): `kb/s`, `Mb/s`, `Gb/s`, as in the API's texts.
+ * Graphs show the unit their answer names, such as `Mbit/s` (12.6, E.31 #10).
  *
  * Rates in API answers are bits per second (rankings) or arrive with the
  * API's own display text (`Reading.text`). Where the page formats a number
@@ -8,7 +9,7 @@
  *
  * @example
  * ```ts
- * bitRate(1_250_000); // '1.25 Mbit/s'
+ * bitRate(1_250_000); // '1.25 Mb/s'
  * ```
  *
  * @packageDocumentation
@@ -16,10 +17,10 @@
 
 const DASH = '—';
 const PREFIXES = [
-	[1e12, 'Tbit/s'],
-	[1e9, 'Gbit/s'],
-	[1e6, 'Mbit/s'],
-	[1e3, 'kbit/s']
+	[1e12, 'Tb/s'],
+	[1e9, 'Gb/s'],
+	[1e6, 'Mb/s'],
+	[1e3, 'kb/s']
 ] as const;
 
 /**
@@ -39,14 +40,14 @@ export function threeDigits(value: number): string {
  * Format bits per second with an SI prefix.
  *
  * @param bps - Bits per second, or `null` when unknown.
- * @returns Such as `950 bit/s`, `1.25 Mbit/s`, or `—`.
+ * @returns Such as `950 b/s`, `1.25 Mb/s`, or `—`.
  */
 export function bitRate(bps: number | null | undefined): string {
 	if (bps === null || bps === undefined || !Number.isFinite(bps)) return DASH;
 	for (const [scale, unit] of PREFIXES) {
 		if (Math.abs(bps) >= scale) return `${threeDigits(bps / scale)} ${unit}`;
 	}
-	return `${threeDigits(bps)} bit/s`;
+	return `${threeDigits(bps)} b/s`;
 }
 
 /**

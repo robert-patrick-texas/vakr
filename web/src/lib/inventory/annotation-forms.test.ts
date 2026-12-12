@@ -94,6 +94,10 @@ describe('META-007, E.41: a circuit’s rates', () => {
 		}
 	});
 
+	it('says Mb/s, as the API and the pages do (E.31 #10)', () => {
+		expect(mbpsProblem('0')).toContain('Mb/s');
+	});
+
 	it('checks rates before sending', () => {
 		expect(rateProblem('')).toBeNull();
 		expect(rateProblem('1000')).toBeNull();

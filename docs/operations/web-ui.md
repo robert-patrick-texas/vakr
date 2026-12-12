@@ -139,12 +139,12 @@ The circuit's fields describe the circuit on this interface:
 | Carrier | The company that provides the circuit |
 | Carrier circuit ID | The carrier's ID, as the carrier writes it |
 | Enterprise circuit ID | Your own ID for the circuit, at most 100 characters |
-| Download rate, in | The rate of traffic into this interface, in Mbit/s |
-| Upload rate, out | The rate of traffic out of this interface, in Mbit/s |
-| Circuit port speed | The speed of the circuit's port, in Mbit/s |
+| Download rate, in | The rate of traffic into this interface, in Mb/s |
+| Upload rate, out | The rate of traffic out of this interface, in Mb/s |
+| Circuit port speed | The speed of the circuit's port, in Mb/s |
 
 - **One rate is enough** when the circuit is as fast one way as the other: it counts in both directions, and the blank field stays blank.
-- **Rates** are 0.01 to 10,000,000 Mbit/s, with two decimals at most.
+- **Rates** are 0.01 to 10,000,000 Mb/s, with two decimals at most.
 - **Utilization** in each direction is measured against the first of these that is set: the capacity override, the circuit's rate in that direction, the circuit port speed, then the speed the device reports. Every page names the one it used. Lists, WAN circuits, and rankings show two capacities, **in** and **out**, when they differ.
 
 To work through the interfaces nobody has classified, open **Interfaces**, tick **Only not yet classified**, select the rows (or **Select all on this page**), name the vakr tags to add or remove, and choose **Apply**. One change covers up to 500 interfaces and is all or nothing: if `inventory.toml` governs any of them, nothing changes and the page names them. Tagged interfaces leave the "not yet classified" list. The same filter is under **Show other interfaces** on each device's page.

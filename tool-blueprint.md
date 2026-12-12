@@ -4843,6 +4843,7 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 | "Without regard to case" | the letters A to Z only, as SQLite's `NOCASE` compares, so that the code, the unique index and the migration agree |
 | `carrier`, `carrier_circuit_id` | 255 characters on one line (E.26) |
 | `enterprise_circuit_id` | 100 characters on one line; may repeat, because both ends of a circuit may be in vakr |
+| Finding a circuit | the API filters device, interface and WAN circuit lists by `carrier` and by `enterprise_circuit_id` (compared whole); search finds both circuit IDs, and the web UI uses search for them |
 | `circuit_type` | `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other` |
 | `port_mbps`, `down_mbps`, `up_mbps` | 0.01 to 10,000,000 Mb/s, at most two decimals; more decimals are refused, never rounded |
 | `side` | `a` or `z` |

@@ -1,10 +1,12 @@
 """The deterministic dry-run diff between ``inventory.toml`` and storage (META-010, CFG-010).
 
-A plan lists, in a fixed order (sites, devices, interfaces; each by name),
-what applying the file would do:
+A plan lists, in a fixed order (regions and sites by path, then devices and
+interfaces by name), what applying the file would do:
 
-- ``create`` a site or device the file declares and storage lacks;
-- ``update`` one whose stored fields differ, naming each field;
+- ``create`` a region, site or device the file declares and storage lacks;
+- ``update`` one whose stored fields differ, naming each field. A parent, a
+  region and a site are compared by identity (``placing``), because the same
+  text can mean another record after the apply;
 - ``disable`` a file-managed device the file no longer declares: it stops
   being polled and keeps all history (11.2, META-009); nothing is deleted;
 - ``update`` a claimed interface whose annotation changed, or ``release``
@@ -70,17 +72,17 @@ def region_changes(entries: Sequence[RegionEntry], placed: Placed) -> tuple[list
     for entry in sorted(entries, key=lambda e: placed.path(placed.regions[e.at].record)):
         spot = placed.regions[entry.at]
         new, now = spot.record, spot.stored
-        parent = placed.region_text(new.parent_id)
+        title = placed.title(new)
         if now is None:
+            parent = placed.region_text(new.parent_id)
             where = (f"in {parent}" if parent else "at the top",)
-            changes.append(Change(Action.CREATE, "region", new.name, None, where, entry))
+            changes.append(Change(Action.CREATE, "region", title, None, where, entry))
             continue
-        before = parent if now.parent_id == new.parent_id else placed.was(now.parent_id)
         found = diff([("name", now.name, new.name), ("code", now.code, new.code),
-                      ("parent", before, parent),
+                      ("parent", *placed.moved(now.parent_id, new.parent_id)),
                       ("description", now.description, new.description)])  # fmt: skip
         if found:
-            changes.append(Change(Action.UPDATE, "region", new.name, now.id, found, entry))
+            changes.append(Change(Action.UPDATE, "region", title, now.id, found, entry))
         same += not found
     return changes, same
 
@@ -102,18 +104,19 @@ def site_changes(entries: Sequence[SiteEntry], placed: Placed) -> tuple[list[Cha
     for entry in sorted(entries, key=lambda e: placed.path(placed.sites[e.at].record)):
         spot = placed.sites[entry.at]
         new, now = spot.record, spot.stored
-        region = placed.region_text(new.region_id)
+        title = placed.title(new)
         if now is None:
+            region = placed.region_text(new.region_id)
             code = f"code {new.code}" if new.code else "no code"
             details = (code, *((f"region {region}",) if region else ()))
-            changes.append(Change(Action.CREATE, "site", new.name, None, details, entry))
+            changes.append(Change(Action.CREATE, "site", title, None, details, entry))
             continue
-        before = region if now.region_id == new.region_id else placed.was(now.region_id)
         found = diff([("name", now.name, new.name), ("code", now.code, new.code),
-                      ("region", before, region), ("time_zone", now.time_zone, new.time_zone),
+                      ("region", *placed.moved(now.region_id, new.region_id)),
+                      ("time_zone", now.time_zone, new.time_zone),
                       ("description", now.description, new.description)])  # fmt: skip
         if found:
-            changes.append(Change(Action.UPDATE, "site", new.name, now.id, found, entry))
+            changes.append(Change(Action.UPDATE, "site", title, now.id, found, entry))
         same += not found
     return changes, same
 

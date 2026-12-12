@@ -33,6 +33,9 @@ from vakr.inventory.snapshot import Snapshot, StoredDevice
 CONF008 = "remove the entry, or remove or retire the API-managed record first (CONF-008)"
 """What an operator does about a file entry that collides with an API-managed record."""
 
+NOT_WRITTEN = "if you wrote no such entry, put config_version = 3 at the top of the file"
+"""A file without a version counts as an old one, whose region texts become entries (E.41)."""
+
 
 class Owned(Protocol):
     """A stored record with an identity and an owner."""
@@ -68,15 +71,14 @@ class Owned(Protocol):
         ...
 
 
-def locate_record[R: Owned](
-    entry: DeviceEntry, find: Callable[[UUID | str], R | None], what: str
+def locate_device[R: Owned](
+    entry: DeviceEntry, find: Callable[[UUID | str], R | None]
 ) -> tuple[R | None, str | None]:
     """Find the stored record an entry names: by ``uuid`` when given, else by name.
 
     Args:
         entry: The file or import entry.
         find: Looks a record up by UUID or name.
-        what: ``site`` or ``device``.
 
     Returns:
         tuple[R | None, str | None]: The record (``None``: none yet) and a
@@ -87,50 +89,31 @@ def locate_record[R: Owned](
     """
     by_name = find(entry.name)
     if entry.uuid is not None and by_name is not None and by_name.id != entry.uuid:
-        return None, (f"{what} name {entry.name!r} belongs to {what} {by_name.id} "
+        return None, (f"device name {entry.name!r} belongs to device {by_name.id} "
                       f"({by_name.managed_by}), not to uuid {entry.uuid}")  # fmt: skip
     return (find(entry.uuid) if entry.uuid is not None else by_name), None
 
 
-def match_record[R: Owned](
-    entry: DeviceEntry, find: Callable[[UUID | str], R | None], what: str
-) -> tuple[R | None, str | None]:
-    """Find the stored record an entry manages, or explain the conflict (CONF-008).
-
-    Args:
-        entry: The file entry.
-        find: Looks a record up by UUID or name.
-        what: ``site`` or ``device``.
-
-    Returns:
-        tuple[R | None, str | None]: The record (``None``: create it) and a
-        conflict message (``None``: no conflict).
-
-    Raises:
-        None
-    """
-    target, conflict = locate_record(entry, find, what)
-    if conflict is not None:
-        return None, conflict
-    if target is not None and target.managed_by != FILE_OWNER:
-        return None, f"{what} {target.id} is {target.managed_by}; {CONF008}"
-    return target, None
-
-
 def match_device(entry: DeviceEntry, snapshot: Snapshot) -> tuple[StoredDevice | None, str | None]:
-    """Find the stored device an entry manages.
+    """Find the stored device an entry manages, or explain the conflict (CONF-008).
 
     Args:
         entry: The device entry.
         snapshot: Stored records.
 
     Returns:
-        tuple[StoredDevice | None, str | None]: The device and any conflict.
+        tuple[StoredDevice | None, str | None]: The device (``None``: create it) and a
+        conflict message (``None``: no conflict).
 
     Raises:
         None
     """
-    return match_record(entry, snapshot.device_named, "device")
+    target, conflict = locate_device(entry, snapshot.device_named)
+    if conflict is not None:
+        return None, conflict
+    if target is not None and target.managed_by != FILE_OWNER:
+        return None, f"device {target.id} is {target.managed_by}; {CONF008}"
+    return target, None
 
 
 def ownership_problems(inv: InventoryFile, snapshot: Snapshot, problems: list[Issue]) -> None:

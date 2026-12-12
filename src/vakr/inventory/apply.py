@@ -194,8 +194,9 @@ def _execute(run: _Run, plan: InventoryPlan) -> None:
     Raises:
         DomainError: From the repositories.
     """
-    make_room(run.uow, run.placed.regions, FILE_OWNER)
-    make_room(run.uow, run.placed.sites, FILE_OWNER)
+    written = {c.entry.at for c in plan.changes if c.entry}
+    make_room(run.uow, run.placed.regions, written, FILE_OWNER)
+    make_room(run.uow, run.placed.sites, written, FILE_OWNER)
     for change in plan.changes:
         entry = change.entry
         if isinstance(entry, RegionEntry):

@@ -17,12 +17,14 @@ from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import fold_case, join_path, name_problem
+from vakr.inventory.edits.file_texts import file_advice
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import SiteEntry
-from vakr.inventory.places import RegionNames, SiteNames, site_path
+from vakr.inventory.places import RegionNames, site_path
 from vakr.inventory.placing_sites import shared_name
 from vakr.inventory.reads import all_regions, all_sites
+from vakr.inventory.snapshot import Snapshot
 from vakr.inventory.writes import retired_region
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -105,32 +107,32 @@ def require_open_region(uow: MetadataUnitOfWork, site: Site) -> None:
 
 
 def site_advice(
-    uow: MetadataUnitOfWork, before: Site | None, after: Site, old_text: str | None, filed: int
+    uow: MetadataUnitOfWork, before: Snapshot, old: Site | None, new: Site
 ) -> tuple[Issue, ...]:
-    """Warn about a name that another site has, and about a file that names the site otherwise.
+    """Warn about a name that another site has, and about texts of the file that stop working.
 
     Args:
         uow: The unit of work, after the site's write.
-        before: The site before the change, or ``None`` for a new one.
-        after: The site as stored.
-        old_text: The text that named it before, if any.
-        filed: Devices at the site that ``inventory.toml`` manages.
+        before: The regions and sites before it.
+        old: The site before the change, or ``None`` for a new one.
+        new: The site as stored.
 
     Returns:
-        tuple[Issue, ...]: Warnings at ``name``.
+        tuple[Issue, ...]: Warnings at ``name`` and ``code``.
 
     Raises:
         StorageError: If the store cannot be read.
     """
-    if before is not None and (before.name, before.region_id) == (after.name, after.region_id):
+    place = (new.name, new.region_id, new.retired)
+    moved = old is None or (old.name, old.region_id, old.retired) != place
+    if not moved and old is not None and old.code == new.code:
         return ()
-    tree, sites = RegionTree(all_regions(uow)), all_sites(uow)
     found = []
-    if why := shared_name(after, [s for s in sites if s.name == after.name], tree):
-        found.append(Issue("name", why))
-    text = SiteNames(tree, sites).write(after.id)
-    if filed and text != old_text:
-        found.append(Issue("name", f"{filed} device(s) that inventory.toml manages name this site; "
-                                   f"change their site to {text!r} there before the next "
-                                   "`vakr inventory apply`"))  # fmt: skip
-    return tuple(found)
+    if moved:
+        tree, alike = (
+            RegionTree(all_regions(uow)),
+            [s for s in all_sites(uow) if s.name == new.name],
+        )
+        if why := shared_name(new, alike, tree):
+            found.append(Issue("name", why))
+    return (*found, *file_advice(uow, before, "name" if moved else "code"))

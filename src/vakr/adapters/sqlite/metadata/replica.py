@@ -52,8 +52,6 @@ from vakr.adapters.sqlite.metadata.replica_rows import (
     delete_rows,
     hash_rows,
     key_of,
-    park_changed,
-    rehome_sites,
     write_row,
 )
 from vakr.adapters.sqlite.metadata.replica_set import (
@@ -63,6 +61,7 @@ from vakr.adapters.sqlite.metadata.replica_set import (
     UNIQUE_TEXTS,
     verified,
 )
+from vakr.adapters.sqlite.metadata.replica_unique import make_way, park_changed, rehome_sites
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.domain.errors import ValidationError
 from vakr.domain.paging import decode_cursor, encode_cursor
@@ -238,6 +237,8 @@ class SqliteMetadataReplica:
             if mode in (MEMBERS, MIRROR, PRUNE):
                 removed[table] += self._remove_absent(table, cols, keys, decoded)
             if table in UNIQUE_TEXTS:
+                if table != "collector":  # its name is the node's position (MPOS-002)
+                    make_way(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
                 park_changed(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
             written[table] = sum(
                 write_row(self._tx, table, mode, cols, keys, row) for row in decoded

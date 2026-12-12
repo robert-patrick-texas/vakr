@@ -3,12 +3,12 @@
 Parsing proves each table is well formed; this module proves the file
 makes sense as a whole:
 
-- no two sites or devices share a name or UUID, no two sites a code, no two
-  devices an address, and no interface is annotated twice;
-- every region a site names is stored and in use, when storage was read
-  (E.41);
-- every site a device names exists in the file or in storage and is not
-  retired (E.37), every annotated device is declared in the file, and
+- no two devices share a name or an address, no UUID is used twice, and no
+  interface is annotated twice;
+- every region and site is where the file says, has a name and a code of its
+  own, and is named by a text that fits it alone (``placing``, E.41). Without
+  storage, a place that the file does not declare is not judged;
+- every annotated device is declared in the file, and
   every credential name exists in the protected provider (names only; no
   secret is read here);
 - every IP literal passes the target guardrails (15.5);
@@ -20,7 +20,8 @@ Problems fail validation; warnings (a device without a credential) are
 printed and do not.
 
 Dependencies:
-    vakr.inventory.guardrails, snapshot: Target policy and stored records.
+    vakr.inventory.guardrails, placing, snapshot: Target policy, places, and
+        stored records.
 
 Safety:
     Pure. Messages name credentials, never their secrets.
@@ -36,7 +37,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from vakr.domain.enums import ReachabilityStrategy
-from vakr.domain.regions import fold_case, name_problem
+from vakr.domain.regions import name_problem
 from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.model import FILE_OWNER, InventoryFile
@@ -118,8 +119,6 @@ def unique_problems(inv: InventoryFile, problems: list[Issue]) -> None:
         None
     """
     _duplicates(inv.regions, lambda r: r.uuid, lambda r: f"{r.at}.uuid", "uuid", problems)
-    _duplicates(inv.sites, lambda s: s.code and fold_case(s.code), lambda s: f"{s.at}.code",
-                "site code", problems)  # fmt: skip
     _duplicates(inv.sites, lambda s: s.uuid, lambda s: f"{s.at}.uuid", "uuid", problems)
     _duplicates(inv.devices, lambda d: d.name, lambda d: f"{d.at}.name", "device name", problems)
     _duplicates(inv.devices, lambda d: d.uuid, lambda d: f"{d.at}.uuid", "uuid", problems)

@@ -63,7 +63,6 @@ class RegionEntry:
         description: Free-form text.
         uuid: Explicit UUID to keep across re-creation, if given.
         given: Fields the entry wrote; an import changes only these.
-        managed_by: Owner an import row states, if any.
     """
 
     at: str
@@ -73,7 +72,6 @@ class RegionEntry:
     description: str = ""
     uuid: UUID | None = None
     given: frozenset[str] = frozenset()
-    managed_by: ManagedBy | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,14 +80,13 @@ class SiteEntry:
 
     Attributes:
         at: Location, such as ``sites[0]``.
-        name: Unique site name; the natural key.
+        name: Site name; unique in its region.
         code: Optional short code (META-015).
         region: A reference to a region, if any (E.41).
         time_zone: Optional IANA time zone.
         description: Free-form text.
         uuid: Explicit UUID to keep across re-creation, if given.
         given: Fields the entry wrote; an import changes only these.
-        managed_by: Owner an import row states (CSV ``managed_by``), if any.
     """
 
     at: str
@@ -100,7 +97,6 @@ class SiteEntry:
     description: str = ""
     uuid: UUID | None = None
     given: frozenset[str] = frozenset()
-    managed_by: ManagedBy | None = None
 
 
 @dataclass(frozen=True, slots=True)

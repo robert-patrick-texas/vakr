@@ -91,7 +91,8 @@ DOC_INTRO = (
     "every file extend the packaged list.",
     "Each operator file carries `config_version`. After a package upgrade, "
     "`vakr config upgrade` (run by `vakr self-update`) applies the release's config "
-    "migrations, keeps your comments and formatting, writes a timestamped backup under "
+    "migrations, keeps your comments and formatting (a comment at the end of a line that it "
+    "removes goes with the line), writes a timestamped backup under "
     "`/var/lib/vakr/config-backups/`, and prints a diff; `--dry-run` only shows the "
     "diff (CFGM-002, CFGM-003). The [inventory file](inventory.md#the-file-and-new-releases) "
     "and `policies.toml` carry the same number and are upgraded with the others: if one "

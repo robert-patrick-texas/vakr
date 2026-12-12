@@ -16,11 +16,13 @@ import pytest
 from tests.contract import contract_samples as samples
 from tests.unit.adapters.sqlite.sqlite_testkit import factory, migrated_store
 from tests.unit.inventory.bulk_fixtures import CHECKS, CLOCK, apply_raw, plan_text, toml_doc
+from tests.unit.inventory.test_region_races import before_write, edit
 from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import API_MANAGED, Site
 from vakr.domain.paging import PageRequest
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
+from vakr.inventory import placing_regions
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_data import load_export
@@ -28,7 +30,7 @@ from vakr.inventory.export_render import export_toml
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.render import plan_lines
 from vakr.inventory.snapshot import EMPTY
-from vakr.inventory.validate import validate
+from vakr.inventory.validate import file_problems, validate
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
 NESTED = """
@@ -150,11 +152,11 @@ def test_meta014_a_file_declares_nested_regions_in_any_order(
     assert apply(store, NESTED) == [
         "inventory.toml: 7 create",
         "  create region Americas: at the top",
-        "  create region Central: in Americas",
+        "  create region Americas > Central: in Americas",
         "  create region EMEA: at the top",
-        "  create region Central: in EMEA",
-        "  create site lab: no code; region Americas > Central",
-        "  create site lab: no code; region EU-C",
+        "  create region EMEA > Central: in EMEA",
+        "  create site Americas > Central > lab: no code; region Americas > Central",
+        "  create site EMEA > Central > lab: no code; region EU-C",
         "  create device sw1: 192.0.2.1 at site EMEA > Central > lab",
     ]
     _, sites = places(store)
@@ -526,3 +528,226 @@ def test_conf009_without_storage_an_unknown_place_is_not_judged() -> None:
     (found,) = validate(toml_doc(twice), EMPTY, CHECKS).problems
     assert (found.path, "matches 2 sites" in found.reason) == ("devices[0].site", True)
     assert tomllib.loads(NESTED)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[[sites]]\nname = "Lab"\nregion = "Americas"\n[[sites]]\nname = "Lab"\nregion = "EMEA"\n',
+        '[[sites]]\nname = "Lab"\n[[sites]]\nname = "Lab"\nregion = "EMEA"\n',
+        '[[regions]]\nname = "Central"\nparent = "Americas"\n'
+        '[[regions]]\nname = "Central"\nparent = "EMEA"\n'
+        '[[sites]]\nname = "Lab"\nregion = "Americas > Central"\n'
+        '[[devices]]\nname = "d"\naddress = "192.0.2.1"\nreachability = "icmp_only"\n'
+        'site = "Americas > Central > Lab"\n'
+        '[[devices]]\nname = "e"\naddress = "192.0.2.2"\nreachability = "icmp_only"\n'
+        'site = "elsewhere"\n',
+    ],
+    ids=["two regions", "one and none", "parents"],
+)
+def test_conf009_places_in_undeclared_regions_are_told_apart(text: str) -> None:
+    """CONF-009: a region that only storage knows is another place than none, and than another one.
+
+    Args:
+        text: A file that ``inventory apply`` takes when its regions are stored.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    doc = toml_doc(f"config_version = 3\n{text}")
+    assert file_problems(doc) == []
+    assert validate(doc, EMPTY, CHECKS).problems == ()
+
+
+def test_conf009_what_the_file_decides_is_judged_without_storage() -> None:
+    """CONF-009: one undeclared region holds a name once; a loop and a 17th level are refused.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    twice = '[[sites]]\nname = "Lab"\nregion = "EMEA"\n' * 2
+    loop = '[[regions]]\nname = "A"\nparent = "B"\n[[regions]]\nname = "B"\nparent = "A"\n'
+    deep = "".join(f'[[regions]]\nname = "L{n}"\nparent = "L{n - 1}"\n' for n in range(1, 17))
+    for text, path in ((twice, "sites[1].name"), (loop, "regions[0].parent"),
+                       (deep, "regions[0].parent")):  # fmt: skip
+        found = file_problems(toml_doc(f"config_version = 3\n{text}"))
+        assert found[0].path == path, found
+
+
+@pytest.mark.parametrize("extra", ["", 'time_zone = "UTC"\n'], ids=["unchanged", "changed"])
+def test_meta015_an_import_compares_the_codes_that_it_leaves_out(
+    store: MetadataUnitOfWorkFactory, extra: str
+) -> None:
+    """META-015: a row without ``code`` keeps its code, so another row can't take it.
+
+    Args:
+        store: The store.
+        extra: Another field of that row.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    apply_raw(store, b'config_version = 3\n[[sites]]\nname = "s1"\ncode = "X"\n', "bulk.toml")
+    raw = f'config_version = 3\n[[sites]]\nname = "s1"\n{extra}[[sites]]\nname = "s2"\ncode = "x"\n'
+    with pytest.raises(InventoryError) as caught:
+        plan_text(store, raw.encode(), "bulk.toml")
+    assert [str(i) for i in caught.value.issues] == [
+        "sites[1].code: site code already used by sites[0]"]  # fmt: skip
+    moved = raw.replace('name = "s1"\n', 'name = "s1"\ncode = ""\n')
+    with pytest.raises(InventoryError):
+        plan_text(store, moved.encode(), "bulk.toml")  # an empty code is not a way to clear one
+    assert places(store)[1]["s1"].code == "X"
+
+
+@pytest.mark.parametrize(
+    ("table", "key", "place"), [("sites", "region", "lab"), ("regions", "parent", "Lab")]
+)
+def test_meta010_a_row_that_does_not_say_which_is_refused(
+    store: MetadataUnitOfWorkFactory, table: str, key: str, place: str
+) -> None:
+    """META-010: with several of one name, or the name twice in the import, no new one is made.
+
+    Args:
+        store: The store.
+        table: ``sites`` or ``regions``.
+        key: The key that says where it is.
+        place: The name.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    head = 'config_version = 3\n[[regions]]\nname = "A"\n[[regions]]\nname = "B"\n'
+    row = f'[[{table}]]\nname = "{place}"\n'
+    apply_raw(store, f'{head}{row}{key} = "B"\n'.encode(), "bulk.toml")
+    before = len(places(store)[1]) + len(places(store)[0].regions)
+    vague = f'{row}description = "which one?"\n'
+    with pytest.raises(InventoryError) as caught:
+        apply_raw(store, f'config_version = 3\n{row}{key} = "A"\n{vague}'.encode(), "bulk.toml")
+    assert [i.path for i in caught.value.issues] == [f"{table}[1].name"]
+    assert "uuid" in caught.value.issues[0].reason
+    apply_raw(store, f'{head}{row}{key} = "A"\nuuid = "{samples.site().id}"\n'.encode(), "b.toml")
+    with pytest.raises(InventoryError) as caught:
+        apply_raw(store, f"config_version = 3\n{vague}".encode(), "bulk.toml")
+    assert [i.path for i in caught.value.issues] == [f"{table}[0].name"]
+    assert f"2 stored {table}" in caught.value.issues[0].reason
+    assert len(places(store)[1]) + len(places(store)[0].regions) == before + 1
+
+
+def test_meta009_a_retired_record_is_never_moved(store: MetadataUnitOfWorkFactory) -> None:
+    """META-009, E.41: a retired name elsewhere is ignored; in the same place it says what to do.
+
+    Args:
+        store: The store.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    gone = samples.region("EMEA", retired=True)
+    lab = samples.site("Lab", code=None, retired=True)
+    with store() as uow:
+        uow.regions.add(gone)
+        uow.sites.add(lab)
+        uow.commit()
+    here = 'config_version = 3\n[[regions]]\nname = "EMEA"\n[[sites]]\nname = "Lab"\n'
+    for run in (lambda: apply(store, here), lambda: apply_raw(store, here.encode(), "bulk.toml")):
+        with pytest.raises(InventoryError) as caught:
+            run()
+        assert [i.path for i in caught.value.issues] == ["regions[0].name", "sites[0].name"]
+        for issue in caught.value.issues:
+            assert "is retired" in issue.reason
+            assert "rename or restore it" in issue.reason
+    elsewhere = ('config_version = 3\n[[regions]]\nname = "World"\n[[regions]]\nname = "EMEA"\n'
+                 'parent = "World"\n[[sites]]\nname = "Lab"\nregion = "World"\n')  # fmt: skip
+    apply_raw(store, elsewhere.encode(), "bulk.toml")
+    tree, sites = places(store)
+    assert tree.find(gone.id) == gone
+    assert sites["Lab"] == lab
+    assert "World/Lab" in sites
+
+
+def test_e41_an_apply_sees_a_region_moved_meanwhile(
+    store: MetadataUnitOfWorkFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.41 #7: the tree is judged again after the writes, so two moves never make a loop.
+
+    Args:
+        store: The store.
+        monkeypatch: Lets another admin act between the checks and the first write.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    a, b = samples.region("A", managed_by=FILE_OWNER), samples.region("B")
+    with store() as uow:
+        uow.regions.add(a)
+        uow.regions.add(b)
+        uow.commit()
+    before_write(monkeypatch, lambda: edit(store, "B", parent="A"))
+    (line,) = problems(store, '[[regions]]\nname = "A"\nparent = "B"\n')
+    assert line.startswith("regions[0].parent: would put a region inside itself")
+    assert {r.name: r.parent_id for r in places(store)[0].regions} == {"A": None, "B": a.id}
+
+
+def test_e41_a_file_may_not_pass_a_thousand_regions(
+    store: MetadataUnitOfWorkFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.41: the new region above the bound is refused; the stored ones can still change.
+
+    Args:
+        store: The store.
+        monkeypatch: Lowers the bound.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    two = '[[regions]]\nname = "A"\n[[regions]]\nname = "B"\n'
+    apply(store, two)
+    monkeypatch.setattr(placing_regions, "MAX_REGIONS", 2)
+    (line,) = problems(store, two + '[[regions]]\nname = "C"\n')
+    assert line == "regions[2].name: vakr holds at most 2 regions (E.41)"
+    assert apply(store, two.replace('"B"\n', '"B"\ncode = "b"\n'))[0].startswith(
+        "inventory.toml: 1"
+    )
+
+
+def test_cfg013_a_parent_is_read_among_the_final_regions(store: MetadataUnitOfWorkFactory) -> None:
+    """CFG-013: a later entry that takes the parent's name makes the text fit two: refused.
+
+    Args:
+        store: The store.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    apply(store, '[[regions]]\nname = "A"\n[[regions]]\nname = "T"\n')
+    text = ('[[regions]]\nname = "A"\n[[regions]]\nname = "T"\n[[regions]]\nname = "C"\n'
+            'parent = "A"\n[[regions]]\nname = "A"\nparent = "T"\n')  # fmt: skip
+    (line,) = problems(store, text)
+    assert line.startswith("regions[2].parent: 'A' matches 2 regions")

@@ -19,7 +19,9 @@ Example:
 import json
 from collections.abc import Iterable, Sequence
 from typing import Any
+from uuid import UUID
 
+from vakr.adapters.sqlite.errors import ErrorContext
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.domain.errors import ValidationError
 from vakr.ports.metadata.replica import Cell
@@ -27,6 +29,23 @@ from vakr.ports.metadata.replica import Cell
 UPSERT, MEMBERS, MIRROR, APPEND = "upsert", "members", "mirror", "append"
 PRUNE = "prune"
 """Upserted, like an entity; a local row the primary lacks is left over from a migration."""
+
+
+def key_text(key: Iterable[object]) -> str:
+    """Render a row key for the report: 16-byte blobs as UUIDs.
+
+    Args:
+        key: The key values.
+
+    Returns:
+        str: The parts joined by ``/``.
+
+    Raises:
+        None
+    """
+    parts = [str(UUID(bytes=k)) if isinstance(k, bytes) and len(k) == 16
+             else k.hex() if isinstance(k, bytes) else str(k) for k in key]  # fmt: skip
+    return "/".join(parts)
 
 
 def write_row(tx: SqliteTransaction, table: str, mode: str, cols: tuple[str, ...],
@@ -57,8 +76,8 @@ def write_row(tx: SqliteTransaction, table: str, mode: str, cols: tuple[str, ...
     return tx.execute(
         f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({marks}) "  # noqa: S608
         f"ON CONFLICT ({', '.join(keys)}) DO UPDATE SET {sets} WHERE {differs}",
-        row,
-    )
+        row, ErrorContext(table, key_text(row[cols.index(k)] for k in keys)),
+    )  # fmt: skip
 
 
 def absent_keys(tx: SqliteTransaction, table: str, cols: tuple[str, ...], keys: tuple[str, ...],
@@ -82,65 +101,6 @@ def absent_keys(tx: SqliteTransaction, table: str, cols: tuple[str, ...], keys: 
     wanted = {tuple(row[i] for i in at) for row in rows}
     local = tx.query(f"SELECT {', '.join(keys)} FROM {table}")  # noqa: S608
     return [key for r in local if (key := tuple(r[k] for k in keys)) not in wanted]
-
-
-def park_changed(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
-                 unique: tuple[tuple[str, ...], tuple[str, ...]],
-                 rows: Iterable[tuple[object, ...]]) -> None:  # fmt: skip
-    """Give each row whose unique key is about to change a name that no other row can have.
-
-    The rows are written one by one, and a unique index applies to each write.
-    So two records that exchanged a name or a code since the last pull would
-    stop the copy at the first of them (E.41).
-
-    Args:
-        tx: The writing transaction.
-        table: A replicated table with an ``id``.
-        cols: Its columns.
-        unique: Its entry in ``replica_set.UNIQUE_TEXTS``.
-        rows: The snapshot's decoded rows, which are written next.
-
-    Returns:
-        None
-
-    Raises:
-        StorageError: If a read or write fails.
-    """
-    scope, texts = unique
-    compared = (*scope, *texts)
-    at, key_at = [cols.index(c) for c in compared], cols.index("id")
-    found = tx.query(f"SELECT id, {', '.join(compared)} FROM {table}")  # noqa: S608
-    local = {r["id"]: tuple(r[c] for c in compared) for r in found}
-    sets = ", ".join(f"{c} = '~' || hex(id)" for c in texts)
-    sql = f"UPDATE {table} SET {sets} WHERE id = ?"  # noqa: S608  # allowlisted names
-    for row in rows:
-        key = row[key_at]
-        if key in local and local[key] != tuple(row[i] for i in at):
-            tx.execute(sql, (key,))
-
-
-def rehome_sites(tx: SqliteTransaction) -> None:
-    """Take a site of the peer's own out of a region that the copy removed (MPOS-003).
-
-    The primary's sites have their region again by now. A site that only this
-    node holds would point at nothing, and the copy would fail when it commits,
-    at every pull. It stays, in no region. Its ID joins its name if another
-    site there has that name.
-
-    Args:
-        tx: The writing transaction, after the sites were written.
-
-    Returns:
-        None
-
-    Raises:
-        StorageError: If a read or write fails.
-    """
-    for row in tx.query("SELECT id, name FROM site WHERE region_id IS NOT NULL "
-                        "AND region_id NOT IN (SELECT id FROM region)"):  # fmt: skip
-        taken = tx.query("SELECT 1 FROM site WHERE region_id IS NULL AND name = ?", (row["name"],))
-        name = f"{row['name']} {row['id'].hex()}" if taken else row["name"]
-        tx.execute("UPDATE site SET region_id = NULL, name = ? WHERE id = ?", (name, row["id"]))
 
 
 def delete_rows(tx: SqliteTransaction, table: str, keys: tuple[str, ...],

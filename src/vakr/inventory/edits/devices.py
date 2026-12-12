@@ -150,7 +150,7 @@ class DeviceEditor:
             base = Device(DeviceId(new_id(DeviceId)), entry.name, entry.address, API_MANAGED,
                           now, now, address_family=entry.address_family)  # fmt: skip
             device = uow.devices.add(record_of(uow, base, entry, now, sites))
-            require_open_site(uow, device, entry.site)
+            require_open_site(uow, device)
             changes = ("created", *_created(entry))
             audit(uow, now, actor, "device.create", ("device", device.id),
                   f"{device.name}: {'; '.join(changes)}", request_id)  # fmt: skip

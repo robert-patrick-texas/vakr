@@ -68,6 +68,8 @@ SITES = (
     (6, "evry", "EVRY", "Évry", API_MANAGED, 1, 0),
     (7, "evry2", "EVRY2", "évry", API_MANAGED, 1, 0),
     (8, "blank", "BLANK", " ", API_MANAGED, 1, 0),
+    (9, "dfw", "DFW1", None, FILED, 1, 0),
+    (10, "annex", "Dfw", None, FILED, 1, 0),  # the name of another site
 )
 """Number, name, code, region text, owner, version, retired."""
 
@@ -166,6 +168,7 @@ def test_cfg015_region_texts_become_records_and_sites_stay(tmp_path: Path) -> No
         "dal1": of["US-South"], "dal2": of["US-South"], "dal3": of["US-South"],
         "fra": of["EMEA"], "lab": None, "blank": None,
         "evry": of["\u00c9vry"], "evry2": of["\u00e9vry"],
+        "dfw": None, "annex": None,
     }  # fmt: skip
     for number, name, _, _, owner, version, retired in SITES:
         site = sites[name]
@@ -176,7 +179,7 @@ def test_cfg015_region_texts_become_records_and_sites_stay(tmp_path: Path) -> No
 
 
 def test_cfg015_a_code_that_sites_share_is_cleared_on_all(tmp_path: Path) -> None:
-    """CFG-015, E.41 #11: ``DAL1`` and ``dal1`` are one code, also where one site is retired.
+    """CFG-015, E.41 #11: a code that is another site's code or name goes; its own name stays.
 
     Args:
         tmp_path: Directory for the databases.
@@ -192,7 +195,7 @@ def test_cfg015_a_code_that_sites_share_is_cleared_on_all(tmp_path: Path) -> Non
     _, sites = migrate(db)
     assert {name: x.code for name, x in sites.items()} == {
         "dal1": None, "dal3": None, "dal2": "DAL2", "fra": "FRA", "lab": "LAB",
-        "evry": "EVRY", "evry2": "EVRY2", "blank": "BLANK",
+        "evry": "EVRY", "evry2": "EVRY2", "blank": "BLANK", "dfw": "DFW1", "annex": None,
     }  # fmt: skip
 
 

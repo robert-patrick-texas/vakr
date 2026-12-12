@@ -78,6 +78,20 @@ class Names[I: UUID]:
         """
         return None if key is None else self._refs.write(key)
 
+    def knows(self, text: str) -> bool:
+        """Tell whether a text fits any record, retired or not.
+
+        Args:
+            text: The reference.
+
+        Returns:
+            bool: ``False`` when no record fits it.
+
+        Raises:
+            None
+        """
+        return self._refs.knows(text)
+
     def problem(self, text: str | None, *, complete: bool = True) -> str | None:
         """Say why a reference can't be used.
 

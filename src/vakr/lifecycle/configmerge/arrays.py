@@ -6,7 +6,8 @@ elements, without regard to the case of A to Z and to outer spaces:
 - ``tables_from`` makes one new table of each different text that the elements
   hold under a key, so that a text becomes a record which they name;
 - ``clear_repeats`` removes a key from all elements that share its value, so
-  that it can become unique.
+  that it can become unique; with ``beside`` also where the value is what
+  another element has under that key, so that one text never means two.
 
 Dependencies:
     tomlkit: Round-trip TOML editing (through ``tree``).
@@ -106,7 +107,8 @@ def clear_repeats(root: Node, params: Mapping[str, Any]) -> None:
 
     Args:
         root: Document.
-        params: ``key``, such as ``sites[].code``.
+        params: ``key``, such as ``sites[].code``, and perhaps ``beside``, another key
+            of the same elements, such as ``sites[].name``.
 
     Returns:
         None
@@ -116,8 +118,15 @@ def clear_repeats(root: Node, params: Mapping[str, Any]) -> None:
     """
     _, key, elements = _elements(root, params["key"])
     used = Counter(_same(e[key]) for e in elements)
-    for element in [e for e in elements if used[_same(e[key])] > 1]:
-        del element[key]
+    other, named = "", []
+    if "beside" in params:
+        _, other, named = _elements(root, params["beside"])
+    beside = Counter(_same(e[other]) for e in named)
+    for element in elements:
+        text = _same(element[key])
+        own = isinstance(element.get(other), str) and _same(element[other]) == text
+        if used[text] > 1 or beside[text] > own:
+            del element[key]
 
 
 def take_new_tables(doc: Node, before: Node, path: tuple[Migration, ...]) -> list[NewTables]:

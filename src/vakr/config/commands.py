@@ -130,9 +130,7 @@ def validate(args: argparse.Namespace) -> int:
     current = project.catalog().config_version
     from vakr.inventory.settings import inventory_warnings
 
-    folder = args.config_dir or InstallPaths.from_environment().config_dir
-    config = EffectiveConfig(result.nested(), result.sources)
-    print_warnings(inventory_warnings(config, folder))
+    print_warnings(inventory_warnings(config, config_dir))
     for path, version in result.versions.items():
         if version < current:
             print(f"note: {path} is at config_version {version}; run `vakr config upgrade`")

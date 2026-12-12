@@ -43,7 +43,9 @@
 #                              an array's elements, with the text as its name; not
 #                              when the file has such tables already
 #   clear_repeats key          remove a key from all elements of an array that have
-#                              the same value (both ignore case and outer spaces)
+#                              the same value (both ignore case and outer spaces);
+#                              with `beside`, also where it is another element's
+#                              value under that key
 #
 # Schema version 1 is the first.
 
@@ -61,11 +63,11 @@ operations = [
 [[migrations]]
 from = 2
 to = 3
-description = "The shared names of sites and circuits: time_zone, carrier, and carrier_circuit_id; each site's region becomes a [[regions]] table, and a code that sites share is removed; a contracted rate in bit/s becomes down_mbps and up_mbps, in Mb/s with two decimals (ADR-037)"
+description = "The shared names of sites and circuits: time_zone, carrier, and carrier_circuit_id; each site's region becomes a [[regions]] table, and a code that is another site's code or name is removed; a contracted rate in bit/s becomes down_mbps and up_mbps, in Mb/s with two decimals (ADR-037)"
 operations = [
     { op = "rename", from = "sites[].timezone", to = "sites[].time_zone" },
     { op = "tables_from", from = "sites[].region", to = "regions" },
-    { op = "clear_repeats", key = "sites[].code" },
+    { op = "clear_repeats", key = "sites[].code", beside = "sites[].name" },
     { op = "rename", from = "interface_annotations[].provider", to = "interface_annotations[].carrier" },
     { op = "rename", from = "interface_annotations[].circuit_id", to = "interface_annotations[].carrier_circuit_id" },
     # Scale before the split: a file without a version counts as version 1, and one that

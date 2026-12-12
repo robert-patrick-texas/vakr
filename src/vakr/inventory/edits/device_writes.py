@@ -116,7 +116,7 @@ def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | Non
     return warnings
 
 
-def require_open_site(uow: MetadataUnitOfWork, device: Device, name: str | None) -> None:
+def require_open_site(uow: MetadataUnitOfWork, device: Device) -> None:
     """Refuse a write that put a device at a site retired since the checks read it (E.37).
 
     The site is read by the UUID the device was stored with, not by name: a
@@ -125,7 +125,6 @@ def require_open_site(uow: MetadataUnitOfWork, device: Device, name: str | None)
     Args:
         uow: The unit of work, after its first write.
         device: The device as stored by this write.
-        name: The device's new site as the change named it.
 
     Returns:
         None
@@ -133,7 +132,7 @@ def require_open_site(uow: MetadataUnitOfWork, device: Device, name: str | None)
     Raises:
         InventoryError: At ``site`` when that site is retired now.
     """
-    if why := retired_meanwhile(uow, device.site_id, name):
+    if why := retired_meanwhile(uow, device.site_id):
         raise InventoryError("device", [Issue("site", why)])
 
 
@@ -164,7 +163,7 @@ def store_change(
     base = replace(device, version=device.version if version is None else version)
     new = uow.devices.update(record_of(uow, base, entry, author.now, sites), writer=API_MANAGED)
     if new.site_id != device.site_id:
-        require_open_site(uow, new, entry.site)
+        require_open_site(uow, new)
     audit(uow, new.updated_at, author.actor, "device.update", ("device", new.id),
           f"{device.name}: {'; '.join(details)}", author.request_id)  # fmt: skip
     return DeviceRecord(stored_device(uow, new, sites), details, warnings)

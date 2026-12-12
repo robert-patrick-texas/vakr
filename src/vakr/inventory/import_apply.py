@@ -189,8 +189,9 @@ def _execute(run: _Run, plan: InventoryPlan) -> None:
         DomainError: From the repositories.
         TypeError: For a change without a row, which no import plans.
     """
-    make_room(run.uow, run.placed.regions, IMPORT_OWNER)
-    make_room(run.uow, run.placed.sites, IMPORT_OWNER)
+    written = {c.entry.at for c in plan.changes if c.entry}
+    make_room(run.uow, run.placed.regions, written, IMPORT_OWNER)
+    make_room(run.uow, run.placed.sites, written, IMPORT_OWNER)
     for change in plan.changes:
         entry = change.entry
         if isinstance(entry, RegionEntry):

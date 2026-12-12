@@ -21,17 +21,18 @@ Example:
 
 from dataclasses import dataclass, replace
 
-from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import DomainError
 from vakr.domain.ids import RegionId
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.region_tree import RegionRef, RegionTree
 from vakr.domain.regions import MAX_REGIONS, Region, join_path, name_problem
+from vakr.inventory.edits.file_texts import file_advice
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import RegionEntry
 from vakr.inventory.places import RegionNames
 from vakr.inventory.plan_model import diff
 from vakr.inventory.reads import all_regions, all_sites
+from vakr.inventory.snapshot import Snapshot
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
@@ -207,37 +208,6 @@ def require_place(tree: RegionTree, region_id: RegionId) -> None:
         raise InventoryError("region", [Issue(field, why) for field, why in problems])
 
 
-def file_warnings(
-    uow: MetadataUnitOfWork, before: RegionTree, after: RegionTree, region_id: RegionId
-) -> tuple[Issue, ...]:
-    """Warn that ``inventory.toml`` may name places by a region's old name or path.
-
-    Args:
-        uow: The open unit of work.
-        before: The regions before the change.
-        after: The regions after it.
-        region_id: The region that changed.
-
-    Returns:
-        tuple[Issue, ...]: One warning at ``name``, or none.
-
-    Raises:
-        StorageError: If the store cannot be read.
-    """
-    if before.names(region_id) == after.names(region_id):
-        return ()
-    inside = after.inside(region_id)
-    places = [*(s.managed_by for s in all_sites(uow) if s.region_id in inside),
-              *(r.managed_by for r in after.regions
-                if r.id in inside and r.id != region_id)]  # fmt: skip
-    filed = sum(owner.kind is ManagedByKind.FILE for owner in places)
-    if not filed:
-        return ()
-    why = (f"{filed} site(s) and region(s) that inventory.toml manages are in this region; check "
-           "how the file names it before the next `vakr inventory apply`")  # fmt: skip
-    return (Issue("name", why),)
-
-
 def stored_tree(uow: MetadataUnitOfWork) -> RegionTree:
     """Read every region as the unit of work sees it now.
 
@@ -254,7 +224,7 @@ def stored_tree(uow: MetadataUnitOfWork) -> RegionTree:
 
 
 def store_region(
-    uow: MetadataUnitOfWork, region: Region, new: Region, before: RegionTree,
+    uow: MetadataUnitOfWork, region: Region, new: Region, before: Snapshot,
     details: tuple[str, ...],
 ) -> RegionRecord:  # fmt: skip
     """Write a checked change, then judge it again by what is committed now (E.41 #7, #8).
@@ -263,7 +233,7 @@ def store_region(
         uow: The open unit of work.
         region: The stored region.
         new: The change, with the version it is based on.
-        before: The regions before the change.
+        before: The regions and sites before the change.
         details: The change lines.
 
     Returns:
@@ -275,11 +245,13 @@ def store_region(
         RegionInUseError: It is retired while it holds something in use (409).
     """
     stored = uow.regions.update(new, writer=API_MANAGED)
-    after = stored_tree(uow)
+    after, advice = stored_tree(uow), ()
     if _place(stored) != _place(region):
         require_place(after, stored.id)
-    record = region_record(uow, stored, after, details,
-                           file_warnings(uow, before, after, stored.id))  # fmt: skip
+        advice = file_advice(uow, before, "name")
+    elif stored.code != region.code:
+        advice = file_advice(uow, before, "code")
+    record = region_record(uow, stored, after, details, advice)
     if stored.retired and not region.retired and (record.sites or record.regions):
         raise RegionInUseError(region.name, sites=record.sites, regions=record.regions)
     return record

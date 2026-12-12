@@ -1,7 +1,7 @@
 -- description: Metadata schema 10: regions as records, which may be inside one another, and
 --   site codes that are optional and unique (META-006, META-014, META-015, ADR-037, Appendix
---   E.41). A code that two or more sites share, without regard to case, is cleared on all of
---   them. Every old code and region text stays in site_before_0010.
+--   E.41). A code that is also another site's code or name, without regard to case, is
+--   cleared. Every old code and region text stays in site_before_0010.
 -- destructive: false
 -- transactional: true
 -- recovery: Makes the region table and rebuilds the site table in one transaction; on failure
@@ -71,6 +71,7 @@ INSERT INTO site_before_0010 (site_id, code, region) SELECT id, code, region FRO
 -- SQLite cannot drop the UNIQUE of a column, and a renamed copy fails the foreign key check at
 -- COMMIT. So the rows go aside, the table is dropped and made again, and the rows come back.
 CREATE TABLE site_aside AS SELECT * FROM site;
+CREATE INDEX site_aside_by_name ON site_aside (name COLLATE NOCASE);  -- goes with the table
 -- The drop looks for each site among the site overrides; without an index it would read every
 -- interface for every site.
 CREATE INDEX interface_by_override ON interface (site_override)
@@ -89,12 +90,17 @@ CREATE TABLE site (
     retired           INTEGER NOT NULL DEFAULT 0 CHECK (retired IN (0, 1))
 ) STRICT, WITHOUT ROWID;
 
+-- A device named a site by its name alone until now. So a code that is another site's name
+-- goes too: the same text must still mean the same site (E.41 decision 11).
 -- `version` is not bumped: no site changed for a collector. The new regions raise the change
 -- counter once, so each collector re-plans once after the upgrade, which restarts it anyway.
 INSERT INTO site (id, name, code, region_id, time_zone, description, managed_by_kind,
                   managed_by_source, version, retired)
 SELECT s.id, s.name,
-       CASE WHEN count(*) OVER (PARTITION BY s.code COLLATE NOCASE) = 1 THEN s.code END,
+       CASE WHEN count(*) OVER (PARTITION BY s.code COLLATE NOCASE) = 1
+             AND NOT EXISTS (SELECT 1 FROM site_aside AS o
+                             WHERE o.name = s.code COLLATE NOCASE AND o.id <> s.id)
+            THEN s.code END,
        r.id, s.time_zone, s.description, s.managed_by_kind, s.managed_by_source, s.version,
        s.retired
 FROM site_aside AS s

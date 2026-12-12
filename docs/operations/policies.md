@@ -118,7 +118,7 @@ The scope says what a rule applies to and sets its precedence tier. You can writ
 
 A rule has one scope. Put any further conditions under `match`.
 
-`sites` finds a site by its name, its code, or its path. When two sites in different regions share a name, a rule with that name matches both. To mean one, write its path or a code. `"Americas > *"` matches every site inside `Americas`.
+`sites` finds a site by its name, its code, or its path. When two sites in different regions share a name, a rule with that name matches both. To mean one, write its path or a code. `"Americas > *"` matches every site inside `Americas`. Write ` > ` with its spaces, because a pattern is compared with the path as vakr writes it.
 
 ### Match conditions
 

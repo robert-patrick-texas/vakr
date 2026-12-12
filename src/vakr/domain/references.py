@@ -120,7 +120,9 @@ class References[I: UUID]:
             listed = ", ".join(labels[:MAX_LISTED]) + (f" and {rest} more" if rest > 0 else "")
             raise ValidationError(f"{shown} matches {len(found)} {self._kind}s: {listed}; "
                                   "give a code, a path, or a UUID")  # fmt: skip
-        if self._find(self._retired, text):
+        if retired := self._find(self._retired, text):
+            if str(retired[0].id) == text.lower():  # no person knows a record by its UUID
+                shown = repr(join_path(retired[0].path))[:_MAX_ECHO]
             raise ValidationError(f"{self._kind} {shown} is retired")
         raise ValidationError(f"no {self._kind} {shown}")
 

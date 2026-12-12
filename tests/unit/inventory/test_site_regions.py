@@ -19,6 +19,7 @@ from vakr.domain.regions import Region
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
 from vakr.inventory.edits.devices import DeviceEditor
+from vakr.inventory.edits.regions import RegionEditor
 from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_data import load_export
@@ -68,6 +69,22 @@ def site_file(region: str, code: str = "") -> str:
         None
     """
     return f'config_version = 3\n[[sites]]\nname = "lab"\nregion = "{region}"\n{code}'
+
+
+def device_file(site: str) -> str:
+    """Write an ``inventory.toml`` with one device.
+
+    Args:
+        site: The text that names its site.
+
+    Returns:
+        str: The TOML text.
+
+    Raises:
+        None
+    """
+    return ('config_version = 3\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
+            f'reachability = "icmp_only"\nsite = "{site}"\n')  # fmt: skip
 
 
 def test_cfg013_the_file_names_a_stored_region_in_any_form() -> None:
@@ -267,3 +284,76 @@ def test_meta015_a_site_name_is_free_in_another_region() -> None:
     ):
         with pytest.raises(InventoryError, match="already the name of site Americas > lab"):
             refused()
+
+
+@pytest.mark.parametrize(
+    "said", ["Americas > Central > lab", "L1", "lab"], ids=["path", "code", "name"]
+)
+def test_meta010_an_edit_warns_when_a_text_of_the_file_stops_working(said: str) -> None:
+    """META-010, E.41: whatever text the file uses, the edit that breaks it says so.
+
+    Args:
+        said: The text by which the file names the site.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory = stored(AMERICAS, CENTRAL, EMEA)
+    sites, regions = SiteEditor(factory, CLOCK), RegionEditor(factory, CLOCK)
+    lab = sites.create({"name": "lab", "code": "L1", "region": "Central"}, actor="a").site
+    other = sites.create({"name": "other"}, actor="a").site
+    apply_inventory(factory, toml_doc(device_file(said)), CHECKS, "a", CLOCK)
+    quiet = regions.update(CENTRAL.id, {"description": "x"}, version=None, actor="a")
+    assert quiet.warnings == ()
+    middle = {"name": "Middle"}
+    found = {
+        "Americas > Central > lab": regions.update(CENTRAL.id, middle, version=None, actor="a"),
+        "L1": sites.update(other.id, {"name": "L1"}, version=None, actor="a"),
+        "lab": sites.update(other.id, {"code": "LAB"}, version=None, actor="a"),
+    }
+    for text, record in found.items():
+        (warning,) = [w for w in record.warnings if "inventory.toml" in w.reason]
+        assert repr(text) in warning.reason
+        assert "1 device(s)" in warning.reason
+    with pytest.raises(InventoryError):
+        apply_inventory(factory, toml_doc(device_file(said)), CHECKS, "a", CLOCK)
+    (named,) = [w for w in found["lab"].warnings if "inventory.toml" in w.reason]
+    working = named.reason.rpartition("write '")[2].partition("'")[0]
+    apply_inventory(factory, toml_doc(device_file(working)), CHECKS, "a", CLOCK)
+    with factory() as uow:
+        device = uow.devices.get_by_name("r1")
+    assert device is not None
+    assert device.site_id == lab.id
+
+
+def test_meta010_an_edit_warns_about_the_regions_and_sites_of_the_file() -> None:
+    """META-010: a file's site and region that name a changed region count too; by hand ones don't.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory = stored(AMERICAS)
+    text = ('config_version = 3\n[[regions]]\nname = "Filed"\nparent = "Americas"\n'
+            '[[sites]]\nname = "s"\nregion = "AM"\n')  # fmt: skip
+    apply_inventory(factory, toml_doc(text), CHECKS, "a", CLOCK)
+    regions, sites = RegionEditor(factory, CLOCK), SiteEditor(factory, CLOCK)
+    sites.create({"name": "by hand", "region": "AM"}, actor="a")
+    (warning,) = regions.update(AMERICAS.id, {"name": "Amer"}, version=None, actor="a").warnings
+    assert warning.path == "name"
+    assert "'Americas'" in warning.reason
+    assert "1 region(s) and 1 site(s)" in warning.reason
+    (warning,) = regions.update(AMERICAS.id, {"code": None}, version=None, actor="a").warnings
+    assert warning.path == "code"
+    assert "'AM'" in warning.reason
+    assert regions.create({"name": "New"}, actor="a").warnings == ()
+    (warning,) = regions.create({"name": "Amer", "parent": "Filed"}, actor="a").warnings
+    assert "'Amer'" in warning.reason  # the new region makes the old text fit two

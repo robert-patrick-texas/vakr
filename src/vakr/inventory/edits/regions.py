@@ -28,6 +28,7 @@ from vakr.domain.ids import RegionId, new_id
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.regions import Region, join_path
 from vakr.inventory.edits.fields import only_keys
+from vakr.inventory.edits.file_texts import file_advice, stored_snapshot
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit
 from vakr.inventory.edits.region_fields import REGION_KEYS, parse_region_edit, region_table
@@ -102,17 +103,19 @@ class RegionEditor:
         entry = parse_region_edit(only_keys(fields, REGION_KEYS))
         with self._metadata() as uow:
             base = Region(RegionId(new_id(RegionId)), entry.name, API_MANAGED)
-            region = uow.regions.add(changed_region(base, entry, False, stored_tree(uow), new=True))
+            before = stored_snapshot(uow)
+            region = uow.regions.add(changed_region(base, entry, False, before.tree, new=True))
             tree = stored_tree(uow)  # after the write: what is committed now
             require_place(tree, region.id)
             parent = RegionNames(tree).write(region.parent_id)
             changes = ("created", *diff([("code", None, region.code), ("parent", None, parent)]),
                        *(("description changed",) if region.description else ()))  # fmt: skip
+            advice = file_advice(uow, before, "name")
             audit(uow, self._clock.now_utc(), actor, "region.create", ("region", region.id),
                   f"{region.name}: {'; '.join(changes)}", request_id)  # fmt: skip
             uow.commit()
         path = join_path(tree.names(region.id))
-        return RegionRecord(region, path, tree.ref(region.parent_id), 0, 0, changes)
+        return RegionRecord(region, path, tree.ref(region.parent_id), 0, 0, changes, advice)
 
     def update(self, region_id: RegionId, changes: Mapping[str, Any], *, version: int | None,
                actor: str, request_id: str | None = None) -> RegionRecord:  # fmt: skip
@@ -140,8 +143,8 @@ class RegionEditor:
             region = uow.regions.get(region_id)
             if region is None:
                 raise NotFoundError("region", region_id)
-            before = stored_tree(uow)
-            names = RegionNames(before)
+            before = stored_snapshot(uow)
+            names = RegionNames(before.tree)
             retired = bool(edits.pop("retired")) if "retired" in edits else region.retired
             stored = region_table(region, names.write(region.parent_id))
             entry = parse_region_edit(stored | edits)
@@ -149,9 +152,9 @@ class RegionEditor:
             fields = [d.split(":", 1)[0].removesuffix(" changed") for d in details]
             require_api_owner("region", region.name, region.managed_by, fields)
             if not details:
-                return region_record(uow, region, before)
+                return region_record(uow, region, before.tree)
             based = replace(region, version=region.version if version is None else version)
-            new = changed_region(based, entry, retired, before, new=False)
+            new = changed_region(based, entry, retired, before.tree, new=False)
             record = store_region(uow, region, new, before, details)
             action = "region.retire" if retired and not region.retired else "region.update"
             audit(uow, self._clock.now_utc(), actor, action, ("region", region.id),

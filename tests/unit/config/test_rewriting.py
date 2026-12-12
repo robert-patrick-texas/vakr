@@ -3,7 +3,10 @@
 The generated files mix tables of every kind in any order, as an inventory
 grouped by site does, with comments, odd spacing, inline tables, dotted
 keys, and strings that look like headers. Each generated line knows what it
-becomes, so the test compares whole texts, byte for byte.
+becomes, so the test compares whole texts, byte for byte. It writes each kind
+of header in one way only: where a file spells one in two ways, such as
+``[[sites]]`` and ``[[ sites ]]``, ``tomlkit`` gives them all the first
+spelling. The file means the same, and the upgrade shows the change.
 
 Dependencies:
     hypothesis: The generated files.
@@ -128,7 +131,7 @@ NOISE = st.lists(
 )
 TEXTS = st.sampled_from([
     '"x"', "'y'", '"a \\"quote\\" [b]"', '"""one line"""', "'''[[sites]] \"\"\" '''",
-    '"""\n[[sites]]\ntimezone = 1\n"""', "'''\n# not a comment\n[devices]\n'''",
+    '"""one\n# two"""', '"""\n[[sites]]\ntimezone = 1\n"""', "'''\n# not a comment\n[devices]\n'''",
 ])  # fmt: skip
 LISTS = st.sampled_from(['["a"]', '[ "a", "b", ]', '[\n  "a", # one\n  # [[x]]\n  "b",\n]', "[]"])
 
@@ -180,9 +183,12 @@ def table(header: str, *keys: st.SearchStrategy[list[Line]]) -> st.SearchStrateg
 
 CIRCUIT = (("provider", "carrier"), ("circuit_id", "carrier_circuit_id"))
 REGIONS = st.sampled_from(['"US-South"', "'us-south'", '" EMEA "', '"EMEA"', '"\\u00c9vry"', '""'])
-CODES = st.sampled_from(['"A1"', "'a1'", '"B2"', '" b2 "', '"C3"', '"D4"', '"E5"', '"F6"'])
+NAMES = st.sampled_from(['"dfw"', "'DFW'", '" a1 "', '"b2"', '"lab"', '"""one line"""'])
+CODES = st.sampled_from(
+    ['"A1"', "'a1'", '"B2"', '" b2 "', '"C3"', '"D4"', '"E5"', '"F6"', '"Dfw"', '"LAB"']
+)
 SITE = table(
-    "[[sites]]", key("timezone", "time_zone", TEXTS), key("name", "name", TEXTS),
+    "[[sites]]", key("timezone", "time_zone", TEXTS), key("name", "name", NAMES),
     key("description", "description", TEXTS), key("region", "region", REGIONS),
     key("code", "code", CODES),
 )  # fmt: skip
@@ -238,9 +244,14 @@ def regions_and_codes(lines: list[Line]) -> list[Line]:
     """
     of = {at: line.lstrip().partition("=")[0].strip() for at, (line, _) in enumerate(lines)
           if not line.lstrip().startswith("#")}  # fmt: skip
-    codes = [at for at, name in of.items() if name == "code"]
-    used = [read(lines[at][0]).lower() for at in codes]
-    gone = {at for at, code in zip(codes, used, strict=True) if used.count(code) > 1}
+    site, said = -1, []  # each name and code, with the site that it belongs to
+    for at, (line, _) in enumerate(lines):
+        if line.startswith("["):
+            site = at if line.startswith("[[sites]]") else -1
+        elif site >= 0 and of.get(at) in {"name", "code"}:
+            said.append((at, of[at], site, read(line).lower()))
+    gone = {at for at, key, site, code in said if key == "code" and any(
+            code == text and site != other for _, _, other, text in said)}  # fmt: skip
     names: dict[str, str] = {}
     for at, name in of.items():
         if name == "region" and (text := read(lines[at][0])):
@@ -268,7 +279,7 @@ def regions_and_codes(lines: list[Line]) -> list[Line]:
 def test_cfgm_t13_only_the_lines_of_a_rename_change(
     tables: list[list[Line]], root: list[Line], version: int | None, end: str, final: bool
 ) -> None:
-    """CFGM-T13: every other byte stays, whatever the order of the tables and the line ends.
+    """CFGM-T13: every other byte stays, for any order of tables, with headers spelled one way.
 
     Args:
         tables: The generated tables.
@@ -324,6 +335,25 @@ def test_cfg015_the_file_declares_its_regions_and_loses_repeated_codes() -> None
         declared.replace('region = "US-South"', 'region = "Americas > US-South"'),
     ):
         assert upgraded(new) == f"config_version = 3\n\n{new}"  # its own regions are never added to
+
+
+def test_cfgm_t13_a_string_that_ends_like_a_comment_is_not_cut() -> None:
+    """CFGM-T13: the line above the first site may begin with ``#`` and still end a string.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    device = '[[devices]]\nname = "r1"\ncomment = """rack 4\n# shared"""\n'
+    site = '# Dallas\n[[sites]]\nname = "dal1"\nregion = "US"\n'
+    regions = '\n[[regions]]\nname = "US"\n\n'
+    for above, below in ((device, site.removeprefix("# Dallas\n")), (device, site)):
+        assert upgraded(above + below) == f"config_version = 3\n\n{above}{regions}{below}"
 
 
 def test_cfgm_t13_new_lines_take_the_line_end_and_the_place_of_the_old_one() -> None:

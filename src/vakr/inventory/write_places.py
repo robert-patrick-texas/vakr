@@ -18,7 +18,7 @@ Example:
     ['name']
 """
 
-from collections.abc import Hashable
+from collections.abc import Collection, Hashable
 from dataclasses import replace
 from typing import Any
 from uuid import UUID
@@ -30,7 +30,7 @@ from vakr.domain.regions import Region, fold_case
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry, RegionEntry, SiteEntry
 from vakr.inventory.placing import Placed
-from vakr.inventory.placing_regions import Spot
+from vakr.inventory.placing_match import Spot
 from vakr.inventory.plan_model import InventoryPlan
 from vakr.inventory.reads import all_regions
 from vakr.inventory.writes import found, retired_meanwhile, retired_region
@@ -56,13 +56,14 @@ def _keys(record: Region | Site) -> dict[Hashable, str]:
 
 
 def make_room[R: (Region, Site)](
-    uow: MetadataUnitOfWork, spots: dict[str, Spot[R]], writer: ManagedBy
+    uow: MetadataUnitOfWork, spots: dict[str, Spot[R]], written: Collection[str], writer: ManagedBy
 ) -> None:
     """Move each name and code out of the way that another record of the file takes.
 
     Args:
         uow: The open unit of work.
         spots: The regions or the sites; the moved ones then write the field again.
+        written: The locations of the entries that the plan writes.
         writer: Who writes.
 
     Returns:
@@ -71,9 +72,10 @@ def make_room[R: (Region, Site)](
     Raises:
         DomainError: From the repository.
     """
-    wanted = {key for s in spots.values() for key in _keys(s.record)
+    ours = {at: spot for at, spot in spots.items() if at in written}
+    wanted = {key for s in ours.values() for key in _keys(s.record)
               if s.stored is None or key not in _keys(s.stored)}  # fmt: skip
-    for at, spot in spots.items():
+    for at, spot in ours.items():
         if spot.stored is None:
             continue
         left = {field for key, field in _keys(spot.stored).items() if key in wanted}
@@ -137,7 +139,7 @@ def require_open_places(uow: MetadataUnitOfWork, plan: InventoryPlan, placed: Pl
         if isinstance(e, SiteEntry):
             why, key = retired_region(uow, uow.sites.get(placed.sites[e.at].record.id)), "region"
         elif isinstance(e, DeviceEntry):
-            why, key = retired_meanwhile(uow, placed.device_sites.get(e.at), e.site), "site"
+            why, key = retired_meanwhile(uow, placed.device_sites.get(e.at)), "site"
         else:
             continue
         problems += [Issue(f"{e.at}.{key}", why)] if why else []

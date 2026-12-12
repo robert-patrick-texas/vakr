@@ -39,7 +39,6 @@ from vakr.inventory.model import (
     AnnotationEntry,
     DeviceEntry,
     InventoryFile,
-    SiteEntry,
 )
 from vakr.inventory.placing import Placed
 from vakr.inventory.snapshot import Snapshot, StoredDevice
@@ -170,14 +169,14 @@ def file_conflict(what: str, record_id: UUID, owner: ManagedBy, fix: str) -> str
 
 
 def owner_problem(
-    entry: SiteEntry | DeviceEntry | AnnotationEntry, owner: ManagedBy | None, what: str
+    entry: DeviceEntry | AnnotationEntry, owner: ManagedBy | None, what: str
 ) -> str | None:
     """Check a row's ``managed_by`` against storage; an import never moves ownership.
 
     Args:
         entry: The row.
         owner: The stored record's owner, or ``None`` when the row creates it.
-        what: ``site``, ``device``, or ``interface``.
+        what: ``device`` or ``interface``.
 
     Returns:
         str | None: The problem, or ``None``.

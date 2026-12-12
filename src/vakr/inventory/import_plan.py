@@ -3,8 +3,8 @@
 An import is a change set of API-managed records, not a second file
 source (E.38 decision 1). Against what is stored, each row:
 
-- **creates** a site or device no stored record matches (by ``uuid`` when
-  given, else by name), owned ``api:import``; a supplied UUID becomes the
+- **creates** a region, site or device no stored record matches (by ``uuid``
+  when given, else by name; ``placing_match``), owned ``api:import``; a supplied UUID becomes the
   record's identity (META-001);
 - **updates** an API-managed record, changing only the fields the row
   gives (a CSV column left out, a TOML key left out);
@@ -14,8 +14,8 @@ source (E.38 decision 1). Against what is stored, each row:
 
 Nothing the file leaves out is disabled, released, or touched. Every
 problem is listed at its row and column, and any one refuses the whole
-import. Changes come in a fixed order (sites, devices, interfaces; each by
-name), so the same file and storage always give byte-identical output, and
+import. Changes come in a fixed order (regions and sites by path, then devices
+and interfaces by name), so the same file and storage always give byte-identical output, and
 an applied import plans as no changes the second time (CFG-011).
 
 Dependencies:
@@ -47,7 +47,7 @@ from vakr.inventory.import_checks import (
 )
 from vakr.inventory.import_interfaces import annotation_changes
 from vakr.inventory.model import IMPORT_OWNER, InventoryFile
-from vakr.inventory.ownership import locate_record
+from vakr.inventory.ownership import locate_device
 from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan import device_pairs, region_changes, site_changes
 from vakr.inventory.plan_model import Action, Change, InventoryPlan, diff
@@ -94,7 +94,7 @@ def _devices(scope: Scope) -> tuple[list[Change], int]:
     """
     changes, same, seen = [], 0, {}
     for d in sorted(scope.imp.devices, key=lambda e: e.name):
-        stored, conflict = locate_record(d, scope.snapshot.device_named, "device")
+        stored, conflict = locate_device(d, scope.snapshot.device_named)
         if conflict:
             scope.problem(f"{d.at}.{'uuid' if d.uuid else 'name'}", conflict)
             continue

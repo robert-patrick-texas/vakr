@@ -36,9 +36,8 @@ Example:
 """
 
 from collections.abc import Sequence
-from uuid import UUID
 
-from vakr.adapters.sqlite.metadata.replica_rows import APPEND, MEMBERS
+from vakr.adapters.sqlite.metadata.replica_rows import APPEND, MEMBERS, key_text
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.ports.metadata.replica import DiscardedRow
 
@@ -87,23 +86,6 @@ def restore_guards(tx: SqliteTransaction, guards: Sequence[tuple[str, str]]) -> 
     """
     for _, sql in guards:
         tx.execute(sql)
-
-
-def key_text(key: Sequence[object]) -> str:
-    """Render a row key for the report: 16-byte blobs as UUIDs.
-
-    Args:
-        key: The key values.
-
-    Returns:
-        str: The parts joined by ``/``.
-
-    Raises:
-        None
-    """
-    parts = [str(UUID(bytes=k)) if isinstance(k, bytes) and len(k) == 16
-             else k.hex() if isinstance(k, bytes) else str(k) for k in key]  # fmt: skip
-    return "/".join(parts)
 
 
 def _label(cols: Sequence[str], row: Sequence[object]) -> str:

@@ -21,19 +21,21 @@ Example:
     ('EMEA', ())
 """
 
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, replace
+from uuid import UUID
 
 from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import ManagedBy
 from vakr.domain.region_tree import RegionTree
-from vakr.domain.regions import Region, name_problem
+from vakr.domain.regions import Region, fold_case, join_path, name_problem
 from vakr.inventory.errors import Issue
-from vakr.inventory.model import DeviceEntry, InventoryFile
+from vakr.inventory.model import DeviceEntry, InventoryFile, SiteEntry
 from vakr.inventory.places import RegionNames, SiteNames, site_path
-from vakr.inventory.placing_regions import Scope, Spot, place_regions
-from vakr.inventory.placing_sites import check_sites, find_site, place_site, shared_names
+from vakr.inventory.placing_match import Matcher, Scope, Spot
+from vakr.inventory.placing_regions import place_regions
+from vakr.inventory.placing_sites import check_sites, place_site, shared_names
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 
 
@@ -51,6 +53,7 @@ class Placed:
         site_names: The names of every site there will be.
         problems: Why the file can't be applied.
         warnings: Advice that does not block.
+        repeats: How many regions and sites there will be of each name.
     """
 
     regions: dict[str, Spot[Region]]
@@ -62,6 +65,7 @@ class Placed:
     site_names: SiteNames
     problems: tuple[Issue, ...]
     warnings: tuple[Issue, ...]
+    repeats: Counter[tuple[str, str]]
 
     def region_text(self, key: RegionId | None) -> str | None:
         """Name a region the way an export will.
@@ -76,20 +80,6 @@ class Placed:
             KeyError: If there is no such region.
         """
         return self.region_names.write(key)
-
-    def was(self, key: RegionId | None) -> str | None:
-        """Name a stored region as it is called now, for the old side of a change.
-
-        Args:
-            key: The region, if any.
-
-        Returns:
-            str | None: The text.
-
-        Raises:
-            KeyError: If it is not stored.
-        """
-        return self.old_names.write(key)
 
     def path(self, record: Region | Site) -> tuple[str, ...]:
         """Return the names on the path of a placed record; a parent sorts before its inner ones.
@@ -123,8 +113,63 @@ class Placed:
         key = self.device_sites.get(entry.at)
         if key is None:
             return entry
-        same = stored is not None and stored.device.site_id == key
-        return replace(entry, site=stored.site if same and stored else self.site_names.write(key))
+        if stored is not None and stored.device.site_id == key:
+            return replace(entry, site=stored.site)
+        text = told_apart(stored.site if stored else None, self.site_names.write(key), key)
+        return replace(entry, site=text)
+
+    def moved(self, before: RegionId | None, after: RegionId | None
+              ) -> tuple[str | None, str | None]:  # fmt: skip
+        """Word a change of a parent or a region, by identity and not by text.
+
+        Args:
+            before: The region as it is stored.
+            after: The region as the file has it.
+
+        Returns:
+            tuple[str | None, str | None]: The old and the new text; they are equal only
+            when both are the same region.
+
+        Raises:
+            KeyError: If a region is not there.
+        """
+        if before == after:
+            return None, None
+        old = self.old_names.write(before)
+        return old, told_apart(old, self.region_names.write(after), after)
+
+    def title(self, record: Region | Site) -> str:
+        """Return what a plan's line calls a region or a site: its path where its name repeats.
+
+        Args:
+            record: The placed record.
+
+        Returns:
+            str: The name or the path.
+
+        Raises:
+            None
+        """
+        kind = "region" if isinstance(record, Region) else "site"
+        alone = self.repeats[kind, fold_case(record.name)] < 2
+        return record.name if alone else join_path(self.path(record))
+
+
+def told_apart(before: str | None, after: str | None, key: UUID | None) -> str | None:
+    """Add the UUID to a text that names another record than the same text did before.
+
+    Args:
+        before: The old text.
+        after: The new text.
+        key: The record that the new text names.
+
+    Returns:
+        str | None: The new text, which never equals the old one unless both are ``None``.
+
+    Raises:
+        None
+    """
+    return f"{after} ({key})" if after is not None and after == before else after
 
 
 def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
@@ -144,24 +189,22 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     scope = Scope(owner, snapshot.complete)
     regions = place_regions(inv.regions, snapshot.tree, scope)
     names, problems = RegionNames(regions.tree), list(regions.problems)
-    by_name: dict[str, list[Site]] = defaultdict(list)
-    for site in snapshot.sites:
-        by_name[site.name].append(site)
-    once, spots = Counter(e.name for e in inv.sites), {}
-    unclear: set[str] = set()
+    if not scope.complete and regions.assume([e.region for e in inv.sites if e.region], scope):
+        regions.rebuild(snapshot.tree)
+        names = RegionNames(regions.tree)
+    match, spots = Matcher(inv.sites, snapshot.sites, scope, str), {}
+    clear: list[SiteEntry] = []
     for entry in inv.sites:
         if why := names.problem(entry.region, complete=scope.complete):
             problems.append(Issue(f"{entry.at}.region", why))
         region_id = None if names.problem(entry.region) else names.read(entry.region)
-        now = snapshot.site(SiteId(entry.uuid)) if entry.uuid else None
-        if entry.uuid is None:
-            now, why = find_site(entry, region_id, by_name, scope, once[entry.name] == 1)
-            if why:
-                problems.append(Issue(f"{entry.at}.name", why))
-                unclear.add(entry.at)
+        now, unclear = match.find(entry, region_id)
+        if unclear:
+            problems.append(Issue(f"{entry.at}.name", unclear))
+        else:
+            clear.append(entry)
         spots[entry.at] = place_site(entry, region_id, now, scope)
     final = {s.id: s for s in snapshot.sites} | {s.record.id: s.record for s in spots.values()}
-    clear = [e for e in inv.sites if e.at not in unclear]
     problems += check_sites(clear, spots, list(final.values()), regions.tree, scope)
     site_names = SiteNames(regions.tree, final.values())
     device_sites: dict[str, SiteId | None] = {}
@@ -174,7 +217,9 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     if not scope.complete:
         warnings += [Issue(f"{e.at}.name", why) for e in inv.sites
                      if (why := name_problem(e.name))]  # fmt: skip
+    repeats = Counter([*(("region", fold_case(r.name)) for r in regions.tree.regions),
+                       *(("site", fold_case(s.name)) for s in final.values())])  # fmt: skip
     return Placed(
         regions.spots, spots, device_sites, regions.tree, names, RegionNames(snapshot.tree),
-        site_names, tuple(problems), tuple(warnings),
+        site_names, tuple(problems), tuple(warnings), repeats,
     )  # fmt: skip

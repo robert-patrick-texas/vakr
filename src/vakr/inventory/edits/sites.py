@@ -1,7 +1,8 @@
 """``SiteEditor``: add, change, retire, and restore sites by hand, audited (META-006, E.37).
 
 - ``create`` stores a new API-managed site after the ``[[sites]]`` field
-  rules (``site_fields.parse_site``); a name belongs to one site, retired or not.
+  rules (``site_fields.parse_site``); a name belongs to one site of a region, retired
+  or not.
 - ``update`` merges a change over the stored site. A change based on an
   older ``version`` is a conflict (DB-003); a change to a site
   ``inventory.toml`` manages is refused naming the file (META-008); a
@@ -37,6 +38,7 @@ from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.edits.device_writes import Author
 from vakr.inventory.edits.fields import only_keys
+from vakr.inventory.edits.file_texts import stored_snapshot
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit
 from vakr.inventory.edits.site_checks import (
@@ -118,13 +120,14 @@ class SiteEditor:
             region_id = region_of(regions, entry, None)
             require_free_keys(uow, entry, region_id, None)
             region = regions.write(region_id)
+            before = stored_snapshot(uow)
             site = uow.sites.add(Site(SiteId(new_id(SiteId)), entry.name, entry.code, API_MANAGED,
                                       region_id, entry.time_zone, entry.description))  # fmt: skip
             require_open_region(uow, site)
             changes = ("created", *diff([("code", None, entry.code), ("region", None, region),
                                          ("time_zone", None, entry.time_zone)]),
                        *(("description changed",) if entry.description else ()))  # fmt: skip
-            advice = site_advice(uow, None, site, None, 0)
+            advice = site_advice(uow, before, None, site)
             audit(uow, self._clock.now_utc(), actor, "site.create", ("site", site.id),
                   f"{site.name}: {'; '.join(changes)}", request_id)  # fmt: skip
             uow.commit()

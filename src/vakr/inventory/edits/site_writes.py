@@ -1,13 +1,12 @@
 """The shared steps of a site write: checks, the device count, and the audit (META-006, E.37).
 
 ``SiteEditor`` reads and writes sites through these. A name belongs to one
-site, retired or not (the natural key). A removal is refused while any
+site of a region, retired or not (the natural key). A removal is refused while any
 device, retired ones included, names the site. The devices are counted
 by the list's total, without reading them, after the write, inside the
 write transaction, which sees every committed change, so a device moved in
-meanwhile is counted too. A rename warns when ``inventory.toml`` manages
-devices at the site, because the file names a site by name; only a rename
-reads the site's devices (at most 10,000, E.26).
+meanwhile is counted too. A change warns when a text by which
+``inventory.toml`` may name a place stops working (``file_texts``).
 
 Dependencies:
     vakr.inventory.edits: Fields, ownership, records.
@@ -23,7 +22,6 @@ Example:
 
 from dataclasses import dataclass, replace
 
-from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import DomainError, StorageError
 from vakr.domain.ids import SiteId
 from vakr.domain.inventory import Site
@@ -31,6 +29,7 @@ from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.domain.region_tree import RegionRef
 from vakr.inventory.edits.device_writes import Author
+from vakr.inventory.edits.file_texts import stored_snapshot
 from vakr.inventory.edits.records import audit
 from vakr.inventory.edits.site_checks import (
     region_of,
@@ -41,9 +40,8 @@ from vakr.inventory.edits.site_checks import (
 from vakr.inventory.edits.site_fields import SITE_KEYS
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import SiteEntry
-from vakr.inventory.places import RegionNames, load_site_names
+from vakr.inventory.places import RegionNames
 from vakr.inventory.plan_model import diff
-from vakr.inventory.reads import MAX_DEVICES, all_pages
 from vakr.ports.metadata import MetadataUnitOfWork
 from vakr.ports.metadata.filters import DeviceFilter
 
@@ -141,24 +139,6 @@ def device_count(uow: MetadataUnitOfWork, site_id: SiteId) -> int:
     return total
 
 
-def file_device_count(uow: MetadataUnitOfWork, site_id: SiteId) -> int:
-    """Count the devices at a site that ``inventory.toml`` manages; read only for a rename.
-
-    Args:
-        uow: The open unit of work.
-        site_id: The site.
-
-    Returns:
-        int: How many there are.
-
-    Raises:
-        StorageError: If the site holds more than ``MAX_DEVICES`` devices (E.26).
-    """
-    where = DeviceFilter(site_id=site_id, include_retired=True)
-    found = all_pages(lambda page: uow.devices.list_page(page, where), MAX_DEVICES, "devices")
-    return sum(d.managed_by.kind is not ManagedByKind.API for d in found)
-
-
 def store_site(
     uow: MetadataUnitOfWork,
     site: Site,
@@ -189,7 +169,7 @@ def store_site(
     """
     region_id = region_of(regions, entry, site)
     require_free_keys(uow, entry, region_id, site.id)
-    old_text = load_site_names(uow).write(site.id)
+    before = stored_snapshot(uow)
     new = uow.sites.update(replace(
         site, name=entry.name, code=entry.code, region_id=region_id, time_zone=entry.time_zone,
         description=entry.description, retired=retired), writer=API_MANAGED)  # fmt: skip
@@ -201,7 +181,5 @@ def store_site(
     action = "site.retire" if removing else "site.update"
     audit(uow, author.now, author.actor, action, ("site", site.id),
           f"{site.name}: {'; '.join(details)}", author.request_id)  # fmt: skip
-    moved = (site.name, site.region_id) != (new.name, new.region_id)
-    filed = file_device_count(uow, site.id) if held and moved else 0
-    advice = site_advice(uow, site, new, old_text, filed)
+    advice = site_advice(uow, before, site, new)
     return SiteRecord(new, held, regions.ref(region_id), details, advice)

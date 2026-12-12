@@ -86,8 +86,7 @@ def annotate(
     return uow.interfaces.update(changed, writer=FILE_OWNER)
 
 
-def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None, name: str | None
-                      ) -> str | None:  # fmt: skip
+def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None) -> str | None:
     """Say why a device may not stay at a site that was retired after the checks read it.
 
     The site is read by UUID, so a rename in the same change cannot hide it.
@@ -95,7 +94,6 @@ def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None, name: str
     Args:
         uow: The unit of work, after its first write.
         site_id: The site the device was given, if any.
-        name: The site's name as the change gave it.
 
     Returns:
         str | None: The reason, or ``None`` when the site is not retired.
@@ -106,7 +104,7 @@ def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None, name: str
     site = uow.sites.get(site_id) if site_id is not None else None
     if site is None or not site.retired:
         return None
-    return f"site {name!r} was retired while this change was made; choose another site"
+    return f"site {site.name!r} was retired while this change was made; choose another site"
 
 
 def retired_region(uow: MetadataUnitOfWork, site: Site | None) -> str | None:

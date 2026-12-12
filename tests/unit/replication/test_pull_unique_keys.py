@@ -18,6 +18,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid7
 
 import pytest
 
@@ -225,7 +226,7 @@ def test_mpos003_a_site_of_the_peers_own_does_not_stop_the_copy(nodes) -> None:
         assert uow.sites.get(extra.id) == replace(extra, region_id=None)
         kept = uow.sites.get(top.id)
     assert (kept.region_id, kept.code) == (None, "X2")
-    assert kept.name.startswith("same ")
+    assert kept.name.startswith("same-")
     assert raw_rows(folder / "west.db", "PRAGMA foreign_key_check") == []
 
 
@@ -312,3 +313,82 @@ def test_e39_a_replacing_copy_takes_regions_and_swapped_codes(nodes) -> None:
     assert removed == [("region", "Inner"), ("region", "Own"), ("site", "cut off")]
     with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
         raw_write(folder / "west.db", "DELETE FROM region")
+
+
+@pytest.mark.parametrize(
+    ("table", "column", "taken"),
+    [
+        ("tag", "name", "a"),
+        ("device_group", "name", "a"),
+        ("collection_policy", "name", "a"),
+        ("device", "name", "a"),
+        ("local_user", "username", "a"),
+        ("site", "code", "up"),
+        ("site", "name", "same"),
+    ],
+)
+def test_mpos003_a_record_of_the_peers_own_makes_room(
+    nodes, table: str, column: str, taken: str
+) -> None:
+    """MPOS-003: a name or code that a row of the primary takes never stops the copy.
+
+    Args:
+        nodes: The stores.
+        table: The table.
+        column: The unique column.
+        taken: The value that the peer's own record has too.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    west, own = folder / "west.db", uuid7().bytes
+    with pf() as uow:
+        uow.sites.add(samples.site("same", code=None))
+        uow.commit()
+    columns = [r[1] for r in raw_rows(west, f"PRAGMA table_info({table})")]
+    query = f"SELECT {', '.join(columns)} FROM {table}"  # noqa: S608
+    like = raw_rows(folder / "east.db", f"{query} LIMIT 1")[0]
+    row = dict(zip(columns, like, strict=True)) | {"id": own}
+    if table == "site":
+        row |= {"region_id": None, "name": "mine", "code": "M1"}
+    if table == "device":
+        row |= {"poll_address": "own.example.net", "site_id": None}
+    row[column] = taken
+    marks = ", ".join("?" * len(columns))
+    raw_write(west, f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",  # noqa: S608
+              tuple(row[c] for c in columns))  # fmt: skip
+    record = folder / "pull.json"
+    for _ in range(2):
+        assert puller(FakePrimary(pf), qf, record).pull_once() == "applied", record.read_text()
+    rest = f"{query} WHERE id <> ? ORDER BY id"
+    assert raw_rows(west, rest, (own,)) == raw_rows(folder / "east.db", rest, (own,))
+    ((value,),) = raw_rows(west, f"SELECT {column} FROM {table} WHERE id = ?", (own,))  # noqa: S608
+    assert value is None if column == "code" else value.startswith(taken)
+    assert value != taken
+    with qf() as uow:  # every record still reads
+        assert uow.users.list_page(PageRequest()).items
+        assert uow.sites.list_page(PageRequest()).items
+
+
+def test_mpos002_a_copy_that_meets_two_collectors_of_one_name_says_so(nodes) -> None:
+    """MPOS-002: a collector's name is its position, so it is never changed; the error names it.
+
+    Args:
+        nodes: The stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    with qf() as uow:
+        uow.collectors.add(samples.collector("a"))
+        uow.commit()
+    with pytest.raises(PullError, match="collector"):
+        puller(FakePrimary(pf), qf, folder / "pull.json").pull_once()

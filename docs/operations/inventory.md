@@ -97,12 +97,12 @@ Credentials stay in the protected credentials file ([credentials guide](credenti
 
 `config_version` says which release's format the file uses. It is the same number as in `config.toml` and `policies.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)). Write it in a new file: a file without it counts as version 1, the oldest format.
 
-Version 3 made regions records. In an older file, each region text of a site becomes a `[[regions]]` table, and a code that two sites share is removed from both. Before version 3, vakr filled in a blank code with the site's name in capitals. It no longer does: the next `vakr inventory apply` clears such a code, and `vakr inventory plan` shows it first. To keep one, write it in the file. State `config_version = 3` in a new file: without it, vakr reads `region = "EMEA"` as the old free text and declares that region, even if it was created in the web UI.
+Version 3 made regions records. In an older file, each region text of a site becomes a `[[regions]]` table, and a site code that is also another site's code or name is removed. Before version 3, vakr filled in a blank code with the site's name in capitals. It no longer does: the next `vakr inventory apply` clears such a code, and `vakr inventory plan` shows it first. To keep one, write it in the file. State `config_version = 3` in a new file: without it, vakr reads `region = "EMEA"` as the old free text and declares that region, even if it was created in the web UI.
 
 When a release changes the format, you do not edit the file yourself:
 
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
-- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It changes only the lines it must, so your comments, their places, and the order of the tables stay. It shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
+- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It changes only the lines it must, so your comments, their places, and the order of the tables stay; a comment at the end of a line that it removes goes with the line. It shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
 - **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
 
 Version 3 renamed three keys: a site's `timezone` is `time_zone`, and an annotation's `provider` and `circuit_id` are `carrier` and `carrier_circuit_id`. A file that states version 3 and still uses an old name is refused, and the message gives the new one.
@@ -209,7 +209,7 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 |---|---|---|
 | `name` | `NAME` (add), `--name` (set) | Unique, retired devices included |
 | `address` | `ADDRESS` (add), `--address` (set) | IP literal or DNS name; not one another device already polls |
-| `site` | `--site` | An existing site's name, not a retired one ([sites by hand](#adding-and-changing-sites-by-hand)) |
+| `site` | `--site` | A site in use: its name, code, path, or UUID ([naming a site](#naming-a-region-or-a-site), [sites by hand](#adding-and-changing-sites-by-hand)) |
 | `credential` | `--credential` | A name in the credentials file; without one, SNMP fails unless `reachability = "icmp_only"` (a warning, not an error) |
 | `tags`, `groups` | `--tags`, `--groups` | Comma-separated; missing ones are created. Policies select devices by these and by site |
 | `admin_state` | `--admin-state` | `enabled`, `maintenance`, or `disabled`; retiring is `remove` |

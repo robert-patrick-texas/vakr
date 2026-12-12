@@ -7,8 +7,8 @@ Safety:
     Pure.
 
 Example:
-    >>> parse_site({"name": "dal1", "code": None}).code
-    'DAL1'
+    >>> parse_site({"name": "dal1", "code": None}).code is None
+    True
 """
 
 from collections.abc import Mapping

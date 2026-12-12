@@ -14,7 +14,7 @@ Safety:
 Example:
     >>> issues = []
     >>> parse_site({"name": "dal1"}, "sites[0]", issues).code, issues
-    ('DAL1', [])
+    (None, [])
 """
 
 from collections.abc import Collection

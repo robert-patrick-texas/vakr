@@ -239,8 +239,10 @@ def test_cfg013_only_records_in_use_are_named() -> None:
     gone, here = place("Lab", "OLD", CENTRAL.id, retired=True), place("Lab", None, EMEA.id)
     sites = site_references([gone, here])
     assert sites.read("Lab") == here.id
-    for text in ("OLD", "Americas > Central > Lab", str(gone.id)):
+    for text in ("OLD", "Americas > Central > Lab"):
         assert refusal(sites, text) == f"site {text!r} is retired"
+    by_id = refusal(sites, str(gone.id))  # a form sends the ID, which no person chose
+    assert by_id == "site 'Americas > Central > Lab' is retired"
     retired = s.region("Old", retired=True)
     assert refusal(region_references(RegionTree([retired])), "old") == "region 'old' is retired"
 

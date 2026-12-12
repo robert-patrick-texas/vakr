@@ -95,7 +95,9 @@ report_unfinished() {
         systemctl reset-failed "$unit" || true
     done
     {
+        stops="COULD STOP"
         if [ "$code" = 78 ]; then
+            stops="WOULD STOP"
             echo "vakr: NOT FINISHED: vakr refuses a configuration file:"
         else
             echo "vakr: NOT FINISHED: 'vakr $step' failed (exit $code):"
@@ -109,7 +111,7 @@ report_unfinished() {
         echo "vakr: No database was migrated and no service was restarted."
         if [ -n "$running" ]; then
             echo "vakr: Still running as before the installation:$running."
-            echo "vakr: DO NOT RESTART vakr or reboot now: COLLECTION WOULD STOP."
+            echo "vakr: DO NOT RESTART vakr or reboot now: COLLECTION $stops."
         fi
         echo "vakr: Correct the cause, then run:"
         echo "  sudo dpkg-reconfigure vakr"

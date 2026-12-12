@@ -11,10 +11,10 @@
 
 ARG BASE_IMAGE=ubuntu:26.04
 
-# nfpm v2.49.1, built statically. `go install` verifies every module against
+# nfpm v2.49.2, built statically. `go install` verifies every module against
 # the Go checksum database, so a tampered module fails the build.
 FROM golang:1.27.5@sha256:136941523eae697a27517a6ecc060bdb3638096779dc6159a0760eb4f784a0cd AS nfpm
-RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
+RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 
 # uv 0.13.14, pinned by image digest.
 FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv

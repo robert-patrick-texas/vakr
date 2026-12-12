@@ -283,7 +283,7 @@ def test_build_inputs_are_pinned() -> None:
     for image in ("ghcr.io/astral-sh/uv:", "node:"):
         line = re.compile(rf"^FROM {re.escape(image)}\S+", re.MULTILINE)
         assert line.findall(e2e) == line.findall(dockerfile), image
-    assert "nfpm/v2/cmd/nfpm@v2.49.1" in dockerfile
+    assert "nfpm/v2/cmd/nfpm@v2.49.2" in dockerfile
     requirements = [
         line
         for line in (PKG / "build-constraints.txt").read_text(encoding="utf-8").splitlines()

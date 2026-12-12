@@ -41,11 +41,14 @@
 # `^6 || ^7.1`, and typescript-eslint 8.75.0: lint, svelte-check and check:api
 # fail the same way. The unit tests and the build pass. TypeScript 7.1 is only
 # a release candidate (7.1.1-rc).
+# Retested 2026-12-12 with ESLint 10.17.0 and svelte-check 4.8.0, whose new
+# experimental TypeScript 7 support needs 7.1 or later: the same three failures.
+# The unit tests and the build pass.
 [[exception]]
 item = "typescript"
 version = "7.0.2"
 reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
-recorded = 2026-12-10
+recorded = 2026-12-12
 
 # CPython 3.15.3 came out on 2026-12-08. python-build-standalone built it in
 # its release 20261210 (18:35 UTC), after uv 0.13.14, the newest uv, came out

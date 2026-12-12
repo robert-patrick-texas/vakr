@@ -8,6 +8,10 @@
 | `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
+| `make web-e2e` | The web UI's browser tests, in a container with no network. Run it when the web UI or the API changes, and in each update round. | WEB-T01 to WEB-T11 |
+| `make package-test` | The package builds, installs, upgrades, and removes cleanly. Run it when packaging changes, and in each update round. | PKG-002 to PKG-005 |
+| `make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote` | The two-position tests with a 120 s partition, in minutes. Run it between releases when a change touches replication, node roles, promotion, or the scheduler. | MPOS-T01 to MPOS-T05 |
+| `make mpos-test` and `make resilience-test` | The full two-position run with every feature on (a 30-minute partition) and the resilience scenarios: about an hour side by side. Only at a release ([release step 4](release.md#cutting-a-release)). | MPOS-T01 to MPOS-T05, MVP-ACC-06, MVP-ACC-07 |
 | `uv run pytest --count 20 -n 16 TEST` | 20 copies of each given test, at the same time. Use it to check a changed test for flakes. | QG-013 |
 
 ## Parallel workers (QG-013)

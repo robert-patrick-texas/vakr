@@ -43,17 +43,29 @@ Until step 2 is done, the shipped signers file is a placeholder, every signature
 
 ## Cutting a release
 
-1. **Check for the latest version of every component and dependency, and update to it.** Run `make updates` and apply every update, however recently it was published: Python, Go, Node.js, uv, the builder images, every locked Python and npm package, and the GitHub Actions (TOOLS-002, ADR-036). Hold one back on its last-known-good version only when the new release fails vakr's tests and there is no simple fix. Record the hold as an exception (TOOLS-004), name the obstacle under **Additional Notes** in the release notes, and test again when that component publishes its next release. Nothing else, such as a release's age, is a reason to stay behind. [Keeping tools and dependencies current](updates.md#release-time-policy-tools-002) has the procedure. Step 5 checks again.
+1. **Check for the latest version of every component and dependency, and update to it.** Run `make updates` and apply every update, however recently it was published: Python, Go, Node.js, uv, the builder images, every locked Python and npm package, and the GitHub Actions (TOOLS-002, ADR-036). Hold one back on its last-known-good version only when the new release fails vakr's tests and there is no simple fix. Record the hold as an exception (TOOLS-004), name the obstacle under **Additional Notes** in the release notes, and test again when that component publishes its next release. Nothing else, such as a release's age, is a reason to stay behind. [Keeping tools and dependencies current](updates.md#release-time-policy-tools-002) has the procedure. Step 6 checks again.
 2. Bump `VERSION` (`MAJOR.MINOR.PATCH`, or `MAJOR.MINOR.PATCH-rc.N` for a candidate). Add a `## <version> - <date>` section to `CHANGELOG.md` in the [release-notes layout](#release-notes): a summary of one to three sentences, then the topics New, Changed, Fixed, and Additional Notes, listing breaking changes, migrations, and new options (VER-004, VER-005). That section becomes the release notes. Do not write the lines-of-code or versions tables; the release tool generates both.
 3. Commit, push to `main`, and wait until every CI check for that commit is green, including the *Package* workflow.
-4. Run `make release-dry-run` and read its report (see [Dry run](#dry-run)).
-5. Run the release. Its preflight runs `check-updates --gate` again (TOOLS-005), so a dependency published since step 1, even the same day, stops it: apply it (or hold it after a failed test), commit, and wait for CI again. `ssh-keygen` asks for the key's passphrase:
+4. **Run the two system tests side by side, on the package of this commit.** They run only at a release: together they take about an hour and need no attention. They use separate networks and image tags, so they can run at once:
+
+   ```sh
+   make deb
+   deb=dist/vakr_$(uv run tools/release/release.py --print-version deb --version "$(cat VERSION)")_amd64.deb
+   make mpos-test DEB="$deb" MPOS_FEATURES=roles,replication,promote > dist/mpos-test.log 2>&1 &   # a 30-minute partition
+   make resilience-test DEB="$deb" > dist/resilience-test.log 2>&1 &
+   wait
+   tail -n 3 dist/mpos-test.log dist/resilience-test.log          # each ends with its summary
+   ```
+
+   Both must end with "all checks passed". With every feature on, the [two-position tests](two-position-tests.md) prove the 30-minute partition, the backfill of its backlog, and promotion (MPOS-T01 to MPOS-T05). Without `replication` they check no backfill, and the quick run used between releases cannot prove it, because its backlog drains in one pull. The [resilience tests](resilience-tests.md) prove that one node keeps every expected poll through an update, a restart, a reboot, a storage outage, and power loss, in one run (MVP-ACC-06, MVP-ACC-07).
+5. Run `make release-dry-run` and read its report (see [Dry run](#dry-run)).
+6. Run the release. Its preflight runs `check-updates --gate` again (TOOLS-005), so a dependency published since step 1, even the same day, stops it: apply it (or hold it after a failed test), commit, and wait for CI again. `ssh-keygen` asks for the key's passphrase:
 
    ```sh
    uv run tools/release/release.py
    ```
 
-6. Verify the update path against the published release (UPD-T01):
+7. Verify the update path against the published release (UPD-T01):
 
    ```sh
    make github-update-test        # previous published release -> VERSION
@@ -61,7 +73,7 @@ Until step 2 is done, the shipped signers file is a placeholder, every signature
    ```
 
    In a systemd-booted `ubuntu:26.04` container it installs the previous release from GitHub, verifying the key fingerprint against this checkout's `packaging/release-signers`, the signature, and the checksum, exactly as the install guide does. It then runs `vakr self-update --yes`, `--rollback`, and the timer's `vakr-update.service` twice. For a release marked `manual-update-required`, it checks instead that the rolled-back release refuses the new telemetry schema and that the timer skips the release, and then updates as an operator would. It checks the version, the update record, the databases (current, vakr-owned, and accepted by the older release after the rollback), health, the pre-update backup, that the second timer run changes nothing, and a collector start and stop. It needs Docker, privileged containers, and outbound HTTPS.
-7. Documentation publishes to GitHub Pages automatically.
+8. Documentation publishes to GitHub Pages automatically.
 
 ## What tools/release does
 

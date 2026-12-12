@@ -22,8 +22,16 @@ Example:
 
 from collections.abc import Collection
 
-RENAMED = {"provider": "carrier", "circuit_id": "carrier_circuit_id", "timezone": "time_zone"}
-"""Each old name and the name it has now."""
+RENAMED = {
+    "provider": "carrier",
+    "circuit_id": "carrier_circuit_id",
+    "timezone": "time_zone",
+    "include_provider_patterns": "include_carrier_patterns",
+    "exclude_provider_patterns": "exclude_carrier_patterns",
+    "include_circuit_id_patterns": "include_carrier_circuit_id_patterns",
+    "exclude_circuit_id_patterns": "exclude_carrier_circuit_id_patterns",
+}
+"""Each old name and the name it has now; a policy rule's short form holds a field's name."""
 
 
 def unknown(key: str, allowed: Collection[str], what: str = "key") -> str:

@@ -56,11 +56,13 @@ _SCOPE_KEYS: Mapping[ScopeKind, frozenset[str]] = {
     ScopeKind.DEVICE: frozenset({"devices"}),
     ScopeKind.INTERFACE: frozenset({"devices", "interfaces"}),
 }
-_SHORTHANDS = {f"{a.value}_{f.value}_patterns": (a, f) for a in Action for f in MatchField}
-_RULE_KEYS = frozenset(
+SHORTHANDS = {f"{a.value}_{f.value}_patterns": (a, f) for a in Action for f in MatchField}
+"""Keys such as ``exclude_ifname_patterns``: the action and the match field each stands for."""
+
+RULE_KEYS = frozenset(
     {"name", "description", "scope", "priority", "action", "match", "settings", "annotations"}
     | {key for key, _field in _SELECTORS}
-    | set(_SHORTHANDS)
+    | set(SHORTHANDS)
 )
 
 
@@ -149,10 +151,10 @@ def _conditions(
     fields = [f.value for f in MatchField]
     match_table = reader.data.get("match", {})
     match = dict(TableReader(match_table, reader.at("match"), issues, fields).data)
-    shorthand = sorted(key for key in _SHORTHANDS if key in reader.data)
+    shorthand = sorted(key for key in SHORTHANDS if key in reader.data)
     implied = None
     if shorthand:
-        implied, field = _SHORTHANDS[shorthand[0]]
+        implied, field = SHORTHANDS[shorthand[0]]
         if len(shorthand) > 1 or "action" in reader.data or field.value in match:
             reader.problem(shorthand[0], "use one shorthand key, or action with [match], not both")
         match[field.value] = reader.data[shorthand[0]]
@@ -178,7 +180,7 @@ def _rule(table: object, index: int, issues: list[PolicyIssue]) -> Rule | None:
         None
     """
     before = len(issues)
-    reader = TableReader(table, f"interface_policy.rules[{index}]", issues, _RULE_KEYS)
+    reader = TableReader(table, f"interface_policy.rules[{index}]", issues, RULE_KEYS)
     name = reader.text("name", required=True) or ""
     if name and not _NAME.fullmatch(name):
         reader.problem("name", "use 1-64 letters, digits, '.', '_' or '-', starting alphanumeric")

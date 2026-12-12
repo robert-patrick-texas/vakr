@@ -12,8 +12,6 @@ Example:
     $ uv run pytest tests/unit/config/test_shared_names_upgrade.py
 """
 
-from pathlib import Path
-
 import pytest
 
 from vakr.app.collector.inventory_service import load_policy
@@ -27,6 +25,7 @@ from vakr.inventory.parse_devices import DEVICE_KEYS
 from vakr.inventory.parse_sites import SITE_KEYS
 from vakr.paths import InstallPaths
 from vakr.policy.facts import MatchField
+from vakr.policy.rules_parse import RULE_KEYS, SHORTHANDS
 
 CONFIG = """\
 # vakr operator configuration.
@@ -81,6 +80,15 @@ settings.polling_interval = "30s"
 name = "lab-circuits"
 match = { provider = ["Lab ISP"], ifname = ["Gi*"] }
 action = "exclude"
+
+# The short form
+[[interface_policy.rules]]
+name = "spare-circuits"
+exclude_circuit_id_patterns = ["SPARE-*"]  # ordered, not lit
+
+[[interface_policy.rules]]
+name = "backup-carrier"
+include_provider_patterns = ["Backup ISP"]
 """
 
 NEW_NAMES = (
@@ -90,6 +98,8 @@ NEW_NAMES = (
     ("match.provider", "match.carrier"),
     ("match.circuit_id", "match.carrier_circuit_id"),
     ("{ provider", "{ carrier"),
+    ("\nexclude_circuit_id_patterns", "\nexclude_carrier_circuit_id_patterns"),
+    ("\ninclude_provider_patterns", "\ninclude_carrier_patterns"),
 )
 
 
@@ -165,11 +175,29 @@ def test_files_of_the_previous_release_upgrade_in_one_run(
     assert "already at config_version 3" in capsys.readouterr().out
 
 
-def test_a_file_at_version_three_may_not_use_an_old_name(root: InstallPaths) -> None:
+@pytest.mark.parametrize(
+    ("rule", "refusal"),
+    [
+        ('match.provider = ["x"]', "match.provider: unknown key; it is now carrier"),
+        ('match.circuit_id = ["x"]', "match.circuit_id: unknown key; it is now carrier_circuit_id"),
+        *(
+            (f'{word}_{old}_patterns = ["x"]',
+             f"{word}_{old}_patterns: unknown key; it is now {word}_{new}_patterns")
+            for word in ("include", "exclude")
+            for old, new in (("provider", "carrier"), ("circuit_id", "carrier_circuit_id"))
+        ),
+    ],
+)  # fmt: skip
+def test_a_file_at_version_three_may_not_use_an_old_name(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str], rule: str, refusal: str
+) -> None:
     """E.41 decision 1: only an older file is converted; a current one is refused by name.
 
     Args:
         root: Relocated installation.
+        capsys: Captures output.
+        rule: A line with an old name.
+        refusal: What ``vakr policy validate`` says about it.
 
     Returns:
         None
@@ -177,14 +205,50 @@ def test_a_file_at_version_three_may_not_use_an_old_name(root: InstallPaths) -> 
     Raises:
         None
     """
-    path: Path = root.config_dir / "policies.toml"
-    path.write_text(f"config_version = 3\n{POLICIES}")
-    with pytest.raises(ValueError, match=r"rules\[0\]\.match\.provider: .* it is now carrier"):
-        load_policy(root.config_dir)
+    path = root.config_dir / "policies.toml"
+    text = f'[[interface_policy.rules]]\nname = "old"\n{rule}\naction = "exclude"\n'
+    path.write_text(f"config_version = 3\n{text}")
+    assert main(["policy", "validate", str(path)]) == 1
+    assert f"{path}: interface_policy.rules[0].{refusal}\n" in capsys.readouterr().err
 
 
-def test_the_migrations_and_the_messages_hold_the_same_renames() -> None:
-    """E.41 decision 1: each table that takes a new name has its old one renamed, and no other.
+def _old_keys() -> dict[str, str]:
+    """List every key that the renames reach, from the parsers' own key tables.
+
+    A shorthand key holds a match field's name, so it is renamed with the field.
+
+    Args:
+        None
+
+    Returns:
+        dict[str, str]: The old path of each key to the new one.
+
+    Raises:
+        None
+    """
+    fields = {
+        "sites[].": {key: key for key in SITE_KEYS},
+        "devices[].": {key: key for key in DEVICE_KEYS},
+        "interface_annotations[].": {key: key for key in ANNOTATION_KEYS},
+        "interface_policy.rules[].match.": {field.value: field.value for field in MatchField},
+        "interface_policy.rules[].": {key: key for key in RULE_KEYS}
+        | {key: field.value for key, (_, field) in SHORTHANDS.items()},
+    }
+    before = {
+        "time_zone": "timezone",
+        "carrier": "provider",
+        "carrier_circuit_id": "circuit_id",
+    }
+    return {
+        f"{table}{key.replace(field, before[field])}": f"{table}{key}"
+        for table, keys in fields.items()
+        for key, field in keys.items()
+        if field in before
+    }
+
+
+def test_the_migrations_and_the_messages_hold_every_rename() -> None:
+    """E.41 decision 1: the migration and the refusals rename the same keys, and miss none.
 
     Args:
         None
@@ -195,23 +259,12 @@ def test_the_migrations_and_the_messages_hold_the_same_renames() -> None:
     Raises:
         None
     """
-    tables = {
-        "sites[].": SITE_KEYS,
-        "devices[].": DEVICE_KEYS,
-        "interface_annotations[].": ANNOTATION_KEYS,
-        "interface_policy.rules[].match.": {field.value for field in MatchField},
-    }
-    told = {
-        (f"{table}{old}", f"{table}{new}")
-        for table, keys in tables.items()
-        for old, new in RENAMED.items()
-        if new in keys
-    }
     migrated = {
-        (operation.params["from"], operation.params["to"])
+        operation.params["from"]: operation.params["to"]
         for migration in project.migrations()
         for operation in migration.operations
         if operation.op == "rename" and "[]" in operation.params["from"]
     }
-    assert migrated == told
-    assert {old.rpartition(".")[2] for old, _ in migrated} == set(RENAMED)
+    assert migrated == _old_keys()
+    leaves = {old.rpartition(".")[2]: new.rpartition(".")[2] for old, new in _old_keys().items()}
+    assert leaves == RENAMED

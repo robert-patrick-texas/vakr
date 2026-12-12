@@ -139,7 +139,7 @@ Every entry under `match` is a list of patterns. A condition matches when **any*
 | `admin_status` | List of `up`, `down`, `testing` | |
 | `oper_status` | List of `up`, `down`, `testing`, `unknown`, `dormant`, `not_present`, `lower_layer_down` | |
 
-Version 3 of the file renamed `provider` and `circuit_id` to these names. Rules in an older file keep working, and `vakr config upgrade` rewrites them. In a file that states version 3 an old name is refused, and the message gives the new one.
+Version 3 of the file renamed `provider` and `circuit_id` to `carrier` and `carrier_circuit_id`, in the short forms below too (`exclude_provider_patterns` is now `exclude_carrier_patterns`). Rules in an older file keep working, and `vakr config upgrade` rewrites them. In a file that states version 3 an old name is refused, and the message gives the new one.
 
 "Ignored" means globs and `re:` patterns ignore case. `exact:` patterns always compare case, on every field.
 

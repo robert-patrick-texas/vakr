@@ -63,4 +63,8 @@ operations = [
     { op = "rename", from = "interface_annotations[].circuit_id", to = "interface_annotations[].carrier_circuit_id" },
     { op = "rename", from = "interface_policy.rules[].match.provider", to = "interface_policy.rules[].match.carrier" },
     { op = "rename", from = "interface_policy.rules[].match.circuit_id", to = "interface_policy.rules[].match.carrier_circuit_id" },
+    { op = "rename", from = "interface_policy.rules[].include_provider_patterns", to = "interface_policy.rules[].include_carrier_patterns" },
+    { op = "rename", from = "interface_policy.rules[].exclude_provider_patterns", to = "interface_policy.rules[].exclude_carrier_patterns" },
+    { op = "rename", from = "interface_policy.rules[].include_circuit_id_patterns", to = "interface_policy.rules[].include_carrier_circuit_id_patterns" },
+    { op = "rename", from = "interface_policy.rules[].exclude_circuit_id_patterns", to = "interface_policy.rules[].exclude_carrier_circuit_id_patterns" },
 ]

@@ -95,6 +95,21 @@ class Seeded:
         }
 
 
+def _bps(mbps: int | None) -> int | None:
+    """Convert a planned rate into the stored one.
+
+    Args:
+        mbps: Mbit/s, or ``None`` for a blank rate.
+
+    Returns:
+        int | None: Bits per second; a blank rate stays blank.
+
+    Raises:
+        None
+    """
+    return None if mbps is None else mbps * 1_000_000
+
+
 def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     """Build an interface's operator annotation from its plan.
 
@@ -107,11 +122,12 @@ def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     Raises:
         None
     """
-    contracted = spec.contracted_mbps * 1_000_000 if spec.contracted_mbps else None
     interest = InterestClass.PRIMARY if spec.primary else InterestClass.SECONDARY
     return InterfaceAnnotation(interest=interest, sticky=spec.sticky, is_wan_circuit=spec.wan,
                                carrier=spec.carrier, carrier_circuit_id=spec.circuit,
-                               down_bps=contracted, up_bps=contracted)  # fmt: skip
+                               enterprise_circuit_id=spec.enterprise,
+                               circuit_type=spec.circuit_type, down_bps=_bps(spec.down_mbps),
+                               up_bps=_bps(spec.up_mbps))  # fmt: skip
 
 
 def _interface(device: Device, spec: IfaceSpec) -> Interface:

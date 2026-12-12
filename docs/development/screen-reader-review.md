@@ -122,7 +122,7 @@ This serves the production build with the production Content-Security-Policy, so
 
 | # | Do | Expected |
 |---|---|---|
-| 6.1 | Read the identity and circuit metadata. | Name, alias, description, device, WAN circuit, carrier, carrier circuit ID, and contracted rate are each read with a label. |
+| 6.1 | Read the identity and circuit metadata. | Name, alias, description, device, WAN circuit, carrier, carrier circuit ID, enterprise circuit ID, circuit type, circuit rate with its direction, and circuit port speed are each read with a label. |
 | 6.2 | Read the traffic and error graphs. | Steps 5.3 to 5.6 hold for each graph. Interface gaps and invalid-baseline markers are described in words. |
 | 6.3 | Read the state timeline. | The segment table is always present: start, end, admin state, oper state, and samples. "No data" is read for a stretch without samples, never "up". The ECharts picture beside it is decorative, or is described by the table. |
 | 6.4 | Read the identity history. | It is a table with headers. Earlier `ifIndex` values are read with their dates. |

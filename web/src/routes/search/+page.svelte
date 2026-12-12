@@ -31,6 +31,11 @@ is two interactions from the search box (UI-017).
 		tag: 'Tag',
 		group: 'Group'
 	};
+	/** The two IDs a circuit is found by; every other field is named as the API names it. */
+	const FIELDS: Record<string, string> = {
+		carrier_circuit_id: 'carrier circuit ID',
+		enterprise_circuit_id: 'enterprise circuit ID'
+	};
 
 	/**
 	 * Where a hit leads.
@@ -76,7 +81,7 @@ is two interactions from the search box (UI-017).
 					<li>
 						<span class="kind">{KINDS[hit.kind] ?? hit.kind}</span>
 						<a href={hrefOf(hit)}>{hit.label}</a>
-						<span class="muted">{hit.detail} · matched {hit.matched}</span>
+						<span class="muted">{hit.detail} · matched {FIELDS[hit.matched] ?? hit.matched}</span>
 					</li>
 				{/each}
 			</ul>

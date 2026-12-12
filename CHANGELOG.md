@@ -9,6 +9,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 ### New
 
 - **A circuit has its own fields, the ones hirdir uses** (ADR-037, Appendix E.41; META-007). An interface takes `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps` and `up_mbps`, in `inventory.toml`, CSV files, the API, and `vakr interface annotate`. Rates are in Mb/s with at most two decimals, as the interface sees them: traffic downloads into it and uploads out of it. One rate alone applies in both directions. Search finds both circuit IDs, and the API's device, interface and WAN circuit lists filter by `enterprise_circuit_id`.
+- **The web UI shows and changes a circuit's fields** (Appendix E.41; META-007, RATE-008). The annotation form says which direction each rate is, and that one rate alone counts in both directions. Where a circuit is faster one way than the other, lists, WAN circuits, rankings and the kiosk show both capacities, and a traffic graph draws a line for each. Search says which circuit ID matched.
 - **`inventory.toml` and `policies.toml` have a version, and new releases upgrade them for you** (CFGM-007). Both files take `config_version`, the same number as in `config.toml`; a file without one counts as version 1. `vakr config upgrade`, which self-update runs, rewrites an older file together with the other configuration files. It keeps your comments, makes a backup, and shows a diff. If one file cannot be upgraded, none is changed. Until then the collector and every command read an older file as it is. A file from a newer release is refused. A TOML export of the inventory states its version. See [the inventory guide](docs/operations/inventory.md#the-file-and-new-releases).
 
 ### Changed
@@ -27,6 +28,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 ### Fixed
 
 - The peer copies two records that exchanged a unique name or code between two pulls, such as two devices that swapped names (MPOS-003). Before, the copy failed every minute until someone renamed one of them.
+- The box that shows the capacity on a traffic graph now draws the line. Before, ticking it changed nothing (UI-010).
 - `vakr config upgrade` shows the diff of a long file in seconds; a full-size inventory file would have taken minutes (E.26).
 - A `config_version` that the upgrade adds to a file now goes on its first line, so no comment is parted from the table below it. A file outside the configuration directory keeps its full path in the backup, where it cannot replace another file (CFGM-002).
 

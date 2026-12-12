@@ -71,3 +71,18 @@ test('RATE-008: lists name both capacities where they differ, and one where not'
 		await expect(ranked).toContainText('out 50.0 Mbit/s (circuit rate)');
 	}
 });
+
+test('META-007: search finds a circuit by either ID, and says which one matched', async ({
+	page
+}) => {
+	for (const [id, which] of [
+		['WAN-0042', 'matched enterprise circuit ID'],
+		['ACME-1001', 'matched carrier circuit ID']
+	] as const) {
+		await page.goto(`/search?q=${id}`);
+		await settled(page);
+		const hit = page.getByRole('listitem').filter({ hasText: 'Circuit' });
+		await expect(hit).toContainText(id);
+		await expect(hit).toContainText(which);
+	}
+});

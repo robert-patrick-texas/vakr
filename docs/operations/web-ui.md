@@ -44,7 +44,7 @@ The bar at the top has every section, a search box, your name and role, the rele
 | WAN circuits | `/wan` | Circuits with carrier, carrier circuit ID, capacity, and current use. |
 | Collectors/Health | `/collectors` | Each collector with its state, report age, and spool use, and the API's own components. |
 | Identity reviews | `/identity-reviews` | Interfaces that discovery could not match with certainty. Admins decide them here. |
-| Search | `/search?q=` | Devices, interfaces, sites, carriers, circuits, tags, and groups whose names contain the text. Every hit opens its page, so any interface's history is two steps from the search box. |
+| Search | `/search?q=` | Devices, interfaces, sites, carriers, circuits, tags, and groups whose names contain the text. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
 | Admin | `/admin` | Admin tasks and the newest manual rediscoveries (admins only). |
 
 ## What the page states mean

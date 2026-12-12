@@ -1220,6 +1220,7 @@ export interface components {
             carrier_circuit_id: string | null;
             /** Changes */
             changes: string[];
+            circuit_type: components["schemas"]["CircuitType"] | null;
             /**
              * Classified
              * @description False: not yet classified (META-013).
@@ -1227,15 +1228,6 @@ export interface components {
             classified: boolean;
             /** Comment */
             comment: string;
-            /** Enterprise Circuit Id */
-            enterprise_circuit_id: string | null;
-            circuit_type: components["schemas"]["CircuitType"] | null;
-            /** Port Mbps */
-            port_mbps: number | null;
-            /** Down Mbps */
-            down_mbps: number | null;
-            /** Up Mbps */
-            up_mbps: number | null;
             /**
              * Description Tags
              * @description Tags from description keywords.
@@ -1248,8 +1240,15 @@ export interface components {
              * Format: uuid
              */
             device_id: string;
+            /**
+             * Down Mbps
+             * @description Download rate (inbound), in Mb/s.
+             */
+            down_mbps: number | null;
             /** Editable */
             editable: boolean;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id: string | null;
             /**
              * Id
              * Format: uuid
@@ -1263,6 +1262,11 @@ export interface components {
             managed_by: components["schemas"]["ManagedByKind"];
             /** Managed By Source */
             managed_by_source: string;
+            /**
+             * Port Mbps
+             * @description The circuit's port speed, in Mb/s.
+             */
+            port_mbps: number | null;
             /** Sticky */
             sticky: boolean;
             /**
@@ -1270,6 +1274,11 @@ export interface components {
              * @description Tags added in vakr.
              */
             tags: string[];
+            /**
+             * Up Mbps
+             * @description Upload rate (outbound), in Mb/s.
+             */
+            up_mbps: number | null;
             /**
              * Updated At
              * Format: date-time
@@ -1291,23 +1300,21 @@ export interface components {
             carrier?: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id?: string | null;
+            circuit_type?: components["schemas"]["CircuitType"] | null;
             /** Comment */
             comment?: string | null;
-            /** Enterprise Circuit Id */
-            enterprise_circuit_id?: string | null;
-            circuit_type?: components["schemas"]["CircuitType"] | null;
-            /** Port Mbps */
-            port_mbps?: number | null;
             /** Down Mbps */
             down_mbps?: number | null;
-            /** Up Mbps */
-            up_mbps?: number | null;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id?: string | null;
             /**
              * High Priority
              * @description Alias: true is primary.
              */
             high_priority?: boolean | null;
             interest?: components["schemas"]["InterestClass"] | null;
+            /** Port Mbps */
+            port_mbps?: number | null;
             /** Sticky */
             sticky?: boolean | null;
             /**
@@ -1315,6 +1322,8 @@ export interface components {
              * @description vakr tags; replaces the set.
              */
             tags?: string[] | null;
+            /** Up Mbps */
+            up_mbps?: number | null;
             /**
              * Version
              * @description The version this change is based on (DB-003).
@@ -1399,6 +1408,12 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * CircuitType
+         * @description What kind of circuit an interface carries (META-007, E.41); hirdir uses the same words.
+         * @enum {string}
+         */
+        CircuitType: "internet" | "mpls" | "point_to_point" | "dark_fiber" | "wavelength" | "voice" | "other";
         /**
          * CollectorHealthView
          * @description A collector's latest self-report, as the header shows it (TUI-009, OBS-002).
@@ -2616,11 +2631,11 @@ export interface components {
          *         is_wan_circuit: Marked as a WAN circuit.
          *         carrier: Circuit carrier.
          *         carrier_circuit_id: Carrier circuit ID.
-         *         enterprise_circuit_id: The organization's own circuit ID.
+         *         enterprise_circuit_id: The enterprise's own circuit ID.
          *         circuit_type: What kind of circuit it is.
-         *         port_mbps: The circuit's port speed, Mb/s.
-         *         down_mbps: The circuit's rate into the interface, Mb/s.
-         *         up_mbps: The circuit's rate out of the interface, Mb/s.
+         *         port_mbps: The circuit's port speed in Mb/s.
+         *         down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.
+         *         up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.
          *         capacity_override_bps: Operator capacity override.
          *         display_rank: Ordering hint, lower first.
          *         comment: Operator comment.
@@ -2636,17 +2651,9 @@ export interface components {
             carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
+            circuit_type: components["schemas"]["CircuitType"] | null;
             /** Comment */
             comment: string;
-            /** Enterprise Circuit Id */
-            enterprise_circuit_id: string | null;
-            circuit_type: components["schemas"]["CircuitType"] | null;
-            /** Port Mbps */
-            port_mbps: number | null;
-            /** Down Mbps */
-            down_mbps: number | null;
-            /** Up Mbps */
-            up_mbps: number | null;
             /**
              * Created At
              * Format: date-time
@@ -2659,6 +2666,10 @@ export interface components {
             device_id: string;
             /** Display Rank */
             display_rank: number | null;
+            /** Down Mbps */
+            down_mbps: number | null;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id: string | null;
             /**
              * Id
              * Format: uuid
@@ -2688,8 +2699,12 @@ export interface components {
             mac: string | null;
             /** Managed By */
             managed_by: string;
+            /** Port Mbps */
+            port_mbps: number | null;
             /** Sticky */
             sticky: boolean;
+            /** Up Mbps */
+            up_mbps: number | null;
             /**
              * Updated At
              * Format: date-time
@@ -2710,6 +2725,7 @@ export interface components {
          *         site: Site name (the interface's override, else the device's), if any.
          *         carrier: Circuit carrier, if annotated.
          *         carrier_circuit_id: Carrier circuit ID, if annotated.
+         *         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
          *         markers: ``sticky``, ``WAN``, ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
          */
@@ -2729,6 +2745,8 @@ export interface components {
              * Format: uuid
              */
             device_id: string;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id: string | null;
             /**
              * Interface Id
              * Format: uuid
@@ -4374,12 +4392,6 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
-        /**
-         * CircuitType
-         * @description What kind of circuit an interface connects to (E.41).
-         * @enum {string}
-         */
-        CircuitType: "internet" | "mpls" | "point_to_point" | "dark_fiber" | "wavelength" | "voice" | "other";
     };
     responses: never;
     parameters: never;
@@ -5324,8 +5336,10 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                carrier?: string | null;
                 admin_state?: components["schemas"]["AdminState"] | null;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
                 bucket?: components["schemas"]["StatusBucket"][];
                 include_retired?: boolean;
                 freshness?: components["schemas"]["FreshnessFilter"][];
@@ -6338,13 +6352,15 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
             };
             header?: never;
             path: {
@@ -6786,13 +6802,15 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -8150,13 +8168,15 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -8226,13 +8246,15 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -9075,13 +9097,15 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
             };
             header?: never;
             path?: never;

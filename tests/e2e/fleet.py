@@ -10,14 +10,16 @@ Playwright suite can name what it expects:
   disabled, and ``old-rtr`` is retired (hidden unless asked for);
 - ``core1`` has 30 interfaces (UI-006, UI-016, UI-017, WEB-T03, WEB-T11):
   two sticky (``Te1/0/1``, ``Te1/0/2``), two WAN circuits (``Gi0/0/1``
-  ACME, ``Gi0/0/2`` Globex), two primary-interest (``Gi0/0/3``,
+  ACME with unequal rates, ``Gi0/0/2`` Globex with equal ones), two primary-interest (``Gi0/0/3``,
   ``Gi0/0/4``), and 24 ordinary ``Gi1/0/1`` to ``Gi1/0/24``;
+- ``edge-a``'s WAN circuit has one rate alone, which counts in both directions (E.41 #12);
 - ``dist1`` carries an open identity review for ``ifIndex`` 5.
 
 Addresses are documentation ranges (RFC 5737); names are invented.
 
 Dependencies:
     dataclasses: The plan records.
+    vakr.domain.enums: The circuit types.
 
 Example:
     >>> [d.name for d in DEVICES if d.behavior == "down"]
@@ -25,6 +27,8 @@ Example:
 """
 
 from dataclasses import dataclass, field
+
+from vakr.domain.enums import CircuitType
 
 OK, DOWN, LOSS, STALE, DISABLED, RETIRED = "ok", "down", "loss", "stale", "disabled", "retired"
 POLLED = frozenset({OK, DOWN, LOSS})
@@ -44,7 +48,10 @@ class IfaceSpec:
         primary: Primary interest (high priority, META-011).
         carrier: Carrier.
         circuit: Circuit ID.
-        contracted_mbps: Contracted rate, Mbit/s.
+        enterprise: Enterprise circuit ID.
+        circuit_type: What kind of circuit it is.
+        down_mbps: Download rate, into the interface, Mbit/s.
+        up_mbps: Upload rate, out of the interface, Mbit/s.
         speed_mbps: ``ifHighSpeed``.
         history_h: Hours of native samples to seed.
         mac: ``ifPhysAddress``.
@@ -60,7 +67,10 @@ class IfaceSpec:
     primary: bool = False
     carrier: str | None = None
     circuit: str | None = None
-    contracted_mbps: int | None = None
+    enterprise: str | None = None
+    circuit_type: CircuitType | None = None
+    down_mbps: int | None = None
+    up_mbps: int | None = None
     speed_mbps: int = 1000
     history_h: int = 6
     mac: str | None = None
@@ -119,10 +129,11 @@ def _core1_interfaces() -> tuple[IfaceSpec, ...]:
     """
     special = (
         IfaceSpec("Gi0/0/1", 1, "ACME internet", wan=True, carrier="ACME", circuit="ACME-1001",
-                  contracted_mbps=500, history_h=24, mac="00:00:5e:00:53:11",
+                  enterprise="WAN-0042", circuit_type=CircuitType.INTERNET, down_mbps=500,
+                  up_mbps=50, history_h=24, mac="00:00:5e:00:53:11",
                   addresses=("192.0.2.1/30",)),
         IfaceSpec("Gi0/0/2", 2, "Globex MPLS", wan=True, carrier="Globex", circuit="GLX-2002",
-                  contracted_mbps=200, history_h=24, addresses=("198.51.100.1/30",)),
+                  down_mbps=200, up_mbps=200, history_h=24, addresses=("198.51.100.1/30",)),
         IfaceSpec("Gi0/0/3", 3, "server farm", primary=True),
         IfaceSpec("Gi0/0/4", 4, "storage", primary=True),
         IfaceSpec("Te1/0/1", 101, "core uplink A", sticky=True, speed_mbps=10000),
@@ -156,7 +167,7 @@ DIST1_INTERFACES = (
     *_small(("Gi0/0/1", "Gi0/0/2", "Gi0/0/3", "Gi0/0/4")),
 )
 EDGE_WAN = IfaceSpec("Gi0/0/0", 1, "Globex branch", wan=True, carrier="Globex", circuit="GLX-77",
-                     contracted_mbps=100, history_h=1)  # fmt: skip
+                     down_mbps=100, history_h=1)  # fmt: skip
 
 DEVICES = (
     DeviceSpec("core1", "192.0.2.10", OK, "DAL1", ("core",), ("backbone",), _core1_interfaces()),

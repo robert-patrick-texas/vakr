@@ -37,8 +37,9 @@ from vakr.adapters.memory.metadata_store import MemoryMetadataStore, Transaction
 from vakr.adapters.memory.metadata_users import MemoryUserRepository
 from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.control import CollectionPolicy
-from vakr.domain.ids import CollectorId, GroupId, PolicyId, SiteId, TagId
+from vakr.domain.ids import CollectorId, GroupId, PolicyId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Site
+from vakr.domain.regions import Region
 from vakr.ports.metadata.filters import NoFilter
 
 
@@ -49,6 +50,7 @@ class MemoryUnitOfWork:
         devices: Device repository.
         interfaces: Interface and identity-history repository.
         sites: Site repository.
+        regions: Region repository (META-014).
         tags: Tag repository.
         groups: Group repository.
         policies: Collection-policy repository.
@@ -80,6 +82,7 @@ class MemoryUnitOfWork:
         self.devices = MemoryDeviceRepository(self._tx, specs.DEVICE)
         self.interfaces = MemoryInterfaceRepository(self._tx, specs.INTERFACE)
         self.sites: MemoryTable[Site, SiteId, NoFilter] = MemoryTable(self._tx, specs.SITE)
+        self.regions: MemoryTable[Region, RegionId, NoFilter] = MemoryTable(self._tx, specs.REGION)
         self.tags: MemoryTable[Tag, TagId, NoFilter] = MemoryTable(self._tx, specs.TAG)
         self.groups: MemoryTable[Group, GroupId, NoFilter] = MemoryTable(self._tx, specs.GROUP)
         self.policies: MemoryTable[CollectionPolicy, PolicyId, NoFilter] = MemoryTable(

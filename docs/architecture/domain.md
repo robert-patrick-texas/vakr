@@ -15,6 +15,8 @@ This page covers the entities, the observation contract, the envelope encoding, 
 | `ownership` | `ManagedBy` (file or API) |
 | `inventory` | `Site`, `Device`; re-exports `ManagedBy`, `Tag`, `Group`, `Collector` |
 | `catalog` | `Tag`, `Group`, `Collector` |
+| `regions`, `region_tree` | `Region`; every region as one tree: paths, inner regions, and the checks of a change (META-014, E.41) |
+| `references` | How a region or a site is named in text: by UUID, name, code, or path (META-015, E.41) |
 | `interfaces` | `Interface`, `InterfaceAnnotation`, and the owned/observed field groups |
 | `control` | `CollectionPolicy`, `IdentityHistoryEntry`, `AuditEvent` |
 | `reviews` | `IdentityReview`, `ReviewState`: discovered interfaces whose identity waits for an administrator (IFID-007, E.26) |
@@ -44,6 +46,7 @@ All records are frozen, slotted dataclasses that check their invariants in `__po
 | `Interface` | Logical interface with persistent identity (see below) | none; list by device |
 | `InterfaceAnnotation` | Interest class (`PRIMARY` is the high-priority flag), sticky, `is_wan_circuit`, carrier, carrier circuit ID, contracted and capacity-override bps, site override, public-dashboard eligibility, display rank | n/a |
 | `Site`, `Tag`, `Group` | Navigation and policy scoping | `name` |
+| `Region` | A group of sites, which may be inside another region (META-014). SQLite and the sites don't use it yet | parent and `name`, the letters A to Z without regard to case |
 | `Collector` | A polling position; every observation names one | `name` |
 | `CollectionPolicy` | Ordered rule document stored verbatim as JSON-compatible data; `vakr.policy` interprets it | `name` |
 | `IdentityHistoryEntry` | One identity decision: outcome, source, prior and observed `ifIndex`, scores, evidence, actor (IFID-005) | append-only |

@@ -26,7 +26,7 @@ from typing import Any
 from uuid import UUID
 
 from vakr.adapters.memory.metadata_specs import TableSpec
-from vakr.adapters.memory.metadata_store import Transaction
+from vakr.adapters.memory.metadata_store import Transaction, require_unique
 from vakr.adapters.memory.paging import paginate
 from vakr.domain.checks import require_unchanged
 from vakr.domain.enums import AdminState
@@ -206,13 +206,10 @@ class MemoryTable[E, I: UUID, F]:
             None
 
         Raises:
-            DuplicateError: If another record has the same name.
+            DuplicateError: If another record has the same natural key.
             NotFoundError: If a referenced record is missing.
         """
-        if self._spec.named:
-            other: Any = self.get_by_name(record.name)
-            if other is not None and other.id != record.id:
-                raise DuplicateError(self._spec.table, "name", record.name)
+        require_unique(self._spec.table, record, self._tx.records(self._spec.table))
         for table, key in self._spec.references(record):
             if self._tx.get(table, key) is None:
                 raise NotFoundError(table, key)

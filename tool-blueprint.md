@@ -4836,6 +4836,7 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 | Region fields (`[[regions]]`) | `name` (required), `code`, `parent` (a reference to a region), `description`, `uuid`; through the API and the web UI also `retired` |
 | Regions per file, and in all | 1,000, as sites |
 | Depth of regions | 16 levels; a region with no parent is level 1 |
+| Paths that one refused reference lists | 5, then a count of the rest |
 | Region name / code length | 255 (E.26) / 40 characters, on one line |
 | Region name | unique in its parent, without regard to case, retired regions included |
 | Site name | unique in its region, or among the sites with no region; retired sites included |
@@ -4861,7 +4862,7 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 
 **Regions and sites.**
 
-5. **How a reference is read.** A site names its region, a region its parent, and a device its site. The text is compared in this order, with records in use only: a UUID; a name; a code; a path from the top region down, such as `Americas > Central > Site-2`. The first of the four that matches decides. If it matches two records, the reference is refused, and the message lists their paths. A site's name is compared exactly, as before; a region's name and every code without regard to case. An export writes the name where it is enough, else the code, else the path.
+5. **How a reference is read.** A site names its region, a region its parent, and a device its site. The text is compared in this order, with records in use only: a UUID; a name; a code; a path from the top region down, such as `Americas > Central > Site-2`. The first of the four that matches decides. If it matches two records, the reference is refused, and the message lists their paths. A site's name is compared exactly, as before; a region's name and every code without regard to case. Spaces around `>` don't count. An export writes the name where it is enough, else the code, else the path, else the UUID. Only the UUID is enough for a record at the top whose name repeats inside a region, because its path is its name alone. A refusal shows the UUID beside such a path.
 6. **`>` separates the names in a path.** So a region or a site cannot be created or renamed with `>` in its name. A name that already holds one stays, and other fields of that record can still be changed.
 7. **Changes that move a region are checked as a whole, in the write transaction:** no loop, the depth of everything inside it, and unique names at the new place. As for a device and its site (E.37 decision 14), each writer reads the region again after its own writes, so a removal and a concurrent write never leave a site or a region in use inside a retired region.
 8. **Retired, never deleted** (META-009). A region with a site or a region in use is not retired: 409 `refused`, with the counts. Retired sites don't hold a region. A site or a region whose region is retired can't be restored until that region is.

@@ -17,6 +17,8 @@ import pytest
 
 from tests.contract import contract_samples as s
 from vakr.adapters.memory import MemoryTelemetry, MemoryTelemetryStore, memory_uow_factory
+from vakr.adapters.memory.metadata_store import MemoryMetadataStore
+from vakr.adapters.memory.metadata_uow import MemoryUnitOfWork
 from vakr.adapters.memory.paging import paginate
 from vakr.domain.errors import ConflictError, DuplicateError, ValidationError
 from vakr.domain.inventory import API_MANAGED
@@ -76,6 +78,33 @@ def test_db001_overlapping_adds_detect_duplicates_at_commit() -> None:
             second.commit()
         with pytest.raises(DuplicateError):
             third.commit()
+
+
+def test_meta014_overlapping_region_names_are_found_at_commit() -> None:
+    """META-014: two units of work adding one name in one parent: the later commit fails.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = MemoryMetadataStore()
+    top = s.region()
+    with MemoryUnitOfWork(store) as uow:
+        uow.regions.add(top)
+        uow.commit()
+    with MemoryUnitOfWork(store) as first, MemoryUnitOfWork(store) as second:
+        first.regions.add(s.region("Central", parent_id=top.id))
+        second.regions.add(s.region("CENTRAL", parent_id=top.id))
+        first.commit()
+        with pytest.raises(DuplicateError):
+            second.commit()
+    with MemoryUnitOfWork(store) as uow:
+        assert uow.regions.list_page(PageRequest()).total == 2
 
 
 def test_forged_cursor_with_wrong_types_is_rejected() -> None:

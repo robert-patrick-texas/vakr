@@ -47,6 +47,7 @@ from vakr.domain.ids import (
     ObservationId,
     PolicyId,
     PollId,
+    RegionId,
     SiteId,
     TagId,
     new_id,
@@ -61,6 +62,7 @@ from vakr.domain.observations import (
     SnmpDeviceObservation,
 )
 from vakr.domain.quality import Quality
+from vakr.domain.regions import Region
 from vakr.domain.status_observations import InterfaceStatusObservation
 
 T0 = datetime(2026, 10, 1, tzinfo=UTC)
@@ -86,6 +88,23 @@ def site(name: str = "Dallas DC1", **overrides: Any) -> Site:
     base: dict[str, Any] = {"id": new_id(SiteId), "name": name, "code": "DAL1"}
     base["managed_by"] = API_MANAGED
     return Site(**base | overrides)
+
+
+def region(name: str = "Americas", **overrides: Any) -> Region:
+    """Build a region with no parent.
+
+    Args:
+        name: Region name.
+        **overrides: Field values to replace.
+
+    Returns:
+        Region: The region.
+
+    Raises:
+        None
+    """
+    base: dict[str, Any] = {"id": new_id(RegionId), "name": name, "managed_by": API_MANAGED}
+    return Region(**base | overrides)
 
 
 def tag(name: str = "wan", **overrides: Any) -> Tag:

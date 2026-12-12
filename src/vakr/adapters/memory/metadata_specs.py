@@ -12,8 +12,8 @@ Safety:
     Pure functions over frozen records.
 
 Example:
-    >>> DEVICE.table, POLICY.named
-    ('device', True)
+    >>> DEVICE.table, REGION.table
+    ('device', 'region')
 """
 
 from collections.abc import Callable, Iterable
@@ -25,6 +25,7 @@ from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.domain.interfaces import INTERFACE_FIXED_FIELDS, Interface
 from vakr.domain.inventory import DEVICE_FIXED_FIELDS, RECORD_FIXED_FIELDS, Device, Site
 from vakr.domain.paging import CursorKey
+from vakr.domain.regions import Region
 from vakr.ports.metadata.filters import DeviceFilter, InterfaceFilter
 
 type Ref = tuple[str, UUID]
@@ -37,7 +38,6 @@ class TableSpec:
 
     Attributes:
         table: Table name in ``MemoryMetadataStore.tables``.
-        named: Whether ``name`` is a unique natural key.
         sort_key: Total list order; ends with the record ID.
         matches: ``(record, where)`` to whether the record is listed.
         references: Records this record points at, which must exist.
@@ -45,7 +45,6 @@ class TableSpec:
     """
 
     table: str
-    named: bool
     sort_key: Callable[[Any], CursorKey]
     matches: Callable[[Any, Any], bool]
     references: Callable[[Any], Iterable[Ref]]
@@ -201,19 +200,34 @@ def _site_refs(site: Site) -> Iterable[Ref]:
     return [("tag", t) for t in site.tags]
 
 
-DEVICE = TableSpec("device", True, _by_name, _device_matches, _device_refs, DEVICE_FIXED_FIELDS)
+def _region_refs(region: Region) -> Iterable[Ref]:
+    """Return the region another one is inside.
+
+    Args:
+        region: The region.
+
+    Returns:
+        Iterable[Ref]: One reference, or none at the top.
+
+    Raises:
+        None
+    """
+    return [("region", region.parent_id)] if region.parent_id is not None else []
+
+
+DEVICE = TableSpec("device", _by_name, _device_matches, _device_refs, DEVICE_FIXED_FIELDS)
 INTERFACE = TableSpec(
     "interface",
-    False,
     lambda i: (str(i.device_id), i.if_name, str(i.id)),
     _interface_matches,
     _interface_refs,
     INTERFACE_FIXED_FIELDS,
 )
-SITE = TableSpec("site", True, _by_name, _any, _site_refs, RECORD_FIXED_FIELDS)
-TAG = TableSpec("tag", True, _by_name, _any, _none, RECORD_FIXED_FIELDS)
-GROUP = TableSpec("group", True, _by_name, _any, _none, RECORD_FIXED_FIELDS)
+SITE = TableSpec("site", _by_name, _any, _site_refs, RECORD_FIXED_FIELDS)
+REGION = TableSpec("region", _by_name, _any, _region_refs, RECORD_FIXED_FIELDS)
+TAG = TableSpec("tag", _by_name, _any, _none, RECORD_FIXED_FIELDS)
+GROUP = TableSpec("group", _by_name, _any, _none, RECORD_FIXED_FIELDS)
 POLICY = TableSpec(
-    "policy", True, lambda p: (p.order, p.name, str(p.id)), _any, _none, RECORD_FIXED_FIELDS
+    "policy", lambda p: (p.order, p.name, str(p.id)), _any, _none, RECORD_FIXED_FIELDS
 )
-COLLECTOR = TableSpec("collector", True, _by_name, _any, _none, RECORD_FIXED_FIELDS)
+COLLECTOR = TableSpec("collector", _by_name, _any, _none, RECORD_FIXED_FIELDS)

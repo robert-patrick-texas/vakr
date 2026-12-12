@@ -37,6 +37,7 @@ from vakr.domain.errors import ValidationError
 
 DeviceId = NewType("DeviceId", UUID)
 InterfaceId = NewType("InterfaceId", UUID)
+RegionId = NewType("RegionId", UUID)
 SiteId = NewType("SiteId", UUID)
 TagId = NewType("TagId", UUID)
 GroupId = NewType("GroupId", UUID)

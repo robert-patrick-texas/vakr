@@ -17,6 +17,7 @@ which is what a "last seen" time or a failure counter needs).
 Dependencies:
     threading: The commit lock.
     vakr.domain.errors: Conflict and duplicate errors.
+    vakr.domain.regions: How region names compare.
 
 Safety:
     Records are frozen dataclasses, so sharing them between transactions
@@ -29,25 +30,66 @@ Example:
 """
 
 import threading
+from collections.abc import Callable, Hashable, Iterable
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
 from vakr.domain.errors import ConflictError, DuplicateError
+from vakr.domain.regions import fold_case
 
 TABLES = (
     "device", "interface", "site", "tag", "group", "policy", "collector",
     "identity_history", "audit", "review", "user", "session", "kiosk_token", "login_failure",
     "dashboard", "replication_token",
-    "operation",
+    "operation", "region",
 )  # fmt: skip
+
+
+@dataclass(frozen=True, slots=True)
+class UniqueKey:
+    """A table's natural key besides the ID.
+
+    Attributes:
+        field: The field an error names.
+        value: The value no two records share.
+    """
+
+    field: str
+    value: Callable[[Any], Hashable]
+
+
+_NAME = UniqueKey("name", lambda r: r.name)
 UNIQUE = {
-    "device": "name", "site": "name", "tag": "name", "group": "name", "policy": "name",
-    "collector": "name", "user": "username", "dashboard": "name",
+    "device": _NAME, "site": _NAME, "tag": _NAME, "group": _NAME, "policy": _NAME,
+    "collector": _NAME, "user": UniqueKey("username", lambda r: r.username), "dashboard": _NAME,
+    "region": UniqueKey("name", lambda r: (r.parent_id, fold_case(r.name))),
 }  # fmt: skip
-"""Tables with a natural key besides the ID, and the attribute that holds it."""
+"""Tables with a natural key; a region's name is unique in its parent (E.41)."""
 UNVERSIONED = frozenset({"session", "kiosk_token", "login_failure", "replication_token"})
 TOMBSTONE: Any = object()
 """Staged in ``pending`` for a row this transaction deleted."""
+
+
+def require_unique(table: str, record: Any, others: Iterable[Any]) -> None:
+    """Refuse a record whose natural key another record has.
+
+    Args:
+        table: Table name.
+        record: The record to store.
+        others: The records to compare with; the record itself is skipped.
+
+    Returns:
+        None
+
+    Raises:
+        DuplicateError: If the key is taken.
+    """
+    if (key := UNIQUE.get(table)) is None:
+        return
+    value = key.value(record)
+    if any(other.id != record.id and key.value(other) == value for other in others):
+        raise DuplicateError(table, key.field, getattr(record, key.field))
 
 
 class MemoryMetadataStore:
@@ -230,12 +272,5 @@ class Transaction:
         staged = self.pending[table].get(key)
         if staged is TOMBSTONE:
             return  # a deletion frees its name; there is nothing to compare
-        if (attribute := UNIQUE.get(table)) is not None:
-            name = getattr(staged, attribute)
-            for other in self.store.tables[table].values():
-                if (
-                    getattr(other, attribute) == name
-                    and other.id != key
-                    and other.id not in self.pending[table]
-                ):
-                    raise DuplicateError(table, attribute, name)
+        pending, stored = self.pending[table], self.store.tables[table].values()
+        require_unique(table, staged, (other for other in stored if other.id not in pending))

@@ -28,10 +28,14 @@ Example:
 """
 
 import logging
+from functools import lru_cache
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from vakr.api.errors import (
@@ -62,11 +66,32 @@ _HTTP_CODES = {
 }  # fmt: skip
 
 
-def _validation_fields(exc: RequestValidationError) -> list[FieldProblem]:
+@lru_cache(maxsize=256)
+def _names_in(model: Any) -> frozenset[str]:
+    """List every field name of a body model, those of nested models included.
+
+    Args:
+        model: The type a route declares for its body.
+
+    Returns:
+        frozenset[str]: The names.
+
+    Raises:
+        None
+    """
+    schema = TypeAdapter(model).json_schema()
+    models = (schema, *schema.get("$defs", {}).values())
+    return frozenset(name for each in models for name in each.get("properties", ()))
+
+
+def _validation_fields(exc: RequestValidationError, route: object) -> list[FieldProblem]:
     """Turn FastAPI validation errors into field problems without input values.
+
+    A field refused by its old name is told its new one, where the body takes that (E.41).
 
     Args:
         exc: The validation error.
+        route: The route that refused the request.
 
     Returns:
         list[FieldProblem]: Field path and rule message per problem.
@@ -75,11 +100,13 @@ def _validation_fields(exc: RequestValidationError) -> list[FieldProblem]:
         None
     """
     problems = []
+    body = route.body_field if isinstance(route, APIRoute) else None
+    takes = _names_in(body.field_info.annotation) if body else frozenset()
     for error in exc.errors()[:MAX_FIELDS]:
         loc = error.get("loc", ())
         path = ".".join(str(part) for part in loc if part not in _LOCATIONS)
         why = str(error.get("msg", "invalid"))
-        if error.get("type") == "extra_forbidden" and loc[-1] in RENAMED:
+        if error.get("type") == "extra_forbidden" and RENAMED.get(loc[-1]) in takes:
             why += f"; {loc[-1]} is now {RENAMED[loc[-1]]}"
         problems.append(FieldProblem(path or "request", why))
     return problems
@@ -165,7 +192,9 @@ def install_handlers(app: FastAPI) -> None:
         Raises:
             None
         """
-        fields = _validation_fields(exc) if isinstance(exc, RequestValidationError) else []
+        route = request.scope.get("route")
+        known = isinstance(exc, RequestValidationError)
+        fields = _validation_fields(exc, route) if known else []
         return envelope_response(422, "invalid_request", "the request is not valid",
                                  request_id_of(request), fields=fields)  # fmt: skip
 

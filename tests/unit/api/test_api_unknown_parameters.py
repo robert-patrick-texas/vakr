@@ -54,7 +54,7 @@ TOKENLESS = ANONYMOUS_PATHS | {"/api/v1/auth/logout"}
 VALUE = "do-not-echo-me"
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def kit() -> ApiKit:
     """Build one app with an operator and an admin.
 

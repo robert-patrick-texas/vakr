@@ -226,6 +226,10 @@ def test_meta013_annotate_tag_and_find_the_unclassified() -> None:
     old = admin.patch(url, json={"version": 2, "provider": "Example"}, headers=csrf)
     assert (old.status_code, fields_of(old)) == (422, ["body.provider"])  # E.41: no old names
     assert "provider is now carrier" in old.text
+    other = admin.post(DEVICES, json={"name": "e2", "address": "192.0.2.11", "provider": "Example"},
+                       headers=csrf)  # fmt: skip
+    assert (other.status_code, fields_of(other)) == (422, ["body.provider"])
+    assert "is now" not in other.text  # a device never had a carrier, so there is no hint
     wrong = admin.patch(url, json={"version": 2, "interest": "secondary", "high_priority": True},
                         headers=csrf)  # fmt: skip
     assert (wrong.status_code, fields_of(wrong)) == (422, ["body.high_priority"])

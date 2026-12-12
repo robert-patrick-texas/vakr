@@ -6,6 +6,10 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-12
+
+Every time that vakr shows to a person is now in one master time zone, America/New_York unless you set another. The collector now stops within its time limit, and an internal scheduler error no longer loses track of polls. This release has breaking changes: read the Additional Notes before you update.
+
 ### Changed
 
 - **One master time zone for every person and view, `America/New_York` by default** (the Architect's decision of 2026-12-10, ADR-039; TIME-002, TIME-003). Until now an empty `time.timezone` meant the host's zone; the host's zone no longer counts. To keep another zone, set `time.timezone` in `/etc/vakr/config.toml`, for example `"UTC"` or `"Europe/Berlin"`. `vakr config upgrade`, which self-update runs, writes `America/New_York` in place of an empty value (configuration migration 1 to 2), and a file at `config_version` 2 must name a zone. The web UI, the TUI, and command-line text show every time in this zone, on the 24-hour clock, with the zone named, such as `2026-12-10 14:03:22 EST`; no page uses UTC or the browser's zone any more. New backup and download file names carry the time in the master time zone with its offset, as hirdir writes them: `metadata-20261112T210000-0500.db`. Backups named by earlier releases are still found. Field-kit bundle names, `vakr check health` messages, and audit summaries use the master time zone too. `time.timezone` and a site's time zone must name an IANA zone; `localtime`, `posixrules` and `Factory` are refused. A command that cannot read the zone uses America/New_York and says why on stderr. After `time.timezone` changes, reload open pages and kiosk displays. Storage, the API, `--json` output, export content, and logs stay in UTC (TIME-004). The session answer (`GET /api/v1/auth/session`, sign-in, kiosk setup) gains `timezone`, the zone's IANA name.
@@ -35,6 +39,11 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### Additional Notes
 
+- **Before you update, check three things:**
+  - **Time zone.** If `time.timezone` is empty, vakr changes from the host's zone to America/New_York. To keep another zone, set it, for example `"Europe/Berlin"`. If it holds `localtime`, `posixrules` or `Factory`, set an IANA name, or the configuration fails validation.
+  - **Stop grace.** If `scheduler.shutdown_grace` is above 60 seconds, lower it. Otherwise `vakr self-update` rolls the update back.
+  - **File names.** If a script looks for backup or download files by name, change it: the time in a name now ends in the zone's offset, such as `-0500`, not `Z`.
+- The update changes the configuration to `config_version` 2, and no database schema. `vakr self-update` first backs up the configuration and the databases, except `telemetry.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release. On two positions, update the peer right after the primary.
 - **CPython 3.15.3 is held back; vakr stays on 3.15.2** (the `make updates` row `Python (interpreter uv selects)`; TOOLS-004, recorded 2026-12-10). 3.15.3 came out on 2026-12-08. python-build-standalone built it on 2026-12-10, after uv 0.13.14, the newest uv, came out. uv installs only the builds its own release lists, so neither development hosts nor the package builder can install 3.15.3 yet. It is tested again when uv publishes its next release.
 - **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, retested 2026-11-14, 2026-11-26, 2026-12-03, 2026-12-04, 2026-12-10, and 2026-12-12). TypeScript 7.0 has no JavaScript API until 7.1, which is only a release candidate. typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). The unit tests and the build pass with it. 6.0.3 passes all of them. TypeScript 7 is tested again when TypeScript publishes its next release, and whenever SvelteKit or typescript-eslint adds support for the 7.x API.
 

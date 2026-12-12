@@ -176,7 +176,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `POST /api/v1/kiosk-tokens` | admin | `{"label": "noc-wall", "lifetime": "90d"}` (lifetime optional, 1 to 365 days): 201 with the record and the token, which no other answer ever holds; 409 for a taken label |
 | `DELETE /api/v1/kiosk-tokens/{kiosk_uuid}` | admin | 204; revokes the token, and every display holding it is refused from its next request |
 | `GET /api/v1/overview` | operator | The overview dashboard: device counts, health, high-priority and WAN rows, top utilization and errors, event feeds, filter choices (`window`) |
-| `GET /api/v1/devices` | operator | The device list in Attention, Active, Offline order, with counts and health; `search`, `bucket` (repeatable), `freshness` (repeatable: `fresh`, `stale`, `never`), `collector` (devices that position has evidence for), `sort` (`status`, `name`, `site`, `age`), `include_retired`, and `site`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `admin_state` to browse by grouping; paged |
+| `GET /api/v1/devices` | operator | The device list in Attention, Active, Offline order, with counts and health; `search`, `bucket` (repeatable), `freshness` (repeatable: `fresh`, `stale`, `never`), `collector` (devices that position has evidence for), `sort` (`status`, `name`, `site`, `age`), `include_retired`, and `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `admin_state` to browse by grouping; paged |
 | `GET /api/v1/devices/{device_uuid}` | operator | The device screen: facts, every position's verdict, warnings, the interface table |
 | `GET /api/v1/device-lookup?key=` | operator | The same device screen for an exact display name, else a device UUID, as `vakr status DEVICE` takes it; `key` is 1 to 1,024 characters; 404 `not_found` when nothing matches |
 | `GET /api/v1/devices/{device_uuid}/interfaces` | operator | The device's interfaces, sticky, WAN, and high-priority first; `search`, `sort`, `interest` (`primary` or `secondary`), `unclassified` (not yet classified, META-013), `collector`; paged |
@@ -187,7 +187,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `POST /api/v1/devices/move` | admin | `{"devices": [...], "site": "dal1"}` (`null` for no site): give 1 to 500 devices one site, all or nothing; answers `changed` and `unchanged` |
 | `POST /api/v1/devices/retire` | admin | `{"devices": [...]}`: retire 1 to 500 devices, all or nothing; answers `changed` and `unchanged` |
 | `GET /api/v1/devices/{device_uuid}/history/reachability` | operator | Latency, loss, jitter, and the per-probe smoke, one set per position (graph parameters below) |
-| `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `wan`, `interest`, `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
+| `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `wan`, `interest`, `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
 | `GET /api/v1/interfaces/{interface_uuid}` | operator | Identity and annotations (names, `ifIndex`, speeds, addresses, lifecycle, and the circuit: `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`) plus current values from one position |
 | `GET /api/v1/interfaces/{interface_uuid}/history/traffic` | operator | Inbound and outbound bit/s per position, with the capacity as one reference line, or one for each direction when they differ |
 | `GET /api/v1/interfaces/{interface_uuid}/history/packets` | operator | Packets per second |
@@ -203,18 +203,20 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/operations` | operator | Admin operations newest first; `device`, `state` (repeatable); paged |
 | `GET /api/v1/operations/{operation_uuid}` | operator | One operation: state, requester, times, collector, and the result or the reason |
 | `GET /api/v1/identity-reviews` | operator | Open reviews with candidates, oldest first; `device`; paged |
-| `GET /api/v1/sites`, `/tags`, `/groups` | operator | Name-ordered pages; their UUIDs are the `site`, `tag`, `group` filters. Every site is listed, with `retired` |
+| `GET /api/v1/sites`, `/regions`, `/tags`, `/groups` | operator | Name-ordered pages; their UUIDs are the `site`, `region`, `tag`, `group` filters. Every site and region is listed, with `retired`. `/sites` takes `region` |
 | `GET /api/v1/sites/{site_uuid}` | operator | The site's editable record: the `[[sites]]` fields, `retired`, `devices` (how many devices name it, retired ones included), `managed_by`, `managed_by_source`, `editable`, `version` |
 | `POST /api/v1/sites` | admin | Add a site (below): 201 with the record; 422 naming each field |
 | `PATCH /api/v1/sites/{site_uuid}` | admin | `{"version": N, ...}` with the fields that change, `null` to clear one; `"retired": false` restores a retired site; 409 `managed_by_file`, `conflict`, or `refused` |
 | `DELETE /api/v1/sites/{site_uuid}` | admin | Retire the site (the soft delete): 200 with the retired record; optional `version`; 409 `refused` while any device names it |
+| `GET /api/v1/regions/{region_uuid}` | operator | The region's editable record: the fields of the list, and `changes` and `warnings`, which are empty for a read |
+| `POST /api/v1/regions`, `PATCH` and `DELETE /api/v1/regions/{region_uuid}` | admin | Add, change, retire or restore a region (below) |
 | `GET /api/v1/collectors` | operator | Each polling position with its latest health report and spool level; paged |
 | `GET /api/v1/collectors/{collector_uuid}/health` | operator | One collector |
 | `GET /api/v1/rankings/utilization` | operator | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with the capacity in each direction (`in_capacity_bps`, `in_capacity_source`, `out_capacity_bps`, `out_capacity_source`), coverage and excluded interfaces |
 | `GET /api/v1/rankings/errors` | operator | Top N by valid error deltas, with errors per million packets when known |
 | `GET /api/v1/high-priority` | operator | Primary-interest interfaces in priority order; paged |
 | `GET /api/v1/wan-circuits` | operator | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
-| `GET /api/v1/search?q=` | operator | Plain substring search over devices, interfaces, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
+| `GET /api/v1/search?q=` | operator | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
 | `GET /api/v1/exports/interfaces/{interface_uuid}/history/{kind}` | operator | The graph as a CSV or JSON file (`format`); same parameters as the graph |
 | `GET /api/v1/exports/devices/{device_uuid}/history/reachability` | operator | Latency and loss as a file |
 | `GET /api/v1/exports/rankings/{utilization\|errors}` | operator | A ranking as a file |
@@ -223,7 +225,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/replication/observations/state` | replication token | This node's role, position, and newest promotion, and each of its own collectors with the oldest and newest sequence number its replication log holds (MPOS-004) |
 | `GET /api/v1/replication/observations?collector=&after=&limit=` | replication token | Up to 10,000 of a local collector's observations logged after `after`, oldest first, as checksummed envelopes, and at most 6 MiB; `next_after`, `has_more`, `oldest_seq`, `newest_seq`, and `missing` (observations retention removed before they were asked for). Another node's collector is 404 |
 | `GET /api/v1/dashboards` | operator | Custom dashboards by name (name, description, widget count, refresh, last change, version); paged |
-| `POST /api/v1/dashboards` | admin | `{"name", "description", "refresh_s", "widgets": [...]}`: 201 with the definition; 409 for a taken name; 422 naming the field (such as `widgets[1].criteria.site_id`) for a bound or an interface, site, tag, or group that does not exist |
+| `POST /api/v1/dashboards` | admin | `{"name", "description", "refresh_s", "widgets": [...]}`: 201 with the definition; 409 for a taken name; 422 naming the field (such as `widgets[1].criteria.site_id`) for a bound or an interface, site, region, tag, or group that does not exist |
 | `GET /api/v1/dashboards/{dashboard_uuid}` | operator | The definition: widgets in the [dashboards](dashboards.md#the-widget-format) JSON, `version`, who changed it last |
 | `PATCH /api/v1/dashboards/{dashboard_uuid}` | admin | `{"version": N, ...}` with the fields that change; 409 `conflict` when someone saved since version N (reload and apply the change again) |
 | `DELETE /api/v1/dashboards/{dashboard_uuid}` | admin | 204; kiosk displays showing it say so at their next refresh |
@@ -242,6 +244,10 @@ $ curl -s --unix-socket /run/vakr/api.sock -X POST http://localhost/api/v1/devic
     -H 'Content-Type: application/json' \
     -d '{"name": "edge9.example.net", "address": "192.0.2.9", "credential": "network-v2c", "tags": ["wan"]}'
 ```
+
+**Regions and sites in answers.** A region is `id`, `name`, `code`, `path` (the names from the top region down, such as `Americas > Central`), `parent`, `description`, `retired`, `sites` and `regions` (how many in use are directly inside it), `managed_by`, `managed_by_source`, `editable`, and `version`. A site's `region` and a region's `parent` are `{"id", "name", "path"}`, or `null` for none. A request body names a region in text instead. Two sites in different regions may have one name. So a device row has `region` beside `site`, and an interface's `ref` has `region` (the path, or `null`) beside `site`. The ranking exports have a `region` column. A site with no code has `"code": null`.
+
+**The region filter.** `region=<uuid>` takes in every region inside that region. An interface's region is that of its own site, else its device's. With `site` as well, both must match. An unknown UUID gives an empty list, as for a site. The lists of sites, devices, interfaces and WAN circuits take it, and both rankings with their export (META-014).
 
 **Adding and changing sites.** `POST /api/v1/sites` takes the keys of a `[[sites]]` table ([inventory](inventory.md#adding-and-changing-sites-by-hand)): `name` (required, unique among all sites, retired ones included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description` (at most 4,096 characters). A refusal is 422 with one entry per field. The site is API-managed. A change to a site `inventory.toml` manages is 409 `managed_by_file`. `DELETE` retires the site, the soft delete: it keeps its name, and no device may name it until a `PATCH` with `"retired": false` restores it. While any device names the site, retired devices included, `DELETE` answers 409 `refused` with the count; move them first with `POST /api/v1/devices/move`. A rename of a site that devices in `inventory.toml` name is saved with a warning, because the file names sites by name. Each change is audited (`site.create`, `site.update`, `site.retire`) with the admin's name and the request ID.
 

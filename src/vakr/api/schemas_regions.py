@@ -1,14 +1,22 @@
-"""Bodies and answers of the region write endpoints (META-014, E.41).
+"""Bodies and answers of the region endpoints (META-014, E.41).
+
+``RegionOut`` is one region, in the list and in every other answer.
+``RegionRecordOut`` adds what a write did, as for a site. ``path`` tells two
+regions of one name apart, and ``parent`` links to the region around it.
+``sites`` and ``regions`` count what is in use directly inside: a region is
+retired only when both are 0.
 
 Bodies use the keys of a ``[[regions]]`` table, so the file and the API
 describe a region the same way; ``retired`` is the one key the file does not
 have. In a ``PATCH`` an absent field keeps its value and ``null`` clears it
-(``retired`` to false). Unknown fields are refused.
+(``retired`` to false). Unknown fields are refused. A body names the parent in
+text (E.41); an answer gives its ID, name and path.
 
 Dependencies:
     pydantic: Body and answer models.
     vakr.api.schemas_inventory: Field bounds and warnings.
     vakr.inventory.edits: The record.
+    vakr.domain.region_tree: How an answer names a region.
 
 Safety:
     A region holds no secret.
@@ -23,11 +31,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from vakr.api.paging import PageInfo
 from vakr.api.schemas_inventory import Comment, FieldNote, Name, notes
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.references import MAX_REFERENCE
+from vakr.domain.region_tree import RegionRef
 from vakr.domain.regions import MAX_REGION_CODE
 from vakr.inventory.edits.region_writes import RegionRecord
+from vakr.query import to_jsonable
 
 _STRICT = ConfigDict(extra="forbid")
 Reference = Annotated[str, Field(min_length=1, max_length=MAX_REFERENCE)]
@@ -61,14 +72,14 @@ class RegionPatch(_RegionFields):
     )
 
 
-class RegionRecordOut(BaseModel):
-    """A region's editable record, as every write answers it."""
+class RegionOut(BaseModel):
+    """A region (META-014)."""
 
     id: UUID
-    name: str
+    name: str = Field(description="Unique in its parent only.")
     code: str | None
-    parent_id: UUID | None
-    parent: str | None = Field(description="The text that names the region it is inside.")
+    path: str = Field(description="The names from the top region down: Americas > Central.")
+    parent: RegionRef | None = Field(description="The region it is directly inside.")
     description: str
     retired: bool
     sites: int = Field(description="Sites in use directly in it.")
@@ -77,8 +88,42 @@ class RegionRecordOut(BaseModel):
     managed_by_source: str = Field(description="The managing file, or `api`.")
     editable: bool = Field(description="False when a file manages it (META-008).")
     version: int
-    changes: list[str] = Field(description="What this write changed.")
+
+
+class RegionPage(BaseModel):
+    """A page of regions, in name order, retired ones included."""
+
+    items: list[RegionOut]
+    page: PageInfo
+
+
+class RegionRecordOut(RegionOut):
+    """A region's editable record, as the record endpoint and every write answer it."""
+
+    changes: list[str] = Field(description="What this write changed; empty for a read.")
     warnings: list[FieldNote]
+
+
+def region_out(record: RegionRecord) -> dict[str, Any]:
+    """Return a region as the ``RegionOut`` JSON object.
+
+    Args:
+        record: The record.
+
+    Returns:
+        dict[str, Any]: The answer.
+
+    Raises:
+        None
+    """
+    r, owner = record.region, record.region.managed_by
+    return {
+        "id": str(r.id), "name": r.name, "code": r.code, "path": record.path,
+        "parent": to_jsonable(record.parent), "description": r.description,
+        "retired": r.retired, "sites": record.sites, "regions": record.regions,
+        "managed_by": owner.kind.value, "managed_by_source": owner.source,
+        "editable": owner.kind is ManagedByKind.API, "version": r.version,
+    }  # fmt: skip
 
 
 def region_json(record: RegionRecord) -> dict[str, Any]:
@@ -93,12 +138,5 @@ def region_json(record: RegionRecord) -> dict[str, Any]:
     Raises:
         None
     """
-    r, owner = record.region, record.region.managed_by
-    return {
-        "id": str(r.id), "name": r.name, "code": r.code,
-        "parent_id": str(r.parent_id) if r.parent_id else None, "parent": record.parent,
-        "description": r.description, "retired": r.retired, "sites": record.sites,
-        "regions": record.regions, "managed_by": owner.kind.value,
-        "managed_by_source": owner.source, "editable": owner.kind is ManagedByKind.API,
-        "version": r.version, "changes": list(record.changes), "warnings": notes(record.warnings),
-    }  # fmt: skip
+    return region_out(record) | {
+        "changes": list(record.changes), "warnings": notes(record.warnings)}  # fmt: skip

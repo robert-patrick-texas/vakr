@@ -26,6 +26,7 @@ from typing import Any
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import RegionId, new_id
 from vakr.domain.ownership import API_MANAGED
+from vakr.domain.region_tree import join_path
 from vakr.domain.regions import Region
 from vakr.inventory.edits.fields import only_keys
 from vakr.inventory.edits.ownership import require_api_owner
@@ -111,7 +112,8 @@ class RegionEditor:
             audit(uow, self._clock.now_utc(), actor, "region.create", ("region", region.id),
                   f"{region.name}: {'; '.join(changes)}", request_id)  # fmt: skip
             uow.commit()
-        return RegionRecord(region, parent, 0, 0, changes)
+        path = join_path(tree.names(region.id))
+        return RegionRecord(region, path, tree.ref(region.parent_id), 0, 0, changes)
 
     def update(self, region_id: RegionId, changes: Mapping[str, Any], *, version: int | None,
                actor: str, request_id: str | None = None) -> RegionRecord:  # fmt: skip

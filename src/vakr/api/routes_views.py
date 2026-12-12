@@ -15,7 +15,7 @@
   capacity, in name order; group by ``ref.carrier`` or ``ref.site``
   (DASH-002).
 - ``GET /api/v1/search?q=``: plain substring search over devices,
-  interfaces, sites, carriers, circuits, tags, and groups; interface hits
+  interfaces, regions, sites, carriers, circuits, tags, and groups; interface hits
   carry the UUIDs that open full history (UI-017).
 
 All need the operator role.
@@ -215,7 +215,7 @@ async def wan_circuits(
     Args:
         _: The caller.
         context: The services.
-        scope: Site, tag, group, carrier, circuit filters (WAN only is always applied).
+        scope: Site, region, tag, group, carrier, circuit filters (WAN only is always applied).
         collector: Position whose current values to show.
         limit: Page size (500 by default, so one page covers a typical site list).
         cursor: ``page.next_cursor`` of the previous page.
@@ -238,7 +238,7 @@ async def search(
     q: Annotated[str, Query(min_length=1, max_length=SEARCH_TEXT_MAX)],
     per_kind: Annotated[int, Query(ge=1, le=MAX_PAGE_LIMIT)] = SEARCH_HITS_PER_KIND,
 ) -> JSONResponse:
-    """Search devices, interfaces, sites, carriers, circuits, tags, and groups.
+    """Search devices, interfaces, regions, sites, carriers, circuits, tags, and groups.
 
     Args:
         _: The caller.

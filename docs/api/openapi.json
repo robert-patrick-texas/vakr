@@ -671,7 +671,7 @@
         "type": "object"
       },
       "CriteriaView": {
-        "description": "A widget's filters, with the names they refer to (for headings and kiosk text).\n\nAttributes:\n    site: Site name, if filtered by site.\n    tag: Tag name, if filtered by tag.\n    group: Group name, if filtered by group.\n    carrier: Carrier, if filtered by carrier.\n    wan_only: Only WAN circuits.\n    interest: ``primary`` or ``secondary``, if filtered by interest.\n    text: The whole filter in words, such as ``site Dallas DC1, WAN only``.",
+        "description": "A widget's filters, with the names they refer to (for headings and kiosk text).\n\nAttributes:\n    site: Site name with its region, such as ``Dallas (Americas > Central)``, if\n        filtered by site.\n    region: The path of the region, if filtered by region.\n    tag: Tag name, if filtered by tag.\n    group: Group name, if filtered by group.\n    carrier: Carrier, if filtered by carrier.\n    wan_only: Only WAN circuits.\n    interest: ``primary`` or ``secondary``, if filtered by interest.\n    text: The whole filter in words, such as ``site Dallas DC1, WAN only``.",
         "properties": {
           "carrier": {
             "anyOf": [
@@ -706,6 +706,17 @@
             ],
             "title": "Interest"
           },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
           "site": {
             "anyOf": [
               {
@@ -739,6 +750,7 @@
         },
         "required": [
           "site",
+          "region",
           "tag",
           "group",
           "carrier",
@@ -1336,6 +1348,18 @@
             ],
             "title": "Group Id"
           },
+          "region_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Id"
+          },
           "site_id": {
             "anyOf": [
               {
@@ -1904,7 +1928,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.",
         "properties": {
           "address": {
             "title": "Address",
@@ -1969,6 +1993,9 @@
             "title": "Positions",
             "type": "array"
           },
+          "region": {
+            "$ref": "#/components/schemas/Reading"
+          },
           "site": {
             "$ref": "#/components/schemas/Reading"
           },
@@ -1994,6 +2021,7 @@
           "name",
           "address",
           "site",
+          "region",
           "tags",
           "admin_state",
           "status",
@@ -2411,7 +2439,7 @@
         "type": "object"
       },
       "FilterOptions": {
-        "description": "Quick-filter choices (12.2 widget 8, UI-009).\n\nAttributes:\n    carriers: Carrier names on interfaces, in natural order.\n    sites: ``(site UUID, name)`` pairs.\n    tags: ``(tag UUID, name)`` pairs.\n    groups: ``(group UUID, name)`` pairs.\n    wan_circuits: How many interfaces are WAN circuits.",
+        "description": "Quick-filter choices (12.2 widget 8, UI-009).\n\nAttributes:\n    carriers: Carrier names on interfaces, in natural order.\n    sites: ``(site UUID, text)`` pairs; the text has the region, as in\n        ``Dallas (Americas > Central)``, because two sites may share a name.\n    regions: ``(region UUID, path)`` pairs.\n    tags: ``(tag UUID, name)`` pairs.\n    groups: ``(group UUID, name)`` pairs.\n    wan_circuits: How many interfaces are WAN circuits.",
         "properties": {
           "carriers": {
             "items": {
@@ -2435,6 +2463,23 @@
               "type": "array"
             },
             "title": "Groups",
+            "type": "array"
+          },
+          "regions": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Regions",
             "type": "array"
           },
           "sites": {
@@ -2479,6 +2524,7 @@
         "required": [
           "carriers",
           "sites",
+          "regions",
           "tags",
           "groups",
           "wan_circuits"
@@ -2863,6 +2909,18 @@
               }
             ],
             "title": "Interest"
+          },
+          "region_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Id"
           },
           "site_id": {
             "anyOf": [
@@ -3384,7 +3442,7 @@
         "type": "object"
       },
       "InterfaceRef": {
-        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
+        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any;\n        other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
         "properties": {
           "alias": {
             "title": "Alias",
@@ -3456,6 +3514,17 @@
             "title": "Name",
             "type": "string"
           },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
           "site": {
             "anyOf": [
               {
@@ -3476,6 +3545,7 @@
           "alias",
           "description",
           "site",
+          "region",
           "carrier",
           "carrier_circuit_id",
           "enterprise_circuit_id",
@@ -4988,6 +5058,121 @@
         "title": "RegionCreate",
         "type": "object"
       },
+      "RegionOut": {
+        "description": "A region (META-014).",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "editable": {
+            "description": "False when a file manages it (META-008).",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "managed_by": {
+            "$ref": "#/components/schemas/ManagedByKind"
+          },
+          "managed_by_source": {
+            "description": "The managing file, or `api`.",
+            "title": "Managed By Source",
+            "type": "string"
+          },
+          "name": {
+            "description": "Unique in its parent only.",
+            "title": "Name",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegionRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The region it is directly inside."
+          },
+          "path": {
+            "description": "The names from the top region down: Americas > Central.",
+            "title": "Path",
+            "type": "string"
+          },
+          "regions": {
+            "description": "Regions in use directly in it.",
+            "title": "Regions",
+            "type": "integer"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "sites": {
+            "description": "Sites in use directly in it.",
+            "title": "Sites",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "path",
+          "parent",
+          "description",
+          "retired",
+          "sites",
+          "regions",
+          "managed_by",
+          "managed_by_source",
+          "editable",
+          "version"
+        ],
+        "title": "RegionOut",
+        "type": "object"
+      },
+      "RegionPage": {
+        "description": "A page of regions, in name order, retired ones included.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "title": "RegionPage",
+        "type": "object"
+      },
       "RegionPatch": {
         "additionalProperties": false,
         "description": "Body of ``PATCH /api/v1/regions/{uuid}``: ``version`` plus what changes.",
@@ -5070,10 +5255,10 @@
         "type": "object"
       },
       "RegionRecordOut": {
-        "description": "A region's editable record, as every write answers it.",
+        "description": "A region's editable record, as the record endpoint and every write answer it.",
         "properties": {
           "changes": {
-            "description": "What this write changed.",
+            "description": "What this write changed; empty for a read.",
             "items": {
               "type": "string"
             },
@@ -5114,32 +5299,25 @@
             "type": "string"
           },
           "name": {
+            "description": "Unique in its parent only.",
             "title": "Name",
             "type": "string"
           },
           "parent": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RegionRef"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The text that names the region it is inside.",
-            "title": "Parent"
+            "description": "The region it is directly inside."
           },
-          "parent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id"
+          "path": {
+            "description": "The names from the top region down: Americas > Central.",
+            "title": "Path",
+            "type": "string"
           },
           "regions": {
             "description": "Regions in use directly in it.",
@@ -5171,7 +5349,7 @@
           "id",
           "name",
           "code",
-          "parent_id",
+          "path",
           "parent",
           "description",
           "retired",
@@ -5185,6 +5363,31 @@
           "warnings"
         ],
         "title": "RegionRecordOut",
+        "type": "object"
+      },
+      "RegionRef": {
+        "description": "A region as other records name it: enough to show, to link and to group by.\n\nAttributes:\n    id: Its UUID.\n    name: Its own name, which other regions may share.\n    path: The names from the top region down, such as ``Americas > Central``.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "path"
+        ],
+        "title": "RegionRef",
         "type": "object"
       },
       "ResolutionOut": {
@@ -5399,7 +5602,7 @@
         ]
       },
       "SearchHit": {
-        "description": "One search result.\n\nAttributes:\n    kind: What it is.\n    id: UUID text of the record; ``None`` for a carrier (a name, not a record).\n    label: What to show, such as ``core1 Gi0/0/1``.\n    detail: Context, such as the device's site.\n    matched: Field that matched, such as ``if_alias`` or ``poll_address``.\n    device_id: Device to open, for device and interface hits.\n    interface_id: Interface whose history to open, for interface and circuit hits.",
+        "description": "One search result.\n\nAttributes:\n    kind: What it is.\n    id: UUID text of the record; ``None`` for a carrier (a name, not a record).\n    label: What to show, such as ``core1 Gi0/0/1``.\n    detail: Context: a device's site, or the path of the region that a site or a\n        region is inside.\n    matched: Field that matched, such as ``if_alias`` or ``poll_address``.\n    device_id: Device to open, for device and interface hits.\n    interface_id: Interface whose history to open, for interface and circuit hits.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -5467,6 +5670,7 @@
         "enum": [
           "device",
           "interface",
+          "region",
           "site",
           "carrier",
           "circuit",
@@ -5477,7 +5681,7 @@
         "type": "string"
       },
       "SearchView": {
-        "description": "Global search results, grouped by kind in a fixed order (12.1).\n\nAttributes:\n    text: The normalised search text.\n    hits: Hits, devices first, then interfaces, sites, carriers, circuits, tags, groups.\n    totals: ``(kind, matches)`` per kind, before the per-kind cap.\n    truncated: True when a kind had more matches than shown, or the\n        inventory was larger than one index reads.\n    generated_at: When the view was computed (UTC).",
+        "description": "Global search results, grouped by kind in a fixed order (12.1).\n\nAttributes:\n    text: The normalised search text.\n    hits: Hits, devices first, then interfaces, regions, sites, carriers,\n        circuits, tags, groups.\n    totals: ``(kind, matches)`` per kind, before the per-kind cap.\n    truncated: True when a kind had more matches than shown, or the\n        inventory was larger than one index reads.\n    generated_at: When the view was computed (UTC).",
         "properties": {
           "generated_at": {
             "format": "date-time",
@@ -5780,7 +5984,7 @@
         "type": "object"
       },
       "SiteOut": {
-        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code, if it has one.\n    region: The text that names its region, if any (E.41).\n    time_zone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
+        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code; ``None`` for a site that still needs one (META-015).\n    region: The region it is directly in, if any: link by ``id``, group and\n        show by ``path`` (META-014).\n    time_zone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
         "properties": {
           "code": {
             "anyOf": [
@@ -5809,13 +6013,12 @@
           "region": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RegionRef"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Region"
+            ]
           },
           "retired": {
             "title": "Retired",
@@ -6018,13 +6221,13 @@
           "region": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RegionRef"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Region"
+            "description": "The region it is directly in (META-014)."
           },
           "retired": {
             "title": "Retired",
@@ -7919,25 +8122,6 @@
             }
           },
           {
-            "description": "Site UUID.",
-            "in": "query",
-            "name": "site",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Site UUID.",
-              "title": "Site"
-            }
-          },
-          {
             "description": "Tag UUID.",
             "in": "query",
             "name": "tag",
@@ -7989,6 +8173,44 @@
                 }
               ],
               "title": "Admin State"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
             }
           },
           {
@@ -9740,25 +9962,6 @@
             }
           },
           {
-            "description": "Site UUID.",
-            "in": "query",
-            "name": "site",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Site UUID.",
-              "title": "Site"
-            }
-          },
-          {
             "description": "Tag UUID.",
             "in": "query",
             "name": "tag",
@@ -9850,6 +10053,44 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
             }
           },
           {
@@ -10563,25 +10804,6 @@
             }
           },
           {
-            "description": "Site UUID.",
-            "in": "query",
-            "name": "site",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Site UUID.",
-              "title": "Site"
-            }
-          },
-          {
             "description": "Tag UUID.",
             "in": "query",
             "name": "tag",
@@ -10673,6 +10895,44 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
             }
           },
           {
@@ -12937,25 +13197,6 @@
             }
           },
           {
-            "description": "Site UUID.",
-            "in": "query",
-            "name": "site",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Site UUID.",
-              "title": "Site"
-            }
-          },
-          {
             "description": "Tag UUID.",
             "in": "query",
             "name": "tag",
@@ -13047,6 +13288,44 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
             }
           },
           {
@@ -13194,25 +13473,6 @@
             }
           },
           {
-            "description": "Site UUID.",
-            "in": "query",
-            "name": "site",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Site UUID.",
-              "title": "Site"
-            }
-          },
-          {
             "description": "Tag UUID.",
             "in": "query",
             "name": "tag",
@@ -13304,6 +13564,44 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
             }
           },
           {
@@ -13402,6 +13700,101 @@
       }
     },
     "/api/v1/regions": {
+      "get": {
+        "description": "Return a page of regions.",
+        "operationId": "regions_api_v1_regions_get",
+        "parameters": [
+          {
+            "description": "Page size, 1 to 500.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Page size, 1 to 500.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`page.next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`page.next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Regions",
+        "tags": [
+          "catalog"
+        ]
+      },
       "post": {
         "description": "Create an API-managed region (SEC-018: audited with the administrator).",
         "operationId": "create_api_v1_regions_post",
@@ -13601,6 +13994,88 @@
           }
         },
         "summary": "Remove a region (admin; soft delete; not while in use)",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "get": {
+        "description": "Return the region's fields, what is in it, the owner, and the version.",
+        "operationId": "record_api_v1_regions__region_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "region_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Region Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionRecordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such region"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "A region's editable record",
         "tags": [
           "catalog"
         ]
@@ -14055,7 +14530,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "Search devices, interfaces, sites, carriers, circuits, tags, and groups.",
+        "description": "Search devices, interfaces, regions, sites, carriers, circuits, tags, and groups.",
         "operationId": "search_api_v1_search_get",
         "parameters": [
           {
@@ -14145,6 +14620,25 @@
         "description": "Return a page of sites.",
         "operationId": "sites_api_v1_sites_get",
         "parameters": [
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
+            }
+          },
           {
             "description": "Page size, 1 to 500.",
             "in": "query",
@@ -14841,25 +15335,6 @@
             }
           },
           {
-            "description": "Site UUID.",
-            "in": "query",
-            "name": "site",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Site UUID.",
-              "title": "Site"
-            }
-          },
-          {
             "description": "Tag UUID.",
             "in": "query",
             "name": "tag",
@@ -14951,6 +15426,44 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
             }
           },
           {
@@ -15090,7 +15603,7 @@
       "name": "operations"
     },
     {
-      "description": "Sites, tags, groups, and collectors.",
+      "description": "Sites, regions, tags, groups, and collectors.",
       "name": "catalog"
     },
     {

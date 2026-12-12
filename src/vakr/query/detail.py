@@ -23,6 +23,7 @@ Example:
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
@@ -77,7 +78,7 @@ def read_detail_inventory(
         uow: An open unit of work.
         device: The device.
         cap: Most interfaces to read (E.29).
-        base: Sites, tags, and collectors already read.
+        base: Sites, regions, tags, and collectors already read.
 
     Returns:
         tuple: The inventory with this device only, its interfaces, and
@@ -90,8 +91,8 @@ def read_detail_inventory(
     interfaces, truncated = pages(lambda p: uow.interfaces.list_page(p, where), cap)
     active = sum(1 for i in interfaces if i.lifecycle is InterfaceLifecycle.ACTIVE)
     counts = {device.id: (active, len(interfaces))} if interfaces else {}
-    inventory = Inventory(
-        (device,), False, base.sites, base.tags, base.collectors, counts, truncated
+    inventory = replace(
+        base, devices=(device,), interface_counts=counts, counts_truncated=truncated
     )
     return inventory, interfaces, truncated
 
@@ -208,6 +209,7 @@ def facts(device: Device, row: DeviceRow, j: Judgement) -> tuple[tuple[str, Read
         ("Poll address", Reading(device.poll_address + family, device.poll_address)),
         ("Admin state", Reading(device.admin_state.value, device.admin_state.value)),
         ("Site", row.site),
+        ("Region", row.region),
         ("Tags", tags),
         ("Collector", row.collector),
         ("Reachability strategy", Reading(j.strategy.value, j.strategy.value)),

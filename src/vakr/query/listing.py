@@ -7,7 +7,8 @@ total and repeatable (E.29 decision 1). State changes are not recorded yet,
 so that key is the same for every device today and the name decides.
 
 Other sorts keep the device UUID as the last key for the same reason:
-``name`` (natural order), ``site`` (devices without a site last), and
+``name`` (natural order), ``site`` (its name, then its region's path, so two
+sites of one name stay apart; devices without a site last), and
 ``age`` (never-observed first, then oldest evidence first: what has been
 dark longest comes first).
 
@@ -202,13 +203,14 @@ def _site_key(row: DeviceRow) -> SortKey:
         row: A device row.
 
     Returns:
-        SortKey: Site presence, site name, device name, UUID.
+        SortKey: Site presence, site name, region path, device name, UUID.
 
     Raises:
         None
     """
     site = row.site.value
-    return (site is None, natural_key(str(site or "")), *_name_key(row))
+    region = str(row.region.value or "")
+    return (site is None, natural_key(str(site or "")), natural_key(region), *_name_key(row))
 
 
 def _age_key(row: DeviceRow) -> SortKey:

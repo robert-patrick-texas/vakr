@@ -25,7 +25,7 @@ from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import DomainError
 from vakr.domain.ids import RegionId
 from vakr.domain.ownership import API_MANAGED
-from vakr.domain.region_tree import RegionTree
+from vakr.domain.region_tree import RegionRef, RegionTree, join_path
 from vakr.domain.regions import MAX_REGIONS, Region, name_problem
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import RegionEntry
@@ -68,7 +68,8 @@ class RegionRecord:
 
     Attributes:
         region: The region.
-        parent: The text that names its parent, if any.
+        path: The names from the top region down, such as ``Americas > Central``.
+        parent: The region it is directly inside, if any.
         sites: Sites in use directly in it.
         regions: Regions in use directly in it.
         changes: What the edit changed; empty when nothing did.
@@ -76,7 +77,8 @@ class RegionRecord:
     """
 
     region: Region
-    parent: str | None
+    path: str
+    parent: RegionRef | None
     sites: int
     regions: int
     changes: tuple[str, ...] = ()
@@ -104,8 +106,8 @@ def region_record(
     """
     sites = sum(s.region_id == region.id and not s.retired for s in all_sites(uow))
     regions = sum(r.parent_id == region.id and not r.retired for r in tree.regions)
-    parent = RegionNames(tree).write(region.parent_id)
-    return RegionRecord(region, parent, sites, regions, changes, warnings)
+    path, parent = join_path(tree.names(region.id)), tree.ref(region.parent_id)
+    return RegionRecord(region, path, parent, sites, regions, changes, warnings)
 
 
 def region_details(

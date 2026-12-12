@@ -32,7 +32,7 @@ from vakr.domain.dashboard_widgets import (
 from vakr.domain.dashboards import Dashboard, Visibility
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError, ValidationError
-from vakr.domain.ids import DashboardId, GroupId, InterfaceId, SiteId, TagId, new_id
+from vakr.domain.ids import DashboardId, GroupId, InterfaceId, RegionId, SiteId, TagId, new_id
 from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -53,7 +53,8 @@ def dashboard(name: str = "NOC core", **overrides: Any) -> Dashboard:
     widgets = (
         PinnedInterfaces("Uplinks", (new_id(InterfaceId), new_id(InterfaceId)), graphs=False),
         InterfaceSelection("WAN at Dallas", InterfaceCriteria(site_id=new_id(SiteId),
-                           carrier="Lumen", wan_only=True, interest=InterestClass.PRIMARY), 40),
+                           region_id=new_id(RegionId), carrier="Lumen", wan_only=True,
+                           interest=InterestClass.PRIMARY), 40),
         DeviceSelection("Core group", DeviceCriteria(group_id=new_id(GroupId),
                                                      tag_id=new_id(TagId))),
         RankingWidget("Busiest WAN", RankingKind.ERRORS, InterfaceCriteria(wan_only=True),

@@ -30,7 +30,7 @@ from fastapi import Depends, Query
 from vakr.api.paging import DEFAULT_PAGE_LIMIT, MAX_CURSOR_LENGTH, MAX_PAGE_LIMIT
 from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
-from vakr.domain.ids import CollectorId, GroupId, SiteId, TagId
+from vakr.domain.ids import CollectorId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.series import MAX_SERIES_POINTS
 from vakr.query import (
     DeviceScope,
@@ -49,6 +49,9 @@ Cursor = Annotated[
 ]
 Search = Annotated[
     str, Query(max_length=SEARCH_TEXT_MAX, description="Case-insensitive substring.")
+]
+Region = Annotated[
+    UUID | None, Query(description="Region UUID; every region inside it counts too.")
 ]
 Collector = Annotated[UUID | None, Query(description="Show this collector's (position's) values.")]
 DEFAULT_LIMIT = DEFAULT_PAGE_LIMIT
@@ -141,8 +144,38 @@ def circuit_filter(
 type Circuit = Annotated[CircuitFilter, Depends(circuit_filter)]
 
 
+class Place(NamedTuple):
+    """The ``site`` and ``region`` parameters; with both, a match is in both (META-014).
+
+    Attributes:
+        site_id: Only this site.
+        region_id: Only this region and the regions inside it.
+    """
+
+    site_id: SiteId | None
+    region_id: RegionId | None
+
+
+def place(
+    site: Annotated[UUID | None, Query(description="Site UUID.")] = None, region: Region = None
+) -> Place:
+    """Build the place filter from query parameters (UI-009, META-014).
+
+    Args:
+        site: Only what is at this site.
+        region: Only what is in this region or in a region inside it.
+
+    Returns:
+        Place: The typed IDs.
+
+    Raises:
+        None
+    """
+    return Place(SiteId(site) if site else None, RegionId(region) if region else None)
+
+
 def interface_scope(
-    site: Annotated[UUID | None, Query(description="Site UUID.")] = None,
+    place: Annotated[Place, Depends(place)],
     tag: Annotated[UUID | None, Query(description="Tag UUID.")] = None,
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
     circuit: Circuit = NO_CIRCUIT_FILTER,
@@ -154,7 +187,7 @@ def interface_scope(
     """Build an interface scope from query parameters (12.5, UI-009).
 
     Args:
-        site: Only interfaces at this site.
+        place: Only interfaces at this site or in this region.
         tag: Only interfaces with this tag, or on a device with it.
         group: Only interfaces of devices in this group.
         circuit: Only circuits of this carrier, and with this enterprise circuit ID.
@@ -170,7 +203,8 @@ def interface_scope(
         None
     """
     return InterfaceScope(
-        site_id=SiteId(site) if site else None,
+        site_id=place.site_id,
+        region_id=place.region_id,
         tag_id=TagId(tag) if tag else None,
         group_id=GroupId(group) if group else None,
         carrier=circuit.carrier,
@@ -202,7 +236,7 @@ def interface_list_scope(
 
 
 def device_scope(
-    site: Annotated[UUID | None, Query(description="Site UUID.")] = None,
+    place: Annotated[Place, Depends(place)],
     tag: Annotated[UUID | None, Query(description="Tag UUID.")] = None,
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
     circuit: Circuit = NO_CIRCUIT_FILTER,
@@ -211,7 +245,7 @@ def device_scope(
     """Build a device scope (UI-009), or ``None`` when no filter is given.
 
     Args:
-        site: Only devices at this site.
+        place: Only devices at this site or in this region.
         tag: Only devices with this tag.
         group: Only devices in this group.
         circuit: Only devices with an interface of this carrier, and with this enterprise
@@ -224,10 +258,11 @@ def device_scope(
     Raises:
         None
     """
-    if not (site or tag or group or any(circuit) or admin_state):
+    if not (any(place) or tag or group or any(circuit) or admin_state):
         return None
     return DeviceScope(
-        site_id=SiteId(site) if site else None,
+        site_id=place.site_id,
+        region_id=place.region_id,
         tag_id=TagId(tag) if tag else None,
         group_id=GroupId(group) if group else None,
         carrier=circuit.carrier,

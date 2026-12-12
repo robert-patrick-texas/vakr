@@ -70,11 +70,12 @@ def summary_lines(view: DeviceDetailView) -> list[str]:
     f = {label: say(r) for label, r in view.facts}
     r, s = view.row, view.row.status
     e = escape
-    snmp_requests = dict(view.facts)["SNMP requests"]
-    requests = f" · {e(f['SNMP requests'])}" if snmp_requests.value is not None else ""
+    facts = dict(view.facts)
+    requests = f" · {e(f['SNMP requests'])}" if facts["SNMP requests"].value is not None else ""
+    region = f" in {e(f['Region'])}" if facts["Region"].value is not None else ""
     lines = [
         f"[{COLOR_STYLES[s.color]}]{e(s.icon)} {e(s.label)}[/]  [b]{e(r.name)}[/]  "
-        f"{e(f['Poll address'])} · site {e(f['Site'])} · tags {e(f['Tags'])} · "
+        f"{e(f['Poll address'])} · site {e(f['Site'])}{region} · tags {e(f['Tags'])} · "
         f"collector {e(f['Collector'])} · admin {e(f['Admin state'])}",
         f"ICMP {e(f['ICMP'])} · probes {e(f['Probes'])} · latency {e(f['Latency'])} · "
         f"jitter {e(f['Jitter'])}",

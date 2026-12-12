@@ -14,8 +14,9 @@ feeds the stores can support today:
 - rediscovery: no store records discovery runs yet, so the feed says
   "not available" rather than showing an empty list.
 
-``browse`` is the device list filtered by site, tag, group, carrier (any
-interface with that carrier), or admin state (UI-009).
+``browse`` is the device list filtered by site, region (every region inside
+it included, META-014), tag, group, carrier (any interface with that carrier),
+or admin state (UI-009).
 
 Dependencies:
     vakr.query.service and the M4 query services; vakr.ingest.incidents (type only).
@@ -35,7 +36,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from vakr.domain.enums import AdminState
-from vakr.domain.ids import GroupId, SiteId, TagId
+from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Device
 from vakr.ingest.incidents import LossIncident
 from vakr.ports.clock import Clock
@@ -65,6 +66,7 @@ class DeviceScope:
 
     Attributes:
         site_id: Only devices at this site.
+        region_id: Only devices at a site in this region or in a region inside it.
         tag_id: Only devices with this tag.
         group_id: Only devices in this group.
         carrier: Only devices with an interface of this carrier (case-insensitive).
@@ -74,6 +76,7 @@ class DeviceScope:
     """
 
     site_id: SiteId | None = None
+    region_id: RegionId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
     carrier: str | None = None
@@ -98,11 +101,12 @@ class DeviceScope:
             carrier=self.carrier, enterprise_circuit_id=self.enterprise_circuit_id
         )
 
-    def matches(self, device: Device) -> bool:
+    def matches(self, device: Device, sites: frozenset[SiteId] | None) -> bool:
         """Tell whether a device is in scope, apart from its circuits.
 
         Args:
             device: The device.
+            sites: The sites in scope (``CatalogIndex.sites_at``), or ``None`` for any and none.
 
         Returns:
             bool: True when every set filter of the device itself matches.
@@ -111,7 +115,7 @@ class DeviceScope:
             None
         """
         return (
-            (self.site_id is None or device.site_id == self.site_id)
+            (sites is None or device.site_id in sites)
             and (self.tag_id is None or self.tag_id in device.tags)
             and (self.group_id is None or self.group_id in device.groups)
             and (self.admin_state is None or device.admin_state is self.admin_state)
@@ -241,7 +245,7 @@ class OverviewQueries(StatusQueries):
     def browse(
         self, scope: DeviceScope, request: DeviceListRequest | None = None
     ) -> DeviceListView:
-        """Return the device list filtered by site, tag, group, carrier, or admin state (UI-009).
+        """Return the device list filtered by place, tag, group, carrier, or state (UI-009).
 
         Args:
             scope: The grouping filter.
@@ -262,11 +266,12 @@ class OverviewQueries(StatusQueries):
             i.device_id for i in index.interfaces if wanted and wanted.circuit_ok(i.annotation)
         }
         devices = {d.id: d for d in judged.inv.devices}
+        sites = index.sites_at(scope.site_id, scope.region_id)
         chosen = [
             r
             for r in judged.rows
             if matches(r, request)
-            and scope.matches(devices[r.device_id])
+            and scope.matches(devices[r.device_id], sites)
             and (wanted is None or r.device_id in on_circuit)
         ]
         listed = ordered(chosen, request.sort)

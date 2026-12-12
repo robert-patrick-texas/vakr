@@ -3,7 +3,10 @@
 - ``GET /api/v1/sites``, ``/tags``, ``/groups``: name-ordered pages with
   stable keyset cursors (API-005); use the UUIDs as ``site``, ``tag``, and
   ``group`` filters on the device and interface lists (UI-009). Sites carry
-  ``retired``; retired sites stay listed (E.37).
+  ``retired``; retired sites stay listed (E.37). Each site names its region,
+  and ``region`` lists the sites in a region and in those inside it (META-014);
+  the site pages come from the inventory index. Regions are in
+  ``routes_regions``.
 - ``GET /api/v1/collectors``: every polling position with its latest
   self-report: state, report age, and spool level. A collector whose report
   is older than its E.3 threshold reads as ``unavailable`` (E.29 #4).
@@ -33,26 +36,26 @@ from fastapi.responses import JSONResponse
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.errors import ApiError, ErrorEnvelope
 from vakr.api.paging import PageInfo
-from vakr.api.params import DEFAULT_LIMIT, Cursor, Limit
+from vakr.api.params import DEFAULT_LIMIT, Cursor, Limit, Region
 from vakr.api.principals import Viewer
 from vakr.api.responses import view_response
 from vakr.api.schemas import CollectorOut, CollectorPage, LabelOut, LabelPage
 from vakr.api.schemas_sites import SiteOut, SitePage
-from vakr.domain.ids import CollectorId
-from vakr.domain.paging import PageRequest
-from vakr.inventory.places import load_region_names
+from vakr.domain.ids import CollectorId, RegionId
+from vakr.domain.paging import PageRequest, paginate
 from vakr.query import DeviceListRequest
 
 router = APIRouter(tags=["catalog"])
 Context = Annotated[ApiContext, Depends(get_context)]
 
 
-def sites_page(context: ApiContext, page: PageRequest) -> SitePage:
+def sites_page(context: ApiContext, page: PageRequest, region: UUID | None) -> SitePage:
     """Read one page of sites (blocking).
 
     Args:
         context: The services.
         page: Limit and cursor.
+        region: Only sites in this region or in a region inside it.
 
     Returns:
         SitePage: The sites.
@@ -61,9 +64,11 @@ def sites_page(context: ApiContext, page: PageRequest) -> SitePage:
         ValidationError: If the cursor is not valid.
         StorageError: If the metadata store cannot be read.
     """
-    with context.metadata() as uow:
-        found, regions = uow.sites.list_page(page), load_region_names(uow)
-    items = tuple(SiteOut(s.id, s.name, s.code, regions.write(s.region_id), s.time_zone,
+    index = context.overview.catalog.inventory()
+    inside = index.sites_at(None, RegionId(region) if region else None)
+    chosen = (s for s in index.sites.values() if inside is None or s.id in inside)
+    found = paginate(chosen, lambda s: (s.name, str(s.id)), page)
+    items = tuple(SiteOut(s.id, s.name, s.code, index.region_of(s), s.time_zone,
                           s.description, s.retired)
                   for s in found.items)  # fmt: skip
     return SitePage(items, PageInfo(page.limit, found.total, found.next_cursor))
@@ -115,13 +120,15 @@ def collectors_page(context: ApiContext, page: PageRequest) -> CollectorPage:
 
 @router.get("/sites", response_model=SitePage, summary="Sites")
 async def sites(
-    _: Viewer, context: Context, limit: Limit = DEFAULT_LIMIT, cursor: Cursor = None
-) -> JSONResponse:
+    _: Viewer, context: Context, region: Region = None,
+    limit: Limit = DEFAULT_LIMIT, cursor: Cursor = None,
+) -> JSONResponse:  # fmt: skip
     """Return a page of sites.
 
     Args:
         _: The caller (operator or admin).
         context: The services.
+        region: Only sites in this region or in a region inside it.
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.
 
@@ -131,7 +138,7 @@ async def sites(
     Raises:
         ValidationError: If the cursor is not valid (422).
     """
-    return view_response(await call(sites_page, context, PageRequest(limit, cursor)))
+    return view_response(await call(sites_page, context, PageRequest(limit, cursor), region))
 
 
 @router.get("/tags", response_model=LabelPage, summary="Tags")

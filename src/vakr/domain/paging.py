@@ -12,6 +12,7 @@ format (URL-safe base64 of a canonical JSON array) so pages from different
 adapters look alike; a backend may use another opaque format if it must.
 ``offset_cursor`` / ``offset_of`` are the one exception to keyset cursors:
 lists ordered by live status carry a position (API-T02, E.30 #7).
+``paginate`` pages records held in memory with the same keyset cursors.
 
 Dependencies:
     base64, binascii: URL-safe cursor text.
@@ -27,12 +28,18 @@ Example:
     ('core1', '0190a3c4-0000-7000-8000-000000000001')
     >>> PageRequest().limit
     100
+    >>> first = paginate(["b", "a", "c"], lambda s: (s,), PageRequest(limit=2))
+    >>> first.items, first.total, paginate(["b", "a", "c"], lambda s: (s,),
+    ...     PageRequest(limit=2, cursor=first.next_cursor)).items
+    (('a', 'b'), 3, ('c',))
 """
 
 import base64
 import binascii
 import json
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from vakr.domain.checks import require_int
 from vakr.domain.errors import ValidationError
@@ -138,6 +145,58 @@ def decode_cursor(cursor: str, arity: int) -> CursorKey:
     if not valid or not all(isinstance(p, (str, int)) and not isinstance(p, bool) for p in key):
         raise ValidationError("cursor is not a valid page cursor", field="cursor")
     return tuple(key)
+
+
+def paginate[T](
+    records: Iterable[T],
+    key: Callable[[T], CursorKey],
+    page: PageRequest,
+    *,
+    count: bool = True,
+) -> Page[T]:
+    """Return one page of ``records`` in ascending ``key`` order.
+
+    Args:
+        records: Every matching record, in any order.
+        key: Total sort key; its last part must be unique per record.
+        page: Limit and cursor.
+        count: Fill ``Page.total``; ``False`` leaves it ``None``.
+
+    Returns:
+        Page[T]: The page.
+
+    Raises:
+        ValidationError: If the cursor is malformed or its parts do not match
+            the key's types.
+    """
+    ordered = sorted(records, key=key)
+    total = len(ordered) if count else None
+    if page.cursor is not None and ordered:
+        after: tuple[Any, ...] = decode_cursor(page.cursor, len(key(ordered[0])))
+        try:
+            # Parts of a forged cursor may not compare with the real key's types.
+            ordered = [r for r in ordered if _after(key(r), after)]
+        except TypeError:
+            raise ValidationError("cursor is not valid for this list", field="cursor") from None
+    items = ordered[: page.limit]
+    more = len(ordered) > page.limit
+    return Page(tuple(items), encode_cursor(key(items[-1])) if more else None, total)
+
+
+def _after(candidate: tuple[Any, ...], cursor: tuple[Any, ...]) -> bool:
+    """Compare a record key with a cursor key.
+
+    Args:
+        candidate: A record's sort key.
+        cursor: The decoded cursor key.
+
+    Returns:
+        bool: ``True`` when the record sorts after the cursor.
+
+    Raises:
+        TypeError: If corresponding parts have incomparable types.
+    """
+    return candidate > cursor
 
 
 MAX_OFFSET = 1_000_000

@@ -38,7 +38,9 @@ class InterfaceRef:
         name: ``ifName`` (else ``ifDescr``).
         alias: ``ifAlias``.
         description: ``ifDescr``.
-        site: Site name (the interface's override, else the device's), if any.
+        site: Site name (the interface's override, else the device's), if any;
+            other sites may share it (E.41).
+        region: The path of the site's region, such as ``Americas > Central``, if any.
         carrier: Circuit carrier, if annotated.
         carrier_circuit_id: Carrier circuit ID, if annotated.
         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
@@ -53,6 +55,7 @@ class InterfaceRef:
     alias: str
     description: str
     site: str | None
+    region: str | None
     carrier: str | None
     carrier_circuit_id: str | None
     enterprise_circuit_id: str | None
@@ -109,6 +112,7 @@ class SearchKind(StrEnum):
 
     DEVICE = "device"
     INTERFACE = "interface"
+    REGION = "region"
     SITE = "site"
     CARRIER = "carrier"
     CIRCUIT = "circuit"
@@ -124,7 +128,8 @@ class SearchHit:
         kind: What it is.
         id: UUID text of the record; ``None`` for a carrier (a name, not a record).
         label: What to show, such as ``core1 Gi0/0/1``.
-        detail: Context, such as the device's site.
+        detail: Context: a device's site, or the path of the region that a site or a
+            region is inside.
         matched: Field that matched, such as ``if_alias`` or ``poll_address``.
         device_id: Device to open, for device and interface hits.
         interface_id: Interface whose history to open, for interface and circuit hits.
@@ -145,7 +150,8 @@ class SearchView:
 
     Attributes:
         text: The normalised search text.
-        hits: Hits, devices first, then interfaces, sites, carriers, circuits, tags, groups.
+        hits: Hits, devices first, then interfaces, regions, sites, carriers,
+            circuits, tags, groups.
         totals: ``(kind, matches)`` per kind, before the per-kind cap.
         truncated: True when a kind had more matches than shown, or the
             inventory was larger than one index reads.

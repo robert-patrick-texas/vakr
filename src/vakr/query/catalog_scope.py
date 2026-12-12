@@ -1,7 +1,8 @@
 """Interface scopes and references shared by lists, rankings, and the overview (UI-008, UI-009).
 
 ``InterfaceScope`` is the filter set every M4 interface view accepts: by
-device, site (the interface's override, else its device's), tag (the
+device, site (the interface's override, else its device's), region (that of
+the site, every region inside it included, META-014), tag (the
 interface's operator or description tags, or its device's tags), device
 group, carrier (case-insensitive exact name), WAN circuits only, interest
 class (``primary`` is the high-priority annotation, META-011),
@@ -25,7 +26,7 @@ Example:
 from dataclasses import dataclass
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
-from vakr.domain.ids import DeviceId, GroupId, SiteId, TagId
+from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
@@ -42,6 +43,7 @@ class InterfaceScope:
     Attributes:
         device_id: Only this device's interfaces.
         site_id: Only interfaces at this site.
+        region_id: Only interfaces at a site in this region or in a region inside it.
         tag_id: Only interfaces with this tag, or on a device with it.
         group_id: Only interfaces of devices in this group.
         carrier: Only circuits of this carrier (case-insensitive).
@@ -55,6 +57,7 @@ class InterfaceScope:
 
     device_id: DeviceId | None = None
     site_id: SiteId | None = None
+    region_id: RegionId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
     carrier: str | None = None
@@ -65,12 +68,30 @@ class InterfaceScope:
     unclassified: bool = False
     enterprise_circuit_id: str | None = None
 
-    def _inventory_ok(self, index: CatalogIndex, iface: Interface) -> bool:
-        """Apply the device, site, tag, and group filters.
+    def select(self, index: CatalogIndex) -> list[Interface]:
+        """List the interfaces in scope.
+
+        Args:
+            index: The inventory.
+
+        Returns:
+            list[Interface]: Those that match every set filter, in index order.
+
+        Raises:
+            None
+        """
+        sites = index.sites_at(self.site_id, self.region_id)
+        return [i for i in index.interfaces if self._matches(index, i, sites)]
+
+    def _inventory_ok(
+        self, index: CatalogIndex, iface: Interface, sites: frozenset[SiteId] | None
+    ) -> bool:
+        """Apply the device, site, region, tag, and group filters.
 
         Args:
             index: The inventory.
             iface: The interface.
+            sites: The sites in scope, or ``None`` for any site and none.
 
         Returns:
             bool: True when every set filter matches.
@@ -83,20 +104,24 @@ class InterfaceScope:
             return False
         if not self.include_retired and device.admin_state is AdminState.RETIRED:
             return False
-        site = index.site_of(iface)
-        if self.site_id is not None and (site is None or site.id != self.site_id):
-            return False
+        if sites is not None:
+            site = index.site_of(iface)
+            if site is None or site.id not in sites:
+                return False
         tags = iface.tags | iface.description_tags | device.tags
         if self.tag_id is not None and self.tag_id not in tags:
             return False
         return self.group_id is None or self.group_id in device.groups
 
-    def matches(self, index: CatalogIndex, iface: Interface) -> bool:
+    def _matches(
+        self, index: CatalogIndex, iface: Interface, sites: frozenset[SiteId] | None
+    ) -> bool:
         """Tell whether an interface is in scope.
 
         Args:
             index: The inventory.
             iface: The interface.
+            sites: The sites in scope, or ``None`` for any site and none.
 
         Returns:
             bool: True when every set filter matches.
@@ -112,7 +137,7 @@ class InterfaceScope:
             return False
         if self.interest is not None and a.interest is not self.interest:
             return False
-        return self._annotation_ok(iface) and self._inventory_ok(index, iface)
+        return self._annotation_ok(iface) and self._inventory_ok(index, iface, sites)
 
     def _annotation_ok(self, iface: Interface) -> bool:
         """Apply the WAN, circuit, and "not yet classified" filters.
@@ -198,11 +223,13 @@ def interface_ref(index: CatalogIndex, iface: Interface) -> InterfaceRef:
     """
     device = index.devices.get(iface.device_id)
     site = index.site_of(iface)
+    region = index.region_of(site)
     a = iface.annotation
     return InterfaceRef(
         iface.id, iface.device_id, device.name if device else str(iface.device_id),
         display_name(iface), iface.if_alias, iface.if_descr, site.name if site else None,
-        a.carrier, a.carrier_circuit_id, a.enterprise_circuit_id, markers_of(iface),
+        region.path if region else None, a.carrier, a.carrier_circuit_id,
+        a.enterprise_circuit_id, markers_of(iface),
         iface.lifecycle.value,
     )  # fmt: skip
 

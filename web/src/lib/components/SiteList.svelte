@@ -49,7 +49,7 @@ Example: `<SiteList />`
 									{s.name}{#if s.retired}<span class="tag">Retired</span>{/if}
 								</th>
 								<td>{s.code ?? '—'}</td>
-								<td>{s.region ?? '—'}</td>
+								<td>{s.region?.path ?? '—'}</td>
 								<td>{s.time_zone ?? '—'}</td>
 								<td>
 									<a href={devicesHref({ site: s.id })}>Devices</a> ·

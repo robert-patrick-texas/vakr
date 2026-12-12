@@ -29,6 +29,7 @@ from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
+from vakr.domain.region_tree import RegionRef
 from vakr.domain.regions import fold_case, name_problem
 from vakr.inventory.edits.device_writes import Author
 from vakr.inventory.edits.ownership import owner_text
@@ -80,14 +81,14 @@ class SiteRecord:
     Attributes:
         site: The site.
         devices: How many devices name it, retired ones included.
-        region: The text that names its region, if any (E.41).
+        region: The region it is directly in, if any (META-014).
         changes: What the edit changed; empty when nothing did.
         warnings: Advice that did not block the edit, by field.
     """
 
     site: Site
     devices: int
-    region: str | None = None
+    region: RegionRef | None = None
     changes: tuple[str, ...] = ()
     warnings: tuple[Issue, ...] = ()
 
@@ -290,5 +291,5 @@ def store_site(
     audit(uow, author.now, author.actor, action, ("site", site.id),
           f"{site.name}: {'; '.join(details)}", author.request_id)  # fmt: skip
     filed = file_device_count(uow, site.id) if held and site.name != entry.name else 0
-    return SiteRecord(new, held, regions.write(region_id), details,
+    return SiteRecord(new, held, regions.ref(region_id), details,
                       _rename_warnings(site, entry, filed))  # fmt: skip

@@ -27,7 +27,6 @@ from uuid import UUID
 
 from vakr.adapters.memory.metadata_specs import TableSpec
 from vakr.adapters.memory.metadata_store import Transaction, require_unique
-from vakr.adapters.memory.paging import paginate
 from vakr.domain.checks import require_unchanged
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import (
@@ -39,7 +38,7 @@ from vakr.domain.errors import (
 )
 from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import DEVICE_FIXED_FIELDS, Device, ManagedBy
-from vakr.domain.paging import Page, PageRequest
+from vakr.domain.paging import Page, PageRequest, paginate
 from vakr.ports.metadata.filters import DeviceFilter
 
 

@@ -3,7 +3,7 @@
 - ``GET /api/v1/devices``: the device list in 7.7 order (Attention, Active,
   Offline/Retired, then severity and natural name), searchable, filterable
   by bucket, evidence freshness, and collector (12.3), and, with ``site``,
-  ``tag``, ``group``, ``carrier``, or ``admin_state``, browsable by those
+  ``region``, ``tag``, ``group``, ``carrier``, or ``admin_state``, browsable by those
   groupings (UI-005, UI-009). Paged (API-005); ``counts`` and ``health``
   describe every matching device.
 - ``GET /api/v1/devices/{device_uuid}``: the device screen: facts, warnings,
@@ -132,7 +132,7 @@ async def devices(
     Args:
         _: The caller (operator or admin).
         context: The services.
-        scope: Site, tag, group, carrier, or admin-state filter, if any.
+        scope: Site, region, tag, group, carrier, or admin-state filter, if any.
         filters: Bucket, retired, freshness, and collector filters.
         search: Substring of name, address, site, or tag.
         sort: ``status`` (7.7), ``name``, ``site``, or ``age``.

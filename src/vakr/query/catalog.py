@@ -126,11 +126,7 @@ class CatalogQueries:
         now = self._clock.now_utc()
         index = self._index.get()
         needle = request.search.strip().casefold()
-        chosen = [
-            i
-            for i in index.interfaces
-            if request.scope.matches(index, i) and matches_text(index, i, needle)
-        ]
+        chosen = [i for i in request.scope.select(index) if matches_text(index, i, needle)]
         collector = pick_collector(
             index.collectors, request.collector_id, self._settings.local_collector
         )
@@ -189,7 +185,7 @@ class CatalogQueries:
         site views (UI-008); rows are in name order so groups stay stable.
 
         Args:
-            scope: Further filters (site, carrier, tag, ...); WAN only is always applied.
+            scope: Further filters (site, region, carrier, ...); WAN only is always applied.
             limit: Rows, 1 to 500.
             collector_id: Position whose current values to show.
 
@@ -257,7 +253,7 @@ class CatalogQueries:
                           collector.position if collector else "")  # fmt: skip
 
     def search(self, text: str, per_kind: int = SEARCH_HITS_PER_KIND) -> SearchView:
-        """Search devices, interfaces, sites, carriers, circuits, tags, and groups (12.1).
+        """Search devices, interfaces, regions, sites, circuits, and labels (12.1).
 
         Args:
             text: Search text, at most 256 characters; plain substring, no patterns.

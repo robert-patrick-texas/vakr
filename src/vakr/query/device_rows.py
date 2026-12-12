@@ -24,7 +24,7 @@ from datetime import datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import CollectorState, Freshness, IcmpState, SnmpState, UptimeContinuity
-from vakr.domain.inventory import Device
+from vakr.domain.inventory import Device, Site
 from vakr.logic.natural import natural_key
 from vakr.logic.status import DeviceStatus
 from vakr.query.evidence import Judgement
@@ -210,6 +210,27 @@ def shown(seen: list[Seen]) -> Seen:
     return max(dated, key=lambda pair: pair[0])[1]
 
 
+def _place(inventory: Inventory, site: Site | None) -> tuple[Reading, Reading]:
+    """Return a device's site and the path of that site's region (META-006, META-014).
+
+    Args:
+        inventory: The sites and the regions.
+        site: The device's site, if any.
+
+    Returns:
+        tuple[Reading, Reading]: The site's name and its region's path.
+
+    Raises:
+        None
+    """
+    if site is None:
+        return missing("no site assigned"), missing("no site assigned")
+    region = inventory.regions.ref(site.region_id)
+    return Reading(site.name, site.name), (
+        Reading(region.path, region.path) if region else missing("the site is in no region")
+    )
+
+
 def device_row(
     device: Device, inventory: Inventory, seen: list[Seen], status: DeviceStatus, now: datetime
 ) -> DeviceRow:
@@ -217,7 +238,7 @@ def device_row(
 
     Args:
         device: The device.
-        inventory: Sites, tags, and interface counts.
+        inventory: Sites, regions, tags, and interface counts.
         seen: Every position's judgement, at least one.
         status: The composite status (MPOS-007).
         now: Reference time (UTC).
@@ -233,7 +254,8 @@ def device_row(
     j = best.judgement
     stale = j.state is not None and j.state.freshness is Freshness.STALE
     icmp, loss, latency = (mark_stale(r, stale) for r in icmp_readings(j))
-    site = inventory.sites.get(device.site_id) if device.site_id else None
+    found = inventory.sites.get(device.site_id) if device.site_id else None
+    site, region = _place(inventory, found)
     counts = inventory.interface_counts.get(device.id)
     if counts is not None:
         interfaces = Reading(f"{counts[0]}/{counts[1]}", counts[0])
@@ -246,7 +268,8 @@ def device_row(
         device_id=device.id,
         name=device.name,
         address=device.poll_address,
-        site=Reading(site.name, site.name) if site else missing("no site assigned"),
+        site=site,
+        region=region,
         tags=tuple(sorted(inventory.tags[t].name for t in device.tags if t in inventory.tags)),
         admin_state=device.admin_state,
         status=status_view(status),

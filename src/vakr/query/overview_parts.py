@@ -3,7 +3,8 @@
 ``summary`` counts devices per bucket, per E.2 status label (most severe
 first), and per freshness of the newest evidence (TIME-005): fresh, stale,
 or never observed. ``filter_options`` lists the quick-filter choices of
-12.2 widget 8: carriers, sites, tags, groups, and the WAN circuit count.
+12.2 widget 8: carriers, sites, regions, tags, groups, and the WAN circuit
+count.
 
 Dependencies:
     vakr.query.listing, catalog_index, overview_views: Counts, index, views.
@@ -17,10 +18,12 @@ Example:
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable
+from uuid import UUID
 
+from vakr.domain.region_tree import join_path
 from vakr.logic.natural import natural_key
-from vakr.query.catalog_index import CatalogIndex, Named
+from vakr.query.catalog_index import CatalogIndex
 from vakr.query.listing import bucket_counts
 from vakr.query.overview_views import DeviceSummary, FilterOptions, StateCount
 from vakr.query.views import DeviceRow
@@ -73,18 +76,18 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
         index: The inventory.
 
     Returns:
-        FilterOptions: Carriers, sites, tags, groups, and the WAN circuit count.
+        FilterOptions: Carriers, sites, regions, tags, groups, and the WAN circuit count.
 
     Raises:
         None
     """
     carriers = {i.annotation.carrier for i in index.interfaces if i.annotation.carrier}
 
-    def pairs(records: Sequence[Named]) -> tuple[tuple[str, str], ...]:
-        """Return ``(UUID, name)`` pairs in natural name order.
+    def pairs(choices: Iterable[tuple[UUID, str]]) -> tuple[tuple[str, str], ...]:
+        """Return the choices in natural order of their text.
 
         Args:
-            records: Records with ``id`` and ``name``.
+            choices: The UUID and the text of each record.
 
         Returns:
             tuple: The pairs.
@@ -92,13 +95,14 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
         Raises:
             None
         """
-        named = sorted(records, key=lambda r: natural_key(r.name))
-        return tuple((str(r.id), r.name) for r in named)
+        ordered = sorted(choices, key=lambda c: natural_key(c[1]))
+        return tuple((str(key), text) for key, text in ordered)
 
     return FilterOptions(
         tuple(sorted(carriers, key=natural_key)),
-        pairs(list(index.sites.values())),
-        pairs(list(index.tags.values())),
-        pairs(list(index.groups.values())),
+        pairs((s.id, index.site_label(s)) for s in index.sites.values()),
+        pairs((r.id, join_path(index.regions.names(r.id))) for r in index.regions.regions),
+        pairs((t.id, t.name) for t in index.tags.values()),
+        pairs((g.id, g.name) for g in index.groups.values()),
         sum(1 for i in index.interfaces if i.annotation.is_wan_circuit),
     )

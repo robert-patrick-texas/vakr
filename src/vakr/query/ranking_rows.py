@@ -98,22 +98,6 @@ def _finish[R: (UtilizationRow, ErrorRow)](
     return rows, (tuple(excluded[:EXCLUDED_SHOWN]), len(excluded))
 
 
-def _in_scope(index: CatalogIndex, request: RankingRequest) -> list[Interface]:
-    """List the interfaces a request's scope covers.
-
-    Args:
-        index: The inventory.
-        request: A ``RankingRequest``.
-
-    Returns:
-        list[Interface]: Candidates.
-
-    Raises:
-        None
-    """
-    return [i for i in index.interfaces if request.scope.matches(index, i)]
-
-
 def utilization_rows(
     index: CatalogIndex,
     scan: RankingScan,
@@ -142,7 +126,7 @@ def utilization_rows(
     window_s = window.duration.total_seconds()
     ranked: list[UtilizationRow] = []
     excluded: list[ExcludedRow] = []
-    candidates = _in_scope(index, request)
+    candidates = request.scope.select(index)
     for iface in candidates:
         ref, cap, s = interface_ref(index, iface), capacity_of(iface), by_id.get(iface.id)
         if cap is None or s is None or (s.in_p95_bps is None and s.out_p95_bps is None):
@@ -226,7 +210,7 @@ def error_rows(
     window_s = window.duration.total_seconds()
     ranked: list[ErrorRow] = []
     excluded: list[ExcludedRow] = []
-    candidates = _in_scope(index, request)
+    candidates = request.scope.select(index)
     for iface in candidates:
         ref, s = interface_ref(index, iface), by_id.get(iface.id)
         if s is None or s.error_samples == 0:

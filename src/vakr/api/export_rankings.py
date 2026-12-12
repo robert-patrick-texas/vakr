@@ -1,7 +1,7 @@
 """CSV and JSON export of a ranking, as the reader sees it (API-012, DASH-003, DASH-004).
 
 ``vakr.query.export`` encodes graphs; a ranking is a table, so it gets its
-own columns: rank, the interface and its device, site, carrier and
+own columns: rank, the interface and its device, site, region, carrier and
 circuit, the score and its parts, the coverage it rests on (DASH-005), and
 the window in UTC with the display timezone. A ranking holds at most 100
 rows (E.28), far inside the export bounds, so it is always synchronous.
@@ -34,8 +34,8 @@ from vakr.query.jsonable import iso_utc
 from vakr.query.ranking_views import ErrorRow, RankingView, UtilizationRow
 from vakr.query.text import display_zone
 
-COMMON = ("rank", "device", "interface", "alias", "site", "carrier", "carrier_circuit_id",
-          "interface_id", "device_id")  # fmt: skip
+COMMON = ("rank", "device", "interface", "alias", "site", "region", "carrier",
+          "carrier_circuit_id", "interface_id", "device_id")  # fmt: skip
 UTILIZATION = ("score_pct", "direction", "in_p95_pct", "out_p95_pct", "in_p95_bps",
                "out_p95_bps", "in_capacity_bps", "in_capacity_source", "out_capacity_bps",
                "out_capacity_source")  # fmt: skip
@@ -110,10 +110,11 @@ def export_ranking(
     writer.writerow(header)
     for row in view.rows:
         ref = row.interface
-        values = (row.rank, ref.device, ref.name, ref.alias, ref.site, ref.carrier,
-                  ref.carrier_circuit_id, ref.interface_id, ref.device_id, *_metrics(row),
-                  row.coverage.valid, row.coverage.expected, view.position, view.collector_id,
-                  iso_utc(window.start), iso_utc(window.end), window.timezone)  # fmt: skip
+        values = (row.rank, ref.device, ref.name, ref.alias, ref.site, ref.region,
+                  ref.carrier, ref.carrier_circuit_id, ref.interface_id, ref.device_id,
+                  *_metrics(row), row.coverage.valid, row.coverage.expected, view.position,
+                  view.collector_id, iso_utc(window.start), iso_utc(window.end),
+                  window.timezone)  # fmt: skip
         writer.writerow([cell(v) for v in values])
     body = out.getvalue().encode()
     return ExportFile(f"{stem}.csv", "text/csv; charset=utf-8", body, len(view.rows))

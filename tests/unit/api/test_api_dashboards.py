@@ -125,6 +125,8 @@ def test_ui004_an_admin_creates_reads_and_views_a_dashboard() -> None:
          "widgets[0].interfaces"),
         (lambda b: b["widgets"][1]["criteria"].update(site_id=str(uuid.uuid4())),
          "widgets[1].criteria.site_id"),
+        (lambda b: b["widgets"][2]["criteria"].update(region_id=str(uuid.uuid4())),
+         "widgets[2].criteria.region_id"),
         (lambda b: b["widgets"][2].update(criteria={}), "widgets[2].criteria"),
         (lambda b: b["widgets"][1]["criteria"].update(colour="red"), "widgets.1"),
         (lambda b: b.update(refresh_s=5), "refresh_s"),

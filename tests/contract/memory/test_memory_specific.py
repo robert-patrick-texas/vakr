@@ -19,10 +19,9 @@ from tests.contract import contract_samples as s
 from vakr.adapters.memory import MemoryTelemetry, MemoryTelemetryStore, memory_uow_factory
 from vakr.adapters.memory.metadata_store import MemoryMetadataStore
 from vakr.adapters.memory.metadata_uow import MemoryUnitOfWork
-from vakr.adapters.memory.paging import paginate
 from vakr.domain.errors import ConflictError, DuplicateError, ValidationError
 from vakr.domain.inventory import API_MANAGED
-from vakr.domain.paging import PageRequest, encode_cursor
+from vakr.domain.paging import PageRequest, encode_cursor, paginate
 
 
 def test_db003_overlapping_writers_conflict_at_commit() -> None:

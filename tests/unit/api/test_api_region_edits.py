@@ -35,7 +35,8 @@ def test_meta014_an_admin_adds_moves_removes_and_restores_a_region() -> None:
     assert top.status_code == 201, top.text
     made = admin.post(REGIONS, json={"name": "Central", "parent": "AM"}, headers=csrf)
     out = RegionRecordOut.model_validate(made.json())
-    assert (str(out.parent_id), out.parent) == (top.json()["id"], "Americas")
+    assert out.parent is not None
+    assert (str(out.parent.id), out.path) == (top.json()["id"], "Americas > Central")
     assert (out.editable, out.version, out.sites, out.regions) == (True, 1, 0, 0)
     url = f"{REGIONS}/{out.id}"
     moved = admin.patch(url, json={"version": 1, "parent": None}, headers=csrf)

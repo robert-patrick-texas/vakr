@@ -88,7 +88,7 @@ TAGS = [
     {"name": "interfaces", "description": "Interface list, detail, graphs, annotations, tags."},
     {"name": "identity", "description": "Interface identity history and reviews."},
     {"name": "operations", "description": "Manual rediscovery and admin operations."},
-    {"name": "catalog", "description": "Sites, tags, groups, and collectors."},
+    {"name": "catalog", "description": "Sites, regions, tags, groups, and collectors."},
     {"name": "dashboards", "description": "Overview, rankings, WAN, high priority, search."},
     {"name": "exports", "description": "Bounded CSV and JSON downloads."},
 ]
@@ -99,8 +99,8 @@ COMMON_ERRORS: Responses = {
     503: {"model": ErrorEnvelope, "description": "metadata database unavailable"},
 }
 _ROUTERS = (routes_health, routes_auth, routes_kiosk, routes_devices, routes_inventory,
-            routes_interfaces, routes_annotations, routes_identity, routes_catalog, routes_sites,
-            routes_regions, routes_views, routes_export, routes_dashboards, routes_operations,
+            routes_interfaces, routes_annotations, routes_identity, routes_catalog, routes_regions,
+            routes_sites, routes_views, routes_export, routes_dashboards, routes_operations,
             routes_metrics, routes_replication, routes_replication_obs)  # fmt: skip
 
 

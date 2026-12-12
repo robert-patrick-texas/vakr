@@ -22,7 +22,7 @@ Example:
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import RegionId
 from vakr.domain.references import region_references
-from vakr.domain.region_tree import RegionTree
+from vakr.domain.region_tree import RegionRef, RegionTree
 from vakr.inventory.reads import all_regions
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -42,6 +42,7 @@ class RegionNames:
         Raises:
             None
         """
+        self._tree = tree
         self._refs = region_references(tree)
 
     def read(self, text: str | None) -> RegionId | None:
@@ -71,6 +72,20 @@ class RegionNames:
             KeyError: If the region is not stored.
         """
         return None if region_id is None else self._refs.write(region_id)
+
+    def ref(self, region_id: RegionId | None) -> RegionRef | None:
+        """Return how an answer names a stored region (META-014).
+
+        Args:
+            region_id: The region, or ``None``.
+
+        Returns:
+            RegionRef | None: Its ID, name and path, if there is one.
+
+        Raises:
+            None
+        """
+        return self._tree.ref(region_id)
 
     def problem(self, text: str | None) -> str | None:
         """Say why a reference can't be used.

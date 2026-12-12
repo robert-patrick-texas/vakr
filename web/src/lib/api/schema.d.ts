@@ -986,7 +986,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Regions
+         * @description Return a page of regions.
+         */
+        get: operations["regions_api_v1_regions_get"];
         put?: never;
         /**
          * Add a region (admin)
@@ -1006,7 +1010,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * A region's editable record
+         * @description Return the region's fields, what is in it, the owner, and the version.
+         */
+        get: operations["record_api_v1_regions__region_uuid__get"];
         put?: never;
         post?: never;
         /**
@@ -1112,7 +1120,7 @@ export interface paths {
         };
         /**
          * Global search (12.1)
-         * @description Search devices, interfaces, sites, carriers, circuits, tags, and groups.
+         * @description Search devices, interfaces, regions, sites, carriers, circuits, tags, and groups.
          */
         get: operations["search_api_v1_search_get"];
         put?: never;
@@ -1540,7 +1548,9 @@ export interface components {
          * @description A widget's filters, with the names they refer to (for headings and kiosk text).
          *
          *     Attributes:
-         *         site: Site name, if filtered by site.
+         *         site: Site name with its region, such as ``Dallas (Americas > Central)``, if
+         *             filtered by site.
+         *         region: The path of the region, if filtered by region.
          *         tag: Tag name, if filtered by tag.
          *         group: Group name, if filtered by group.
          *         carrier: Carrier, if filtered by carrier.
@@ -1555,6 +1565,8 @@ export interface components {
             group: string | null;
             /** Interest */
             interest: string | null;
+            /** Region */
+            region: string | null;
             /** Site */
             site: string | null;
             /** Tag */
@@ -1794,6 +1806,8 @@ export interface components {
         DeviceCriteriaIn: {
             /** Group Id */
             group_id?: string | null;
+            /** Region Id */
+            region_id?: string | null;
             /** Site Id */
             site_id?: string | null;
             /** Tag Id */
@@ -2002,7 +2016,8 @@ export interface components {
          *         device_id: Device UUID.
          *         name: Display name.
          *         address: Poll address.
-         *         site: Site name, or missing.
+         *         site: Site name, or missing; other sites may share it (E.41).
+         *         region: The path of the site's region, such as ``Americas > Central``, or missing.
          *         tags: Tag names, sorted.
          *         admin_state: Operator-set state (7.5).
          *         status: Composite status across positions.
@@ -2047,6 +2062,7 @@ export interface components {
              * @default []
              */
             positions: components["schemas"]["PositionView"][];
+            region: components["schemas"]["Reading"];
             site: components["schemas"]["Reading"];
             snmp: components["schemas"]["Reading"];
             status: components["schemas"]["StatusView"];
@@ -2301,7 +2317,9 @@ export interface components {
          *
          *     Attributes:
          *         carriers: Carrier names on interfaces, in natural order.
-         *         sites: ``(site UUID, name)`` pairs.
+         *         sites: ``(site UUID, text)`` pairs; the text has the region, as in
+         *             ``Dallas (Americas > Central)``, because two sites may share a name.
+         *         regions: ``(region UUID, path)`` pairs.
          *         tags: ``(tag UUID, name)`` pairs.
          *         groups: ``(group UUID, name)`` pairs.
          *         wan_circuits: How many interfaces are WAN circuits.
@@ -2311,6 +2329,11 @@ export interface components {
             carriers: string[];
             /** Groups */
             groups: [
+                string,
+                string
+            ][];
+            /** Regions */
+            regions: [
                 string,
                 string
             ][];
@@ -2526,6 +2549,8 @@ export interface components {
             group_id?: string | null;
             /** Interest */
             interest?: ("primary" | "secondary") | null;
+            /** Region Id */
+            region_id?: string | null;
             /** Site Id */
             site_id?: string | null;
             /** Tag Id */
@@ -2766,7 +2791,9 @@ export interface components {
          *         name: ``ifName`` (else ``ifDescr``).
          *         alias: ``ifAlias``.
          *         description: ``ifDescr``.
-         *         site: Site name (the interface's override, else the device's), if any.
+         *         site: Site name (the interface's override, else the device's), if any;
+         *             other sites may share it (E.41).
+         *         region: The path of the site's region, such as ``Americas > Central``, if any.
          *         carrier: Circuit carrier, if annotated.
          *         carrier_circuit_id: Carrier circuit ID, if annotated.
          *         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
@@ -2802,6 +2829,8 @@ export interface components {
             markers: string[];
             /** Name */
             name: string;
+            /** Region */
+            region: string | null;
             /** Site */
             site: string | null;
         };
@@ -3673,6 +3702,67 @@ export interface components {
             parent?: string | null;
         };
         /**
+         * RegionOut
+         * @description A region (META-014).
+         */
+        RegionOut: {
+            /** Code */
+            code: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Editable
+             * @description False when a file manages it (META-008).
+             */
+            editable: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            managed_by: components["schemas"]["ManagedByKind"];
+            /**
+             * Managed By Source
+             * @description The managing file, or `api`.
+             */
+            managed_by_source: string;
+            /**
+             * Name
+             * @description Unique in its parent only.
+             */
+            name: string;
+            /** @description The region it is directly inside. */
+            parent: components["schemas"]["RegionRef"] | null;
+            /**
+             * Path
+             * @description The names from the top region down: Americas > Central.
+             */
+            path: string;
+            /**
+             * Regions
+             * @description Regions in use directly in it.
+             */
+            regions: number;
+            /** Retired */
+            retired: boolean;
+            /**
+             * Sites
+             * @description Sites in use directly in it.
+             */
+            sites: number;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RegionPage
+         * @description A page of regions, in name order, retired ones included.
+         */
+        RegionPage: {
+            /** Items */
+            items: components["schemas"]["RegionOut"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /**
          * RegionPatch
          * @description Body of ``PATCH /api/v1/regions/{uuid}``: ``version`` plus what changes.
          */
@@ -3701,12 +3791,12 @@ export interface components {
         };
         /**
          * RegionRecordOut
-         * @description A region's editable record, as every write answers it.
+         * @description A region's editable record, as the record endpoint and every write answer it.
          */
         RegionRecordOut: {
             /**
              * Changes
-             * @description What this write changed.
+             * @description What this write changed; empty for a read.
              */
             changes: string[];
             /** Code */
@@ -3729,15 +3819,18 @@ export interface components {
              * @description The managing file, or `api`.
              */
             managed_by_source: string;
-            /** Name */
-            name: string;
             /**
-             * Parent
-             * @description The text that names the region it is inside.
+             * Name
+             * @description Unique in its parent only.
              */
-            parent: string | null;
-            /** Parent Id */
-            parent_id: string | null;
+            name: string;
+            /** @description The region it is directly inside. */
+            parent: components["schemas"]["RegionRef"] | null;
+            /**
+             * Path
+             * @description The names from the top region down: Americas > Central.
+             */
+            path: string;
             /**
              * Regions
              * @description Regions in use directly in it.
@@ -3754,6 +3847,26 @@ export interface components {
             version: number;
             /** Warnings */
             warnings: components["schemas"]["FieldNote"][];
+        };
+        /**
+         * RegionRef
+         * @description A region as other records name it: enough to show, to link and to group by.
+         *
+         *     Attributes:
+         *         id: Its UUID.
+         *         name: Its own name, which other regions may share.
+         *         path: The names from the top region down, such as ``Americas > Central``.
+         */
+        RegionRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
         };
         /**
          * ResolutionOut
@@ -3905,7 +4018,8 @@ export interface components {
          *         kind: What it is.
          *         id: UUID text of the record; ``None`` for a carrier (a name, not a record).
          *         label: What to show, such as ``core1 Gi0/0/1``.
-         *         detail: Context, such as the device's site.
+         *         detail: Context: a device's site, or the path of the region that a site or a
+         *             region is inside.
          *         matched: Field that matched, such as ``if_alias`` or ``poll_address``.
          *         device_id: Device to open, for device and interface hits.
          *         interface_id: Interface whose history to open, for interface and circuit hits.
@@ -3930,14 +4044,15 @@ export interface components {
          * @description What a search hit is (12.1).
          * @enum {string}
          */
-        SearchKind: "device" | "interface" | "site" | "carrier" | "circuit" | "tag" | "group";
+        SearchKind: "device" | "interface" | "region" | "site" | "carrier" | "circuit" | "tag" | "group";
         /**
          * SearchView
          * @description Global search results, grouped by kind in a fixed order (12.1).
          *
          *     Attributes:
          *         text: The normalised search text.
-         *         hits: Hits, devices first, then interfaces, sites, carriers, circuits, tags, groups.
+         *         hits: Hits, devices first, then interfaces, regions, sites, carriers,
+         *             circuits, tags, groups.
          *         totals: ``(kind, matches)`` per kind, before the per-kind cap.
          *         truncated: True when a kind had more matches than shown, or the
          *             inventory was larger than one index reads.
@@ -4094,8 +4209,9 @@ export interface components {
          *     Attributes:
          *         id: Site UUID.
          *         name: Display name.
-         *         code: Short code, if it has one.
-         *         region: The text that names its region, if any (E.41).
+         *         code: Short code; ``None`` for a site that still needs one (META-015).
+         *         region: The region it is directly in, if any: link by ``id``, group and
+         *             show by ``path`` (META-014).
          *         time_zone: IANA zone, information only; times are shown in the master time zone.
          *         description: Free text.
          *         retired: Removed by an admin; no device may name it (E.37).
@@ -4112,8 +4228,7 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Region */
-            region: string | null;
+            region: components["schemas"]["RegionRef"] | null;
             /** Retired */
             retired: boolean;
             /** Time Zone */
@@ -4204,8 +4319,8 @@ export interface components {
             managed_by_source: string;
             /** Name */
             name: string;
-            /** Region */
-            region: string | null;
+            /** @description The region it is directly in (META-014). */
+            region: components["schemas"]["RegionRef"] | null;
             /** Retired */
             retired: boolean;
             /** Time Zone */
@@ -5474,13 +5589,15 @@ export interface operations {
                 limit?: number;
                 /** @description `page.next_cursor` of the previous page. */
                 cursor?: string | null;
-                /** @description Site UUID. */
-                site?: string | null;
                 /** @description Tag UUID. */
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
                 admin_state?: components["schemas"]["AdminState"] | null;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
@@ -6490,8 +6607,6 @@ export interface operations {
                 collector?: string | null;
                 /** @description csv or json. */
                 format?: components["schemas"]["ExportFormat"];
-                /** @description Site UUID. */
-                site?: string | null;
                 /** @description Tag UUID. */
                 tag?: string | null;
                 /** @description Group UUID. */
@@ -6502,6 +6617,10 @@ export interface operations {
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
@@ -6940,8 +7059,6 @@ export interface operations {
                 cursor?: string | null;
                 /** @description Only not yet classified (META-013). */
                 unclassified?: boolean;
-                /** @description Site UUID. */
-                site?: string | null;
                 /** @description Tag UUID. */
                 tag?: string | null;
                 /** @description Group UUID. */
@@ -6952,6 +7069,10 @@ export interface operations {
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
@@ -8306,8 +8427,6 @@ export interface operations {
                 limit?: number;
                 /** @description Show this collector's (position's) values. */
                 collector?: string | null;
-                /** @description Site UUID. */
-                site?: string | null;
                 /** @description Tag UUID. */
                 tag?: string | null;
                 /** @description Group UUID. */
@@ -8318,6 +8437,10 @@ export interface operations {
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
@@ -8384,8 +8507,6 @@ export interface operations {
                 limit?: number;
                 /** @description Show this collector's (position's) values. */
                 collector?: string | null;
-                /** @description Site UUID. */
-                site?: string | null;
                 /** @description Tag UUID. */
                 tag?: string | null;
                 /** @description Group UUID. */
@@ -8396,6 +8517,10 @@ export interface operations {
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
@@ -8413,6 +8538,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RankingView_UtilizationRow_"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    regions_api_v1_regions_get: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to 500. */
+                limit?: number;
+                /** @description `page.next_cursor` of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionPage"];
                 };
             };
             /** @description not signed in */
@@ -8504,6 +8690,73 @@ export interface operations {
             };
             /** @description managed by a file, a stale version, a region in use, or a peer */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    record_api_v1_regions__region_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                region_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such region */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8984,6 +9237,8 @@ export interface operations {
     sites_api_v1_sites_get: {
         parameters: {
             query?: {
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 /** @description Page size, 1 to 500. */
                 limit?: number;
                 /** @description `page.next_cursor` of the previous page. */
@@ -9472,8 +9727,6 @@ export interface operations {
                 limit?: number;
                 /** @description `page.next_cursor` of the previous page. */
                 cursor?: string | null;
-                /** @description Site UUID. */
-                site?: string | null;
                 /** @description Tag UUID. */
                 tag?: string | null;
                 /** @description Group UUID. */
@@ -9484,6 +9737,10 @@ export interface operations {
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;

@@ -78,6 +78,8 @@ LEVELS = {
     ("POST", "/api/v1/sites"): ADMIN,
     ("PATCH", "/api/v1/sites/{site_uuid}"): ADMIN,
     ("DELETE", "/api/v1/sites/{site_uuid}"): ADMIN,
+    ("GET", "/api/v1/regions"): VIEW,
+    ("GET", "/api/v1/regions/{region_uuid}"): VIEW,
     ("GET", "/api/v1/tags"): VIEW,
     ("GET", "/api/v1/groups"): VIEW,
     ("GET", "/api/v1/collectors"): VIEW,

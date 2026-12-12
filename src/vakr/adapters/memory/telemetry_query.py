@@ -20,7 +20,6 @@ Example:
 from collections.abc import Iterator
 from uuid import UUID
 
-from vakr.adapters.memory.paging import paginate
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
 from vakr.domain.enums import ObservationType
 from vakr.domain.errors import ValidationError
@@ -32,7 +31,7 @@ from vakr.domain.observations import (
     observation_subject,
     observation_type,
 )
-from vakr.domain.paging import CursorKey, Page, PageRequest
+from vakr.domain.paging import CursorKey, Page, PageRequest, paginate
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, Series, TimeWindow
 from vakr.domain.series_assembly import assemble_series, native_sample, resolution_spans
 from vakr.domain.timestamps import to_epoch_us

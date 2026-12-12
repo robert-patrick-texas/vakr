@@ -1,7 +1,8 @@
 """Dashboard widget filters: which interfaces or devices a widget covers (UI-004, DASH-006).
 
-A selection or ranking widget narrows the inventory by site, tag, group,
-carrier, WAN role, or interest class. Filters refer to inventory by UUID,
+A selection or ranking widget narrows the inventory by site, region (every
+region inside it included, META-014), tag, group, carrier, WAN role, or
+interest class. Filters refer to inventory by UUID,
 never by name, so renaming a site never breaks a dashboard; ``None`` (or
 ``False``) means "do not filter".
 
@@ -22,9 +23,11 @@ from dataclasses import dataclass
 from vakr.domain.checks import require_bool, require_enum, require_name, require_uuid
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import GroupId, SiteId, TagId
+from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
 
 MAX_CARRIER_LENGTH = 128
+ID_FILTERS = ("site_id", "region_id", "tag_id", "group_id")
+"""The filters that name a record by UUID, in both kinds of criteria."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +36,7 @@ class InterfaceCriteria:
 
     Attributes:
         site_id: Interfaces at this site (an override, else the device's).
+        region_id: Interfaces at a site in this region or in a region inside it.
         tag_id: Interfaces with this tag, or on a device with it.
         group_id: Interfaces of devices in this group.
         carrier: Circuits of this carrier (case-insensitive).
@@ -41,6 +45,7 @@ class InterfaceCriteria:
     """
 
     site_id: SiteId | None = None
+    region_id: RegionId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
     carrier: str | None = None
@@ -59,7 +64,7 @@ class InterfaceCriteria:
         Raises:
             ValidationError: If a field has the wrong type or the carrier is too long.
         """
-        for name in ("site_id", "tag_id", "group_id"):
+        for name in ID_FILTERS:
             require_uuid(getattr(self, name), name, optional=True)
         require_name(self.carrier, "carrier", optional=True)
         if self.carrier is not None and len(self.carrier) > MAX_CARRIER_LENGTH:
@@ -76,11 +81,13 @@ class DeviceCriteria:
 
     Attributes:
         site_id: Devices at this site.
+        region_id: Devices at a site in this region or in a region inside it.
         tag_id: Devices with this tag.
         group_id: Devices in this group.
     """
 
     site_id: SiteId | None = None
+    region_id: RegionId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
 
@@ -96,5 +103,5 @@ class DeviceCriteria:
         Raises:
             ValidationError: If a field is not a UUID.
         """
-        for name in ("site_id", "tag_id", "group_id"):
+        for name in ID_FILTERS:
             require_uuid(getattr(self, name), name, optional=True)

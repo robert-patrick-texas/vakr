@@ -21,10 +21,9 @@ from dataclasses import replace
 from datetime import datetime
 
 from vakr.adapters.memory.metadata_store import Transaction
-from vakr.adapters.memory.paging import paginate
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError, ValidationError
 from vakr.domain.ids import UserId
-from vakr.domain.paging import Page, PageRequest
+from vakr.domain.paging import Page, PageRequest, paginate
 from vakr.domain.users import User, canonical_username
 from vakr.ports.metadata.users import UserFilter
 

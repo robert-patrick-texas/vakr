@@ -44,6 +44,7 @@ class InterfaceCriteriaIn(BaseModel):
 
     model_config = _STRICT
     site_id: UUID | None = None
+    region_id: UUID | None = None
     tag_id: UUID | None = None
     group_id: UUID | None = None
     carrier: str | None = Field(default=None, min_length=1, max_length=MAX_CARRIER_LENGTH)
@@ -56,6 +57,7 @@ class DeviceCriteriaIn(BaseModel):
 
     model_config = _STRICT
     site_id: UUID | None = None
+    region_id: UUID | None = None
     tag_id: UUID | None = None
     group_id: UUID | None = None
 

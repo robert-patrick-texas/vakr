@@ -30,6 +30,7 @@ Example:
 
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import RegionId
@@ -52,6 +53,21 @@ def join_path(names: Iterable[str]) -> str:
         None
     """
     return f" {PATH_SEPARATOR} ".join(names)
+
+
+@dataclass(frozen=True, slots=True)
+class RegionRef:
+    """A region as other records name it: enough to show, to link and to group by.
+
+    Attributes:
+        id: Its UUID.
+        name: Its own name, which other regions may share.
+        path: The names from the top region down, such as ``Americas > Central``.
+    """
+
+    id: RegionId
+    name: str
+    path: str
 
 
 class RegionTree:
@@ -134,6 +150,24 @@ class RegionTree:
             NotFoundError: If there is no such region.
         """
         return () if region_id is None else tuple(r.name for r in self.path(region_id))
+
+    def ref(self, region_id: RegionId | None) -> RegionRef | None:
+        """Return how other records name a region.
+
+        Args:
+            region_id: The region, or ``None`` for a place in no region.
+
+        Returns:
+            RegionRef | None: Its ID, name and path; ``None`` for no region, or for
+            one that the tree does not hold.
+
+        Raises:
+            None
+        """
+        region = self._regions.get(region_id) if region_id else None
+        if region is None:
+            return None
+        return RegionRef(region.id, region.name, join_path(self.names(region.id)))
 
     def inside(self, region_id: RegionId) -> frozenset[RegionId]:
         """Return a region and every region inside it, at every level.

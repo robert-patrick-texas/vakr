@@ -5,8 +5,10 @@
 - ``SiteCreate``, ``SitePatch``, ``SiteRecordOut``: add, change, and read
   one site. Bodies use the keys of a ``[[sites]]`` table, so the file and
   the API describe a site the same way; ``retired`` is the one key the
-  file does not have. In a ``PATCH`` an absent field keeps its value and
-  ``null`` clears it (``retired`` to false). Unknown fields are refused.
+  file does not have. A body names the region in text, as the file does
+  (E.41); an answer gives its ID, name and path. In a ``PATCH`` an absent
+  field keeps its value and ``null`` clears it (``retired`` to false).
+  Unknown fields are refused.
 - ``DeviceMove``, ``DeviceSelection``, ``BulkOut``: give many devices one
   site, or retire many, all or nothing.
 
@@ -33,8 +35,10 @@ from vakr.api.paging import PageInfo
 from vakr.api.schemas_inventory import Comment, FieldNote, Name, notes
 from vakr.api.schemas_regions import Reference
 from vakr.domain.enums import ManagedByKind
+from vakr.domain.region_tree import RegionRef
 from vakr.inventory.edits.device_bulk import MAX_BULK_DEVICES, BulkOutcome
 from vakr.inventory.edits.site_writes import SiteRecord
+from vakr.query import to_jsonable
 
 _STRICT = ConfigDict(extra="forbid")
 DeviceIds = Annotated[list[UUID], Field(min_length=1, max_length=MAX_BULK_DEVICES,
@@ -48,8 +52,9 @@ class SiteOut:
     Attributes:
         id: Site UUID.
         name: Display name.
-        code: Short code, if it has one.
-        region: The text that names its region, if any (E.41).
+        code: Short code; ``None`` for a site that still needs one (META-015).
+        region: The region it is directly in, if any: link by ``id``, group and
+            show by ``path`` (META-014).
         time_zone: IANA zone, information only; times are shown in the master time zone.
         description: Free text.
         retired: Removed by an admin; no device may name it (E.37).
@@ -58,7 +63,7 @@ class SiteOut:
     id: UUID
     name: str
     code: str | None
-    region: str | None
+    region: RegionRef | None
     time_zone: str | None
     description: str
     retired: bool
@@ -109,7 +114,7 @@ class SiteRecordOut(BaseModel):
     id: UUID
     name: str
     code: str | None
-    region: str | None
+    region: RegionRef | None = Field(description="The region it is directly in (META-014).")
     time_zone: str | None
     description: str
     retired: bool
@@ -158,7 +163,7 @@ def site_json(record: SiteRecord) -> dict[str, Any]:
     """
     s, owner = record.site, record.site.managed_by
     return {
-        "id": str(s.id), "name": s.name, "code": s.code, "region": record.region,
+        "id": str(s.id), "name": s.name, "code": s.code, "region": to_jsonable(record.region),
         "time_zone": s.time_zone, "description": s.description, "retired": s.retired,
         "devices": record.devices, "managed_by": owner.kind.value,
         "managed_by_source": owner.source, "editable": owner.kind is ManagedByKind.API,

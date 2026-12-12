@@ -1,7 +1,7 @@
 """The global interface list, interface detail, and interface history (12.5, 12.6, API-006).
 
 - ``GET /api/v1/interfaces``: every interface across devices, filterable by
-  site, tag, group, carrier, WAN, interest, and lifecycle, sorted by
+  site, region, tag, group, carrier, WAN, interest, and lifecycle, sorted by
   priority (sticky, WAN, high priority first), name, traffic, or
   utilization, paged (API-005, UI-017).
 - ``GET /api/v1/interfaces/{interface_uuid}``: identity, annotations, and
@@ -96,7 +96,7 @@ async def interfaces(
     Args:
         _: The caller (operator or admin).
         context: The services.
-        scope: Site, tag, group, carrier, WAN, interest, lifecycle, not yet classified.
+        scope: Site, region, tag, group, carrier, WAN, interest, lifecycle, not yet classified.
         search: Substring of device, interface, alias, description, carrier, circuit, or site.
         sort: ``priority``, ``name``, ``traffic``, or ``utilization``.
         collector: Position whose current values to show.

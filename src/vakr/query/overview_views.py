@@ -115,7 +115,9 @@ class FilterOptions:
 
     Attributes:
         carriers: Carrier names on interfaces, in natural order.
-        sites: ``(site UUID, name)`` pairs.
+        sites: ``(site UUID, text)`` pairs; the text has the region, as in
+            ``Dallas (Americas > Central)``, because two sites may share a name.
+        regions: ``(region UUID, path)`` pairs.
         tags: ``(tag UUID, name)`` pairs.
         groups: ``(group UUID, name)`` pairs.
         wan_circuits: How many interfaces are WAN circuits.
@@ -123,6 +125,7 @@ class FilterOptions:
 
     carriers: tuple[str, ...]
     sites: tuple[tuple[str, str], ...]
+    regions: tuple[tuple[str, str], ...]
     tags: tuple[tuple[str, str], ...]
     groups: tuple[tuple[str, str], ...]
     wan_circuits: int

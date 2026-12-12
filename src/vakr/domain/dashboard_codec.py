@@ -9,8 +9,8 @@ one decoder checks both. Schema 2 (schema 1 called ``carrier`` ``provider``):
 - ``{"kind": "device_selection", "title", "criteria": {...}, "limit"}``
 - ``{"kind": "ranking", "title", "ranking", "criteria": {...}, "window", "limit"}``
 
-Interface criteria are ``site_id``, ``tag_id``, ``group_id``, ``carrier``,
-``wan_only``, and ``interest``; device criteria the first three. Absent
+Interface criteria are ``site_id``, ``region_id``, ``tag_id``, ``group_id``,
+``carrier``, ``wan_only``, and ``interest``; device criteria the first four. Absent
 keys take their defaults; unknown keys are refused, so a typo never
 silently drops a filter.
 
@@ -51,10 +51,10 @@ from vakr.domain.dashboard_widgets import (
 )
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import GroupId, InterfaceId, SiteId, TagId, parse_uuid
+from vakr.domain.ids import GroupId, InterfaceId, RegionId, SiteId, TagId, parse_uuid
 
 type Json = Any
-_ID_KEYS = {"site_id": SiteId, "tag_id": TagId, "group_id": GroupId}
+_ID_KEYS = {"site_id": SiteId, "region_id": RegionId, "tag_id": TagId, "group_id": GroupId}
 _INTERFACE_KEYS = frozenset({*_ID_KEYS, "carrier", "wan_only", "interest"})
 _WIDGET_KEYS = {
     WidgetKind.PINNED_INTERFACES: frozenset({"kind", "title", "interfaces", "graphs"}),
@@ -94,7 +94,7 @@ def _ids(value: Json, where: str) -> dict[str, Any]:
         where: Field path for messages.
 
     Returns:
-        dict[str, Any]: ``site_id``, ``tag_id``, and ``group_id`` as typed IDs or ``None``.
+        dict[str, Any]: Each key of ``_ID_KEYS`` as a typed ID or ``None``.
 
     Raises:
         ValidationError: If one is not a canonical UUID.

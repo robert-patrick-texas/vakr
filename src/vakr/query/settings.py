@@ -52,6 +52,7 @@ class QueryLimits:
         page_default: Device-list page size when none is asked for.
         page_max: Largest device-list page.
         max_devices: Devices one list reads; more are reported as truncated.
+        max_sites: Sites, and regions, one list reads (E.26, E.41).
         max_interfaces_counted: Interfaces scanned for the list's counts.
         max_device_interfaces: Interfaces one device view reads.
         restart_history: SNMP observations read to find a recent restart.
@@ -60,6 +61,7 @@ class QueryLimits:
     page_default: int = DEFAULT_PAGE_LIMIT
     page_max: int = MAX_PAGE_LIMIT
     max_devices: int = 5_000
+    max_sites: int = 10_000
     max_interfaces_counted: int = 20_000
     max_device_interfaces: int = 2_000
     restart_history: int = 500

@@ -28,6 +28,7 @@ from vakr.domain.errors import ConflictError, NotFoundError
 from vakr.domain.ids import CollectorId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED
 from vakr.domain.paging import PageRequest
+from vakr.domain.region_tree import RegionRef
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
 from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change
@@ -86,7 +87,7 @@ def test_meta006_an_admin_adds_and_changes_a_site() -> None:
                          "time_zone": "America/Chicago", "description": "Dallas primary"},
                         actor="alice")  # fmt: skip
     s = made.site
-    assert (s.region_id, made.region) == (south.id, "US-South")
+    assert (s.region_id, made.region) == (south.id, RegionRef(south.id, "US-South", "US-South"))
     assert (s.managed_by, s.code, s.version, s.retired, made.devices) == (
         API_MANAGED, "DAL1", 1, False, 0)  # fmt: skip
     assert made.changes == (

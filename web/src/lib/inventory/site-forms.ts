@@ -40,7 +40,7 @@ export function siteDraft(r: SiteRecordOut): SiteDraft {
 	return {
 		name: r.name,
 		code: r.code ?? '',
-		region: r.region ?? '',
+		region: r.region?.path ?? '',
 		time_zone: r.time_zone ?? '',
 		description: r.description
 	};

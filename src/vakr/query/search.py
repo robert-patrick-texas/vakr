@@ -6,8 +6,9 @@ pattern, so no input can make matching expensive (SEC-019); it is at most
 
 - devices by name, poll address, or UUID;
 - interfaces by ``ifName``, ``ifAlias``, ``ifDescr``, or UUID;
-- sites by name or code; carriers, carrier circuit IDs and enterprise circuit
-  IDs from interface annotations; tags and groups by name.
+- regions and sites by name, code, or path (``vakr.query.search_places``);
+- carriers, carrier circuit IDs and enterprise circuit IDs from interface
+  annotations; tags and groups by name.
 
 Each kind keeps at most ``per_kind`` hits in natural order, with the full
 match count in ``totals``. Interface and circuit hits carry the interface
@@ -17,14 +18,15 @@ result (UI-017). Retired records are searchable: their history is kept
 
 Dependencies:
     vakr.query.catalog_index, catalog_scope, catalog_views: Index, refs, views.
+    vakr.query.search_places: Regions and sites.
 
 Safety:
     Pure and bounded by the index; credential names are never searched or shown.
 
 Example:
     >>> from datetime import UTC, datetime
-    >>> from vakr.query.catalog_index import CatalogIndex, Named
-    >>> empty = CatalogIndex({}, (), {}, {}, {}, (), False, 0)
+    >>> from vakr.query.catalog_index import CatalogIndex, RegionTree
+    >>> empty = CatalogIndex({}, (), {}, RegionTree(()), {}, {}, (), False, 0)
     >>> search_index(empty, "  ", 50, datetime(2026, 1, 1, tzinfo=UTC)).hits
     ()
 """
@@ -36,10 +38,12 @@ from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex, Named
 from vakr.query.catalog_scope import interface_ref, ref_key
 from vakr.query.catalog_views import SearchHit, SearchKind, SearchView
+from vakr.query.search_places import find_places
 
 ORDER = (
     SearchKind.DEVICE,
     SearchKind.INTERFACE,
+    SearchKind.REGION,
     SearchKind.SITE,
     SearchKind.CARRIER,
     SearchKind.CIRCUIT,
@@ -90,7 +94,7 @@ def _devices(index: CatalogIndex, needle: str) -> list[SearchHit]:
                     SearchKind.DEVICE,
                     str(d.id),
                     d.name,
-                    site.name if site else "",
+                    index.site_label(site) if site else "",
                     field,
                     device_id=d.id,
                 )
@@ -160,7 +164,7 @@ def _named[R: Named](
     needle: str,
     fields: Callable[[R], tuple[tuple[str, str], ...]],
 ) -> list[SearchHit]:
-    """Match named records (sites, tags, groups) in natural name order.
+    """Match named records (tags, groups) in natural name order.
 
     Args:
         kind: The hit kind.
@@ -225,15 +229,12 @@ def search_index(index: CatalogIndex, text: str, per_kind: int, now: datetime) -
     if not needle:
         return SearchView("", (), (), index.truncated, now)
     interfaces, circuits = _interfaces(index, needle)
+    regions, sites = find_places(index, needle)
     by_kind = {
         SearchKind.DEVICE: _devices(index, needle),
         SearchKind.INTERFACE: interfaces,
-        SearchKind.SITE: _named(
-            SearchKind.SITE,
-            index.sites.values(),
-            needle,
-            lambda s: (("name", s.name), ("code", s.code or "")),
-        ),
+        SearchKind.REGION: regions,
+        SearchKind.SITE: sites,
         SearchKind.CARRIER: _carriers(index, needle),
         SearchKind.CIRCUIT: circuits,
         SearchKind.TAG: _named(

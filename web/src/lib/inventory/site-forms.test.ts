@@ -11,7 +11,7 @@ const RECORD: SiteRecordOut = {
 	id: '0190a3c4-0000-7000-8000-00000000003a',
 	name: 'dal1',
 	code: 'DAL1',
-	region: 'US-South',
+	region: { id: '0190a3c4-0000-7000-8000-00000000003b', name: 'US-South', path: 'US-South' },
 	time_zone: null,
 	description: 'Dallas primary',
 	retired: false,

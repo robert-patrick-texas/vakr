@@ -1,6 +1,6 @@
 """Checks that a dashboard's widgets refer to inventory that exists (UI-004, CFG-004).
 
-A dashboard names interfaces, sites, tags, and groups by UUID. A write that
+A dashboard names interfaces, sites, regions, tags, and groups by UUID. A write that
 names one that does not exist is refused with the widget and field it came
 from, so an admin never saves a dashboard that silently shows less than it
 was told to. Retired interfaces exist (inventory is never deleted,
@@ -30,7 +30,7 @@ from vakr.ports.metadata import MetadataUnitOfWork
 
 def _criteria(uow: MetadataUnitOfWork, criteria: InterfaceCriteria | DeviceCriteria,
               where: str) -> None:  # fmt: skip
-    """Require the site, tag, and group a criteria object names to exist.
+    """Require the site, region, tag, and group a criteria object names to exist.
 
     Args:
         uow: An open unit of work.
@@ -43,8 +43,10 @@ def _criteria(uow: MetadataUnitOfWork, criteria: InterfaceCriteria | DeviceCrite
     Raises:
         ValidationError: If one does not exist.
     """
+    region = criteria.region_id
     missing = (
         ("site_id", criteria.site_id is not None and uow.sites.get(criteria.site_id) is None),
+        ("region_id", region is not None and uow.regions.get(region) is None),
         ("tag_id", criteria.tag_id is not None and uow.tags.get(criteria.tag_id) is None),
         ("group_id", criteria.group_id is not None and uow.groups.get(criteria.group_id) is None),
     )
@@ -55,7 +57,7 @@ def _criteria(uow: MetadataUnitOfWork, criteria: InterfaceCriteria | DeviceCrite
 
 
 def check_references(uow: MetadataUnitOfWork, widgets: tuple[Widget, ...]) -> None:
-    """Require every interface, site, tag, and group the widgets name to exist.
+    """Require every interface, site, region, tag, and group the widgets name to exist.
 
     Args:
         uow: An open unit of work.

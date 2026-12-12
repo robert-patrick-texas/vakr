@@ -1,5 +1,10 @@
-"""Region writes: add, change, retire, and restore regions (META-014, E.41).
+"""Regions: the list, one record, and the writes (META-014, E.41).
 
+- ``GET /api/v1/regions`` (operator): every region, retired ones included, in
+  name-ordered pages with stable keyset cursors (API-005), from the inventory
+  index. A UUID from it is the ``region`` filter of the lists, the rankings
+  and their export.
+- ``GET /api/v1/regions/{uuid}`` (operator): the editable record.
 - ``POST /api/v1/regions`` (admin): add an API-managed region; 201.
 - ``PATCH /api/v1/regions/{uuid}`` (admin): change or move it; the body
   carries the ``version`` it is based on, and a stale one is 409 ``conflict``
@@ -16,29 +21,44 @@ the cookie and are audited with the caller (SEC-018).
 Dependencies:
     fastapi: Routing.
     vakr.inventory.edits.regions: ``RegionEditor``.
+    vakr.query: The inventory index, for the list.
 
 Safety:
-    One region per request; every read is bounded (E.41).
+    One page or one region per request; every read is bounded (E.19, E.41).
 
 Example:
     >>> sorted({r.path for r in router.routes})
     ['/regions', '/regions/{region_uuid}']
 """
 
-from typing import Annotated
+from collections import Counter
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 
-from vakr.api.context import ApiContext, get_context
+from vakr.api.context import ApiContext, call, get_context
 from vakr.api.edit_calls import edit_call
-from vakr.api.errors import ErrorEnvelope, Responses, request_id_of
-from vakr.api.principals import Admin
+from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
+from vakr.api.paging import PageInfo
+from vakr.api.params import DEFAULT_LIMIT, Cursor, Limit
+from vakr.api.principals import Admin, Viewer
 from vakr.api.routes_identity import principal_actor
-from vakr.api.schemas_regions import RegionCreate, RegionPatch, RegionRecordOut, region_json
+from vakr.api.schemas_regions import (
+    RegionCreate,
+    RegionPage,
+    RegionPatch,
+    RegionRecordOut,
+    region_json,
+    region_out,
+)
 from vakr.domain.ids import RegionId
+from vakr.domain.paging import PageRequest, paginate
+from vakr.domain.region_tree import join_path
+from vakr.inventory.edits.region_writes import RegionRecord
 from vakr.inventory.edits.regions import RegionEditor
+from vakr.query import to_jsonable
 
 router = APIRouter(tags=["catalog"])
 Context = Annotated[ApiContext, Depends(get_context)]
@@ -63,6 +83,78 @@ def _editor(context: ApiContext) -> RegionEditor:
         None
     """
     return RegionEditor(context.metadata, context.clock)
+
+
+def regions_page(context: ApiContext, page: PageRequest) -> dict[str, Any]:
+    """Read one page of regions (blocking).
+
+    The paths and the counts come from the inventory index, which is read again
+    after every metadata change, so a page never reads every site.
+
+    Args:
+        context: The services.
+        page: Limit and cursor.
+
+    Returns:
+        dict[str, Any]: The ``RegionPage`` JSON object.
+
+    Raises:
+        ValidationError: If the cursor is not valid.
+        StorageError: If the metadata store cannot be read.
+    """
+    index = context.overview.catalog.inventory()
+    tree = index.regions
+    found = paginate(tree.regions, lambda r: (r.name, str(r.id)), page)
+    sites = Counter(s.region_id for s in index.sites.values() if not s.retired)
+    inner = Counter(r.parent_id for r in tree.regions if not r.retired)
+    items = [region_out(RegionRecord(r, join_path(tree.names(r.id)), tree.ref(r.parent_id),
+                                     sites[r.id], inner[r.id]))
+             for r in found.items]  # fmt: skip
+    paging = PageInfo(page.limit, found.total, found.next_cursor)
+    return {"items": items, "page": to_jsonable(paging)}
+
+
+@router.get("/regions", response_model=RegionPage, summary="Regions")
+async def regions(
+    _: Viewer, context: Context, limit: Limit = DEFAULT_LIMIT, cursor: Cursor = None
+) -> JSONResponse:
+    """Return a page of regions.
+
+    Args:
+        _: The caller (operator or admin).
+        context: The services.
+        limit: Page size.
+        cursor: ``page.next_cursor`` of the previous page.
+
+    Returns:
+        JSONResponse: ``RegionPage``.
+
+    Raises:
+        ValidationError: If the cursor is not valid (422).
+    """
+    return JSONResponse(await call(regions_page, context, PageRequest(limit, cursor)))
+
+
+@router.get("/regions/{region_uuid}", response_model=RegionRecordOut, responses=NOT_FOUND,
+            summary="A region's editable record")  # fmt: skip
+async def record(region_uuid: UUID, _: Viewer, context: Context) -> JSONResponse:
+    """Return the region's fields, what is in it, the owner, and the version.
+
+    Args:
+        region_uuid: The region.
+        _: The caller.
+        context: The services.
+
+    Returns:
+        JSONResponse: ``RegionRecordOut``.
+
+    Raises:
+        ApiError: 404 for an unknown region.
+    """
+    found = await call(_editor(context).get, RegionId(region_uuid))
+    if found is None:
+        raise ApiError(404, "not_found", f"no region {region_uuid}")
+    return JSONResponse(region_json(found))
 
 
 @router.post("/regions", status_code=201, response_model=RegionRecordOut, responses=WRITES,

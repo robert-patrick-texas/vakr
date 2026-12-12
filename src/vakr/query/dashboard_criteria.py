@@ -1,8 +1,8 @@
 """Dashboard widget criteria as query scopes and as words (UI-004, DASH-006).
 
-A widget's criteria name sites, tags, and groups by UUID. The queries need
+A widget's criteria name sites, regions, tags, and groups by UUID. The queries need
 them as ``InterfaceScope`` and ``DeviceScope``; headings and kiosk displays
-need them as words ("site Dallas DC1, tag core, WAN only"). A UUID the
+need them as words ("region Americas > Central, tag core, WAN only"). A UUID the
 inventory no longer holds reads "unknown site" and so on rather than
 failing the dashboard: the write-time check (``vakr.dashboards``) keeps
 that rare.
@@ -43,9 +43,10 @@ def interface_scope(criteria: InterfaceCriteria) -> InterfaceScope:
     Raises:
         None
     """
-    return InterfaceScope(site_id=criteria.site_id, tag_id=criteria.tag_id,
-                          group_id=criteria.group_id, carrier=criteria.carrier,
-                          wan_only=criteria.wan_only, interest=criteria.interest)  # fmt: skip
+    return InterfaceScope(site_id=criteria.site_id, region_id=criteria.region_id,
+                          tag_id=criteria.tag_id, group_id=criteria.group_id,
+                          carrier=criteria.carrier, wan_only=criteria.wan_only,
+                          interest=criteria.interest)  # fmt: skip
 
 
 def device_scope(criteria: DeviceCriteria) -> DeviceScope:
@@ -60,8 +61,8 @@ def device_scope(criteria: DeviceCriteria) -> DeviceScope:
     Raises:
         None
     """
-    return DeviceScope(site_id=criteria.site_id, tag_id=criteria.tag_id,
-                       group_id=criteria.group_id)  # fmt: skip
+    return DeviceScope(site_id=criteria.site_id, region_id=criteria.region_id,
+                       tag_id=criteria.tag_id, group_id=criteria.group_id)  # fmt: skip
 
 
 def criteria_view(
@@ -79,10 +80,13 @@ def criteria_view(
     Raises:
         None
     """
-    site = tag = group = None
+    site = region = tag = group = None
     if criteria.site_id is not None:
         found = index.sites.get(criteria.site_id)
-        site = found.name if found else "unknown site"
+        site = index.site_label(found) if found else "unknown site"
+    if criteria.region_id is not None:
+        found_region = index.regions.ref(criteria.region_id)
+        region = found_region.path if found_region else "unknown region"
     if criteria.tag_id is not None:
         found_tag = index.tags.get(criteria.tag_id)
         tag = found_tag.name if found_tag else "unknown tag"
@@ -93,8 +97,9 @@ def criteria_view(
     if isinstance(criteria, InterfaceCriteria):
         carrier, wan = criteria.carrier, criteria.wan_only
         interest = criteria.interest.value if criteria.interest else None
-    words = [f"site {site}" if site else "", f"tag {tag}" if tag else "",
+    words = [f"site {site}" if site else "", f"region {region}" if region else "",
+             f"tag {tag}" if tag else "",
              f"group {group}" if group else "", f"carrier {carrier}" if carrier else "",
              "WAN only" if wan else "", _INTEREST.get(interest or "", "")]  # fmt: skip
     text = ", ".join(w for w in words if w) or "every interface"
-    return CriteriaView(site, tag, group, carrier, bool(wan), interest, text)
+    return CriteriaView(site, region, tag, group, carrier, bool(wan), interest, text)

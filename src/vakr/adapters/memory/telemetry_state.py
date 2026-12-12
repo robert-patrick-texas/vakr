@@ -20,7 +20,6 @@ Example:
 from datetime import datetime
 from uuid import UUID
 
-from vakr.adapters.memory.paging import paginate
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.observations import (
@@ -30,7 +29,7 @@ from vakr.domain.observations import (
     Observation,
     SnmpDeviceObservation,
 )
-from vakr.domain.paging import Page, PageRequest
+from vakr.domain.paging import Page, PageRequest, paginate
 from vakr.domain.projections import (
     build_device_state,
     build_interface_state,

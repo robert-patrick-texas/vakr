@@ -91,7 +91,7 @@ class SiteEditor:
             site = uow.sites.get(site_id)
             if site is None:
                 return None
-            region = load_region_names(uow).write(site.region_id)
+            region = load_region_names(uow).ref(site.region_id)
             return SiteRecord(site, device_count(uow, site.id), region)
 
     def create(self, fields: Mapping[str, Any], *, actor: str, request_id: str | None = None
@@ -124,7 +124,7 @@ class SiteEditor:
             audit(uow, self._clock.now_utc(), actor, "site.create", ("site", site.id),
                   f"{site.name}: {'; '.join(changes)}", request_id)  # fmt: skip
             uow.commit()
-        return SiteRecord(site, 0, region, changes)
+        return SiteRecord(site, 0, regions.ref(region_id), changes)
 
     def update(self, site_id: SiteId, changes: Mapping[str, Any], *, version: int | None,
                actor: str, request_id: str | None = None) -> SiteRecord:  # fmt: skip
@@ -165,7 +165,7 @@ class SiteEditor:
                 [d.split(":", 1)[0].removesuffix(" changed") for d in details],
             )
             if not details:
-                return SiteRecord(site, device_count(uow, site.id), region)
+                return SiteRecord(site, device_count(uow, site.id), regions.ref(site.region_id))
             based = replace(site, version=site.version if version is None else version)
             record = store_site(uow, based, entry, retired, details, author, regions)
             uow.commit()

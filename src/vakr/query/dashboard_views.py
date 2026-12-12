@@ -23,7 +23,7 @@ Safety:
     Views carry display names and measurements only.
 
 Example:
-    >>> CriteriaView(None, None, None, None, False, None, "every interface").text
+    >>> CriteriaView(None, None, None, None, None, False, None, "every interface").text
     'every interface'
 """
 
@@ -45,7 +45,9 @@ class CriteriaView:
     """A widget's filters, with the names they refer to (for headings and kiosk text).
 
     Attributes:
-        site: Site name, if filtered by site.
+        site: Site name with its region, such as ``Dallas (Americas > Central)``, if
+            filtered by site.
+        region: The path of the region, if filtered by region.
         tag: Tag name, if filtered by tag.
         group: Group name, if filtered by group.
         carrier: Carrier, if filtered by carrier.
@@ -55,6 +57,7 @@ class CriteriaView:
     """
 
     site: str | None
+    region: str | None
     tag: str | None
     group: str | None
     carrier: str | None

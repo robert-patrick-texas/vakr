@@ -3,8 +3,8 @@
 Global search results (12.1, UI-017).
 
 Plain, case-insensitive substring search over devices (name, address,
-UUID), interfaces (name, alias, description), sites, carriers, circuits,
-tags, and groups. Each hit links to its page, so any interface's history
+UUID), interfaces (name, alias, description), regions, sites, carriers,
+circuits, tags, and groups. Each hit links to its page, so any interface's history
 is two interactions from the search box (UI-017).
 -->
 <script lang="ts">
@@ -25,6 +25,7 @@ is two interactions from the search box (UI-017).
 	const KINDS: Record<string, string> = {
 		device: 'Device',
 		interface: 'Interface',
+		region: 'Region',
 		site: 'Site',
 		carrier: 'Carrier',
 		circuit: 'Circuit',
@@ -46,6 +47,7 @@ is two interactions from the search box (UI-017).
 	function hrefOf(hit: SearchHit): string {
 		if (hit.interface_id) return interfaceHref(hit.interface_id);
 		if (hit.kind === 'device' && hit.device_id) return deviceHref(hit.device_id);
+		if (hit.kind === 'region') return '/sites';
 		if (hit.kind === 'site' && hit.id) return devicesHref({ site: hit.id });
 		if (hit.kind === 'tag' && hit.id) return devicesHref({ tag: hit.id });
 		if (hit.kind === 'group' && hit.id) return devicesHref({ group: hit.id });
@@ -89,8 +91,8 @@ is two interactions from the search box (UI-017).
 	</PageStatus>
 {:else}
 	<p class="muted">
-		Type part of a device name or address, an interface name or description, a site, carrier,
-		circuit, tag, or group.
+		Type part of a device name or address, an interface name or description, a region, site,
+		carrier, circuit, tag, or group.
 	</p>
 {/if}
 

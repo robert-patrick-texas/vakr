@@ -36,6 +36,7 @@ from vakr.domain.ids import CollectorId, DeviceId, SiteId, TagId
 from vakr.domain.inventory import Device, Site
 from vakr.domain.observations import CollectorHealthObservation, SnmpDeviceObservation
 from vakr.domain.paging import MAX_PAGE_LIMIT, Page, PageRequest
+from vakr.domain.region_tree import RegionTree
 from vakr.domain.series import TimeWindow
 from vakr.domain.state import CurrentDeviceState
 from vakr.ports.metadata import DeviceFilter, InterfaceFilter, MetadataUnitOfWork
@@ -79,6 +80,7 @@ class Inventory:
         devices: Devices, in repository order.
         truncated: True when more devices exist than were read.
         sites: Sites by ID.
+        regions: Every region, retired ones included.
         tags: Tags by ID.
         collectors: Collectors (positions), in repository order.
         interface_counts: ``(active, total)`` non-retired interfaces per device.
@@ -88,6 +90,7 @@ class Inventory:
     devices: tuple[Device, ...]
     truncated: bool
     sites: dict[SiteId, Site]
+    regions: RegionTree
     tags: dict[TagId, Tag]
     collectors: tuple[Collector, ...]
     interface_counts: dict[DeviceId, tuple[int, int]] = field(default_factory=dict)
@@ -102,7 +105,7 @@ def read_inventory(
     devices: bool = True,
     count: bool = False,
 ) -> Inventory:
-    """Read devices, sites, tags, collectors, and optionally interface counts.
+    """Read devices, sites, regions, tags, collectors, and optionally interface counts.
 
     Args:
         uow: An open unit of work; nothing is written.
@@ -124,7 +127,8 @@ def read_inventory(
         if devices
         else ([], False)
     )
-    sites, _ = pages(uow.sites.list_page, limits.max_devices)
+    sites, _ = pages(uow.sites.list_page, limits.max_sites)
+    regions, _ = pages(uow.regions.list_page, limits.max_sites)
     tags, _ = pages(uow.tags.list_page, limits.max_devices)
     collectors, _ = pages(uow.collectors.list_page, MAX_PAGE_LIMIT)
     counts: dict[DeviceId, tuple[int, int]] = {}
@@ -140,6 +144,7 @@ def read_inventory(
         tuple(found),
         truncated,
         {s.id: s for s in sites},
+        RegionTree(regions),
         {t.id: t for t in tags},
         tuple(collectors),
         counts,

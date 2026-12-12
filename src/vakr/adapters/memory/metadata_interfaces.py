@@ -24,7 +24,6 @@ from datetime import datetime
 
 from vakr.adapters.memory.metadata_repos import MemoryTable
 from vakr.adapters.memory.metadata_store import Transaction
-from vakr.adapters.memory.paging import paginate
 from vakr.domain.control import AuditEvent, IdentityHistoryEntry
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.errors import DuplicateError, ValidationError
@@ -37,7 +36,7 @@ from vakr.domain.interfaces import (
     Interface,
 )
 from vakr.domain.inventory import ManagedBy
-from vakr.domain.paging import Page, PageRequest
+from vakr.domain.paging import Page, PageRequest, paginate
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.metadata.filters import AuditFilter, InterfaceFilter
 

@@ -6,7 +6,8 @@ Pages are keyset pages over subject UUID text, in the ``(uuid text,)``
 cursor form the SQLite adapter uses too.
 
 Dependencies:
-    vakr.adapters.memory.paging, telemetry_store: Keyset paging and storage.
+    vakr.adapters.memory.telemetry_store: Storage.
+    vakr.domain.paging: Keyset paging.
     vakr.domain, vakr.ports.telemetry.rollup_source: Observations and read models.
 
 Safety:
@@ -24,7 +25,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
-from vakr.adapters.memory.paging import paginate
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
 from vakr.domain.enums import UptimeContinuity
 from vakr.domain.errors import ValidationError
@@ -36,7 +36,7 @@ from vakr.domain.observations import (
     Observation,
     SnmpDeviceObservation,
 )
-from vakr.domain.paging import Page, PageRequest, decode_cursor
+from vakr.domain.paging import Page, PageRequest, decode_cursor, paginate
 from vakr.domain.series import TimeWindow, metric_value
 from vakr.ports.telemetry.rollup_source import (
     INTERFACE_METRICS,

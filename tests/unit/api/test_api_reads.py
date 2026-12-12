@@ -318,7 +318,7 @@ def test_api012_exports_are_attachments_with_bounds(monkeypatch: pytest.MonkeyPa
     assert as_json.json()["window"]["timezone"] == "UTC"
     ranking = client.get("/api/v1/exports/rankings/utilization")
     assert ranking.text.startswith(
-        "rank,device,interface,alias,site,carrier,carrier_circuit_id,interface_id,device_id,"
+        "rank,device,interface,alias,site,region,carrier,carrier_circuit_id,interface_id,device_id,"
     )
     errors = client.get("/api/v1/exports/rankings/errors", params={"format": "json"})
     assert errors.json()["kind"] == "errors"

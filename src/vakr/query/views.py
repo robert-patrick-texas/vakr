@@ -115,7 +115,8 @@ class DeviceRow:
         device_id: Device UUID.
         name: Display name.
         address: Poll address.
-        site: Site name, or missing.
+        site: Site name, or missing; other sites may share it (E.41).
+        region: The path of the site's region, such as ``Americas > Central``, or missing.
         tags: Tag names, sorted.
         admin_state: Operator-set state (7.5).
         status: Composite status across positions.
@@ -138,6 +139,7 @@ class DeviceRow:
     name: str
     address: str
     site: Reading
+    region: Reading
     tags: tuple[str, ...]
     admin_state: AdminState
     status: StatusView

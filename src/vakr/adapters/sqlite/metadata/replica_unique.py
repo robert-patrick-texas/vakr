@@ -7,7 +7,8 @@ make room before the rows are written, inside the copy's transaction.
 
 Dependencies:
     vakr.adapters.sqlite.metadata.transaction: The writing transaction.
-    vakr.domain.regions, users: How names compare, and how long an account's may be.
+    logging: A warning for each record that makes room.
+    vakr.domain.regions: How names compare, and how long they may be.
 
 Safety:
     SQL names come from ``replica_set``; values are bound.
@@ -17,11 +18,13 @@ Example:
     'lab-0a0b0c0d0e0f'
 """
 
+import logging
 from collections.abc import Iterable, Sequence
 
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
-from vakr.domain.regions import fold_case
-from vakr.domain.users import MAX_USERNAME_LENGTH
+from vakr.domain.regions import MAX_NAME_LENGTH, fold_case
+
+_LOG = logging.getLogger(__name__)
 
 
 def park_changed(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
@@ -80,33 +83,58 @@ def rehome_sites(tx: SqliteTransaction) -> None:
                         "AND region_id NOT IN (SELECT id FROM region)"):  # fmt: skip
         taken = tx.query("SELECT 1 FROM site WHERE region_id IS NULL AND name = ?", (row["name"],))
         name = aside(row["name"], row["id"]) if taken else row["name"]
+        if taken:
+            _LOG.warning("site of this node's own gives way to the primary's: name %r is now %r",
+                         row["name"], name)  # fmt: skip
         tx.execute("UPDATE site SET region_id = NULL, name = ? WHERE id = ?", (name, row["id"]))
 
 
 def aside(name: str, key: bytes) -> str:
-    """Return a name that no other record has, for a record that only this node holds.
+    """Return a name that no other record has, for a site that only this node holds.
 
     Args:
         name: The record's name.
         key: Its ID.
 
     Returns:
-        str: The name and the end of the ID; short enough for an account, too.
+        str: The name and the end of the ID, at most as long as such a name may be.
 
     Raises:
         None
     """
-    return f"{name[: MAX_USERNAME_LENGTH - 13]}-{key[-6:].hex()}"
+    return f"{name[: MAX_NAME_LENGTH - 13]}-{key[-6:].hex()}"
+
+
+def log_removed(tx: SqliteTransaction, gone: Sequence[tuple[object, ...]]) -> None:
+    """Log the regions that the copy removes, because the primary lacks them (MPOS-003).
+
+    Args:
+        tx: The writing transaction, before they go.
+        gone: Their keys.
+
+    Returns:
+        None
+
+    Raises:
+        StorageError: If the read fails.
+    """
+    for key in gone:
+        for row in tx.query("SELECT name FROM region WHERE id = ?", key):
+            _LOG.warning("region of this node's own is not on the primary: %r is removed",
+                         row["name"])  # fmt: skip
 
 
 def make_way(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
              unique: tuple[tuple[str, ...], tuple[str, ...]],
              rows: Sequence[tuple[object, ...]]) -> None:  # fmt: skip
-    """Give up each name or code of the peer's own records that a row of the primary has.
+    """Give up each name or code of the peer's own sites that the primary has.
 
-    The primary's record keeps its name on both nodes. One that only this node
-    holds gets another name, or no code; otherwise the copy would fail at
-    every pull (MPOS-003).
+    A peer may hold a site that the primary lacks, and the migration gave both
+    nodes unique codes and names in regions. The primary's site keeps its name
+    on both nodes; the peer's own gets another one, or no code, and the log says
+    so. Otherwise the copy would fail at every pull (MPOS-003). No other kind of
+    record gives way: an account or a device of the peer's own stops the copy,
+    so that a person decides.
 
     Args:
         tx: The writing transaction.
@@ -132,6 +160,8 @@ def make_way(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
         for r in own:
             if r[text] is not None and _key([r[c] for c in (*within, text)]) in taken:
                 value = None if text == "code" else aside(r[text], r["id"])
+                _LOG.warning("%s of this node's own gives way to the primary's: %s %r is now %s",
+                             table, text, r[text], repr(value) if value else "no code")  # fmt: skip
                 tx.execute(f"UPDATE {table} SET {text} = ? WHERE id = ?", (value, r["id"]))  # noqa: S608
 
 

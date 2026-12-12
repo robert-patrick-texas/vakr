@@ -40,6 +40,9 @@ MAX_REGIONS = 1_000
 MAX_REGION_DEPTH = 16
 """Most levels of regions; a region with no parent is level 1 (E.41)."""
 
+MAX_NAME_LENGTH = 255
+"""Longest name of a region or a site (E.26)."""
+
 MAX_REGION_CODE = 40
 """Longest region code (E.41)."""
 

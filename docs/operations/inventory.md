@@ -149,7 +149,7 @@ inventory.toml: devices[3].credential: no SNMP credential named 'netwrok-v2c' in
 inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry, or remove or retire the API-managed record first (CONF-008)
 ```
 
-`vakr config validate` also checks the installed `inventory.toml` when it exists (everything except conflicts with stored records, which `vakr inventory validate` adds).
+`vakr config validate` also checks the installed `inventory.toml` when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
 
 ### Who owns a record
 

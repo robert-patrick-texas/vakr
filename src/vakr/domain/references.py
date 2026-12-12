@@ -126,21 +126,6 @@ class References[I: UUID]:
             raise ValidationError(f"{self._kind} {shown} is retired")
         raise ValidationError(f"no {self._kind} {shown}")
 
-    def knows(self, text: str) -> bool:
-        """Tell whether a reference fits any record, retired or not.
-
-        Args:
-            text: A UUID, a name, a code, or a path.
-
-        Returns:
-            bool: ``False`` when ``read`` would call it unknown.
-
-        Raises:
-            None
-        """
-        text = text.strip()
-        return bool(self._find(self._used, text) or self._find(self._retired, text))
-
     def write(self, place_id: I) -> str:
         """Return the shortest reference that reads back as a record.
 

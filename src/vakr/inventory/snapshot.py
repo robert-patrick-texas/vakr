@@ -116,7 +116,6 @@ class Snapshot:
         devices: Every device, retired ones included.
         interfaces: Interfaces of file-managed or annotated devices.
         tree: The stored regions.
-        complete: Whether storage was read; without it no place can be called missing.
     """
 
     def __init__(
@@ -132,7 +131,7 @@ class Snapshot:
             sites: Every site.
             devices: Every device.
             interfaces: Governable interfaces.
-            tree: The stored regions; ``None`` when storage was not read.
+            tree: The stored regions; ``None`` when there are none.
 
         Returns:
             None
@@ -142,7 +141,6 @@ class Snapshot:
         """
         self.sites, self.devices, self.interfaces = sites, devices, interfaces
         self.tree = tree or RegionTree(())
-        self.complete = tree is not None
         self._sites: dict[UUID, Site] = {s.id: s for s in sites}
         self._devices: dict[UUID | str, StoredDevice] = {d.device.id: d for d in devices} | {
             d.device.name: d for d in devices

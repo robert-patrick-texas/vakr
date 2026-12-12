@@ -35,16 +35,13 @@ from vakr.inventory.model import IMPORT_OWNER, RegionEntry, SiteEntry
 
 @dataclass(frozen=True, slots=True)
 class Scope:
-    """Who places the entries, and how much is known.
+    """Who places the entries.
 
     Attributes:
         owner: Owner of what the file creates: ``FILE_OWNER``, or ``IMPORT_OWNER``.
-        complete: Whether storage was read. Without it a place that the file
-            does not declare may be stored, so it is not judged.
     """
 
     owner: ManagedBy
-    complete: bool = True
 
     @property
     def importing(self) -> bool:

@@ -7,7 +7,6 @@ Example:
     $ uv run pytest tests/unit/inventory/test_file_places.py
 """
 
-import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -30,7 +29,7 @@ from vakr.inventory.export_render import export_toml
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.render import plan_lines
 from vakr.inventory.snapshot import EMPTY
-from vakr.inventory.validate import file_problems, validate
+from vakr.inventory.validate import file_problems, validate, validate_alone
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
 NESTED = """
@@ -506,83 +505,6 @@ def test_policy003_a_shared_site_name_warns(store: MetadataUnitOfWorkFactory) ->
     assert apply_inventory(store, second, CHECKS, "a", CLOCK)[1].warnings == ()
 
 
-def test_conf009_without_storage_an_unknown_place_is_not_judged() -> None:
-    """CONF-009: a site created in the web UI may be named; what the file decides is judged.
-
-    Args:
-        None
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    device = '[[devices]]\nname = "r1"\naddress = "192.0.2.1"\nreachability = "icmp_only"\nsite = '
-    for text in (f'{device}"made-in-ui"\n', '[[sites]]\nname = "s"\nregion = "stored"\n',
-                 '[[regions]]\nname = "r"\nparent = "stored"\n'):  # fmt: skip
-        assert validate(toml_doc(f"config_version = 3\n{text}"), EMPTY, CHECKS).problems == ()
-    old = validate(toml_doc('[[regions]]\nname = "US > South"\n'), EMPTY, CHECKS)
-    assert (old.problems, [w.path for w in old.warnings]) == ((), ["regions[0].name"])
-    twice = NESTED.replace('"EMEA > Central > lab"', '"lab"')
-    (found,) = validate(toml_doc(twice), EMPTY, CHECKS).problems
-    assert (found.path, "matches 2 sites" in found.reason) == ("devices[0].site", True)
-    assert tomllib.loads(NESTED)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        '[[sites]]\nname = "Lab"\nregion = "Americas"\n[[sites]]\nname = "Lab"\nregion = "EMEA"\n',
-        '[[sites]]\nname = "Lab"\n[[sites]]\nname = "Lab"\nregion = "EMEA"\n',
-        '[[regions]]\nname = "Central"\nparent = "Americas"\n'
-        '[[regions]]\nname = "Central"\nparent = "EMEA"\n'
-        '[[sites]]\nname = "Lab"\nregion = "Americas > Central"\n'
-        '[[devices]]\nname = "d"\naddress = "192.0.2.1"\nreachability = "icmp_only"\n'
-        'site = "Americas > Central > Lab"\n'
-        '[[devices]]\nname = "e"\naddress = "192.0.2.2"\nreachability = "icmp_only"\n'
-        'site = "elsewhere"\n',
-    ],
-    ids=["two regions", "one and none", "parents"],
-)
-def test_conf009_places_in_undeclared_regions_are_told_apart(text: str) -> None:
-    """CONF-009: a region that only storage knows is another place than none, and than another one.
-
-    Args:
-        text: A file that ``inventory apply`` takes when its regions are stored.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    doc = toml_doc(f"config_version = 3\n{text}")
-    assert file_problems(doc) == []
-    assert validate(doc, EMPTY, CHECKS).problems == ()
-
-
-def test_conf009_what_the_file_decides_is_judged_without_storage() -> None:
-    """CONF-009: one undeclared region holds a name once; a loop and a 17th level are refused.
-
-    Args:
-        None
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    twice = '[[sites]]\nname = "Lab"\nregion = "EMEA"\n' * 2
-    loop = '[[regions]]\nname = "A"\nparent = "B"\n[[regions]]\nname = "B"\nparent = "A"\n'
-    deep = "".join(f'[[regions]]\nname = "L{n}"\nparent = "L{n - 1}"\n' for n in range(1, 17))
-    for text, path in ((twice, "sites[1].name"), (loop, "regions[0].parent"),
-                       (deep, "regions[0].parent")):  # fmt: skip
-        found = file_problems(toml_doc(f"config_version = 3\n{text}"))
-        assert found[0].path == path, found
-
-
 @pytest.mark.parametrize("extra", ["", 'time_zone = "UTC"\n'], ids=["unchanged", "changed"])
 def test_meta015_an_import_compares_the_codes_that_it_leaves_out(
     store: MetadataUnitOfWorkFactory, extra: str
@@ -751,3 +673,103 @@ def test_cfg013_a_parent_is_read_among_the_final_regions(store: MetadataUnitOfWo
             'parent = "A"\n[[regions]]\nname = "A"\nparent = "T"\n')  # fmt: skip
     (line,) = problems(store, text)
     assert line.startswith("regions[2].parent: 'A' matches 2 regions")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[[sites]]\nname = "s"\nregion = "nowhere"\n',
+        '[[sites]]\nname = "s"\ncode = "X"\n[[sites]]\nname = "s"\ncode = "x"\n',
+        '[[regions]]\nname = "A"\nparent = "B"\n[[regions]]\nname = "B"\nparent = "A"\n',
+        '[[devices]]\nname = "r1"\naddress = "192.0.2.1"\nreachability = "icmp_only"\nsite = "x"\n',
+    ],
+    ids=["unknown region", "repeated name and code", "loop", "unknown site"],
+)
+def test_conf009_places_are_judged_only_where_storage_was_read(
+    store: MetadataUnitOfWorkFactory, text: str
+) -> None:
+    """CONF-009, E.41: the services never act on the file's places, so no start depends on them.
+
+    Args:
+        store: The store.
+        text: A file that ``vakr inventory apply`` refuses.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    doc = toml_doc(f"config_version = 3\n{text}")
+    assert problems(store, text) != []
+    assert validate(doc, EMPTY, CHECKS).problems != ()  # a node with no database yet
+    assert file_problems(doc) == []
+    assert (validate_alone(doc, CHECKS).problems, validate_alone(doc, CHECKS).warnings) == ((), ())
+
+
+def test_meta010_an_import_never_respells_a_region_that_it_finds_by_name(
+    store: MetadataUnitOfWorkFactory,
+) -> None:
+    """META-010, E.41: an old export that spells a region in two ways changes nothing about it.
+
+    Args:
+        store: The store.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    apply(store, '[[regions]]\nname = "US-South"\n')
+    old = ('[[sites]]\nname = "dal1"\nregion = "US-SOUTH"\n'
+           '[[sites]]\nname = "dal2"\nregion = "US-South"\n')  # fmt: skip
+    plan = apply_raw(store, old.encode(), "bulk.toml")  # no version: region texts are declared
+    assert plan.summary == "2 create, 1 unchanged"
+    tree, sites = places(store)
+    assert [r.name for r in tree.regions] == ["US-South"]
+    assert set(sites) == {"US-South/dal1", "US-South/dal2"}
+    by_id = f'config_version = 3\n[[regions]]\nname = "US-SOUTH"\nuuid = "{tree.regions[0].id}"\n'
+    with pytest.raises(InventoryError, match=r"regions\[0\]\.name: .*inventory\.toml"):
+        apply_raw(store, by_id.encode(), "bulk.toml")  # a UUID does rename, and the file owns it
+    assert apply(store, '[[regions]]\nname = "us-south"\n')[1] == (
+        "  update region us-south: name: US-South -> us-south")  # fmt: skip
+
+
+LATE = [
+    ("Z", "z", ""), ("Q", "q", "Z"), ("A", "a1", "Z > Q"), ("A", "a2", ""), ("M", "m1", "a1"),
+    ("M", "m2", "a2"), ("B", "b1", "m1"), ("B", "b2", "A > M"), ("E", "e", "A > M > B"),
+]  # fmt: skip
+"""Name, code, parent. ``A > M > B`` is ``b1`` until ``a1`` is in its place, and ``b2`` after it."""
+
+
+def test_cfg013_a_path_is_read_again_until_every_parent_is_in_its_place(
+    store: MetadataUnitOfWorkFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CFG-013: a path means what it means in the end; one that does not settle is refused.
+
+    Args:
+        store: The store.
+        monkeypatch: Lowers the number of rounds.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    text = "".join(
+        f'[[regions]]\nname = "{name}"\ncode = "{code}"\n'
+        f'uuid = "01900000-0000-7000-8000-0000000000{n:02}"\n'
+        + (f'parent = "{up}"\n' if up else "")
+        for n, (name, code, up) in enumerate(LATE)
+    )  # fmt: skip
+    with monkeypatch.context() as patched:
+        patched.setattr(placing_regions, "_ROUNDS", 3)
+        lines = problems(store, text)
+    assert "regions[8].parent: 'A > M > B' depends on too many other parents; give a UUID" in lines
+    apply(store, text)
+    tree, _ = places(store)
+    (inner,) = [r for r in tree.regions if r.code == "e"]
+    assert tree.names(inner.id) == ("A", "M", "B", "E")
+    assert [r.code for r in tree.path(inner.id)] == ["a2", "m2", "b2", "e"]

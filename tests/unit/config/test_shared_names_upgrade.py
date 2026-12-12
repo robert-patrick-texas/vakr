@@ -196,9 +196,12 @@ def test_e41_an_old_region_with_the_separator_is_advice_not_a_problem(
     path = root.config_dir / "inventory.toml"
     path.write_text('[[sites]]\nname = "dal1"\nregion = "US > South"\n')
     warning = "warning: inventory.toml: regions[0].name: must not contain '>'"
+    checked = "note: regions and sites are checked by `vakr inventory validate`, which reads the"
     for command in (["validate"], ["upgrade", "--dry-run"], ["upgrade"], ["validate"]):
         assert main(["config", *command]) == 0
-        (line,) = [x for x in capsys.readouterr().out.splitlines() if x.startswith("warning:")]
+        lines = capsys.readouterr().out.splitlines()
+        (line,) = [x for x in lines if x.startswith("warning:")]
+        assert any(x.startswith(checked) for x in lines) == (command == ["validate"])
         assert line.startswith(warning)
         assert "unless it is stored" in line
     assert '[[regions]]\nname = "US > South"\n' in path.read_text()

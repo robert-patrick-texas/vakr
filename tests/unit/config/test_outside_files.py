@@ -201,4 +201,5 @@ def test_config_validate_notes_old_files_of_records(
     assert main(["config", "upgrade"]) == 0
     capsys.readouterr()
     assert main(["config", "validate"]) == 0
-    assert "note:" not in capsys.readouterr().out
+    assert "config_version 1" not in (after := capsys.readouterr().out)
+    assert "config_version 2" not in after

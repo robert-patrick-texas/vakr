@@ -61,7 +61,12 @@ from vakr.adapters.sqlite.metadata.replica_set import (
     UNIQUE_TEXTS,
     verified,
 )
-from vakr.adapters.sqlite.metadata.replica_unique import make_way, park_changed, rehome_sites
+from vakr.adapters.sqlite.metadata.replica_unique import (
+    log_removed,
+    make_way,
+    park_changed,
+    rehome_sites,
+)
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.domain.errors import ValidationError
 from vakr.domain.paging import decode_cursor, encode_cursor
@@ -237,7 +242,7 @@ class SqliteMetadataReplica:
             if mode in (MEMBERS, MIRROR, PRUNE):
                 removed[table] += self._remove_absent(table, cols, keys, decoded)
             if table in UNIQUE_TEXTS:
-                if table != "collector":  # its name is the node's position (MPOS-002)
+                if table == "site":  # a region of the peer's own is gone by now
                     make_way(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
                 park_changed(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
             written[table] = sum(
@@ -266,6 +271,8 @@ class SqliteMetadataReplica:
         gone = absent_keys(self._tx, table, cols, keys, rows)
         if not gone:  # the usual case changes no trigger
             return 0
+        if table == "region":
+            log_removed(self._tx, gone)
         guards = drop_guards(self._tx, (table,))
         removed = delete_rows(self._tx, table, keys, gone)
         restore_guards(self._tx, guards)

@@ -29,7 +29,7 @@ from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import ManagedBy
 from vakr.domain.region_tree import RegionTree
-from vakr.domain.regions import Region, fold_case, join_path, name_problem
+from vakr.domain.regions import Region, fold_case, join_path
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import DeviceEntry, InventoryFile, SiteEntry
 from vakr.inventory.places import RegionNames, SiteNames, site_path
@@ -177,7 +177,7 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
 
     Args:
         inv: The parsed file.
-        snapshot: Stored records; ``EMPTY`` when storage was not read.
+        snapshot: Stored records; ``EMPTY`` for a node with no database yet.
         owner: ``FILE_OWNER``, or ``IMPORT_OWNER`` for an import.
 
     Returns:
@@ -186,16 +186,13 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     Raises:
         None
     """
-    scope = Scope(owner, snapshot.complete)
+    scope = Scope(owner)
     regions = place_regions(inv.regions, snapshot.tree, scope)
     names, problems = RegionNames(regions.tree), list(regions.problems)
-    if not scope.complete and regions.assume([e.region for e in inv.sites if e.region], scope):
-        regions.rebuild(snapshot.tree)
-        names = RegionNames(regions.tree)
     match, spots = Matcher(inv.sites, snapshot.sites, scope, str), {}
     clear: list[SiteEntry] = []
     for entry in inv.sites:
-        if why := names.problem(entry.region, complete=scope.complete):
+        if why := names.problem(entry.region):
             problems.append(Issue(f"{entry.at}.region", why))
         region_id = None if names.problem(entry.region) else names.read(entry.region)
         now, unclear = match.find(entry, region_id)
@@ -209,14 +206,11 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     site_names = SiteNames(regions.tree, final.values())
     device_sites: dict[str, SiteId | None] = {}
     for device in inv.devices:
-        if why := site_names.problem(device.site, complete=scope.complete):
+        if why := site_names.problem(device.site):
             problems.append(Issue(f"{device.at}.site", why))
         unread = site_names.problem(device.site) is not None
         device_sites[device.at] = None if unread else site_names.read(device.site)
-    warnings = [*regions.warnings, *shared_names(spots, list(final.values()), regions.tree)]
-    if not scope.complete:
-        warnings += [Issue(f"{e.at}.name", why) for e in inv.sites
-                     if (why := name_problem(e.name))]  # fmt: skip
+    warnings = shared_names(spots, list(final.values()), regions.tree)
     repeats = Counter([*(("region", fold_case(r.name)) for r in regions.tree.regions),
                        *(("site", fold_case(s.name)) for s in final.values())])  # fmt: skip
     return Placed(

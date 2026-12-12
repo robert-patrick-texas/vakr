@@ -42,8 +42,7 @@ from vakr.inventory.files import (
 )
 from vakr.inventory.guardrails import ALLOWED_KEY, DEFAULT_DENIED, DENIED_KEY, TargetPolicy
 from vakr.inventory.parse import parse_document
-from vakr.inventory.snapshot import EMPTY
-from vakr.inventory.validate import Checks, file_problems, name_warnings, validate
+from vakr.inventory.validate import Checks, file_problems, name_warnings, validate_alone
 from vakr.paths import InstallPaths
 
 FILE_KEY = "inventory.file"
@@ -165,6 +164,29 @@ def inventory_warnings(config: EffectiveConfig, config_dir: Path) -> list[str]:
     return render_issues(inv.source, name_warnings(inv)) if inv else []
 
 
+def places_note(config: EffectiveConfig, config_dir: Path) -> list[str]:
+    """Say that ``vakr config validate`` judged no region and no site of the file (E.41).
+
+    Args:
+        config: The effective configuration.
+        config_dir: The configuration directory.
+
+    Returns:
+        list[str]: One line when the file has regions or sites, else nothing.
+
+    Raises:
+        None
+    """
+    try:
+        inv = read_inventory(configured_path(config, config_dir))
+    except InventoryError:
+        return []
+    if inv is None or not (inv.regions or inv.sites):
+        return []
+    return ["note: regions and sites are checked by `vakr inventory validate`, which reads the "
+            "database"]  # fmt: skip
+
+
 def inventory_problems(config: EffectiveConfig) -> list[str]:
     """``vakr config validate`` rule: the inventory file, if any, is valid.
 
@@ -187,4 +209,4 @@ def inventory_problems(config: EffectiveConfig) -> list[str]:
         return exc.lines
     except ValueError as exc:
         return [str(exc)]
-    return render_issues(inv.source, validate(inv, EMPTY, checks).problems)
+    return render_issues(inv.source, validate_alone(inv, checks).problems)

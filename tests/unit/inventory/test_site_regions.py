@@ -24,8 +24,6 @@ from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_data import load_export
 from vakr.inventory.export_render import export_toml
-from vakr.inventory.snapshot import EMPTY, load_snapshot
-from vakr.inventory.validate import validate
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
 AMERICAS = samples.region("Americas", code="AM")
@@ -147,25 +145,6 @@ def test_cfg013_a_region_that_cannot_be_used_is_refused(region: str, why: str) -
     assert [i.path for i in by_hand.value.issues] == ["region"]
     for refused in (by_file, by_hand):
         assert refused.value.issues[0].reason.startswith(why)
-
-
-def test_e41_a_region_is_judged_only_where_storage_was_read() -> None:
-    """E.41 #9: ``vakr config validate`` reads no storage, so it can't call a region missing.
-
-    Args:
-        None
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    doc = toml_doc(site_file("Americas"))
-    assert validate(doc, EMPTY, CHECKS).problems == ()
-    with stored()() as uow:
-        (found,) = validate(doc, load_snapshot(uow, doc), CHECKS).problems
-    assert (found.path, found.reason) == ("sites[0].region", "no region 'Americas'")
 
 
 def test_meta015_a_code_another_site_has_is_refused() -> None:

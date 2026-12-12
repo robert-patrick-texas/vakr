@@ -6,10 +6,6 @@ again, each time among the regions as they are by then, until nothing changes.
 A path gains one level in each round, so the depth of regions bounds the
 rounds. A text that fits two regions in the end is refused.
 
-Without storage, a region that the file does not declare may be stored. It
-gets a stand-in, named as the file names it: two such regions are two places,
-and neither is the top.
-
 Dependencies:
     vakr.domain.region_tree: The rules of the tree.
     vakr.inventory.places, placing_match: References, and which record an entry means.
@@ -26,7 +22,7 @@ Example:
     (('Americas', 'Central'), [])
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from vakr.domain.ids import RegionId, new_id
@@ -34,10 +30,8 @@ from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import (
     MAX_REGION_DEPTH,
     MAX_REGIONS,
-    PATH_SEPARATOR,
     Region,
     fold_case,
-    join_path,
     name_problem,
 )
 from vakr.inventory.errors import Issue
@@ -46,7 +40,7 @@ from vakr.inventory.ownership import CONF008, NOT_WRITTEN
 from vakr.inventory.places import RegionNames
 from vakr.inventory.placing_match import Matcher, Scope, Spot, retired_problem
 
-_ROUNDS = 2 * MAX_REGION_DEPTH + 4  # one for each level, one for each stand-in above it, and rest
+_ROUNDS = MAX_REGION_DEPTH + 2  # one for each level, and one that finds nothing to change
 
 
 @dataclass(slots=True)
@@ -54,23 +48,19 @@ class PlacedRegions:
     """Every region once the file is applied.
 
     Attributes:
-        tree: The stored regions, the stand-ins, and the file's regions over them.
+        tree: The stored regions with the file's over them.
         spots: The region of each entry, by its location.
         problems: Why the file can't be applied.
-        warnings: Advice.
         parents: The parent each entry was last read to name.
-        assumed: The stand-ins, by the text that names them.
     """
 
     tree: RegionTree
     spots: dict[str, Spot[Region]] = field(default_factory=dict)
     problems: list[Issue] = field(default_factory=list)
-    warnings: list[Issue] = field(default_factory=list)
     parents: dict[str, RegionId | None] = field(default_factory=dict)
-    assumed: dict[str, Region] = field(default_factory=dict)
 
     def rebuild(self, stored: RegionTree) -> None:
-        """Put the stand-ins and the placed regions over the stored ones.
+        """Put the placed regions over the stored ones.
 
         Args:
             stored: The stored regions.
@@ -81,29 +71,7 @@ class PlacedRegions:
         Raises:
             None
         """
-        self.tree = RegionTree([*stored.regions, *self.assumed.values(),
-                                *(s.record for s in self.spots.values())])  # fmt: skip
-
-    def assume(self, texts: Iterable[str], scope: Scope) -> bool:
-        """Make a stand-in for each text that no region fits.
-
-        Args:
-            texts: References to regions.
-            scope: Who places the entries.
-
-        Returns:
-            bool: Whether one was made; ``rebuild`` puts it in the tree.
-
-        Raises:
-            None
-        """
-        names, made = RegionNames(self.tree), False
-        for text in texts:
-            path = join_path(part.strip() for part in text.split(PATH_SEPARATOR))
-            if path.strip() and fold_case(path) not in self.assumed and not names.knows(text):
-                region = Region(RegionId(new_id(RegionId)), path.strip(), scope.owner)
-                self.assumed[fold_case(path)], made = region, True
-        return made
+        self.tree = RegionTree([*stored.regions, *(s.record for s in self.spots.values())])
 
 
 def place_regions(entries: Sequence[RegionEntry], stored: RegionTree, scope: Scope
@@ -134,35 +102,16 @@ def place_regions(entries: Sequence[RegionEntry], stored: RegionTree, scope: Sco
                 if entry.at not in found.parents or found.parents[entry.at] != parent:
                     _place(entry, parent, match, scope, found)
                     moved = True
-        if not moved and (scope.complete or not found.assume(_undeclared(entries, found), scope)):
+        if not moved:
             break
         found.rebuild(stored)
     for entry in entries:  # the parent is unknown, retired, unclear, or in a loop
         if entry.at not in found.spots:
             _place(entry, None, match, scope, found, read=False)
     found.rebuild(stored)
-    _check_parents(entries, scope, found)
+    _check_parents(entries, found)
     _check_places(entries, match, scope, found)
     return found
-
-
-def _undeclared(entries: Sequence[RegionEntry], found: PlacedRegions) -> list[str]:
-    """List the parents that the file does not declare, for entries that wait for one.
-
-    Args:
-        entries: The entries.
-        found: The result so far.
-
-    Returns:
-        list[str]: The texts. A parent that another waiting entry may be is not among them.
-
-    Raises:
-        None
-    """
-    waiting = [e for e in entries if e.at not in found.parents and e.parent]
-    own = {fold_case(t) for e in waiting for t in (e.name, e.code) if t}
-    return [e.parent for e in waiting if e.parent
-            and fold_case(e.parent.rpartition(PATH_SEPARATOR)[2].strip()) not in own]  # fmt: skip
 
 
 def _place(entry: RegionEntry, parent_id: RegionId | None, match: Matcher[Region], scope: Scope,
@@ -188,6 +137,8 @@ def _place(entry: RegionEntry, parent_id: RegionId | None, match: Matcher[Region
                                  "description": entry.description}  # fmt: skip
     if scope.importing:
         wrote = {"parent_id" if k == "parent" else k for k in entry.given}
+        if now is not None and entry.uuid is None:
+            wrote.discard("name")  # found by it; another spelling is not another name
         values = {k: v for k, v in values.items() if k in wrote}
     earlier = found.spots.get(entry.at)
     fresh = earlier.record.id if earlier and earlier.stored is None else new_id(RegionId)
@@ -199,12 +150,11 @@ def _place(entry: RegionEntry, parent_id: RegionId | None, match: Matcher[Region
         found.parents[entry.at] = parent_id
 
 
-def _check_parents(entries: Sequence[RegionEntry], scope: Scope, found: PlacedRegions) -> None:
+def _check_parents(entries: Sequence[RegionEntry], found: PlacedRegions) -> None:
     """Read every parent once more among all the regions there will be.
 
     Args:
         entries: The entries.
-        scope: Who places them.
         found: The tree; receives the problems.
 
     Returns:
@@ -215,15 +165,15 @@ def _check_parents(entries: Sequence[RegionEntry], scope: Scope, found: PlacedRe
     """
     names = RegionNames(found.tree)
     for entry in entries:
-        why = names.problem(entry.parent, complete=scope.complete)
-        if why is None and entry.parent and names.knows(entry.parent):
+        why = names.problem(entry.parent)
+        if why is None and entry.parent:
             parent = names.read(entry.parent)
             if parent == found.spots[entry.at].record.id:
                 why = "a region must not be inside itself"
             elif entry.at not in found.parents:
                 why = f"the parents form a loop, or nest more than {MAX_REGION_DEPTH} levels deep"
             elif found.parents[entry.at] != parent:
-                why = f"{entry.parent!r} names a region that depends on this one; give a UUID"
+                why = f"{entry.parent!r} depends on too many other parents; give a UUID"
         if why is not None:
             found.problems.append(Issue(f"{entry.at}.parent", why))
 
@@ -236,7 +186,7 @@ def _check_places(entries: Sequence[RegionEntry], match: Matcher[Region], scope:
         entries: The entries.
         match: Says which stored region an entry means.
         scope: Who places them.
-        found: The tree; receives the problems and warnings.
+        found: The tree; receives the problems.
 
     Returns:
         None
@@ -258,8 +208,8 @@ def _check_places(entries: Sequence[RegionEntry], match: Matcher[Region], scope:
         if now is not None and (why := _owner_problem(entry, now, scope)):
             found.problems.append(Issue(f"{at}.{'uuid' if entry.uuid else 'name'}", why))
         if why := name_problem(region.name, now.name if now else None):
-            (found.problems if scope.complete else found.warnings).append(Issue(f"{at}.name", why))
-        if now is None and scope.complete and len(found.tree.regions) > MAX_REGIONS:
+            found.problems.append(Issue(f"{at}.name", why))
+        if now is None and len(found.tree.regions) > MAX_REGIONS:
             why = f"vakr holds at most {MAX_REGIONS} regions (E.41)"
             found.problems.append(Issue(f"{at}.name", why))
         if now is None or (now.name, now.parent_id) != (region.name, region.parent_id):

@@ -316,27 +316,30 @@ def test_e39_a_replacing_copy_takes_regions_and_swapped_codes(nodes) -> None:
 
 
 @pytest.mark.parametrize(
-    ("table", "column", "taken"),
+    ("table", "column", "taken", "after"),
     [
-        ("tag", "name", "a"),
-        ("device_group", "name", "a"),
-        ("collection_policy", "name", "a"),
-        ("device", "name", "a"),
-        ("local_user", "username", "a"),
-        ("site", "code", "up"),
-        ("site", "name", "same"),
+        ("tag", "name", "a", None),
+        ("device_group", "name", "a", None),
+        ("collection_policy", "name", "a", None),
+        ("device", "name", "a", None),
+        ("local_user", "username", "a", None),
+        ("region", "name", "up", ""),
+        ("site", "code", "up", ""),
+        ("site", "name", "same", "same-{}"),
     ],
 )
-def test_mpos003_a_record_of_the_peers_own_makes_room(
-    nodes, table: str, column: str, taken: str
+def test_mpos003_only_a_site_of_the_peers_own_makes_room_and_a_region_goes(
+    nodes, caplog: pytest.LogCaptureFixture, table: str, column: str, taken: str, after: str | None
 ) -> None:
-    """MPOS-003: a name or code that a row of the primary takes never stops the copy.
+    """MPOS-003: a site gives way, a region goes; anything else stops the copy and is named.
 
     Args:
         nodes: The stores.
+        caplog: Captures the log.
         table: The table.
         column: The unique column.
         taken: The value that the peer's own record has too.
+        after: What the peer's own record has then; ``None`` when the copy stops.
 
     Returns:
         None
@@ -357,21 +360,32 @@ def test_mpos003_a_record_of_the_peers_own_makes_room(
         row |= {"region_id": None, "name": "mine", "code": "M1"}
     if table == "device":
         row |= {"poll_address": "own.example.net", "site_id": None}
+    if table == "region":
+        row |= {"parent_id": None, "code": None}
     row[column] = taken
     marks = ", ".join("?" * len(columns))
     raw_write(west, f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",  # noqa: S608
               tuple(row[c] for c in columns))  # fmt: skip
-    record = folder / "pull.json"
-    for _ in range(2):
-        assert puller(FakePrimary(pf), qf, record).pull_once() == "applied", record.read_text()
+    record, pull = folder / "pull.json", puller(FakePrimary(pf), qf, folder / "pull.json")
+    one = f"SELECT {column} FROM {table} WHERE id = ?"  # noqa: S608
+    if after is None:
+        with pytest.raises(PullError, match=f"{table} .*'{taken}'"):
+            pull.pull_once()
+        assert raw_rows(west, one, (own,)) == [(taken,)]
+        return
+    with caplog.at_level("WARNING"):
+        assert pull.pull_once() == "applied", record.read_text()
     rest = f"{query} WHERE id <> ? ORDER BY id"
     assert raw_rows(west, rest, (own,)) == raw_rows(folder / "east.db", rest, (own,))
-    ((value,),) = raw_rows(west, f"SELECT {column} FROM {table} WHERE id = ?", (own,))  # noqa: S608
-    assert value is None if column == "code" else value.startswith(taken)
-    assert value != taken
-    with qf() as uow:  # every record still reads
-        assert uow.users.list_page(PageRequest()).items
-        assert uow.sites.list_page(PageRequest()).items
+    (logged,) = [r.getMessage() for r in caplog.records if "node's own" in r.getMessage()]
+    assert repr(taken) in logged
+    if table == "region":  # the primary lacks it, so it goes
+        assert raw_rows(west, one, (own,)) == []
+        assert "removed" in logged
+        return
+    ((value,),) = raw_rows(west, one, (own,))
+    assert value == (after.format(own[-6:].hex()) or None)
+    assert (value or "no code") in logged
 
 
 def test_mpos002_a_copy_that_meets_two_collectors_of_one_name_says_so(nodes) -> None:

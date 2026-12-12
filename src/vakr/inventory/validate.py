@@ -6,8 +6,7 @@ makes sense as a whole:
 - no two devices share a name or an address, no UUID is used twice, and no
   interface is annotated twice;
 - every region and site is where the file says, has a name and a code of its
-  own, and is named by a text that fits it alone (``placing``, E.41). Without
-  storage, a place that the file does not declare is not judged;
+  own, and is named by a text that fits it alone (``placing``, E.41);
 - every annotated device is declared in the file, and
   every credential name exists in the protected provider (names only; no
   secret is read here);
@@ -15,6 +14,10 @@ makes sense as a whole:
 - no entry collides with an API-managed record by name, UUID, or address.
   File and API ownership never resolve by last writer (CONF-008): the
   operator removes the entry, or removes or retires the API record first.
+
+The services check the file when they start, and read no storage then. So
+``validate_alone`` judges no region and no site: the services never act on the
+file's places, and a text may name a stored one.
 
 Problems fail validation; warnings (a device without a credential) are
 printed and do not.
@@ -43,7 +46,7 @@ from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.ownership import ownership_problems
 from vakr.inventory.placing import Placed, place
-from vakr.inventory.snapshot import EMPTY, Snapshot
+from vakr.inventory.snapshot import Snapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,7 +196,6 @@ def file_problems(inv: InventoryFile) -> list[Issue]:
     """
     problems: list[Issue] = []
     unique_problems(inv, problems)
-    problems += place(inv, EMPTY, FILE_OWNER).problems
     return problems + _annotated(inv)
 
 
@@ -213,6 +215,43 @@ def name_warnings(inv: InventoryFile) -> list[Issue]:
             for e in (*inv.regions, *inv.sites) if (why := name_problem(e.name))]  # fmt: skip
 
 
+def validate_alone(inv: InventoryFile, checks: Checks) -> Findings:
+    """Check a file without storage: its devices, credentials, and annotations (CONF-009).
+
+    Args:
+        inv: The parsed file.
+        checks: Credential names and target guardrails.
+
+    Returns:
+        Findings: Problems and warnings; none of them is about a region or a site.
+
+    Raises:
+        None
+    """
+    problems: list[Issue] = []
+    unique_problems(inv, problems)
+    credential_problems, warnings = _credentials(inv, checks)
+    problems += [*_targets(inv, checks), *credential_problems, *_annotated(inv)]
+    return Findings(tuple(problems), tuple(warnings))
+
+
+def _targets(inv: InventoryFile, checks: Checks) -> list[Issue]:
+    """Check every address against the target guardrails (15.5).
+
+    Args:
+        inv: The file.
+        checks: The guardrails.
+
+    Returns:
+        list[Issue]: Problems.
+
+    Raises:
+        None
+    """
+    return [Issue(f"{d.at}.address", f"{d.address} {why} (15.5)") for d in inv.devices
+            if (why := target_problem(d.address, checks.targets)) is not None]  # fmt: skip
+
+
 def validate(
     inv: InventoryFile, snapshot: Snapshot, checks: Checks, placed: Placed | None = None
 ) -> Findings:
@@ -220,7 +259,7 @@ def validate(
 
     Args:
         inv: The parsed file.
-        snapshot: Stored records (``EMPTY`` when storage is not read).
+        snapshot: Stored records (``EMPTY`` for a node with no database yet).
         checks: Credential names and target guardrails.
         placed: The file laid over the snapshot, when the caller has it.
 
@@ -233,9 +272,7 @@ def validate(
     placed = placed or place(inv, snapshot, FILE_OWNER)
     problems: list[Issue] = []
     unique_problems(inv, problems)
-    for d in inv.devices:
-        if (why := target_problem(d.address, checks.targets)) is not None:
-            problems.append(Issue(f"{d.at}.address", f"{d.address} {why} (15.5)"))
+    problems += _targets(inv, checks)
     ownership_problems(inv, snapshot, problems)
     problems += placed.problems
     credential_problems, warnings = _credentials(inv, checks)

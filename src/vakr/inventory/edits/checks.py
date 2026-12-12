@@ -34,8 +34,7 @@ from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import DeviceEntry, InventoryFile
 from vakr.inventory.placing import Placed
-from vakr.inventory.snapshot import EMPTY
-from vakr.inventory.validate import Checks, validate
+from vakr.inventory.validate import Checks, validate_alone
 
 _AT = "devices[0]."
 
@@ -108,7 +107,7 @@ def device_findings(
     Raises:
         None
     """
-    found = validate(InventoryFile("edit", devices=(entry,)), EMPTY, checks, places)
+    found = validate_alone(InventoryFile("edit", devices=(entry,)), checks)
     problems = [_field(i) for i in found.problems]
     if why := places.site_names.problem(entry.site):
         problems.append(Issue("site", why))

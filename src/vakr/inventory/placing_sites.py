@@ -91,7 +91,7 @@ def check_sites(
             continue
         if now is not None and (why := _owner_problem(e, now, scope)):
             found.append(Issue(f"{e.at}.{'uuid' if e.uuid else 'name'}", why))
-        if scope.complete and (why := name_problem(site.name, now.name if now else None)):
+        if why := name_problem(site.name, now.name if now else None):
             found.append(Issue(f"{e.at}.name", why))
         if (other := named.get((site.region_id, site.name))) is not None:
             found.append(Issue(f"{e.at}.name", _taken("name", other, tree, scope)))

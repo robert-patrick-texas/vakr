@@ -128,9 +128,11 @@ def validate(args: argparse.Namespace) -> int:
         print("\n".join([*problems, f"configuration invalid: {what}"]))
         return 1
     current = project.catalog().config_version
-    from vakr.inventory.settings import inventory_warnings
+    from vakr.inventory.settings import inventory_warnings, places_note
 
     print_warnings(inventory_warnings(config, config_dir))
+    for note in places_note(config, config_dir):
+        print(note)
     for path, version in result.versions.items():
         if version < current:
             print(f"note: {path} is at config_version {version}; run `vakr config upgrade`")

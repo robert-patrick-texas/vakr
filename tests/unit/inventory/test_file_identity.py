@@ -28,8 +28,11 @@ from vakr.adapters.memory import memory_uow_factory
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.inventory.apply import apply_inventory
+from vakr.inventory.export_data import load_export
+from vakr.inventory.export_render import export_toml
 from vakr.inventory.placing_match import Spot
 from vakr.inventory.plan_model import InventoryPlan
+from vakr.inventory.validate import file_problems, validate_alone
 from vakr.inventory.write_places import make_room
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -269,6 +272,52 @@ def test_e41_every_record_ends_where_the_file_says(
             f"d{n}": UUID(uid(2, site)) if site is not None else None
             for n, site in enumerate(world.devices)}, text  # fmt: skip
         assert run(store, text).changes == (), text
+        stands_alone(store, text)
+
+
+def stands_alone(store: MetadataUnitOfWorkFactory, text: str) -> None:
+    """Assert that a file that passed with storage, and its export, pass without it.
+
+    Args:
+        store: The store after the file.
+        text: The file.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If ``vakr config validate`` would refuse one, and stop the services.
+    """
+    with store() as uow:
+        exports = [export_toml(load_export(uow, owner), None) for owner in ("file", "all")]
+    for one in (text, *exports):
+        assert file_problems(toml_doc(one)) == [], one
+        assert validate_alone(toml_doc(one), CHECKS).problems == (), one
+
+
+@settings(max_examples=100, deadline=None)
+@given(world=worlds(), forms=FORMS)
+def test_conf009_a_file_among_regions_made_by_hand_passes_without_storage(
+    world: World, forms: tuple[int, ...]
+) -> None:
+    """CONF-009: whatever text names a region that the file does not declare, the services start.
+
+    Args:
+        world: The regions, which are made by hand, and the sites and devices of the file.
+        forms: The forms of the references.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store, text = memory_uow_factory(), world.toml(forms)
+    cut = text.index("[[sites]]")
+    by_import(store, text[:cut])
+    filed = "config_version = 3\n" + text[cut:]
+    by_file(store, filed)
+    stands_alone(store, filed)
 
 
 def site(name: str, number: int | None = None, region: str = "", code: str = "") -> str:

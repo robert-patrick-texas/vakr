@@ -78,27 +78,11 @@ class Names[I: UUID]:
         """
         return None if key is None else self._refs.write(key)
 
-    def knows(self, text: str) -> bool:
-        """Tell whether a text fits any record, retired or not.
-
-        Args:
-            text: The reference.
-
-        Returns:
-            bool: ``False`` when no record fits it.
-
-        Raises:
-            None
-        """
-        return self._refs.knows(text)
-
-    def problem(self, text: str | None, *, complete: bool = True) -> str | None:
+    def problem(self, text: str | None) -> str | None:
         """Say why a reference can't be used.
 
         Args:
             text: The reference, or ``None``.
-            complete: Whether every record is known. Without storage a text
-                that fits none may name a stored one, so it is not judged.
 
         Returns:
             str | None: The reason, or ``None`` when it names one record in use.
@@ -106,10 +90,8 @@ class Names[I: UUID]:
         Raises:
             None
         """
-        if text is None or (not complete and not self._refs.knows(text)):
-            return None
         try:
-            self._refs.read(text)
+            self.read(text)
         except ValidationError as exc:
             return str(exc)
         return None

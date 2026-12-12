@@ -33,11 +33,12 @@ from vakr.domain.circuits import RATE_FIELDS
 from vakr.domain.enums import AddressFamily
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import parse_uuid
+from vakr.domain.regions import MAX_NAME_LENGTH
 from vakr.lifecycle.configmerge.values import parse_duration
 from vakr.policy.reader import TableReader
 from vakr.policy.settings import SETTING_LIMITS, format_seconds
 
-MAX_NAME = 255  # long enough for a FQDN; bounded so a pasted blob cannot become a name
+MAX_NAME = MAX_NAME_LENGTH  # long enough for a FQDN; bounded so a pasted blob cannot become a name
 MAX_COMMENT = 4_096
 
 _LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")  # the keyword tag rule (E.15)

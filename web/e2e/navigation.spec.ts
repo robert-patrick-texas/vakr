@@ -125,3 +125,24 @@ test('12.3, E.31: a list page names an address parameter it does not know, and s
 	await expect(page).toHaveURL(/\/wan\?carrier=ACME$/);
 	await expect(notice).toHaveCount(0);
 });
+
+test('UI-009: Enter in the Carrier box applies it, with the filters already chosen', async ({
+	page
+}) => {
+	await signIn(page);
+	for (const path of ['/devices', '/interfaces', '/wan', '/rankings']) {
+		await page.goto(`${path}?include_retired=true`);
+		await settled(page);
+		const carrier = page.getByLabel('Carrier', { exact: true });
+		await carrier.fill('ACME');
+		await carrier.press('Enter');
+		await expect(page).toHaveURL(/carrier=ACME/);
+		await settled(page);
+		const query = new URL(page.url()).searchParams;
+		expect([path, query.get('carrier'), query.get('include_retired')]).toEqual([
+			path,
+			'ACME',
+			'true'
+		]);
+	}
+});

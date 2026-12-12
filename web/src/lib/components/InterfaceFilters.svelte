@@ -23,6 +23,8 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 	const { filters, options, onChange, ranking = false, classify = false }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let search = $state(filters.search ?? '');
+	// The address follows a moment later: Enter in a box changes that field, then submits the form.
+	let chosen = $derived(filters);
 
 	/**
 	 * Apply one changed field.
@@ -30,7 +32,8 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 	 * @param patch - The changed filters.
 	 */
 	function set(patch: Partial<InterfaceQuery>): void {
-		onChange({ ...filters, ...patch });
+		chosen = { ...chosen, ...patch };
+		onChange(chosen);
 	}
 </script>
 

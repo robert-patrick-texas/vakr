@@ -23,6 +23,8 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 	const { filters, options, compact, onChange }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let search = $state(filters.search ?? '');
+	// The address follows a moment later: Enter in a box changes that field, then submits the form.
+	let chosen = $derived(filters);
 	const buckets = [
 		['attention', 'Attention'],
 		['active', 'Active'],
@@ -40,7 +42,8 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 	 * @param patch - The changed filters.
 	 */
 	function set(patch: Partial<DeviceQuery>): void {
-		onChange({ ...filters, ...patch }, compact);
+		chosen = { ...chosen, ...patch };
+		onChange(chosen, compact);
 	}
 
 	/**
@@ -148,7 +151,7 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 			<input
 				type="checkbox"
 				checked={compact}
-				onchange={(e) => onChange(filters, e.currentTarget.checked)}
+				onchange={(e) => onChange(chosen, e.currentTarget.checked)}
 			/> Compact rows
 		</label>
 	</div>

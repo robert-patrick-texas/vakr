@@ -395,6 +395,44 @@ def test_a_contracted_rate_above_the_bound_stops_the_file_upgrade(
     path = root.config_dir / "inventory.toml"
     path.write_text(_circuits(10**8, rate))
     assert main(["config", "upgrade"]) != 0
-    said = capsys.readouterr().err
-    assert "interface_annotations[1].down_mbps: must be from 0.01 to 10,000,000 Mb/s" in said
+    bounds = "must be from 0.01 to 10,000,000 Mb/s; its old name is contracted_bps"
+    assert capsys.readouterr().err.splitlines()[:2] == [
+        f"{path}:11: interface_annotations[1].{key}: {bounds}" for key in ("down_mbps", "up_mbps")
+    ]
     assert path.read_text() == _circuits(10**8, rate)
+
+
+@pytest.mark.parametrize(
+    ("rule", "problem"),
+    [
+        ("match.provider = []",
+         "match.carrier: expected 1 to 256 patterns; its old name is provider"),
+        ('match = { ifname = ["Gi*"], provider = [3] }',
+         "match.carrier[0]: expected a pattern string; its old name is provider"),
+        ("match.carrier = []", "match.carrier: expected 1 to 256 patterns"),
+        ("match.ifname = []", "match.ifname: expected 1 to 256 patterns"),
+    ],
+    ids=["old", "old-inline", "new", "same"],
+)  # fmt: skip
+def test_a_refused_upgrade_names_the_line_and_the_key_that_the_file_has(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str], rule: str, problem: str
+) -> None:
+    """CFGM-003, CFGM-006: the check runs on the migrated file, so its names may be new ones.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+        rule: The line at fault, in a file that states no version.
+        problem: What the upgrade says about it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.config_dir / "policies.toml"
+    path.write_text(f'[[interface_policy.rules]]\nname = "a"\naction = "exclude"\n{rule}\n')
+    assert main(["config", "upgrade"]) == 1
+    (line, _) = capsys.readouterr().err.splitlines()
+    assert line == f"{path}:4: interface_policy.rules[0].{problem}"

@@ -32,15 +32,14 @@ Example:
     '+config_version = 1'
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from .catalog import Catalog
 from .diffs import unified_diff
-from .documents import read_document
+from .documents import Document, read_document
 from .fileio import commit, is_inside, read_regular
 from .layering import load_config
 from .migrations import Migration, MigrationError
@@ -77,12 +76,14 @@ class RecordFile:
 
     Attributes:
         path: Where it is, if it exists.
-        check: Finds the problems of its content at the current version.
+        check: Finds the problems of its content at the current version. It
+            gets the whole document, so a message can give the line and the
+            key of the original text.
         max_bytes: Most bytes its readers accept.
     """
 
     path: Path
-    check: Callable[[Mapping[str, Any]], Sequence[Issue]]
+    check: Callable[[Document], Sequence[Issue]]
     max_bytes: int
 
 
@@ -209,7 +210,7 @@ def _migrate(
         # A current file is not rewritten, so its content is not this upgrade's business.
         return None
     if record and not issues:
-        issues += record.check(document.data)
+        issues += record.check(document)
     if issues:
         raise UpgradeError(issues)
     where = Origin(str(layer.path))

@@ -52,6 +52,21 @@ def renamed(key: str, allowed: Collection[str]) -> str | None:
     return " and ".join(new) if new and set(new) <= set(allowed) else None
 
 
+def former(key: str) -> str | None:
+    """Return the old name of a key, for a message about a file that still has it.
+
+    Args:
+        key: A key's name in this release.
+
+    Returns:
+        str | None: Such as ``"contracted_bps"`` for ``"down_mbps"``.
+
+    Raises:
+        None
+    """
+    return next((old for old, new in RENAMED.items() if key in new), None)
+
+
 def unknown(key: str, allowed: Collection[str], what: str = "key") -> str:
     """Say that a key is unknown, and its new name where the same table takes that one.
 

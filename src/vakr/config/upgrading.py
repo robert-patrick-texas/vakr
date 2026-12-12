@@ -10,6 +10,7 @@ one refusal when any file does not migrate or is not valid afterwards
 Dependencies:
     vakr.lifecycle.configmerge: The migrations, backup, and atomic writes.
     vakr.config.records: The size bound and the version of a file of records.
+    vakr.domain.renamed_keys: The old name of a key, for a file that is refused.
     vakr.inventory.settings, vakr.policy.files: Where they are, and their checks.
     vakr.query.settings: The master time zone, in which backups are named.
 
@@ -37,6 +38,7 @@ from vakr.config import project
 from vakr.config.commands import print_warnings, report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.records import MAX_FILE_BYTES, stated_version
+from vakr.domain.renamed_keys import former
 from vakr.lifecycle.configmerge import (
     Issue,
     NotRestoredError,
@@ -44,6 +46,7 @@ from vakr.lifecycle.configmerge import (
     RecordFile,
     UpgradeError,
     is_inside,
+    line_of,
     record_version,
     upgrade,
 )
@@ -94,10 +97,33 @@ def _record_file(
     Raises:
         None
     """
-    origin = Origin(str(path))
     return RecordFile(
-        path, lambda data: [Issue(origin, i.path, i.reason) for i in problems(data)], MAX_FILE_BYTES
+        path,
+        lambda document: [_issue(path, document.lines, i) for i in problems(document.data)],
+        MAX_FILE_BYTES,
     )
+
+
+def _issue(path: Path, lines: Mapping[str, int], found: PolicyIssue) -> Issue:
+    """Word a problem of a migrated file by the line and the key that the operator's file has.
+
+    Args:
+        path: The file.
+        lines: The line of each key in the file as it is.
+        found: The problem, at the path that the key has after the migration.
+
+    Returns:
+        Issue: The problem, with the key's old name where the file does not have the new one.
+
+    Raises:
+        None
+    """
+    table, _, leaf = found.path.rpartition(".")
+    key = leaf.partition("[")[0]  # a list's element has no line of its own
+    old = None if f"{table}.{key}" in lines else former(key)
+    line = line_of(lines, f"{table}.{old}" if old else found.path)
+    reason = f"{found.reason}; its old name is {old}" if old else found.reason
+    return Issue(Origin(str(path), line), found.path, reason)
 
 
 def old_record_notes(config: EffectiveConfig, config_dir: Path) -> list[str]:

@@ -329,7 +329,7 @@ def test_cfgm_t06_old_policies_read_the_same_before_and_after_the_upgrade(
         ('match.iftype = ["6"]', 'match.ifalias = ["x"]',
          "interface_policy.rules[0]: cannot move match.port_label: match.ifalias is already set"),
         ('name = "spares"', 'name = "user-ports"',
-         "policies.toml: interface_policy.rules[1].name: duplicate rule name"),
+         "policies.toml:10: interface_policy.rules[1].name: duplicate rule name"),
     ],
 )  # fmt: skip
 def test_cfgm_t07_failed_policies_leave_every_file_byte_identical(

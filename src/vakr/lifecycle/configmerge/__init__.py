@@ -41,6 +41,7 @@ from .catalog_file import load_catalog, parse_catalog
 from .documents import Document, read_document
 from .fileio import NotRestoredError, is_inside, read_regular
 from .layering import load_config
+from .lines import line_of
 from .markdown import render_markdown
 from .migrations import Migration, MigrationError, load_migrations, parse_migrations
 from .model import (
@@ -82,6 +83,7 @@ __all__ = [
     "annotate",
     "is_inside",
     "known_zone",
+    "line_of",
     "load_catalog",
     "load_config",
     "load_migrations",

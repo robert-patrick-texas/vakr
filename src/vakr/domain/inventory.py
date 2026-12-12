@@ -45,7 +45,7 @@ from vakr.domain.checks import (
     require_uuid_set,
 )
 from vakr.domain.enums import AddressFamily, AdminState, ReachabilityStrategy
-from vakr.domain.ids import DeviceId, GroupId, SiteId, TagId
+from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.ownership import API_MANAGED, RECORD_FIXED_FIELDS, ManagedBy, require_record
 from vakr.domain.timestamps import require_utc
 
@@ -71,10 +71,11 @@ class Site:
 
     Attributes:
         id: Immutable site UUID.
-        name: Unique display name; the natural key.
-        code: Short code such as ``DAL1``.
+        name: Display name; unique in its region, compared exactly.
+        code: Optional short code such as ``DAL1``; unique among all sites without
+            regard to case (META-015).
         managed_by: Owning source.
-        region: Optional region label.
+        region_id: The region it is in, if any (META-014).
         time_zone: Optional IANA zone name, information only: times are
             shown in the master time zone (TIME-003, ADR-039).
         description: Free-form text.
@@ -86,9 +87,9 @@ class Site:
 
     id: SiteId
     name: str
-    code: str
+    code: str | None
     managed_by: ManagedBy
-    region: str | None = None
+    region_id: RegionId | None = None
     time_zone: str | None = None
     description: str = ""
     tags: frozenset[TagId] = frozenset()
@@ -109,8 +110,8 @@ class Site:
         """
         require_uuid(self.id, "id")
         require_name(self.name, "name")
-        require_name(self.code, "code")
-        require_name(self.region, "region", optional=True)
+        require_name(self.code, "code", optional=True)
+        require_uuid(self.region_id, "region_id", optional=True)
         require_name(self.time_zone, "time_zone", optional=True)
         require_text(self.description, "description")
         require_uuid_set(self.tags, "tags")

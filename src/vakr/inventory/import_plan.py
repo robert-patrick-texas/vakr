@@ -49,19 +49,21 @@ from vakr.inventory.import_checks import (
 from vakr.inventory.import_interfaces import annotation_changes
 from vakr.inventory.model import InventoryFile, SiteEntry
 from vakr.inventory.ownership import locate_record
-from vakr.inventory.plan import device_pairs
+from vakr.inventory.places import RegionNames
+from vakr.inventory.plan import device_pairs, site_summary
 from vakr.inventory.plan_model import Action, Change, InventoryPlan, diff
 from vakr.inventory.snapshot import Snapshot, load_snapshot
 from vakr.inventory.validate import Checks, Findings, unique_problems
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
-def _site_pairs(s: SiteEntry, site: Site) -> list[tuple[str, object, object]]:
+def _site_pairs(s: SiteEntry, site: Site, regions: RegionNames) -> list[tuple[str, object, object]]:
     """Pair a stored site's fields with the row's.
 
     Args:
         s: The row.
         site: The stored site.
+        regions: The names of the stored regions.
 
     Returns:
         list[tuple[str, object, object]]: ``(field, stored, wanted)``.
@@ -70,7 +72,8 @@ def _site_pairs(s: SiteEntry, site: Site) -> list[tuple[str, object, object]]:
         None
     """
     return [("name", site.name, s.name), ("code", site.code, s.code),
-            ("region", site.region, s.region), ("time_zone", site.time_zone, s.time_zone),
+            ("region", regions.write(site.region_id), regions.same(s.region)),
+            ("time_zone", site.time_zone, s.time_zone),
             ("description", site.description, s.description)]  # fmt: skip
 
 
@@ -92,10 +95,13 @@ def _sites(scope: Scope) -> tuple[list[Change], int]:
         if conflict:
             scope.problem(f"{s.at}.{'uuid' if s.uuid else 'name'}", conflict)
             continue
-        if stored is None:
-            changes.append(Change(Action.CREATE, "site", s.name, None, (f"code {s.code}",), s))
+        if why := scope.snapshot.regions.problem(s.region):
+            scope.problem(f"{s.at}.region", why)
             continue
-        changed = patch(_site_pairs(s, stored), s.given)
+        if stored is None:
+            changes.append(Change(Action.CREATE, "site", s.name, None, site_summary(s), s))
+            continue
+        changed = patch(_site_pairs(s, stored, scope.snapshot.regions), s.given)
         if changed and stored.managed_by.kind is ManagedByKind.FILE:
             why = file_conflict("site", stored.id, stored.managed_by, "change it")
             scope.problem(f"{s.at}.{changed[0][0]}", why)

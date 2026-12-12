@@ -5,8 +5,7 @@
  * blank fields out; a change body (`PATCH`) carries the version the form
  * opened and only the fields the admin changed, with `null` for an emptied
  * field, so a field nobody touched never counts as a change to a site a
- * file manages. An emptied code returns to the name in capitals. Refusals
- * are read with `refusalOf` from `edit-forms.ts`.
+ * file manages. Refusals are read with `refusalOf` from `edit-forms.ts`.
  *
  * @example
  * ```ts
@@ -40,7 +39,7 @@ export function emptySite(): SiteDraft {
 export function siteDraft(r: SiteRecordOut): SiteDraft {
 	return {
 		name: r.name,
-		code: r.code,
+		code: r.code ?? '',
 		region: r.region ?? '',
 		time_zone: r.time_zone ?? '',
 		description: r.description

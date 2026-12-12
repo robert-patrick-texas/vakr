@@ -44,10 +44,12 @@ from vakr.inventory.edits.site_writes import (
     SITE_EDIT_KEYS,
     SiteRecord,
     device_count,
-    require_free_name,
+    region_of,
+    require_free_keys,
     site_details,
     store_site,
 )
+from vakr.inventory.places import load_region_names
 from vakr.inventory.plan_model import diff
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -86,7 +88,10 @@ class SiteEditor:
         """
         with self._metadata() as uow:
             site = uow.sites.get(site_id)
-            return SiteRecord(site, device_count(uow, site.id)) if site else None
+            if site is None:
+                return None
+            region = load_region_names(uow).write(site.region_id)
+            return SiteRecord(site, device_count(uow, site.id), region)
 
     def create(self, fields: Mapping[str, Any], *, actor: str, request_id: str | None = None
                ) -> SiteRecord:  # fmt: skip
@@ -101,21 +106,23 @@ class SiteEditor:
             SiteRecord: The stored site (version 1).
 
         Raises:
-            InventoryError: A field problem or a taken name (422).
+            InventoryError: A field problem, a taken name or code, or no such region (422).
         """
         entry = parse_site(only_keys(fields, SITE_KEYS))
         with self._metadata() as uow:
-            require_free_name(uow, entry.name, None)
+            require_free_keys(uow, entry, None)
+            regions = load_region_names(uow)
+            region_id = region_of(regions, entry, None)
+            region = regions.write(region_id)
             site = uow.sites.add(Site(SiteId(new_id(SiteId)), entry.name, entry.code, API_MANAGED,
-                                      entry.region, entry.time_zone,
-                                      entry.description))  # fmt: skip
-            changes = ("created", *diff([("code", None, entry.code), ("region", None, entry.region),
+                                      region_id, entry.time_zone, entry.description))  # fmt: skip
+            changes = ("created", *diff([("code", None, entry.code), ("region", None, region),
                                          ("time_zone", None, entry.time_zone)]),
                        *(("description changed",) if entry.description else ()))  # fmt: skip
             audit(uow, self._clock.now_utc(), actor, "site.create", ("site", site.id),
                   f"{site.name}: {'; '.join(changes)}", request_id)  # fmt: skip
             uow.commit()
-        return SiteRecord(site, 0, changes)
+        return SiteRecord(site, 0, region, changes)
 
     def update(self, site_id: SiteId, changes: Mapping[str, Any], *, version: int | None,
                actor: str, request_id: str | None = None) -> SiteRecord:  # fmt: skip
@@ -145,8 +152,10 @@ class SiteEditor:
             if site is None:
                 raise NotFoundError("site", site_id)
             retired = bool(edits.pop("retired")) if "retired" in edits else site.retired
-            entry = parse_site(site_table(site) | edits)
-            details = site_details(site, entry, retired)
+            regions = load_region_names(uow)
+            region = regions.write(site.region_id)
+            entry = parse_site(site_table(site, region) | edits)
+            details = site_details(site, entry, retired, regions)
             require_api_owner(
                 "site",
                 site.name,
@@ -154,9 +163,9 @@ class SiteEditor:
                 [d.split(":", 1)[0].removesuffix(" changed") for d in details],
             )
             if not details:
-                return SiteRecord(site, device_count(uow, site.id))
+                return SiteRecord(site, device_count(uow, site.id), region)
             based = replace(site, version=site.version if version is None else version)
-            record = store_site(uow, based, entry, retired, details, author)
+            record = store_site(uow, based, entry, retired, details, author, regions)
             uow.commit()
         return record
 

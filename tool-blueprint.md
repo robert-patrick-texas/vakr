@@ -4671,7 +4671,7 @@ Added with manual device entry and interface classification in vakr (27.4 "Inven
 | Setting or bound | Value |
 |---|---|
 | Device fields | the `[[devices]]` keys but `uuid`: `name`, `address`, `site` (an existing site), `credential` (a name, never a secret), `tags`, `groups`, `comment`, `admin_state` (`enabled`, `maintenance`, `disabled`), `interval`, `discovery_interval`, `reachability`, `address_family` |
-| Site fields | the `[[sites]]` keys but `uuid`: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text, META-006), `time_zone` (an IANA name), `description` (at most 4,096 characters through the API, the E.26 comment bound); and `retired`, which the file does not have (`true` retires, `false` restores) |
+| Site fields | the `[[sites]]` keys but `uuid`: `name` (unique, retired sites included), `code` (optional, META-015), `region` (a reference to a region, E.41), `time_zone` (an IANA name), `description` (at most 4,096 characters through the API, the E.26 comment bound); and `retired`, which the file does not have (`true` retires, `false` restores) |
 | Annotation fields | `interest` (`high_priority` is the alias, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
 | Field bounds | E.26's: names and carrier/circuit 255 characters on one line, comments 4,096, at most 256 tags or groups per record under the E.15 tag rule, intervals within E.18's policy limits, rates at least 1 bit/s |
 | Interfaces per bulk tag change | 1 to 500 (the largest list page, E.19), distinct; all or nothing in one unit of work |

@@ -26,6 +26,7 @@ from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
 from vakr.domain.paging import Page, PageRequest
+from vakr.domain.regions import Region
 from vakr.domain.reviews import IdentityReview, ReviewState
 from vakr.ports.metadata import (
     DeviceFilter,
@@ -45,6 +46,9 @@ MAX_INTERFACES_PER_DEVICE = 200_000
 
 MAX_SITES = 10_000
 """Most sites one list returns (E.26)."""
+
+MAX_STORED_REGIONS = 10_000
+"""Most regions one list returns (E.41): more than may be added, for a migration that made more."""
 
 
 def all_pages[T](fetch: Callable[[PageRequest], Page[T]], limit: int, what: str) -> tuple[T, ...]:
@@ -104,6 +108,21 @@ def all_sites(uow: MetadataUnitOfWork) -> tuple[Site, ...]:
         StorageError: If there are more than ``MAX_SITES``.
     """
     return all_pages(uow.sites.list_page, MAX_SITES, "sites")
+
+
+def all_regions(uow: MetadataUnitOfWork) -> tuple[Region, ...]:
+    """Return every region, retired ones included, ordered by ``(name, id)``.
+
+    Args:
+        uow: The open unit of work.
+
+    Returns:
+        tuple[Region, ...]: The regions.
+
+    Raises:
+        StorageError: If there are more than ``MAX_STORED_REGIONS``.
+    """
+    return all_pages(uow.regions.list_page, MAX_STORED_REGIONS, "regions")
 
 
 def device_interfaces(uow: MetadataUnitOfWork, device_id: DeviceId) -> tuple[Interface, ...]:

@@ -38,8 +38,9 @@ from vakr.adapters.sqlite.pool import ConnectionPool
 from vakr.adapters.sqlite.writer import WriterGate
 from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.control import CollectionPolicy
-from vakr.domain.ids import CollectorId, GroupId, PolicyId, SiteId, TagId
+from vakr.domain.ids import CollectorId, GroupId, PolicyId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Site
+from vakr.domain.regions import Region
 from vakr.ports.metadata.filters import NoFilter
 
 
@@ -50,6 +51,7 @@ class SqliteUnitOfWork:
         devices: Device repository.
         interfaces: Interface and identity-history repository.
         sites: Site repository.
+        regions: Region repository (META-014).
         tags: Tag repository.
         groups: Group repository.
         policies: Collection-policy repository.
@@ -83,6 +85,9 @@ class SqliteUnitOfWork:
         self.devices = SqliteDeviceRepository(self._tx, DEVICE)
         self.interfaces = SqliteInterfaceRepository(self._tx, INTERFACE)
         self.sites: SqliteTable[Site, SiteId, NoFilter] = SqliteTable(self._tx, catalog.SITE)
+        self.regions: SqliteTable[Region, RegionId, NoFilter] = SqliteTable(
+            self._tx, catalog.REGION
+        )
         self.tags: SqliteTable[Tag, TagId, NoFilter] = SqliteTable(self._tx, catalog.TAG)
         self.groups: SqliteTable[Group, GroupId, NoFilter] = SqliteTable(self._tx, catalog.GROUP)
         self.policies: SqliteTable[CollectionPolicy, PolicyId, NoFilter] = SqliteTable(

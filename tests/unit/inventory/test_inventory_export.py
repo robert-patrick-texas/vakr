@@ -131,7 +131,7 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
         "# Plan it with `vakr inventory import FILE`; an --owner file export is also an "
         "inventory.toml.", f"config_version = {project.catalog().config_version}", "",
         "# file:inventory.toml", "[[sites]]", 'name = "dal1"', 'uuid = "U"', 'code = "DAL1"',
-        'region = "US-South"', 'time_zone = "America/Chicago"', "",
+        'time_zone = "America/Chicago"', "",
         "# api:api", "[[devices]]", 'name = "core9"', 'uuid = "U"', 'address = "192.0.2.90"',
         'credential = "network-v2c"', "",
         "# file:inventory.toml", "[[devices]]", 'name = "edge1.example.net"', 'uuid = "U"',

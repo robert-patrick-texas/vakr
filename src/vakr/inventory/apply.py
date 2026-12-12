@@ -31,6 +31,7 @@ from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_groups, ensure_tags
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.model import FILE_OWNER, AnnotationEntry, DeviceEntry, InventoryFile, SiteEntry
+from vakr.inventory.places import RegionNames
 from vakr.inventory.plan import make_plan
 from vakr.inventory.plan_model import Action, Change, InventoryPlan
 from vakr.inventory.snapshot import Snapshot, load_snapshot
@@ -51,12 +52,14 @@ class _Run:
         actor: Who applies, for audit.
         now: Apply time (UTC).
         sites: Site UUID by name, growing as sites are created.
+        regions: The names of the stored regions.
     """
 
     uow: MetadataUnitOfWork
     actor: str
     now: datetime
     sites: dict[str, SiteId]
+    regions: RegionNames
 
 
 def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: str) -> None:
@@ -97,13 +100,13 @@ def _site(run: _Run, change: Change, entry: SiteEntry) -> UUID:
     if change.record_id is None:
         site = run.uow.sites.add(Site(
             SiteId(entry.uuid or new_id(SiteId)), entry.name, entry.code, FILE_OWNER,
-            entry.region, entry.time_zone, entry.description,
+            run.regions.read(entry.region), entry.time_zone, entry.description,
         ))  # fmt: skip
     else:
         key = SiteId(change.record_id)
         stored = found(run.uow.sites.get(key), "site", key)
         site = run.uow.sites.update(replace(
-            stored, name=entry.name, code=entry.code, region=entry.region,
+            stored, name=entry.name, code=entry.code, region_id=run.regions.read(entry.region),
             time_zone=entry.time_zone, description=entry.description,
         ), writer=FILE_OWNER)  # fmt: skip
     run.sites[site.name] = site.id
@@ -260,7 +263,7 @@ def apply_inventory(
             raise InventoryError(inv.source, findings.problems)
         plan = make_plan(inv, snapshot)
         if plan.changes:
-            run = _Run(uow, actor, clock.now_utc(), _site_ids(snapshot))
+            run = _Run(uow, actor, clock.now_utc(), _site_ids(snapshot), snapshot.regions)
             _execute(run, plan)
             require_open_sites(uow, plan, run.sites)  # a site retired since the snapshot
             uow.commit()

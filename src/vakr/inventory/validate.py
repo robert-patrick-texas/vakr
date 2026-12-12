@@ -3,8 +3,10 @@
 Parsing proves each table is well formed; this module proves the file
 makes sense as a whole:
 
-- no two sites or devices share a name or UUID, no two devices share an
-  address, and no interface is annotated twice;
+- no two sites or devices share a name or UUID, no two sites a code, no two
+  devices an address, and no interface is annotated twice;
+- every region a site names is stored and in use, when storage was read
+  (E.41);
 - every site a device names exists in the file or in storage and is not
   retired (E.37), every annotated device is declared in the file, and
   every credential name exists in the protected provider (names only; no
@@ -34,6 +36,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from vakr.domain.enums import ReachabilityStrategy
+from vakr.domain.regions import fold_case
 from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.model import InventoryFile
@@ -114,6 +117,8 @@ def unique_problems(inv: InventoryFile, problems: list[Issue]) -> None:
         None
     """
     _duplicates(inv.sites, lambda s: s.name, lambda s: f"{s.at}.name", "site name", problems)
+    _duplicates(inv.sites, lambda s: s.code and fold_case(s.code), lambda s: f"{s.at}.code",
+                "site code", problems)  # fmt: skip
     _duplicates(inv.sites, lambda s: s.uuid, lambda s: f"{s.at}.uuid", "uuid", problems)
     _duplicates(inv.devices, lambda d: d.name, lambda d: f"{d.at}.name", "device name", problems)
     _duplicates(inv.devices, lambda d: d.uuid, lambda d: f"{d.at}.uuid", "uuid", problems)
@@ -218,6 +223,9 @@ def validate(inv: InventoryFile, snapshot: Snapshot, checks: Checks) -> Findings
     for d in inv.devices:
         if (why := target_problem(d.address, checks.targets)) is not None:
             problems.append(Issue(f"{d.at}.address", f"{d.address} {why} (15.5)"))
+    for s in inv.sites if snapshot.regions_read else ():
+        if (why := snapshot.regions.problem(s.region)) is not None:
+            problems.append(Issue(f"{s.at}.region", why))
     ownership_problems(inv, snapshot, problems)
     device_problems, warnings = _devices(inv, snapshot, checks)
     return Findings(tuple(problems + device_problems + _annotated(inv)), tuple(warnings))

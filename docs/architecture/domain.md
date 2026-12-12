@@ -46,8 +46,9 @@ All records are frozen, slotted dataclasses that check their invariants in `__po
 | `Device` | Polled device: poll address (canonical IP literal or RFC 1123 host name), preferred family, site, `AdminState`, per-device intervals and `ReachabilityStrategy`, credential **reference name**, comment, tags, groups | `name` |
 | `Interface` | Logical interface with persistent identity (see below) | none; list by device |
 | `InterfaceAnnotation` | Interest class (`PRIMARY` is the high-priority flag), sticky, `is_wan_circuit`, carrier, carrier circuit ID, contracted and capacity-override bps, site override, public-dashboard eligibility, display rank | n/a |
-| `Site`, `Tag`, `Group` | Navigation and policy scoping | `name` |
-| `Region` | A group of sites, which may be inside another region (META-014). SQLite and the sites don't use it yet | parent and `name`, the letters A to Z without regard to case |
+| `Site` | Where devices are, for navigation and policy scoping (META-006, META-015) | region and exact `name`; `code`, where it has one, without regard to case |
+| `Tag`, `Group` | Navigation and policy scoping | `name` |
+| `Region` | A group of sites, which may be inside another region (META-014) | parent and `name`, the letters A to Z without regard to case |
 | `Collector` | A polling position; every observation names one | `name` |
 | `CollectionPolicy` | Ordered rule document stored verbatim as JSON-compatible data; `vakr.policy` interprets it | `name` |
 | `IdentityHistoryEntry` | One identity decision: outcome, source, prior and observed `ifIndex`, scores, evidence, actor (IFID-005) | append-only |

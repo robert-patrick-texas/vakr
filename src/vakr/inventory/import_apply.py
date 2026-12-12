@@ -38,6 +38,7 @@ from vakr.inventory.model import (
     InventoryFile,
     SiteEntry,
 )
+from vakr.inventory.places import RegionNames
 from vakr.inventory.plan_interfaces import ENTRY_LABEL, wanted_annotation
 from vakr.inventory.plan_model import Change, InventoryPlan
 from vakr.inventory.validate import Checks, Findings
@@ -67,12 +68,14 @@ class _Run:
         actor: Who imports, for audit.
         now: Import time (UTC).
         sites: Site UUID by name, growing as sites are created.
+        regions: The names of the stored regions.
     """
 
     uow: MetadataUnitOfWork
     actor: str
     now: datetime
     sites: dict[str, SiteId]
+    regions: RegionNames
 
 
 def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: str) -> None:
@@ -112,12 +115,15 @@ def _site(run: _Run, change: Change, entry: SiteEntry) -> UUID:
     """
     if change.record_id is None:
         site_id = SiteId(entry.uuid or new_id(SiteId))
-        site = run.uow.sites.add(Site(site_id, entry.name, entry.code, IMPORT_OWNER, entry.region,
-                                      entry.time_zone, entry.description))  # fmt: skip
+        site = run.uow.sites.add(Site(site_id, entry.name, entry.code, IMPORT_OWNER,
+                                      run.regions.read(entry.region), entry.time_zone,
+                                      entry.description))  # fmt: skip
     else:
         stored = found(run.uow.sites.get(SiteId(change.record_id)), "site", change.record_id)
-        names = ("name", "code", "region", "time_zone", "description")
+        names = ("name", "code", "time_zone", "description")
         values = {n: getattr(entry, n) for n in names if n in entry.given}
+        if "region" in entry.given:
+            values["region_id"] = run.regions.read(entry.region)
         site = run.uow.sites.update(replace(stored, **values), writer=IMPORT_OWNER)
     run.sites[site.name] = site.id
     return site.id
@@ -254,7 +260,8 @@ def apply_import(
         snapshot = import_snapshot(uow, imp)
         plan, findings = plan_import(imp, snapshot, checks)
         if plan.changes:
-            run = _Run(uow, actor, clock.now_utc(), {s.name: s.id for s in snapshot.sites})
+            run = _Run(uow, actor, clock.now_utc(), {s.name: s.id for s in snapshot.sites},
+                       snapshot.regions)  # fmt: skip
             _execute(run, plan)
             require_open_sites(uow, plan, run.sites)  # a site retired since the snapshot
             uow.commit()

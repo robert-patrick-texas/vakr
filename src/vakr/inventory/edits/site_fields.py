@@ -26,7 +26,7 @@ def parse_site(table: Mapping[str, Any], source: str = "site") -> SiteEntry:
     """Parse a site table with the ``[[sites]]`` rules: the name rule, an IANA time zone.
 
     Args:
-        table: The fields; ``None`` values are left out, so a blank code is the name in capitals.
+        table: The fields; ``None`` values are left out, so a blank code stays blank.
         source: Names the edit in messages.
 
     Returns:
@@ -38,11 +38,12 @@ def parse_site(table: Mapping[str, Any], source: str = "site") -> SiteEntry:
     return parse_one("sites", table, source).sites[0]
 
 
-def site_table(site: Site) -> dict[str, Any]:
+def site_table(site: Site, region: str | None) -> dict[str, Any]:
     """Write a stored site as the table that would declare it.
 
     Args:
         site: The site.
+        region: The text that names its region, if any (E.41).
 
     Returns:
         dict[str, Any]: ``[[sites]]`` keys; unset fields are ``None``.
@@ -50,5 +51,5 @@ def site_table(site: Site) -> dict[str, Any]:
     Raises:
         None
     """
-    return {"name": site.name, "code": site.code, "region": site.region,
+    return {"name": site.name, "code": site.code, "region": region,
             "time_zone": site.time_zone, "description": site.description}  # fmt: skip

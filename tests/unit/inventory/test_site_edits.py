@@ -80,10 +80,13 @@ def test_meta006_an_admin_adds_and_changes_a_site() -> None:
     fleet = Fleet()
     sites = SiteEditor(fleet.uow, fleet.clock)
     service = InventoryService(fleet.uow, new_id(CollectorId), Policy(), fleet.clock)
+    south = fleet.add("regions", samples.region("US-South"))
     before = service.change_counter()
-    made = sites.create({"name": "dal1", "region": "US-South", "time_zone": "America/Chicago",
-                         "description": "Dallas primary"}, actor="alice")  # fmt: skip
+    made = sites.create({"name": "dal1", "code": "DAL1", "region": "us-south",
+                         "time_zone": "America/Chicago", "description": "Dallas primary"},
+                        actor="alice")  # fmt: skip
     s = made.site
+    assert (s.region_id, made.region) == (south.id, "US-South")
     assert (s.managed_by, s.code, s.version, s.retired, made.devices) == (
         API_MANAGED, "DAL1", 1, False, 0)  # fmt: skip
     assert made.changes == (
@@ -96,7 +99,7 @@ def test_meta006_an_admin_adds_and_changes_a_site() -> None:
     assert service.change_counter() > before
     changed = sites.update(s.id, {"region": None, "code": "DFW1", "name": "dfw1"}, version=1,
                            actor="bob")  # fmt: skip
-    assert (changed.site.name, changed.site.code, changed.site.region) == ("dfw1", "DFW1", None)
+    assert (changed.site.name, changed.site.code, changed.region) == ("dfw1", "DFW1", None)
     assert changed.changes == (
         "name: dal1 -> dfw1",
         "code: DAL1 -> DFW1",

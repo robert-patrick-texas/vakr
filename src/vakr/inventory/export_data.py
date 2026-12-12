@@ -38,6 +38,7 @@ from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.inventory.catalog import group_names, tag_names
 from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES
 from vakr.inventory.parse_fields import MAX_NAME
+from vakr.inventory.places import RegionNames, load_region_names
 from vakr.inventory.reads import all_devices, all_sites, device_interfaces
 from vakr.inventory.snapshot import StoredDevice, StoredInterface
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -61,12 +62,14 @@ class ExportSet:
         sites: Sites by name.
         devices: Devices by name.
         interfaces: Interfaces by device name, then interface name.
+        regions: The names of the stored regions.
     """
 
     owner: str
     sites: tuple[Site, ...]
     devices: tuple[StoredDevice, ...]
     interfaces: tuple[StoredInterface, ...]
+    regions: RegionNames
 
 
 def keeps(owner: str, managed_by: ManagedBy) -> bool:
@@ -167,4 +170,5 @@ def load_export(uow: MetadataUnitOfWork, owner: str, *, unannotated: bool = Fals
         if len(devices) > MAX_DEVICES or len(interfaces) > MAX_ANNOTATIONS:
             why = f"more than {MAX_DEVICES} devices or {MAX_ANNOTATIONS} interfaces"
             raise ExportError(f"{why}; one import file holds no more (E.26); narrow with --owner")
-    return ExportSet(owner, tuple(sites), tuple(devices), tuple(interfaces))
+    return ExportSet(owner, tuple(sites), tuple(devices), tuple(interfaces),
+                     load_region_names(uow))  # fmt: skip

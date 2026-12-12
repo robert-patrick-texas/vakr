@@ -35,7 +35,6 @@ SAMPLE_INVENTORY = """\
 [[sites]]
 name = "dal1"
 code = "DAL1"
-region = "US-South"
 time_zone = "America/Chicago"
 
 [[devices]]

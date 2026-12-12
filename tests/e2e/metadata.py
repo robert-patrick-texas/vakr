@@ -30,6 +30,7 @@ from tests.e2e.fleet import (
     DEVICES,
     FILE_MANAGED,
     GROUPS,
+    REGION,
     SITES,
     TAGS,
     DeviceSpec,
@@ -147,6 +148,7 @@ def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
     Raises:
         None
     """
+    uow.regions.add(samples.region(REGION))
     sites = {code: uow.sites.add(samples.site(
                  name, code=code, time_zone=zone,
                  managed_by=FILE_OWNER if name in FILE_MANAGED else API_MANAGED))

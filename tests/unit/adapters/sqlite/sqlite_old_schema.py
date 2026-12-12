@@ -56,7 +56,7 @@ def copy_rows(source: Path, target: Path, *tables: str) -> None:
         None
 
     Raises:
-        sqlite3.Error: If a column the older schema needs is not in the current one.
+        sqlite3.Error: If a column that is gone now may not be NULL in the older schema.
     """
     with closing(sqlite3.connect(target)) as conn:
         conn.execute("ATTACH DATABASE ? AS src", (str(source),))
@@ -64,7 +64,7 @@ def copy_rows(source: Path, target: Path, *tables: str) -> None:
             then = [r[1] for r in conn.execute(f"PRAGMA main.table_info({table})")]
             now = {r[1] for r in conn.execute(f"PRAGMA src.table_info({table})")}
             names = {old: new for new, old in OLD_NAMES.items() if new in now}
-            read = ", ".join(names.get(c, c) for c in then)
+            read = ", ".join(c if c in now else names.get(c, "NULL") for c in then)
             conn.execute(f"INSERT INTO main.{table} ({', '.join(then)}) "  # noqa: S608
                          f"SELECT {read} FROM src.{table}")  # fmt: skip
         conn.commit()

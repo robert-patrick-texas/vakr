@@ -28,6 +28,7 @@ describe('META-006: site bodies', () => {
 	it('adds with only the fields filled in', () => {
 		const draft = { ...emptySite(), name: ' dal1 ', region: ' US-South ', code: ' ' };
 		expect(toSiteCreate(draft)).toEqual({ name: 'dal1', region: 'US-South' });
+		expect(siteDraft({ ...RECORD, code: null }).code).toBe('');
 	});
 
 	it('changes only what the admin changed, null for an emptied field (DB-003)', () => {

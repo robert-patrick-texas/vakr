@@ -155,13 +155,16 @@ class SqliteTable[E, I: UUID, F](SqliteReader[E, I, F]):
             None
 
         Raises:
-            DuplicateError: If another record has the same name.
+            DuplicateError: If another record has the same natural key.
             NotFoundError: If a referenced record is missing.
         """
-        if self._spec.named:
-            other: Any = self.get_by_name(record.name)
-            if other is not None and other.id != record.id:
-                raise DuplicateError(self._spec.entity, "name", record.name)
+        for key in self._spec.unique:
+            values = key.values(record)
+            if values is None:
+                continue
+            sql = f"SELECT id FROM {self._spec.table} WHERE {key.where}"  # noqa: S608
+            if any(row["id"] != record.id.bytes for row in self._tx.query(sql, values)):
+                raise DuplicateError(self._spec.entity, key.field, getattr(record, key.field))
         for entity, key in self._spec.references(record):
             if not self._exists(REF_TABLES[entity], key):
                 raise NotFoundError(entity, key)

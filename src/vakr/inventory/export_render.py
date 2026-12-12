@@ -109,11 +109,12 @@ def _seconds(value: int | None) -> str | None:
     return None if value is None else format_seconds(value)
 
 
-def _site_pairs(s: Site) -> list[tuple[str, object]]:
+def _site_pairs(s: Site, region: str | None) -> list[tuple[str, object]]:
     """Return a site's TOML keys.
 
     Args:
         s: The site.
+        region: The text that names its region, if any.
 
     Returns:
         list[tuple[str, object]]: Keys in a fixed order.
@@ -121,7 +122,7 @@ def _site_pairs(s: Site) -> list[tuple[str, object]]:
     Raises:
         None
     """
-    return [("name", s.name), ("uuid", str(s.id)), ("code", s.code), ("region", s.region),
+    return [("name", s.name), ("uuid", str(s.id)), ("code", s.code), ("region", region),
             ("time_zone", s.time_zone), ("description", s.description)]  # fmt: skip
 
 
@@ -198,7 +199,8 @@ def export_toml(found: ExportSet, kind: str | None) -> str:
              f"# Plan it with `vakr inventory import FILE`; {usage}.",
              f"config_version = {project.catalog().config_version}", ""]  # fmt: skip
     for s in sites:
-        lines += _table("sites", str(s.managed_by), _site_pairs(s))
+        region = found.regions.write(s.region_id)
+        lines += _table("sites", str(s.managed_by), _site_pairs(s, region))
     for d in devices:
         lines += _table("devices", str(d.managed_by), _device_pairs(d))
     for i in notes:

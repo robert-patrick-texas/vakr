@@ -3882,7 +3882,7 @@ export interface components {
         SiteCreate: {
             /**
              * Code
-             * @description Short code; blank: the name in capitals.
+             * @description Short code; unique, in any case.
              */
             code?: string | null;
             /** Description */
@@ -3891,7 +3891,7 @@ export interface components {
             name: string;
             /**
              * Region
-             * @description Free text, such as US-South.
+             * @description A region's name, code, path, or UUID.
              */
             region?: string | null;
             /**
@@ -3907,15 +3907,15 @@ export interface components {
          *     Attributes:
          *         id: Site UUID.
          *         name: Display name.
-         *         code: Short code.
-         *         region: Region label, free text.
+         *         code: Short code, if it has one.
+         *         region: The text that names its region, if any (E.41).
          *         time_zone: IANA zone, information only; times are shown in the master time zone.
          *         description: Free text.
          *         retired: Removed by an admin; no device may name it (E.37).
          */
         SiteOut: {
             /** Code */
-            code: string;
+            code: string | null;
             /** Description */
             description: string;
             /**
@@ -3952,7 +3952,7 @@ export interface components {
         SitePatch: {
             /**
              * Code
-             * @description Short code; blank: the name in capitals.
+             * @description Short code; unique, in any case.
              */
             code?: string | null;
             /** Description */
@@ -3961,7 +3961,7 @@ export interface components {
             name?: string | null;
             /**
              * Region
-             * @description Free text, such as US-South.
+             * @description A region's name, code, path, or UUID.
              */
             region?: string | null;
             /**
@@ -3991,7 +3991,7 @@ export interface components {
              */
             changes: string[];
             /** Code */
-            code: string;
+            code: string | null;
             /** Description */
             description: string;
             /**

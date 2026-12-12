@@ -14,8 +14,8 @@ config_version = 3            # the format of this file; `vakr config upgrade` m
 # Sites are optional. A device may also name a site created in the UI.
 [[sites]]
 name = "dal1"                 # required, unique
-code = "DAL1"                 # default: the name in upper case
-region = "US-South"
+code = "DAL1"                 # optional; unique among all sites, in any case
+region = "US-South"           # an existing region: its name, code, path or UUID
 time_zone = "America/Chicago" # IANA name
 description = "Dallas primary data center"
 # uuid = "..."                # keep this site's identity if you rename it
@@ -196,7 +196,7 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 
 ## Adding and changing sites by hand
 
-An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text), `time_zone` (an IANA name), and `description`.
+An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
 
 - **Ownership.** A site added this way is API-managed. A site the file manages cannot be changed this way: change the file and apply it.
 - **Retiring a site is a soft delete** (META-009). The site keeps its name, leaves the choice of a device's site and `vakr inventory export`, and no device may name it: a device edit, `vakr inventory apply`, and `vakr inventory import` refuse it. Restore it on its **Edit** page, or with `"retired": false` in the API.

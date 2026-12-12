@@ -231,7 +231,7 @@ def search_index(index: CatalogIndex, text: str, per_kind: int, now: datetime) -
             SearchKind.SITE,
             index.sites.values(),
             needle,
-            lambda s: (("name", s.name), ("code", s.code)),
+            lambda s: (("name", s.name), ("code", s.code or "")),
         ),
         SearchKind.CARRIER: _carriers(index, needle),
         SearchKind.CIRCUIT: circuits,

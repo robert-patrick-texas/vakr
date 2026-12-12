@@ -41,7 +41,9 @@ type Links = Mapping[str, frozenset[UUID]]
 type Ref = tuple[str, UUID]
 """A referenced record that must exist: ``(entity, id)``."""
 
-REF_TABLES = {"site": "site", "tag": "tag", "group": "device_group", "device": "device"}
+REF_TABLES = {
+    "site": "site", "region": "region", "tag": "tag", "group": "device_group", "device": "device",
+}  # fmt: skip
 """Table of each entity a record can reference."""
 
 OWNER_COLUMNS = ("managed_by_kind", "managed_by_source")
@@ -65,6 +67,24 @@ class Link:
     owner: str
     member: str
     kind: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UniqueKey:
+    """A natural key: what no two records of a table share.
+
+    Attributes:
+        field: The field a ``DuplicateError`` names.
+        where: SQL that finds the row with a key, in the form its unique index uses.
+        values: The key of a record as bound values; ``None`` when it has none.
+    """
+
+    field: str
+    where: str
+    values: Callable[[Any], tuple[object, ...] | None]
+
+
+BY_OWN_NAME = UniqueKey("name", "name = ?", lambda r: (r.name,))
 
 
 def no_references(_record: Any) -> Iterable[Ref]:
@@ -112,7 +132,7 @@ class Spec:
         references: Records that must exist before this one is stored.
         where: List filter to SQL.
         fixed: Fields ``update`` may not change.
-        named: ``name`` is a unique natural key.
+        unique: Natural keys besides the ID.
     """
 
     entity: str
@@ -125,7 +145,7 @@ class Spec:
     references: Callable[[Any], Iterable[Ref]] = no_references
     where: Callable[[Any], Clause] = no_filter
     fixed: tuple[str, ...] = RECORD_FIXED_FIELDS
-    named: bool = True
+    unique: tuple[UniqueKey, ...] = (BY_OWN_NAME,)
 
     @property
     def listing(self) -> Listing:

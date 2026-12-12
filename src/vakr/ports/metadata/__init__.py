@@ -18,6 +18,7 @@ Example:
 from vakr.ports.metadata.dashboards import DashboardRepository
 from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilter, NoFilter
 from vakr.ports.metadata.operations import OperationFilter, OperationRepository
+from vakr.ports.metadata.regions import RegionRepository
 from vakr.ports.metadata.repository import (
     AuditRepository,
     CollectorRepository,
@@ -56,6 +57,7 @@ __all__ = [
     "OperationFilter",
     "OperationRepository",
     "PolicyRepository",
+    "RegionRepository",
     "ReviewFilter",
     "SessionRepository",
     "SiteRepository",

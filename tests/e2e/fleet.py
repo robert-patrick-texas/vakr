@@ -97,6 +97,8 @@ SITES = (
     ("Frankfurt", "FRA1", "Europe/Berlin"),
 )
 """Name, code, and site timezone; Frankfurt differs from the display zone (TIME-003)."""
+REGION = "Americas"
+"""A region that no seeded site is in, for the site form (META-014)."""
 TAGS = ("wan", "core")
 GROUPS = ("backbone", "branches")
 COLLECTORS = ("east", "west")

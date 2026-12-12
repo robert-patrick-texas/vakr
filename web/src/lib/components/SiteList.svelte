@@ -48,7 +48,7 @@ Example: `<SiteList />`
 								<th scope="row">
 									{s.name}{#if s.retired}<span class="tag">Retired</span>{/if}
 								</th>
-								<td>{s.code}</td>
+								<td>{s.code ?? '—'}</td>
 								<td>{s.region ?? '—'}</td>
 								<td>{s.time_zone ?? '—'}</td>
 								<td>

@@ -18,6 +18,7 @@ from dataclasses import replace
 
 import pytest
 
+from tests.contract import contract_samples as samples
 from tests.unit.inventory.bulk_fixtures import (
     CHECKS,
     CORE9_UUID,
@@ -394,8 +395,15 @@ def test_toml_import_creates_and_updates_api_sites() -> None:
     raw = (b'[[sites]]\nname = "aus1"\nregion = "US-South"\n'
            b'[[devices]]\nname = "lab3"\naddress = "192.0.2.62"\nsite = "aus1"\n'
            b'credential = "network-v2c"\n')  # fmt: skip
+    assert refused(store.factory, raw, "bulk.toml") == [
+        "bulk.toml: sites[0].region: no region 'US-South'"]  # fmt: skip
+    south, central = samples.region("US-South"), samples.region("US-Central", code="USC")
+    with store.factory() as uow:
+        uow.regions.add(south)
+        uow.regions.add(central)
+        uow.commit()
     assert plan_text(store.factory, raw, "bulk.toml") == [
-        "bulk.toml: 2 create", "  create site aus1: code AUS1",
+        "bulk.toml: 2 create", "  create site aus1: no code",
         "  create device lab3: 192.0.2.62 at site aus1"]  # fmt: skip
     apply_raw(store.factory, raw, "bulk.toml")
     with store.factory() as uow:
@@ -403,11 +411,12 @@ def test_toml_import_creates_and_updates_api_sites() -> None:
     assert aus1 is not None
     assert lab3 is not None
     assert (aus1.managed_by, lab3.site_id) == (IMPORT_OWNER, aus1.id)
-    renamed = raw.replace(b'region = "US-South"', b'region = "US-Central"')
+    assert (aus1.region_id, aus1.code) == (south.id, None)
+    renamed = raw.replace(b'region = "US-South"', b'region = "usc"')
     assert plan_text(store.factory, renamed, "bulk.toml")[1] == (
         "  update site aus1: region: US-South -> US-Central"
     )
-    file_site = b'[[sites]]\nname = "dal1"\nregion = "Elsewhere"\n'
+    file_site = b'[[sites]]\nname = "dal1"\nregion = "US-Central"\n'
     assert refused(store.factory, file_site, "bulk.toml")[0].startswith(
         "bulk.toml: sites[0].region: site "
     )

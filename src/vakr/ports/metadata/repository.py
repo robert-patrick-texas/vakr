@@ -83,7 +83,12 @@ class DeviceRepository(NamedRepository[Device, DeviceId, DeviceFilter], Protocol
 
 
 class SiteRepository(NamedRepository[Site, SiteId, NoFilter], Protocol):
-    """Sites. Fixed fields: ``id``, ``managed_by``."""
+    """Sites. Fixed fields: ``id``, ``managed_by``.
+
+    The natural keys are the region and the name together, and the code where
+    a site has one, without regard to case (META-015, E.41). ``get_by_name``
+    is right only while every writer refuses a name that any other site has.
+    """
 
 
 class TagRepository(NamedRepository[Tag, TagId, NoFilter], Protocol):

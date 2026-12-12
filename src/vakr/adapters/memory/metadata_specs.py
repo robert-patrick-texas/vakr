@@ -186,7 +186,7 @@ def _interface_refs(interface: Interface) -> Iterable[Ref]:
 
 
 def _site_refs(site: Site) -> Iterable[Ref]:
-    """Return a site's tag references.
+    """Return a site's region and tag references.
 
     Args:
         site: The site.
@@ -197,7 +197,8 @@ def _site_refs(site: Site) -> Iterable[Ref]:
     Raises:
         None
     """
-    return [("tag", t) for t in site.tags]
+    region = [("region", site.region_id)] if site.region_id is not None else []
+    return [*region, *(("tag", t) for t in site.tags)]
 
 
 def _region_refs(region: Region) -> Iterable[Ref]:

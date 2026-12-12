@@ -44,7 +44,7 @@ def test_mig002_schema_7_upgrades_with_every_site_in_use(tmp_path: Path) -> None
         None
     """
     current, db = tmp_path / "current.db", tmp_path / METADATA_FILE
-    dal = s.site("Dallas DC1", code="DAL1", region="US-South", tags=frozenset())
+    dal = s.site("Dallas DC1", code="DAL1", tags=frozenset())
     aus = s.site("Austin", code="AUS1", tags=frozenset())
     device = s.device(site_id=dal.id, tags=frozenset(), groups=frozenset())
     store = migrated_store(current)

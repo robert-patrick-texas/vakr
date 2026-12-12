@@ -54,7 +54,7 @@ test('META-006, DB-003: an admin adds and changes a site', async ({ page, reques
 	await page.goto('/sites');
 	await page.getByRole('link', { name: 'Add a site' }).click();
 	await page.getByLabel('Name', { exact: true }).fill(name);
-	await page.getByLabel('Region').fill('E2E-Region');
+	await page.getByLabel('Region').fill('Americas');
 	await page.getByRole('button', { name: 'Add site' }).click();
 	await expect(page.getByTestId('site-saved')).toContainText(`Added ${name}`);
 	await page.getByRole('link', { name: 'Back to sites' }).click();

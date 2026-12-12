@@ -40,11 +40,18 @@ def test_e37_an_admin_adds_changes_removes_and_restores_a_site() -> None:
         None
     """
     kit, admin, csrf = setup()
-    made = admin.post(SITES, json={"name": "dal1", "region": "US-South"}, headers=csrf)
+    body = {"name": "dal1", "region": "US-South"}
+    unknown = admin.post(SITES, json=body, headers=csrf)
+    assert unknown.status_code == 422
+    assert "no region 'US-South'" in unknown.text
+    with kit.fleet.uow() as uow:
+        uow.regions.add(samples.region("US-South"))
+        uow.commit()
+    made = admin.post(SITES, json=body, headers=csrf)
     assert made.status_code == 201, made.text
     out = SiteRecordOut.model_validate(made.json())
-    assert (out.code, out.editable, out.version, out.devices, out.retired) == (
-        "DAL1", True, 1, 0, False)  # fmt: skip
+    assert (out.code, out.region, out.editable, out.version, out.devices, out.retired) == (
+        None, "US-South", True, 1, 0, False)  # fmt: skip
     url = f"{SITES}/{out.id}"
     device = admin.post("/api/v1/devices", json={"name": "edge9", "address": "192.0.2.9",
                                                  "credential": "network-v2c", "site": "dal1"},
@@ -64,7 +71,8 @@ def test_e37_an_admin_adds_changes_removes_and_restores_a_site() -> None:
     gone = admin.delete(url, params={"version": 2}, headers=csrf)
     assert (gone.status_code, gone.json()["retired"]) == (200, True)
     listed = operator.get(SITES).json()["items"]
-    assert [(s["name"], s["retired"]) for s in listed] == [("dal1", True)]
+    assert [(s["name"], s["code"], s["region"], s["retired"]) for s in listed] == [
+        ("dal1", None, "US-South", True)]  # fmt: skip
     back = admin.patch(url, json={"version": 3, "retired": False}, headers=csrf)
     assert (back.json()["retired"], back.json()["changes"]) == (False, ["retired: True -> False"])
     with kit.fleet.uow() as uow:

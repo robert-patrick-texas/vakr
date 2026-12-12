@@ -40,6 +40,7 @@ from vakr.api.schemas import CollectorOut, CollectorPage, LabelOut, LabelPage
 from vakr.api.schemas_sites import SiteOut, SitePage
 from vakr.domain.ids import CollectorId
 from vakr.domain.paging import PageRequest
+from vakr.inventory.places import load_region_names
 from vakr.query import DeviceListRequest
 
 router = APIRouter(tags=["catalog"])
@@ -61,8 +62,9 @@ def sites_page(context: ApiContext, page: PageRequest) -> SitePage:
         StorageError: If the metadata store cannot be read.
     """
     with context.metadata() as uow:
-        found = uow.sites.list_page(page)
-    items = tuple(SiteOut(s.id, s.name, s.code, s.region, s.time_zone, s.description, s.retired)
+        found, regions = uow.sites.list_page(page), load_region_names(uow)
+    items = tuple(SiteOut(s.id, s.name, s.code, regions.write(s.region_id), s.time_zone,
+                          s.description, s.retired)
                   for s in found.items)  # fmt: skip
     return SitePage(items, PageInfo(page.limit, found.total, found.next_cursor))
 

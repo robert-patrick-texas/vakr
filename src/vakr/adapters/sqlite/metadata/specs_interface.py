@@ -204,5 +204,5 @@ INTERFACE = Spec(
            Link("description_tags", "interface_tag", "interface_id", "tag_id",
                 kind="description")),
     references=_interface_refs, where=interface_where, fixed=INTERFACE_FIXED_FIELDS,
-    named=False,
+    unique=(),
 )  # fmt: skip

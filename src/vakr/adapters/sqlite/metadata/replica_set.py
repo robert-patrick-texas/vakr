@@ -14,7 +14,7 @@ Safety:
 
 Example:
     >>> TABLES[0], len(TABLES)
-    (('tag', 'upsert'), 15)
+    (('tag', 'upsert'), 16)
 """
 
 import hashlib
@@ -31,7 +31,8 @@ from vakr.domain.errors import ValidationError
 from vakr.ports.metadata.replica import Cell, ReplicaPage
 
 TABLES: tuple[tuple[str, str], ...] = (
-    ("tag", UPSERT), ("device_group", UPSERT), ("site", UPSERT), ("site_tag", MEMBERS),
+    ("tag", UPSERT), ("device_group", UPSERT), ("region", UPSERT), ("site", UPSERT),
+    ("site_tag", MEMBERS),
     ("collector", UPSERT), ("collection_policy", UPSERT), ("device", UPSERT),
     ("device_tag", MEMBERS), ("device_group_member", MEMBERS), ("interface", UPSERT),
     ("interface_tag", MEMBERS), ("identity_history", APPEND), ("local_user", UPSERT),

@@ -6,8 +6,7 @@
   one site. Bodies use the keys of a ``[[sites]]`` table, so the file and
   the API describe a site the same way; ``retired`` is the one key the
   file does not have. In a ``PATCH`` an absent field keeps its value and
-  ``null`` clears it (``code`` returns to the name in capitals, ``retired``
-  to false). Unknown fields are refused.
+  ``null`` clears it (``retired`` to false). Unknown fields are refused.
 - ``DeviceMove``, ``DeviceSelection``, ``BulkOut``: give many devices one
   site, or retire many, all or nothing.
 
@@ -48,8 +47,8 @@ class SiteOut:
     Attributes:
         id: Site UUID.
         name: Display name.
-        code: Short code.
-        region: Region label, free text.
+        code: Short code, if it has one.
+        region: The text that names its region, if any (E.41).
         time_zone: IANA zone, information only; times are shown in the master time zone.
         description: Free text.
         retired: Removed by an admin; no device may name it (E.37).
@@ -57,7 +56,7 @@ class SiteOut:
 
     id: UUID
     name: str
-    code: str
+    code: str | None
     region: str | None
     time_zone: str | None
     description: str
@@ -81,8 +80,8 @@ class _SiteFields(BaseModel):
     """The optional ``[[sites]]`` keys."""
 
     model_config = _STRICT
-    code: Name | None = Field(default=None, description="Short code; blank: the name in capitals.")
-    region: Name | None = Field(default=None, description="Free text, such as US-South.")
+    code: Name | None = Field(default=None, description="Short code; unique, in any case.")
+    region: Name | None = Field(default=None, description="A region's name, code, path, or UUID.")
     time_zone: Name | None = Field(default=None, description="IANA zone, such as America/Chicago.")
     description: Comment | None = None
 
@@ -106,7 +105,7 @@ class SiteRecordOut(BaseModel):
 
     id: UUID
     name: str
-    code: str
+    code: str | None
     region: str | None
     time_zone: str | None
     description: str
@@ -156,7 +155,7 @@ def site_json(record: SiteRecord) -> dict[str, Any]:
     """
     s, owner = record.site, record.site.managed_by
     return {
-        "id": str(s.id), "name": s.name, "code": s.code, "region": s.region,
+        "id": str(s.id), "name": s.name, "code": s.code, "region": record.region,
         "time_zone": s.time_zone, "description": s.description, "retired": s.retired,
         "devices": record.devices, "managed_by": owner.kind.value,
         "managed_by_source": owner.source, "editable": owner.kind is ManagedByKind.API,

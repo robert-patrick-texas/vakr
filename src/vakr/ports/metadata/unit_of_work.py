@@ -27,7 +27,7 @@ Safety:
 (port extension, E.26); the ``AuthRepositories`` base with M4 local
 authentication (E.12); the ``OperationRepositories`` base with M4 admin
 operations (E.32); the ``DashboardRepositories`` base with M4 custom
-dashboards (E.31).
+dashboards (E.31); the ``RegionRepositories`` base with ADR-037 (E.41).
 
 Example:
     >>> sorted(n for n in dir(MetadataUnitOfWork) if not n.startswith("_"))[:3]
@@ -41,6 +41,7 @@ from typing import Protocol
 from vakr.ports.metadata.auth import AuthRepositories
 from vakr.ports.metadata.dashboards import DashboardRepositories
 from vakr.ports.metadata.operations import OperationRepositories
+from vakr.ports.metadata.regions import RegionRepositories
 from vakr.ports.metadata.repository import (
     AuditRepository,
     CollectorRepository,
@@ -54,7 +55,9 @@ from vakr.ports.metadata.repository import (
 from vakr.ports.metadata.reviews import IdentityReviewRepository
 
 
-class MetadataUnitOfWork(AuthRepositories, OperationRepositories, DashboardRepositories, Protocol):
+class MetadataUnitOfWork(
+    AuthRepositories, OperationRepositories, DashboardRepositories, RegionRepositories, Protocol
+):
     """A transaction spanning all metadata repositories, including authentication's."""
 
     @property
@@ -195,8 +198,8 @@ class MetadataUnitOfWork(AuthRepositories, OperationRepositories, DashboardRepos
     def change_counter(self) -> int:
         """Return a number that grows whenever collection-relevant metadata changes.
 
-        It covers devices, interfaces, sites, tags, groups, policies, and
-        identity reviews: each record contributes one for existing plus its
+        It covers devices, interfaces, sites, regions, tags, groups, policies,
+        and identity reviews: each record contributes one for existing plus its
         ``version``. Records are never deleted and versions only grow, so
         the value is monotonic and identical for every process reading the
         same committed data; a collector compares it between cycles instead

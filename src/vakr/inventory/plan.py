@@ -30,15 +30,33 @@ Example:
 """
 
 from vakr.domain.enums import AdminState
-from vakr.inventory.model import DeviceEntry, InventoryFile
+from vakr.inventory.model import DeviceEntry, InventoryFile, SiteEntry
 from vakr.inventory.ownership import match_device, match_site
 from vakr.inventory.plan_interfaces import interface_changes
 from vakr.inventory.plan_model import Action, Change, InventoryPlan, diff
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 
-__all__ = ["Action", "Change", "InventoryPlan", "device_diff", "device_pairs", "make_plan"]
+__all__ = [
+    "Action", "Change", "InventoryPlan", "device_diff", "device_pairs", "make_plan",
+    "site_summary",
+]  # fmt: skip
 
 _ENDED = frozenset({AdminState.DISABLED, AdminState.RETIRED})
+
+
+def site_summary(entry: SiteEntry) -> tuple[str, ...]:
+    """Describe a new site in a plan.
+
+    Args:
+        entry: The site.
+
+    Returns:
+        tuple[str, ...]: Its code, if it has one.
+
+    Raises:
+        None
+    """
+    return (f"code {entry.code}",) if entry.code else ("no code",)
 
 
 def _site_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change], int]:
@@ -54,15 +72,16 @@ def _site_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change],
     Raises:
         None
     """
-    changes, same = [], 0
+    changes, same, regions = [], 0, snapshot.regions
     for s in sorted(inv.sites, key=lambda e: e.name):
         stored, _ = match_site(s, snapshot)
         if stored is None:
-            changes.append(Change(Action.CREATE, "site", s.name, None, (f"code {s.code}",), s))
+            changes.append(Change(Action.CREATE, "site", s.name, None, site_summary(s), s))
             continue
         found = diff([
             ("name", stored.name, s.name), ("code", stored.code, s.code),
-            ("region", stored.region, s.region), ("time_zone", stored.time_zone, s.time_zone),
+            ("region", regions.write(stored.region_id), regions.same(s.region)),
+            ("time_zone", stored.time_zone, s.time_zone),
             ("description", stored.description, s.description),
         ])  # fmt: skip
         if found:

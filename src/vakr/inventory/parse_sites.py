@@ -54,4 +54,4 @@ def parse_site(
     if name is None or len(issues) > before:
         return None
     given = fields.given_fields(table, keys, SITE_KEYS)
-    return SiteEntry(at, name, code or name.upper(), region, zone, description, uuid, given)
+    return SiteEntry(at, name, code, region, zone, description, uuid, given)

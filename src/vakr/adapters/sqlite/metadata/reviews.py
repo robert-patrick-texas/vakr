@@ -70,6 +70,7 @@ _COUNTER = (
     "SELECT (SELECT count(*) + coalesce(sum(version), 0) FROM device)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM interface)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM site)"
+    " + (SELECT count(*) + coalesce(sum(version), 0) FROM region)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM tag)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM device_group)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM collection_policy)"

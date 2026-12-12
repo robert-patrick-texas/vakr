@@ -1,4 +1,8 @@
-"""Table specs of the catalog records: tags, groups, collectors, policies, and sites (DB-001).
+"""Table specs of the catalog records: tags, groups, collectors, policies, regions, sites (DB-001).
+
+The unique keys of regions and sites are written as their indexes are
+(migration 0010), so a lookup uses the index: a region's name is unique in its
+parent and a site's in its region, where ``x''`` stands for none (E.41).
 
 Dependencies:
     vakr.adapters.sqlite.encoding, metadata.paging, metadata.specs.
@@ -13,21 +17,26 @@ Example:
     ('tag', ('eval_order', 'name', 'id'), 'site_tag')
 """
 
-from vakr.adapters.sqlite.encoding import blob_to_uuid
+import sqlite3
+from uuid import UUID
+
+from vakr.adapters.sqlite.encoding import blob_to_uuid, optional_uuid
 from vakr.adapters.sqlite.metadata.paging import KeyOrder, Part
 from vakr.adapters.sqlite.metadata.specs import (
     OWNER_COLUMNS,
     Link,
     Spec,
+    UniqueKey,
     owner_of,
     owner_values,
     tag_ids,
 )
 from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.control import CollectionPolicy
-from vakr.domain.ids import CollectorId, GroupId, PolicyId, SiteId, TagId
+from vakr.domain.ids import CollectorId, GroupId, PolicyId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Site
 from vakr.domain.json_values import canonical_json, parse_json_object
+from vakr.domain.regions import Region
 
 _LABEL_COLUMNS = ("id", "name", "description", *OWNER_COLUMNS, "version")
 
@@ -64,16 +73,66 @@ POLICY = Spec(
     order=KeyOrder(("eval_order", "name", "id"), (Part.INTEGER, Part.TEXT, Part.UUID)),
 )  # fmt: skip
 
+
+def _blob(key: UUID | None) -> bytes | None:
+    """Encode an optional ID.
+
+    Args:
+        key: The ID, if any.
+
+    Returns:
+        bytes | None: Its 16 bytes.
+
+    Raises:
+        None
+    """
+    return None if key is None else key.bytes
+
+
+def _region(row: sqlite3.Row, column: str) -> RegionId | None:
+    """Decode an optional region ID.
+
+    Args:
+        row: The row.
+        column: The column that holds it.
+
+    Returns:
+        RegionId | None: The ID, if any.
+
+    Raises:
+        ValidationError: If the value is not a UUID.
+    """
+    key = optional_uuid(row[column])
+    return None if key is None else RegionId(key)
+
+
+REGION = Spec(
+    "region", "region",
+    ("id", "name", "code", "parent_id", "description", *OWNER_COLUMNS, "version", "retired"),
+    encode=lambda g: (g.id.bytes, g.name, g.code, _blob(g.parent_id), g.description,
+                      *owner_values(g.managed_by), g.version, g.retired),
+    decode=lambda r, _: Region(
+        RegionId(blob_to_uuid(r["id"])), r["name"], owner_of(r), r["code"],
+        _region(r, "parent_id"), r["description"], r["version"], bool(r["retired"])),
+    references=lambda g: [("region", g.parent_id)] if g.parent_id else [],
+    unique=(UniqueKey("name", "coalesce(parent_id, x'') = ? AND name = ? COLLATE NOCASE",
+                      lambda g: (_blob(g.parent_id) or b"", g.name)),),
+)  # fmt: skip
+
 SITE = Spec(
     "site", "site",
-    ("id", "name", "code", "region", "time_zone", "description", *OWNER_COLUMNS, "version",
+    ("id", "name", "code", "region_id", "time_zone", "description", *OWNER_COLUMNS, "version",
      "retired"),
-    encode=lambda s: (s.id.bytes, s.name, s.code, s.region, s.time_zone, s.description,
+    encode=lambda s: (s.id.bytes, s.name, s.code, _blob(s.region_id), s.time_zone, s.description,
                       *owner_values(s.managed_by), s.version, s.retired),
     decode=lambda r, links: Site(
-        SiteId(blob_to_uuid(r["id"])), r["name"], r["code"], owner_of(r), r["region"],
+        SiteId(blob_to_uuid(r["id"])), r["name"], r["code"], owner_of(r), _region(r, "region_id"),
         r["time_zone"], r["description"], tag_ids(links["tags"]), r["version"],
         bool(r["retired"])),
     links=(Link("tags", "site_tag", "site_id", "tag_id"),),
-    references=lambda s: [("tag", t) for t in s.tags],
+    references=lambda s: [*([("region", s.region_id)] if s.region_id else []),
+                          *(("tag", t) for t in s.tags)],
+    unique=(UniqueKey("name", "coalesce(region_id, x'') = ? AND name = ?",
+                      lambda s: (_blob(s.region_id) or b"", s.name)),
+            UniqueKey("code", "code = ? COLLATE NOCASE", lambda s: s.code and (s.code,))),
 )  # fmt: skip

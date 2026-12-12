@@ -117,7 +117,7 @@ An admin adds a device with **Devices** → **Add a device**, and changes or ret
 
 ## Adding and changing sites
 
-An admin adds a site with **Sites** → **Add a site**, and changes, retires, or restores one with its **Edit** link. The fields are those of a `[[sites]]` entry in `inventory.toml`: name, code, region (free text), time zone, and description ([inventory](inventory.md#adding-and-changing-sites-by-hand)). Problems, a site someone else saved first, and a peer node's refusal are shown as on the device form.
+An admin adds a site with **Sites** → **Add a site**, and changes, retires, or restores one with its **Edit** link. The fields are those of a `[[sites]]` entry in `inventory.toml`: name, code, region (an existing one, by name, code, or path), time zone, and description ([inventory](inventory.md#adding-and-changing-sites-by-hand)). Problems, a site someone else saved first, and a peer node's refusal are shown as on the device form.
 
 - **A site `inventory.toml` manages** opens read-only, naming the file.
 - **Retire site** is offered only while no device names the site, retired devices included. Otherwise the page says how many do and links to them, so you can move them first. A device that `inventory.toml` manages moves only in that file, even when it is disabled ([inventory](inventory.md#adding-and-changing-sites-by-hand)). A retired site keeps its name, and no device can name it: the device form and **Move to site** leave it out. Filters, links, and dashboards that already name it show `<name> (retired)`.

@@ -57,8 +57,8 @@ class SiteEntry:
     Attributes:
         at: Location, such as ``sites[0]``.
         name: Unique site name; the natural key.
-        code: Short code; defaults to the name upper-cased.
-        region: Optional region label.
+        code: Optional short code (META-015).
+        region: A reference to a region, if any (E.41).
         time_zone: Optional IANA time zone.
         description: Free-form text.
         uuid: Explicit UUID to keep across re-creation, if given.
@@ -68,7 +68,7 @@ class SiteEntry:
 
     at: str
     name: str
-    code: str
+    code: str | None = None
     region: str | None = None
     time_zone: str | None = None
     description: str = ""

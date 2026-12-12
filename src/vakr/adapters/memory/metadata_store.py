@@ -48,24 +48,26 @@ TABLES = (
 
 @dataclass(frozen=True, slots=True)
 class UniqueKey:
-    """A table's natural key besides the ID.
+    """A natural key of a table besides the ID.
 
     Attributes:
         field: The field an error names.
-        value: The value no two records share.
+        value: The value no two records share; ``None`` when a record has none.
     """
 
     field: str
     value: Callable[[Any], Hashable]
 
 
-_NAME = UniqueKey("name", lambda r: r.name)
+_NAME = (UniqueKey("name", lambda r: r.name),)
 UNIQUE = {
-    "device": _NAME, "site": _NAME, "tag": _NAME, "group": _NAME, "policy": _NAME,
-    "collector": _NAME, "user": UniqueKey("username", lambda r: r.username), "dashboard": _NAME,
-    "region": UniqueKey("name", lambda r: (r.parent_id, fold_case(r.name))),
+    "device": _NAME, "tag": _NAME, "group": _NAME, "policy": _NAME, "collector": _NAME,
+    "user": (UniqueKey("username", lambda r: r.username),), "dashboard": _NAME,
+    "region": (UniqueKey("name", lambda r: (r.parent_id, fold_case(r.name))),),
+    "site": (UniqueKey("name", lambda s: (s.region_id, s.name)),
+             UniqueKey("code", lambda s: s.code and fold_case(s.code))),
 }  # fmt: skip
-"""Tables with a natural key; a region's name is unique in its parent (E.41)."""
+"""Natural keys by table: a name is unique in a region's parent and in a site's region (E.41)."""
 UNVERSIONED = frozenset({"session", "kiosk_token", "login_failure", "replication_token"})
 TOMBSTONE: Any = object()
 """Staged in ``pending`` for a row this transaction deleted."""
@@ -83,13 +85,13 @@ def require_unique(table: str, record: Any, others: Iterable[Any]) -> None:
         None
 
     Raises:
-        DuplicateError: If the key is taken.
+        DuplicateError: If a key is taken.
     """
-    if (key := UNIQUE.get(table)) is None:
-        return
-    value = key.value(record)
-    if any(other.id != record.id and key.value(other) == value for other in others):
-        raise DuplicateError(table, key.field, getattr(record, key.field))
+    compared = [other for other in others if other.id != record.id] if table in UNIQUE else []
+    for key in UNIQUE.get(table, ()):
+        value = key.value(record)
+        if value is not None and any(key.value(other) == value for other in compared):
+            raise DuplicateError(table, key.field, getattr(record, key.field))
 
 
 class MemoryMetadataStore:

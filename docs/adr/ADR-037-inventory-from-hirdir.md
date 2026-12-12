@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed 2026-11-26; places, and who decides what, added 2026-12-12. The Architect set the direction: hirdir, vakr and sunstone move toward common keys for a device, a site and an operator, and share circuit IDs in all their forms, with the same fields holding the same content in each project. The details below are proposals for the Architect to review. **When:** before vakr's production install, so that production starts on the shared names and no production data is migrated for them (the Architect, 2026-11-26: "a, renames before the production install") |
+| Status | Proposed 2026-11-26, revised 2026-12-12. Each choice that the Architect has made since is marked with its date. The Architect set the direction: hirdir, vakr and sunstone move toward common keys for a device, a site and an operator, and share circuit IDs in all their forms, with the same fields holding the same content in each project. The other details below are proposals for the Architect to review. **When:** in two parts (decision 8), the first before vakr's production install, so that production starts on the shared names and no production data is migrated for them (the Architect, 2026-11-26: "a, renames before the production install") |
 | Date | 2026-11-26 |
-| Decides | Which keys vakr carries from hirdir; which of vakr's fields take hirdir's names; how regions, sites and locations nest; how a WAN circuit is described; how vakr takes its inventory from hirdir and reports back to it; who decides what, alone and with hirdir; what other tools read vakr with |
+| Decides | Which keys vakr carries from hirdir; which of vakr's fields take hirdir's names; how regions and sites nest; how a WAN circuit is described; how vakr takes its inventory from hirdir and reports back to it; who decides what, alone and with hirdir; what other tools read vakr with |
 | Requirements | Blueprint 1.2 (source of configuration truth), 2.4, 3.2, 3.3, 7.1, 8.2 (META-001, META-006 to META-010), 8.17 (API-003), 11.2, 14, 15.1, 22, Appendix E.26, E.30, E.37, E.38; SEC-008, API-T08 |
 | Related | hirdir's [Integrations](https://github.com/robert-patrick-texas/hirdir/blob/main/docs/integrations.md) page and its P-329 to P-339; sunstone's SI-01 to SI-10; [ADR-038](ADR-038-observed-hardware-and-object-sets.md) |
 
@@ -32,6 +32,8 @@ The Architect gave three more points that day:
   sites into regions.
 - **Regions and locations are built with this ADR, not before.** Until then vakr has
   sites alone, with `region` as free text (E.37, decision 12).
+  On 2026-12-12 the Architect chose a simpler form: vakr ignores locations, and rolls
+  devices up to sites (decision 2).
 - **vakr may be subordinate to a source of truth.** When it is, how devices are added,
   removed and given a site must be looked at again. vakr has no mode setting. What it
   does today is the standalone behaviour.
@@ -61,6 +63,9 @@ Three facts from the code shape this ADR:
   device's identity, and its history hangs on it. When hirdir records a replacement of a
   device that stands alone, the next pull gives the vakr device the new item's `hid`.
   The device and its graphs stay as they are.
+- **vakr also sends its own key** (the Architect, 2026-12-12). Every record in vakr's API
+  has vakr's own `id` beside `hid`. A tool can then keep vakr's `id` where there is no
+  hirdir. vakr itself stores no other tool's key but `hid`.
 - **`hid` is unique and can be looked up.** It is unique among devices that are not
   retired. `GET /api/v1/devices?hid=` finds a device by it, and `device-lookup?key=`
   accepts it beside the name and the UUID.
@@ -76,34 +81,38 @@ model, files and API. vakr's own fields keep their names: `address`, `credential
 | Site | `timezone` | `time_zone`, an IANA name, from hirdir's `sites.time_zone` |
 | Site | `region` (free text) | `region_hid`, and `region`: hirdir's name for that region |
 | Region | (none) | a record of its own: `code`, `name`, `parent_region_hid` |
-| Location | (none) | a record of its own: `code`, `name`, `kind`, `site_hid`, `parent_location_hid` |
-| Device | `site` (by name) | `location_hid`, and `site_hid`: the site of that location. A hand-written file may still name the site |
+| Site | `code`: may repeat, and a blank one is filled with the name in capitals | `code`: unique without regard to case, and a blank one stays blank (the Architect, 2026-12-12) |
+| Device | `site` (by name) | `site_hid`: the site of its location in hirdir. A hand-written file may still name the site |
 | Device | (none) | `hostname`, `fqdn` from hirdir, shown beside `name`, which is hirdir's name in force |
 | Device | (none) | `operator_hid` and `operator` (the operator's label). Device lists filter by them, and rankings group by them |
 | Device, site, circuit | (none) | a link to the record in hirdir, from a template in the configuration that holds `{hid}` |
 
 vakr holds no owners, contacts or people. A page that needs them links to hirdir.
 
-**Places: regions, sites and locations.** The three are records, nested as in hirdir:
+**Places: a device is at a site, and a site is in a region.** Regions become records.
+Locations do not (the Architect, 2026-12-12):
 
+- **vakr ignores locations.** hirdir puts a device in a location, and a location at a
+  site. vakr takes the site alone: the site of the device's location in force. The exact
+  place, such as a room or a rack, is one click away, by the link to hirdir.
+- **So the two never disagree on the level of detail.** "At site A" in vakr and "in
+  location B at site A" in hirdir are the same site.
 - **Nesting.** A site is in one region. A site typed by hand may have none, as today. A
-  region may be inside another region, at most sixteen deep. A location is in one site,
-  and may be inside another location of that site. No place is inside itself.
-- **A device's place.** A device names its location, and its site is that location's
-  site. A device with no location may name its site alone, or no site, as today
-  (META-006).
-- **Identity.** Each region and location has vakr's own `id`, as a site has. vakr's
-  records refer to each other by `id`, because a place typed by hand has no HID. The
-  `_hid` fields stand beside it.
-- **Names.** A name is unique inside the place that holds it, as in hirdir, so two
-  regions may each have a site of one name. A file or an import may give the name alone
-  where one record has it. Otherwise it gives hirdir's path, such as
-  `Americas > Central > Site-2`.
-- **Filters and rankings.** Device lists filter by region, site and location, and
-  rankings group by them. A region or a location includes every place inside it.
-- **Retired, never deleted** (META-009). A place that still holds a device, or a place in
-  use, cannot be retired. This extends the rule that sites have now (E.37, decision 14).
-- **Left in hirdir:** addresses, coordinates and contacts.
+  region may be inside another region, at most sixteen deep, and never inside itself.
+- **Identity.** A region has vakr's own `id`, as a site has. vakr's records refer to each
+  other by `id`, because a record typed by hand has no HID. The `_hid` fields stand
+  beside it.
+- **Names and codes.** A name is unique inside the region that holds it, as in hirdir, so
+  two regions may each have a site of one name. The code tells them apart. A file or an
+  import may give the name alone where one site has it. Otherwise it gives the code, or
+  hirdir's path, such as `Americas > Central > Site-2`.
+- **Sites with no code.** hirdir shares only sites that have a code (the Architect,
+  2026-12-12).
+- **Filters and rankings.** Device lists filter by region and site, and rankings group by
+  them. A region includes every region inside it.
+- **Retired, never deleted** (META-009). A region that still holds a site or a region in
+  use cannot be retired. This extends the rule that sites have now (E.37, decision 14).
+- **Left in hirdir:** locations, addresses, coordinates and contacts.
 
 ### 3. A circuit's fields, the same as hirdir's and sunstone's
 
@@ -127,23 +136,40 @@ it computes utilization against.
 interface whose `side` is `a`, inbound traffic is compared with `down_mbps` and outbound
 traffic with `up_mbps`. On the Z side it is the other way round.
 
+**Utilization is measured against the circuit's rate, not the port's speed** (the
+Architect, 2026-12-12). A full 100 Mb/s circuit on a 1 Gb/s port shows 100%, not 10%.
+RATE-008 already allows this, and the page names the rate it used. A rate has at most
+two decimals, as in hirdir. An interface with no circuit rate keeps the order of
+RATE-008.
+
 **Reading circuits.** `GET /api/v1/wan-circuits` returns the whole block. The filter
 `provider` becomes `carrier`, and the device and interface lists also filter by
 `enterprise_circuit_id` and `circuit_hid`.
 
 ### 4. Inventory from hirdir, and what vakr reports back
 
-**Configuration.** `[inventory.source]` names `kind = "hirdir"`, the API's `url`, a
-credential reference for a token of a hirdir service account with View-only, and
-`apply = "review"` (the default) or `"auto"`.
+**A bundle, not hirdir's API** (the Architect, 2026-12-12). hirdir writes its records as one
+JSON file, a bundle, in a versioned format that the projects share. vakr reads the bundle,
+so it depends on the format and not on the version of hirdir's API.
+
+**Configuration.** `[inventory.source]` names `kind = "hirdir"`, where the bundle is (a
+file, or an HTTPS address), and `apply = "review"` (the default) or `"auto"`. For an HTTPS
+address it also names a credential reference, for a token of a hirdir service account
+with View-only.
 
 **What vakr polls is decided in hirdir.** It is the records registered in hirdir with
 vakr's external system, as `pending` (asked for) or `registered` (confirmed). A person
 asks by ticking vakr's box on the item's or the stack's page in hirdir (hirdir P-341). A
 registration that is `removed` disables the device. Nothing is deleted (META-009).
 
-**`vakr inventory pull`** reads those records from hirdir's API, and with each one:
-- its location in force, with the site and every region above it;
+**The bundle for vakr holds only records registered with vakr** (the Architect,
+2026-12-12), the `removed` ones included, each with the status of its registration.
+Without this rule, vakr would take in the whole of hirdir's inventory. The shared format
+has no field for the status yet, and needs one.
+
+**`vakr inventory pull`** reads the bundle, and with each record:
+- the status of its registration, and vakr's `id` where hirdir holds it;
+- the site of its location in force, and every region above that site;
 - its primary management address, or its FQDN;
 - its model (ADR-038);
 - its operator;
@@ -156,7 +182,7 @@ registration that is `removed` disables the device. Nothing is deleted (META-009
   inventory file.
 - Pages show these records as managed in hirdir, with the link from decision 2, and
   refuse to change what came from hirdir (`409 managed_by_file`, META-008).
-- If hirdir cannot be reached, the inventory last applied stays as it is, and the pull
+- If the bundle cannot be read, the inventory last applied stays as it is, and the pull
   says why it failed.
 - Two hirdir records that would give two devices the same `name` are named in the plan,
   and neither is applied until one is renamed in hirdir.
@@ -169,15 +195,34 @@ hirdir is the source of truth, and vakr follows.
 |---|---|---|
 | Add a device | An admin adds it in vakr: by hand, by import or in the file | A person ticks vakr's box in hirdir, and the next pull adds it. vakr refuses a device added any other way |
 | Remove a device | An admin retires it, alone or in bulk | A person ends the registration in hirdir, and the next pull disables the device. vakr refuses to retire it |
-| Give a device its site or location | An admin sets it, for one device or in bulk | Its location in hirdir decides, and the next pull moves it. vakr refuses to move it |
-| Add, change or retire a region, a site or a location | An admin does it in vakr | Done in hirdir. vakr refuses |
+| Give a device its site | An admin sets it, for one device or in bulk | The site of its location in hirdir decides, and the next pull moves it. vakr refuses to move it |
+| Add, change or retire a region or a site | An admin does it in vakr | Done in hirdir. vakr refuses |
 | Credential, polling intervals, interest, maintenance | An admin sets them in vakr | The same: these are vakr's own |
 
 - **The web UI** leaves out each control that vakr would refuse, and links to the record
   in hirdir in its place.
-- **When a running vakr joins hirdir,** nothing stops. A device or a place that hirdir
-  does not know yet stays, and the device is still polled. An admin can change it or
-  retire it in vakr until a pull matches it. The plan lists every such record.
+- **A device that hirdir does not hold,** such as a lab router, is refused, so that
+  hirdir stays complete (the Architect, 2026-12-12).
+
+**When a running vakr joins hirdir,** nothing stops, and a person confirms each first match
+(the Architect, 2026-12-12):
+
+1. A person registers vakr's devices in hirdir, in bulk from a file or with the box. They
+   come in the bundle as `pending`.
+2. `vakr inventory plan` proposes a match for each device and site, by host name, FQDN,
+   address and site code. A match that is not unique is named, and not proposed.
+3. A person confirms the matches, one at a time or as a list. vakr stores each `hid`, and
+   its next report tells hirdir vakr's `id`. No later pull works a match out again.
+4. A device or a site with no match stays in vakr, and the device is still polled. An
+   admin can change it or retire it there. The plan lists every one.
+
+**When the two differ on a device's site:**
+
+| vakr says | hirdir says | What happens |
+|---|---|---|
+| site A | location B at site A | The same site. Nothing changes |
+| site A | location C at site D | hirdir decides. The plan shows the move from A to D. At a first match it is also a warning that the match may be wrong |
+| site A | no location | hirdir says nothing about the place. vakr keeps site A, and the plan lists the device so that a person gives it a location in hirdir |
 
 **Annotations from the source.**
 - An interface annotation from the source takes effect without the per-interface
@@ -204,23 +249,13 @@ hirdir is the source of truth, and vakr follows.
 A device with no fresh reading still has its row, so that `complete` does not mark it
 as no longer reported. Missing data is never sent as down.
 
-**For the Architect to decide.** Two choices are open. The first is in the table of who
-decides, above. The second is in decision 2, under places.
-
-1. **A device that hirdir does not hold,** such as a lab router, or any device while
-   hirdir is down. Proposed: vakr refuses it, so that hirdir stays complete. The other
-   way: vakr takes it, marked "not in hirdir", until a pull matches it.
-2. **A device with a site and no location.** Proposed: allowed, so that every device
-   vakr holds today keeps its site, and nobody must type a location. The other way: a
-   device has a site only through a location, as in hirdir, and the migration makes one
-   location for each site.
-
 ### 5. Access for other tools
 
 - **The integration reader (§3.2, API-003)** comes first: a bearer token that can read
   inventory, current state, history, WAN circuits and exports, and can change nothing
   (API-T08). It is apart from kiosk tokens. The database roles of SEC-008 follow with
-  PostgreSQL. Until the reader is built, sunstone reads with a kiosk token.
+  PostgreSQL. Until the reader is built, no other tool reads vakr: a kiosk token has the
+  operator role, and is not for machines (the Architect, 2026-12-12).
 - **Stable paging.** The lists take `sort=id`, an order by vakr's `id` that does not
   change while a reader walks the pages.
 - **An events feed.** `/api/v1/events` (§14) is moved ahead for sunstone: device state
@@ -232,7 +267,9 @@ Files, imports and the source match `(device, ifname)` by the canonical form of 
 P-331. It takes out spaces, uses lower case, and writes the short form of a type out in
 full from one table, with no prefix guessing. The stored `if_name` stays as the device
 reports it. Identity reconciliation (§8.10) is unchanged. The table and its test vectors
-are on hirdir's Integrations page, and vakr's tests use the same vectors.
+are on hirdir's Integrations page, and vakr's tests use the same vectors. The table gains
+more forms, such as `Et` and `HundredGigabitEthernet`, once they are checked against the
+names in vakr's SNMP simulator data (the Architect, 2026-12-12).
 
 ### 7. What does not change
 
@@ -240,26 +277,48 @@ are on hirdir's Integrations page, and vakr's tests use the same vectors.
 - Discovery still creates no devices.
 - vakr holds no intended hardware facts: ADR-038 keeps what is seen apart from what
   hirdir says.
-- Hand-written inventory without a source keeps working as it does today. A file that
-  names only sites stays valid.
+- Hand-written inventory without a source keeps working as it does today.
+
+### 8. Built in two parts
+
+The Architect, 2026-12-12. The pull needs parts of hirdir 0.9.20 that are designed and
+not built, and vakr's production install does not wait for them:
+
+1. **Before the production install,** with no need of hirdir: `hid`, the renamed fields,
+   site codes, regions, and the circuit block with its rates, typed by hand. Production
+   then starts on the shared names and the final meaning of utilization.
+2. **After hirdir 0.9.20:** the bundle, the pull, joining, the report, and decisions 5 and
+   6. It needs from hirdir the bundle, the box (P-341), the interface of a circuit's
+   device (P-330), a site's time zone (P-339), and the handover of a registration when a
+   device is replaced (P-332).
 
 ## Alternatives
 
 - **hirdir writes vakr's file.** Rejected. hirdir adds no outbound hooks before 1.0.0,
   and its later sync works in batches from its audit trail (hirdir P-223). A reader that
-  pulls from the owner keeps each project's adapter in that project.
+  pulls from the owner keeps each project's adapter in that project. The bundle is not
+  vakr's file: hirdir writes it when asked, in the shared format, and vakr's own adapter
+  reads it.
 - **vakr's device UUID set to hirdir's HID.** Rejected. A hirdir item is hardware, and a
   replacement makes a new item, while vakr's device is the node and keeps its history.
   A stack's HID would fit, but a device that stands alone would not.
 - **A neutral `source_ref` in place of `hid`.** Rejected by the Architect's direction toward
-  common keys. `hid` says what it is.
+  common keys. `hid` says what it is. vakr's own `id` is sent beside it, not in its
+  place (decision 1).
 - **Keep vakr's names and map them in a connector.** Rejected. The Architect asked for the
   same fields with the same content in every project, so a file from one project loads
   in another with little translation.
 - **A mode setting, `standalone` or `integrated`.** Rejected. It could contradict
   `[inventory.source]`, and the source alone says which one applies.
-- **Regions and locations as free text.** Rejected. Text cannot nest, so a filter by a
-  region could not find the sites in the regions inside it.
+- **Regions as free text.** Rejected. Text cannot nest, so a filter by a region could not
+  find the sites in the regions inside it.
+- **Locations in vakr, with a placeholder location at each site** for a device whose
+  location nobody gave. Rejected. The placeholder is a place that does not exist, and
+  each tool that reads vakr would have to know that. vakr's work needs the site alone.
+- **Reading hirdir's API directly.** Rejected. vakr would depend on the version of
+  hirdir's API, and could take its inventory from no other tool.
+- **Utilization against the port's speed, with the circuit's rate shown as a limit.**
+  Rejected. A full circuit on a faster port would look almost idle.
 - **A hirdir filter in place of registrations to choose what vakr polls.** Possible, but
   a registration also records, in hirdir, who asked for monitoring and when vakr
   confirmed it.
@@ -284,51 +343,64 @@ API writes to them. Those two halves meet with little new machinery.
 
 - **hirdir becomes a dependency of vakr's inventory.** The last applied inventory stays
   when hirdir is down, and a pull is never needed for collection. But nobody can add a
-  device to vakr until hirdir is back, if choice 1 of decision 4 stays as proposed.
+  device to vakr until hirdir is back.
 - **API churn on both sides** (vakr's ADR-031, hirdir before 1.0.0). Contract tests run
   against each project's OpenAPI document.
 - **Renaming fields breaks hand-written files and scripts.** Config and data migrations
   carry them over (ADR-031 still requires migrations), and the changelog names each one.
-- **Registration-driven polling needs discipline in hirdir.** The first report from vakr
-  registers the devices it already polls (hirdir's matching by host name), so nothing is
-  lost at the start.
+- **Registration-driven polling needs discipline in hirdir.** When a running vakr joins,
+  its devices are registered in bulk, and a person confirms each first match (decision
+  4). An unmatched device stays and is still polled, so nothing is lost at the start.
+- **The second part waits for hirdir 0.9.20.** Until then vakr's inventory is typed by
+  hand in production, and joins later by the steps of decision 4.
 
 ## Security impact
 
 - The hirdir tokens are credential references in `/etc/vakr/secrets/credentials.toml`,
   and are never logged (§15.2).
-- The pull's account in hirdir is View-only. The report's account has the Inventory role,
-  but its imports are in the mode `update` and so create nothing.
+- The pull's account in hirdir, for a bundle read over HTTPS, is View-only. The report's
+  account has the Inventory role, but its imports are in the mode `update` and so create
+  nothing.
 - Outbound HTTPS follows ADR-032, through the proxy and trusted CAs.
 - The integration reader opens a read-only door into vakr that does not exist today. It
   is a separate role with its own tokens, which can be revoked.
 
 ## Performance impact
 
-A pull of the MVP's 100 devices is a few paged requests. At 5,000 devices it is bounded
-by hirdir's list limit of 1,000 rows a page. A report is two imports a run, at the
-discovery interval or slower. Neither is on the collection path.
+A pull reads one file, off the collection path. vakr refuses a bundle over a size limit,
+which Appendix E gets with the build. A report is two imports a run, at the discovery
+interval or slower, and is not on the collection path either.
 
 ## Compatibility and migration impact
 
 - A config migration renames `timezone` to `time_zone` (§28.4).
 - A data migration moves `provider` to `carrier`, `circuit_id` to
   `carrier_circuit_id`, and `contracted_bps` to `down_mbps` and `up_mbps` (bps
-  divided by 1,000,000), and adds the new columns empty.
+  divided by 1,000,000, to two decimals), and adds the new columns empty. A T1's 1.544
+  becomes 1.54. `capacity_override_bps` still holds an exact rate where one is needed.
+- The percentages of a circuit with a contracted rate change, because that rate becomes
+  the one they are measured against. The changelog says so.
 - A data migration makes a region record from each `region` text, with no parent, and
   each site refers to it. Texts that differ only in case or outer spaces become one
-  region. Devices keep their sites, and no location is made.
-- A peer receives regions and locations by metadata replication, as it receives sites.
+  region. Devices keep their sites.
+- Site codes stay as they are. Where two sites have one code, without regard to case, the
+  migration clears the code of both and names them. A blank code is no longer filled in.
+- A peer receives regions by metadata replication, as it receives sites.
 - API fields and filters change name. ADR-031 allows this before enterprise readiness,
   and the changelog marks each change.
 
 ## Test changes
 
-- Contract tests of the pull and the report against hirdir's OpenAPI document.
+- Contract tests: the pull against the shared format's schema and examples, and the report
+  against hirdir's OpenAPI document.
 - Plan tests: a conflict with an API-managed annotation, two records with one name,
   a removed registration.
-- Places: nesting and its limits, two sites of one name in two regions, a filter that
-  includes inner places, a refused retirement, and the migration of `region` texts.
+- Places: regions inside regions and the limit, two sites of one name in two regions, a
+  repeated site code, a filter that includes inner regions, a refused retirement, and the
+  migration of `region` texts and codes.
+- The three cases of a site that differs (decision 4), a first match that a person
+  confirms, one that is not unique, and a bundle that holds an unregistered record.
+- Utilization against a circuit's rate in each direction and on each side.
 - Each row of the table in decision 4, alone and with a source, in the API, the CLI and
   the web UI; and a running vakr that joins hirdir.
 - The interface-name vectors.
@@ -338,11 +410,11 @@ discovery interval or slower. Neither is on the collection path.
 
 ## Documentation changes
 
-- `docs/operations/inventory.md`: the source, pull, plan and report; regions and
-  locations; who decides what with a source.
+- `docs/operations/inventory.md`: the source, pull, plan and report; regions; joining
+  hirdir; who decides what with a source.
 - `docs/operations/api.md`: the reader, the circuit block, `sort=id`.
-- Blueprint §7.1, §8.2 (META-006, META-007 and META-010), §11.2 and Appendix E.26 and
-  E.37, once accepted.
+- Blueprint §7.1, §8.2 (META-006, META-007 and META-010), §11.2 and Appendix E.26, E.29
+  (decision 7, the rate that utilization uses) and E.37, once accepted.
 - `docs/traceability.md` for the new requirement IDs.
 
 ## Rollback and revisit criteria

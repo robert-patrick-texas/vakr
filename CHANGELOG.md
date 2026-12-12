@@ -8,7 +8,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### Changed
 
-- Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now covers regions and locations as records (a device in a location, a location in a site, a site in a region), and who adds, removes and moves devices when hirdir is the source of truth (META-006).
+- Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now says how vakr's inventory joins hirdir: regions as records, devices rolled up to sites with locations left in hirdir, unique site codes, utilization measured against a circuit's rate, inventory read from a bundle that hirdir writes, first matches confirmed by a person, who adds, removes and moves devices, and a build in two parts (META-006, META-008, RATE-008).
 
 ## 0.7.0 - 2026-12-12
 

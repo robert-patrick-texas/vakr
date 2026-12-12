@@ -4449,6 +4449,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Rotation `pages` | none; required | 2 to 8 names of `overview`, `high-priority`, `wan`, `rankings`, or `dashboard:<uuid>` (decision 17), comma-separated; repeats allowed, so a dashboard can be shown more often; an unknown name is a full-screen error |
 | Rotation read-ahead | 5 s before a switch | the next dashboard's reads, made early instead of at the switch: no extra requests |
 | Kiosk token expiry warning | 7 days before | shown on the display, so an admin can hand over a new token in time |
+| Address parameters that a list page does not know | 5 named, each cut to 64 characters, and the rest counted | the page ignores them, says so, and shows the list; the API refuses them (E.41 decision 3) |
 | Custom dashboards | at most 200 | constant (`vakr.domain.dashboards.MAX_DASHBOARDS`); one bounded list read (decision 17) |
 | Dashboard name / description / widget title | 1–80 / 0–500 / 1–80 characters | names unique, compared exactly; one line, trimmed |
 | Carrier filter of a widget | 1 to 255 characters | as long as an interface's carrier (E.26, E.41) |

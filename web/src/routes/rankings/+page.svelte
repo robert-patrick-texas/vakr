@@ -22,6 +22,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 	} from '#lib/query/reads.ts';
 	import { readInterfaceFilters } from '#lib/state/filters.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import RankingTables from '#lib/components/RankingTables.svelte';
@@ -48,6 +49,8 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 		lifecycle: filters.lifecycle,
 		include_retired: filters.include_retired
 	});
+	/** The address calls the ranking's length `rows`; `limit` is the API's word for it. */
+	const known = $derived(Object.keys({ ...request, rows }).filter((name) => name !== 'limit'));
 	const utilization = createQuery(() => utilizationRankingQuery(request));
 	const errors = createQuery(() => errorRankingQuery(request));
 
@@ -106,6 +109,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 		A 24-hour ranking reads every sample of the day; the first answer takes a few seconds.
 	</p>
 {/if}
+<AddressNotice {known} />
 <InterfaceFilters {filters} options={options.value} onChange={applyFilters} ranking />
 
 <div class="grid wide">

@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 const NAV = [
 	'Overview',
@@ -93,4 +93,35 @@ test('UI-001: collector health names the healthy and the silent collector', asyn
 		'red'
 	);
 	await expect(page.getByText(/This page is about vakr itself/)).toBeVisible();
+});
+
+test('12.3, E.31: a list page names an address parameter it does not know, and shows the list', async ({
+	page
+}) => {
+	await signIn(page);
+	const notice = page.getByTestId('unknown-parameters');
+	for (const [path, known] of [
+		['/devices', 'carrier=ACME&density=compact'],
+		['/interfaces', 'carrier=ACME&wan=true'],
+		['/wan', 'carrier=ACME'],
+		['/rankings', 'carrier=ACME&rows=25&window=1h'],
+		['/identity-reviews', `device=${fixtures().devices['dist1']}`]
+	] as const) {
+		await page.goto(`${path}?${known}`);
+		await settled(page);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(notice).toHaveCount(0);
+		await page.goto(`${path}?provider=ACME&%3Cimg%20src%3Dx%3E=1`);
+		await settled(page);
+		await expect(notice).toContainText('provider, <img src=x>');
+		await expect(notice.locator('img')).toHaveCount(0);
+		await expect(page.locator('main table, main article').first()).toBeVisible();
+	}
+	// Choosing a filter writes the address again, without the unknown parameter.
+	await page.goto('/wan?provider=ACME');
+	await settled(page);
+	await page.getByLabel('Carrier', { exact: true }).fill('ACME');
+	await page.getByLabel('Carrier', { exact: true }).press('Tab');
+	await expect(page).toHaveURL(/\/wan\?carrier=ACME$/);
+	await expect(notice).toHaveCount(0);
 });

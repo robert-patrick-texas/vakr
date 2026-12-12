@@ -47,6 +47,8 @@ The bar at the top has every section, a search box, your name and role, the rele
 | Search | `/search?q=` | Devices, interfaces, sites, carriers, circuits, tags, and groups whose names contain the text. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
 | Admin | `/admin` | Admin tasks and the newest manual rediscoveries (admins only). |
 
+If an address has a filter that a list page does not know, such as `provider` in an old bookmark, the page names it in a short notice and shows the list without it.
+
 ## What the page states mean
 
 Every page says what it knows and what it does not. Colour always comes with an icon and words.

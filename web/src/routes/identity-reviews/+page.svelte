@@ -16,6 +16,7 @@ decision controls.
 	import { reviewsQuery } from '#lib/query/reads-catalog.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
 	import ReviewDecision from '#lib/components/ReviewDecision.svelte';
@@ -33,6 +34,7 @@ decision controls.
 <svelte:head><title>Identity reviews · vakr</title></svelte:head>
 
 <h1>Identity reviews</h1>
+<AddressNotice known={['device']} />
 {#if device}<p><a href="/identity-reviews">Show reviews of every device</a></p>{/if}
 {#if !isAdmin()}
 	<p class="notice notice-gray">You can read these reviews; an admin decides them.</p>

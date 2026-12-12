@@ -21,6 +21,7 @@ can select interfaces and add or remove vakr tags on them at once, with
 	import { readInterfaceFilters, toQuery } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -81,6 +82,7 @@ can select interfaces and add or remove vakr tags on them at once, with
 <svelte:head><title>Interfaces · vakr</title></svelte:head>
 
 <h1>Interfaces</h1>
+<AddressNotice known={Object.keys(filters)} />
 <InterfaceFilters {filters} options={options.value} onChange={apply} classify />
 <PageStatus state={shown} label="Interfaces" emptyText="No interface matches these filters.">
 	{#snippet children(d)}

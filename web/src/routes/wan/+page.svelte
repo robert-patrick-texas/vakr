@@ -15,6 +15,7 @@ filterable by site, tag, group, and carrier, and refreshed every 30 s.
 	import { readInterfaceFilters } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
@@ -23,19 +24,17 @@ filterable by site, tag, group, and carrier, and refreshed every 30 s.
 	const options = filterOptions();
 	const trail = new CursorTrail();
 	const filters = $derived(readInterfaceFilters(page.url.searchParams));
-	const query = createQuery(() =>
-		wanQuery({
-			site: filters.site,
-			tag: filters.tag,
-			group: filters.group,
-			carrier: filters.carrier,
-			interest: filters.interest,
-			lifecycle: filters.lifecycle,
-			include_retired: filters.include_retired,
-			collector: filters.collector,
-			cursor: trail.cursor
-		})
-	);
+	const request = $derived({
+		site: filters.site,
+		tag: filters.tag,
+		group: filters.group,
+		carrier: filters.carrier,
+		interest: filters.interest,
+		lifecycle: filters.lifecycle,
+		include_retired: filters.include_retired,
+		collector: filters.collector
+	});
+	const query = createQuery(() => wanQuery({ ...request, cursor: trail.cursor }));
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,
@@ -50,6 +49,7 @@ filterable by site, tag, group, and carrier, and refreshed every 30 s.
 <svelte:head><title>WAN circuits · vakr</title></svelte:head>
 
 <h1>WAN circuits</h1>
+<AddressNotice known={Object.keys(request)} />
 <InterfaceFilters
 	{filters}
 	options={options.value}

@@ -5,7 +5,8 @@
  * `readDeviceFilters` and `readInterfaceFilters` accept only values the API
  * accepts (known buckets, sorts, and admin states; UUID-shaped catalog
  * filters; page sizes within E.19) and drop anything else, so a hand-edited
- * URL cannot produce a 422 loop. `toQuery` writes back only what differs
+ * URL cannot produce a 422 loop. `unknownParams` names the parameters a
+ * page does not read at all, so the page can say so. `toQuery` writes back only what differs
  * from the defaults.
  *
  * @example
@@ -111,6 +112,29 @@ export function readInterfaceFilters(params: Params): InterfaceQuery {
 		collector: uuid(params, 'collector'),
 		limit: pageSize(params)
 	};
+}
+
+/** At most this many unknown parameters are named, each cut to this length (E.31). */
+const MAX_NAMED = 5;
+const MAX_NAME_SHOWN = 64;
+
+/**
+ * Find the address parameters that a page does not read.
+ *
+ * @param params - The page's query string: anyone's text.
+ * @param known - The parameters that the page reads.
+ * @returns Their names, bounded, with `?` for what does not print, and how many more there are.
+ */
+export function unknownParams(
+	params: Pick<URLSearchParams, 'keys'>,
+	known: readonly string[]
+): { names: string[]; more: number } {
+	const found = [...new Set(params.keys())].filter((name) => name !== '' && !known.includes(name));
+	const names = found
+		.slice(0, MAX_NAMED)
+		.map((name) => [...name].slice(0, MAX_NAME_SHOWN).join(''))
+		.map((name) => name.replace(/(?! )[\p{C}\p{Z}]/gu, '?'));
+	return { names, more: found.length - names.length };
 }
 
 /**

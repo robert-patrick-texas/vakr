@@ -9,7 +9,7 @@ import { age, formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
 import { query, safeNext } from '#lib/links.ts';
 import { MAX_RETRIES, retryDelay, shouldRetry } from '#lib/query/policy.ts';
 import { ApiFailure } from '#lib/api/errors.ts';
-import { readDeviceFilters, readInterfaceFilters, toQuery } from './filters.ts';
+import { readDeviceFilters, readInterfaceFilters, toQuery, unknownParams } from './filters.ts';
 import { checkCustom, epochToWall, readRange, rangeParams, wallToEpoch } from './range.ts';
 
 const UUID = '0190a3c4-0000-7000-8000-00000000002a';
@@ -61,6 +61,26 @@ describe('12.3: device and interface filters from the URL', () => {
 		expect(
 			readInterfaceFilters(new URLSearchParams('unclassified=1')).unclassified
 		).toBeUndefined();
+	});
+});
+
+describe('12.3, E.31: address parameters that a page does not know', () => {
+	const unknown = (query: string) =>
+		unknownParams(new URLSearchParams(query), ['carrier', 'search']);
+
+	it('names each one once, and none that the page reads', () => {
+		expect(unknown('carrier=a&search=b')).toEqual({ names: [], more: 0 });
+		expect(unknown('provider=a&carrier=b&provider=c')).toEqual({ names: ['provider'], more: 0 });
+	});
+
+	it('bounds what it repeats: 5 names of 64 characters, and counts the rest', () => {
+		const seven = unknown('a&b&c&d&e&f&g');
+		expect(seven).toEqual({ names: ['a', 'b', 'c', 'd', 'e'], more: 2 });
+		expect(unknown('x'.repeat(300)).names).toEqual(['x'.repeat(64)]);
+	});
+
+	it('replaces characters that do not print, as the API does', () => {
+		expect(unknown('a%0Ab%E2%80%AEc%20d').names).toEqual(['a?b?c d']);
 	});
 });
 

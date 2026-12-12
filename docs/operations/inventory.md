@@ -109,7 +109,7 @@ Version 3 renamed three keys: a site's `timezone` is `time_zone`, and an annotat
 
 If you keep the file in version control, commit the rewritten file. If a deployment tool puts the older file back, vakr still reads it.
 
-**A file outside `/etc/vakr` is left as it is.** If `inventory.file` names one, the upgrade does not open it. It prints one note, and vakr reads the older file as before. The reason is the [rollback](updates.md#rollback) of an update: it restores `/etc/vakr` only, and the collector of an older release does not start on a newer inventory file. To rewrite the file, run `vakr config upgrade --include-outside` once you are sure that you will not go back to the older release. `vakr config validate` notes a file that is still at an older version.
+**A file outside `/etc/vakr` is left as it is.** If `inventory.file` names one, the upgrade does not open it. It prints one note, and vakr reads the older file as before. The reason is the [rollback](updates.md#rollback) of an update: it restores `/etc/vakr` only, and the collector and `vakr-api` of an older release do not start on a newer inventory file. To rewrite the file, run `vakr config upgrade --include-outside` once you are sure that you will not go back to the older release. `vakr config validate` notes a file that is still at an older version.
 
 **A link stays a link.** If `inventory.toml`, `policies.toml`, or `config.toml` is a link, the upgrade rewrites the file it names when that file is inside `/etc/vakr`, and leaves it as above when it is outside.
 

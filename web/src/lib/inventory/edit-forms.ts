@@ -113,7 +113,7 @@ export function toDevicePatch(d: DeviceDraft, before: DeviceDraft, version: numb
  * @param text - The message.
  * @returns It, with a capital first letter.
  */
-function sentence(text: string): string {
+export function sentence(text: string): string {
 	return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 

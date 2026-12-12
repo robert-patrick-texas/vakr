@@ -110,3 +110,29 @@ test('META-014: regions in a loop stay on the page, marked, so an admin can repa
 	await settled(page);
 	await expect(page.getByLabel('Parent').locator('option', { hasText: 'Central' })).toHaveCount(2);
 });
+
+test('META-014, UI-011: names sixteen levels down stay whole on a narrow screen', async ({
+	page
+}) => {
+	const items: { id: string; name: string; path: string; parent: object | null }[] = [];
+	for (let n = 1; n <= 16; n++) {
+		const id = `0190a3c4-0000-7000-8000-0000000000${String(n).padStart(2, '0')}`;
+		const parent = items.at(-1) ?? null;
+		const name = `Level ${n}`;
+		items.push({ id, name, path: `${parent ? `${parent.path} > ` : ''}${name}`, parent });
+	}
+	await page.route('**/api/v1/regions?**', async (route) => {
+		const answer = await route.fetch();
+		const body = await answer.json();
+		const deep = items.map((r) => ({ ...body.items[0], ...r }));
+		await route.fulfill({ response: answer, json: { ...body, items: deep } });
+	});
+	await signIn(page);
+	await page.setViewportSize({ width: 375, height: 900 });
+	await page.goto('/sites');
+	await settled(page);
+	const rows = page.locator('tbody th');
+	await expect(rows.nth(15)).toContainText('Level 16');
+	const height = async (n: number) => (await rows.nth(n).boundingBox())?.height ?? 0;
+	expect(await height(15)).toBeLessThanOrEqual((await height(0)) + 1);
+});

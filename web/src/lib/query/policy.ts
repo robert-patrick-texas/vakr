@@ -43,16 +43,11 @@ export const REFRESH = {
 } as const;
 
 /**
- * How the record behind a form is read: once, when the form opens, and again only when the admin
- * asks. A newer version that arrived on its own would replace what they are typing; a stale save
- * is refused and offers Reload instead (DB-003). Nothing is kept for the next visit (`gcTime`).
+ * The record behind a form is not kept for the next visit, so that a form never opens on an old
+ * version. While the page is open it is read again like any other record; the form itself stays
+ * on the version it opened (`OpenedForm`, DB-003).
  */
-export const FORM_RECORD = {
-	refetchInterval: false,
-	refetchOnWindowFocus: false,
-	refetchOnReconnect: false,
-	gcTime: 0
-} as const;
+export const FORM_RECORD = { gcTime: 0 } as const;
 
 /** Most retries of one read after the first attempt (ADR-035 decision 6). */
 export const MAX_RETRIES = 2;

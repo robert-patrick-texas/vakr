@@ -81,7 +81,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	}
 
 	const { record, onReload, onSaved }: Props = $props();
-	// The page re-creates the form for each version it opens (`{#key}`), so these are fixed.
+	// `OpenedForm` makes the form anew for each version it opens, so these are fixed.
 	// svelte-ignore state_referenced_locally
 	const current = record;
 	const before = current ? deviceDraft(current) : emptyDevice();

@@ -14,6 +14,7 @@ reads the newer version and opens the editor on it.
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import DashboardEditor from '#lib/dashboards/DashboardEditor.svelte';
 	import { fromDefinition } from '#lib/dashboards/editor.ts';
+	import OpenedForm from '#lib/inventory/OpenedForm.svelte';
 	import { dashboardQuery, dashboardViewQuery } from '#lib/query/reads-dashboards.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 
@@ -53,15 +54,17 @@ reads the newer version and opens the editor on it.
 			{#if view.isPending}
 				<p class="muted">Loading the pinned interfaces’ names…</p>
 			{:else}
-				{#key d.version}
-					<DashboardEditor
-						initial={fromDefinition(d)}
-						{id}
-						version={d.version}
-						names={namesOf(view.data)}
-						onReload={() => void definition.refetch()}
-					/>
-				{/key}
+				<OpenedForm record={d} read={() => definition.refetch()}>
+					{#snippet children(opened, reload)}
+						<DashboardEditor
+							initial={fromDefinition(opened)}
+							{id}
+							version={opened.version}
+							names={namesOf(view.data)}
+							onReload={reload}
+						/>
+					{/snippet}
+				</OpenedForm>
 			{/if}
 		{/snippet}
 	</PageStatus>

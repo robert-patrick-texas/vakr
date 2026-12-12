@@ -3,10 +3,9 @@
  *
  * A region's, a site's or a device's editable record and an interface's annotation
  * carry their owner and `version`, so a form can say which file manages
- * a record and send the version its change is based on (DB-003). A form
- * keeps its own draft, so these answers are not polled: a refresh would
- * not change what the admin is typing, and a stale version is caught by
- * the API instead.
+ * a record and send the version its change is based on (DB-003). The page
+ * reads them again like any other record, so its facts and counts stay
+ * true; `OpenedForm` keeps the form on the version it opened.
  *
  * @example
  * ```ts
@@ -16,7 +15,7 @@
  * @packageDocumentation
  */
 import { api, unwrap } from '#lib/api/client.ts';
-import { FORM_RECORD } from './policy.ts';
+import { FORM_RECORD, REFRESH } from './policy.ts';
 
 /**
  * A device's editable record.
@@ -52,6 +51,8 @@ export function annotationQuery(id: string) {
 					params: { path: { interface_uuid: id } }
 				})
 			),
+		// As often as the interface's own facts, which stand above it.
+		refetchInterval: REFRESH.detail,
 		...FORM_RECORD
 	};
 }

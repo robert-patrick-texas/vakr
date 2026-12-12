@@ -134,6 +134,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `a11y.spec.ts` | WEB-T08 (axe, WCAG 2.0 to 2.2 A/AA, light and dark, reduced motion; keyboard path), WEB-T09 (icon and words, no icon for two colours) |
 | `security.spec.ts` | WEB-T10: no request leaves the origin, no CSP violation on any page, CSP and 15.4 headers, cache headers, envelopes |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), and a name of 255 characters fits |
+| `edit-refresh.spec.ts` | What an open edit page reads again: the facts and counts follow the stored record while the form stays on the version it opened; a Reload that fails says so |
 | `edit-safely.spec.ts` | Editing while someone else does (DB-003): the region, site, device and dashboard forms keep typed text, and a stale save or retirement offers Reload; the keyboard's place after each step; a renamed region's path on lists already read |
 | `auth.spec.ts`, `navigation.spec.ts`, `reviews.spec.ts` | Sign-in and an ended session, navigation and search (UI-017), the dashboards, collector health, the admin's review decision with CSRF |
 | `circuits.spec.ts` | A circuit's rates (E.41): the capacity line for each direction, the direction of each rate on the interface page, two capacities in WAN circuits and rankings at a narrow and a wide width, and search by either circuit ID. The seeded `core1` `Gi0/0/1` has unequal rates, and `edge-a` `Gi0/0/0` one rate alone |

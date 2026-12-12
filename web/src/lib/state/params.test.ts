@@ -96,6 +96,10 @@ describe('12.3, E.31: address parameters that a page does not use', () => {
 		expect(ignored(`region=&site=${UUID.toUpperCase()}`).names).toEqual([]);
 	});
 
+	it('does not call a long text ignored: its first 256 characters are used', () => {
+		expect(ignored(`search=${'x'.repeat(300)}&carrier=${'Y'.repeat(257)}`).names).toEqual([]);
+	});
+
 	it('bounds what it repeats: 5 names of 64 characters, and counts the rest', () => {
 		expect(ignored('a&b&c&d&e&f&g')).toEqual({ names: ['a', 'b', 'c', 'd', 'e'], more: 2 });
 		expect(ignored('x'.repeat(300)).names).toEqual(['x'.repeat(64)]);

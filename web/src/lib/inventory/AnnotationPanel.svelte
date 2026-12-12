@@ -6,18 +6,22 @@ and, for admins, the annotation form (META-007, META-011, META-013).
 Everyone sees the interest class, the flags, both kinds of tag, who
 manages the annotation, and whether the interface is still "not yet
 classified" (said in words). Admins also get the form; after a save it
-opens again on the saved version, and the outcome stays on the page.
+opens again on the saved version, and the outcome stays on the page. The
+facts follow the stored annotation; the form stays on the version it
+opened (`OpenedForm`).
 
 Example: `<AnnotationPanel interfaceId={id} />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
+	import { focusOn } from '#lib/a11y/focus.ts';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { AnnotationOut } from '#lib/api/types.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import AnnotationForm from './AnnotationForm.svelte';
+	import OpenedForm from './OpenedForm.svelte';
 
 	interface Props {
 		interfaceId: string;
@@ -26,7 +30,28 @@ Example: `<AnnotationPanel interfaceId={id} />`
 	const { interfaceId }: Props = $props();
 	const query = createQuery(() => annotationQuery(interfaceId));
 	const shown = $derived(pageState(query));
-	let saved = $state<AnnotationOut | null>(null);
+	/** What the last save or reload did, in words. */
+	let last = $state<string | null>(null);
+
+	/**
+	 * Say what happened, and put the keyboard there: the form it was on is gone (UI-011).
+	 *
+	 * @param said - The outcome.
+	 */
+	function tell(said: string): void {
+		last = said;
+		void focusOn('annotation-saved');
+	}
+
+	/**
+	 * Say what a save changed.
+	 *
+	 * @param answer - The stored annotation.
+	 * @returns One sentence.
+	 */
+	function outcome(answer: AnnotationOut): string {
+		return answer.changes.length ? `Saved: ${answer.changes.join('; ')}.` : 'Nothing to change.';
+	}
 </script>
 
 <section class="card" aria-labelledby="class-h">
@@ -51,18 +76,33 @@ Example: `<AnnotationPanel interfaceId={id} />`
 				<dd>{a.editable ? 'vakr (API-managed)' : a.managed_by_source}</dd>
 			</dl>
 			{#if isAdmin()}
-				{#if saved}
-					<p class="notice notice-gray" role="status" data-testid="annotation-saved">
-						{saved.changes.length ? `Saved: ${saved.changes.join('; ')}.` : 'Nothing to change.'}
+				{#if last}
+					<p
+						id="annotation-saved"
+						class="notice notice-gray"
+						role="status"
+						tabindex="-1"
+						data-testid="annotation-saved"
+					>
+						{last}
 					</p>
 				{/if}
-				{#key a.version}
-					<AnnotationForm
-						annotation={a}
-						onSaved={(answer) => (saved = answer)}
-						onReload={() => void query.refetch()}
-					/>
-				{/key}
+				<OpenedForm
+					record={a}
+					read={() => query.refetch()}
+					onReloaded={() => tell('This is the newest version.')}
+				>
+					{#snippet children(opened, reload, open)}
+						<AnnotationForm
+							annotation={opened}
+							onSaved={(answer) => {
+								open(answer);
+								tell(outcome(answer));
+							}}
+							onReload={reload}
+						/>
+					{/snippet}
+				</OpenedForm>
 			{/if}
 		{/snippet}
 	</PageStatus>

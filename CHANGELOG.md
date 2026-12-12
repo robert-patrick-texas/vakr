@@ -37,6 +37,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 
 ### Fixed
 
+- **Classification** on an open interface page refreshes with the facts above it (META-013). Before, a change that someone else made showed only after you left the tab and came back.
 - **Two or more updates or rollbacks within ten minutes no longer leave the collector and `vakr-api` stopped** (UPD-006, SVC-009, Appendix E.14 decision 7). systemd refuses a service's sixth start in ten minutes, and each update counted. The package and self-update now clear that count before they restart the services.
 - **Self-update checks that the services run again** (UPD-006). Before, it could say `health check: ok` and `updated` while both services were stopped. Now each service that ran before must run steadily after an update, or self-update takes the update back and names the service. It checks a rollback the same way. An update takes about 5 seconds longer.
 - **`apt` says plainly when vakr refuses a configuration file, and collection goes on** (CFGM-003). Before, the package printed one line, migrated the databases and restarted, and both services stayed down. Now it migrates and restarts nothing: the running services stay on the previous release. The last lines name the file, the line and the key, and give the command that finishes the update. See [When a configuration file is refused](docs/operations/updates.md#when-a-configuration-file-is-refused).

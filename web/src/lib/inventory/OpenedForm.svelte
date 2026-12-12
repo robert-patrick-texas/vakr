@@ -1,0 +1,68 @@
+<!--
+@component
+Keeps a form on the version of the record that it opened (DB-003, UI-011).
+
+The page goes on reading the record, so its facts and counts stay true.
+The form must not follow: a newer version would replace what the admin is
+typing. It opens anew only after a save, or after a Reload that really read
+the newest version; a stale save is refused and offers that Reload. When
+the read fails, the form stays, and the page's own "Stale" notice says why.
+
+`children` gets the version the form is on, `reload`, and `open` to put the
+form on another version, such as a saved one. After a Reload the keyboard goes to the form, or where
+`onReloaded` puts it.
+
+Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children(opened, reload, open)}…`
+-->
+<script lang="ts" generics="R extends { id: string }">
+	import type { Snippet } from 'svelte';
+	import { tick } from 'svelte';
+	import { announce } from '#lib/a11y/announce.svelte.ts';
+
+	interface Props {
+		/** The record as last read. */
+		record: R;
+		/** Read it now; TanStack's `refetch`, which keeps the old answer when the read fails. */
+		read: () => Promise<{ data: R | undefined; isSuccess: boolean }>;
+		/** The newest version was read, and the form is on it. */
+		onReloaded?: (record: R) => void;
+		children: Snippet<[opened: R, reload: () => void, open: (record: R) => void]>;
+	}
+
+	const { record, read, onReloaded, children }: Props = $props();
+	// The first one read; the form stays on it, unless the page goes to another record.
+	// svelte-ignore state_referenced_locally
+	let opened = $state.raw(record);
+	const on = $derived(opened.id === record.id ? opened : record);
+	let times = $state(0);
+	let box: HTMLElement;
+
+	/**
+	 * Open the form anew.
+	 *
+	 * @param version - The version to open it on.
+	 */
+	function open(version: R): void {
+		opened = version;
+		times += 1;
+	}
+
+	/**
+	 * Read the newest version, and open the form on it if that worked.
+	 */
+	async function reload(): Promise<void> {
+		const { data, isSuccess } = await read();
+		if (!isSuccess || data === undefined) {
+			announce('Not reloaded: the newest version could not be read.');
+			return;
+		}
+		open(data);
+		if (onReloaded) return onReloaded(data);
+		await tick();
+		box.focus();
+	}
+</script>
+
+<div bind:this={box} tabindex="-1">
+	{#key `${on.id} ${times}`}{@render children(on, () => void reload(), open)}{/key}
+</div>

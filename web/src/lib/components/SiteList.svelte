@@ -135,7 +135,7 @@ Example: `<SiteList />`
 <style>
 	/* One long name breaks instead of pushing every row's links off the screen. */
 	th[scope^='row'] {
-		min-width: 9rem;
+		min-width: calc(9rem + var(--depth, 0) * 1rem);
 		white-space: normal;
 		overflow-wrap: anywhere;
 		padding-left: calc(0.4rem + var(--depth, 0) * 1rem);

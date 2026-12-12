@@ -23,6 +23,8 @@ export type Params = Pick<URLSearchParams, 'get' | 'getAll'>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PAGE_SIZES = [25, 50, 100, 250, 500] as const;
 export const DEFAULT_PAGE = 100;
+/** A longer search or carrier is cut to what the API takes. */
+const MAX_TEXT = 256;
 const BUCKETS = ['attention', 'active', 'offline'] as const;
 const DEVICE_SORTS = ['status', 'name', 'site', 'age'] as const;
 const INTERFACE_SORTS = ['priority', 'name', 'traffic', 'utilization'] as const;
@@ -74,7 +76,7 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 	const buckets = params.getAll('bucket').filter((b) => oneOf(b, BUCKETS) !== null);
 	const freshness = params.getAll('freshness').filter((f) => oneOf(f, FRESHNESS) !== null);
 	return {
-		search: (params.get('search') ?? '').slice(0, 256),
+		search: (params.get('search') ?? '').slice(0, MAX_TEXT),
 		bucket: buckets as DeviceQuery['bucket'],
 		freshness: freshness as DeviceQuery['freshness'],
 		collector: uuid(params, 'collector'),
@@ -84,7 +86,7 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
-		carrier: params.get('carrier')?.slice(0, 256) || null,
+		carrier: params.get('carrier')?.slice(0, MAX_TEXT) || null,
 		admin_state: oneOf(params.get('admin_state'), ADMIN_STATES),
 		limit: pageSize(params)
 	};
@@ -99,13 +101,13 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 export function readInterfaceFilters(params: Params): InterfaceQuery {
 	const wan = params.get('wan');
 	return {
-		search: (params.get('search') ?? '').slice(0, 256),
+		search: (params.get('search') ?? '').slice(0, MAX_TEXT),
 		sort: oneOf(params.get('sort'), INTERFACE_SORTS) ?? 'priority',
 		region: uuid(params, 'region'),
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
-		carrier: params.get('carrier')?.slice(0, 256) || null,
+		carrier: params.get('carrier')?.slice(0, MAX_TEXT) || null,
 		wan: wan === 'true' ? true : wan === 'false' ? false : undefined,
 		interest: oneOf(params.get('interest'), ['primary', 'secondary'] as const),
 		lifecycle: oneOf(params.get('lifecycle'), LIFECYCLES),
@@ -136,7 +138,9 @@ export function ignoredParams(
 	const used = (name: string, value: string): boolean =>
 		values.has(name) &&
 		(value === '' ||
-			[values.get(name)].flat().some((v) => String(v).toLowerCase() === value.toLowerCase()));
+			[values.get(name)]
+				.flat()
+				.some((v) => String(v).toLowerCase() === value.slice(0, MAX_TEXT).toLowerCase()));
 	const ignored = [...params.entries()].filter(([name, value]) => name && !used(name, value));
 	const found = [...new Set(ignored.map(([name]) => name))];
 	const names = found

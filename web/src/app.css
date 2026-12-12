@@ -268,7 +268,9 @@ dl.facts dt {
 }
 
 dl.facts dd {
+	min-width: 0;
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .notice {

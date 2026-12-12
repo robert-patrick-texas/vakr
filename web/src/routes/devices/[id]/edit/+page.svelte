@@ -13,6 +13,7 @@ Retiring, the soft delete, asks for confirmation first.
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import DeviceForm from '#lib/inventory/DeviceForm.svelte';
+	import OpenedForm from '#lib/inventory/OpenedForm.svelte';
 	import RetireDevice from '#lib/inventory/RetireDevice.svelte';
 	import SavedNotice from '#lib/inventory/SavedNotice.svelte';
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
@@ -36,14 +37,19 @@ Retiring, the soft delete, asks for confirmation first.
 		{#snippet children(d)}
 			<h1>Edit {d.name}</h1>
 			{#if saved}<SavedNotice record={saved} created={false} />{/if}
-			{#key d.version}
-				<DeviceForm
-					record={d}
-					onReload={() => void record.refetch()}
-					onSaved={(answer) => (saved = answer)}
-				/>
-				<RetireDevice record={d} onReload={() => void record.refetch()} />
-			{/key}
+			<OpenedForm record={d} read={() => record.refetch()}>
+				{#snippet children(opened, reload, open)}
+					<DeviceForm
+						record={opened}
+						onReload={reload}
+						onSaved={(answer) => {
+							saved = answer;
+							open(answer);
+						}}
+					/>
+					<RetireDevice record={d} onReload={reload} />
+				{/snippet}
+			</OpenedForm>
 		{/snippet}
 	</PageStatus>
 {/if}

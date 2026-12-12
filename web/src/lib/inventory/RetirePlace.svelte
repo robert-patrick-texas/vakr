@@ -21,7 +21,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { refreshPlaces } from '#lib/query/places.ts';
-	import { refusalOf, type Refusal } from './edit-forms.ts';
+	import { refusalOf, sentence, type Refusal } from './edit-forms.ts';
 	import type { PlaceRecord } from './place-forms.ts';
 
 	interface Props {
@@ -65,7 +65,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	function refuse(error: unknown): void {
 		const r = refusalOf(error, noun);
 		const why = record.editable ? Object.values(r.fields).join('; ') : '';
-		refused = { ...r, summary: why ? `${why}.` : r.summary };
+		refused = { ...r, summary: why ? `${sentence(why)}.` : r.summary };
 		announce(`Not saved. ${refused.summary}`);
 		void focusOn('retire-refused');
 	}

@@ -73,7 +73,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	}
 
 	const { annotation, onSaved, onReload }: Props = $props();
-	// The panel re-creates the form for each version (`{#key}`), so these are fixed.
+	// `OpenedForm` makes the form anew for each version it opens, so these are fixed.
 	// svelte-ignore state_referenced_locally
 	const a = annotation;
 	const before = annotationDraft(a);

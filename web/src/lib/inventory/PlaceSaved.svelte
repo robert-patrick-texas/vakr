@@ -11,6 +11,7 @@ the old form, so the notice takes the keyboard's place (UI-011).
 Example: `<PlaceSaved record={saved} added="Devices can name it now." />`
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { PlaceRecord } from './place-forms.ts';
 
 	interface Props {
@@ -32,9 +33,7 @@ Example: `<PlaceSaved record={saved} added="Devices can name it now." />`
 			: 'Nothing to change.';
 	});
 
-	$effect(() => {
-		if (record) box.focus();
-	});
+	onMount(() => box.focus());
 </script>
 
 <div

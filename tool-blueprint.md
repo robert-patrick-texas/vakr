@@ -4444,7 +4444,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Sites, tags, groups | cached 5 min, no polling | search runs only when asked |
 | Retries of reads | at most 2, after 1 s and 2 s (4 s cap) | only when vakr-api did not answer or answered 502, 503, or 504; every 4xx and 500 is final; writes never retry (ADR-035 #6) |
 | Answers kept in memory | 5 min after the last page that used them; refetched on revisit after 10 s | bounds the browser's cache |
-| The record behind a form | read when the form opens and when the admin chooses Reload; not kept | a newer version that arrived on its own would replace what the admin is typing (DB-003) |
+| The record behind a form | refreshed like any other while its page is open; not kept for the next visit | the form itself stays on the version it opened until a save or a Reload, so a newer version never replaces what the admin is typing (DB-003) |
 | Points per series | full graphs: 1,200 (E.19); interface graph cards: 120 | cards ask only when visible |
 | Interface graph cards per page | 12 | UI-016; one bounded request per visible card, never one for all interfaces |
 | Device page: primary interfaces / other interfaces per page | up to 500 (one page) / 25, on request | UI-017 |

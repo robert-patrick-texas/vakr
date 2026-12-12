@@ -78,7 +78,7 @@ Example: `<StatusTimeline view={timeline} />`
 		The timeline chart could not be loaded; the table has every segment.
 	</p>{/if}
 <p class="muted zone" data-testid="zone">
-	{zoneLabel(view.window.timezone, view.window.site_timezone)}
+	{zoneLabel(view.window.timezone, view.window.site_time_zone)}
 </p>
 <details>
 	<summary>State segments ({view.segments.length})</summary>

@@ -55,7 +55,7 @@ Example: `<GraphDetails series={view.series} unit={view.unit} window={view.windo
 
 <div class="details">
 	<p class="disclosure muted">
-		<span data-testid="zone">{zoneLabel(zone, window.site_timezone)}</span>.
+		<span data-testid="zone">{zoneLabel(zone, window.site_time_zone)}</span>.
 		<span data-testid="resolution">Resolution: {resolutions.join('; ')}</span>.
 		{#if truncated || series.some((s) => s.truncated)}
 			<strong>Points were capped</strong> at the point limit; buckets are wider than the poll interval.

@@ -4323,7 +4323,7 @@ export interface components {
          *         end: Window end (UTC, exclusive).
          *         preset: The preset used, such as ``24h``; ``None`` for a custom range.
          *         timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).
-         *         site_timezone: The subject's site zone, when it has one.
+         *         site_time_zone: The subject's site zone, when it has one.
          */
         WindowView: {
             /**
@@ -4333,8 +4333,8 @@ export interface components {
             end: string;
             /** Preset */
             preset: string | null;
-            /** Site Timezone */
-            site_timezone?: string | null;
+            /** Site Time Zone */
+            site_time_zone?: string | null;
             /**
              * Start
              * Format: date-time

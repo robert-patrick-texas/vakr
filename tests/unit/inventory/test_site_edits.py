@@ -81,7 +81,7 @@ def test_meta006_an_admin_adds_and_changes_a_site() -> None:
     sites = SiteEditor(fleet.uow, fleet.clock)
     service = InventoryService(fleet.uow, new_id(CollectorId), Policy(), fleet.clock)
     before = service.change_counter()
-    made = sites.create({"name": "dal1", "region": "US-South", "timezone": "America/Chicago",
+    made = sites.create({"name": "dal1", "region": "US-South", "time_zone": "America/Chicago",
                          "description": "Dallas primary"}, actor="alice")  # fmt: skip
     s = made.site
     assert (s.managed_by, s.code, s.version, s.retired, made.devices) == (
@@ -90,7 +90,7 @@ def test_meta006_an_admin_adds_and_changes_a_site() -> None:
         "created",
         "code: none -> DAL1",
         "region: none -> US-South",
-        "timezone: none -> America/Chicago",
+        "time_zone: none -> America/Chicago",
         "description changed",
     )
     assert service.change_counter() > before
@@ -126,8 +126,8 @@ def test_meta006_site_fields_follow_the_file_rules() -> None:
     fleet.site("dal1", "DAL1")
     sites = SiteEditor(fleet.uow, fleet.clock)
     with pytest.raises(InventoryError) as caught:
-        sites.create({"name": "dal1", "timezone": "Mars/Olympus"}, actor="alice")
-    assert [i.path for i in caught.value.issues] == ["timezone"]  # field rules first
+        sites.create({"name": "dal1", "time_zone": "Mars/Olympus"}, actor="alice")
+    assert [i.path for i in caught.value.issues] == ["time_zone"]  # field rules first
     with pytest.raises(InventoryError) as caught:
         sites.create({"name": "dal1"}, actor="alice")
     assert caught.value.issues[0].path == "name"

@@ -19,6 +19,7 @@ characters gets one more, so every value survives an export and re-import.
 Dependencies:
     csv, io: Parsing and writing.
     vakr.inventory.errors: Located problems.
+    vakr.domain.renamed_keys: The message for an unknown column.
 
 Safety:
     Pure: no I/O. Cells are data; nothing is evaluated. Messages name rows
@@ -35,6 +36,7 @@ import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
+from vakr.domain.renamed_keys import unknown
 from vakr.inventory.errors import InventoryError, Issue
 
 _FORMULA = ("=", "+", "-", "@", "\t", "\r")
@@ -154,8 +156,7 @@ def unknown_columns(names: Collection[str], allowed: Collection[str]) -> list[Is
     Raises:
         None
     """
-    known = ", ".join(sorted(allowed))
-    return [Issue(f"row 1, column {n}", f"unknown column; expected one of: {known}")
+    return [Issue(f"row 1, column {n}", unknown(n, allowed, "column"))
             for n in dict.fromkeys(names) if n and n not in allowed]  # fmt: skip
 
 

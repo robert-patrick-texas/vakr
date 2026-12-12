@@ -62,7 +62,7 @@ def _site_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change],
             continue
         found = diff([
             ("name", stored.name, s.name), ("code", stored.code, s.code),
-            ("region", stored.region, s.region), ("timezone", stored.timezone, s.timezone),
+            ("region", stored.region, s.region), ("time_zone", stored.time_zone, s.time_zone),
             ("description", stored.description, s.description),
         ])  # fmt: skip
         if found:

@@ -239,14 +239,49 @@ def test_mpos002_an_unreachable_primary_keeps_last_known_metadata(pair) -> None:
     assert judge(None, None).status is Status.WARNING
 
 
+def test_dash007_a_peer_stores_an_older_dashboard_as_the_primary_wrote_it(
+    pair, tmp_path: Path
+) -> None:
+    """MPOS-003, DASH-007: a schema-1 dashboard is copied unchanged and opens with its filter.
+
+    Args:
+        pair: The stores.
+        tmp_path: Where the databases live.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, ids, record = pair
+    read = "SELECT widget_schema, widgets FROM dashboard"
+    with closing(sqlite3.connect(tmp_path / "east.db", autocommit=True)) as conn:
+        conn.execute("UPDATE dashboard SET widget_schema = 1, "
+                     "widgets = replace(widgets, '\"carrier\":', '\"provider\":')")  # fmt: skip
+        old = conn.execute(read).fetchall()
+    assert '"provider":"Lumen"' in old[0][1]
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "applied"
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "unchanged"
+    with closing(sqlite3.connect(tmp_path / "west.db")) as conn:
+        assert conn.execute(read).fetchall() == old
+    with pf() as ours, qf() as theirs:
+        board = theirs.dashboards.get(ids["dashboard"])
+        assert board is not None
+        assert board == ours.dashboards.get(ids["dashboard"])
+        assert "Lumen" in {getattr(getattr(w, "criteria", None), "carrier", None)
+                           for w in board.widgets}  # fmt: skip
+
+
 @pytest.mark.parametrize(("role", "schema", "says"), [
     ("peer", 0, "names another peer"),
-    ("primary", 1, "metadata schema"),
+    ("primary", 1, "metadata schema"),  # the primary is updated first (E.14)
+    ("primary", -1, "metadata schema"),
 ])  # fmt: skip
 def test_mpos003_wrong_partner_or_schema_is_refused(
     pair, role: str, schema: int, says: str
 ) -> None:
-    """MPOS-003: only a primary at the same metadata schema is copied.
+    """MPOS-003: only a primary at the same metadata schema is copied; a refusal writes nothing.
 
     Args:
         pair: The stores.
@@ -260,11 +295,15 @@ def test_mpos003_wrong_partner_or_schema_is_refused(
     Raises:
         None
     """
-    pf, qf, _, record = pair
+    pf, qf, ids, record = pair
     fake = _Shifted(pf, role=role)
     fake.shift = schema
     with pytest.raises(PullError, match=says):
         puller(fake, qf, record).pull_once()
+    assert says in (_record(record).last_error or "")
+    assert fake.calls == ["metadata/state"]  # no row was asked for
+    with qf() as uow:
+        assert uow.sites.get(ids["site"]) is None
 
 
 def test_pages_are_bounded_complete_and_checked(pair) -> None:

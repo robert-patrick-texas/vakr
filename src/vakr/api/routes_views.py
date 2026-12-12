@@ -11,11 +11,11 @@
   one collector (MPOS-008), with coverage and the excluded interfaces and
   why (DASH-005).
 - ``GET /api/v1/high-priority``: primary-interest interfaces (DASH-001).
-- ``GET /api/v1/wan-circuits``: WAN circuits with provider, circuit, and
-  contracted rate, in name order; group by ``ref.provider`` or ``ref.site``
+- ``GET /api/v1/wan-circuits``: WAN circuits with carrier, circuit, and
+  contracted rate, in name order; group by ``ref.carrier`` or ``ref.site``
   (DASH-002).
 - ``GET /api/v1/search?q=``: plain substring search over devices,
-  interfaces, sites, providers, circuits, tags, and groups; interface hits
+  interfaces, sites, carriers, circuits, tags, and groups; interface hits
   carry the UUIDs that open full history (UI-017).
 
 All need the operator role.
@@ -209,12 +209,12 @@ async def wan_circuits(
     limit: Limit = MAX_PAGE_LIMIT,
     cursor: Cursor = None,
 ) -> JSONResponse:
-    """Return WAN circuits in name order (DASH-002); group by provider or site.
+    """Return WAN circuits in name order (DASH-002); group by carrier or site.
 
     Args:
         _: The caller.
         context: The services.
-        scope: Site, tag, group, provider filters (WAN only is always applied).
+        scope: Site, tag, group, carrier filters (WAN only is always applied).
         collector: Position whose current values to show.
         limit: Page size (500 by default, so one page covers a typical site list).
         cursor: ``page.next_cursor`` of the previous page.
@@ -226,7 +226,7 @@ async def wan_circuits(
         ValidationError: If a bound is broken (422).
     """
     wan = InterfaceScope(scope.device_id, scope.site_id, scope.tag_id, scope.group_id,
-                         scope.provider, True, scope.interest, scope.lifecycle,
+                         scope.carrier, True, scope.interest, scope.lifecycle,
                          scope.include_retired)  # fmt: skip
     request = InterfaceListRequest("", wan, InterfaceSort.NAME, offset_of(cursor), limit,
                                    collector_id(collector))  # fmt: skip
@@ -240,7 +240,7 @@ async def search(
     q: Annotated[str, Query(min_length=1, max_length=SEARCH_TEXT_MAX)],
     per_kind: Annotated[int, Query(ge=1, le=MAX_PAGE_LIMIT)] = SEARCH_HITS_PER_KIND,
 ) -> JSONResponse:
-    """Search devices, interfaces, sites, providers, circuits, tags, and groups.
+    """Search devices, interfaces, sites, carriers, circuits, tags, and groups.
 
     Args:
         _: The caller.

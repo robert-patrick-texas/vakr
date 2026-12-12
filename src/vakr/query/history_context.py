@@ -184,7 +184,7 @@ def window_view(
     Raises:
         None
     """
-    zone = site_zone(site.timezone) if site is not None else None
+    zone = site_zone(site.time_zone) if site is not None else None
     return WindowView(
         window.start,
         window.end,

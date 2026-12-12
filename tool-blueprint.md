@@ -188,7 +188,7 @@ A successful implementation lets a network operator:
 6. See SmokePing-like latency distribution, jitter, and packet loss over time.
 7. Find high-priority and WAN circuit interfaces quickly.
 8. Rank circuits by utilization and errors over a selected time window.
-9. Browse by site, provider/ISP, WAN role, tag, or group.
+9. Browse by site, carrier, WAN role, tag, or group.
 10. Use anonymous public dashboards that expose only explicitly approved information.
 11. Use a terminal UI on the monitoring server when a browser is inconvenient.
 12. Distinguish a device outage from SNMP failure, collector overload, collector outage, data staleness, and database failure.
@@ -204,7 +204,7 @@ A successful implementation lets a network operator:
 - Interface state, octet, packet, error, capacity, addressing, and identity monitoring.
 - Persistent interface identity across `ifIndex` changes.
 - Interface lifecycle and monitoring policy.
-- Sites, tags, groups, high-priority annotations, WAN/circuit annotations, provider metadata, and sticky display ordering.
+- Sites, tags, groups, high-priority annotations, WAN/circuit annotations, carrier metadata, and sticky display ordering.
 - Scheduling, bounded concurrency, capacity diagnostics, and opt-in adaptive polling.
 - SQLite, PostgreSQL/TimescaleDB, and ClickHouse storage profiles behind repository interfaces.
 - Durable telemetry spooling and idempotent replay.
@@ -957,8 +957,8 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | UI-005 | Default device list shall use Attention -> Active -> Offline/Retired ordering with severity/freshness indicators and sorting/filter controls. |
 | UI-006 | Device interfaces shall show sticky/high-priority/WAN circuit interfaces first, then remaining interfaces. |
 | UI-007 | Anonymous public dashboards shall require explicit admin publication and shall reveal only approved display labels, metrics, and time-series data. |
-| UI-008 | Authenticated default dashboards shall include high-priority interfaces, top utilization, top errors, ISP/provider view, WAN view, and site view. |
-| UI-009 | Device status shall be browsable by device, site, tag, group, provider, and lifecycle/admin state. |
+| UI-008 | Authenticated default dashboards shall include high-priority interfaces, top utilization, top errors, carrier view, WAN view, and site view. |
+| UI-009 | Device status shall be browsable by device, site, tag, group, carrier, and lifecycle/admin state. |
 | UI-010 | Graphs shall show gaps for missing/invalid data, quality context, actual units, selected timezone, and native/rollup resolution. |
 | UI-011 | UI shall meet WCAG 2.2 AA for supported workflows, including keyboard navigation, focus visibility, semantic labels, contrast, and non-color status cues. |
 | UI-012 | No runtime asset shall depend on a public CDN. Front-end dependencies are pinned, locally served, licensed, and included in the SBOM. |
@@ -988,11 +988,11 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | ID | Requirement |
 |---|---|
 | DASH-001 | A high-priority interface dashboard shall show interfaces with the explicit high-priority flag, current state, utilization, and a compact recent graph. |
-| DASH-002 | A WAN circuit dashboard shall show interfaces marked `is_wan_circuit`, grouped/filterable by site and provider. |
+| DASH-002 | A WAN circuit dashboard shall show interfaces marked `is_wan_circuit`, grouped/filterable by site and carrier. |
 | DASH-003 | Top utilization shall default to a 15-minute window and rank by the higher of inbound/outbound p95 utilization over that window; users may select supported windows. |
 | DASH-004 | Top errors shall rank by valid input plus output error deltas over the selected window and show raw delta and error-per-million-packets when packet data permits. |
 | DASH-005 | Rankings shall exclude unavailable baselines and shall visibly identify incomplete coverage. |
-| DASH-006 | Group views shall support ISP/provider, WAN role, site, tag, and group. |
+| DASH-006 | Group views shall support carrier, WAN role, site, tag, and group. |
 | DASH-007 | Dashboard definitions shall be metadata records with versioned widget schemas and migration support. |
 | DASH-008 | Public visibility is per dashboard and per eligible interface; an object must satisfy both to appear anonymously. |
 | DASH-009 | Public dashboard slugs shall be non-sequential opaque values and may additionally use IP allowlists or reverse-proxy access control. |
@@ -1569,8 +1569,8 @@ ifname = "GigabitEthernet0/0/0"
 high_priority = true
 wan_circuit = true
 sticky = true
-provider = "Example ISP"
-circuit_id = "ABC12345"
+carrier = "Example ISP"
+carrier_circuit_id = "ABC12345"
 contracted_bps = 1000000000
 ```
 
@@ -1656,7 +1656,7 @@ Authenticated navigation shall include:
 - Search
 - Admin (admin only)
 
-A global search shall match device name/address/UUID, interface name/alias/description, site, provider, circuit ID, tag, and group. Search results are permission filtered.
+A global search shall match device name/address/UUID, interface name/alias/description, site, carrier, circuit ID, tag, and group. Search results are permission filtered.
 
 ### 12.2 Overview dashboard
 
@@ -1669,7 +1669,7 @@ The authenticated default overview shall contain:
 5. Top errors for the selected window.
 6. Collector/spool/database health.
 7. Recent restart, rediscovery, identity-review, and telemetry-loss events.
-8. Quick filters for provider, WAN, site, tag, and group.
+8. Quick filters for carrier, WAN, site, tag, and group.
 
 Widgets shall link to filtered detail views when the user is authorized.
 
@@ -2590,7 +2590,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | DASH-T01 | Unit | Top utilization ranking | Default 15-minute p95 directional utilization and denominator are exact | DASH-003, RATE-008 |
 | DASH-T02 | Unit | Top error ranking | Valid error deltas/ppm rank correctly; raw cumulative values never rank | DASH-004 |
 | DASH-T03 | Unit | Incomplete coverage | Ranking excludes/labels invalid baselines and partial coverage | DASH-005 |
-| DASH-T04 | UI | Provider/WAN/site grouping | Fixtures appear in correct groups and filters | DASH-006 |
+| DASH-T04 | UI | Carrier/WAN/site grouping | Fixtures appear in correct groups and filters | DASH-006 |
 | DASH-T05 | Security | Public dual eligibility | Dashboard publication plus interface eligibility are both required | DASH-008 |
 | DASH-T06 | Load | Query bounds/cache | Public/kiosk refresh stays within rate/point/object limits and cache behavior | DASH-010, UI-013 |
 | TUI-T01 | UI | Default device screen | Ordering, state text/icons, search/filter/sort, and refresh work | TUI-001 through TUI-003 |
@@ -2670,7 +2670,7 @@ Each phase produces a runnable increment, tests, documentation, and traceability
 | 11. Current-state/query services and API | Versioned API exposes inventory/current/history/health with auth, bounds, OpenAPI, and operations. | API-T01 through API-T09, AUTH-001 through AUTH-004 |
 | 12. Web UI core | Device/interface pages and traffic/latency graphs show correct freshness, gaps, quality, timezone, and sticky order. | WEB-T01 through WEB-T10, LIFE-T03 |
 | 13. TUI | Terminal device list/detail and health workflows operate through query services/API. | TUI-T01 through TUI-T05 |
-| 14. Dashboards and public publication | High-priority/WAN/top-utilization/top-error/site/provider dashboards and secure anonymous publication. | DASH-T01 through DASH-T06, AUTH-005, TEST-010 |
+| 14. Dashboards and public publication | High-priority/WAN/top-utilization/top-error/site/carrier dashboards and secure anonymous publication. | DASH-T01 through DASH-T06, AUTH-005, TEST-010 |
 | 15. Retention and rollups | Native/rollup lifecycle, p95/max aggregation, gap preservation, and backend policies. | ROLL-T01 through ROLL-T05, DB-006 |
 | 16. Poll-health and adaptive scheduling | Diagnostic metrics always on; optional ladder/hysteresis; overload semantics correct. | ADAPT-T01 through ADAPT-T04, OBS-T01 through OBS-T04 |
 | 17. Operational hardening | systemd, preflight, graceful shutdown, support bundle, backup/restore, upgrades, security headers/roles. | SVC-T01 through SVC-T08, BAK/UPG tests, SEC tests |
@@ -2752,7 +2752,7 @@ A component is not complete until every applicable checkbox is satisfied.
 
 - [ ] Device/site/tag/group entities and APIs are implemented.
 - [ ] Device/admin state and management source are explicit.
-- [ ] Interface high-priority, WAN, sticky, provider, circuit ID, contracted rate, capacity override, and public eligibility fields exist.
+- [ ] Interface high-priority, WAN, sticky, carrier, circuit ID, contracted rate, capacity override, and public eligibility fields exist.
 - [ ] CSV/TOML import has validation, dry run, idempotency, and audit.
 - [ ] Search and filters cover operational identifiers.
 - [ ] Deletion defaults to disable/retire rather than historical erasure.
@@ -2913,7 +2913,7 @@ A component is not complete until every applicable checkbox is satisfied.
 - [ ] High-priority and WAN dashboards exist.
 - [ ] Top utilization uses documented p95/denominator/window.
 - [ ] Top errors uses deltas/rates, not cumulative values.
-- [ ] ISP/provider, WAN, site, tag, and group views work.
+- [ ] Carrier, WAN, site, tag, and group views work.
 - [ ] Incomplete coverage is excluded/labeled.
 - [ ] Public dashboards are globally disabled by default.
 - [ ] Publication requires admin action and audit.
@@ -3216,7 +3216,7 @@ The [ADR-021 benchmark](docs/performance/adr021-compact-sqlite-benchmark.md) and
 
 **In the MVP:**
 
-- **Inventory:** manual device entry (web, CLI, TOML/CSV import); sites, tags, and groups; interface annotations (interest class, sticky, WAN circuit, provider, circuit ID, contracted rate, capacity override, comments); policy-assigned annotations (META-012); file/API ownership (META-008).
+- **Inventory:** manual device entry (web, CLI, TOML/CSV import); sites, tags, and groups; interface annotations (interest class, sticky, WAN circuit, carrier, circuit ID, contracted rate, capacity override, comments); policy-assigned annotations (META-012); file/API ownership (META-008).
 - **Discovery:** SNMPv2c system, IF-MIB, and IP-MIB; scheduled and manual rediscovery; capability memory.
 - **Identity:** persistent interface UUIDs, reconciliation, and admin review of ambiguous cases. Weights are calibrated on IOS XE field captures (ADR-015).
 - **ICMP:** five-probe reachability over IPv4, and IPv6 where management addressing uses it. `icmp_gated` is the default; `snmp_fallback` and `icmp_only` are opt-in.
@@ -3224,7 +3224,7 @@ The [ADR-021 benchmark](docs/performance/adr021-compact-sqlite-benchmark.md) and
 - **Scheduler:** hostname phase, anchored cadence, no overlap, and poll-health diagnostics.
 - **Storage:** spool, ingestion, the Compact profile, rollups, and retention.
 - **API and auth:** the API v1 subset needed by the web UI, TUI, CLI, and replication; local auth with admin and operator roles; sessions, CSRF protection, and Argon2id.
-- **Web UI:** overview; device list (Attention/Active/Offline); device detail; interface detail with traffic, packet, error, and state graphs; SmokePing-style latency/loss graphs; a primary-interfaces dashboard; WAN/provider and site views; top utilization and top errors; collector health; global search.
+- **Web UI:** overview; device list (Attention/Active/Offline); device detail; interface detail with traffic, packet, error, and state graphs; SmokePing-style latency/loss graphs; a primary-interfaces dashboard; WAN/carrier and site views; top utilization and top errors; collector health; global search.
 - **TUI:** device list, device detail, and health.
 - **CLI:** `setup`, `config validate|show-effective|upgrade|new-options`, `doctor`, `check health`, `self-update`, `field collect`, import/export, `policy explain`.
 - **Two-position operation** (section 27.5), in milestone M5.
@@ -4301,7 +4301,7 @@ Decisions taken with the M4 query services:
 9. **Smoke.** Every probe is shown for windows of at most 1,200 polls. Longer windows show the band between the lowest and highest per-poll median in each bucket. Re-bucketed rollups do not show their p95, because the p95 values of different buckets cannot be combined.
 10. **Inventory index.** Search, lists, and rankings read a bounded in-memory index of the inventory, reused until `change_counter()` moves; collectors are reread every time. At MVP scale this meets 12.9 without a storage-side search port. A port is the enterprise-scale follow-up.
 11. **Overview events.** Restarts come from the status snapshot: management-agent restarts within `status.recent_restart_window`. Identity reviews come from the review repository. Telemetry-loss incidents come from a reader the caller injects. Manual rediscoveries are admin operations (E.32): the feed lists those requested in the last 24 hours, newest first, with their outcome. Scheduled rediscoveries are not recorded as events; each device shows its discovery age.
-12. **Browsing by provider.** `browse(DeviceScope(provider=...))` lists devices that have at least one interface of that provider.
+12. **Browsing by carrier.** `browse(DeviceScope(carrier=...))` lists devices that have at least one interface of that carrier.
 
 ### E.29 Status CLI and TUI (TUI-001 to TUI-008, 7.7, 13, STATE-003, TIME-005)
 
@@ -4446,7 +4446,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Dashboard `refresh_s` | 60 s | 15 s to 1 h; a kiosk `refresh` overrides it |
 | Graph cards on a dashboard page | at most 12, first live pinned interfaces in order | the UI-016 bound above, page-wide; 24-hour cards, lazy |
 | Requests per dashboard refresh | 1 (`GET /api/v1/dashboards/{uuid}/view`) | plus the lazy graph cards (each at the 60 s graph interval); DASH-T06 |
-| Widget schema | 1 | stored beside the widgets; older JSON is upgraded on read, newer JSON refused (DASH-007, decision 17) |
+| Widget schema | 2 (schema 1 called the `carrier` filter `provider`, E.41) | stored beside the widgets; older JSON is upgraded on read, newer JSON refused (DASH-007, decision 17) |
 
 Decisions taken with the M4 web UI:
 
@@ -4468,7 +4468,7 @@ Decisions taken with the M4 web UI:
 16. **Manual rediscovery in the web UI (DISC-003, 2026-10-21).** The device page shows admins a "Rediscover now" button with the device's newest operation: queued, running, or how it ended (the counts of E.32, or the reason). Operators never see it, and the API refuses them anyway. While the operation is active the button is disabled and the page polls it every 2 s; when it ends, the device's data is refreshed. The Admin page lists the newest 25 operations.
 17. **Custom dashboards (UI-004, DASH-006, DASH-007, DASH-010; 2026-10-21).** Admins define dashboards; everyone signed in, kiosk displays included, views them.
     * **The record.** A metadata record (migration `0005_dashboards`, metadata schema 5, `DashboardRepository`, contract `tests/contract/contract_dashboards.py`): UUID, unique name, description, `refresh_s`, an ordered list of widgets, `managed_by` (META-008), `visibility`, `widget_schema`, created and updated by and at, and `version` for optimistic concurrency (DB-003: a change based on an older version is 409, never a silent overwrite). Dashboards are presentation, not inventory, so DELETE removes the row (no archive); the audit record keeps the name. Edits never move the collection change counter, so the collector never reloads its inventory for one.
-    * **Widgets (schema 1).** `pinned_interfaces` (UI-004: up to 50 interfaces across devices, in the admin's order, optionally with graph cards), `interface_selection` (site, tag, group, provider, WAN, or interest filters; at least one), `device_selection` (site, tag, or group; status order), and `ranking` (top utilization or top errors within the same filters; the ranking queries already accept that scope, so it costs what the rankings page costs). Widgets name inventory by UUID only, so a rename never breaks a dashboard. A write that names an interface, site, tag, or group that does not exist is 422 with the widget's field path. A pinned interface that is later retired, or that a restore no longer holds, keeps its place with "retired" or "no longer exists" and no values; it never disappears silently and never fails the dashboard.
+    * **Widgets (schema 2).** `pinned_interfaces` (UI-004: up to 50 interfaces across devices, in the admin's order, optionally with graph cards), `interface_selection` (site, tag, group, carrier, WAN, or interest filters; at least one), `device_selection` (site, tag, or group; status order), and `ranking` (top utilization or top errors within the same filters; the ranking queries already accept that scope, so it costs what the rankings page costs). Widgets name inventory by UUID only, so a rename never breaks a dashboard. A write that names an interface, site, tag, or group that does not exist is 422 with the widget's field path. A pinned interface that is later retired, or that a restore no longer holds, keeps its place with "retired" or "no longer exists" and no values; it never disappears silently and never fails the dashboard.
     * **Schema upgrades (DASH-007).** Widgets are stored as JSON beside the schema that wrote them. `vakr.domain.dashboard_upgrades.UPGRADES[n]` turns schema-*n* JSON into *n + 1*; reading older JSON applies the steps and the next write stores the current schema. JSON from a newer schema than the release knows is refused as unusable, not guessed at.
     * **One request per refresh (DASH-T06).** `GET /api/v1/dashboards/{uuid}/view` resolves every widget server-side with the services the built-in pages use, for one position (MPOS-008), within the bounds above; the page adds only its lazy graph cards. The page refreshes at the dashboard's `refresh_s`.
     * **Kiosk.** `/kiosk/dashboard/{uuid}` shows a custom dashboard chrome-less, with decision 14's freshness, stale, and signed-out behaviour; rotations accept `dashboard:{uuid}` entries (decision 15's bounds unchanged) and read a custom dashboard's `/view` ahead like a built-in one's reads. A deleted dashboard, or an entry that is not `dashboard:` plus a UUID, takes the whole screen. The kiosk chooser lists custom dashboards.
@@ -4665,9 +4665,9 @@ Added with manual device entry and interface classification in vakr (27.4 "Inven
 | Setting or bound | Value |
 |---|---|
 | Device fields | the `[[devices]]` keys but `uuid`: `name`, `address`, `site` (an existing site), `credential` (a name, never a secret), `tags`, `groups`, `comment`, `admin_state` (`enabled`, `maintenance`, `disabled`), `interval`, `discovery_interval`, `reachability`, `address_family` |
-| Site fields | the `[[sites]]` keys but `uuid`: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text, META-006), `timezone` (an IANA name), `description` (at most 4,096 characters through the API, the E.26 comment bound); and `retired`, which the file does not have (`true` retires, `false` restores) |
-| Annotation fields | `interest` (`high_priority` is the alias, META-011), `sticky`, `wan_circuit`, `provider`, `circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
-| Field bounds | E.26's: names and provider/circuit 255 characters on one line, comments 4,096, at most 256 tags or groups per record under the E.15 tag rule, intervals within E.18's policy limits, rates at least 1 bit/s |
+| Site fields | the `[[sites]]` keys but `uuid`: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text, META-006), `time_zone` (an IANA name), `description` (at most 4,096 characters through the API, the E.26 comment bound); and `retired`, which the file does not have (`true` retires, `false` restores) |
+| Annotation fields | `interest` (`high_priority` is the alias, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
+| Field bounds | E.26's: names and carrier/circuit 255 characters on one line, comments 4,096, at most 256 tags or groups per record under the E.15 tag rule, intervals within E.18's policy limits, rates at least 1 bit/s |
 | Interfaces per bulk tag change | 1 to 500 (the largest list page, E.19), distinct; all or nothing in one unit of work |
 | Devices per bulk move or bulk retirement | 1 to 500, distinct, retired devices allowed; all or nothing in one unit of work (decision 15) |
 | Site removal | the soft delete: `retired` (metadata schema 8, decision 13); refused with 409 `refused` while any device names the site, retired devices included (decision 14); the devices are counted by the list's total, without reading them |
@@ -4724,9 +4724,9 @@ Added with M6 (META-010, META-013, META-008, CONF-008, CFG-010, CFG-011, SEC-018
 - The first row names the columns. Names are trimmed and compared without case; the order is free. An unknown, repeated, or unnamed column is refused. Every other row has as many cells as the header; a row whose cells are all empty is skipped.
 - What a file holds: `ifname` in the header means interface annotations, else `address` means devices, else `--kind devices|annotations` must say.
 - Rows are numbered as a spreadsheet shows them, the header being row 1, and every problem in one run is reported as `FILE: row N, column C: reason`, in row order.
-- Device columns: `name` (required), `uuid`, `managed_by`, `address`, `site`, `credential`, `admin_state`, `interval`, `discovery_interval`, `reachability`, `address_family`, `tags`, `groups`, `comment`. Annotation columns: `device` and `ifname` (required), `uuid` (the interface's), `managed_by`, `alias`, `interest`, `high_priority` (META-011's alias, import only), `wan_circuit`, `sticky`, `provider`, `circuit_id`, `contracted_bps`, `capacity_override_bps`, `display_rank`, `public_dashboard_eligible`, `tags`, `comment`. Values mean what the `inventory.toml` keys of the same name mean, and go through the same parser, so both formats are validated alike.
+- Device columns: `name` (required), `uuid`, `managed_by`, `address`, `site`, `credential`, `admin_state`, `interval`, `discovery_interval`, `reachability`, `address_family`, `tags`, `groups`, `comment`. Annotation columns: `device` and `ifname` (required), `uuid` (the interface's), `managed_by`, `alias`, `interest`, `high_priority` (META-011's alias, import only), `wan_circuit`, `sticky`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `display_rank`, `public_dashboard_eligible`, `tags`, `comment`. Values mean what the `inventory.toml` keys of the same name mean, and go through the same parser, so both formats are validated alike.
 - Cells are trimmed. Lists are `;`-separated (`edge;wan`), which no tag or group name can contain. Booleans are `true` or `false` in any case. Whole numbers are plain digits; scientific notation, as a spreadsheet may show 100 Gb/s, is refused with a hint to format the column as text. Durations and enums are written as in TOML.
-- **Absent versus empty.** A column left out of the header keeps every stored value (a created record gets the default). An empty cell sets the default: no site, credential, provider, or circuit ID; no tags or groups; the inherited interval and reachability; `false`; `secondary`; `enabled`. `name`, `device`, and `ifname` cannot be empty, and neither can `address`, which a created device needs. A TOML import follows the same rule with keys: a key left out keeps the stored value. TOML has no empty value for a name, so clearing a site, credential, provider, or circuit ID takes an empty CSV cell or the web UI.
+- **Absent versus empty.** A column left out of the header keeps every stored value (a created record gets the default). An empty cell sets the default: no site, credential, carrier, or carrier circuit ID; no tags or groups; the inherited interval and reachability; `false`; `secondary`; `enabled`. `name`, `device`, and `ifname` cannot be empty, and neither can `address`, which a created device needs. A TOML import follows the same rule with keys: a key left out keeps the stored value. TOML has no empty value for a name, so clearing a site, credential, provider, or circuit ID takes an empty CSV cell or the web UI.
 - **Formula guard.** An export prefixes `'` to a cell that starts with `=`, `+`, `-`, `@`, a tab, or a carriage return, or with `'` followed by one of those or by `'` (E.30 decision 10), because interface descriptions come from devices. An import removes one leading `'` in exactly those cases, so every value survives an export and re-import.
 - **Export-only columns.** `managed_by` states the owner the export saw; on import a non-empty value must equal the stored owner, and a row that creates a record may state only an API owner. `alias` is the interface description (`ifAlias`), shown to help classify interfaces; an import never reads it.
 

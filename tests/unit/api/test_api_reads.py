@@ -49,7 +49,7 @@ def ids_are_uuids(value: Any, path: str = "") -> None:
         for key, item in value.items():
             if key == "id" or (key.endswith("_id") and key != "request_id"):
                 ok = item is None or (isinstance(item, str) and UUID_TEXT.fullmatch(item))
-                assert ok or key in ("circuit_id",), f"{path}.{key} = {item!r}"
+                assert ok or key in ("carrier_circuit_id",), f"{path}.{key} = {item!r}"
             ids_are_uuids(item, f"{path}.{key}")
 
 
@@ -231,19 +231,23 @@ def test_views_detail_search_and_catalog_answer() -> None:
     """
     kit = ApiKit.create()
     device = kit.fleet.device("core1")
-    note = InterfaceAnnotation(is_wan_circuit=True, provider="Example ISP",
+    note = InterfaceAnnotation(is_wan_circuit=True, carrier="Example ISP",
                                interest=InterestClass.PRIMARY)  # fmt: skip
     wan = kit.fleet.interface(device, "Gi0/0/0", if_type=ETHERNET, if_high_speed=1000,
                               annotation=note)  # fmt: skip
     kit.fleet.sample(wan, in_bps=5_000_000.0)
     client = kit.socket_client(Role.OPERATOR)
     detail = client.get(f"/api/v1/interfaces/{wan.id}").json()
-    assert detail["interface"]["provider"] == "Example ISP"
+    assert detail["interface"]["carrier"] == "Example ISP"
     assert detail["current"]["ref"]["interface_id"] == str(wan.id)
     assert client.get(f"/api/v1/devices/{device.id}").json()["row"]["name"] == "core1"
     hits = client.get("/api/v1/search", params={"q": "gi0/0/0"}).json()["hits"]
     assert any(h.get("interface_id") == str(wan.id) for h in hits)
-    assert client.get("/api/v1/wan-circuits").json()["rows"][0]["ref"]["provider"] == "Example ISP"
+    assert client.get("/api/v1/wan-circuits").json()["rows"][0]["ref"]["carrier"] == "Example ISP"
+    for path in ("/api/v1/interfaces", "/api/v1/wan-circuits", "/api/v1/devices"):
+        for carrier, rows in (("example isp", 1), ("Other", 0)):  # E.41, UI-009
+            found = client.get(path, params={"carrier": carrier}).json()["rows"]
+            assert len(found) == rows, (path, carrier)
     assert client.get("/api/v1/high-priority").json()["page"]["total"] == 1
     overview = client.get("/api/v1/overview").json()
     assert {"devices", "health", "top_utilization", "events"} <= set(overview)
@@ -313,7 +317,9 @@ def test_api012_exports_are_attachments_with_bounds(monkeypatch: pytest.MonkeyPa
                          params={"format": "json"})  # fmt: skip
     assert as_json.json()["window"]["timezone"] == "UTC"
     ranking = client.get("/api/v1/exports/rankings/utilization")
-    assert ranking.text.startswith("rank,device,interface")
+    assert ranking.text.startswith(
+        "rank,device,interface,alias,site,carrier,carrier_circuit_id,interface_id,device_id,"
+    )
     errors = client.get("/api/v1/exports/rankings/errors", params={"format": "json"})
     assert errors.json()["kind"] == "errors"
 

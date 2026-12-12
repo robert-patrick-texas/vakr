@@ -108,7 +108,7 @@ def interface_scope(
     site: Annotated[UUID | None, Query(description="Site UUID.")] = None,
     tag: Annotated[UUID | None, Query(description="Tag UUID.")] = None,
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
-    provider: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
+    carrier: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
     wan: Annotated[bool, Query(description="Only WAN circuits.")] = False,
     interest: Annotated[InterestClass | None, Query(description="primary = high priority.")] = None,
     lifecycle: InterfaceLifecycle | None = None,
@@ -120,7 +120,7 @@ def interface_scope(
         site: Only interfaces at this site.
         tag: Only interfaces with this tag, or on a device with it.
         group: Only interfaces of devices in this group.
-        provider: Only circuits of this provider.
+        carrier: Only circuits of this carrier.
         wan: Only WAN circuits.
         interest: Only this interest class.
         lifecycle: Only this lifecycle state.
@@ -136,7 +136,7 @@ def interface_scope(
         site_id=SiteId(site) if site else None,
         tag_id=TagId(tag) if tag else None,
         group_id=GroupId(group) if group else None,
-        provider=provider or None,
+        carrier=carrier or None,
         wan_only=wan,
         interest=interest,
         lifecycle=lifecycle,
@@ -167,7 +167,7 @@ def device_scope(
     site: Annotated[UUID | None, Query(description="Site UUID.")] = None,
     tag: Annotated[UUID | None, Query(description="Tag UUID.")] = None,
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
-    provider: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
+    carrier: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
     admin_state: AdminState | None = None,
 ) -> DeviceScope | None:
     """Build a device scope (UI-009), or ``None`` when no filter is given.
@@ -176,7 +176,7 @@ def device_scope(
         site: Only devices at this site.
         tag: Only devices with this tag.
         group: Only devices in this group.
-        provider: Only devices with an interface of this provider.
+        carrier: Only devices with an interface of this carrier.
         admin_state: Only devices in this admin state.
 
     Returns:
@@ -185,12 +185,12 @@ def device_scope(
     Raises:
         None
     """
-    if not (site or tag or group or provider or admin_state):
+    if not (site or tag or group or carrier or admin_state):
         return None
     return DeviceScope(
         site_id=SiteId(site) if site else None,
         tag_id=TagId(tag) if tag else None,
         group_id=GroupId(group) if group else None,
-        provider=provider or None,
+        carrier=carrier or None,
         admin_state=admin_state,
     )

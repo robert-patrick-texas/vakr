@@ -9,7 +9,16 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 ### Changed
 
 - **The API refuses a query parameter that the endpoint does not take** (the Architect's decision of 2026-12-12; API-004, API-T03). Before, it ignored one, so a misspelled or renamed filter answered with everything. The answer is 422 `invalid_request`. It names the parameter and the ones the endpoint takes, and `fields` lists each unknown one. Check scripts and links that call the API: remove any parameter that [the API page](docs/operations/api.md) does not list. Sign-in and role are still checked first, with 401 and 403. The web pages and the OpenAPI document ignore unknown parameters as before.
+- **Three fields have new names, the ones hirdir uses** (ADR-037, Appendix E.41; META-006, META-007). A site's `timezone` is now `time_zone`. An interface's `provider` is now `carrier`, and its `circuit_id` is now `carrier_circuit_id`. The names changed everywhere: `inventory.toml`, CSV and TOML imports and exports, the API's bodies, answers and filters, policy rules, and the options `--carrier` and `--carrier-circuit-id` of `vakr interface annotate`. No old name is accepted (ADR-031). A file, a CSV column or an API body that uses one is refused, and the message gives the new name. `provider` still names the source of credentials, and `time.timezone` is still the master time zone.
+- API: the overview's `filters.providers` is now `filters.carriers`, the search hit kind `provider` is now `carrier`, and a graph's `window.site_timezone` is now `window.site_time_zone` (ADR-037). The utilization and error ranking exports have the columns `carrier` and `carrier_circuit_id`.
+- Metadata migration 0009 renames the three columns and changes no value (MIG-002). Custom dashboards that filter by provider keep their filter: they are read in the old format and saved in the new one, widget schema 2 (DASH-007).
 - Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now says how vakr's inventory joins hirdir: regions as records, devices rolled up to sites with locations left in hirdir, unique site codes, utilization measured against a circuit's rate, inventory read from a bundle that hirdir writes, first matches confirmed by a person, who adds, removes and moves devices, and a build in two parts (META-006, META-008, RATE-008). Blueprint Appendix E.41 holds the bounds and the rules of the first part (META-014, META-015).
+
+### Additional Notes
+
+- **Before you update:** if a rule in `/etc/vakr/policies.toml` matches on `provider` or `circuit_id`, be ready to change it to `carrier` or `carrier_circuit_id`. That file has no version, so `vakr config upgrade` does not change it, and the collector refuses a rule with an old name (ADR-037).
+- **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, says which schema each node runs, and keeps its last copy (MPOS-003).
+- Scripts that call the API or import CSV files need the new field names.
 
 ## 0.7.0 - 2026-12-12
 

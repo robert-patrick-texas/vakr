@@ -49,7 +49,7 @@ _INTERFACE_KEYS = (
     "oper_status",
 )
 _ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "display_rank", "tags")
-_CIRCUIT_KEYS = ("provider", "circuit_id", "contracted_bps")
+_CIRCUIT_KEYS = ("carrier", "carrier_circuit_id", "contracted_bps")
 
 
 def _status[T: IntEnum](reader: TableReader, key: str, enum: type[T]) -> T | None:
@@ -165,8 +165,8 @@ def _interface(entry: object, path: str, issues: list[PolicyIssue]) -> Interface
             outer.data.get("annotations", {}), outer.at("annotations"), issues
         ),
         circuit=Circuit(
-            provider=circuit.text("provider"),
-            circuit_id=circuit.text("circuit_id"),
+            carrier=circuit.text("carrier"),
+            carrier_circuit_id=circuit.text("carrier_circuit_id"),
             contracted_bps=circuit.integer("contracted_bps", 1),
         ),
     )

@@ -2,14 +2,14 @@
 
 Widgets are stored as a JSON array beside the ``widget_schema`` version
 that wrote them, and the API takes the same shape in request bodies, so
-one decoder checks both. Schema 1:
+one decoder checks both. Schema 2 (schema 1 called ``carrier`` ``provider``):
 
 - ``{"kind": "pinned_interfaces", "title", "interfaces": [uuid, ...], "graphs"}``
 - ``{"kind": "interface_selection", "title", "criteria": {...}, "limit"}``
 - ``{"kind": "device_selection", "title", "criteria": {...}, "limit"}``
 - ``{"kind": "ranking", "title", "ranking", "criteria": {...}, "window", "limit"}``
 
-Interface criteria are ``site_id``, ``tag_id``, ``group_id``, ``provider``,
+Interface criteria are ``site_id``, ``tag_id``, ``group_id``, ``carrier``,
 ``wan_only``, and ``interest``; device criteria the first three. Absent
 keys take their defaults; unknown keys are refused, so a typo never
 silently drops a filter.
@@ -28,7 +28,7 @@ Safety:
     everywhere; no widget field holds a secret.
 
 Example:
-    >>> widgets = widgets_from_json(1, [{"kind": "device_selection", "title": "Core",
+    >>> widgets = widgets_from_json(2, [{"kind": "device_selection", "title": "Core",
     ...     "criteria": {"site_id": "0190a3c4-0000-7000-8000-000000000001"}}])
     >>> widgets_to_json(widgets)[0]["limit"]
     25
@@ -55,7 +55,7 @@ from vakr.domain.ids import GroupId, InterfaceId, SiteId, TagId, parse_uuid
 
 type Json = Any
 _ID_KEYS = {"site_id": SiteId, "tag_id": TagId, "group_id": GroupId}
-_INTERFACE_KEYS = frozenset({*_ID_KEYS, "provider", "wan_only", "interest"})
+_INTERFACE_KEYS = frozenset({*_ID_KEYS, "carrier", "wan_only", "interest"})
 _WIDGET_KEYS = {
     WidgetKind.PINNED_INTERFACES: frozenset({"kind", "title", "interfaces", "graphs"}),
     WidgetKind.INTERFACE_SELECTION: frozenset({"kind", "title", "criteria", "limit"}),
@@ -125,7 +125,7 @@ def _interface_criteria(value: Json, where: str) -> InterfaceCriteria:
         raise ValidationError(f"{where}.interest must be primary or secondary", field=where)
     return InterfaceCriteria(
         **_ids(obj, where),
-        provider=obj.get("provider"),
+        carrier=obj.get("carrier"),
         wan_only=obj.get("wan_only", False),
         interest=None if interest is None else InterestClass(interest),
     )
@@ -237,8 +237,8 @@ def _criteria_json(criteria: InterfaceCriteria | DeviceCriteria) -> dict[str, Js
     out: dict[str, Json] = {k: str(getattr(criteria, k)) for k in _ID_KEYS
                             if getattr(criteria, k) is not None}  # fmt: skip
     if isinstance(criteria, InterfaceCriteria):
-        if criteria.provider is not None:
-            out["provider"] = criteria.provider
+        if criteria.carrier is not None:
+            out["carrier"] = criteria.carrier
         if criteria.wan_only:
             out["wan_only"] = True
         if criteria.interest is not None:

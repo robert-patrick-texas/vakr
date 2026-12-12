@@ -2,7 +2,7 @@
 
 ``annotate DEVICE IFNAME`` sets an interface's annotation: interest
 (``--high-priority`` is the alias of ``--interest primary``, META-011),
-sticky, WAN circuit, provider, circuit ID, contracted rate, capacity
+sticky, WAN circuit, carrier, circuit ID, contracted rate, capacity
 override, comment, and vakr tags. An option given as ``""`` clears its
 field. ``tag DEVICE IFNAME... --add T --remove T`` adds and removes vakr
 tags on several interfaces of one device at once, all or nothing.
@@ -43,7 +43,7 @@ from vakr.inventory.edits.records import find_device, find_interface
 from vakr.ports.clock import SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
-SCALARS = ("interest", "high_priority", "sticky", "wan_circuit", "provider", "circuit_id",
+SCALARS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier", "carrier_circuit_id",
            "contracted_bps", "capacity_override_bps", "comment")  # fmt: skip
 """Options that set one ``[[interface_annotations]]`` field each."""
 
@@ -68,7 +68,7 @@ def register_edits(actions: Any) -> None:
              ("wan-circuit", "a WAN circuit"))  # fmt: skip
     for flag, what in flags:
         note.add_argument(f"--{flag}", action=argparse.BooleanOptionalAction, help=what)
-    for flag in ("provider", "circuit-id", "comment"):
+    for flag in ("carrier", "carrier-circuit-id", "comment"):
         note.add_argument(f"--{flag}")
     note.add_argument("--contracted-bps", help="contracted rate in bit/s")
     note.add_argument("--capacity-override-bps", help="capacity to use instead of ifSpeed")

@@ -257,10 +257,10 @@ def test_meta011_annotations_merge_with_the_alias_and_keep_description_tags() ->
     iface = fleet.interface(device, "Gi0/0/0", description_tags=frozenset({wan.id}))
     _, notes = editors(fleet)
     made = notes.annotate(iface.id, {"high_priority": True, "wan_circuit": True,
-                                     "provider": "Example Carrier", "contracted_bps": 10**8,
+                                     "carrier": "Example Carrier", "contracted_bps": 10**8,
                                      "tags": ["uplink"]}, version=1, actor="alice")  # fmt: skip
     a = made.interface.annotation
-    assert (a.interest, a.is_wan_circuit, a.provider, a.contracted_bps) == (
+    assert (a.interest, a.is_wan_circuit, a.carrier, a.contracted_bps) == (
         InterestClass.PRIMARY, True, "Example Carrier", 10**8)  # fmt: skip
     assert (made.tags, made.description_tags) == (("uplink",), ("isp",))
     assert "interest: secondary -> primary" in made.changes
@@ -268,8 +268,8 @@ def test_meta011_annotations_merge_with_the_alias_and_keep_description_tags() ->
         notes.annotate(iface.id, {"interest": "secondary", "high_priority": True,
                                   "contracted_bps": 0}, version=2, actor="alice")  # fmt: skip
     assert sorted(i.path for i in caught.value.issues) == ["contracted_bps", "high_priority"]
-    cleared = notes.annotate(iface.id, {"provider": None, "tags": []}, version=2, actor="bob")
-    assert (cleared.interface.annotation.provider, cleared.tags) == (None, ())
+    cleared = notes.annotate(iface.id, {"carrier": None, "tags": []}, version=2, actor="bob")
+    assert (cleared.interface.annotation.carrier, cleared.tags) == (None, ())
     assert cleared.description_tags == ("isp",)  # META-013: never touched by vakr tags
     with pytest.raises(ConflictError):
         notes.annotate(iface.id, {"sticky": True}, version=2, actor="bob")

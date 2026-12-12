@@ -31,7 +31,7 @@ from vakr.api.paging import PageInfo
 from vakr.domain import dashboard_widgets as w
 from vakr.domain import dashboards as d
 from vakr.domain.dashboard_codec import widgets_to_json
-from vakr.domain.dashboard_filters import MAX_PROVIDER_LENGTH
+from vakr.domain.dashboard_filters import MAX_CARRIER_LENGTH
 from vakr.domain.dashboards import Dashboard
 from vakr.query.jsonable import iso_utc
 
@@ -46,7 +46,7 @@ class InterfaceCriteriaIn(BaseModel):
     site_id: UUID | None = None
     tag_id: UUID | None = None
     group_id: UUID | None = None
-    provider: str | None = Field(default=None, min_length=1, max_length=MAX_PROVIDER_LENGTH)
+    carrier: str | None = Field(default=None, min_length=1, max_length=MAX_CARRIER_LENGTH)
     wan_only: bool = False
     interest: Literal["primary", "secondary"] | None = None
 

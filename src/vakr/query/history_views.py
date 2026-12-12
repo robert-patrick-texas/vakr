@@ -166,14 +166,14 @@ class WindowView:
         end: Window end (UTC, exclusive).
         preset: The preset used, such as ``24h``; ``None`` for a custom range.
         timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).
-        site_timezone: The subject's site zone, when it has one.
+        site_time_zone: The subject's site zone, when it has one.
     """
 
     start: datetime
     end: datetime
     preset: str | None
     timezone: str
-    site_timezone: str | None = None
+    site_time_zone: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

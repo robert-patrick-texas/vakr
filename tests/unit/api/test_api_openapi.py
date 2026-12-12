@@ -28,7 +28,7 @@ REPO = Path(__file__).resolve().parents[3]
 CHECKED_IN = REPO / "docs/api/openapi.json"
 TEXT = functools.cache(openapi.openapi_text)  # generating takes about a second
 UUID_TEXT_FIELDS = {("SearchHit", "id")}
-"""Identifiers typed as text that hold UUID text (a provider hit has none)."""
+"""Identifiers typed as text that hold UUID text (a carrier hit has none)."""
 
 
 def test_api_t01_checked_in_schema_matches_the_code() -> None:
@@ -93,7 +93,10 @@ def test_api_t05_no_row_ids_in_the_contract() -> None:
     for name, schema in schemas.items():
         for field, spec in schema.get("properties", {}).items():
             assert field.lower() not in ("rowid", "row_id", "pk")
-            exempt = (name, field) in UUID_TEXT_FIELDS or field in ("request_id", "circuit_id")
+            exempt = (name, field) in UUID_TEXT_FIELDS or field in (
+                "request_id",
+                "carrier_circuit_id",
+            )
             if (field == "id" or field.endswith("_id")) and not exempt:
                 text = json.dumps(spec)
                 assert '"format": "uuid"' in text, (name, field)

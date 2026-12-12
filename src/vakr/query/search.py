@@ -6,7 +6,7 @@ pattern, so no input can make matching expensive (SEC-019); it is at most
 
 - devices by name, poll address, or UUID;
 - interfaces by ``ifName``, ``ifAlias``, ``ifDescr``, or UUID;
-- sites by name or code; providers and circuit IDs from interface
+- sites by name or code; carriers and circuit IDs from interface
   annotations; tags and groups by name.
 
 Each kind keeps at most ``per_kind`` hits in natural order, with the full
@@ -41,7 +41,7 @@ ORDER = (
     SearchKind.DEVICE,
     SearchKind.INTERFACE,
     SearchKind.SITE,
-    SearchKind.PROVIDER,
+    SearchKind.CARRIER,
     SearchKind.CIRCUIT,
     SearchKind.TAG,
     SearchKind.GROUP,
@@ -133,9 +133,9 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                     ),
                 )
             )
-        circuit = i.annotation.circuit_id
+        circuit = i.annotation.carrier_circuit_id
         if circuit and needle in circuit.casefold():
-            detail = " ".join(x for x in (ref.provider, label) if x)
+            detail = " ".join(x for x in (ref.carrier, label) if x)
             circuits.append(
                 (
                     ref_key(ref),
@@ -144,7 +144,7 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                         str(i.id),
                         circuit,
                         detail,
-                        "circuit_id",
+                        "carrier_circuit_id",
                         i.device_id,
                         i.id,
                     ),
@@ -181,26 +181,26 @@ def _named[R: Named](
     return hits
 
 
-def _providers(index: CatalogIndex, needle: str) -> list[SearchHit]:
-    """Match provider names from interface annotations, once per provider.
+def _carriers(index: CatalogIndex, needle: str) -> list[SearchHit]:
+    """Match carrier names from interface annotations, once per carrier.
 
     Args:
         index: The inventory.
         needle: Case-folded text.
 
     Returns:
-        list[SearchHit]: One hit per matching provider, with its circuit count.
+        list[SearchHit]: One hit per matching carrier, with its circuit count.
 
     Raises:
         None
     """
     counts: dict[str, int] = {}
     for i in index.interfaces:
-        name = i.annotation.provider
+        name = i.annotation.carrier
         if name and needle in name.casefold():
             counts[name] = counts.get(name, 0) + 1
     return [
-        SearchHit(SearchKind.PROVIDER, None, name, f"{n} interface(s)", "provider")
+        SearchHit(SearchKind.CARRIER, None, name, f"{n} interface(s)", "carrier")
         for name, n in sorted(counts.items(), key=lambda kv: natural_key(kv[0]))
     ]
 
@@ -233,7 +233,7 @@ def search_index(index: CatalogIndex, text: str, per_kind: int, now: datetime) -
             needle,
             lambda s: (("name", s.name), ("code", s.code)),
         ),
-        SearchKind.PROVIDER: _providers(index, needle),
+        SearchKind.CARRIER: _carriers(index, needle),
         SearchKind.CIRCUIT: circuits,
         SearchKind.TAG: _named(
             SearchKind.TAG, index.tags.values(), needle, lambda t: (("name", t.name),)

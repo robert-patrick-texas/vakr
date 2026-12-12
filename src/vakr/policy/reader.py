@@ -8,6 +8,7 @@ rather than stopping at the first (section 11.4).
 
 Dependencies:
     vakr.policy.errors: The issue record.
+    vakr.domain.renamed_keys: The message for an unknown key.
 
 Safety:
     Readers never evaluate or execute values; they only check types.
@@ -22,6 +23,7 @@ Example:
 from collections.abc import Collection, Mapping
 from typing import Any
 
+from vakr.domain.renamed_keys import unknown
 from vakr.policy.errors import PolicyIssue
 
 MAX_LIST_LENGTH = 256
@@ -61,7 +63,7 @@ class TableReader:
         if not isinstance(table, Mapping):
             self.problem("", "expected a table")
         for key in sorted(set(self.data) - set(allowed), key=str):
-            self.problem(str(key), f"unknown key; expected one of: {', '.join(sorted(allowed))}")
+            self.problem(str(key), unknown(str(key), allowed))
 
     def at(self, key: str) -> str:
         """Return the dotted path of ``key`` inside this table.

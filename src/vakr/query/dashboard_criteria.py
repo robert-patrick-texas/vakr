@@ -44,7 +44,7 @@ def interface_scope(criteria: InterfaceCriteria) -> InterfaceScope:
         None
     """
     return InterfaceScope(site_id=criteria.site_id, tag_id=criteria.tag_id,
-                          group_id=criteria.group_id, provider=criteria.provider,
+                          group_id=criteria.group_id, carrier=criteria.carrier,
                           wan_only=criteria.wan_only, interest=criteria.interest)  # fmt: skip
 
 
@@ -89,12 +89,12 @@ def criteria_view(
     if criteria.group_id is not None:
         found_group = index.groups.get(criteria.group_id)
         group = found_group.name if found_group else "unknown group"
-    provider = wan = interest = None
+    carrier = wan = interest = None
     if isinstance(criteria, InterfaceCriteria):
-        provider, wan = criteria.provider, criteria.wan_only
+        carrier, wan = criteria.carrier, criteria.wan_only
         interest = criteria.interest.value if criteria.interest else None
     words = [f"site {site}" if site else "", f"tag {tag}" if tag else "",
-             f"group {group}" if group else "", f"provider {provider}" if provider else "",
+             f"group {group}" if group else "", f"carrier {carrier}" if carrier else "",
              "WAN only" if wan else "", _INTEREST.get(interest or "", "")]  # fmt: skip
     text = ", ".join(w for w in words if w) or "every interface"
-    return CriteriaView(site, tag, group, provider, bool(wan), interest, text)
+    return CriteriaView(site, tag, group, carrier, bool(wan), interest, text)

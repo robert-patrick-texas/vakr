@@ -35,14 +35,7 @@
             ],
             "title": "Capacity Override Bps"
           },
-          "changes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Changes",
-            "type": "array"
-          },
-          "circuit_id": {
+          "carrier": {
             "anyOf": [
               {
                 "type": "string"
@@ -51,7 +44,25 @@
                 "type": "null"
               }
             ],
-            "title": "Circuit Id"
+            "title": "Carrier"
+          },
+          "carrier_circuit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Circuit Id"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
           },
           "classified": {
             "description": "False: not yet classified (META-013).",
@@ -117,17 +128,6 @@
             "title": "Managed By Source",
             "type": "string"
           },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
           "sticky": {
             "title": "Sticky",
             "type": "boolean"
@@ -166,8 +166,8 @@
           "interest",
           "sticky",
           "wan_circuit",
-          "provider",
-          "circuit_id",
+          "carrier",
+          "carrier_circuit_id",
           "contracted_bps",
           "capacity_override_bps",
           "comment",
@@ -199,7 +199,7 @@
             ],
             "title": "Capacity Override Bps"
           },
-          "circuit_id": {
+          "carrier": {
             "anyOf": [
               {
                 "maxLength": 255,
@@ -210,7 +210,20 @@
                 "type": "null"
               }
             ],
-            "title": "Circuit Id"
+            "title": "Carrier"
+          },
+          "carrier_circuit_id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Circuit Id"
           },
           "comment": {
             "anyOf": [
@@ -259,19 +272,6 @@
                 "type": "null"
               }
             ]
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
           },
           "sticky": {
             "anyOf": [
@@ -556,8 +556,19 @@
         "type": "object"
       },
       "CriteriaView": {
-        "description": "A widget's filters, with the names they refer to (for headings and kiosk text).\n\nAttributes:\n    site: Site name, if filtered by site.\n    tag: Tag name, if filtered by tag.\n    group: Group name, if filtered by group.\n    provider: Provider, if filtered by provider.\n    wan_only: Only WAN circuits.\n    interest: ``primary`` or ``secondary``, if filtered by interest.\n    text: The whole filter in words, such as ``site Dallas DC1, WAN only``.",
+        "description": "A widget's filters, with the names they refer to (for headings and kiosk text).\n\nAttributes:\n    site: Site name, if filtered by site.\n    tag: Tag name, if filtered by tag.\n    group: Group name, if filtered by group.\n    carrier: Carrier, if filtered by carrier.\n    wan_only: Only WAN circuits.\n    interest: ``primary`` or ``secondary``, if filtered by interest.\n    text: The whole filter in words, such as ``site Dallas DC1, WAN only``.",
         "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
           "group": {
             "anyOf": [
               {
@@ -579,17 +590,6 @@
               }
             ],
             "title": "Interest"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
           },
           "site": {
             "anyOf": [
@@ -626,7 +626,7 @@
           "site",
           "tag",
           "group",
-          "provider",
+          "carrier",
           "wan_only",
           "interest",
           "text"
@@ -2296,8 +2296,15 @@
         "type": "object"
       },
       "FilterOptions": {
-        "description": "Quick-filter choices (12.2 widget 8, UI-009).\n\nAttributes:\n    providers: Provider names on interfaces, in natural order.\n    sites: ``(site UUID, name)`` pairs.\n    tags: ``(tag UUID, name)`` pairs.\n    groups: ``(group UUID, name)`` pairs.\n    wan_circuits: How many interfaces are WAN circuits.",
+        "description": "Quick-filter choices (12.2 widget 8, UI-009).\n\nAttributes:\n    carriers: Carrier names on interfaces, in natural order.\n    sites: ``(site UUID, name)`` pairs.\n    tags: ``(tag UUID, name)`` pairs.\n    groups: ``(group UUID, name)`` pairs.\n    wan_circuits: How many interfaces are WAN circuits.",
         "properties": {
+          "carriers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
           "groups": {
             "items": {
               "maxItems": 2,
@@ -2313,13 +2320,6 @@
               "type": "array"
             },
             "title": "Groups",
-            "type": "array"
-          },
-          "providers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Providers",
             "type": "array"
           },
           "sites": {
@@ -2362,7 +2362,7 @@
           }
         },
         "required": [
-          "providers",
+          "carriers",
           "sites",
           "tags",
           "groups",
@@ -2709,6 +2709,19 @@
         "additionalProperties": false,
         "description": "Which interfaces a selection or ranking covers; absent fields do not filter.",
         "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -2735,19 +2748,6 @@
               }
             ],
             "title": "Interest"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
           },
           "site_id": {
             "anyOf": [
@@ -3028,7 +3028,7 @@
         "type": "object"
       },
       "InterfaceOut": {
-        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: ``primary`` (high priority) or ``secondary``.\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    provider: Circuit provider.\n    circuit_id: Carrier circuit ID.\n    contracted_bps: Contracted rate.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
+        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: ``primary`` (high priority) or ``secondary``.\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    carrier: Circuit carrier.\n    carrier_circuit_id: Carrier circuit ID.\n    contracted_bps: Contracted rate.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
         "properties": {
           "addresses": {
             "items": {
@@ -3048,7 +3048,7 @@
             ],
             "title": "Capacity Override Bps"
           },
-          "circuit_id": {
+          "carrier": {
             "anyOf": [
               {
                 "type": "string"
@@ -3057,7 +3057,18 @@
                 "type": "null"
               }
             ],
-            "title": "Circuit Id"
+            "title": "Carrier"
+          },
+          "carrier_circuit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Circuit Id"
           },
           "comment": {
             "title": "Comment",
@@ -3183,17 +3194,6 @@
             "title": "Managed By",
             "type": "string"
           },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
           "sticky": {
             "title": "Sticky",
             "type": "boolean"
@@ -3221,8 +3221,8 @@
           "interest",
           "sticky",
           "is_wan_circuit",
-          "provider",
-          "circuit_id",
+          "carrier",
+          "carrier_circuit_id",
           "contracted_bps",
           "capacity_override_bps",
           "display_rank",
@@ -3234,13 +3234,13 @@
         "type": "object"
       },
       "InterfaceRef": {
-        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any.\n    provider: Circuit provider, if annotated.\n    circuit_id: Carrier circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
+        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
         "properties": {
           "alias": {
             "title": "Alias",
             "type": "string"
           },
-          "circuit_id": {
+          "carrier": {
             "anyOf": [
               {
                 "type": "string"
@@ -3249,7 +3249,18 @@
                 "type": "null"
               }
             ],
-            "title": "Circuit Id"
+            "title": "Carrier"
+          },
+          "carrier_circuit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Circuit Id"
           },
           "description": {
             "title": "Description",
@@ -3284,17 +3295,6 @@
             "title": "Name",
             "type": "string"
           },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
           "site": {
             "anyOf": [
               {
@@ -3315,8 +3315,8 @@
           "alias",
           "description",
           "site",
-          "provider",
-          "circuit_id",
+          "carrier",
+          "carrier_circuit_id",
           "markers",
           "lifecycle"
         ],
@@ -3994,7 +3994,7 @@
         "type": "string"
       },
       "OverviewView": {
-        "description": "The authenticated overview (12.2).\n\nAttributes:\n    devices: Device state summary with freshness.\n    health: Metadata, telemetry, and per-collector health (spool fill included).\n    high_priority: Primary-interest interfaces with current values.\n    wan: WAN circuits with provider, circuit, contracted rate, and state.\n    top_utilization: Top utilization for the selected window.\n    top_errors: Top errors for the selected window.\n    events: Restart, rediscovery, identity-review, and telemetry-loss feeds.\n    filters: Quick-filter choices.\n    generated_at: When the view was computed (UTC).",
+        "description": "The authenticated overview (12.2).\n\nAttributes:\n    devices: Device state summary with freshness.\n    health: Metadata, telemetry, and per-collector health (spool fill included).\n    high_priority: Primary-interest interfaces with current values.\n    wan: WAN circuits with carrier, circuit, contracted rate, and state.\n    top_utilization: Top utilization for the selected window.\n    top_errors: Top errors for the selected window.\n    events: Restart, rediscovery, identity-review, and telemetry-loss feeds.\n    filters: Quick-filter choices.\n    generated_at: When the view was computed (UTC).",
         "properties": {
           "devices": {
             "$ref": "#/components/schemas/DeviceSummary"
@@ -4978,7 +4978,7 @@
         ]
       },
       "SearchHit": {
-        "description": "One search result.\n\nAttributes:\n    kind: What it is.\n    id: UUID text of the record; ``None`` for a provider (a name, not a record).\n    label: What to show, such as ``core1 Gi0/0/1``.\n    detail: Context, such as the device's site.\n    matched: Field that matched, such as ``if_alias`` or ``poll_address``.\n    device_id: Device to open, for device and interface hits.\n    interface_id: Interface whose history to open, for interface and circuit hits.",
+        "description": "One search result.\n\nAttributes:\n    kind: What it is.\n    id: UUID text of the record; ``None`` for a carrier (a name, not a record).\n    label: What to show, such as ``core1 Gi0/0/1``.\n    detail: Context, such as the device's site.\n    matched: Field that matched, such as ``if_alias`` or ``poll_address``.\n    device_id: Device to open, for device and interface hits.\n    interface_id: Interface whose history to open, for interface and circuit hits.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -5047,7 +5047,7 @@
           "device",
           "interface",
           "site",
-          "provider",
+          "carrier",
           "circuit",
           "tag",
           "group"
@@ -5056,7 +5056,7 @@
         "type": "string"
       },
       "SearchView": {
-        "description": "Global search results, grouped by kind in a fixed order (12.1).\n\nAttributes:\n    text: The normalised search text.\n    hits: Hits, devices first, then interfaces, sites, providers, circuits, tags, groups.\n    totals: ``(kind, matches)`` per kind, before the per-kind cap.\n    truncated: True when a kind had more matches than shown, or the\n        inventory was larger than one index reads.\n    generated_at: When the view was computed (UTC).",
+        "description": "Global search results, grouped by kind in a fixed order (12.1).\n\nAttributes:\n    text: The normalised search text.\n    hits: Hits, devices first, then interfaces, sites, carriers, circuits, tags, groups.\n    totals: ``(kind, matches)`` per kind, before the per-kind cap.\n    truncated: True when a kind had more matches than shown, or the\n        inventory was larger than one index reads.\n    generated_at: When the view was computed (UTC).",
         "properties": {
           "generated_at": {
             "format": "date-time",
@@ -5337,7 +5337,7 @@
             "description": "Free text, such as US-South.",
             "title": "Region"
           },
-          "timezone": {
+          "time_zone": {
             "anyOf": [
               {
                 "maxLength": 255,
@@ -5349,7 +5349,7 @@
               }
             ],
             "description": "IANA zone, such as America/Chicago.",
-            "title": "Timezone"
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -5359,7 +5359,7 @@
         "type": "object"
       },
       "SiteOut": {
-        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code.\n    region: Region label, free text.\n    timezone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
+        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code.\n    region: Region label, free text.\n    time_zone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
         "properties": {
           "code": {
             "title": "Code",
@@ -5393,7 +5393,7 @@
             "title": "Retired",
             "type": "boolean"
           },
-          "timezone": {
+          "time_zone": {
             "anyOf": [
               {
                 "type": "string"
@@ -5402,7 +5402,7 @@
                 "type": "null"
               }
             ],
-            "title": "Timezone"
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -5410,7 +5410,7 @@
           "name",
           "code",
           "region",
-          "timezone",
+          "time_zone",
           "description",
           "retired"
         ],
@@ -5507,7 +5507,7 @@
             "description": "true removes the site; false restores.",
             "title": "Retired"
           },
-          "timezone": {
+          "time_zone": {
             "anyOf": [
               {
                 "maxLength": 255,
@@ -5519,7 +5519,7 @@
               }
             ],
             "description": "IANA zone, such as America/Chicago.",
-            "title": "Timezone"
+            "title": "Time Zone"
           },
           "version": {
             "description": "The version this change is based on (DB-003).",
@@ -5595,7 +5595,7 @@
             "title": "Retired",
             "type": "boolean"
           },
-          "timezone": {
+          "time_zone": {
             "anyOf": [
               {
                 "type": "string"
@@ -5604,7 +5604,7 @@
                 "type": "null"
               }
             ],
-            "title": "Timezone"
+            "title": "Time Zone"
           },
           "version": {
             "title": "Version",
@@ -5623,7 +5623,7 @@
           "name",
           "code",
           "region",
-          "timezone",
+          "time_zone",
           "description",
           "retired",
           "devices",
@@ -6174,7 +6174,7 @@
         ]
       },
       "WindowView": {
-        "description": "The time window a view covers and the zone to show it in (12.6, API-006).\n\nAttributes:\n    start: Window start (UTC, inclusive).\n    end: Window end (UTC, exclusive).\n    preset: The preset used, such as ``24h``; ``None`` for a custom range.\n    timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).\n    site_timezone: The subject's site zone, when it has one.",
+        "description": "The time window a view covers and the zone to show it in (12.6, API-006).\n\nAttributes:\n    start: Window start (UTC, inclusive).\n    end: Window end (UTC, exclusive).\n    preset: The preset used, such as ``24h``; ``None`` for a custom range.\n    timezone: The master time zone (IANA name; TIME-002, TIME-003, ADR-039).\n    site_time_zone: The subject's site zone, when it has one.",
         "properties": {
           "end": {
             "format": "date-time",
@@ -6192,7 +6192,7 @@
             ],
             "title": "Preset"
           },
-          "site_timezone": {
+          "site_time_zone": {
             "anyOf": [
               {
                 "type": "string"
@@ -6201,7 +6201,7 @@
                 "type": "null"
               }
             ],
-            "title": "Site Timezone"
+            "title": "Site Time Zone"
           },
           "start": {
             "format": "date-time",
@@ -7532,7 +7532,7 @@
           },
           {
             "in": "query",
-            "name": "provider",
+            "name": "carrier",
             "required": false,
             "schema": {
               "anyOf": [
@@ -7544,7 +7544,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Provider"
+              "title": "Carrier"
             }
           },
           {
@@ -9334,7 +9334,7 @@
           },
           {
             "in": "query",
-            "name": "provider",
+            "name": "carrier",
             "required": false,
             "schema": {
               "anyOf": [
@@ -9346,7 +9346,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Provider"
+              "title": "Carrier"
             }
           },
           {
@@ -10138,7 +10138,7 @@
           },
           {
             "in": "query",
-            "name": "provider",
+            "name": "carrier",
             "required": false,
             "schema": {
               "anyOf": [
@@ -10150,7 +10150,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Provider"
+              "title": "Carrier"
             }
           },
           {
@@ -12493,7 +12493,7 @@
           },
           {
             "in": "query",
-            "name": "provider",
+            "name": "carrier",
             "required": false,
             "schema": {
               "anyOf": [
@@ -12505,7 +12505,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Provider"
+              "title": "Carrier"
             }
           },
           {
@@ -12731,7 +12731,7 @@
           },
           {
             "in": "query",
-            "name": "provider",
+            "name": "carrier",
             "required": false,
             "schema": {
               "anyOf": [
@@ -12743,7 +12743,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Provider"
+              "title": "Carrier"
             }
           },
           {
@@ -13208,7 +13208,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "Search devices, interfaces, sites, providers, circuits, tags, and groups.",
+        "description": "Search devices, interfaces, sites, carriers, circuits, tags, and groups.",
         "operationId": "search_api_v1_search_get",
         "parameters": [
           {
@@ -13938,7 +13938,7 @@
     },
     "/api/v1/wan-circuits": {
       "get": {
-        "description": "Return WAN circuits in name order (DASH-002); group by provider or site.",
+        "description": "Return WAN circuits in name order (DASH-002); group by carrier or site.",
         "operationId": "wan_circuits_api_v1_wan_circuits_get",
         "parameters": [
           {
@@ -14052,7 +14052,7 @@
           },
           {
             "in": "query",
-            "name": "provider",
+            "name": "carrier",
             "required": false,
             "schema": {
               "anyOf": [
@@ -14064,7 +14064,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Provider"
+              "title": "Carrier"
             }
           },
           {

@@ -51,7 +51,7 @@ def interface_out(iface: Interface) -> InterfaceOut:
         if_speed=iface.if_speed, if_high_speed=iface.if_high_speed, addresses=iface.addresses,
         lifecycle=iface.lifecycle.value, managed_by=iface.managed_by.kind.value,
         interest=a.interest.value, sticky=a.sticky, is_wan_circuit=a.is_wan_circuit,
-        provider=a.provider, circuit_id=a.circuit_id, contracted_bps=a.contracted_bps,
+        carrier=a.carrier, carrier_circuit_id=a.carrier_circuit_id, contracted_bps=a.contracted_bps,
         capacity_override_bps=a.capacity_override_bps, display_rank=a.display_rank,
         comment=iface.comment, created_at=iface.created_at, updated_at=iface.updated_at,
     )  # fmt: skip

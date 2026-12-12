@@ -9,7 +9,7 @@ IANA zone. A name that is not an IANA zone in this host's tz database
 gives the one fallback, the default zone; only an unvalidated
 configuration can hold one. ``localtime`` and ``posixrules`` are such
 names: they are files, and ``localtime`` is the host's own zone. A site's
-own zone (``Site.timezone``) is information only: it is disclosed beside
+own zone (``Site.time_zone``) is information only: it is disclosed beside
 the master time zone when the subject belongs to a site that has one.
 
 Dependencies:
@@ -55,7 +55,7 @@ def site_zone(name: str | None) -> str | None:
     """Return a site's zone when it names a known IANA zone.
 
     Args:
-        name: ``Site.timezone``, if any.
+        name: ``Site.time_zone``, if any.
 
     Returns:
         str | None: The name, or ``None`` when unset or unknown.

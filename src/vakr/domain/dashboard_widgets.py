@@ -7,7 +7,7 @@ for an unbounded amount of work (DASH-010, Appendix E.31):
 - ``PinnedInterfaces``: interfaces an admin chose across devices, in the
   admin's order (UI-004 "pin interfaces across devices"); a table of
   current values and, optionally, graph cards;
-- ``InterfaceSelection``: interfaces matching site, tag, group, provider,
+- ``InterfaceSelection``: interfaces matching site, tag, group, carrier,
   WAN, or interest filters (UI-004 "tags/groups for simplified views",
   DASH-006);
 - ``DeviceSelection``: devices at a site, with a tag, or in a group;

@@ -75,7 +75,7 @@ class Site:
         code: Short code such as ``DAL1``.
         managed_by: Owning source.
         region: Optional region label.
-        timezone: Optional IANA zone name, information only: times are
+        time_zone: Optional IANA zone name, information only: times are
             shown in the master time zone (TIME-003, ADR-039).
         description: Free-form text.
         tags: Tags applied to the site.
@@ -89,7 +89,7 @@ class Site:
     code: str
     managed_by: ManagedBy
     region: str | None = None
-    timezone: str | None = None
+    time_zone: str | None = None
     description: str = ""
     tags: frozenset[TagId] = frozenset()
     version: int = 1
@@ -111,7 +111,7 @@ class Site:
         require_name(self.name, "name")
         require_name(self.code, "code")
         require_name(self.region, "region", optional=True)
-        require_name(self.timezone, "timezone", optional=True)
+        require_name(self.time_zone, "time_zone", optional=True)
         require_text(self.description, "description")
         require_uuid_set(self.tags, "tags")
         require_bool(self.retired, "retired")

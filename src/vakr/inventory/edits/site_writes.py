@@ -103,7 +103,7 @@ def site_details(site: Site, entry: SiteEntry, retired: bool) -> tuple[str, ...]
     """
     lines = list(diff([("name", site.name, entry.name), ("code", site.code, entry.code),
                        ("region", site.region, entry.region),
-                       ("timezone", site.timezone, entry.timezone)]))  # fmt: skip
+                       ("time_zone", site.time_zone, entry.time_zone)]))  # fmt: skip
     if site.description != entry.description:
         lines.append("description changed")
     return (*lines, *diff([("retired", site.retired, retired)]))
@@ -217,7 +217,7 @@ def store_site(
     """
     require_free_name(uow, entry.name, site.id)
     new = uow.sites.update(replace(
-        site, name=entry.name, code=entry.code, region=entry.region, timezone=entry.timezone,
+        site, name=entry.name, code=entry.code, region=entry.region, time_zone=entry.time_zone,
         description=entry.description, retired=retired), writer=API_MANAGED)  # fmt: skip
     held = device_count(uow, site.id)  # after the write, so it counts what is committed now
     removing = retired and not site.retired

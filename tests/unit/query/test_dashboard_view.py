@@ -122,18 +122,18 @@ def test_ui004_every_widget_resolves_in_order_with_retired_and_gone_in_place() -
 @pytest.mark.parametrize(
     ("criteria", "expected"),
     [
-        (InterfaceCriteria(tag_id=None, provider="acme"), ["core1 Gi0/1/0"]),
+        (InterfaceCriteria(tag_id=None, carrier="acme"), ["core1 Gi0/1/0"]),
         (InterfaceCriteria(wan_only=True), ["core1 Gi0/1/0"]),
         (InterfaceCriteria(interest=InterestClass.PRIMARY), ["edge1 Gi0/0/3"]),
         (InterfaceCriteria(site_id=None, group_id=None, wan_only=False,
-                           interest=InterestClass.SECONDARY, provider=None),
+                           interest=InterestClass.SECONDARY, carrier=None),
          ["core1 Gi0/1/0", "core1 Gi0/0/1", "core1 Gi0/0/2", "edge2 Gi0/0/4"]),
     ],
 )  # fmt: skip
 def test_dash_t04_interface_selections_filter_and_group(
     criteria: InterfaceCriteria, expected: list[str]
 ) -> None:
-    """DASH-T04, DASH-006: provider, WAN, and interest filters pick the right interfaces.
+    """DASH-T04, DASH-006: carrier, WAN, and interest filters pick the right interfaces.
 
     Args:
         criteria: The filters.

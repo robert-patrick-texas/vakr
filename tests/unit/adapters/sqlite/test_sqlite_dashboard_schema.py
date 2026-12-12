@@ -17,7 +17,6 @@ import json
 from dataclasses import replace
 from datetime import UTC
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -33,7 +32,6 @@ from vakr.adapters.sqlite.metadata import (
     sqlite_uow_factory,
 )
 from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
-from vakr.domain import dashboard_upgrades, dashboards
 from vakr.domain.errors import StorageError
 
 
@@ -77,14 +75,11 @@ def test_mig002_a_database_before_dashboards_upgrades_with_data(tmp_path: Path) 
     upgraded.close()
 
 
-def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """DASH-007: a schema-1 row read by a release of schema 2 comes back upgraded.
+def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(tmp_path: Path) -> None:
+    """DASH-007, E.41: a schema-1 dashboard opens with its carrier filter; a save stores schema 2.
 
     Args:
         tmp_path: Directory for the database.
-        monkeypatch: Pretends this release writes widget schema 2.
 
     Returns:
         None
@@ -98,31 +93,17 @@ def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(
     with sqlite_uow_factory(store)() as uow:
         uow.dashboards.add(noc)
         uow.commit()
-
-    def retitle(widgets: list[Any]) -> list[Any]:
-        """Schema 1 to 2 for this test: titles gain a prefix.
-
-        Args:
-            widgets: Schema-1 widget JSON.
-
-        Returns:
-            list[Any]: Schema-2 widget JSON.
-
-        Raises:
-            None
-        """
-        return [{**w, "title": f"v2 {w['title']}"} for w in widgets]
-
-    monkeypatch.setattr(dashboards, "WIDGET_SCHEMA", 2)
-    monkeypatch.setitem(dashboard_upgrades.UPGRADES, 1, retitle)
-    monkeypatch.setattr("vakr.adapters.sqlite.metadata.dashboards.WIDGET_SCHEMA", 2)
+    ((text,),) = raw_rows(db, "SELECT widgets FROM dashboard")
+    assert '"carrier":"Lumen"' in text
+    old = text.replace('"carrier":', '"provider":')
+    raw_write(db, "UPDATE dashboard SET widget_schema = 1, widgets = ?", (old,))
     with sqlite_uow_factory(store)() as uow:
-        read = uow.dashboards.get(noc.id)
-        assert read is not None
-        assert [w.title for w in read.widgets] == [f"v2 {w.title}" for w in noc.widgets]
-        uow.dashboards.update(replace(read, description="rewritten"))
+        assert uow.dashboards.get(noc.id) == noc
+    assert raw_rows(db, "SELECT widget_schema, widgets FROM dashboard") == [(1, old)]
+    with sqlite_uow_factory(store)() as uow:
+        uow.dashboards.update(replace(noc, description="rewritten"))
         uow.commit()
-    assert raw_rows(db, "SELECT widget_schema FROM dashboard") == [(2,)]
+    assert raw_rows(db, "SELECT widget_schema, widgets FROM dashboard") == [(2, text)]
     store.close()
 
 

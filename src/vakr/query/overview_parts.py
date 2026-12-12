@@ -3,7 +3,7 @@
 ``summary`` counts devices per bucket, per E.2 status label (most severe
 first), and per freshness of the newest evidence (TIME-005): fresh, stale,
 or never observed. ``filter_options`` lists the quick-filter choices of
-12.2 widget 8: providers, sites, tags, groups, and the WAN circuit count.
+12.2 widget 8: carriers, sites, tags, groups, and the WAN circuit count.
 
 Dependencies:
     vakr.query.listing, catalog_index, overview_views: Counts, index, views.
@@ -73,12 +73,12 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
         index: The inventory.
 
     Returns:
-        FilterOptions: Providers, sites, tags, groups, and the WAN circuit count.
+        FilterOptions: Carriers, sites, tags, groups, and the WAN circuit count.
 
     Raises:
         None
     """
-    providers = {i.annotation.provider for i in index.interfaces if i.annotation.provider}
+    carriers = {i.annotation.carrier for i in index.interfaces if i.annotation.carrier}
 
     def pairs(records: Sequence[Named]) -> tuple[tuple[str, str], ...]:
         """Return ``(UUID, name)`` pairs in natural name order.
@@ -96,7 +96,7 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
         return tuple((str(r.id), r.name) for r in named)
 
     return FilterOptions(
-        tuple(sorted(providers, key=natural_key)),
+        tuple(sorted(carriers, key=natural_key)),
         pairs(list(index.sites.values())),
         pairs(list(index.tags.values())),
         pairs(list(index.groups.values())),

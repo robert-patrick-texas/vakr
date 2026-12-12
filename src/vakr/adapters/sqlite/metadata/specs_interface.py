@@ -50,7 +50,7 @@ from vakr.ports.metadata.filters import InterfaceFilter
 _INTERFACE_COLUMNS = (
     "id", "device_id", "if_index", "if_name", "if_descr", "if_alias", "if_type", "mac",
     "if_speed", "if_high_speed", "addresses", "lifecycle", "inactive_since", "comment",
-    "interest", "sticky", "is_wan_circuit", "provider", "circuit_id", "contracted_bps",
+    "interest", "sticky", "is_wan_circuit", "carrier", "carrier_circuit_id", "contracted_bps",
     "capacity_override_bps", "site_override", "public_dashboard", "display_rank", *OWNER_COLUMNS,
     "created_at", "updated_at", "version",
 )  # fmt: skip
@@ -73,7 +73,7 @@ def _encode_interface(i: Interface) -> tuple[object, ...]:
         i.id.bytes, i.device_id.bytes, i.if_index, i.if_name, i.if_descr, i.if_alias, i.if_type,
         i.mac, i.if_speed, i.if_high_speed, canonical_json(list(i.addresses)).decode(),
         i.lifecycle.value, _optional_time(i.inactive_since), i.comment, a.interest.value,
-        a.sticky, a.is_wan_circuit, a.provider, a.circuit_id, a.contracted_bps,
+        a.sticky, a.is_wan_circuit, a.carrier, a.carrier_circuit_id, a.contracted_bps,
         a.capacity_override_bps, optional_blob(a.site_override), a.public_dashboard,
         a.display_rank, *owner_values(i.managed_by),
         encode_time(i.created_at), encode_time(i.updated_at), i.version,
@@ -96,8 +96,8 @@ def _decode_interface(r: sqlite3.Row, links: Links) -> Interface:
     """
     annotation = InterfaceAnnotation(
         interest=InterestClass(r["interest"]), sticky=bool(r["sticky"]),
-        is_wan_circuit=bool(r["is_wan_circuit"]), provider=r["provider"],
-        circuit_id=r["circuit_id"], contracted_bps=r["contracted_bps"],
+        is_wan_circuit=bool(r["is_wan_circuit"]), carrier=r["carrier"],
+        carrier_circuit_id=r["carrier_circuit_id"], contracted_bps=r["contracted_bps"],
         capacity_override_bps=r["capacity_override_bps"],
         site_override=site_id_of(r["site_override"]),
         public_dashboard=bool(r["public_dashboard"]), display_rank=r["display_rank"],

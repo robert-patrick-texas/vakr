@@ -107,9 +107,10 @@ class SiteEditor:
         with self._metadata() as uow:
             require_free_name(uow, entry.name, None)
             site = uow.sites.add(Site(SiteId(new_id(SiteId)), entry.name, entry.code, API_MANAGED,
-                                      entry.region, entry.timezone, entry.description))  # fmt: skip
+                                      entry.region, entry.time_zone,
+                                      entry.description))  # fmt: skip
             changes = ("created", *diff([("code", None, entry.code), ("region", None, entry.region),
-                                         ("timezone", None, entry.timezone)]),
+                                         ("time_zone", None, entry.time_zone)]),
                        *(("description changed",) if entry.description else ()))  # fmt: skip
             audit(uow, self._clock.now_utc(), actor, "site.create", ("site", site.id),
                   f"{site.name}: {'; '.join(changes)}", request_id)  # fmt: skip

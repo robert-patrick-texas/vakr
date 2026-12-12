@@ -93,10 +93,14 @@ def test_sample_is_valid_and_canonical() -> None:
          "inventory.toml: devices[0].tags: 'has space': use 1-64 letters"),
         ('[[devices]]\nname = "r1"\naddress = "192.0.2.1"\nuuid = "nope"\n',
          "inventory.toml: devices[0].uuid: uuid must be a hyphenated UUID string"),
-        ('[[sites]]\nname = "x"\ntimezone = "Mars/Olympus"\n',
-         "inventory.toml: sites[0].timezone: 'Mars/Olympus' is not an IANA timezone"),
-        ('[[sites]]\nname = "x"\ntimezone = "localtime"\n',  # TIME-T10: a file, not a zone
-         "inventory.toml: sites[0].timezone: 'localtime' is not an IANA timezone"),
+        ('[[sites]]\nname = "x"\ntime_zone = "Mars/Olympus"\n',
+         "inventory.toml: sites[0].time_zone: 'Mars/Olympus' is not an IANA timezone"),
+        ('[[sites]]\nname = "x"\ntime_zone = "localtime"\n',  # TIME-T10: a file, not a zone
+         "inventory.toml: sites[0].time_zone: 'localtime' is not an IANA timezone"),
+        ('[[sites]]\nname = "x"\ntimezone = "America/Chicago"\n',  # E.41: no old names
+         "inventory.toml: sites[0].timezone: unknown key; it is now time_zone"),
+        ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\nprovider = "Example ISP"\n',
+         "inventory.toml: interface_annotations[0].provider: unknown key; it is now carrier"),
         ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\nhigh_priority = true\n'
          'interest = "secondary"\n', "contradicts interest = 'secondary'"),
         ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\ncontracted_bps = 0\n',

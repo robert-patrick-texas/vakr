@@ -181,7 +181,7 @@ class RankingRequest:
         window: The ranking window (15 minutes by default, DASH-003).
         limit: Rows to return, 1 to 100.
         collector_id: Rank this collector's samples; the local (else first) one by default.
-        scope: Which interfaces may rank (site, provider, WAN, tag, group, ...).
+        scope: Which interfaces may rank (site, carrier, WAN, tag, group, ...).
     """
 
     window: RankingWindow = RankingWindow.M15

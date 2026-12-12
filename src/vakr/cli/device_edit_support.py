@@ -116,8 +116,8 @@ def annotation_lines(record: AnnotationRecord) -> list[str]:
     """
     i, a = record.interface, record.interface.annotation
     pairs = (("interest", a.interest.value), ("sticky", a.sticky),
-             ("wan_circuit", a.is_wan_circuit), ("provider", a.provider),
-             ("circuit_id", a.circuit_id), ("contracted_bps", a.contracted_bps),
+             ("wan_circuit", a.is_wan_circuit), ("carrier", a.carrier),
+             ("carrier_circuit_id", a.carrier_circuit_id), ("contracted_bps", a.contracted_bps),
              ("capacity_override_bps", a.capacity_override_bps), ("tags", ", ".join(record.tags)),
              ("description_tags", ", ".join(record.description_tags)),
              ("comment", i.comment))  # fmt: skip

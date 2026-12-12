@@ -120,8 +120,8 @@ class AnnotationPatch(BaseModel):
     high_priority: bool | None = Field(default=None, description="Alias: true is primary.")
     sticky: bool | None = None
     wan_circuit: bool | None = None
-    provider: Name | None = None
-    circuit_id: Name | None = None
+    carrier: Name | None = None
+    carrier_circuit_id: Name | None = None
     contracted_bps: Rate | None = None
     capacity_override_bps: Rate | None = None
     comment: Comment | None = None
@@ -142,8 +142,8 @@ class AnnotationOut(BaseModel):
     interest: InterestClass
     sticky: bool
     wan_circuit: bool
-    provider: str | None
-    circuit_id: str | None
+    carrier: str | None
+    carrier_circuit_id: str | None
     contracted_bps: int | None
     capacity_override_bps: int | None
     comment: str
@@ -236,8 +236,8 @@ def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
         "if_name": i.if_name or i.if_descr, "lifecycle": i.lifecycle.value,
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
         "editable": owner.kind is ManagedByKind.API, "interest": a.interest.value,
-        "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "provider": a.provider,
-        "circuit_id": a.circuit_id, "contracted_bps": a.contracted_bps,
+        "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "carrier": a.carrier,
+        "carrier_circuit_id": a.carrier_circuit_id, "contracted_bps": a.contracted_bps,
         "capacity_override_bps": a.capacity_override_bps, "comment": i.comment,
         "tags": list(record.tags), "description_tags": list(record.description_tags),
         "classified": classified, "version": i.version, "updated_at": iso_utc(i.updated_at),

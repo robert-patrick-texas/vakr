@@ -215,8 +215,8 @@ class InterfaceOut:
         interest: ``primary`` (high priority) or ``secondary``.
         sticky: Pinned to the top of lists.
         is_wan_circuit: Marked as a WAN circuit.
-        provider: Circuit provider.
-        circuit_id: Carrier circuit ID.
+        carrier: Circuit carrier.
+        carrier_circuit_id: Carrier circuit ID.
         contracted_bps: Contracted rate.
         capacity_override_bps: Operator capacity override.
         display_rank: Ordering hint, lower first.
@@ -241,8 +241,8 @@ class InterfaceOut:
     interest: str
     sticky: bool
     is_wan_circuit: bool
-    provider: str | None
-    circuit_id: str | None
+    carrier: str | None
+    carrier_circuit_id: str | None
     contracted_bps: int | None
     capacity_override_bps: int | None
     display_rank: int | None

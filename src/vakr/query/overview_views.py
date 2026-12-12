@@ -114,14 +114,14 @@ class FilterOptions:
     """Quick-filter choices (12.2 widget 8, UI-009).
 
     Attributes:
-        providers: Provider names on interfaces, in natural order.
+        carriers: Carrier names on interfaces, in natural order.
         sites: ``(site UUID, name)`` pairs.
         tags: ``(tag UUID, name)`` pairs.
         groups: ``(group UUID, name)`` pairs.
         wan_circuits: How many interfaces are WAN circuits.
     """
 
-    providers: tuple[str, ...]
+    carriers: tuple[str, ...]
     sites: tuple[tuple[str, str], ...]
     tags: tuple[tuple[str, str], ...]
     groups: tuple[tuple[str, str], ...]
@@ -136,7 +136,7 @@ class OverviewView:
         devices: Device state summary with freshness.
         health: Metadata, telemetry, and per-collector health (spool fill included).
         high_priority: Primary-interest interfaces with current values.
-        wan: WAN circuits with provider, circuit, contracted rate, and state.
+        wan: WAN circuits with carrier, circuit, contracted rate, and state.
         top_utilization: Top utilization for the selected window.
         top_errors: Top errors for the selected window.
         events: Restart, rediscovery, identity-review, and telemetry-loss feeds.

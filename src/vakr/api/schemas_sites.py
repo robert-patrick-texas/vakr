@@ -50,7 +50,7 @@ class SiteOut:
         name: Display name.
         code: Short code.
         region: Region label, free text.
-        timezone: IANA zone, information only; times are shown in the master time zone.
+        time_zone: IANA zone, information only; times are shown in the master time zone.
         description: Free text.
         retired: Removed by an admin; no device may name it (E.37).
     """
@@ -59,7 +59,7 @@ class SiteOut:
     name: str
     code: str
     region: str | None
-    timezone: str | None
+    time_zone: str | None
     description: str
     retired: bool
 
@@ -83,7 +83,7 @@ class _SiteFields(BaseModel):
     model_config = _STRICT
     code: Name | None = Field(default=None, description="Short code; blank: the name in capitals.")
     region: Name | None = Field(default=None, description="Free text, such as US-South.")
-    timezone: Name | None = Field(default=None, description="IANA zone, such as America/Chicago.")
+    time_zone: Name | None = Field(default=None, description="IANA zone, such as America/Chicago.")
     description: Comment | None = None
 
 
@@ -108,7 +108,7 @@ class SiteRecordOut(BaseModel):
     name: str
     code: str
     region: str | None
-    timezone: str | None
+    time_zone: str | None
     description: str
     retired: bool
     devices: int = Field(description="Devices that name this site, retired ones included.")
@@ -157,7 +157,7 @@ def site_json(record: SiteRecord) -> dict[str, Any]:
     s, owner = record.site, record.site.managed_by
     return {
         "id": str(s.id), "name": s.name, "code": s.code, "region": s.region,
-        "timezone": s.timezone, "description": s.description, "retired": s.retired,
+        "time_zone": s.time_zone, "description": s.description, "retired": s.retired,
         "devices": record.devices, "managed_by": owner.kind.value,
         "managed_by_source": owner.source, "editable": owner.kind is ManagedByKind.API,
         "version": s.version, "changes": list(record.changes), "warnings": notes(record.warnings),

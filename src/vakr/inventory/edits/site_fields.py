@@ -18,7 +18,7 @@ from vakr.domain.inventory import Site
 from vakr.inventory.edits.fields import parse_one
 from vakr.inventory.model import SiteEntry
 
-SITE_KEYS = ("name", "code", "region", "timezone", "description")
+SITE_KEYS = ("name", "code", "region", "time_zone", "description")
 """Site fields an edit may set: the ``[[sites]]`` keys but ``uuid`` (META-006)."""
 
 
@@ -51,4 +51,4 @@ def site_table(site: Site) -> dict[str, Any]:
         None
     """
     return {"name": site.name, "code": site.code, "region": site.region,
-            "timezone": site.timezone, "description": site.description}  # fmt: skip
+            "time_zone": site.time_zone, "description": site.description}  # fmt: skip

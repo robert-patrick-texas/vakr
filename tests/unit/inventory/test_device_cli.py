@@ -165,14 +165,14 @@ def test_meta013_interface_annotate_and_tag(root: Path, capsys: pytest.CaptureFi
     finally:
         opened.close()
     code, text = run(capsys, "interface", "annotate", "edge1", "gi0/0/0", "--high-priority",
-                     "--wan-circuit", "--provider", "Example Carrier", "--contracted-bps",
+                     "--wan-circuit", "--carrier", "Example Carrier", "--contracted-bps",
                      "100000000", "--tags", "uplink")  # fmt: skip
     assert code == 0, text
     assert "interest: primary" in text
     assert "contracted_bps: 100000000" in text
-    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--provider", "",
+    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--carrier", "",
                      "--json")  # fmt: skip
-    assert (code, json.loads(text)["provider"]) == (0, None)
+    assert (code, json.loads(text)["carrier"]) == (0, None)
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/0", "Gi0/0/1", "--add", "core")
     assert (code, text.strip()) == (0, "tagged 2 interface(s), 0 already so")
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/1", "Gi0/0/9", "--add", "x")

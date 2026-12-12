@@ -26,8 +26,8 @@ from vakr.inventory.model import AnnotationEntry
 from vakr.policy.reader import TableReader
 
 ANNOTATION_KEYS = frozenset({
-    "device", "ifname", "tags", "interest", "high_priority", "wan_circuit", "sticky", "provider",
-    "circuit_id", "contracted_bps", "capacity_override_bps", "public_dashboard_eligible",
+    "device", "ifname", "tags", "interest", "high_priority", "wan_circuit", "sticky", "carrier",
+    "carrier_circuit_id", "contracted_bps", "capacity_override_bps", "public_dashboard_eligible",
     "display_rank", "comment", "uuid",
 })  # fmt: skip
 
@@ -76,8 +76,8 @@ def parse_annotation(
     entry = AnnotationEntry(
         at, device or "", ifname or "", tags=fields.labels(r, "tags"), interest=_interest(r),
         wan_circuit=bool(r.boolean("wan_circuit")), sticky=bool(r.boolean("sticky")),
-        provider=fields.name(r, "provider"),
-        circuit_id=fields.name(r, "circuit_id"), contracted_bps=r.integer("contracted_bps", 1),
+        carrier=fields.name(r, "carrier"), contracted_bps=r.integer("contracted_bps", 1),
+        carrier_circuit_id=fields.name(r, "carrier_circuit_id"),
         capacity_override_bps=r.integer("capacity_override_bps", 1),
         public_dashboard=bool(r.boolean("public_dashboard_eligible")),
         display_rank=r.integer("display_rank", 0, 1_000_000), comment=fields.comment(r),

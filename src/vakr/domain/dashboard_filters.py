@@ -1,7 +1,7 @@
 """Dashboard widget filters: which interfaces or devices a widget covers (UI-004, DASH-006).
 
 A selection or ranking widget narrows the inventory by site, tag, group,
-provider, WAN role, or interest class. Filters refer to inventory by UUID,
+carrier, WAN role, or interest class. Filters refer to inventory by UUID,
 never by name, so renaming a site never breaks a dashboard; ``None`` (or
 ``False``) means "do not filter".
 
@@ -24,7 +24,7 @@ from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import GroupId, SiteId, TagId
 
-MAX_PROVIDER_LENGTH = 128
+MAX_CARRIER_LENGTH = 128
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,7 +35,7 @@ class InterfaceCriteria:
         site_id: Interfaces at this site (an override, else the device's).
         tag_id: Interfaces with this tag, or on a device with it.
         group_id: Interfaces of devices in this group.
-        provider: Circuits of this provider (case-insensitive).
+        carrier: Circuits of this carrier (case-insensitive).
         wan_only: Only WAN circuits.
         interest: Only this interest class (``primary`` is high priority).
     """
@@ -43,7 +43,7 @@ class InterfaceCriteria:
     site_id: SiteId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
-    provider: str | None = None
+    carrier: str | None = None
     wan_only: bool = False
     interest: InterestClass | None = None
 
@@ -57,14 +57,14 @@ class InterfaceCriteria:
             None
 
         Raises:
-            ValidationError: If a field has the wrong type or the provider is too long.
+            ValidationError: If a field has the wrong type or the carrier is too long.
         """
         for name in ("site_id", "tag_id", "group_id"):
             require_uuid(getattr(self, name), name, optional=True)
-        require_name(self.provider, "provider", optional=True)
-        if self.provider is not None and len(self.provider) > MAX_PROVIDER_LENGTH:
+        require_name(self.carrier, "carrier", optional=True)
+        if self.carrier is not None and len(self.carrier) > MAX_CARRIER_LENGTH:
             raise ValidationError(
-                f"provider must be at most {MAX_PROVIDER_LENGTH} characters", field="provider"
+                f"carrier must be at most {MAX_CARRIER_LENGTH} characters", field="carrier"
             )
         require_bool(self.wan_only, "wan_only")
         require_enum(self.interest, InterestClass, "interest", optional=True)

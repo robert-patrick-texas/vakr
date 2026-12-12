@@ -219,10 +219,13 @@ def test_meta013_annotate_tag_and_find_the_unclassified() -> None:
     url = f"/api/v1/interfaces/{ports[0].id}/annotation"
     read = admin.get(url)
     assert AnnotationOut.model_validate(read.json()).classified is False
-    changed = admin.patch(url, json={"version": 1, "high_priority": True, "provider": "Example",
-                                     "circuit_id": "CKT-1"}, headers=csrf)  # fmt: skip
+    changed = admin.patch(url, json={"version": 1, "high_priority": True, "carrier": "Example",
+                                     "carrier_circuit_id": "CKT-1"}, headers=csrf)  # fmt: skip
     assert changed.status_code == 200, changed.text
     assert (changed.json()["interest"], changed.json()["classified"]) == ("primary", True)
+    old = admin.patch(url, json={"version": 2, "provider": "Example"}, headers=csrf)
+    assert (old.status_code, fields_of(old)) == (422, ["body.provider"])  # E.41: no old names
+    assert "provider is now carrier" in old.text
     wrong = admin.patch(url, json={"version": 2, "interest": "secondary", "high_priority": True},
                         headers=csrf)  # fmt: skip
     assert (wrong.status_code, fields_of(wrong)) == (422, ["body.high_priority"])

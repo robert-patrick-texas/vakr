@@ -62,7 +62,7 @@ def sites_page(context: ApiContext, page: PageRequest) -> SitePage:
     """
     with context.metadata() as uow:
         found = uow.sites.list_page(page)
-    items = tuple(SiteOut(s.id, s.name, s.code, s.region, s.timezone, s.description, s.retired)
+    items = tuple(SiteOut(s.id, s.name, s.code, s.region, s.time_zone, s.description, s.retired)
                   for s in found.items)  # fmt: skip
     return SitePage(items, PageInfo(page.limit, found.total, found.next_cursor))
 

@@ -31,7 +31,7 @@ from vakr.domain.dashboard_widgets import (
     RankingKind,
     RankingWidget,
 )
-from vakr.domain.dashboards import MAX_WIDGETS
+from vakr.domain.dashboards import MAX_WIDGETS, WIDGET_SCHEMA
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId, SiteId, new_id
 
@@ -63,7 +63,7 @@ def pins(n: int) -> tuple[InterfaceId, ...]:
         lambda: PinnedInterfaces("x" * 81, pins(1)),
         lambda: InterfaceSelection("x", InterfaceCriteria()),
         lambda: InterfaceSelection("x", InterfaceCriteria(site_id=SITE), MAX_SELECTION_ROWS + 1),
-        lambda: InterfaceSelection("x", InterfaceCriteria(provider="p" * 129)),
+        lambda: InterfaceSelection("x", InterfaceCriteria(carrier="p" * 129)),
         lambda: DeviceSelection("x", DeviceCriteria()),
         lambda: RankingWidget("x", RankingKind.ERRORS, window="2h"),
         lambda: RankingWidget("x", RankingKind.ERRORS, limit=26),
@@ -105,8 +105,10 @@ def test_dash007_the_codec_round_trips_every_widget_kind() -> None:
         None
     """
     widgets = dashboard().widgets
-    assert widgets_from_json(1, widgets_to_json(widgets)) == widgets
-    (short,) = widgets_from_json(1, [{"kind": "ranking", "title": "t", "ranking": "errors"}])
+    assert widgets_from_json(WIDGET_SCHEMA, widgets_to_json(widgets)) == widgets
+    (short,) = widgets_from_json(
+        WIDGET_SCHEMA, [{"kind": "ranking", "title": "t", "ranking": "errors"}]
+    )
     assert short == RankingWidget("t", RankingKind.ERRORS)
 
 
@@ -142,7 +144,7 @@ def test_dash007_the_codec_refuses_with_the_field_path(value: Any, field: str) -
         None
     """
     with pytest.raises(ValidationError) as exc:
-        widgets_from_json(1, value)
+        widgets_from_json(WIDGET_SCHEMA, value)
     assert (exc.value.field or "").startswith(field), exc.value.field
 
 
@@ -174,3 +176,64 @@ def test_dash007_older_schemas_upgrade_step_by_step_and_newer_ones_are_refused(
     monkeypatch.delitem(steps, 2)
     with pytest.raises(ValidationError, match="no upgrade from widget schema 2"):
         upgrade(1, old)
+
+
+def test_dash007_schema_1_names_a_carrier_provider() -> None:
+    """DASH-007, E.41 decision 1: schema 1's ``provider`` filter reads as ``carrier``.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    old = [{"kind": "interface_selection", "title": "WAN", "limit": 5,
+            "criteria": {"site_id": str(SITE), "provider": "Example ISP", "wan_only": True}},
+           {"kind": "ranking", "title": "Top", "ranking": "errors",
+            "criteria": {"provider": "Example ISP"}},
+           {"kind": "device_selection", "title": "Dev", "criteria": {"site_id": str(SITE)}},
+           {"kind": "pinned_interfaces", "title": "P", "interfaces": [str(SITE)]}]  # fmt: skip
+    selection, ranking, devices, _ = widgets_from_json(1, old)
+    wanted = InterfaceCriteria(site_id=SITE, carrier="Example ISP", wan_only=True)
+    assert selection == InterfaceSelection("WAN", wanted, 5)
+    assert ranking == RankingWidget("Top", RankingKind.ERRORS,
+                                    InterfaceCriteria(carrier="Example ISP"))  # fmt: skip
+    assert devices == DeviceSelection("Dev", DeviceCriteria(site_id=SITE))
+    with pytest.raises(ValidationError, match="unknown field 'provider'"):
+        widgets_from_json(WIDGET_SCHEMA, old)
+
+
+@pytest.mark.parametrize("item", [None, 7, {"kind": "ranking"}, {"kind": "ranking", "criteria": 1}])
+def test_dash007_a_damaged_schema_1_widget_is_refused_by_path(item: Any) -> None:
+    """DASH-007: the upgrade passes what schema 1 never wrote to the decoder, which names it.
+
+    Args:
+        item: A value that is no widget.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with pytest.raises(ValidationError) as caught:
+        widgets_from_json(1, [item])
+    assert (caught.value.field or "").startswith("widgets[0]")
+
+
+def test_dash007_every_older_schema_has_its_step() -> None:
+    """DASH-007: a dashboard of any released schema can be read.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert sorted(dashboard_upgrades.UPGRADES) == list(range(1, WIDGET_SCHEMA))

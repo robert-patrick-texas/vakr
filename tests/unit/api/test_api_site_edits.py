@@ -52,8 +52,8 @@ def test_e37_an_admin_adds_changes_removes_and_restores_a_site() -> None:
     operator = kit.client()
     assert kit.login(operator, "olivia").status_code == 200
     assert operator.get(url).json() == {**made.json(), "devices": 1, "changes": []}
-    patch = admin.patch(url, json={"version": 1, "timezone": "America/Chicago"}, headers=csrf)
-    assert patch.json()["changes"] == ["timezone: none -> America/Chicago"]
+    patch = admin.patch(url, json={"version": 1, "time_zone": "America/Chicago"}, headers=csrf)
+    assert patch.json()["changes"] == ["time_zone: none -> America/Chicago"]
     stale = admin.patch(url, json={"version": 1, "region": None}, headers=csrf)
     assert (stale.status_code, stale.json()["code"]) == (409, "conflict")
     held = admin.delete(url, params={"version": 2}, headers=csrf)
@@ -89,8 +89,8 @@ def test_meta008_site_refusals_name_each_field() -> None:
     """
     kit, admin, csrf = setup()
     filed = kit.fleet.add("sites", samples.site("fra1", code="FRA1", managed_by=FILE_OWNER))
-    bad = admin.post(SITES, json={"name": "fra1", "timezone": "Mars/Olympus"}, headers=csrf)
-    assert (bad.status_code, fields_of(bad)) == (422, ["body.timezone"])
+    bad = admin.post(SITES, json={"name": "fra1", "time_zone": "Mars/Olympus"}, headers=csrf)
+    assert (bad.status_code, fields_of(bad)) == (422, ["body.time_zone"])
     taken = admin.post(SITES, json={"name": "fra1"}, headers=csrf)
     assert (taken.status_code, fields_of(taken)) == (422, ["body.name"])
     assert admin.post(SITES, json={"name": "x", "uuid": "y"}, headers=csrf).status_code == 422

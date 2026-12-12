@@ -50,6 +50,7 @@ from vakr.domain.errors import (
     StorageError,
     ValidationError,
 )
+from vakr.domain.renamed_keys import RENAMED
 
 _LOG = logging.getLogger(__name__)
 _LOCATIONS = frozenset({"query", "path", "header", "cookie"})
@@ -75,8 +76,12 @@ def _validation_fields(exc: RequestValidationError) -> list[FieldProblem]:
     """
     problems = []
     for error in exc.errors()[:MAX_FIELDS]:
-        path = ".".join(str(part) for part in error.get("loc", ()) if part not in _LOCATIONS)
-        problems.append(FieldProblem(path or "request", str(error.get("msg", "invalid"))))
+        loc = error.get("loc", ())
+        path = ".".join(str(part) for part in loc if part not in _LOCATIONS)
+        why = str(error.get("msg", "invalid"))
+        if error.get("type") == "extra_forbidden" and loc[-1] in RENAMED:
+            why += f"; {loc[-1]} is now {RENAMED[loc[-1]]}"
+        problems.append(FieldProblem(path or "request", why))
     return problems
 
 

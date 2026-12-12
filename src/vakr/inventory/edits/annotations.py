@@ -2,7 +2,7 @@
 
 - ``annotate`` merges a change over an interface's owned fields: interest
   (``high_priority`` is its alias, META-011), sticky, WAN circuit,
-  provider, circuit ID, contracted rate, capacity override, comment, and
+  carrier, circuit ID, contracted rate, capacity override, comment, and
   vakr tags. The file's ``[[interface_annotations]]`` rules apply. A
   change based on an older ``version`` is a conflict (DB-003); an
   interface ``inventory.toml`` governs (claimed, E.19) is refused naming

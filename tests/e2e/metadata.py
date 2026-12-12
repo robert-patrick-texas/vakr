@@ -109,7 +109,7 @@ def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     contracted = spec.contracted_mbps * 1_000_000 if spec.contracted_mbps else None
     interest = InterestClass.PRIMARY if spec.primary else InterestClass.SECONDARY
     return InterfaceAnnotation(interest=interest, sticky=spec.sticky, is_wan_circuit=spec.wan,
-                               provider=spec.provider, circuit_id=spec.circuit,
+                               carrier=spec.carrier, carrier_circuit_id=spec.circuit,
                                contracted_bps=contracted)  # fmt: skip
 
 
@@ -148,7 +148,7 @@ def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
         None
     """
     sites = {code: uow.sites.add(samples.site(
-                 name, code=code, timezone=zone,
+                 name, code=code, time_zone=zone,
                  managed_by=FILE_OWNER if name in FILE_MANAGED else API_MANAGED))
              for name, code, zone in SITES}  # fmt: skip
     tags = {name: uow.tags.add(samples.tag(name)) for name in TAGS}

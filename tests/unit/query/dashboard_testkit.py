@@ -90,7 +90,7 @@ def dashboard_fleet() -> DashboardFleet:
                         groups=frozenset({group.id}))  # fmt: skip
     other = fleet.device("edge2", site_id=aus.id, poll_address="192.0.2.30")
     kit = DashboardFleet(fleet, dal, aus, tag, group)
-    wan = InterfaceAnnotation(is_wan_circuit=True, provider="ACME", circuit_id="CKT-77",
+    wan = InterfaceAnnotation(is_wan_circuit=True, carrier="ACME", carrier_circuit_id="CKT-77",
                               contracted_bps=50_000_000)  # fmt: skip
     specs = (
         (core, "Gi0/0/1", {}), (core, "Gi0/0/2", {}), (core, "Gi0/1/0", {"annotation": wan}),

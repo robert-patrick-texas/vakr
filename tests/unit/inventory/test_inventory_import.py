@@ -317,13 +317,13 @@ def test_meta013_annotation_rows_classify_discovered_interfaces() -> None:
         None
     """
     store = seeded()
-    raw = (b"device,ifname,interest,tags,provider\n"
+    raw = (b"device,ifname,interest,tags,carrier\n"
            b"edge1.example.net,gi0/0/1,primary,uplink;isp,Example Carrier\n"
            b"edge1.example.net,Gi0/0/9,,,\n"
            b"edge1.example.net,Gi0/0/0,primary,,Example Carrier\n")  # fmt: skip
     plan = plan_of(store.factory, raw, "notes.csv")
     assert [(c.name, c.details) for c in plan.changes] == [("edge1.example.net Gi0/0/1", (
-        "interest: secondary -> primary", "provider: none -> Example Carrier",
+        "interest: secondary -> primary", "carrier: none -> Example Carrier",
         "tags: none -> [isp, uplink]"))]  # fmt: skip
     assert [(w.entry.ifname, w.reason) for w in plan.waiting] == [("Gi0/0/9", "not discovered yet")]
     assert plan.unchanged == 1  # Gi0/0/0 is file-governed and already says so

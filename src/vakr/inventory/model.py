@@ -59,7 +59,7 @@ class SiteEntry:
         name: Unique site name; the natural key.
         code: Short code; defaults to the name upper-cased.
         region: Optional region label.
-        timezone: Optional IANA timezone.
+        time_zone: Optional IANA time zone.
         description: Free-form text.
         uuid: Explicit UUID to keep across re-creation, if given.
         given: Fields the entry wrote; an import changes only these.
@@ -70,7 +70,7 @@ class SiteEntry:
     name: str
     code: str
     region: str | None = None
-    timezone: str | None = None
+    time_zone: str | None = None
     description: str = ""
     uuid: UUID | None = None
     given: frozenset[str] = frozenset()
@@ -130,8 +130,8 @@ class AnnotationEntry:
         interest: Interest class; ``high_priority = true`` means ``primary``.
         wan_circuit: WAN-circuit flag.
         sticky: Sticky flag (LIFE-007).
-        provider: Carrier or ISP.
-        circuit_id: Carrier circuit ID.
+        carrier: Carrier or ISP.
+        carrier_circuit_id: Carrier circuit ID.
         contracted_bps: Contracted rate, bits per second.
         capacity_override_bps: Capacity to use instead of ``ifSpeed``.
         public_dashboard: Eligible for public dashboards.
@@ -150,8 +150,8 @@ class AnnotationEntry:
     interest: InterestClass = InterestClass.SECONDARY
     wan_circuit: bool = False
     sticky: bool = False
-    provider: str | None = None
-    circuit_id: str | None = None
+    carrier: str | None = None
+    carrier_circuit_id: str | None = None
     contracted_bps: int | None = None
     capacity_override_bps: int | None = None
     public_dashboard: bool = False

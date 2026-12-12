@@ -3,8 +3,8 @@
 Requirement and test IDs: UI-017 and DASH-001 (primary interfaces first),
 API-005 and API-T02 (stable paging, totals, no duplicates), SEC-019 (no
 patterns, bounded text), 12.1 search kinds, DASH-002 and UI-008 (WAN with
-provider, circuit, contracted rate), UI-009 (browse by site, tag, group,
-provider, admin state), UI-014 (unavailable feeds say so), TIME-005
+carrier, circuit, contracted rate), UI-009 (browse by site, tag, group,
+carrier, admin state), UI-014 (unavailable feeds say so), TIME-005
 (freshness counts).
 
 Dependencies:
@@ -54,7 +54,7 @@ def _fleet() -> Fleet:
         fleet.interface(core, f"Gi0/0/{n}", if_type=6, if_high_speed=1000)
     fleet.interface(edge, "Gi0/0/3", if_type=6, if_high_speed=1000, annotation=PRIMARY)
     wan = InterfaceAnnotation(
-        is_wan_circuit=True, provider="ACME", circuit_id="CKT-77", contracted_bps=50_000_000
+        is_wan_circuit=True, carrier="ACME", carrier_circuit_id="CKT-77", contracted_bps=50_000_000
     )
     fleet.interface(
         core, "Gi0/1/0", if_type=6, if_high_speed=100, annotation=wan, if_alias="ACME uplink"
@@ -140,7 +140,7 @@ def test_12_5_list_search_scope_and_measured_order() -> None:
     fleet = _fleet()
     service = catalog(fleet)
     rows = service.interface_list(InterfaceListRequest(search="acme")).rows
-    assert [r.ref.circuit_id for r in rows] == ["CKT-77"]
+    assert [r.ref.carrier_circuit_id for r in rows] == ["CKT-77"]
     with fleet.uow() as uow:
         aus = uow.sites.get_by_name("Austin")
         busy = next(
@@ -159,7 +159,7 @@ def test_12_5_list_search_scope_and_measured_order() -> None:
 
 
 def test_dash002_wan_circuits_carry_circuit_metadata() -> None:
-    """DASH-002, UI-008: WAN rows name provider, circuit, contracted rate, and site.
+    """DASH-002, UI-008: WAN rows name carrier, circuit, contracted rate, and site.
 
     Args:
         None
@@ -172,7 +172,7 @@ def test_dash002_wan_circuits_carry_circuit_metadata() -> None:
     """
     view = catalog(_fleet()).wan_circuits()
     assert [
-        (r.ref.provider, r.ref.circuit_id, r.contracted_bps, r.ref.site) for r in view.rows
+        (r.ref.carrier, r.ref.carrier_circuit_id, r.contracted_bps, r.ref.site) for r in view.rows
     ] == [("ACME", "CKT-77", 50_000_000, "Dallas DC1")]
 
 
@@ -192,7 +192,7 @@ def test_12_1_search_kinds_and_sec019_plain_text() -> None:
     found = service.search("ACME")
     assert {(h.kind.value, h.label) for h in found.hits} == {
         ("interface", "core1 Gi0/1/0"),
-        ("provider", "ACME"),
+        ("carrier", "ACME"),
     }
     hit = next(h for h in found.hits if h.kind.value == "interface")
     assert (hit.matched, hit.interface_id is not None) == ("if_alias", True)
@@ -232,7 +232,7 @@ def test_12_2_overview_summary_feeds_and_filters() -> None:
     assert feeds["rediscovery"].available  # manual rediscoveries (E.32); none requested here
     assert feeds["rediscovery"].rows == ()
     assert feeds["telemetry_loss"].rows[0].text == "torn_tail: a torn record was dropped"
-    assert view.filters.providers == ("ACME",)
+    assert view.filters.carriers == ("ACME",)
     assert [name for _, name in view.filters.sites] == ["Austin", "Dallas DC1"]
     assert view.filters.wan_circuits == 1
     assert [r.ref.name for r in view.high_priority.rows] == ["Gi0/0/3"]
@@ -241,7 +241,7 @@ def test_12_2_overview_summary_feeds_and_filters() -> None:
 
 
 def test_ui009_browse_devices_by_group() -> None:
-    """UI-009: the device list filtered by site, provider, or admin state.
+    """UI-009: the device list filtered by site, carrier, or admin state.
 
     Args:
         None
@@ -259,6 +259,6 @@ def test_ui009_browse_devices_by_group() -> None:
         dal = uow.sites.get_by_name("Dallas DC1")
     assert dal is not None
     assert [r.name for r in service.browse(DeviceScope(site_id=dal.id)).rows] == ["core1"]
-    assert [r.name for r in service.browse(DeviceScope(provider="acme")).rows] == ["core1"]
+    assert [r.name for r in service.browse(DeviceScope(carrier="acme")).rows] == ["core1"]
     disabled = service.browse(DeviceScope(admin_state=AdminState.DISABLED))
     assert ([r.name for r in disabled.rows], disabled.total) == (["lab"], 1)

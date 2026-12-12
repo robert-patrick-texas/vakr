@@ -39,8 +39,8 @@ class InterfaceRef:
         alias: ``ifAlias``.
         description: ``ifDescr``.
         site: Site name (the interface's override, else the device's), if any.
-        provider: Circuit provider, if annotated.
-        circuit_id: Carrier circuit ID, if annotated.
+        carrier: Circuit carrier, if annotated.
+        carrier_circuit_id: Carrier circuit ID, if annotated.
         markers: ``sticky``, ``WAN``, ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
     """
@@ -52,8 +52,8 @@ class InterfaceRef:
     alias: str
     description: str
     site: str | None
-    provider: str | None
-    circuit_id: str | None
+    carrier: str | None
+    carrier_circuit_id: str | None
     markers: tuple[str, ...]
     lifecycle: str
 
@@ -110,7 +110,7 @@ class SearchKind(StrEnum):
     DEVICE = "device"
     INTERFACE = "interface"
     SITE = "site"
-    PROVIDER = "provider"
+    CARRIER = "carrier"
     CIRCUIT = "circuit"
     TAG = "tag"
     GROUP = "group"
@@ -122,7 +122,7 @@ class SearchHit:
 
     Attributes:
         kind: What it is.
-        id: UUID text of the record; ``None`` for a provider (a name, not a record).
+        id: UUID text of the record; ``None`` for a carrier (a name, not a record).
         label: What to show, such as ``core1 Gi0/0/1``.
         detail: Context, such as the device's site.
         matched: Field that matched, such as ``if_alias`` or ``poll_address``.
@@ -145,7 +145,7 @@ class SearchView:
 
     Attributes:
         text: The normalised search text.
-        hits: Hits, devices first, then interfaces, sites, providers, circuits, tags, groups.
+        hits: Hits, devices first, then interfaces, sites, carriers, circuits, tags, groups.
         totals: ``(kind, matches)`` per kind, before the per-kind cap.
         truncated: True when a kind had more matches than shown, or the
             inventory was larger than one index reads.

@@ -26,8 +26,35 @@ from typing import Any
 from vakr.domain import dashboards
 from vakr.domain.errors import ValidationError
 
-UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {}
-"""Upgrade steps, by the schema they upgrade from (none yet: schema 1 is the first)."""
+
+def _carrier(widgets: list[Any]) -> list[Any]:
+    """Schema 1 to 2: the interface criterion ``provider`` is ``carrier`` (ADR-037, E.41).
+
+    Anything that is not the shape schema 1 wrote passes unchanged, so the
+    decoder refuses it and names its path.
+
+    Args:
+        widgets: Schema-1 widgets.
+
+    Returns:
+        list[Any]: The same widgets in schema 2.
+
+    Raises:
+        None
+    """
+    out = []
+    for widget in widgets:
+        criteria = widget.get("criteria") if isinstance(widget, dict) else None
+        if isinstance(criteria, dict) and "provider" in criteria:
+            named = {"carrier" if k == "provider" else k: v for k, v in criteria.items()}
+            out.append({**widget, "criteria": named})
+        else:
+            out.append(widget)
+    return out
+
+
+UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {1: _carrier}
+"""Upgrade steps, by the schema they upgrade from."""
 
 
 def upgrade(schema: int, widgets: list[Any]) -> list[Any]:

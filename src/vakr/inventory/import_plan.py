@@ -70,7 +70,7 @@ def _site_pairs(s: SiteEntry, site: Site) -> list[tuple[str, object, object]]:
         None
     """
     return [("name", site.name, s.name), ("code", site.code, s.code),
-            ("region", site.region, s.region), ("timezone", site.timezone, s.timezone),
+            ("region", site.region, s.region), ("time_zone", site.time_zone, s.time_zone),
             ("description", site.description, s.description)]  # fmt: skip
 
 

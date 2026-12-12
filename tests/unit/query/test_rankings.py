@@ -241,7 +241,7 @@ def test_e28_aligned_windows_reuse_one_scan() -> None:
 
 
 def test_ui008_scope_filters_and_request_bounds() -> None:
-    """UI-008, DASH-006, SEC-019: provider/WAN/site scopes narrow candidates; limits are bounded.
+    """UI-008, DASH-006, SEC-019: carrier/WAN/site scopes narrow candidates; limits are bounded.
 
     Args:
         None
@@ -258,14 +258,14 @@ def test_ui008_scope_filters_and_request_bounds() -> None:
         "Gi0/0/5",
         if_type=6,
         if_high_speed=100,
-        annotation=InterfaceAnnotation(is_wan_circuit=True, provider="ACME"),
+        annotation=InterfaceAnnotation(is_wan_circuit=True, carrier="ACME"),
     )
     minutes(fleet, iface, LAST_15, in_bps=1e8)
     minutes(fleet, wan, LAST_15, in_bps=5e7)
     service = rankings(fleet)
-    by_provider = service.top_utilization(RankingRequest(scope=InterfaceScope(provider="acme")))
-    assert [r.interface.name for r in by_provider.rows] == ["Gi0/0/5"]
-    assert by_provider.candidates == 1
+    by_carrier = service.top_utilization(RankingRequest(scope=InterfaceScope(carrier="acme")))
+    assert [r.interface.name for r in by_carrier.rows] == ["Gi0/0/5"]
+    assert by_carrier.candidates == 1
     wan_only = service.top_utilization(RankingRequest(scope=InterfaceScope(wan_only=True), limit=1))
     assert [r.rank for r in wan_only.rows] == [1]
     for bad in (0, 101):

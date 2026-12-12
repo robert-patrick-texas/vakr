@@ -207,7 +207,7 @@ def test_interface_invariants(overrides: dict[str, Any]) -> None:
     [
         {"interest": "primary"},
         {"sticky": 1},
-        {"provider": ""},
+        {"carrier": ""},
         {"contracted_bps": 0},
         {"display_rank": -1},
         {"site_override": "dal1"},
@@ -244,7 +244,7 @@ def test_catalog_and_control_invariants() -> None:
     iface = s.interface(new_id(DeviceId))
     bad: list[Any] = [
         lambda: s.site(code=""),
-        lambda: s.site(timezone=" UTC"),
+        lambda: s.site(time_zone=" UTC"),
         lambda: s.tag(description=None),
         lambda: s.group(name=" core"),
         lambda: s.collector(enabled="yes"),

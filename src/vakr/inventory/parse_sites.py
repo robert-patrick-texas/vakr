@@ -25,7 +25,7 @@ from vakr.inventory.model import SiteEntry
 from vakr.lifecycle.configmerge import known_zone
 from vakr.policy.reader import TableReader
 
-SITE_KEYS = frozenset({"name", "code", "region", "timezone", "description", "uuid"})
+SITE_KEYS = frozenset({"name", "code", "region", "time_zone", "description", "uuid"})
 
 
 def parse_site(
@@ -47,9 +47,9 @@ def parse_site(
     """
     before, r = len(issues), TableReader(table, at, issues, SITE_KEYS)
     name, code = fields.name(r, "name", required=True), fields.name(r, "code")
-    region, zone = fields.name(r, "region"), fields.name(r, "timezone")
+    region, zone = fields.name(r, "region"), fields.name(r, "time_zone")
     if zone is not None and not known_zone(zone):  # never localtime, the host's own zone
-        r.problem("timezone", f"{zone!r} is not an IANA timezone")
+        r.problem("time_zone", f"{zone!r} is not an IANA timezone")
     description, uuid = (r.text("description") or "").strip(), fields.uuid_value(r, "uuid")
     if name is None or len(issues) > before:
         return None

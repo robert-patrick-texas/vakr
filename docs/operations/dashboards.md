@@ -1,6 +1,6 @@
 # Custom dashboards
 
-Besides the built-in dashboards (overview, rankings, high-priority interfaces, WAN circuits), admins can build their own: the uplinks of every core switch on one page, the WAN circuits of one provider, the devices of one site. Everyone signed in can view them, and kiosk displays can show them, alone or in a rotation.
+Besides the built-in dashboards (overview, rankings, high-priority interfaces, WAN circuits), admins can build their own: the uplinks of every core switch on one page, the WAN circuits of one carrier, the devices of one site. Everyone signed in can view them, and kiosk displays can show them, alone or in a rotation.
 
 - [Viewing a dashboard](#viewing-a-dashboard)
 - [Building one](#building-one)
@@ -41,7 +41,7 @@ An interface's page has **Pin to dashboard** for admins. Choose a dashboard and 
 | Widget | Shows | Settings |
 |---|---|---|
 | Pinned interfaces | Interfaces you choose, across devices, in your order: state, rates, utilization, errors, age, and optionally a 24-hour graph card for each | Find interfaces with the search box (name, alias, description, device) and **Pin** them; order them with the arrows; **Show a graph card per interface** |
-| Interfaces | Every interface matching filters, high-priority, WAN, and sticky first | Site, tag, group, provider, interest (high or normal priority), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
+| Interfaces | Every interface matching filters, high-priority, WAN, and sticky first | Site, tag, group, carrier, interest (high or normal priority), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
 | Devices | Every device matching filters, Attention first, with Attention/Active/Offline counts | Site, tag, group; at least one; rows shown |
 | Ranking | Top utilization (p95) or top errors among the interfaces matching filters, exactly as the rankings page computes it | Ranking, window (15m, 1h, 6h, 24h), rows (1 to 25), filters (none means every interface) |
 
@@ -69,23 +69,23 @@ A pinned interface that is retired keeps its row with its names and "Retired: no
 
 ## The widget format
 
-The API takes and returns widgets as JSON (widget schema 1); unknown fields are refused, so a typo never drops a filter silently:
+The API takes and returns widgets as JSON (widget schema 2); unknown fields are refused, so a typo never drops a filter silently:
 
 ```json
 [
   {"kind": "pinned_interfaces", "title": "Uplinks",
    "interfaces": ["<interface uuid>", "<interface uuid>"], "graphs": true},
   {"kind": "interface_selection", "title": "Lumen at Dallas",
-   "criteria": {"site_id": "<site uuid>", "provider": "Lumen", "wan_only": true}, "limit": 25},
+   "criteria": {"site_id": "<site uuid>", "carrier": "Lumen", "wan_only": true}, "limit": 25},
   {"kind": "device_selection", "title": "Backbone", "criteria": {"group_id": "<group uuid>"}},
   {"kind": "ranking", "title": "Busiest WAN", "ranking": "utilization",
    "criteria": {"wan_only": true}, "window": "1h", "limit": 10}
 ]
 ```
 
-Interface criteria are `site_id`, `tag_id`, `group_id`, `provider`, `wan_only`, and `interest` (`primary` or `secondary`); device criteria the first three. UUIDs come from `GET /api/v1/sites`, `/tags`, `/groups`, and the interface endpoints ([API](api.md#endpoints)). A UUID that does not exist is refused with the widget's field path, such as `widgets[1].criteria.site_id`.
+Interface criteria are `site_id`, `tag_id`, `group_id`, `carrier`, `wan_only`, and `interest` (`primary` or `secondary`); device criteria the first three. UUIDs come from `GET /api/v1/sites`, `/tags`, `/groups`, and the interface endpoints ([API](api.md#endpoints)). A UUID that does not exist is refused with the widget's field path, such as `widgets[1].criteria.site_id`.
 
-Stored dashboards keep the schema version that wrote them. A later release that changes the format upgrades older dashboards when it reads them; a release older than the dashboard refuses to read it rather than guess, so going back to an older release can make newer dashboards unreadable until you update again.
+Stored dashboards keep the schema version that wrote them. A later release that changes the format upgrades older dashboards when it reads them, and the next save stores the new format. Widget schema 1 called the `carrier` filter `provider`; such a dashboard opens with its filter. A release older than the dashboard refuses to read it rather than guess, so going back to an older release can make newer dashboards unreadable until you update again.
 
 ## Limits
 

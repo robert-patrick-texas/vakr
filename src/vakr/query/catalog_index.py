@@ -1,7 +1,7 @@
 """A bounded in-memory index of the inventory, reused until metadata changes (12.1, 12.9).
 
 Global search, the global interface list, rankings, and the overview all
-need the whole inventory: names to match, sites and providers to group by,
+need the whole inventory: names to match, sites and carriers to group by,
 annotations to filter on. At MVP scale (100 devices, a few thousand
 discovered interfaces) one bounded read of every repository is cheap, and
 ``MetadataUnitOfWork.change_counter`` tells when it is stale, so

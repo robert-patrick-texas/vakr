@@ -48,7 +48,7 @@ class CriteriaView:
         site: Site name, if filtered by site.
         tag: Tag name, if filtered by tag.
         group: Group name, if filtered by group.
-        provider: Provider, if filtered by provider.
+        carrier: Carrier, if filtered by carrier.
         wan_only: Only WAN circuits.
         interest: ``primary`` or ``secondary``, if filtered by interest.
         text: The whole filter in words, such as ``site Dallas DC1, WAN only``.
@@ -57,7 +57,7 @@ class CriteriaView:
     site: str | None
     tag: str | None
     group: str | None
-    provider: str | None
+    carrier: str | None
     wan_only: bool
     interest: str | None
     text: str

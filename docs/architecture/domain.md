@@ -42,7 +42,7 @@ All records are frozen, slotted dataclasses that check their invariants in `__po
 |---|---|---|
 | `Device` | Polled device: poll address (canonical IP literal or RFC 1123 host name), preferred family, site, `AdminState`, per-device intervals and `ReachabilityStrategy`, credential **reference name**, comment, tags, groups | `name` |
 | `Interface` | Logical interface with persistent identity (see below) | none; list by device |
-| `InterfaceAnnotation` | Interest class (`PRIMARY` is the high-priority flag), sticky, `is_wan_circuit`, provider, circuit ID, contracted and capacity-override bps, site override, public-dashboard eligibility, display rank | n/a |
+| `InterfaceAnnotation` | Interest class (`PRIMARY` is the high-priority flag), sticky, `is_wan_circuit`, carrier, carrier circuit ID, contracted and capacity-override bps, site override, public-dashboard eligibility, display rank | n/a |
 | `Site`, `Tag`, `Group` | Navigation and policy scoping | `name` |
 | `Collector` | A polling position; every observation names one | `name` |
 | `CollectionPolicy` | Ordered rule document stored verbatim as JSON-compatible data; `vakr.policy` interprets it | `name` |

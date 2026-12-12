@@ -36,6 +36,7 @@ SAMPLE_INVENTORY = """\
 name = "dal1"
 code = "DAL1"
 region = "US-South"
+time_zone = "America/Chicago"
 
 [[devices]]
 name = "edge1.example.net"
@@ -59,8 +60,8 @@ device = "edge1.example.net"
 ifname = "Gi0/0/0"
 high_priority = true
 wan_circuit = true
-provider = "Example Carrier"
-circuit_id = "CKT-0001"
+carrier = "Example Carrier"
+carrier_circuit_id = "CKT-0001"
 contracted_bps = 100000000
 """
 

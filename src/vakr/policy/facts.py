@@ -74,16 +74,16 @@ class Annotations:
 
 @dataclass(frozen=True, slots=True)
 class Circuit:
-    """Provider circuit metadata on an interface (META-007).
+    """Carrier circuit metadata on an interface (META-007).
 
     Attributes:
-        provider: Carrier or ISP name.
-        circuit_id: Provider circuit identifier.
+        carrier: Carrier or ISP name.
+        carrier_circuit_id: Carrier circuit identifier.
         contracted_bps: Contracted rate in bits per second.
     """
 
-    provider: str | None = None
-    circuit_id: str | None = None
+    carrier: str | None = None
+    carrier_circuit_id: str | None = None
     contracted_bps: int | None = None
 
 
@@ -164,8 +164,8 @@ class MatchField(StrEnum):
     PHYSICAL = "physical"
     ADMIN_STATUS = "admin_status"
     OPER_STATUS = "oper_status"
-    PROVIDER = "provider"
-    CIRCUIT_ID = "circuit_id"
+    CARRIER = "carrier"
+    CARRIER_CIRCUIT_ID = "carrier_circuit_id"
 
 
 TYPED_FIELDS: Mapping[MatchField, tuple[str, ...]] = {
@@ -236,8 +236,8 @@ _ACCESSORS: Mapping[MatchField, Callable[[InterfaceFacts], tuple[str, ...]]] = {
     MatchField.PHYSICAL: lambda f: _state(f.physical),
     MatchField.ADMIN_STATUS: lambda f: _state(f.admin_status),
     MatchField.OPER_STATUS: lambda f: _state(f.oper_status),
-    MatchField.PROVIDER: lambda f: _one(f.circuit.provider),
-    MatchField.CIRCUIT_ID: lambda f: _one(f.circuit.circuit_id),
+    MatchField.CARRIER: lambda f: _one(f.circuit.carrier),
+    MatchField.CARRIER_CIRCUIT_ID: lambda f: _one(f.circuit.carrier_circuit_id),
 }
 
 

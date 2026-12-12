@@ -130,10 +130,12 @@ Every entry under `match` is a list of patterns. A condition matches when **any*
 | `iftype` | IANAifType number: `6` Ethernet, `24` loopback, `53` virtual/SVI, `131` tunnel, `161` port-channel | digits only |
 | `ifindex` | Current `ifIndex`, as digits (a match field only; never identity) | digits only |
 | `addresses` | Interface addresses as `address/prefix`, IPv6 in lowercase compressed form (`2001:db8::1/64`) | ignored |
-| `provider`, `circuit_id` | Circuit metadata | ignored |
+| `carrier`, `carrier_circuit_id` | Circuit metadata | ignored |
 | `physical` | `true` or `false` (not a pattern list) | |
 | `admin_status` | List of `up`, `down`, `testing` | |
 | `oper_status` | List of `up`, `down`, `testing`, `unknown`, `dormant`, `not_present`, `lower_layer_down` | |
+
+The old field names `provider` and `circuit_id` are refused, and the message gives the new ones. `policies.toml` has no version, so `vakr config upgrade` doesn't change it: edit such a rule by hand.
 
 "Ignored" means globs and `re:` patterns ignore case. `exact:` patterns always compare case, on every field.
 
@@ -254,7 +256,7 @@ A facts file lists interfaces; the keys match the rule match fields ([full examp
 device = { name = "edge-rtr1", address = "192.0.2.1", site = "nyc01", groups = ["wan-routers"] }
 interface = { ifindex = 20, ifname = "Vlan100", ifalias = "", iftype = 53, physical = false, admin_status = "up", oper_status = "up" }
 annotations = { tags = ["mgmt"] }          # optional: interest, high_priority, sticky, wan_circuit, display_rank, tags
-circuit = { provider = "Carrier-X" }       # optional: provider, circuit_id, contracted_bps
+circuit = { carrier = "Carrier-X" }       # optional: carrier, carrier_circuit_id, contracted_bps
 ```
 
 Status values may be names (`lower_layer_down` or `lowerLayerDown`) or the numbers the agent sends (`7`).

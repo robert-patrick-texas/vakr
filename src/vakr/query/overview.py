@@ -14,8 +14,8 @@ feeds the stores can support today:
 - rediscovery: no store records discovery runs yet, so the feed says
   "not available" rather than showing an empty list.
 
-``browse`` is the device list filtered by site, tag, group, provider (any
-interface with that provider), or admin state (UI-009).
+``browse`` is the device list filtered by site, tag, group, carrier (any
+interface with that carrier), or admin state (UI-009).
 
 Dependencies:
     vakr.query.service and the M4 query services; vakr.ingest.incidents (type only).
@@ -66,22 +66,22 @@ class DeviceScope:
         site_id: Only devices at this site.
         tag_id: Only devices with this tag.
         group_id: Only devices in this group.
-        provider: Only devices with an interface of this provider (case-insensitive).
+        carrier: Only devices with an interface of this carrier (case-insensitive).
         admin_state: Only devices in this admin state.
     """
 
     site_id: SiteId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
-    provider: str | None = None
+    carrier: str | None = None
     admin_state: AdminState | None = None
 
-    def matches(self, device: Device, providers: set[str]) -> bool:
+    def matches(self, device: Device, carriers: set[str]) -> bool:
         """Tell whether a device is in scope.
 
         Args:
             device: The device.
-            providers: Case-folded provider names on the device's interfaces.
+            carriers: Case-folded carrier names on the device's interfaces.
 
         Returns:
             bool: True when every set filter matches.
@@ -93,7 +93,7 @@ class DeviceScope:
             (self.site_id is None or device.site_id == self.site_id)
             and (self.tag_id is None or self.tag_id in device.tags)
             and (self.group_id is None or self.group_id in device.groups)
-            and (self.provider is None or self.provider.casefold() in providers)
+            and (self.carrier is None or self.carrier.casefold() in carriers)
             and (self.admin_state is None or device.admin_state is self.admin_state)
         )
 
@@ -221,7 +221,7 @@ class OverviewQueries(StatusQueries):
     def browse(
         self, scope: DeviceScope, request: DeviceListRequest | None = None
     ) -> DeviceListView:
-        """Return the device list filtered by site, tag, group, provider, or admin state (UI-009).
+        """Return the device list filtered by site, tag, group, carrier, or admin state (UI-009).
 
         Args:
             scope: The grouping filter.
@@ -237,16 +237,16 @@ class OverviewQueries(StatusQueries):
         include = request.include_retired or scope.admin_state is AdminState.RETIRED
         judged = self._judge(include_retired=include)
         index = self._index.get()
-        providers: dict[object, set[str]] = {}
+        carriers: dict[object, set[str]] = {}
         for i in index.interfaces:
-            if i.annotation.provider:
-                providers.setdefault(i.device_id, set()).add(i.annotation.provider.casefold())
+            if i.annotation.carrier:
+                carriers.setdefault(i.device_id, set()).add(i.annotation.carrier.casefold())
         devices = {d.id: d for d in judged.inv.devices}
         chosen = [
             r
             for r in judged.rows
             if matches(r, request)
-            and scope.matches(devices[r.device_id], providers.get(r.device_id, set()))
+            and scope.matches(devices[r.device_id], carriers.get(r.device_id, set()))
         ]
         listed = ordered(chosen, request.sort)
         page = listed[request.offset : request.offset + request.limit]

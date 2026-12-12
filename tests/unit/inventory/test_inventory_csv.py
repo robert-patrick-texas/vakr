@@ -156,7 +156,7 @@ def test_csv_rows_fail_exactly_where_toml_tables_fail() -> None:
 
 
 def test_header_rules() -> None:
-    """E.38: unknown, repeated, and unnamed columns; cell counts; kind detection.
+    """E.38: unknown, renamed, repeated, and unnamed columns; cell counts; kind detection.
 
     Args:
         None
@@ -171,6 +171,10 @@ def test_header_rules() -> None:
         "devices.csv: row 1, column colour: unknown column; expected one of: address, "
         "address_family, admin_state, comment, credential, discovery_interval, groups, interval, "
         "managed_by, name, reachability, site, tags, uuid",
+    ]
+    assert problems(b"device,ifname,provider,circuit_id\nr1,Gi1,Example ISP,CKT-1\n") == [
+        "devices.csv: row 1, column provider: unknown column; it is now carrier",  # E.41
+        "devices.csv: row 1, column circuit_id: unknown column; it is now carrier_circuit_id",
     ]
     assert problems(b"name,NAME,,address\nr1,r1,,x\nr2\n") == [
         "devices.csv: row 1, column name: repeated column",

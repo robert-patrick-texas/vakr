@@ -254,8 +254,8 @@ def test_e19_claim_then_govern_then_release() -> None:
                                        "cli:netops", CLOCK)  # fmt: skip
     assert claimed.managed_by == FILE_OWNER
     assert claimed.annotation.interest is InterestClass.PRIMARY
-    assert claimed.annotation.provider == "Example Carrier"
-    assert "provider: none -> Example Carrier" in changes
+    assert claimed.annotation.carrier == "Example Carrier"
+    assert "carrier: none -> Example Carrier" in changes
     with pytest.raises(ClaimError, match="already governed"):
         claim_interface(factory, doc(), "edge1.example.net", "Gi0/0/0", "cli:netops", CLOCK)
     with factory() as uow:
@@ -267,14 +267,14 @@ def test_e19_claim_then_govern_then_release() -> None:
     assert plan_text(factory, doc()) == ["inventory.toml: no changes"]
     edited = SAMPLE_INVENTORY.replace('"CKT-0001"', '"CKT-0002"')
     plan, _ = apply_inventory(factory, doc(edited), CHECKS, "cli:netops", CLOCK)
-    assert plan.changes[0].details == ("circuit_id: CKT-0001 -> CKT-0002",)
+    assert plan.changes[0].details == ("carrier_circuit_id: CKT-0001 -> CKT-0002",)
     bare = SAMPLE_INVENTORY.split("[[interface_annotations]]")[0]
     released, _ = apply_inventory(factory, doc(bare), CHECKS, "cli:netops", CLOCK)
     assert released.changes[0].action.value == "release"
     with factory() as uow:
         (gi0,) = [i for i in device_interfaces(uow, edge.id) if i.if_name == "Gi0/0/0"]
     assert gi0.managed_by == API_MANAGED
-    assert gi0.annotation.provider is None
+    assert gi0.annotation.carrier is None
 
 
 def test_claim_refusals_explain_themselves() -> None:

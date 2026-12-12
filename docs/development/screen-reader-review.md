@@ -122,7 +122,7 @@ This serves the production build with the production Content-Security-Policy, so
 
 | # | Do | Expected |
 |---|---|---|
-| 6.1 | Read the identity and circuit metadata. | Name, alias, description, device, WAN circuit, provider, circuit ID, and contracted rate are each read with a label. |
+| 6.1 | Read the identity and circuit metadata. | Name, alias, description, device, WAN circuit, carrier, carrier circuit ID, and contracted rate are each read with a label. |
 | 6.2 | Read the traffic and error graphs. | Steps 5.3 to 5.6 hold for each graph. Interface gaps and invalid-baseline markers are described in words. |
 | 6.3 | Read the state timeline. | The segment table is always present: start, end, admin state, oper state, and samples. "No data" is read for a stretch without samples, never "up". The ECharts picture beside it is decorative, or is described by the table. |
 | 6.4 | Read the identity history. | It is a table with headers. Earlier `ifIndex` values are read with their dates. |
@@ -143,7 +143,7 @@ This serves the production build with the production Content-Security-Policy, so
 | 8.1 | Read the dashboards list. | The built-in and custom dashboards are links with names and descriptions. |
 | 8.2 | Create a dashboard (`/dashboards/new`). | Name, description, and refresh fields have labels. Each limit, such as 15 s to 1 h, is reachable as text, not only as a placeholder. |
 | 8.3 | Add a pinned-interfaces widget and search for interfaces. | The results are a list named "Interfaces found". Choosing one announces it as pinned. Each pinned interface has buttons "Move <interface> up", "Move <interface> down", and "Unpin <interface>". |
-| 8.4 | Add an interface-selection widget. | The site, tag, group, provider, WAN, and interest fields all have labels. "Rows shown" has a label and its limit. |
+| 8.4 | Add an interface-selection widget. | The site, tag, group, carrier, WAN, and interest fields all have labels. "Rows shown" has a label and its limit. |
 | 8.5 | Reorder the widgets. | The buttons are "Move widget 2 up" and similar. After a move, focus stays on the moved widget's control, or on the same button, and the new position can be heard. |
 | 8.6 | Save. | "Saved <name>." is announced once. Invalid input is announced with the field named. |
 | 8.7 | Open the same dashboard in two tabs, save in one, then save in the other. | The conflict is announced, and you are offered a reload. Nothing is silently overwritten. |

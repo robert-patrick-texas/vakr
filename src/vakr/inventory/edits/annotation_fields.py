@@ -21,8 +21,8 @@ from vakr.domain.interfaces import Interface
 from vakr.inventory.edits.fields import parse_one
 from vakr.inventory.model import AnnotationEntry
 
-ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "provider",
-                   "circuit_id", "contracted_bps", "capacity_override_bps", "comment",
+ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier",
+                   "carrier_circuit_id", "contracted_bps", "capacity_override_bps", "comment",
                    "tags")  # fmt: skip
 """Annotation fields an edit may set (META-007, META-011, META-013)."""
 
@@ -62,8 +62,8 @@ def annotation_table(iface: Interface, tags: tuple[str, ...]) -> dict[str, Any]:
     a = iface.annotation
     return {
         "interest": a.interest.value, "sticky": a.sticky, "wan_circuit": a.is_wan_circuit,
-        "provider": a.provider, "circuit_id": a.circuit_id, "contracted_bps": a.contracted_bps,
-        "capacity_override_bps": a.capacity_override_bps,
+        "carrier": a.carrier, "carrier_circuit_id": a.carrier_circuit_id,
+        "contracted_bps": a.contracted_bps, "capacity_override_bps": a.capacity_override_bps,
         "public_dashboard_eligible": a.public_dashboard, "display_rank": a.display_rank,
         "comment": iface.comment, "tags": list(tags),
     }  # fmt: skip

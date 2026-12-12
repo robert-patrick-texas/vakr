@@ -298,7 +298,7 @@ def test_every_match_field_reads_its_fact() -> None:
         addresses=("198.51.100.2/30",),
         physical=None,
         annotations=Annotations(tags=("carrier-x",)),
-        circuit=Circuit(provider="Carrier-X", circuit_id="ABC12345"),
+        circuit=Circuit(carrier="Carrier-X", carrier_circuit_id="ABC12345"),
     )
     expected = {
         MatchField.DEVICE: ("edge-rtr1",),
@@ -317,8 +317,8 @@ def test_every_match_field_reads_its_fact() -> None:
         MatchField.PHYSICAL: (),
         MatchField.ADMIN_STATUS: ("up",),
         MatchField.OPER_STATUS: ("up",),
-        MatchField.PROVIDER: ("Carrier-X",),
-        MatchField.CIRCUIT_ID: ("ABC12345",),
+        MatchField.CARRIER: ("Carrier-X",),
+        MatchField.CARRIER_CIRCUIT_ID: ("ABC12345",),
     }
     assert {f: field_values(facts, f, ("isp",)) for f in MatchField} == expected
     assert field_values(edge("Vlan100"), MatchField.PHYSICAL) == ("false",)

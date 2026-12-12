@@ -42,7 +42,7 @@ class IfaceSpec:
         sticky: Pinned to the top (``sticky``).
         wan: A WAN circuit.
         primary: Primary interest (high priority, META-011).
-        provider: Carrier.
+        carrier: Carrier.
         circuit: Circuit ID.
         contracted_mbps: Contracted rate, Mbit/s.
         speed_mbps: ``ifHighSpeed``.
@@ -58,7 +58,7 @@ class IfaceSpec:
     sticky: bool = False
     wan: bool = False
     primary: bool = False
-    provider: str | None = None
+    carrier: str | None = None
     circuit: str | None = None
     contracted_mbps: int | None = None
     speed_mbps: int = 1000
@@ -116,10 +116,10 @@ def _core1_interfaces() -> tuple[IfaceSpec, ...]:
         None
     """
     special = (
-        IfaceSpec("Gi0/0/1", 1, "ACME internet", wan=True, provider="ACME", circuit="ACME-1001",
+        IfaceSpec("Gi0/0/1", 1, "ACME internet", wan=True, carrier="ACME", circuit="ACME-1001",
                   contracted_mbps=500, history_h=24, mac="00:00:5e:00:53:11",
                   addresses=("192.0.2.1/30",)),
-        IfaceSpec("Gi0/0/2", 2, "Globex MPLS", wan=True, provider="Globex", circuit="GLX-2002",
+        IfaceSpec("Gi0/0/2", 2, "Globex MPLS", wan=True, carrier="Globex", circuit="GLX-2002",
                   contracted_mbps=200, history_h=24, addresses=("198.51.100.1/30",)),
         IfaceSpec("Gi0/0/3", 3, "server farm", primary=True),
         IfaceSpec("Gi0/0/4", 4, "storage", primary=True),
@@ -153,7 +153,7 @@ DIST1_INTERFACES = (
     IfaceSpec("Te0/0/6", 6, "uplink spare", history_h=1),
     *_small(("Gi0/0/1", "Gi0/0/2", "Gi0/0/3", "Gi0/0/4")),
 )
-EDGE_WAN = IfaceSpec("Gi0/0/0", 1, "Globex branch", wan=True, provider="Globex", circuit="GLX-77",
+EDGE_WAN = IfaceSpec("Gi0/0/0", 1, "Globex branch", wan=True, carrier="Globex", circuit="GLX-77",
                      contracted_mbps=100, history_h=1)  # fmt: skip
 
 DEVICES = (

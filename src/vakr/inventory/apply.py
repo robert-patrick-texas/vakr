@@ -97,14 +97,14 @@ def _site(run: _Run, change: Change, entry: SiteEntry) -> UUID:
     if change.record_id is None:
         site = run.uow.sites.add(Site(
             SiteId(entry.uuid or new_id(SiteId)), entry.name, entry.code, FILE_OWNER,
-            entry.region, entry.timezone, entry.description,
+            entry.region, entry.time_zone, entry.description,
         ))  # fmt: skip
     else:
         key = SiteId(change.record_id)
         stored = found(run.uow.sites.get(key), "site", key)
         site = run.uow.sites.update(replace(
             stored, name=entry.name, code=entry.code, region=entry.region,
-            timezone=entry.timezone, description=entry.description,
+            time_zone=entry.time_zone, description=entry.description,
         ), writer=FILE_OWNER)  # fmt: skip
     run.sites[site.name] = site.id
     return site.id

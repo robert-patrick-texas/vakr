@@ -30,21 +30,21 @@ The bar at the top has every section, a search box, your name and role, the rele
 
 | Page | Address | What it shows |
 |---|---|---|
-| Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events, and quick filters by provider, site, tag, and group. |
-| Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Filter by status, freshness, site, tag, group, collector, provider, and admin state; sort by state, name, site, or age; choose the page size and compact rows. The filters stay in the address, so you can bookmark or share a view. |
+| Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events, and quick filters by carrier, site, tag, and group. |
+| Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Filter by status, freshness, site, tag, group, collector, carrier, and admin state; sort by state, name, site, or age; choose the page size and compact rows. The filters stay in the address, so you can bookmark or share a view. |
 | A device | `/devices/<uuid>` | The header (state, address, site, tags, admin state, collector and last poll, each position's own verdict), every fact vakr has (ICMP, latency, jitter, SNMP, `sysUpTime` with its disclaimer, intervals, comment), the reachability graph, the interfaces, and open identity reviews. **Table** lists the high-priority interfaces in full and the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**); **Graphs** shows a small traffic graph per interface, 12 per page. |
 | Add a device | `/devices/new` | The device form (admins): name, poll address, site, SNMP credential name, tags, groups, admin state, intervals, reachability, address family, and comment. See [adding and changing devices](#adding-and-changing-devices). |
 | Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). |
-| Interfaces | `/interfaces` | Every interface, sticky, WAN, and high-priority first, with state, lifecycle, rates, utilization, packets, errors, capacity, addresses, and age. Filter by site, tag, group, provider, WAN, interest, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
+| Interfaces | `/interfaces` | Every interface, sticky, WAN, and high-priority first, with state, lifecycle, rates, utilization, packets, errors, capacity, addresses, and age. Filter by site, tag, group, carrier, WAN, interest, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
 | An interface | `/interfaces/<uuid>` | Identity and circuit metadata, its classification (interest, flags, vakr tags and description tags, and whether it is still not yet classified), current values, traffic, utilization, packets, and errors over a chosen range, the admin/oper state timeline, and the identity history with earlier `ifIndex` values. Admins can change the annotation there. |
-| Sites | `/sites` | Sites, tags, groups, providers, and admin states, each leading to the matching devices or interfaces. |
+| Sites | `/sites` | Sites, tags, groups, carriers, and admin states, each leading to the matching devices or interfaces. |
 | Dashboards | `/dashboards` | The built-in dashboards (overview, rankings, high priority, WAN circuits) and the custom dashboards admins define ([dashboards](dashboards.md)). |
 | Rankings | `/rankings` | Top utilization (p95 of the window against capacity) and top errors, 10 to 100 rows, with coverage per row, interfaces left out and why, and CSV/JSON downloads. |
 | High priority | `/high-priority` | Every high-priority (primary-interest) interface. |
-| WAN circuits | `/wan` | Circuits with provider, circuit ID, contracted rate, and current use. |
+| WAN circuits | `/wan` | Circuits with carrier, carrier circuit ID, contracted rate, and current use. |
 | Collectors/Health | `/collectors` | Each collector with its state, report age, and spool use, and the API's own components. |
 | Identity reviews | `/identity-reviews` | Interfaces that discovery could not match with certainty. Admins decide them here. |
-| Search | `/search?q=` | Devices, interfaces, sites, providers, circuits, tags, and groups whose names contain the text. Every hit opens its page, so any interface's history is two steps from the search box. |
+| Search | `/search?q=` | Devices, interfaces, sites, carriers, circuits, tags, and groups whose names contain the text. Every hit opens its page, so any interface's history is two steps from the search box. |
 | Admin | `/admin` | Admin tasks and the newest manual rediscoveries (admins only). |
 
 ## What the page states mean
@@ -129,7 +129,7 @@ On **Devices**, an admin ticks devices (or **Select all on this page**); the sel
 
 ## Classifying interfaces
 
-On an interface's page, **Classification** shows the interest class, the sticky and WAN flags, the vakr tags and the tags its description gives it, and whether it is still **not yet classified**. Admins change the annotation in the form below it: interest (high priority is the primary class), sticky, WAN circuit, provider, circuit ID, contracted rate and capacity override (whole bits per second), vakr tags, and comment. Description tags are not edited here; they follow the description.
+On an interface's page, **Classification** shows the interest class, the sticky and WAN flags, the vakr tags and the tags its description gives it, and whether it is still **not yet classified**. Admins change the annotation in the form below it: interest (high priority is the primary class), sticky, WAN circuit, carrier, carrier circuit ID, contracted rate and capacity override (whole bits per second), vakr tags, and comment. Description tags are not edited here; they follow the description.
 
 To work through the interfaces nobody has classified, open **Interfaces**, tick **Only not yet classified**, select the rows (or **Select all on this page**), name the vakr tags to add or remove, and choose **Apply**. One change covers up to 500 interfaces and is all or nothing: if `inventory.toml` governs any of them, nothing changes and the page names them. Tagged interfaces leave the "not yet classified" list. The same filter is under **Show other interfaces** on each device's page.
 

@@ -212,8 +212,8 @@ class InterfaceListRequest:
 
     Attributes:
         search: Case-insensitive substring of device, interface, alias,
-            description, provider, circuit, or site; empty matches all.
-        scope: Filters (device, site, tag, group, provider, WAN, interest, lifecycle).
+            description, carrier, circuit, or site; empty matches all.
+        scope: Filters (device, site, tag, group, carrier, WAN, interest, lifecycle).
         sort: Order.
         offset: Index of the first row.
         limit: Rows per page, 1 to 500.
@@ -288,8 +288,8 @@ def matches_text(index: CatalogIndex, iface: Interface, needle: str) -> bool:
         iface.if_name,
         iface.if_alias,
         iface.if_descr,
-        a.provider or "",
-        a.circuit_id or "",
+        a.carrier or "",
+        a.carrier_circuit_id or "",
         site.name if site else "",
     )
     return any(needle in t.casefold() for t in texts)

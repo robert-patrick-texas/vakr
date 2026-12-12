@@ -96,8 +96,8 @@ class InterfaceAnnotation:
         interest: How often operators look at the interface.
         sticky: Keep monitoring even when discovery stops seeing it.
         is_wan_circuit: The interface is a WAN circuit (``wan_circuit`` in files).
-        provider: ISP or carrier name.
-        circuit_id: Carrier circuit ID.
+        carrier: ISP or carrier name.
+        carrier_circuit_id: Carrier circuit ID.
         contracted_bps: Contracted or committed rate, bits per second.
         capacity_override_bps: Capacity to use instead of ``ifSpeed``.
         site_override: Site for this interface when it differs from the device's.
@@ -108,8 +108,8 @@ class InterfaceAnnotation:
     interest: InterestClass = InterestClass.SECONDARY
     sticky: bool = False
     is_wan_circuit: bool = False
-    provider: str | None = None
-    circuit_id: str | None = None
+    carrier: str | None = None
+    carrier_circuit_id: str | None = None
     contracted_bps: int | None = None
     capacity_override_bps: int | None = None
     site_override: SiteId | None = None
@@ -131,8 +131,8 @@ class InterfaceAnnotation:
         require_enum(self.interest, InterestClass, "interest")
         require_bool(self.sticky, "sticky")
         require_bool(self.is_wan_circuit, "is_wan_circuit")
-        require_name(self.provider, "provider", optional=True)
-        require_name(self.circuit_id, "circuit_id", optional=True)
+        require_name(self.carrier, "carrier", optional=True)
+        require_name(self.carrier_circuit_id, "carrier_circuit_id", optional=True)
         require_int(self.contracted_bps, "contracted_bps", minimum=1, optional=True)
         require_int(self.capacity_override_bps, "capacity_override_bps", minimum=1, optional=True)
         require_uuid(self.site_override, "site_override", optional=True)

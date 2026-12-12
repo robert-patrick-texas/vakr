@@ -77,9 +77,9 @@ class MetadataCrudContract:
             if_speed=1_000_000_000, if_high_speed=1000, addresses=("10.0.0.1/30", "2001:db8::1/64"),
             comment="to ISP", tags=frozenset({tag.id}), description_tags=frozenset({tag.id}),
             annotation=InterfaceAnnotation(interest=InterestClass.PRIMARY, sticky=True,
-                is_wan_circuit=True, provider="Carrier", circuit_id="C-1", contracted_bps=10**9,
-                capacity_override_bps=5 * 10**8, site_override=site.id, public_dashboard=True,
-                display_rank=1),
+                is_wan_circuit=True, carrier="Carrier", carrier_circuit_id="C-1",
+                contracted_bps=10**9, capacity_override_bps=5 * 10**8, site_override=site.id,
+                public_dashboard=True, display_rank=1),
         )  # fmt: skip
         pol, col = s.policy(), s.collector()
         gone = s.site("Closed DC9", code="CLS9", retired=True)  # E.37: the soft delete

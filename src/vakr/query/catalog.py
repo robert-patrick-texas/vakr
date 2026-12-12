@@ -182,13 +182,13 @@ class CatalogQueries:
         limit: int = MAX_PAGE_LIMIT,
         collector_id: CollectorId | None = None,
     ) -> InterfaceListView:
-        """Return WAN circuits with provider, circuit, contracted rate, and state (DASH-002).
+        """Return WAN circuits with carrier, circuit, contracted rate, and state (DASH-002).
 
-        Group them by ``ref.provider`` or ``ref.site`` for the provider and
+        Group them by ``ref.carrier`` or ``ref.site`` for the carrier and
         site views (UI-008); rows are in name order so groups stay stable.
 
         Args:
-            scope: Further filters (site, provider, tag, ...); WAN only is always applied.
+            scope: Further filters (site, carrier, tag, ...); WAN only is always applied.
             limit: Rows, 1 to 500.
             collector_id: Position whose current values to show.
 
@@ -205,7 +205,7 @@ class CatalogQueries:
             base.site_id,
             base.tag_id,
             base.group_id,
-            base.provider,
+            base.carrier,
             True,
             base.interest,
             base.lifecycle,
@@ -267,7 +267,7 @@ class CatalogQueries:
                           collector.position if collector else "")  # fmt: skip
 
     def search(self, text: str, per_kind: int = SEARCH_HITS_PER_KIND) -> SearchView:
-        """Search devices, interfaces, sites, providers, circuits, tags, and groups (12.1).
+        """Search devices, interfaces, sites, carriers, circuits, tags, and groups (12.1).
 
         Args:
             text: Search text, at most 256 characters; plain substring, no patterns.

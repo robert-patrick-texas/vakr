@@ -31,7 +31,7 @@ Errors follow one pattern. A request that is out of bounds raises `ValidationErr
 
 `InterfaceListRequest(search="", scope=InterfaceScope(), sort=InterfaceSort.PRIORITY, offset=0, limit=100, collector_id=None)` pages through results by offset with `total` and `next_offset`. A page holds 1 to 500 rows, and search text is at most 256 characters (API-005).
 
-`InterfaceScope` filters by `device_id`, `site_id` (the interface's site override, else its device's site), `tag_id` (the interface's operator or description tags, or its device's tags), `group_id` (the device's groups), `provider` (case-insensitive exact name), `wan_only`, `interest`, and `lifecycle`. Retired interfaces and interfaces of retired devices are hidden unless `include_retired` is set. `DeviceScope` filters `browse` by site, tag, group, provider (devices with any interface of that provider), or admin state (UI-009).
+`InterfaceScope` filters by `device_id`, `site_id` (the interface's site override, else its device's site), `tag_id` (the interface's operator or description tags, or its device's tags), `group_id` (the device's groups), `carrier` (case-insensitive exact name), `wan_only`, `interest`, and `lifecycle`. Retired interfaces and interfaces of retired devices are hidden unless `include_retired` is set. `DeviceScope` filters `browse` by site, tag, group, carrier (devices with any interface of that carrier), or admin state (UI-009).
 
 ## Source choice (10.6)
 
@@ -67,7 +67,7 @@ Traffic graphs carry `references`. One is `capacity`: the RATE-008 denominator w
 
 ## Timezone
 
-All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (TIME-001, TIME-004). `window.timezone` names the zone to draw in, the master time zone (TIME-002, TIME-003, ADR-039). That is `time.timezone`, `America/New_York` by default. A name that is not an IANA zone in the host's tz database, such as `localtime`, gives the default zone. The host's own zone plays no part. `window.site_timezone` is the subject's site zone when that site has one.
+All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (TIME-001, TIME-004). `window.timezone` names the zone to draw in, the master time zone (TIME-002, TIME-003, ADR-039). That is `time.timezone`, `America/New_York` by default. A name that is not an IANA zone in the host's tz database, such as `localtime`, gives the default zone. The host's own zone plays no part. `window.site_time_zone` is the subject's site zone when that site has one.
 
 ## Latency "smoke" and state timelines
 
@@ -96,8 +96,8 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 `CatalogQueries` works over a bounded in-memory index of the inventory: at most 5,000 devices and 20,000 interfaces (E.29). It rereads the index only when `MetadataUnitOfWork.change_counter()` moves. Collectors are reread every time, because the counter does not cover them.
 
 - **Interface list.** The `priority` order puts sticky interfaces first, then WAN circuits, then primary interfaces (the high-priority annotation, META-011), then `display_rank`, then natural device and interface names (UI-017, DASH-001). `name`, `traffic`, and `utilization` sort the other ways; the measured sorts put interfaces without a value last. Each row's `current` is the same `InterfaceRow` the device screen shows, from one position.
-- **WAN circuits.** `wan_circuits` lists WAN interfaces with provider, circuit ID, contracted rate, site, and current values. Group the rows by `ref.provider` or `ref.site` for the provider and site views (DASH-002, UI-008).
-- **Search.** `search` matches a case-insensitive plain substring, never a pattern (SEC-019). It matches devices by name, poll address, or UUID; interfaces by `ifName`, `ifAlias`, `ifDescr`, or UUID; sites by name or code; and providers, circuit IDs, tags, and groups. It returns up to 50 hits per kind, plus totals. Interface and circuit hits carry `interface_id` and `device_id`, so a client opens the full history straight from the result (UI-017). The API filters results by permission (12.1).
+- **WAN circuits.** `wan_circuits` lists WAN interfaces with carrier, carrier circuit ID, contracted rate, site, and current values. Group the rows by `ref.carrier` or `ref.site` for the carrier and site views (DASH-002, UI-008).
+- **Search.** `search` matches a case-insensitive plain substring, never a pattern (SEC-019). It matches devices by name, poll address, or UUID; interfaces by `ifName`, `ifAlias`, `ifDescr`, or UUID; sites by name or code; and carriers, circuit IDs, tags, and groups. It returns up to 50 hits per kind, plus totals. Interface and circuit hits carry `interface_id` and `device_id`, so a client opens the full history straight from the result (UI-017). The API filters results by permission (12.1).
 
 ## Overview (12.2)
 
@@ -108,7 +108,7 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 - `high_priority` and `wan`: up to 25 rows each;
 - `top_utilization` and `top_errors`: the 15-minute window by default;
 - `events`: four feeds;
-- `filters`: providers, sites, tags, groups, and the WAN circuit count.
+- `filters`: carriers, sites, tags, groups, and the WAN circuit count.
 
 The event feeds are `restart` (management-agent restarts detected within `status.recent_restart_window`, per position), `rediscovery`, `identity_review` (open reviews, newest first), and `telemetry_loss` (spool incidents of the last 24 hours, from the injected reader). The `rediscovery` feed is always `available=False`, because no store records discovery runs yet. A feed without a source says so in `reason` and is never just empty (UI-014).
 

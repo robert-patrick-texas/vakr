@@ -3,7 +3,7 @@
 ``InterfaceScope`` is the filter set every M4 interface view accepts: by
 device, site (the interface's override, else its device's), tag (the
 interface's operator or description tags, or its device's tags), device
-group, provider (case-insensitive exact name), WAN circuits only, interest
+group, carrier (case-insensitive exact name), WAN circuits only, interest
 class (``primary`` is the high-priority annotation, META-011),
 lifecycle, and "not yet classified" (META-013: no interest, sticky, or WAN
 annotation, no vakr tag, and no description-keyword tag). Retired
@@ -18,7 +18,7 @@ Safety:
     Pure; filters compare IDs, enums, and case-folded names only.
 
 Example:
-    >>> InterfaceScope().include_retired, InterfaceScope(provider="ACME").provider
+    >>> InterfaceScope().include_retired, InterfaceScope(carrier="ACME").carrier
     (False, 'ACME')
 """
 
@@ -44,7 +44,7 @@ class InterfaceScope:
         site_id: Only interfaces at this site.
         tag_id: Only interfaces with this tag, or on a device with it.
         group_id: Only interfaces of devices in this group.
-        provider: Only circuits of this provider (case-insensitive).
+        carrier: Only circuits of this carrier (case-insensitive).
         wan_only: Only WAN circuits.
         interest: Only this interest class.
         lifecycle: Only this lifecycle state; overrides ``include_retired``.
@@ -56,7 +56,7 @@ class InterfaceScope:
     site_id: SiteId | None = None
     tag_id: TagId | None = None
     group_id: GroupId | None = None
-    provider: str | None = None
+    carrier: str | None = None
     wan_only: bool = False
     interest: InterestClass | None = None
     lifecycle: InterfaceLifecycle | None = None
@@ -113,7 +113,7 @@ class InterfaceScope:
         return self._annotation_ok(iface) and self._inventory_ok(index, iface)
 
     def _annotation_ok(self, iface: Interface) -> bool:
-        """Apply the WAN, provider, and "not yet classified" filters.
+        """Apply the WAN, carrier, and "not yet classified" filters.
 
         Args:
             iface: The interface.
@@ -127,8 +127,8 @@ class InterfaceScope:
         a = iface.annotation
         if (self.wan_only and not a.is_wan_circuit) or (self.unclassified and classified(iface)):
             return False
-        wanted = self.provider.casefold() if self.provider else None
-        return wanted is None or (a.provider or "").casefold() == wanted
+        wanted = self.carrier.casefold() if self.carrier else None
+        return wanted is None or (a.carrier or "").casefold() == wanted
 
 
 def classified(iface: Interface) -> bool:
@@ -186,7 +186,7 @@ def interface_ref(index: CatalogIndex, iface: Interface) -> InterfaceRef:
     return InterfaceRef(
         iface.id, iface.device_id, device.name if device else str(iface.device_id),
         display_name(iface), iface.if_alias, iface.if_descr, site.name if site else None,
-        a.provider, a.circuit_id, markers_of(iface), iface.lifecycle.value,
+        a.carrier, a.carrier_circuit_id, markers_of(iface), iface.lifecycle.value,
     )  # fmt: skip
 
 

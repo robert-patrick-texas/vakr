@@ -14,7 +14,7 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 name = "dal1"                 # required, unique
 code = "DAL1"                 # default: the name in upper case
 region = "US-South"
-timezone = "America/Chicago"  # IANA name
+time_zone = "America/Chicago" # IANA name
 description = "Dallas primary data center"
 # uuid = "..."                # keep this site's identity if you rename it
 
@@ -47,8 +47,8 @@ ifname = "Gi0/0/0"            # required: ifName as the device reports it
 high_priority = true          # same as interest = "primary"
 wan_circuit = true
 sticky = true                 # list it first on device pages
-provider = "Example Carrier"
-circuit_id = "CKT-0001"
+carrier = "Example Carrier"
+carrier_circuit_id = "CKT-0001"
 contracted_bps = 100000000
 # capacity_override_bps = 1000000000
 # display_rank = 10
@@ -127,7 +127,7 @@ $ sudo vakr interface claim edge1.example.net Gi0/0/0
 claimed edge1.example.net Gi0/0/0 (0190c2…) for inventory.toml
   interest: secondary -> primary
   is_wan_circuit: False -> True
-  provider: none -> Example Carrier
+  carrier: none -> Example Carrier
 ```
 
 The claim moves the interface to `file:inventory.toml`, writes the annotation, and records an audit event naming you. From then on `vakr inventory apply` keeps it in line with the file. Until you claim it, `vakr inventory plan` lists the annotation under "waiting" with the command to run. Other reasons an annotation waits:
@@ -178,7 +178,7 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 
 ## Adding and changing sites by hand
 
-An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text), `timezone` (an IANA name), and `description`.
+An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique, retired sites included), `code` (blank: the name in capitals), `region` (free text), `time_zone` (an IANA name), and `description`.
 
 - **Ownership.** A site added this way is API-managed. A site the file manages cannot be changed this way: change the file and apply it.
 - **Retiring a site is a soft delete** (META-009). The site keeps its name, leaves the choice of a device's site and `vakr inventory export`, and no device may name it: a device edit, `vakr inventory apply`, and `vakr inventory import` refuse it. Restore it on its **Edit** page, or with `"retired": false` in the API.
@@ -194,13 +194,13 @@ Interface descriptions are the first source of classification ([policies](polici
 
 ```text
 $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --high-priority --wan-circuit \
-    --provider "Example Carrier" --circuit-id CKT-0001 --contracted-bps 100000000
-$ sudo vakr interface annotate edge1.example.net Gi0/0/0 --provider ""     # clear it
+    --carrier "Example Carrier" --carrier-circuit-id CKT-0001 --contracted-bps 100000000
+$ sudo vakr interface annotate edge1.example.net Gi0/0/0 --carrier ""     # clear it
 $ sudo vakr interface tag edge1.example.net Gi0/0/4 Gi0/0/5 --add uplink --remove legacy
 tagged 2 interface(s), 0 already so
 ```
 
-The annotation fields are the file's: `interest` (`--high-priority` is the same as `--interest primary`, META-011), `sticky`, `wan_circuit`, `provider`, `circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
+The annotation fields are the file's: `interest` (`--high-priority` is the same as `--interest primary`, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
 
 An interface is **not yet classified** when it has no primary, sticky, or WAN annotation, no vakr tag, and no description tag. The interface list and each device page filter for these, so you can work through them, select several, and tag them at once (up to 500 per change, all or nothing). An interface `inventory.toml` governs (claimed, above) is refused, naming the file.
 
@@ -315,12 +315,12 @@ core3.example.net,192.0.2.31,dal1,network-v2c,core;dc,2m,
 An annotation CSV:
 
 ```text
-device,ifname,interest,wan_circuit,provider,circuit_id,contracted_bps,tags
+device,ifname,interest,wan_circuit,carrier,carrier_circuit_id,contracted_bps,tags
 edge1.example.net,Gi0/0/1,primary,true,Example Carrier,CKT-0002,100000000,isp;transit
 edge1.example.net,Gi0/0/2,secondary,false,,,,
 ```
 
-- Save the file as **CSV UTF-8**. The first row names the columns; the order and the case of the names do not matter, but an unknown or repeated column is refused.
+- Save the file as **CSV UTF-8**. The first row names the columns; the order and the case of the names do not matter, but an unknown or repeated column is refused. The old names `provider` and `circuit_id` are refused too, and the message gives the new ones: `carrier` and `carrier_circuit_id`.
 - The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` (`true` or `false`) may stand in for `interest`.
 - **A column you leave out keeps what is stored.** A CSV with only `name` and `comment` changes comments and nothing else (name the kind: `--kind devices`).
 - **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, `secondary`. Every device needs an address, so `address` cannot be empty.

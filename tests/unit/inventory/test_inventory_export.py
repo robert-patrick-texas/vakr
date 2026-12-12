@@ -130,7 +130,7 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
         "# Plan it with `vakr inventory import FILE`; an --owner file export is also an "
         "inventory.toml.", "",
         "# file:inventory.toml", "[[sites]]", 'name = "dal1"', 'uuid = "U"', 'code = "DAL1"',
-        'region = "US-South"', "",
+        'region = "US-South"', 'time_zone = "America/Chicago"', "",
         "# api:api", "[[devices]]", 'name = "core9"', 'uuid = "U"', 'address = "192.0.2.90"',
         'credential = "network-v2c"', "",
         "# file:inventory.toml", "[[devices]]", 'name = "edge1.example.net"', 'uuid = "U"',
@@ -141,8 +141,8 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
         'interval = "2m"', 'reachability = "snmp_fallback"', "",
         "# file:inventory.toml", "[[interface_annotations]]", 'device = "edge1.example.net"',
         'ifname = "Gi0/0/0"', 'uuid = "U"', 'interest = "primary"', "wan_circuit = true",
-        'provider = "Example Carrier"', 'circuit_id = "CKT-0001"', "contracted_bps = 100000000",
-        "",
+        'carrier = "Example Carrier"', 'carrier_circuit_id = "CKT-0001"',
+        "contracted_bps = 100000000", "",
     ])  # fmt: skip
     with store.factory() as uow:
         edge_ifaces = device_interfaces(uow, store.edge.id)
@@ -176,6 +176,7 @@ def test_annotation_csv_lists_the_classification_worklist() -> None:
     assert [line.split(",")[:2] for line in exported(store, "csv", "annotations").splitlines()] == [
         ["device", "ifname"], ["edge1.example.net", "Gi0/0/0"]]  # fmt: skip
     rows = exported(store, "csv", "annotations", unannotated=True).splitlines()
+    assert ",carrier,carrier_circuit_id,contracted_bps," in rows[0]
     assert [r.split(",")[1] for r in rows[1:]] == ["Te1/0/1", "Gi0/0/0", "Gi0/0/1", "Gi0/0/2"]
     assert ",'=HYPERLINK(1)," in rows[3]  # the alias the device reported, guarded
     edited = "\n".join([rows[0], rows[3].replace("'=HYPERLINK(1)", "ignored alias")]) + "\n"
@@ -284,13 +285,15 @@ def test_meta010_inventory_toml_annotation_uuid_follows_a_renamed_interface() ->
         uow.interfaces.update_observed(replace(gi0, if_name="Te0/0/0"))  # as a review map does
         uow.commit()
     text = exported(store, "toml", owner="file").replace('ifname = "Te0/0/0"', 'ifname = "Gi0/0/0"')
-    edited = toml_doc(text.replace('circuit_id = "CKT-0001"', 'circuit_id = "CKT-0002"'))
+    edited = toml_doc(
+        text.replace('carrier_circuit_id = "CKT-0001"', 'carrier_circuit_id = "CKT-0002"')
+    )
     with store.factory() as uow:
         snapshot = load_snapshot(uow, edited)
     assert validate(edited, snapshot, CHECKS).problems == ()
     (change,) = make_plan(edited, snapshot).changes
     assert (change.name, change.record_id) == ("edge1.example.net Te0/0/0", gi0.id)
-    assert change.details == ("circuit_id: CKT-0001 -> CKT-0002",)
+    assert change.details == ("carrier_circuit_id: CKT-0001 -> CKT-0002",)
     unknown = toml_doc(text.replace(str(gi0.id), str(store.core9.id)))
     with store.factory() as uow:
         plan = make_plan(unknown, load_snapshot(uow, unknown))

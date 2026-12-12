@@ -49,9 +49,9 @@ def wanted_annotation(entry: AnnotationEntry) -> InterfaceAnnotation:
     """
     return InterfaceAnnotation(
         interest=entry.interest, sticky=entry.sticky, is_wan_circuit=entry.wan_circuit,
-        provider=entry.provider, circuit_id=entry.circuit_id, contracted_bps=entry.contracted_bps,
-        capacity_override_bps=entry.capacity_override_bps, public_dashboard=entry.public_dashboard,
-        display_rank=entry.display_rank,
+        carrier=entry.carrier, carrier_circuit_id=entry.carrier_circuit_id,
+        contracted_bps=entry.contracted_bps, capacity_override_bps=entry.capacity_override_bps,
+        public_dashboard=entry.public_dashboard, display_rank=entry.display_rank,
     )  # fmt: skip
 
 

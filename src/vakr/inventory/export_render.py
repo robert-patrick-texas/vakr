@@ -118,7 +118,7 @@ def _site_pairs(s: Site) -> list[tuple[str, object]]:
         None
     """
     return [("name", s.name), ("uuid", str(s.id)), ("code", s.code), ("region", s.region),
-            ("timezone", s.timezone), ("description", s.description)]  # fmt: skip
+            ("time_zone", s.time_zone), ("description", s.description)]  # fmt: skip
 
 
 def _device_pairs(stored: StoredDevice) -> list[tuple[str, object]]:
@@ -162,8 +162,8 @@ def _annotation_pairs(stored: StoredInterface) -> list[tuple[str, object]]:
     return [
         ("device", stored.device), ("ifname", i.if_name), ("uuid", str(i.id)),
         ("interest", None if a.interest is InterestClass.SECONDARY else a.interest.value),
-        ("wan_circuit", a.is_wan_circuit), ("sticky", a.sticky), ("provider", a.provider),
-        ("circuit_id", a.circuit_id), ("contracted_bps", a.contracted_bps),
+        ("wan_circuit", a.is_wan_circuit), ("sticky", a.sticky), ("carrier", a.carrier),
+        ("carrier_circuit_id", a.carrier_circuit_id), ("contracted_bps", a.contracted_bps),
         ("capacity_override_bps", a.capacity_override_bps), ("display_rank", a.display_rank),
         ("public_dashboard_eligible", a.public_dashboard), ("tags", stored.tags),
         ("comment", i.comment),

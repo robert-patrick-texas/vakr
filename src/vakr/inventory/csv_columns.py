@@ -67,7 +67,7 @@ DEVICE_COLUMNS: dict[str, Cell] = {
 ANNOTATION_COLUMNS: dict[str, Cell] = {
     "device": Cell.TEXT, "ifname": Cell.TEXT, "uuid": Cell.TEXT, "managed_by": Cell.OWNER,
     "alias": Cell.INFO, "interest": Cell.TEXT, "wan_circuit": Cell.BOOL, "sticky": Cell.BOOL,
-    "provider": Cell.TEXT, "circuit_id": Cell.TEXT, "contracted_bps": Cell.INT,
+    "carrier": Cell.TEXT, "carrier_circuit_id": Cell.TEXT, "contracted_bps": Cell.INT,
     "capacity_override_bps": Cell.INT, "display_rank": Cell.INT,
     "public_dashboard_eligible": Cell.BOOL, "tags": Cell.LIST, "comment": Cell.TEXT,
     "high_priority": Cell.BOOL,

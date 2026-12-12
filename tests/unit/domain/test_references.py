@@ -126,8 +126,8 @@ def test_cfg013_a_site_name_is_compared_exactly() -> None:
     assert refusal(sites, "Lab") == "no site 'Lab'"
 
 
-def test_cfg013_the_first_kind_of_match_decides() -> None:
-    """E.41 #5: a UUID, then a name, then a code, then a path; a later kind is not looked at.
+def test_cfg013_a_text_that_fits_two_records_is_refused_however_each_one_fits() -> None:
+    """E.41 #5: a new site named like another site's code never takes over its references.
 
     Args:
         None
@@ -138,15 +138,90 @@ def test_cfg013_the_first_kind_of_match_decides() -> None:
     Raises:
         None
     """
-    named, coded = place("DAL1"), place("Dallas", "DAL1")
+    named, coded = place("DAL1"), place("Dallas", "DAL1", EMEA.id)
+    before = site_references([coded])
+    assert before.read("DAL1") == coded.id
     sites = site_references([named, coded])
-    assert sites.read("DAL1") == named.id
+    why = refusal(sites, "DAL1")
+    assert "2 sites" in why
+    assert f"DAL1 ({named.id}), EMEA > Dallas" in why
     assert sites.read("dal1") == coded.id  # no site has this exact name
+    assert [sites.write(p.id) for p in (named, coded)] == [str(named.id), "Dallas"]
     legacy, nested = place("EMEA > Lab"), place("Lab", None, EMEA.id)
-    old_names = site_references([legacy, nested])
-    assert old_names.read("EMEA > Lab") == legacy.id  # a name is read before a path
-    posing = place(str(named.id))
-    assert site_references([named, posing]).read(str(named.id)) == named.id
+    assert "2 sites" in refusal(site_references([legacy, nested]), "EMEA > Lab")
+
+
+def test_cfg013_a_record_that_fits_in_two_ways_is_one_record() -> None:
+    """E.41 #5: a site whose code is its name, as vakr used to store it, is named by it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    same, other = place("DAL1", "dal1"), place("Lab")
+    sites = site_references([same, other])
+    assert (sites.read("DAL1"), sites.write(same.id)) == (same.id, "DAL1")
+
+
+def test_cfg013_a_uuid_decides_alone() -> None:
+    """E.41 #5: a record with another's UUID as its name never hides it; an unknown one is none.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    real, absent = place("Lab"), new_id(SiteId)
+    posing, stray = place(str(real.id), "P1"), place(str(absent), "S1")
+    sites = site_references([real, posing, stray])
+    assert sites.read(str(real.id)) == real.id
+    assert refusal(sites, str(absent)) == f"no site {str(absent)!r}"
+    assert [sites.write(p.id) for p in (posing, stray)] == ["P1", "S1"]
+
+
+def test_cfg013_a_region_code_that_repeats_is_refused() -> None:
+    """E.41: a region's code may repeat, and then only a name, a path or a UUID tells them apart.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    one, two = s.region("North", code="N"), s.region("Nordics", code="n")
+    regions = region_references(RegionTree([one, two]))
+    assert "2 regions: Nordics, North" in refusal(regions, "N")
+    assert regions.write(one.id) == "North"
+
+
+def test_e41_outer_spaces_of_a_reference_do_not_count() -> None:
+    """E.41 #5: a name is found with spaces around it, at the top and inside a region.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    top, nested = place("Lab"), place("Lab2", "L2", EMEA.id)
+    sites = site_references([top, nested])
+    assert [sites.read(t) for t in (" Lab ", f" {top.id}\n")] == [top.id] * 2
+    assert [sites.read(t) for t in ("\tLab2 ", " l2 ", " EMEA > Lab2 ")] == [nested.id] * 3
 
 
 def test_cfg013_only_records_in_use_are_named() -> None:

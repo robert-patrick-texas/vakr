@@ -1,16 +1,17 @@
 """Read and write the text by which a person names a region or a site (META-015, E.41 #5).
 
 A site names its region, a region its parent, and a device its site, in files,
-in the API and in the web UI. The text is compared in this order, with records
-in use only: a UUID; a name; a code; a path from the top region down, such as
-``Americas > Central > Dallas``. The first kind that matches decides. Two
-matches are refused, and the message lists their paths.
+in the API and in the web UI. Only records in use count. A UUID decides alone.
+Any other text is compared with names, codes, and paths from the top region
+down, such as ``Americas > Central > Dallas``. A text that fits two records is
+refused and the message lists both, however each one fits. Otherwise a new site
+named like another site's code would silently take over its references.
 
 Codes and region names compare without regard to case. A site's own name
 compares exactly, also at the end of a path.
 
 ``write`` is the other way round, for an export: the first of name, code and
-path that reads back as the same record. Where none does, it is the UUID: the
+path that names the record alone. Where none does, it is the UUID: the
 path of a site with no region is its name alone, so a second site of that name
 elsewhere leaves nothing else to tell it apart.
 
@@ -106,6 +107,7 @@ class References[I: UUID]:
         Raises:
             ValidationError: If no record in use matches, or more than one does.
         """
+        text = text.strip()
         found, shown = self._find(self._used, text), repr(text)[:_MAX_ECHO]
         if len(found) == 1:
             return found[0].id
@@ -138,19 +140,19 @@ class References[I: UUID]:
         return str(place.id)
 
     def _find(self, index: dict[_Key, list[Place[I]]], text: str) -> list[Place[I]]:
-        """Return the matches of the first kind that has any.
+        """Return every record a reference fits, each one once.
 
         Args:
             index: The records in use, or the retired ones.
             text: The reference.
 
         Returns:
-            list[Place[I]]: The matches; empty when no kind has one.
+            list[Place[I]]: The records; empty when it fits none.
 
         Raises:
             None
         """
-        return next((index[key] for key in self._asked(text) if key in index), [])
+        return list({p.id: p for key in self._asked(text) for p in index.get(key, ())}.values())
 
     def _names_only(self, text: str, place: Place[I]) -> bool:
         """Tell whether a text names one record in use, and which.
@@ -201,19 +203,20 @@ class References[I: UUID]:
         yield "path", self._path_key(join_path(place.path))
 
     def _asked(self, text: str) -> Iterator[_Key]:
-        """List the keys a reference may mean, in the order that decides (E.41 #5).
+        """List the keys a reference may mean (E.41 #5).
 
         Args:
             text: The reference.
 
         Returns:
-            Iterator[_Key]: A UUID when the text is one, then a name, a code, and a path.
+            Iterator[_Key]: A UUID alone when the text is one, else a name, a code, and a path.
 
         Raises:
             None
         """
-        with suppress(ValidationError):  # not a UUID: the text is compared as a name next
+        with suppress(ValidationError):  # not a UUID: the text is a name, a code, or a path
             yield "uuid", parse_uuid(text)
+            return
         yield "name", self._name_key(text)
         yield "code", fold_case(text)
         yield "path", self._path_key(text)

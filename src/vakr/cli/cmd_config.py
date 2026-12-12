@@ -62,6 +62,10 @@ def register(subparsers: SubParsers) -> None:
     check.set_defaults(func=commands.validate)
     up = actions.add_parser("upgrade", parents=[common], help="apply config migrations")
     up.add_argument("--dry-run", action="store_true", help="print the diff without writing")
+    up.add_argument(
+        upgrading.OUTSIDE, action="store_true", help="also upgrade files, such as the inventory, "
+        "that are outside the configuration directory",
+    )  # fmt: skip
     up.set_defaults(func=upgrading.run_upgrade)
     new = actions.add_parser("new-options", parents=[common], help="list options a release added")
     new.add_argument("--since", metavar="VERSION", help="baseline release (default: previous)")

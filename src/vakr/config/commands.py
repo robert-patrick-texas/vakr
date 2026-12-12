@@ -97,14 +97,17 @@ def validate(args: argparse.Namespace) -> int:
     Raises:
         OSError: If an operator file cannot be read.
     """
-    result = project.inspect(args.config_dir or InstallPaths.from_environment().config_dir)
+    config_dir = args.config_dir or InstallPaths.from_environment().config_dir
+    result = project.inspect(config_dir)
     if result.issues:
         report(result.issues, "configuration invalid")
         return 1
-    # Lazy import: the subsystem rules import vakr.config.loader themselves.
+    # Lazy imports: the subsystem rules import vakr.config.loader themselves.
     from vakr.config.cross_checks import first_problem
+    from vakr.config.upgrading import old_record_notes
 
-    if found := first_problem(EffectiveConfig(result.nested(), result.sources)):
+    config = EffectiveConfig(result.nested(), result.sources)
+    if found := first_problem(config):
         what, problems = found
         print("\n".join([*problems, f"configuration invalid: {what}"]))
         return 1
@@ -112,6 +115,8 @@ def validate(args: argparse.Namespace) -> int:
     for path, version in result.versions.items():
         if version < current:
             print(f"note: {path} is at config_version {version}; run `vakr config upgrade`")
+    for note in old_record_notes(config, config_dir):
+        print(note)
     print(f"configuration valid: {len(result.versions)} operator file(s), config_version {current}")
     return 0
 

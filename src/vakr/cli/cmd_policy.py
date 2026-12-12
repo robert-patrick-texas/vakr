@@ -38,8 +38,6 @@ from vakr.policy.render import render_text, to_dict
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
 
-"""Policies file inside the configuration directory (section 11.1)."""
-
 
 def register(subparsers: SubParsers) -> None:
     """Add the ``policy`` command with ``explain`` and ``validate``.

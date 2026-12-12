@@ -18,15 +18,16 @@ Example:
 import re
 import stat
 import tomllib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from vakr.app.collector.inventory_service import load_policy
 from vakr.cli.main import main
 from vakr.config import project
-from vakr.config.records import MAX_FILE_BYTES
+from vakr.config.records import MAX_FILE_BYTES, tables
 from vakr.inventory import settings as inventory
 from vakr.lifecycle.configmerge import Catalog, parse_migrations
 from vakr.paths import InstallPaths
@@ -447,43 +448,12 @@ def test_cfgm_t09_a_newer_inventory_is_refused(
     assert _files(root) == before
 
 
-def test_cfgm_t06_an_inventory_elsewhere_is_upgraded_in_place(
-    root: InstallPaths, next_version: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """CFGM-T06: ``inventory.file`` is followed; its backup cannot replace ``config.toml``'s.
-
-    Args:
-        root: Relocated installation.
-        next_version: The extended chain's version.
-        tmp_path: Holds the other directory.
-        capsys: Captures output.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    path = tmp_path / "srv/config.toml"  # the worst name it could have
-    path.parent.mkdir()
-    path.write_text(OLD_INVENTORY)
-    (root.config_dir / "conf.d/10-inventory.toml").write_text(f'[inventory]\nfile = "{path}"\n')
-    default = root.config_dir / "inventory.toml"
-    default.write_text("not read\n")
-    assert _run(capsys, "config", "upgrade")[0] == 0
-    assert tomllib.loads(path.read_text())["config_version"] == next_version
-    assert default.read_text() == "not read\n"
-    (backup,) = (root.state_dir / "config-backups").iterdir()
-    assert (backup / path.relative_to("/")).read_text() == OLD_INVENTORY
-    assert (backup / "config.toml").read_text().startswith("# vakr operator configuration")
-
-
 @pytest.mark.parametrize(
     ("page", "problems"),
     [("inventory.md", inventory.content_problems), ("policies.md", policies.content_problems)],
 )
 def test_cfgm007_the_guides_show_a_file_of_this_release(
-    page: str, problems: Callable[[bytes], Sequence[PolicyIssue]]
+    page: str, problems: Callable[[Mapping[str, Any]], Sequence[PolicyIssue]]
 ) -> None:
     """CFGM-007: each guide's example is valid and states the current version, for new files.
 
@@ -501,4 +471,4 @@ def test_cfgm007_the_guides_show_a_file_of_this_release(
     found = re.findall(r"```toml\n(.*?)```", guide, re.DOTALL)
     example = next(text for text in found if text.startswith("config_version"))
     assert tomllib.loads(example)["config_version"] == project.catalog().config_version
-    assert not problems(example.encode())
+    assert not problems(tables(example.encode()))

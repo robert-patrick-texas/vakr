@@ -1,0 +1,333 @@
+"""An upgrade changes only the lines it must (CFGM-002, CFGM-007, CFGM-T13).
+
+The generated files mix tables of every kind in any order, as an inventory
+grouped by site does, with comments, odd spacing, inline tables, dotted
+keys, and strings that look like headers. Each generated line knows what it
+becomes, so the test compares whole texts, byte for byte.
+
+Dependencies:
+    hypothesis: The generated files.
+    vakr.config.project: The packaged migrations.
+
+Example:
+    $ uv run pytest tests/unit/config/test_rewriting.py
+"""
+
+import tomllib
+from pathlib import Path
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from vakr.config import project
+from vakr.lifecycle.configmerge import (
+    Issue,
+    Layer,
+    MigrationError,
+    parse_migrations,
+    read_document,
+    rewritten,
+)
+
+BY_SITE = """\
+# Inventory, grouped by site
+
+# ---- Dallas: ticket 101 ----
+[[sites]]
+name = "dal1"
+timezone = "America/Chicago"
+
+# Dallas WAN edge, do not disable
+[[devices]]
+name = "edge1.example.net"
+address = "192.0.2.1"
+site = "dal1"
+
+# Dallas uplink, contract ends 2027
+[[interface_annotations]]
+device = "edge1.example.net"
+ifname = "Gi0/0/0"
+provider = "Example ISP"
+
+# ---- Austin: ticket 202 ----
+[[sites]]
+name = "aus1"
+timezone = "America/Chicago"
+
+# Austin WAN edge, shares power with the lab
+[[devices]]
+name = "edge2.example.net"
+address = "192.0.2.2"
+site = "aus1"
+"""
+
+type Line = tuple[str, str]
+
+
+def upgraded(text: str) -> str:
+    """Rewrite a file for the current version, as ``vakr config upgrade`` does.
+
+    Args:
+        text: The old file.
+
+    Returns:
+        str: The new text.
+
+    Raises:
+        MigrationError: If it cannot be kept in order.
+    """
+    current, chain = project.catalog().config_version, project.migrations()
+    found = read_document(Layer(Path("x.toml"), text.encode()), chain, current)
+    assert found.issues == ()
+    after = rewritten(text, chain, current)
+    data = tomllib.loads(after)
+    assert data.pop("config_version") == current
+    assert data == found.data  # what is read before the upgrade is what it writes
+    return after
+
+
+def test_cfgm_t13_an_inventory_grouped_by_site_keeps_its_order() -> None:
+    """CFGM-T13: each comment stays with its record when kinds of tables alternate.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    expected = BY_SITE.replace("timezone", "time_zone").replace("provider", "carrier")
+    assert upgraded(BY_SITE) == f"config_version = 3\n\n{expected}"
+    assert upgraded(expected) == f"config_version = 3\n\n{expected}"
+
+
+def same(text: str) -> st.SearchStrategy[Line]:
+    """Make a line that no migration changes.
+
+    Args:
+        text: The line, without its end.
+
+    Returns:
+        st.SearchStrategy[Line]: The line and itself.
+
+    Raises:
+        None
+    """
+    return st.just((text, text))
+
+
+INDENT = st.sampled_from(["", "  ", "\t"])
+TAIL = st.sampled_from(["", "  # why é", "\t#x", " # [[sites]]"])
+NOISE = st.lists(
+    st.sampled_from(["", "   ", "# provider = old", "\t# [[devices]]", "#"]).flatmap(same),
+    max_size=2,
+)
+TEXTS = st.sampled_from([
+    '"x"', "'y'", '"a \\"quote\\" [b]"', '"""one line"""', "'''[[sites]] \"\"\" '''",
+    '"""\n[[sites]]\ntimezone = 1\n"""', "'''\n# not a comment\n[devices]\n'''",
+])  # fmt: skip
+LISTS = st.sampled_from(['["a"]', '[ "a", "b", ]', '[\n  "a", # one\n  # [[x]]\n  "b",\n]', "[]"])
+
+
+@st.composite
+def key(draw: st.DrawFn, old: str, new: str, values: st.SearchStrategy[str]) -> list[Line]:
+    """Make one key and its value, with comments above it.
+
+    Args:
+        draw: Hypothesis's draw.
+        old: Its name before the migration.
+        new: Its name after it.
+        values: Its values.
+
+    Returns:
+        list[Line]: The lines.
+
+    Raises:
+        None
+    """
+    space, value, tail = draw(INDENT), draw(values), draw(TAIL)
+    equals = draw(st.sampled_from([" = ", "=", "   =  "])) if old == new else " = "
+    return [
+        *draw(NOISE),
+        (f"{space}{old}{equals}{value}{tail}", f"{space}{new}{equals}{value}{tail}"),
+    ]
+
+
+def table(header: str, *keys: st.SearchStrategy[list[Line]]) -> st.SearchStrategy[list[Line]]:
+    """Make one table: its header, then some of its keys in any order.
+
+    Args:
+        header: The header, without spaces around the name.
+        *keys: Its possible keys.
+
+    Returns:
+        st.SearchStrategy[list[Line]]: The lines.
+
+    Raises:
+        None
+    """
+    body = st.permutations([st.one_of(st.just([]), k) for k in keys]).flatmap(
+        lambda picked: st.tuples(*picked)
+    )
+    return st.tuples(NOISE, TAIL, body).map(
+        lambda t: [*t[0], (header + t[1], header + t[1]), *(line for k in t[2] for line in k)]
+    )
+
+
+CIRCUIT = (("provider", "carrier"), ("circuit_id", "carrier_circuit_id"))
+SITE = table(
+    "[[sites]]", key("timezone", "time_zone", TEXTS), key("name", "name", TEXTS),
+    key("description", "description", TEXTS),
+)  # fmt: skip
+DEVICE = table("[[ devices ]]", key("tags", "tags", LISTS), key("name", "name", TEXTS))
+NOTE = table(
+    "[[interface_annotations]]", *(key(o, n, TEXTS) for o, n in CIRCUIT), key("tags", "tags", LISTS)
+)
+RULE = table(
+    "[[interface_policy.rules]]",
+    *(key(f"match.{o}", f"match.{n}", LISTS) for o, n in CIRCUIT),
+    key("match.ifname", "match.ifname", LISTS),
+    key("exclude_provider_patterns", "exclude_carrier_patterns", LISTS),
+    key("name", "name", TEXTS),
+)
+RULE_WITH_TABLES = st.tuples(
+    table("[[interface_policy.rules]]", key("name", "name", TEXTS)),
+    table("[interface_policy.rules.match]", *(key(o, n, LISTS) for o, n in CIRCUIT)),
+    table("[interface_policy.rules.settings]", key("x", "x", LISTS)),
+).map(lambda parts: [line for part in parts for line in part])
+INLINE = key(
+    "places", "places", st.just('[ { name = "a", timezone = "b" },\n  { name = "c" } ]')
+)  # fmt: skip
+
+
+@settings(max_examples=400, deadline=None)
+@given(
+    st.lists(st.one_of(SITE, DEVICE, NOTE, RULE, RULE_WITH_TABLES), max_size=8),
+    st.one_of(st.just([]), INLINE),
+    st.sampled_from([None, 1, 2]),
+    st.sampled_from(["\n", "\r\n"]),
+    st.booleans(),
+)
+def test_cfgm_t13_only_the_lines_of_a_rename_change(
+    tables: list[list[Line]], root: list[Line], version: int | None, end: str, final: bool
+) -> None:
+    """CFGM-T13: every other byte stays, whatever the order of the tables and the line ends.
+
+    Args:
+        tables: The generated tables.
+        root: Keys above them.
+        version: The version the file states.
+        end: Its line end.
+        final: Whether its last line has one.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    stated = "config_version = {}  # kept by hand"
+    top = [(stated.format(version), stated.format(3))] if version else []
+    lines = [*top, *root, *(line for block in tables for line in block)]
+    before, after = (
+        "\n".join(side) + ("\n" if final and lines else "")
+        for side in ([old for old, _ in lines], [new for _, new in lines])
+    )
+    if version is None:
+        after = f"config_version = 3\n\n{after}"
+        if end == "\r\n" and "\n" not in before:
+            return  # no line end to tell the file's style by
+    assert upgraded(before.replace("\n", end)) == after.replace("\n", end)
+
+
+def test_cfgm_t13_new_lines_take_the_line_end_and_the_place_of_the_old_one() -> None:
+    """CFGM-T13: a key that becomes two adds one line, in a mixed file with CRLF ends.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    chain = parse_migrations(
+        '[[migrations]]\nfrom = 1\nto = 2\ndescription = "d"\n'
+        'operations = [{ op = "split", from = "a[].r", into = ["a[].down", "a[].up"] }]\n', 2,
+    )  # fmt: skip
+    before = "# one\n[[a]]\nr = 5  # paid\n\n# two\n[[b]]\nx = 1\n\n# three\n[[a]]\nr = 7"
+    after = before.replace("r = 5  # paid", "down = 5  # paid\nup = 5")
+    after = after.replace("r = 7", "down = 7\nup = 7")
+    for end in ("\n", "\r\n"):
+        found = rewritten(before.replace("\n", end), chain, 2)
+        assert found == f"config_version = 2\n\n{after}".replace("\n", end)
+
+
+def test_cfgm_t13_a_file_that_cannot_keep_its_order_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CFGM-T13: the rewritten text must hold what was read, or nothing is written.
+
+    Args:
+        monkeypatch: Makes the migrated text lose a table.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    from vakr.lifecycle.configmerge import rewriting
+
+    monkeypatch.setattr(rewriting, "in_order", lambda _after, _before: "[[sites]]\n")
+    with pytest.raises(MigrationError, match="cannot be rewritten in its own order"):
+        rewritten(BY_SITE, project.migrations(), 3)
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (b"x = " + b"[" * 600 + b"]" * 600 + b"\n", "nested too deeply"),
+        (b"\xff", "not valid UTF-8"),
+    ],
+)
+def test_a_file_that_the_parser_gives_up_on_is_a_problem_not_a_crash(
+    raw: bytes, message: str
+) -> None:
+    """CONF-009: hundreds of nested brackets are refused like any other bad file.
+
+    Args:
+        raw: File content.
+        message: The refusal.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (issue,) = read_document(Layer(Path("x.toml"), raw), project.migrations(), 3).issues
+    assert isinstance(issue, Issue)
+    assert message in issue.message
+
+
+def test_a_line_end_inside_a_string_reads_the_same_before_and_after() -> None:
+    """CFGM-T06: CRLF inside a multi-line string is one line end in both readings.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    text = '[[sites]]\r\nname = "a"\r\ndescription = """one\r\ntwo"""\r\ntimezone = "UTC"\r\n'
+    found = read_document(Layer(Path("x.toml"), text.encode()), project.migrations(), 3)
+    assert found.data["sites"][0]["description"] == "one\ntwo"
+    assert '"""one\r\ntwo"""' in upgraded(text)

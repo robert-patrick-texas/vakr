@@ -10,6 +10,10 @@ Paths are dotted keys. ``[]`` addresses every element of an array of tables,
 for example ``devices[].community`` (CFGM-007 inventory files); with ``[]``
 every path of the operation must share the same array prefix.
 
+An operation runs on two kinds of tables and must do the same to both: on the
+plain ones of ``tomllib`` when a file is read, and on ``tomlkit``'s when its
+text is rewritten. ``rewriting`` refuses a file where the two disagree.
+
 Dependencies:
     tomlkit: Round-trip TOML editing (through ``tree``).
 

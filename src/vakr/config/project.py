@@ -95,7 +95,8 @@ DOC_INTRO = (
     "`/var/lib/vakr/config-backups/`, and prints a diff; `--dry-run` only shows the "
     "diff (CFGM-002, CFGM-003). The [inventory file](inventory.md#the-file-and-new-releases) "
     "and `policies.toml` carry the same number and are upgraded with the others: if one "
-    "file cannot be upgraded, none is changed (CFGM-007). An unknown key is "
+    "file cannot be upgraded, none is changed (CFGM-007). A file outside `/etc/vakr` is "
+    "upgraded only with `--include-outside`. An unknown key is "
     "a validation error that names the file, line, and key, and suggests the closest valid "
     "key or the migration that removed it (CFGM-006).",
     "Useful commands: `vakr config show-effective --sources` prints every effective "

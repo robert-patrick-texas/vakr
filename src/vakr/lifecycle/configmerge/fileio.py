@@ -6,7 +6,8 @@ hosts. A power cut or full disk halfway through must never leave a truncated
 temporary file in the same directory, is fsynced, and is renamed over the
 original; a timestamped backup is written first; and if any file of a
 multi-file change fails, files already replaced are restored to their
-original bytes (CFGM-002, CFGM-003).
+original bytes (CFGM-002, CFGM-003). A file that someone edits meanwhile is
+left as they wrote it.
 
 Dependencies:
     os, tempfile: fsync, atomic rename, and same-directory temporary files.
@@ -21,6 +22,7 @@ Example:
 """
 
 import contextlib
+import errno
 import os
 import stat
 import tempfile
@@ -51,7 +53,58 @@ def stamp(now: datetime | None = None) -> str:
     return (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S%z")
 
 
-def atomic_write(path: Path, data: bytes, like: Path | None = None) -> None:
+class NotRestoredError(OSError):
+    """A change of several files failed, and some could not be put back."""
+
+
+def read_regular(path: Path, limit: int) -> bytes | None:
+    """Read a regular file, one byte past ``limit`` at most.
+
+    Args:
+        path: The file. Anything else there, such as a named pipe, which
+            could block the reader for ever, is refused.
+        limit: Most bytes the caller accepts.
+
+    Returns:
+        bytes | None: Its content, longer than ``limit`` when the file is;
+        ``None`` when it does not exist.
+
+    Raises:
+        OSError: If it cannot be read, or is not a regular file.
+    """
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file", str(path))
+        with open(descriptor, "rb", closefd=False) as stream:
+            return stream.read(limit + 1)
+    finally:
+        os.close(descriptor)
+
+
+def is_inside(path: Path, directory: Path) -> bool:
+    """Tell whether a file, its links followed, is inside a directory.
+
+    Args:
+        path: The file, which need not exist.
+        directory: The directory.
+
+    Returns:
+        bool: ``True`` when it is. A path written as outside is not looked
+        up, because its file system may not answer.
+
+    Raises:
+        None
+    """
+    return path.is_relative_to(directory) and path.resolve().is_relative_to(directory.resolve())
+
+
+def atomic_write(
+    path: Path, data: bytes, like: Path | None = None, *, replacing: bytes | None = None
+) -> None:
     """Replace ``path`` with ``data`` so readers see the old or new file, never a mix.
 
     Args:
@@ -59,12 +112,14 @@ def atomic_write(path: Path, data: bytes, like: Path | None = None) -> None:
         data: Complete new content.
         like: File whose mode and owner to copy; defaults to ``path`` itself
             when it exists.
+        replacing: Content the file must still have; ``None`` does not look.
 
     Returns:
         None
 
     Raises:
-        OSError: If the temporary file cannot be written or renamed.
+        OSError: If the temporary file cannot be written or renamed, or the
+            file no longer holds ``replacing``.
     """
     template = like if like is not None and like.exists() else path
     info = template.stat() if template.exists() else None
@@ -82,6 +137,8 @@ def atomic_write(path: Path, data: bytes, like: Path | None = None) -> None:
                     os.fchown(stream.fileno(), info.st_uid, info.st_gid)
             stream.flush()
             os.fsync(stream.fileno())
+        if replacing is not None and path.read_bytes() != replacing:
+            raise OSError(errno.EBUSY, "changed meanwhile; run the command again", str(path))
         temp_path.replace(path)
     finally:
         temp_path.unlink(missing_ok=True)
@@ -156,21 +213,64 @@ def commit(
         Path: The backup directory.
 
     Raises:
+        NotRestoredError: If a write fails and a file could not be restored;
+            it names each one, and the backup.
         OSError: If a write fails; files already replaced are restored to
             their original bytes (new files are removed) before re-raising.
     """
     originals = [(path, before) for path, before, _ in changes if before is not None]
     backup = write_backup(base, originals, backup_root, now)
-    done: list[tuple[Path, bytes | None]] = []
+    # Through a link to the file it names, so the link stays.
+    real = [(p.resolve() if p.is_symlink() else p, before, after) for p, before, after in changes]
     try:
-        for path, before, after in changes:
-            atomic_write(path, after)
-            done.append((path, before))
-    except OSError:
-        for path, before in reversed(done):
-            if before is None:
-                path.unlink(missing_ok=True)
-            else:
-                atomic_write(path, before)
+        for path, before, after in real:
+            atomic_write(path, after, replacing=before)
+    except OSError as exc:
+        # Every file, also the one that failed: it may have been replaced first.
+        if lost := [str(p) for p, before, after in real if not _put_back(p, before, after)]:
+            why = f"{exc}; not put back: {', '.join(lost)}; the old content is in {backup}"
+            raise NotRestoredError(why) from exc
         raise
     return backup
+
+
+def _put_back(path: Path, before: bytes | None, after: bytes) -> bool:
+    """Undo the write of one file, if it happened.
+
+    Args:
+        path: The file.
+        before: Its original content; ``None`` for a new file.
+        after: The content that a write gave it.
+
+    Returns:
+        bool: Whether the file no longer holds ``after``. A file that holds
+        something else was never written, or someone has edited it since.
+
+    Raises:
+        None
+    """
+    with contextlib.suppress(OSError):
+        if _content(path) == after:
+            # A failure here may come after the rename, so the content decides.
+            with contextlib.suppress(OSError):
+                path.unlink() if before is None else atomic_write(path, before)
+        return _content(path) != after
+    return False
+
+
+def _content(path: Path) -> bytes | None:
+    """Read a file back.
+
+    Args:
+        path: The file.
+
+    Returns:
+        bytes | None: Its content, or ``None`` when it does not exist.
+
+    Raises:
+        OSError: If it cannot be read.
+    """
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None

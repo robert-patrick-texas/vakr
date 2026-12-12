@@ -12,7 +12,8 @@ migrations in the same upgrade, as ``RecordFile`` (CFGM-007). Their content
 is no option, so the project passes the check that a migrated one must pass.
 
 Dependencies:
-    documents: Reads and migrates one file, comments kept.
+    documents: Reads and migrates one file in memory.
+    rewriting: Migrates its text, comments and order kept.
     diffs: The unified diff shown to the operator.
 
 Safety:
@@ -31,18 +32,20 @@ Example:
     '+config_version = 1'
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from .catalog import Catalog
 from .diffs import unified_diff
 from .documents import read_document
-from .fileio import commit
+from .fileio import commit, is_inside, read_regular
 from .layering import load_config
-from .migrations import Migration
-from .model import ConfigLayout, Issue, Layer, read_layers
+from .migrations import Migration, MigrationError
+from .model import ConfigLayout, Issue, Layer, Origin, read_layers
+from .rewriting import rewritten
 
 
 class UpgradeError(Exception):
@@ -73,12 +76,14 @@ class RecordFile:
     """A file of records that shares the options' version and migrations (CFGM-007).
 
     Attributes:
-        layer: The file.
+        path: Where it is, if it exists.
         check: Finds the problems of its content at the current version.
+        max_bytes: Most bytes its readers accept.
     """
 
-    layer: Layer
-    check: Callable[[bytes], Sequence[Issue]]
+    path: Path
+    check: Callable[[Mapping[str, Any]], Sequence[Issue]]
+    max_bytes: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,11 +124,15 @@ class UpgradeResult:
         changes: Files that changed (or would change).
         backup: Backup directory, or ``None`` for dry runs and no-ops.
         dry_run: Whether nothing was written on purpose.
+        left: Files outside the configuration directory that were not
+            upgraded: an older file of options, or a file of records, which
+            was not opened.
     """
 
     changes: tuple[FileChange, ...]
     backup: Path | None
     dry_run: bool
+    left: tuple[Path, ...] = ()
 
     @property
     def diff(self) -> str:
@@ -142,18 +151,14 @@ class UpgradeResult:
 
 
 def plan_upgrade(
-    catalog: Catalog,
-    migrations: Sequence[Migration],
-    layers: Sequence[Layer],
-    records: Sequence[RecordFile] = (),
+    catalog: Catalog, migrations: Sequence[Migration], layers: Sequence[Layer]
 ) -> tuple[FileChange, ...]:
-    """Compute the migrated content of every out-of-date file, without writing.
+    """Compute the migrated content of every out-of-date file of options, without writing.
 
     Args:
         catalog: Option catalog.
         migrations: Full migration chain.
         layers: Current operator files.
-        records: Files of records that migrate with them.
 
     Returns:
         tuple[FileChange, ...]: One change per file not already at the
@@ -161,7 +166,7 @@ def plan_upgrade(
 
     Raises:
         UpgradeError: If the current files cannot be migrated, or the
-            migrated configuration or a migrated record file is invalid.
+            migrated configuration is invalid.
     """
     before = load_config(catalog, migrations, layers)
     if before.issues:
@@ -172,36 +177,76 @@ def plan_upgrade(
     after = load_config(catalog, migrations, candidate)
     if after.issues:
         raise UpgradeError(after.issues)
-    for record in records:
-        # A current file is not rewritten, so its content is not this upgrade's business.
-        if change := _migrate(catalog, migrations, record.layer):
-            if issues := record.check(change.after):
-                raise UpgradeError(issues)
-            changes.append(change)
     return tuple(changes)
 
 
-def _migrate(catalog: Catalog, migrations: Sequence[Migration], layer: Layer) -> FileChange | None:
-    """Migrate one file's text and stamp the current ``config_version``.
+def _migrate(
+    catalog: Catalog,
+    migrations: Sequence[Migration],
+    layer: Layer,
+    record: RecordFile | None = None,
+) -> FileChange | None:
+    """Migrate one file's text and state the current ``config_version``.
 
     Args:
         catalog: Option catalog.
         migrations: Full migration chain.
         layer: The file.
+        record: What a file of records must pass; ``None`` for options.
 
     Returns:
         FileChange | None: The change, or ``None`` when the file already
         states the current version.
 
     Raises:
-        UpgradeError: If the file cannot be read or migrated.
+        UpgradeError: If the file cannot be read or migrated, or a file of
+            records has problems afterwards.
     """
-    document = read_document(layer, migrations, catalog.config_version)
-    if document.issues:
-        raise UpgradeError(document.issues)
-    if document.migrated is None:
+    current = catalog.config_version
+    document = read_document(layer, migrations, current)
+    issues = list(document.issues)
+    if not issues and document.stated and document.version == current:
+        # A current file is not rewritten, so its content is not this upgrade's business.
         return None
-    return FileChange(layer.path, layer.raw, document.migrated.encode("utf-8"))
+    if record and not issues:
+        issues += record.check(document.data)
+    if issues:
+        raise UpgradeError(issues)
+    where = Origin(str(layer.path))
+    try:
+        after = rewritten(layer.raw.decode("utf-8"), migrations, current).encode("utf-8")
+    except MigrationError as exc:
+        raise UpgradeError([Issue(where, "", str(exc))]) from exc
+    if record and len(after) > record.max_bytes:
+        # Longer key names may not make a file that no reader accepts any more.
+        why = f"larger than {record.max_bytes} bytes after the upgrade"
+        raise UpgradeError([Issue(where, "", why)])
+    return FileChange(layer.path, layer.raw, after)
+
+
+def _migrate_record(
+    catalog: Catalog, migrations: Sequence[Migration], record: RecordFile
+) -> FileChange | None:
+    """Read and migrate one file of records.
+
+    Args:
+        catalog: Option catalog.
+        migrations: Full migration chain.
+        record: The file.
+
+    Returns:
+        FileChange | None: The change; ``None`` when the file does not exist
+        or is current.
+
+    Raises:
+        UpgradeError: If it cannot be read or migrated, or has problems.
+    """
+    try:
+        raw = read_regular(record.path, record.max_bytes)
+    except OSError as exc:
+        why = f"cannot read: {exc.strerror}"
+        raise UpgradeError([Issue(Origin(str(record.path)), "", why)]) from exc
+    return None if raw is None else _migrate(catalog, migrations, Layer(record.path, raw), record)
 
 
 def upgrade(
@@ -211,10 +256,15 @@ def upgrade(
     backup_root: Path,
     *,
     records: Sequence[RecordFile] = (),
+    include_outside: bool = False,
     dry_run: bool = False,
     now: datetime | None = None,
 ) -> UpgradeResult:
     """Upgrade every operator file to the catalog's ``config_version``.
+
+    A file outside the configuration directory, or a link to one, is left as
+    it is: a rollback of the release restores the directory only, and the
+    previous release would not read the new file.
 
     Args:
         catalog: Option catalog.
@@ -222,6 +272,7 @@ def upgrade(
         layout: Where operator files live.
         backup_root: Directory receiving ``<timestamp>/`` backups.
         records: Files of records to upgrade with them, all or nothing.
+        include_outside: Upgrade files outside the directory too.
         dry_run: Compute and return the diff without writing.
         now: Backup timestamp, in the zone the name shows, with its offset;
             ``None`` means now, in UTC.
@@ -233,8 +284,15 @@ def upgrade(
         UpgradeError: If migration or validation fails; nothing is written.
         OSError: If reading or writing fails; written files are rolled back.
     """
-    changes = plan_upgrade(catalog, migrations, read_layers(layout), records)
+    planned = plan_upgrade(catalog, migrations, read_layers(layout))
+    paths = [*(c.path for c in planned), *(r.path for r in records)]
+    left = tuple(p for p in paths if not include_outside and not is_inside(p, layout.config_dir))
+    changes = [change for change in planned if change.path not in left]
+    for record in records:
+        if record.path not in left and (c := _migrate_record(catalog, migrations, record)):
+            changes.append(c)
     if dry_run or not changes:
-        return UpgradeResult(changes, None, dry_run)
+        return UpgradeResult(tuple(changes), None, dry_run, left)
     triples = [(c.path, c.before, c.after) for c in changes]
-    return UpgradeResult(changes, commit(layout.config_dir, triples, backup_root, now), False)
+    backup = commit(layout.config_dir, triples, backup_root, now)
+    return UpgradeResult(tuple(changes), backup, False, left)

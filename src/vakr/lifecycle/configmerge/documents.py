@@ -1,15 +1,16 @@
-r"""Read one operator file and bring it to the current ``config_version`` in memory.
+r"""Read one operator file at the current ``config_version``, in memory.
 
 Every file an operator edits follows one rule, whether it holds options
 (``config.toml``) or records (an inventory of devices): it states a
 ``config_version``, a file that states none counts as version 1, an older
 one is migrated, and one newer than the release is refused (CFGM-002,
 CFGM-007). This module is that rule, so each kind of file keeps only the
-checks of its own content.
+checks of its own content. ``rewriting`` writes the same migration into the
+file's text.
 
 Dependencies:
-    tomllib: Strict parsing.
-    tomlkit: The migrated text, with the operator's comments.
+    tomllib: Strict parsing. The migrations run on its plain tables, so
+        reading takes time in proportion to the file, whatever it holds.
 
 Safety:
     Reads bytes the caller supplies and writes nothing. Messages name the
@@ -27,9 +28,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-import tomlkit
-from tomlkit.exceptions import TOMLKitError
-
 from .lines import key_lines
 from .migrations import BASE_VERSION, Migration, MigrationError, migration_path
 from .model import VERSION_KEY, Issue, Layer, Origin
@@ -45,16 +43,15 @@ class Document:
             parsed or migrated.
         version: The version it states, 1 when it states none; ``None`` when
             it is not TOML.
+        stated: Whether it states a version.
         lines: 1-based line of each key of the original text.
-        migrated: The file's text at the current version, comments kept;
-            ``None`` when it already states that version, or has problems.
         issues: What stopped the reading.
     """
 
     data: dict[str, Any] = field(default_factory=dict)
     version: int | None = None
+    stated: bool = False
     lines: dict[str, int] = field(default_factory=dict)
-    migrated: str | None = None
     issues: tuple[Issue, ...] = ()
 
 
@@ -81,43 +78,17 @@ def read_document(layer: Layer, migrations: Sequence[Migration], current: int) -
     except tomllib.TOMLDecodeError as exc:
         issue = Issue(Origin(path, exc.lineno), "", f"invalid TOML: {exc.msg}")
         return Document(issues=(issue,))
+    except RecursionError:
+        return Document(issues=(Issue(Origin(path), "", "nested too deeply to read"),))
     lines = key_lines(text)
     where = Origin(path, lines.get(VERSION_KEY))
-    stated = data.pop(VERSION_KEY, None)
-    version = BASE_VERSION if stated is None else stated
+    stated = VERSION_KEY in data
+    version = data.pop(VERSION_KEY, BASE_VERSION)
     if isinstance(version, bool) or not isinstance(version, int) or version < BASE_VERSION:
         issue = Issue(where, VERSION_KEY, "must be a positive integer")
-        return Document(data, current, lines, issues=(issue,))
-    if stated == current:
-        return Document(data, version, lines)
+        return Document(data, current, stated, lines, (issue,))
     try:
-        doc = tomlkit.parse(text)
-        apply_migrations(doc, migration_path(migrations, version, current))
-    except (MigrationError, TOMLKitError) as exc:
-        return Document({}, version, lines, issues=(Issue(where, VERSION_KEY, str(exc)),))
-    if stated is not None:
-        doc[VERSION_KEY] = current
-    data = doc.unwrap()
-    data.pop(VERSION_KEY, None)
-    return Document(data, version, lines, _stamped(doc.as_string(), stated is None, current))
-
-
-def _stamped(text: str, missing: bool, current: int) -> str:
-    """Give a file that never stated its version one, so later upgrades know where it stands.
-
-    The first line is the one place that never parts a comment from the
-    table below it.
-
-    Args:
-        text: The migrated text.
-        missing: Whether the file states no version.
-        current: The version to state.
-
-    Returns:
-        str: The text, with the version on top when it was missing.
-
-    Raises:
-        None
-    """
-    end = "\r\n" if "\r\n" in text else "\n"
-    return f"{VERSION_KEY} = {current}{end}{end}{text}" if missing else text
+        apply_migrations(data, migration_path(migrations, version, current))
+    except MigrationError as exc:
+        return Document({}, version, stated, lines, (Issue(where, VERSION_KEY, str(exc)),))
+    return Document(data, version, stated, lines)

@@ -9,14 +9,17 @@ one refusal when any file does not migrate or is not valid afterwards
 
 Dependencies:
     vakr.lifecycle.configmerge: The migrations, backup, and atomic writes.
-    vakr.config.records: The bounded read of the files of records.
+    vakr.config.records: The size bound and the version of a file of records.
     vakr.inventory.settings, vakr.policy.files: Where they are, and their checks.
     vakr.query.settings: The master time zone, in which backups are named.
 
 Safety:
     ``--dry-run`` writes nothing. A file of records is read once, bounded
     (E.26), and checked without credentials or storage, so neither can stop
-    an update. Messages name files, lines, and keys, never secrets.
+    an update. A file outside the configuration directory is not opened
+    unless a person asks for it: a rollback restores that directory only, and
+    the previous release's collector does not start on a newer inventory.
+    Messages name files, lines, and keys, never secrets.
 
 Example:
     $ vakr config upgrade --dry-run
@@ -25,20 +28,22 @@ Example:
 
 import argparse
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from vakr.config import project
 from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
-from vakr.config.records import RecordsError, read_bounded
+from vakr.config.records import MAX_FILE_BYTES, stated_version
 from vakr.lifecycle.configmerge import (
     Issue,
-    Layer,
+    NotRestoredError,
     Origin,
     RecordFile,
     UpgradeError,
+    is_inside,
     record_version,
     upgrade,
 )
@@ -46,68 +51,83 @@ from vakr.paths import InstallPaths
 from vakr.policy.errors import PolicyIssue
 from vakr.version import UNKNOWN_VERSION, get_version
 
+OUTSIDE = "--include-outside"
+"""The option that upgrades files outside the configuration directory too."""
 
-def record_files(config_dir: Path) -> list[RecordFile]:
+
+def record_files(config: EffectiveConfig, config_dir: Path) -> list[RecordFile]:
     """List the files of records that share the options' version and migrations (CFGM-007).
 
     Args:
+        config: The effective configuration, which locates the inventory.
         config_dir: Operator configuration directory.
 
     Returns:
-        list[RecordFile]: The files that exist; empty when the configuration
-        that locates them is invalid, which stops the upgrade anyway.
+        list[RecordFile]: The files, whether they exist or not.
 
     Raises:
-        UpgradeError: If a file is unreadable or too large (E.26).
-        OSError: If an operator file cannot be read.
+        None
     """
     # Lazy imports: both packages import vakr.config.
     from vakr.inventory import settings as inventory
     from vakr.policy import files as policies
 
-    found = project.inspect(config_dir)
-    if found.issues:
-        return []
-    config = EffectiveConfig(found.nested())
-    joined = (
+    joined: tuple[tuple[Path, Callable[[Mapping[str, Any]], Sequence[PolicyIssue]]], ...] = (
         (inventory.configured_path(config, config_dir), inventory.content_problems),
         (config_dir / policies.POLICIES_FILE, policies.content_problems),
     )
-    return [record for path, check in joined if (record := _record_file(path, check))]
+    return [_record_file(path, problems) for path, problems in joined]
 
 
 def _record_file(
-    path: Path, problems: Callable[[bytes], Sequence[PolicyIssue]]
-) -> RecordFile | None:
-    """Read one file of records for the upgrade.
+    path: Path, problems: Callable[[Mapping[str, Any]], Sequence[PolicyIssue]]
+) -> RecordFile:
+    """Describe one file of records for the upgrade.
 
     Args:
         path: The file.
         problems: Finds the problems of its content, by path inside the file.
 
     Returns:
-        RecordFile | None: The file, or ``None`` when it does not exist.
+        RecordFile: The file, whose problems name it.
 
     Raises:
-        UpgradeError: If the file is unreadable or too large.
+        None
     """
     origin = Origin(str(path))
-    try:
-        raw = read_bounded(path)
-    except RecordsError as exc:
-        raise UpgradeError([Issue(origin, exc.key, exc.reason)]) from None
-    if raw is None:
-        return None
     return RecordFile(
-        Layer(path, raw), lambda after: [Issue(origin, i.path, i.reason) for i in problems(after)]
+        path, lambda data: [Issue(origin, i.path, i.reason) for i in problems(data)], MAX_FILE_BYTES
     )
+
+
+def old_record_notes(config: EffectiveConfig, config_dir: Path) -> list[str]:
+    """Say which files of records ``vakr config upgrade`` would rewrite.
+
+    Args:
+        config: The effective configuration.
+        config_dir: Operator configuration directory.
+
+    Returns:
+        list[str]: One note for each older file, as for an older ``config.toml``.
+
+    Raises:
+        None
+    """
+    notes = []
+    for record in record_files(config, config_dir):
+        version = stated_version(record.path)
+        if version is not None and version < project.catalog().config_version:
+            option = "" if is_inside(record.path, config_dir) else f" {OUTSIDE}"
+            command = f"vakr config upgrade{option}"
+            notes.append(f"note: {record.path} is at config_version {version}; run `{command}`")
+    return notes
 
 
 def run_upgrade(args: argparse.Namespace) -> int:
     """Apply pending config migrations to every operator file, then record the release.
 
     Args:
-        args: ``config_dir`` and ``dry_run``.
+        args: ``config_dir``, ``dry_run``, and ``include_outside``.
 
     Returns:
         int: 0 on success (including nothing to do), 1 when the upgrade is
@@ -123,16 +143,24 @@ def run_upgrade(args: argparse.Namespace) -> int:
     catalog = project.catalog()
     now = datetime.now(read_zone(layout.config_dir)[0])  # the backup's name (ADR-039)
     try:
+        # An invalid configuration locates nothing, and the upgrade refuses it first.
+        config = EffectiveConfig(project.inspect(layout.config_dir).nested())
         result = upgrade(catalog, project.migrations(), layout, project.backup_root(paths),
-                         records=record_files(layout.config_dir), dry_run=args.dry_run,
-                         now=now)  # fmt: skip
+                         records=record_files(config, layout.config_dir), dry_run=args.dry_run,
+                         include_outside=args.include_outside, now=now)  # fmt: skip
     except UpgradeError as exc:
         report(exc.issues, "config upgrade refused, operator files unchanged")
         return 1
     except OSError as exc:
-        print(f"config upgrade failed, operator files unchanged: {exc}", file=sys.stderr)
+        lost = isinstance(exc, NotRestoredError)
+        state = "some files changed" if lost else "operator files unchanged"
+        print(f"config upgrade failed, {state}: {exc}", file=sys.stderr)
         return 1
     sys.stdout.write(result.diff)
+    for path in result.left:
+        print(f"note: {path} is outside {layout.config_dir}, so it was not checked or upgraded; "
+              "vakr reads an older file as it is. To rewrite it, run "
+              f"`vakr config upgrade {OUTSIDE}`")  # fmt: skip
     if result.dry_run:
         print(f"dry run: {len(result.changes)} file(s) would change; nothing written")
         return 0

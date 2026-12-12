@@ -12,8 +12,9 @@ Dependencies:
     vakr.lifecycle.configmerge: The TOML parser and the migrations' rule.
 
 Safety:
-    A file is read once, bounded, and parsed as data. Messages give a line or
-    a key, never the file's content.
+    A file is read once, bounded, and parsed as data; a named pipe or a
+    device in its place is refused. Messages give a line or a key, never the
+    file's content.
 
 Example:
     >>> tables(b"[[sites]]\nname = 'dal1'\n")
@@ -24,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from vakr.config import project
-from vakr.lifecycle.configmerge import Layer, read_document
+from vakr.lifecycle.configmerge import Layer, read_document, read_regular
 
 MAX_FILE_BYTES = 4 * 1024 * 1024
 """Largest file of records read (E.18, E.26); a larger one is refused."""
@@ -55,22 +56,6 @@ class RecordsError(ValueError):
         super().__init__(f"{key}: {reason}" if key else reason)
 
 
-def _check_size(raw: bytes) -> None:
-    """Refuse content larger than ``MAX_FILE_BYTES``.
-
-    Args:
-        raw: File content.
-
-    Returns:
-        None
-
-    Raises:
-        RecordsError: If it is too large.
-    """
-    if len(raw) > MAX_FILE_BYTES:
-        raise RecordsError("", f"larger than {MAX_FILE_BYTES} bytes (E.26)")
-
-
 def read_bounded(path: Path) -> bytes | None:
     """Read a file's bytes, at most ``MAX_FILE_BYTES``.
 
@@ -84,13 +69,11 @@ def read_bounded(path: Path) -> bytes | None:
         RecordsError: If the file is unreadable or too large.
     """
     try:
-        with path.open("rb") as handle:
-            raw = handle.read(MAX_FILE_BYTES + 1)
-    except FileNotFoundError:
-        return None
+        raw = read_regular(path, MAX_FILE_BYTES)
     except OSError as exc:
         raise RecordsError("", f"cannot read: {exc.strerror}") from None
-    _check_size(raw)
+    if raw is not None and len(raw) > MAX_FILE_BYTES:
+        raise RecordsError("", f"larger than {MAX_FILE_BYTES} bytes (E.26)")
     return raw
 
 
@@ -98,21 +81,42 @@ def tables(raw: bytes) -> dict[str, Any]:
     """Parse a TOML file of records, migrating an older one in memory.
 
     Args:
-        raw: File content. The bound counts here too: a migration's longer
-            key names can make a file too large to read again.
+        raw: File content, from ``read_bounded``.
 
     Returns:
         dict[str, Any]: Its tables at the current version, without
         ``config_version``.
 
     Raises:
-        RecordsError: If it is too large, is not TOML, or states a version
-            that this release does not read.
+        RecordsError: If it is not TOML, or states a version that this
+            release does not read.
     """
-    _check_size(raw)
     current = project.catalog().config_version
     found = read_document(Layer(Path(), raw), project.migrations(), current)
     for issue in found.issues:
         line = f" (line {issue.origin.line})" if issue.origin.line else ""
         raise RecordsError(issue.key, issue.message + line)
     return found.data
+
+
+def stated_version(path: Path) -> int | None:
+    """Read which ``config_version`` a file of records is at.
+
+    Args:
+        path: The file, valid or not.
+
+    Returns:
+        int | None: The version, 1 for a file that states none; ``None``
+        when the file does not exist or cannot be read.
+
+    Raises:
+        None
+    """
+    try:
+        raw = read_bounded(path)
+    except RecordsError:
+        return None
+    if raw is None:
+        return None
+    current = project.catalog().config_version
+    return read_document(Layer(path, raw), project.migrations(), current).version

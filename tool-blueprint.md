@@ -3470,6 +3470,9 @@ Production hosts reach GitHub either directly or through an enterprise proxy. So
 | CFGM-T09 | CLI | A file of records from a newer release | Every reader and the upgrade refuse it, naming its version and the one this release reads | CFGM-007 |
 | CFGM-T10 | Unit | `vakr inventory export --format toml` | The export states the current `config_version` and reads back unchanged | CFGM-007, META-010 |
 | CFGM-T11 | Unit | `scale` with `decimals`; `rename`, `scale`, and `split` in lists of tables | Half up in decimal arithmetic, and a positive value never becomes 0; comments stay with their keys; a rename onto a key that is set is refused, naming the entry | CFGM-007, CFGM-002 |
+| CFGM-T12 | CLI | An inventory outside the configuration directory, or a link to a file inside or outside it | The upgrade does not open or change a file outside, says so in one line, and the collector starts on the old file; `--include-outside` rewrites it; a link stays a link | CFGM-007, UPD-005 |
+| CFGM-T13 | Unit | Generated files: tables of every kind in any order, comments, odd spacing, strings that look like headers, LF or CRLF | Only the lines of a migrated key and of the version change; every other byte stays in place; the new text reads as the old one did in memory, or the file is refused by name | CFGM-002, CFGM-007 |
+| CFGM-T14 | Failure | A write fails before or after the rename, a restore fails, or a person saves the file meanwhile | Every restore is tried; each file not put back is named, with the backup; the person's edit stays; "unchanged" is said only when it is true | CFGM-003 |
 
 ### 28.5 Field data from production
 

@@ -75,14 +75,16 @@ Credentials stay in the protected credentials file ([credentials guide](credenti
 When a release changes the format, you do not edit the file yourself:
 
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
-- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It keeps your comments and layout, shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
+- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It changes only the lines it must, so your comments, their places, and the order of the tables stay. It shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
 - **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
 
 Version 3 renamed three keys: a site's `timezone` is `time_zone`, and an annotation's `provider` and `circuit_id` are `carrier` and `carrier_circuit_id`. A file that states version 3 and still uses an old name is refused, and the message gives the new one.
 
 If you keep the file in version control, commit the rewritten file. If a deployment tool puts the older file back, vakr still reads it.
 
-If `inventory.file` names a file outside `/etc/vakr`, a [rollback](updates.md#rollback) of an update does not put its old version back. Copy it back from `/var/lib/vakr/config-backups/<time>/`, where it has its full path. Only the `vakr inventory` commands read the file, so polling goes on meanwhile.
+**A file outside `/etc/vakr` is left as it is.** If `inventory.file` names one, the upgrade does not open it. It prints one note, and vakr reads the older file as before. The reason is the [rollback](updates.md#rollback) of an update: it restores `/etc/vakr` only, and the collector of an older release does not start on a newer inventory file. To rewrite the file, run `vakr config upgrade --include-outside` once you are sure that you will not go back to the older release. `vakr config validate` notes a file that is still at an older version.
+
+**A link stays a link.** If `inventory.toml`, `policies.toml`, or `config.toml` is a link, the upgrade rewrites the file it names when that file is inside `/etc/vakr`, and leaves it as above when it is outside.
 
 ## Checking and applying the file
 

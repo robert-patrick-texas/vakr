@@ -39,6 +39,7 @@ from .annotate import annotate, new_options
 from .catalog import Catalog, CatalogError, Option, version_key
 from .catalog_file import load_catalog, parse_catalog
 from .documents import Document, read_document
+from .fileio import NotRestoredError, is_inside, read_regular
 from .layering import load_config
 from .markdown import render_markdown
 from .migrations import Migration, MigrationError, load_migrations, parse_migrations
@@ -53,6 +54,7 @@ from .model import (
     read_layers,
 )
 from .render import render_defaults, render_template, toml_literal
+from .rewriting import rewritten
 from .state import DeploymentState, read_state, record_version
 from .upgrade import FileChange, RecordFile, UpgradeError, UpgradeResult, plan_upgrade, upgrade
 from .values import known_zone, parse_duration, redact
@@ -71,12 +73,14 @@ __all__ = [
     "LoadResult",
     "Migration",
     "MigrationError",
+    "NotRestoredError",
     "Option",
     "Origin",
     "RecordFile",
     "UpgradeError",
     "UpgradeResult",
     "annotate",
+    "is_inside",
     "known_zone",
     "load_catalog",
     "load_config",
@@ -88,12 +92,14 @@ __all__ = [
     "plan_upgrade",
     "read_document",
     "read_layers",
+    "read_regular",
     "read_state",
     "record_version",
     "redact",
     "render_defaults",
     "render_markdown",
     "render_template",
+    "rewritten",
     "toml_literal",
     "upgrade",
     "version_key",

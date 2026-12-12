@@ -26,7 +26,7 @@ Example:
 
 import json
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -94,7 +94,7 @@ def read_document(path: Path) -> dict[str, Any]:
     try:
         text = raw.decode("utf-8")
         data = json.loads(text) if kind == "JSON" else tomllib.loads(text)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise PolicyError([PolicyIssue(str(path), f"not valid {kind}: {exc}")]) from None
     if not isinstance(data, dict):
         raise PolicyError([PolicyIssue(str(path), f"{kind} document must be a table")])
@@ -140,11 +140,11 @@ def parse_policy_file(raw: bytes, source: str) -> Policy:
     return parse_policy(data, source)
 
 
-def content_problems(raw: bytes) -> Sequence[PolicyIssue]:
+def content_problems(data: Mapping[str, Any]) -> Sequence[PolicyIssue]:
     """Check a policies file's content, as ``vakr config upgrade`` does before it writes.
 
     Args:
-        raw: File content.
+        data: The file's tables, from ``vakr.config.records.tables``.
 
     Returns:
         Sequence[PolicyIssue]: Every problem, with paths relative to the file.
@@ -153,7 +153,7 @@ def content_problems(raw: bytes) -> Sequence[PolicyIssue]:
         None
     """
     try:
-        parse_policy_file(raw, POLICIES_FILE)
+        parse_policy(data, POLICIES_FILE)
     except PolicyError as exc:
         return exc.issues
     return ()

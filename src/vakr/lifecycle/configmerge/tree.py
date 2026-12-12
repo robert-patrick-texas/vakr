@@ -3,7 +3,8 @@ r"""Navigate and reshape comment-preserving ``tomlkit`` documents.
 Config migrations rename keys and move tables in operator files. These
 helpers find, create, and tidy tables while keeping each item's ``tomlkit``
 trivia (indentation and inline comment), so the operator's notes travel with
-their settings (CFGM-002).
+their settings (CFGM-002). They take the plain tables of ``tomllib`` as well:
+a file that is only read is migrated without ``tomlkit``.
 
 Dependencies:
     tomlkit: Round-trip TOML documents.
@@ -71,7 +72,9 @@ def ensure_table(root: Node, dotted: str) -> Node:
     node = root
     parts = dotted.split(".") if dotted else []
     for index, part in enumerate(parts):
-        if part not in node:
+        if part not in node and type(node) is dict:
+            node[part] = {}
+        elif part not in node:
             # Intermediate tables render no header of their own: [a.b], not [a] + [a.b].
             node.add(part, tomlkit.table(is_super_table=index < len(parts) - 1))
         node = node[part]
@@ -281,6 +284,9 @@ def drop_if_empty(root: Node, dotted: str) -> None:
         return
     parent, leaf = found
     table = parent[leaf]
+    if table == {} and type(table) is dict:
+        del parent[leaf]
+        return
     if not isinstance(table, Table) or table.value.keys():
         return
     # An emptied table that carries comments keeps them; validation ignores

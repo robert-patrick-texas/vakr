@@ -282,13 +282,16 @@ def test_write_failure_rolls_back_files_already_replaced(
     originals = (main.read_bytes(), dropin.read_bytes())
     real_write = fileio.atomic_write
 
-    def failing_write(path: Path, data: bytes, like: Path | None = None) -> None:
+    def failing_write(
+        path: Path, data: bytes, like: Path | None = None, **options: bytes | None
+    ) -> None:
         """Fail when the drop-in receives its upgraded content.
 
         Args:
             path: Destination.
             data: Content.
             like: Mode template.
+            **options: What the file must still hold.
 
         Returns:
             None
@@ -298,7 +301,7 @@ def test_write_failure_rolls_back_files_already_replaced(
         """
         if path == dropin and data != originals[1]:
             raise OSError("disk full")
-        real_write(path, data, like)
+        real_write(path, data, like, **options)
 
     monkeypatch.setattr(fileio, "atomic_write", failing_write)
     with pytest.raises(OSError, match="disk full"):

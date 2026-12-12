@@ -135,13 +135,14 @@ def test_backups_never_overwrite_and_commit_rolls_back_new_files(
     real = fileio.atomic_write
     calls: list[Path] = []
 
-    def flaky(path: Path, data: bytes, like: Path | None = None) -> None:
+    def flaky(path: Path, data: bytes, like: Path | None = None, **options: bytes | None) -> None:
         """Fail on the second operator-file write.
 
         Args:
             path: Destination.
             data: Content.
             like: Mode template.
+            **options: What the file must still hold.
 
         Returns:
             None
@@ -153,7 +154,7 @@ def test_backups_never_overwrite_and_commit_rolls_back_new_files(
             calls.append(path)
             if len(calls) == 2:
                 raise OSError("disk full")
-        real(path, data, like)
+        real(path, data, like, **options)
 
     monkeypatch.setattr(fileio, "atomic_write", flaky)
     changes = [

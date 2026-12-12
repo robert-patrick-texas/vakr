@@ -6,6 +6,10 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+### Changed
+
+- Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now covers regions and locations as records (a device in a location, a location in a site, a site in a region), and who adds, removes and moves devices when hirdir is the source of truth (META-006).
+
 ## 0.7.0 - 2026-12-12
 
 Every time that vakr shows to a person is now in one master time zone, America/New_York unless you set another. The collector now stops within its time limit, and an internal scheduler error no longer loses track of polls. This release has breaking changes: read the Additional Notes before you update.

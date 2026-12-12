@@ -77,7 +77,7 @@ test('UI-009: browsing by site names the grouping and lists only its devices', a
 	const rows = page.locator('table tbody tr');
 	await expect(rows.first()).toBeVisible();
 	for (const site of await column(page, 'Site')) {
-		expect(site.trim()).toBe('Dallas DC1');
+		expect(site.trim()).toMatch(/^Dallas DC1\s+Americas > Central$/);
 	}
 });
 

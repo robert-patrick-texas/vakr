@@ -1,6 +1,6 @@
 <!--
 @component
-The device list's controls (12.3): search; status, freshness, site, tag, group, collector,
+The device list's controls (12.3): search; status, freshness, region, site, tag, group, collector,
 carrier, and admin-state filters; retired devices; page size; density.
 
 Every control is a labelled native form control, so it is reachable and
@@ -98,7 +98,7 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 		{/each}
 	</fieldset>
 	<div class="row">
-		{#each [['site', 'Site', options.sites], ['tag', 'Tag', options.tags], ['group', 'Group', options.groups], ['collector', 'Collector', options.collectors]] as const as [key, text, list] (key)}
+		{#each [['region', 'Region', options.regions], ['site', 'Site', options.sites], ['tag', 'Tag', options.tags], ['group', 'Group', options.groups], ['collector', 'Collector', options.collectors]] as const as [key, text, list] (key)}
 			<label>
 				{text}
 				<select

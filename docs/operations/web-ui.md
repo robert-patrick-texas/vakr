@@ -30,21 +30,21 @@ The bar at the top has every section, a search box, your name and role, the rele
 
 | Page | Address | What it shows |
 |---|---|---|
-| Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events, and quick filters by carrier, site, tag, and group. |
-| Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Filter by status, freshness, site, tag, group, collector, carrier, and admin state; sort by state, name, site, or age; choose the page size and compact rows. The filters stay in the address, so you can bookmark or share a view. |
+| Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events, and quick filters by carrier, region, site, tag, and group. |
+| Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Filter by status, freshness, region, site, tag, group, collector, carrier, and admin state; sort by state, name, site, or age; choose the page size and compact rows. The filters stay in the address, so you can bookmark or share a view. |
 | A device | `/devices/<uuid>` | The header (state, address, site, tags, admin state, collector and last poll, each position's own verdict), every fact vakr has (ICMP, latency, jitter, SNMP, `sysUpTime` with its disclaimer, intervals, comment), the reachability graph, the interfaces, and open identity reviews. **Table** lists the high-priority interfaces in full and the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**); **Graphs** shows a small traffic graph per interface, 12 per page. |
 | Add a device | `/devices/new` | The device form (admins): name, poll address, site, SNMP credential name, tags, groups, admin state, intervals, reachability, address family, and comment. See [adding and changing devices](#adding-and-changing-devices). |
 | Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). |
-| Interfaces | `/interfaces` | Every interface, sticky, WAN, and high-priority first, with state, lifecycle, rates, utilization, packets, errors, capacity, addresses, and age. Filter by site, tag, group, carrier, WAN, interest, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
+| Interfaces | `/interfaces` | Every interface, sticky, WAN, and high-priority first, with state, lifecycle, rates, utilization, packets, errors, capacity, addresses, and age. Filter by region, site, tag, group, carrier, WAN, interest, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
 | An interface | `/interfaces/<uuid>` | Identity and circuit metadata, its classification (interest, flags, vakr tags and description tags, and whether it is still not yet classified), current values, traffic, utilization, packets, and errors over a chosen range, the admin/oper state timeline, and the identity history with earlier `ifIndex` values. Admins can change the annotation there. |
-| Sites | `/sites` | Sites, tags, groups, carriers, and admin states, each leading to the matching devices or interfaces. |
+| Sites | `/sites` | Regions as a tree with the sites in each, sites in no region apart, and tags, groups, carriers, and admin states. Each leads to the matching devices or interfaces. A site with no code says **No code**. |
 | Dashboards | `/dashboards` | The built-in dashboards (overview, rankings, high priority, WAN circuits) and the custom dashboards admins define ([dashboards](dashboards.md)). |
 | Rankings | `/rankings` | Top utilization (p95 of the window against capacity) and top errors, 10 to 100 rows, with coverage per row, interfaces left out and why, and CSV/JSON downloads. |
 | High priority | `/high-priority` | Every high-priority (primary-interest) interface. |
 | WAN circuits | `/wan` | Circuits with carrier, carrier circuit ID, capacity, and current use. |
 | Collectors/Health | `/collectors` | Each collector with its state, report age, and spool use, and the API's own components. |
 | Identity reviews | `/identity-reviews` | Interfaces that discovery could not match with certainty. Admins decide them here. |
-| Search | `/search?q=` | Devices, interfaces, sites, carriers, circuits, tags, and groups whose names contain the text. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
+| Search | `/search?q=` | Devices, interfaces, regions, sites, carriers, circuits, tags, and groups whose names contain the text. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
 | Admin | `/admin` | Admin tasks and the newest manual rediscoveries (admins only). |
 
 If an address has a filter that a list page does not know, such as `provider` in an old bookmark, the page names it in a short notice and shows the list without it.
@@ -104,7 +104,7 @@ A refresh replaces values in place: the page does not flash, the keyboard focus 
 
 ## Who sees what
 
-Operators see every page. Admins also see **Admin**, **Add a device** and **Edit device**, **Add a site** and each site's **Edit**, the selection boxes and **Change selected devices** on the device list, the annotation form on each interface's page, the selection boxes and **Tag selected interfaces** on the interface list, the decision buttons on identity reviews, and **Rediscover now** on each device's page, which walks the device at once and shows the result there when the collector has finished ([inventory](inventory.md#rediscovering-a-device-now)). vakr-api checks every request itself; hiding a button is not the control ([API: who may do what](api.md#who-may-do-what)).
+Operators see every page. Admins also see **Admin**, **Add a device** and **Edit device**, **Add a site**, **Add a region** and the **Edit** link of each site and region, the selection boxes and **Change selected devices** on the device list, the annotation form on each interface's page, the selection boxes and **Tag selected interfaces** on the interface list, the decision buttons on identity reviews, and **Rediscover now** on each device's page, which walks the device at once and shows the result there when the collector has finished ([inventory](inventory.md#rediscovering-a-device-now)). vakr-api checks every request itself; hiding a button is not the control ([API: who may do what](api.md#who-may-do-what)).
 
 To answer an identity review, an admin chooses **It is \<interface\>** (the row is that interface, and its history continues) or **It is a new interface**, then confirms. The decision is recorded with the admin's name in the identity history and the audit log.
 
@@ -119,11 +119,21 @@ An admin adds a device with **Devices** → **Add a device**, and changes or ret
 
 ## Adding and changing sites
 
-An admin adds a site with **Sites** → **Add a site**, and changes, retires, or restores one with its **Edit** link. The fields are those of a `[[sites]]` entry in `inventory.toml`: name, code, region (an existing one, by name, code, or path), time zone, and description ([inventory](inventory.md#adding-and-changing-sites-by-hand)). Problems, a site someone else saved first, and a peer node's refusal are shown as on the device form.
+An admin adds a site with **Sites** → **Add a site**, and changes, retires, or restores one with its **Edit** link. The fields are those of a `[[sites]]` entry in `inventory.toml`: name, code, region (chosen from the list, each with its whole path), time zone, and description ([inventory](inventory.md#adding-and-changing-sites-by-hand)). Problems, a site someone else saved first, and a peer node's refusal are shown as on the device form.
 
 - **A site `inventory.toml` manages** opens read-only, naming the file.
 - **Retire site** is offered only while no device names the site, retired devices included. Otherwise the page says how many do and links to them, so you can move them first. A device that `inventory.toml` manages moves only in that file, even when it is disabled ([inventory](inventory.md#adding-and-changing-sites-by-hand)). A retired site keeps its name, and no device can name it: the device form and **Move to site** leave it out. Filters, links, and dashboards that already name it show `<name> (retired)`.
-- **Show retired sites** on the Sites page lists retired sites, marked "Retired". Open one and choose **Restore site** to use it again.
+- **Show retired sites and regions** on the Sites page lists retired ones too, marked "Retired". Open one and choose **Restore site** or **Restore region** to use it again.
+- **Two regions may each have a site of one name.** vakr saves the second one and says so in a warning. Wherever a site shows, its region's path shows with it, such as `Americas > Central`, and every choice of a site has the path too. A site code belongs to one site: a taken one is refused, and the message names the other site.
+
+## Adding and changing regions
+
+An admin adds a region with **Sites** → **Add a region**, and changes, moves, retires, or restores one with its **Edit** link. The fields are those of a `[[regions]]` entry in `inventory.toml`: name, code, parent, and description.
+
+- **Parent** is the region that this one is inside. **None** puts it at the top. Choosing another parent moves the region with everything in it. The list leaves out the region itself and every region inside it.
+- **A region `inventory.toml` manages** opens read-only, naming the file. A site in it can still be changed in vakr if vakr manages the site.
+- **Retire region** is offered only while no site and no region in use is directly in it. Otherwise the page says how many are: move or retire them first. Retired ones don't count. Nothing can be put in a retired region, and a site or a region in one can't be restored until that region is.
+- **Filtering by a region** includes every region inside it, on devices, interfaces, WAN circuits, rankings, and in dashboard widgets. With a site chosen as well, both must match.
 
 ## Moving and retiring many devices
 

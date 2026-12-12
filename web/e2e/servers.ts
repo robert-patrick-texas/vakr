@@ -28,6 +28,7 @@ export interface Fixtures {
 	interfaces: Record<string, string>;
 	collectors: Record<string, string>;
 	sites: Record<string, string>;
+	regions: Record<string, string>;
 	tags: Record<string, string>;
 	groups: Record<string, string>;
 	reviews: string[];

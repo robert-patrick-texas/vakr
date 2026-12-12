@@ -1,165 +1,77 @@
 <!--
 @component
-The add/edit site form (META-006, META-008, DB-003, E.37; admins only).
+The add/edit site form (META-006, META-015, E.37, E.41; admins only).
 
-The fields are those of a `[[sites]]` table in `inventory.toml`, and the
-API applies the file's rules to them; every problem it names is shown
-beside its field. A new site is API-managed. A site the file manages is
-shown read-only, each field saying which file manages it (META-008). A
-change carries the version the form opened: when someone else saved in
-between, the form says so and offers to reload instead of overwriting.
-On a peer node the API refuses and the message names the primary
-(MPOS-003). Writes carry the CSRF token and are never retried.
+The fields are those of a `[[sites]]` table in `inventory.toml`. A new site
+is API-managed. The region is chosen by its path and sent by its UUID.
 
 Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record} onReload={refetch} onSaved={show} />`
 -->
 <script module lang="ts">
-	import type { SiteField as Field } from './site-forms.ts';
-
-	const LABELS: Record<Field, string> = {
-		name: 'Name',
-		code: 'Code',
-		region: 'Region',
-		time_zone: 'Time zone',
-		description: 'Description'
-	};
-	const NOTES: Record<Field, string> = {
-		name: 'Unique, retired sites included.',
-		code: 'Optional, such as DAL1. Unique; capitals don’t count.',
-		region: 'An existing region: its name, code or path.',
-		time_zone:
-			'IANA name, such as America/Chicago. Information only: times show in the master time zone.',
-		description: 'Up to 4,096 characters.'
-	};
+	const FIELDS = [
+		['name', 'Name', 'Unique in its region, retired sites included.'],
+		['code', 'Code', 'Optional, such as DAL1. Unique; capitals don’t count.'],
+		['region', 'Region', 'The region it is in. Admins add regions on the Sites page.'],
+		[
+			'time_zone',
+			'Time zone',
+			'IANA name, such as America/Chicago. Information only: times show in the master time zone.'
+		],
+		['description', 'Description', 'Up to 4,096 characters.']
+	] as const;
 </script>
 
 <script lang="ts">
-	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-	import { tick } from 'svelte';
-	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import { createQuery } from '@tanstack/svelte-query';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { SiteRecordOut } from '#lib/api/types.ts';
-	import { refusalOf, type Refusal } from './edit-forms.ts';
-	import FormField from './FormField.svelte';
-	import { SITE_FIELDS, emptySite, siteDraft, toSiteCreate, toSitePatch } from './site-forms.ts';
+	import PageStatus from '#lib/components/PageStatus.svelte';
+	import { regionsQuery } from '#lib/query/reads-catalog.ts';
+	import { pageState } from '#lib/state/page-state.ts';
+	import { regionChoices } from '#lib/state/places.ts';
+	import { SITE_FIELDS, blank, createBody, patchBody, siteDraft } from './place-forms.ts';
+	import PlaceForm from './PlaceForm.svelte';
 
 	interface Props {
 		/** The stored site, or null to add one. */
 		record: SiteRecordOut | null;
-		/** Read the stored site again after a conflict. */
 		onReload?: () => void;
-		/** The stored record after a save; the page shows it and opens the new version. */
 		onSaved: (answer: SiteRecordOut) => void;
 	}
 
 	const { record, onReload, onSaved }: Props = $props();
-	// The page re-creates the form for each version it opens (`{#key}`), so these are fixed.
-	// svelte-ignore state_referenced_locally
-	const current = record;
-	const before = current ? siteDraft(current) : emptySite();
-	const draft = $state({ ...before });
-	let refusal = $state<Refusal | null>(null);
-	let summary: HTMLElement | null = $state(null);
-	const client = useQueryClient();
-	const editable = current?.editable ?? true;
-	const owner = current && !current.editable ? current.managed_by_source : null;
+	const regions = createQuery(() => regionsQuery());
+	const before = $derived(record ? siteDraft(record) : blank(SITE_FIELDS));
 
 	/**
-	 * The problem or ownership note of a field.
+	 * Add the site, or change it.
 	 *
-	 * @param field - The field.
-	 * @returns The message, or `null`.
+	 * @param draft - The form's inputs.
+	 * @returns The stored record.
 	 */
-	function problem(field: Field): string | null {
-		return refusal?.fields[field] ?? (owner ? `Managed by ${owner}.` : null);
-	}
-
-	const save = createMutation(() => ({
-		mutationFn: async () => {
-			if (current === null) {
-				return unwrap(api.POST('/api/v1/sites', { body: toSiteCreate(draft) }));
-			}
-			const path = { params: { path: { site_uuid: current.id } } };
-			const body = toSitePatch(draft, before, current.version);
-			return unwrap(api.PATCH('/api/v1/sites/{site_uuid}', { ...path, body }));
-		},
-		onSuccess: (answer: SiteRecordOut) => {
-			refusal = null;
-			client.setQueryData(['site-record', answer.id], answer);
-			for (const key of ['catalog', 'devices', 'device']) {
-				void client.invalidateQueries({ queryKey: [key] });
-			}
-			announce(answer.changes.length ? `Saved ${answer.name}.` : 'Nothing to change.');
-			onSaved(answer);
-		},
-		onError: async (error: unknown) => {
-			refusal = refusalOf(error, 'site');
-			announce(refusal.summary);
-			await tick();
-			summary?.focus();
+	function save(draft: typeof before): Promise<SiteRecordOut> {
+		if (record === null) {
+			return unwrap(api.POST('/api/v1/sites', { body: createBody(SITE_FIELDS, draft) }));
 		}
-	}));
+		const path = { params: { path: { site_uuid: record.id } } };
+		const body = patchBody(SITE_FIELDS, draft, before, record.version);
+		return unwrap(api.PATCH('/api/v1/sites/{site_uuid}', { ...path, body }));
+	}
 </script>
 
-<form
-	class="inventory-form"
-	aria-label={current ? `Edit ${current.name}` : 'Add a site'}
-	onsubmit={(e) => {
-		e.preventDefault();
-		save.mutate();
-	}}
->
-	{#if owner}
-		<p class="notice notice-amber" data-testid="managed-by-file">
-			Managed by {owner}: change it there and run <code>vakr inventory apply</code> (META-008).
-		</p>
-	{/if}
-	<fieldset disabled={!editable}>
-		<legend class="sr-only">Site fields</legend>
-		<div class="grid">
-			{#each SITE_FIELDS as field (field)}
-				<FormField
-					id="site-{field}"
-					label={LABELS[field]}
-					note={NOTES[field]}
-					problem={problem(field)}
-				>
-					{#if field === 'description'}
-						<textarea
-							id="site-description"
-							rows="2"
-							maxlength="4096"
-							aria-describedby="site-description-note"
-							aria-invalid={refusal?.fields[field] ? 'true' : undefined}
-							bind:value={draft.description}></textarea>
-					{:else}
-						<input
-							id="site-{field}"
-							required={field === 'name'}
-							maxlength="255"
-							autocomplete="off"
-							aria-describedby="site-{field}-note"
-							aria-invalid={refusal?.fields[field] ? 'true' : undefined}
-							bind:value={draft[field]}
-						/>
-					{/if}
-				</FormField>
-			{/each}
-		</div>
-	</fieldset>
-	{#if refusal}
-		<div class="notice notice-red" role="alert" tabindex="-1" bind:this={summary}>
-			<strong>Not saved.</strong>
-			{refusal.summary}
-			{#if refusal.conflict && onReload}
-				<button type="button" onclick={onReload}>Reload the site</button>
-			{/if}
-		</div>
-	{/if}
-	<div class="row">
-		{#if editable}<button type="submit" disabled={save.isPending}>
-				{current ? 'Save changes' : 'Add site'}
-			</button>{/if}
-		<a href="/sites">{current ? 'Back to sites' : 'Cancel'}</a>
-	</div>
-</form>
+<!-- The form opens once the regions are read, so the stored one is chosen from the start. -->
+<PageStatus state={pageState(regions)} label="Regions">
+	<PlaceForm
+		noun="site"
+		{record}
+		fields={FIELDS}
+		{before}
+		choice={{
+			field: 'region',
+			regions: regionChoices(regions.data?.items ?? [], before.region)
+		}}
+		{save}
+		{onReload}
+		{onSaved}
+	/>
+</PageStatus>

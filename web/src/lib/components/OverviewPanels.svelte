@@ -5,7 +5,7 @@ The overview's device summary, recent events, and quick filters (12.2 items 1, 7
 Device counts link to the filtered device list; every state shows its icon
 and words. Event feeds that vakr cannot produce yet say so instead of
 looking empty. Quick filters open the device or interface list for one
-carrier, site, tag, or group, and the WAN view (UI-009). On a kiosk
+carrier, region, site, tag, or group, and the WAN view (UI-009). On a kiosk
 display the links are plain text and the quick filters, which only
 navigate, are left out (UI-013).
 
@@ -106,7 +106,7 @@ Example: `<OverviewPanels overview={data} />`
 					</a>{/each}
 			</p>
 		{/if}
-		{#each [['Sites', 'site', overview.filters.sites], ['Tags', 'tag', overview.filters.tags], ['Groups', 'group', overview.filters.groups]] as const as [title, key, list] (key)}
+		{#each [['Regions', 'region', overview.filters.regions], ['Sites', 'site', overview.filters.sites], ['Tags', 'tag', overview.filters.tags], ['Groups', 'group', overview.filters.groups]] as const as [title, key, list] (key)}
 			{#if list.length > 0}
 				<h3>{title}</h3>
 				<p class="row">

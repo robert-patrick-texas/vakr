@@ -9,7 +9,7 @@ refuses them anyway.
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { SiteRecordOut } from '#lib/api/types.ts';
 	import SiteForm from '#lib/inventory/SiteForm.svelte';
-	import SiteSaved from '#lib/inventory/SiteSaved.svelte';
+	import PlaceSaved from '#lib/inventory/PlaceSaved.svelte';
 
 	let added = $state<SiteRecordOut | null>(null);
 </script>
@@ -19,7 +19,7 @@ refuses them anyway.
 <p><a href="/sites">← Sites</a></p>
 <h1>Add a site</h1>
 {#if added}
-	<SiteSaved record={added} created={true} />
+	<PlaceSaved record={added} added="Devices can name it now." />
 	<p><button type="button" onclick={() => (added = null)}>Add another site</button></p>
 {:else if isAdmin()}
 	<p class="muted">

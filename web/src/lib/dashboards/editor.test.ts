@@ -62,6 +62,9 @@ describe('problems (E.31 bounds before saving)', () => {
 		draft.widgets.push(chosen, emptyWidget('ranking'));
 		expect(problems(draft)).toEqual([]);
 	});
+	it('counts the region as a filter (META-014)', () => {
+		expect(filters({ region_id: SITE })).toBe(true);
+	});
 	it('counts the carrier as a filter', () => {
 		expect(filters({ wan_only: false })).toBe(false);
 		expect(filters({ wan_only: false, carrier: 'Example ISP' })).toBe(true);

@@ -101,14 +101,21 @@ class DeviceSpec:
     interfaces: tuple[IfaceSpec, ...] = field(default_factory=tuple)
 
 
-SITES = (
-    ("Dallas DC1", "DAL1", "America/Chicago"),
-    ("Austin", "AUS1", None),
-    ("Frankfurt", "FRA1", "Europe/Berlin"),
+REGIONS = (
+    ("Americas", "AMER", None),
+    ("Central", None, "Americas"),
+    ("North", None, "Central"),
+    ("Europe", "EU", None),
 )
-"""Name, code, and site timezone; Frankfurt differs from the display zone (TIME-003)."""
-REGION = "Americas"
-"""A region that no seeded site is in, for the site form (META-014)."""
+"""Name, code, and the region it is inside, parents first (META-014). ``North`` is empty."""
+SITES = (
+    ("Dallas DC1", "DAL1", "America/Chicago", "Central"),
+    ("Austin", "AUS1", None, None),
+    ("Frankfurt", "FRA1", "Europe/Berlin", "Europe"),
+    ("Depot", None, None, "Americas"),
+)
+"""Name, code, site time zone, and region. Frankfurt differs from the display zone (TIME-003),
+Austin is in no region, and Depot, which has no device, has no code (META-015)."""
 TAGS = ("wan", "core")
 GROUPS = ("backbone", "branches")
 COLLECTORS = ("east", "west")
@@ -184,10 +191,10 @@ DEVICES = (
 )
 """The whole fleet, inserted in this (deliberately unsorted) order."""
 
-FILE_MANAGED = frozenset({"edge-b", "edge-b/Gi0/0/1", "Frankfurt"})
-"""Records ``inventory.toml`` manages (a device, one claimed interface, and the ``Frankfurt``
-site), for the manual-entry pages' read-only state (META-008, E.37); every other record is
-API-managed."""
+FILE_MANAGED = frozenset({"edge-b", "edge-b/Gi0/0/1", "Frankfurt", "Europe"})
+"""Records ``inventory.toml`` manages (a device, one claimed interface, the ``Frankfurt``
+site and its region), for the manual-entry pages' read-only state (META-008, E.37); every other
+record is API-managed."""
 
 EXPECTED_ORDER = ("branch3", "branch9", "branch7", "access2", "access10", "core1", "dist1",
                   "edge-a", "edge-b", "lab-sw")  # fmt: skip

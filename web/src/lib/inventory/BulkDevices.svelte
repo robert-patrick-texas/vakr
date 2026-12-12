@@ -100,9 +100,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 
 	const move = createMutation(() => ({
 		mutationFn: () => {
-			// A site gone from the choices is sent as it is, so the API refuses it: never "no site".
-			const found = open.find((s) => s.id === target)?.name ?? target;
-			const body = { devices: selected, site: target === NO_SITE ? null : found };
+			const body = { devices: selected, site: target === NO_SITE ? null : target };
 			return unwrap(api.POST('/api/v1/devices/move', { body }));
 		},
 		onSuccess: (a: BulkOut) =>

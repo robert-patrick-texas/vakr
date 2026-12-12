@@ -143,7 +143,7 @@ This serves the production build with the production Content-Security-Policy, so
 | 8.1 | Read the dashboards list. | The built-in and custom dashboards are links with names and descriptions. |
 | 8.2 | Create a dashboard (`/dashboards/new`). | Name, description, and refresh fields have labels. Each limit, such as 15 s to 1 h, is reachable as text, not only as a placeholder. |
 | 8.3 | Add a pinned-interfaces widget and search for interfaces. | The results are a list named "Interfaces found". Choosing one announces it as pinned. Each pinned interface has buttons "Move <interface> up", "Move <interface> down", and "Unpin <interface>". |
-| 8.4 | Add an interface-selection widget. | The site, tag, group, carrier, WAN, and interest fields all have labels. "Rows shown" has a label and its limit. |
+| 8.4 | Add an interface-selection widget. | The region, site, tag, group, carrier, WAN, and interest fields all have labels. "Rows shown" has a label and its limit. |
 | 8.5 | Reorder the widgets. | The buttons are "Move widget 2 up" and similar. After a move, focus stays on the moved widget's control, or on the same button, and the new position can be heard. |
 | 8.6 | Save. | "Saved <name>." is announced once. Invalid input is announced with the field named. |
 | 8.7 | Open the same dashboard in two tabs, save in one, then save in the other. | The conflict is announced, and you are offered a reload. Nothing is silently overwritten. |
@@ -210,7 +210,9 @@ These checks need sight but no screen reader. Do them in the same session.
 | 13.8 | On **Interfaces**, tick **Only not yet classified**, select two rows, add a tag, and apply. | Each row's checkbox is read as "Select <device> <interface>". The count of selected rows is read as it changes. "Tagged 2 interface(s)" is announced. |
 | 13.9 | Open **Sites** → **Add a site**, and add a site with a time zone of `Mars/Olympus`, then `Europe/Berlin` (E.37). | The first save is refused: focus moves to the "Not saved" summary, and the time zone's note starts with "Problem:". The second announces "Saved <name>" or "Added <name>". |
 | 13.10 | On **Devices**, select the device you added, choose **Move to site**, pick the new site, and move it. | Each row's checkbox is read as "Select <device>". The count of selected devices is read as it changes. "Moved 1 device(s)" is announced. |
-| 13.11 | Open the new site's **Edit** page, move the device away again, and retire the site; then tick **Show retired sites** and restore it. | While a device names the site, the page says how many do in words and offers no **Retire site**. "Retired <name>" and "Restored <name>" are announced. The retired site's row says "Retired" in words. |
+| 13.11 | Open the new site's **Edit** page, move the device away again, and retire the site; then tick **Show retired sites and regions** and restore it. | While a device names the site, the page says how many do in words and offers no **Retire site**. "Retired <name>" and "Restored <name>" are announced. The retired site's row says "Retired" in words. |
+| 13.12 | Open **Sites** and read the table row by row (META-014). | Each region is read as "Region" with its whole path, such as "Region Americas > Central", and each site with its region's path. "No region" is read before the sites that are in none. A site without a code is read as "No code". The links of a row name the place, such as "Edit region Americas > Central". |
+| 13.13 | Choose **Add a region**, and add one with the name of a region that exists at the top, then with a new name inside another region. Open it, move it to the top, and retire it. | The first save is refused: focus moves to the "Not saved" summary, and the name's note starts with "Problem:". The choices of **Parent** are read with their whole paths, and the region itself is not among them. "Saved <name>" and "Retired <name>" are announced. |
 
 ## Recording the results
 

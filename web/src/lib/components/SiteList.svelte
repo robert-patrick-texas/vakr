@@ -1,75 +1,151 @@
 <!--
 @component
-The sites, with their code, region, and time zone (12.1 "Sites", UI-009, META-006).
+The sites under their regions, with their code and time zone (12.1 "Sites", UI-009, META-006,
+META-014, META-015).
 
-Each site opens the device or interface list filtered to it. Admins add
-sites and open each one to change, retire, or restore it (E.37); retired
-sites are listed only on request, marked "Retired" in words.
+Each region follows the one it is inside, one step further in, and its
+sites stand under it; sites with no region come last, apart. The steps are
+only for the eye: a screen reader hears each place with its whole path. A
+site with no code says so, because tools that share sites need one. Each
+place opens the device or interface list filtered to it. Admins add sites
+and regions and open each one to change, retire, or restore it (E.37,
+E.41); retired ones are listed only on request, marked "Retired" in words.
 
 Example: `<SiteList />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import type { RegionOut, SiteOut } from '#lib/api/types.ts';
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
-	import { sitesQuery } from '#lib/query/reads-catalog.ts';
+	import { regionsQuery, sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import { placeGroups, siteLabel } from '#lib/state/places.ts';
 	import PageStatus from './PageStatus.svelte';
 
+	const regions = createQuery(() => regionsQuery());
 	const sites = createQuery(() => sitesQuery());
-	const isEmpty = (d: { items: unknown[] }) => d.items.length === 0;
+	const columns = $derived(isAdmin() ? 5 : 4);
 	let showRetired = $state(false);
+
+	/**
+	 * Count the sites in use that have no code.
+	 *
+	 * @param all - Every site.
+	 * @returns How many.
+	 */
+	const uncoded = (all: SiteOut[]) => all.filter((s) => !s.retired && s.code === null).length;
 </script>
 
+{#snippet links(filter: Record<string, string>, label: string, edit: string)}
+	<td>
+		<a href={devicesHref(filter)} aria-label="Devices: {label}">Devices</a> ·
+		<a href={interfacesHref(filter)} aria-label="Interfaces: {label}">Interfaces</a>
+	</td>
+	{#if isAdmin()}<td><a href={edit} aria-label="Edit {label}">Edit</a></td>{/if}
+{/snippet}
+
+{#snippet regionRow(r: RegionOut, depth: number, empty: boolean)}
+	<tr class="region">
+		<th scope="rowgroup" style:--depth={depth}>
+			<span class="sr-only">Region {r.parent ? `${r.parent.path} > ` : ''}</span>{r.name}
+			{#if r.retired}<span class="tag">Retired</span>{/if}
+			{#if empty}<span class="muted">(empty)</span>{/if}
+		</th>
+		<td>{r.code ?? '—'}</td>
+		<td></td>
+		{@render links({ region: r.id }, `region ${r.path}`, `/sites/regions/${r.id}/edit`)}
+	</tr>
+{/snippet}
+
+{#snippet siteRow(s: SiteOut, depth: number)}
+	<tr>
+		<th scope="row" style:--depth={depth}>
+			{s.name}{#if s.region}<span class="sr-only">{` (${s.region.path})`}</span>{/if}
+			{#if s.retired}<span class="tag">Retired</span>{/if}
+		</th>
+		<td>
+			{#if s.code}{s.code}{:else}<span class="tag">No code</span>{/if}
+		</td>
+		<td>{s.time_zone ?? '—'}</td>
+		{@render links({ site: s.id }, siteLabel(s), `/sites/${s.id}/edit`)}
+	</tr>
+{/snippet}
+
 <section aria-labelledby="sites-h">
-	<h2 id="sites-h">Sites</h2>
+	<h2 id="sites-h">Regions and sites</h2>
 	<p class="row">
-		{#if isAdmin()}<a href="/sites/new">Add a site</a>{/if}
-		<label><input type="checkbox" bind:checked={showRetired} /> Show retired sites</label>
+		{#if isAdmin()}
+			<a href="/sites/new">Add a site</a> <a href="/sites/regions/new">Add a region</a>
+		{/if}
+		<label>
+			<input type="checkbox" bind:checked={showRetired} /> Show retired sites and regions
+		</label>
 	</p>
-	<PageStatus state={pageState(sites, { isEmpty })} label="Sites" emptyText="No sites are defined.">
-		{#snippet children(d)}
-			<div class="table-wrap">
-				<table class="density-compact">
-					<caption class="sr-only">Sites</caption>
-					<thead>
-						<tr>
-							<th scope="col">Site</th>
-							<th scope="col">Code</th>
-							<th scope="col">Region</th>
-							<th scope="col">Time zone</th>
-							<th scope="col">Browse</th>
-							{#if isAdmin()}<th scope="col">Change</th>{/if}
-						</tr>
-					</thead>
-					<tbody>
-						{#each d.items.filter((s) => showRetired || !s.retired) as s (s.id)}
-							<tr>
-								<th scope="row">
-									{s.name}{#if s.retired}<span class="tag">Retired</span>{/if}
-								</th>
-								<td>{s.code ?? '—'}</td>
-								<td>{s.region?.path ?? '—'}</td>
-								<td>{s.time_zone ?? '—'}</td>
-								<td>
-									<a href={devicesHref({ site: s.id })}>Devices</a> ·
-									<a href={interfacesHref({ site: s.id })}>Interfaces</a>
-								</td>
-								{#if isAdmin()}<td>
-										<a href="/sites/{s.id}/edit" aria-label="Edit {s.name}">Edit</a>
-									</td>{/if}
-							</tr>
-						{:else}
-							<tr><td colspan={isAdmin() ? 6 : 5}>Every site is retired.</td></tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+	<PageStatus state={pageState(regions)} label="Regions">
+		{#snippet children(tree)}
+			{@const none = {
+				isEmpty: (d: { items: SiteOut[] }) => !d.items.length && !tree.items.length
+			}}
+			<PageStatus state={pageState(sites, none)} label="Sites" emptyText="No sites are defined.">
+				{#snippet children(d)}
+					{@const groups = placeGroups(tree.items, d.items, showRetired)}
+					{#if uncoded(d.items) > 0}
+						<p class="muted" data-testid="sites-without-code">
+							{uncoded(d.items)} site(s) have no code.
+						</p>
+					{/if}
+					<div class="table-wrap">
+						<table class="density-compact">
+							<caption class="sr-only">Sites by region</caption>
+							<thead>
+								<tr>
+									<th scope="col">{tree.items.length > 0 ? 'Region and site' : 'Site'}</th>
+									<th scope="col">Code</th>
+									<th scope="col">Time zone</th>
+									<th scope="col">Browse</th>
+									{#if isAdmin()}<th scope="col">Change</th>{/if}
+								</tr>
+							</thead>
+							{#each groups as g (g.region?.id ?? '')}
+								<tbody>
+									{#if g.region}
+										{@render regionRow(g.region, g.depth, g.sites.length + g.region.regions === 0)}
+									{:else if groups.length > 1}
+										<tr class="region"><th scope="rowgroup" colspan={columns}>No region</th></tr>
+									{/if}
+									{#each g.sites as s (s.id)}
+										{@render siteRow(s, groups.length > 1 || g.region ? g.depth + 1 : 0)}
+									{/each}
+								</tbody>
+							{:else}
+								<tbody>
+									<tr><td colspan={columns}>Every site and region is retired.</td></tr>
+								</tbody>
+							{/each}
+						</table>
+					</div>
+				{/snippet}
+			</PageStatus>
 		{/snippet}
 	</PageStatus>
 </section>
 
 <style>
+	th[scope^='row'] {
+		padding-left: calc(0.4rem + var(--depth, 0) * 1rem);
+	}
+	/* A region is a band across the table; its sites stand under it on the plain background. */
+	th[scope='row'] {
+		background: none;
+	}
+	.region > * {
+		background: var(--bg-sunken);
+		border-top: 2px solid var(--border);
+	}
+	.region th {
+		font-weight: 600;
+	}
 	.tag {
 		display: inline-block;
 		border: 1px solid var(--border);
@@ -78,5 +154,8 @@ Example: `<SiteList />`
 		margin-left: 0.4rem;
 		font-size: 0.8em;
 		font-weight: normal;
+	}
+	td .tag {
+		margin-left: 0;
 	}
 </style>

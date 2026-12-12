@@ -3,7 +3,7 @@
 WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-002, UI-008).
 
 Circuits are in name order, paged by the API (500 per page by default),
-filterable by site, tag, group, and carrier, and refreshed every 30 s.
+filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -25,6 +25,7 @@ filterable by site, tag, group, and carrier, and refreshed every 30 s.
 	const trail = new CursorTrail();
 	const filters = $derived(readInterfaceFilters(page.url.searchParams));
 	const request = $derived({
+		region: filters.region,
 		site: filters.site,
 		tag: filters.tag,
 		group: filters.group,
@@ -56,8 +57,8 @@ filterable by site, tag, group, and carrier, and refreshed every 30 s.
 	ranking
 	onChange={(f) => {
 		trail.reset();
-		const { site, tag, group, carrier, interest, lifecycle, include_retired, collector } = f;
-		const q = qs({ site, tag, group, carrier, interest, lifecycle, include_retired, collector });
+		const shared = Object.keys(request) as (keyof typeof request)[];
+		const q = qs(Object.fromEntries(shared.map((name) => [name, f[name]])));
 		void goto(`/wan${q}`, {
 			replace: true,
 			reset: false

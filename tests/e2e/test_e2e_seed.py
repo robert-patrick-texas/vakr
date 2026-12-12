@@ -196,7 +196,7 @@ def test_fixtures_hold_names_and_uuids_only(served: tuple[Install, Any]) -> None
     install, _ = served
     fixtures = install.seeded.fixtures("normal", install.anchor)
     assert set(fixtures) == {"scenario", "anchor", "collectors", "devices", "interfaces", "sites",
-                             "tags", "groups", "reviews"}  # fmt: skip
+                             "regions", "tags", "groups", "reviews"}  # fmt: skip
     assert "core1/Gi0/0/1" in fixtures["interfaces"]
     assert "password" not in str(fixtures).lower()
 

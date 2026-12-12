@@ -76,7 +76,10 @@ reviews. Facts from stale evidence say so.
 				<dt>Poll address</dt>
 				<dd class="mono">{d.row.address}</dd>
 				<dt>Site</dt>
-				<dd><ReadingText reading={d.row.site} /></dd>
+				<dd>
+					<ReadingText reading={d.row.site} />
+					{#if d.row.region.value !== null}({d.row.region.text}){/if}
+				</dd>
 				<dt>Tags</dt>
 				<dd>
 					{#each d.row.tags as t (t)}<a class="tag" href={devicesHref({ search: t })}>

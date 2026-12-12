@@ -47,7 +47,7 @@ is two interactions from the search box (UI-017).
 	function hrefOf(hit: SearchHit): string {
 		if (hit.interface_id) return interfaceHref(hit.interface_id);
 		if (hit.kind === 'device' && hit.device_id) return deviceHref(hit.device_id);
-		if (hit.kind === 'region') return '/sites';
+		if (hit.kind === 'region' && hit.id) return devicesHref({ region: hit.id });
 		if (hit.kind === 'site' && hit.id) return devicesHref({ site: hit.id });
 		if (hit.kind === 'tag' && hit.id) return devicesHref({ tag: hit.id });
 		if (hit.kind === 'group' && hit.id) return devicesHref({ group: hit.id });

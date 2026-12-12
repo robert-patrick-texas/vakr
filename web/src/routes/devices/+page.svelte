@@ -4,7 +4,7 @@ The device list (12.3, UI-005, UI-009, WEB-T01).
 
 Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
-change starts again at the first page. Browsing by site, tag, group,
+change starts again at the first page. Browsing by region, site, tag, group,
 carrier, or admin state is the same list with that filter (UI-009), named
 at the top. The list refreshes every 30 s in place. Admins can select
 devices, on any page, and move them to a site or retire them at once (E.37).
@@ -51,6 +51,7 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 	);
 	const browsing = $derived(
 		[
+			['region', options.value.regions],
 			['site', options.value.sites],
 			['tag', options.value.tags],
 			['group', options.value.groups],

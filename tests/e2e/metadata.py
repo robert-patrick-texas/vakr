@@ -30,7 +30,7 @@ from tests.e2e.fleet import (
     DEVICES,
     FILE_MANAGED,
     GROUPS,
-    REGION,
+    REGIONS,
     SITES,
     TAGS,
     DeviceSpec,
@@ -41,6 +41,7 @@ from vakr.domain.catalog import Collector
 from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
+from vakr.domain.regions import Region
 from vakr.inventory.model import FILE_OWNER
 
 _ADMIN = {"disabled": AdminState.DISABLED, "retired": AdminState.RETIRED}
@@ -89,6 +90,7 @@ class Seeded:
             "devices": {n: str(d.id) for n, d in self.devices.items()},
             "interfaces": {k: str(i.id) for k, i in self.interfaces.items()},
             "sites": self.labels.get("sites", {}),
+            "regions": self.labels.get("regions", {}),
             "tags": self.labels.get("tags", {}),
             "groups": self.labels.get("groups", {}),
             "reviews": list(self.reviews),
@@ -151,30 +153,51 @@ def _interface(device: Device, spec: IfaceSpec) -> Interface:
     )  # fmt: skip
 
 
+def _regions(uow: Any) -> dict[str, Region]:
+    """Store the planned regions, each after the one it is inside.
+
+    Args:
+        uow: An open unit of work.
+
+    Returns:
+        dict[str, Region]: The records by name.
+
+    Raises:
+        None
+    """
+    stored: dict[str, Region] = {}
+    for name, code, parent in REGIONS:
+        stored[name] = uow.regions.add(samples.region(
+            name, code=code, parent_id=stored[parent].id if parent else None,
+            managed_by=FILE_OWNER if name in FILE_MANAGED else API_MANAGED))  # fmt: skip
+    return stored
+
+
 def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
-    """Store sites, tags, groups, and collectors.
+    """Store regions, sites, tags, groups, and collectors.
 
     Args:
         uow: An open unit of work.
         seeded: Receives the collectors and label UUIDs.
 
     Returns:
-        dict[str, dict[str, Any]]: Records by kind and key (site code, tag, group name).
+        dict[str, dict[str, Any]]: Records by kind and key (site code or name, tag, group name).
 
     Raises:
         None
     """
-    uow.regions.add(samples.region(REGION))
-    sites = {code: uow.sites.add(samples.site(
-                 name, code=code, time_zone=zone,
+    regions = _regions(uow)
+    sites = {code or name: uow.sites.add(samples.site(
+                 name, code=code, time_zone=zone, region_id=regions[at].id if at else None,
                  managed_by=FILE_OWNER if name in FILE_MANAGED else API_MANAGED))
-             for name, code, zone in SITES}  # fmt: skip
+             for name, code, zone, at in SITES}  # fmt: skip
     tags = {name: uow.tags.add(samples.tag(name)) for name in TAGS}
     groups = {name: uow.groups.add(samples.group(name)) for name in GROUPS}
     for name in COLLECTORS:
         seeded.collectors[name] = uow.collectors.add(samples.collector(name))
     seeded.labels = {
         "sites": {s.name: str(s.id) for s in sites.values()},
+        "regions": {n: str(r.id) for n, r in regions.items()},
         "tags": {n: str(t.id) for n, t in tags.items()},
         "groups": {n: str(g.id) for n, g in groups.items()},
     }

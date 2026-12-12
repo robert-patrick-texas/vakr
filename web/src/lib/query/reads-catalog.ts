@@ -2,7 +2,7 @@
  * Query options for the catalog, collectors, identity reviews, search, and health
  * (12.1, 12.3, UI-001, UI-009, IFID-007).
  *
- * Sites, tags, and groups change rarely, so they are cached for 5 minutes
+ * Regions, sites, tags, and groups change rarely, so they are cached for 5 minutes
  * without polling; collector health and reviews refresh on the E.31
  * intervals; search runs only when asked.
  *
@@ -15,6 +15,7 @@
  */
 import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
+import { everyPage } from './pages.ts';
 import { REFRESH } from './policy.ts';
 
 const CATALOG_TTL = 5 * 60 * 1000;
@@ -22,16 +23,34 @@ const CATALOG_TTL = 5 * 60 * 1000;
 export const CATALOG_PAGE = 500;
 
 /**
- * One page of sites, with code, region, and time zone.
+ * Every site, retired ones included, with code, region, and time zone.
  *
- * @param cursor - Page cursor.
  * @returns Query options.
  */
-export function sitesQuery(cursor: string | null = null) {
+export function sitesQuery() {
 	return {
-		queryKey: ['catalog', 'sites', cursor] as const,
+		queryKey: ['catalog', 'sites'] as const,
 		queryFn: () =>
-			unwrap(api.GET('/api/v1/sites', { params: { query: { limit: CATALOG_PAGE, cursor } } })),
+			everyPage((cursor) =>
+				unwrap(api.GET('/api/v1/sites', { params: { query: { limit: CATALOG_PAGE, cursor } } }))
+			),
+		staleTime: CATALOG_TTL,
+		placeholderData: keepPreviousData
+	};
+}
+
+/**
+ * Every region, retired ones included, with its path, parent, and owner (META-014).
+ *
+ * @returns Query options.
+ */
+export function regionsQuery() {
+	return {
+		queryKey: ['catalog', 'regions'] as const,
+		queryFn: () =>
+			everyPage((cursor) =>
+				unwrap(api.GET('/api/v1/regions', { params: { query: { limit: CATALOG_PAGE, cursor } } }))
+			),
 		staleTime: CATALOG_TTL,
 		placeholderData: keepPreviousData
 	};

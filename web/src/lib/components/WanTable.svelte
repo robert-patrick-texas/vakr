@@ -4,7 +4,8 @@ WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-0
 
 Shared by the WAN page and its kiosk dashboard; on a kiosk display the
 device and interface names are plain text (UI-013). Every value is the
-API's `Reading`, so a missing rate says why, never 0.
+API's `Reading`, so a missing rate says why, never 0. A site has its region's
+path under it, because two sites may share a name (META-015).
 
 Example: `<WanTable rows={page.rows} position={page.position} />`
 -->
@@ -53,7 +54,10 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 						<Link href={deviceHref(r.ref.device_id)}>{r.ref.device}</Link>
 						<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
 					</td>
-					<td>{r.ref.site ?? '—'}</td>
+					<td>
+						{r.ref.site ?? '—'}
+						{#if r.ref.region}<div class="region muted">{r.ref.region}</div>{/if}
+					</td>
 					<td><CapacityText current={r.current} compact /></td>
 					<td class="num">
 						<ReadingText reading={r.current.in_rate} compact />&nbsp;/
@@ -70,3 +74,9 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 		</tbody>
 	</table>
 </div>
+
+<style>
+	.region {
+		font-size: 0.85em;
+	}
+</style>

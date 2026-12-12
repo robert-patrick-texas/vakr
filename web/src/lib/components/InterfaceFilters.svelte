@@ -1,6 +1,6 @@
 <!--
 @component
-The interface list's controls (12.5): search; site, tag, group, carrier, WAN, interest, and
+The interface list's controls (12.5): search; region, site, tag, group, carrier, WAN, interest, and
 lifecycle filters; retired interfaces; "not yet classified" (META-013, with `classify`); the
 position whose values are shown; page size.
 
@@ -55,7 +55,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 		</div>
 	{/if}
 	<div class="row">
-		{#each [['site', 'Site', options.sites], ['tag', 'Tag', options.tags], ['group', 'Group', options.groups], ['collector', 'Values from', options.collectors]] as const as [key, text, list] (key)}
+		{#each [['region', 'Region', options.regions], ['site', 'Site', options.sites], ['tag', 'Tag', options.tags], ['group', 'Group', options.groups], ['collector', 'Values from', options.collectors]] as const as [key, text, list] (key)}
 			<label>
 				{text}
 				<select

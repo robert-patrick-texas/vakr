@@ -1,6 +1,6 @@
 <!--
 @component
-A widget's filters in the dashboard editor: site, tag, group, and for interfaces also carrier,
+A widget's filters in the dashboard editor: region, site, tag, group, and for interfaces also carrier,
 WAN only, and interest (UI-004, DASH-006).
 
 Choices come from the cached catalog (`filterOptions`); "Any" leaves a
@@ -25,6 +25,7 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 	let { criteria = $bindable(), interfaces = false, options, idPrefix }: Props = $props();
 	const iface = $derived(criteria as InterfaceCriteriaIn);
 	const lists = $derived([
+		['region_id', 'Region', options.regions],
 		['site_id', 'Site', options.sites],
 		['tag_id', 'Tag', options.tags],
 		['group_id', 'Group', options.groups]
@@ -36,7 +37,7 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 	 * @param key - Which filter.
 	 * @param value - The chosen UUID, or an empty string for "Any".
 	 */
-	function setId(key: 'site_id' | 'tag_id' | 'group_id', value: string): void {
+	function setId(key: 'region_id' | 'site_id' | 'tag_id' | 'group_id', value: string): void {
 		criteria = { ...criteria, [key]: value === '' ? null : value };
 	}
 

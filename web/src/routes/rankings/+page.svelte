@@ -40,6 +40,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 		window,
 		limit: rows,
 		collector: filters.collector,
+		region: filters.region,
 		site: filters.site,
 		tag: filters.tag,
 		group: filters.group,
@@ -70,8 +71,8 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 	 * @param f - The filter form's values.
 	 */
 	function applyFilters(f: typeof filters): void {
-		const { site, tag, group, carrier, wan, interest, lifecycle, include_retired, collector } = f;
-		apply({ site, tag, group, carrier, wan, interest, lifecycle, include_retired, collector });
+		const taken = Object.entries(f).filter(([name]) => name in request && name !== 'limit');
+		apply(Object.fromEntries(taken));
 	}
 
 	/**

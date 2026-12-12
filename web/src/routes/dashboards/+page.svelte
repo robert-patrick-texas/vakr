@@ -5,7 +5,7 @@ UI-008).
 
 The built-in dashboards are the overview, rankings, high-priority
 interfaces, and WAN circuits. Custom dashboards pin interfaces across
-devices and show selections by site, tag, group, carrier, or WAN role;
+devices and show selections by region, site, tag, group, carrier, or WAN role;
 admins create and edit them here, everyone else views them. Public
 dashboards (UI-007) come in a later release; the page says so.
 -->

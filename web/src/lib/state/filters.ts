@@ -80,6 +80,7 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 		collector: uuid(params, 'collector'),
 		sort: oneOf(params.get('sort'), DEVICE_SORTS) ?? 'status',
 		include_retired: params.get('include_retired') === 'true',
+		region: uuid(params, 'region'),
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
@@ -100,6 +101,7 @@ export function readInterfaceFilters(params: Params): InterfaceQuery {
 	return {
 		search: (params.get('search') ?? '').slice(0, 256),
 		sort: oneOf(params.get('sort'), INTERFACE_SORTS) ?? 'priority',
+		region: uuid(params, 'region'),
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
@@ -138,10 +140,12 @@ export function unknownParams(
 }
 
 /**
- * Choices for the list filters' select controls, from the catalog. A retired site's `name`
- * ends with "(retired)", and only a choice of a site for a device leaves it out (E.37).
+ * Choices for the list filters' select controls, from the catalog. A region's `name` is its
+ * path, and a site's has its region's path, so no two read the same. A retired one's ends with
+ * "(retired)", and only a choice of a site for a device leaves it out (E.37).
  */
 export interface FilterOptions {
+	regions: { id: string; name: string }[];
 	sites: { id: string; name: string; retired: boolean }[];
 	tags: { id: string; name: string }[];
 	groups: { id: string; name: string }[];

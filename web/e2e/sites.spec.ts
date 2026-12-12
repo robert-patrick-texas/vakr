@@ -54,9 +54,9 @@ test('META-006, DB-003: an admin adds and changes a site', async ({ page, reques
 	await page.goto('/sites');
 	await page.getByRole('link', { name: 'Add a site' }).click();
 	await page.getByLabel('Name', { exact: true }).fill(name);
-	await page.getByLabel('Region').fill('Americas');
+	await page.getByLabel('Region').selectOption('Americas > Central');
 	await page.getByRole('button', { name: 'Add site' }).click();
-	await expect(page.getByTestId('site-saved')).toContainText(`Added ${name}`);
+	await expect(page.getByTestId('place-saved')).toContainText(`Added ${name}`);
 	await page.getByRole('link', { name: 'Back to sites' }).click();
 	await settled(page);
 	await page.getByRole('link', { name: `Edit ${name}` }).click();
@@ -68,7 +68,7 @@ test('META-006, DB-003: an admin adds and changes a site', async ({ page, reques
 	await expect(page.getByLabel('Time zone')).toHaveAttribute('aria-invalid', 'true');
 	await page.getByLabel('Time zone').fill('Europe/Berlin');
 	await page.getByRole('button', { name: 'Save changes' }).click();
-	await expect(page.getByTestId('site-saved')).toContainText('time_zone: none -> Europe/Berlin');
+	await expect(page.getByTestId('place-saved')).toContainText('time_zone: none -> Europe/Berlin');
 	// Someone else saves: the form, still on the old version, must not overwrite them (DB-003).
 	const id = new URL(page.url()).pathname.split('/')[2] ?? '';
 	const csrf = await adminCsrf(request);
@@ -98,7 +98,7 @@ test('META-009, E.37: a site that holds devices is not retired; retire and resto
 	await signIn(page);
 	await page.goto(`/sites/${id}/edit`);
 	await settled(page);
-	await expect(page.getByTestId('site-devices')).toContainText('1 device(s) name this site');
+	await expect(page.getByTestId('site-holds')).toContainText('1 device(s) name this site');
 	await expect(page.getByRole('button', { name: 'Retire site' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Show these devices' }).click();
 	await settled(page);
@@ -200,7 +200,7 @@ test('META-008: a site inventory.toml manages is read-only', async ({ page }) =>
 	await expect(page.getByLabel('Region')).toBeDisabled();
 	await expect(page.locator('#site-region-note')).toContainText('Managed by inventory.toml');
 	await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
-	await expect(page.getByTestId('site-devices')).toContainText('name this site');
+	await expect(page.getByTestId('site-holds')).toContainText('name this site');
 });
 
 test('SEC-006: operators see sites and devices without edit controls', async ({ page }) => {

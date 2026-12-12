@@ -126,7 +126,8 @@ export function fromDefinition(d: DashboardOut): Draft {
  */
 export function filters(c: InterfaceCriteriaIn | DeviceCriteriaIn): boolean {
 	const i = c as InterfaceCriteriaIn;
-	return Boolean(c.site_id || c.tag_id || c.group_id || i.carrier || i.wan_only || i.interest);
+	const places = c.region_id || c.site_id || c.tag_id || c.group_id;
+	return Boolean(places || i.carrier || i.wan_only || i.interest);
 }
 
 /**

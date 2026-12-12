@@ -23,6 +23,7 @@ describe('12.3: device and interface filters from the URL', () => {
 		expect(f.sort).toBe('status');
 		expect(f.site).toBe(UUID);
 		expect(f.tag).toBeNull();
+		expect(f.region).toBeNull();
 		expect(f.limit).toBe(100);
 	});
 
@@ -35,6 +36,13 @@ describe('12.3: device and interface filters from the URL', () => {
 		expect(f.admin_state).toBe('disabled');
 	});
 
+	it('reads a region, in both lists (META-014)', () => {
+		for (const read of [readDeviceFilters, readInterfaceFilters]) {
+			expect(read(new URLSearchParams(`region=${UUID}`)).region).toBe(UUID);
+			expect(read(new URLSearchParams('region=Americas')).region).toBeNull();
+		}
+	});
+
 	it('reads the carrier, and no longer its old name (ADR-037)', () => {
 		for (const read of [readDeviceFilters, readInterfaceFilters]) {
 			const f = read(new URLSearchParams('carrier=Example ISP'));
@@ -44,7 +52,9 @@ describe('12.3: device and interface filters from the URL', () => {
 			expect(toQuery(old, old.sort ?? '')).toBe('');
 		}
 	});
+});
 
+describe('12.3, UI-009: filters written back and read again', () => {
 	it('writes back only what differs from the defaults', () => {
 		const f = readDeviceFilters(new URLSearchParams('bucket=active&sort=name'));
 		expect(toQuery(f, 'status')).toBe('bucket=active&sort=name');

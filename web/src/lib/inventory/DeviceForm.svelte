@@ -185,7 +185,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 							{#if field === 'site'}
 								<option value="">No site</option>
 								{#each options.value.sites.filter((s) => !s.retired) as s (s.id)}<option
-										value={s.name}
+										value={s.id}
 									>
 										{s.name}
 									</option>{/each}

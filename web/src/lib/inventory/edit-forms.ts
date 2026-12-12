@@ -3,7 +3,7 @@
  * (27.4, META-008, DB-003).
  *
  * A draft is what the form's inputs hold: text, with lists typed as
- * comma-separated names. A create body leaves blank fields out; a change
+ * comma-separated names and the site by its UUID. A create body leaves blank fields out; a change
  * body (`PATCH`) carries the version the form opened and only the fields
  * the admin changed, with `null` for a field emptied, so a field nobody
  * touched never counts as a change to a record a file manages.
@@ -72,7 +72,7 @@ export function deviceDraft(r: DeviceRecordOut): DeviceDraft {
 	return {
 		name: r.name,
 		address: r.address,
-		site: r.site ?? '',
+		site: r.site_id ?? '',
 		credential: r.credential ?? '',
 		tags: r.tags.join(', '),
 		groups: r.groups.join(', '),

@@ -1,7 +1,7 @@
 /**
  * Query options for the records manual inventory edits start from (27.4, META-008).
  *
- * A site's or a device's editable record and an interface's annotation
+ * A region's, a site's or a device's editable record and an interface's annotation
  * carry their owner and `version`, so a form can say which file manages
  * a record and send the version its change is based on (DB-003). A form
  * keeps its own draft, so these answers are not polled: a refresh would
@@ -66,6 +66,21 @@ export function siteRecordQuery(id: string) {
 		queryKey: ['site-record', id] as const,
 		queryFn: () =>
 			unwrap(api.GET('/api/v1/sites/{site_uuid}', { params: { path: { site_uuid: id } } })),
+		refetchInterval: false as const
+	};
+}
+
+/**
+ * A region's editable record, with the numbers of sites and regions in use directly in it.
+ *
+ * @param id - Region UUID.
+ * @returns Query options.
+ */
+export function regionRecordQuery(id: string) {
+	return {
+		queryKey: ['region-record', id] as const,
+		queryFn: () =>
+			unwrap(api.GET('/api/v1/regions/{region_uuid}', { params: { path: { region_uuid: id } } })),
 		refetchInterval: false as const
 	};
 }

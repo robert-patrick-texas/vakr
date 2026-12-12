@@ -16,7 +16,7 @@ only while no device names the site.
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import RetireSite from '#lib/inventory/RetireSite.svelte';
 	import SiteForm from '#lib/inventory/SiteForm.svelte';
-	import SiteSaved from '#lib/inventory/SiteSaved.svelte';
+	import PlaceSaved from '#lib/inventory/PlaceSaved.svelte';
 	import { siteRecordQuery } from '#lib/query/reads-inventory.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 
@@ -35,7 +35,8 @@ only while no device names the site.
 	<PageStatus state={shown} label="Site">
 		{#snippet children(d)}
 			<h1>Edit {d.name}</h1>
-			{#if saved}<SiteSaved record={saved} created={false} />{/if}
+			{#if d.region}<p class="muted">In {d.region.path}.</p>{/if}
+			{#if saved}<PlaceSaved record={saved} />{/if}
 			{#key d.version}
 				<SiteForm
 					record={d}

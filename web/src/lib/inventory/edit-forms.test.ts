@@ -50,6 +50,17 @@ describe('27.4: device bodies', () => {
 		});
 	});
 
+	it('names the site by its UUID, the one text that never fits two sites (E.41 #5)', () => {
+		const before = deviceDraft(RECORD);
+		expect(before.site).toBe(RECORD.site_id);
+		const other = '0190a3c4-0000-7000-8000-00000000002c';
+		expect(toDevicePatch({ ...before, site: other }, before, 3)).toEqual({
+			version: 3,
+			site: other
+		});
+		expect(toDevicePatch({ ...before, site: '' }, before, 3)).toEqual({ version: 3, site: null });
+	});
+
 	it('changes only what the admin changed, null for an emptied field (DB-003)', () => {
 		const before = deviceDraft(RECORD);
 		expect(toDevicePatch(before, before, 3)).toEqual({ version: 3 });

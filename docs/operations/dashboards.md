@@ -1,6 +1,6 @@
 # Custom dashboards
 
-Besides the built-in dashboards (overview, rankings, high-priority interfaces, WAN circuits), admins can build their own: the uplinks of every core switch on one page, the WAN circuits of one carrier, the devices of one site. Everyone signed in can view them, and kiosk displays can show them, alone or in a rotation.
+Besides the built-in dashboards (overview, rankings, high-priority interfaces, WAN circuits), admins can build their own: the uplinks of every core switch on one page, the WAN circuits of one carrier, the devices of one site or region. Everyone signed in can view them, and kiosk displays can show them, alone or in a rotation.
 
 - [Viewing a dashboard](#viewing-a-dashboard)
 - [Building one](#building-one)
@@ -41,8 +41,8 @@ An interface's page has **Pin to dashboard** for admins. Choose a dashboard and 
 | Widget | Shows | Settings |
 |---|---|---|
 | Pinned interfaces | Interfaces you choose, across devices, in your order: state, rates, utilization, errors, age, and optionally a 24-hour graph card for each | Find interfaces with the search box (name, alias, description, device) and **Pin** them; order them with the arrows; **Show a graph card per interface** |
-| Interfaces | Every interface matching filters, high-priority, WAN, and sticky first | Site, tag, group, carrier, interest (high or normal priority), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
-| Devices | Every device matching filters, Attention first, with Attention/Active/Offline counts | Site, tag, group; at least one; rows shown |
+| Interfaces | Every interface matching filters, high-priority, WAN, and sticky first | Region, site, tag, group, carrier, interest (high or normal priority), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
+| Devices | Every device matching filters, Attention first, with Attention/Active/Offline counts | Region, site, tag, group; at least one; rows shown |
 | Ranking | Top utilization (p95) or top errors among the interfaces matching filters, exactly as the rankings page computes it | Ranking, window (15m, 1h, 6h, 24h), rows (1 to 25), filters (none means every interface) |
 
 A selection that matches more than it shows says "Showing 25 of 140; 115 more not shown". A tag matches an interface tagged with it or on a device tagged with it, as on the interfaces page.

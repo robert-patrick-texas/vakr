@@ -65,7 +65,10 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 {/snippet}
 {#snippet name(r: DeviceRow)}<Link href={deviceHref(r.device_id)}>{r.name}</Link>{/snippet}
 {#snippet address(r: DeviceRow)}<span class="mono">{r.address}</span>{/snippet}
-{#snippet site(r: DeviceRow)}<ReadingText reading={r.site} compact />{/snippet}
+{#snippet site(r: DeviceRow)}
+	<ReadingText reading={r.site} compact />
+	{#if r.region.value !== null}<div class="small muted">{r.region.text}</div>{/if}
+{/snippet}
 {#snippet icmp(r: DeviceRow)}
 	<ReadingText reading={r.icmp} compact />
 	<div class="small"><ReadingText reading={r.loss} compact /> loss</div>

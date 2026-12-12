@@ -979,6 +979,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a region (admin)
+         * @description Create an API-managed region (SEC-018: audited with the administrator).
+         */
+        post: operations["create_api_v1_regions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regions/{region_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a region (admin; soft delete; not while in use)
+         * @description Remove a region (META-009); refused while it holds a site or a region in use (E.41).
+         */
+        delete: operations["retire_api_v1_regions__region_uuid__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change or restore a region (admin; carries its version)
+         * @description Change a region, if a file does not manage it and nobody changed it since ``version``.
+         */
+        patch: operations["change_api_v1_regions__region_uuid__patch"];
+        trace?: never;
+    };
     "/api/v1/replication/metadata": {
         parameters: {
             query?: never;
@@ -3610,6 +3654,106 @@ export interface components {
             label: string;
             /** Value */
             value: number;
+        };
+        /**
+         * RegionCreate
+         * @description Body of ``POST /api/v1/regions``.
+         */
+        RegionCreate: {
+            /** Code */
+            code?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Parent
+             * @description The region it is inside: a name, code, path, or UUID.
+             */
+            parent?: string | null;
+        };
+        /**
+         * RegionPatch
+         * @description Body of ``PATCH /api/v1/regions/{uuid}``: ``version`` plus what changes.
+         */
+        RegionPatch: {
+            /** Code */
+            code?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Parent
+             * @description The region it is inside: a name, code, path, or UUID.
+             */
+            parent?: string | null;
+            /**
+             * Retired
+             * @description true removes the region; false restores.
+             */
+            retired?: boolean | null;
+            /**
+             * Version
+             * @description The version this change is based on (DB-003).
+             */
+            version: number;
+        };
+        /**
+         * RegionRecordOut
+         * @description A region's editable record, as every write answers it.
+         */
+        RegionRecordOut: {
+            /**
+             * Changes
+             * @description What this write changed.
+             */
+            changes: string[];
+            /** Code */
+            code: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Editable
+             * @description False when a file manages it (META-008).
+             */
+            editable: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            managed_by: components["schemas"]["ManagedByKind"];
+            /**
+             * Managed By Source
+             * @description The managing file, or `api`.
+             */
+            managed_by_source: string;
+            /** Name */
+            name: string;
+            /**
+             * Parent
+             * @description The text that names the region it is inside.
+             */
+            parent: string | null;
+            /** Parent Id */
+            parent_id: string | null;
+            /**
+             * Regions
+             * @description Regions in use directly in it.
+             */
+            regions: number;
+            /** Retired */
+            retired: boolean;
+            /**
+             * Sites
+             * @description Sites in use directly in it.
+             */
+            sites: number;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: components["schemas"]["FieldNote"][];
         };
         /**
          * ResolutionOut
@@ -8282,6 +8426,243 @@ export interface operations {
             };
             /** @description role, CSRF, or socket peer refused */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_api_v1_regions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such region */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, a region in use, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retire_api_v1_regions__region_uuid__delete: {
+        parameters: {
+            query?: {
+                /** @description Refuse if changed since. */
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                region_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such region */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, a region in use, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_api_v1_regions__region_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                region_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionRecordOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such region */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, a region in use, or a peer */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

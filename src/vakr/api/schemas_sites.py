@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
 from vakr.api.schemas_inventory import Comment, FieldNote, Name, notes
+from vakr.api.schemas_regions import Reference
 from vakr.domain.enums import ManagedByKind
 from vakr.inventory.edits.device_bulk import MAX_BULK_DEVICES, BulkOutcome
 from vakr.inventory.edits.site_writes import SiteRecord
@@ -81,7 +82,9 @@ class _SiteFields(BaseModel):
 
     model_config = _STRICT
     code: Name | None = Field(default=None, description="Short code; unique, in any case.")
-    region: Name | None = Field(default=None, description="A region's name, code, path, or UUID.")
+    region: Reference | None = Field(
+        default=None, description="A region's name, code, path, or UUID."
+    )
     time_zone: Name | None = Field(default=None, description="IANA zone, such as America/Chicago.")
     description: Comment | None = None
 

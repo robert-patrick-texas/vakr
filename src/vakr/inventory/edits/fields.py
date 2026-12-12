@@ -34,7 +34,7 @@ _RENAMES = {"interval_s": "interval", "discovery_interval_s": "discovery_interva
             "comment changed": "comment"}  # fmt: skip
 
 
-def _without_none(table: Mapping[str, Any]) -> dict[str, Any]:
+def without_none(table: Mapping[str, Any]) -> dict[str, Any]:
     """Drop cleared fields, which a table expresses by leaving the key out.
 
     Args:
@@ -81,7 +81,7 @@ def parse_one(key: str, table: Mapping[str, Any], source: str) -> InventoryFile:
         InventoryError: Listing every problem by field.
     """
     try:
-        return parse_document({key: [_without_none(table)]}, source)
+        return parse_document({key: [without_none(table)]}, source)
     except InventoryError as exc:
         raise _issues(exc, f"{key}[0].") from None
 

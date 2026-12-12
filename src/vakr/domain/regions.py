@@ -39,6 +39,9 @@ MAX_REGIONS = 1_000
 MAX_REGION_DEPTH = 16
 """Most levels of regions; a region with no parent is level 1 (E.41)."""
 
+MAX_REGION_CODE = 40
+"""Longest region code (E.41)."""
+
 PATH_SEPARATOR = ">"
 """Separates the names in a path such as ``Americas > Central`` (E.41 #6)."""
 

@@ -72,6 +72,9 @@ LEVELS = {
     ("GET", "/api/v1/identity-reviews"): VIEW,
     ("GET", "/api/v1/sites"): VIEW,
     ("GET", "/api/v1/sites/{site_uuid}"): VIEW,
+    ("POST", "/api/v1/regions"): ADMIN,
+    ("PATCH", "/api/v1/regions/{region_uuid}"): ADMIN,
+    ("DELETE", "/api/v1/regions/{region_uuid}"): ADMIN,
     ("POST", "/api/v1/sites"): ADMIN,
     ("PATCH", "/api/v1/sites/{site_uuid}"): ADMIN,
     ("DELETE", "/api/v1/sites/{site_uuid}"): ADMIN,
@@ -99,7 +102,8 @@ LEVELS = {
 FILL = {"{kind}": "errors", "{device_uuid}": str(uuid.uuid4()),
         "{interface_uuid}": str(uuid.uuid4()), "{collector_uuid}": str(uuid.uuid4()),
         "{kiosk_uuid}": str(uuid.uuid4()), "{operation_uuid}": str(uuid.uuid4()),
-        "{dashboard_uuid}": str(uuid.uuid4()), "{site_uuid}": str(uuid.uuid4())}  # fmt: skip
+        "{dashboard_uuid}": str(uuid.uuid4()), "{site_uuid}": str(uuid.uuid4()),
+        "{region_uuid}": str(uuid.uuid4())}  # fmt: skip
 QUERY = {"/api/v1/search": {"q": "core"}, "/api/v1/device-lookup": {"key": "core"}}
 BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         {"review_id": str(uuid.uuid4()), "decision": "map"},
@@ -112,6 +116,8 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
         "/api/v1/sites": {"name": "matrix-site"},
+        "/api/v1/regions": {"name": "matrix-region"},
+        "/api/v1/regions/{region_uuid}": {"version": 1},
         "/api/v1/sites/{site_uuid}": {"version": 1},
         "/api/v1/interfaces/{interface_uuid}/annotation": {"version": 1},
         "/api/v1/interfaces/tags": {"interfaces": [str(uuid.uuid4())], "add": ["matrix"]},

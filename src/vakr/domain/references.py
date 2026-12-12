@@ -43,6 +43,9 @@ from vakr.domain.regions import PATH_SEPARATOR, fold_case
 MAX_LISTED = 5
 """Most paths one refusal lists; it counts the rest (E.41)."""
 
+MAX_REFERENCE = 4_383
+"""Longest reference: 16 regions and a site of 255 characters each, with `` > `` between (E.41)."""
+
 _MAX_ECHO = 64  # as vakr.domain.ids: long enough to show the mistake
 
 type _Key = tuple[str, Hashable]

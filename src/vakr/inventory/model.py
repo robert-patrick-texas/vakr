@@ -52,6 +52,29 @@ IMPORT_OWNER = ManagedBy(ManagedByKind.API, "import")
 
 
 @dataclass(frozen=True, slots=True)
+class RegionEntry:
+    """One region table.
+
+    Attributes:
+        at: Location, such as ``regions[0]``.
+        name: Region name; unique in its parent without regard to case.
+        code: Optional short code; may repeat.
+        parent: A reference to the region it is inside, if any (E.41).
+        description: Free-form text.
+        uuid: Explicit UUID to keep across re-creation, if given.
+        given: Fields the entry wrote; an import changes only these.
+    """
+
+    at: str
+    name: str
+    code: str | None = None
+    parent: str | None = None
+    description: str = ""
+    uuid: UUID | None = None
+    given: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
 class SiteEntry:
     """One ``[[sites]]`` table.
 

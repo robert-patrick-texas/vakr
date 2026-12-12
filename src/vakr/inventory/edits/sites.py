@@ -46,6 +46,7 @@ from vakr.inventory.edits.site_writes import (
     device_count,
     region_of,
     require_free_keys,
+    require_open_region,
     site_details,
     store_site,
 )
@@ -116,6 +117,7 @@ class SiteEditor:
             region = regions.write(region_id)
             site = uow.sites.add(Site(SiteId(new_id(SiteId)), entry.name, entry.code, API_MANAGED,
                                       region_id, entry.time_zone, entry.description))  # fmt: skip
+            require_open_region(uow, site)
             changes = ("created", *diff([("code", None, entry.code), ("region", None, region),
                                          ("time_zone", None, entry.time_zone)]),
                        *(("description changed",) if entry.description else ()))  # fmt: skip

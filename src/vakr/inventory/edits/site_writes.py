@@ -29,7 +29,7 @@ from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
-from vakr.domain.regions import fold_case
+from vakr.domain.regions import fold_case, name_problem
 from vakr.inventory.edits.device_writes import Author
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.edits.records import audit
@@ -39,6 +39,7 @@ from vakr.inventory.model import SiteEntry
 from vakr.inventory.places import RegionNames
 from vakr.inventory.plan_model import diff
 from vakr.inventory.reads import MAX_DEVICES, all_pages, all_sites
+from vakr.inventory.writes import retired_region
 from vakr.ports.metadata import MetadataUnitOfWork
 from vakr.ports.metadata.filters import DeviceFilter
 
@@ -155,7 +156,7 @@ def file_device_count(uow: MetadataUnitOfWork, site_id: SiteId) -> int:
 
 
 def require_free_keys(uow: MetadataUnitOfWork, entry: SiteEntry, self_id: SiteId | None) -> None:
-    """Refuse a name or a code another site has, retired or not (CONF-008, META-015).
+    """Refuse a name or a code another site has, retired or not, and a new ``>`` (CONF-008, E.41).
 
     Args:
         uow: The open unit of work.
@@ -168,7 +169,9 @@ def require_free_keys(uow: MetadataUnitOfWork, entry: SiteEntry, self_id: SiteId
     Raises:
         InventoryError: At ``name`` and ``code``.
     """
-    problems = []
+    stored = uow.sites.get(self_id) if self_id else None
+    why = name_problem(entry.name, stored.name if stored else None)
+    problems = [Issue("name", why)] if why else []
     code = entry.code and fold_case(entry.code)
     for other in all_sites(uow):
         taken = [("name", entry.name)] if other.name == entry.name else []
@@ -205,6 +208,23 @@ def region_of(regions: RegionNames, entry: SiteEntry, stored: Site | None) -> Re
     if why := regions.problem(entry.region):
         raise InventoryError("site", [Issue("region", why)])
     return regions.read(entry.region)
+
+
+def require_open_region(uow: MetadataUnitOfWork, site: Site) -> None:
+    """Refuse a site in use in a retired region, read again after the write (E.41 #7, #8).
+
+    Args:
+        uow: The unit of work, after the site's write.
+        site: The site as stored.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: At ``region`` when that region is retired now.
+    """
+    if why := retired_region(uow, site):
+        raise InventoryError("site", [Issue("region", why)])
 
 
 def _rename_warnings(site: Site, entry: SiteEntry, filed: int) -> tuple[Issue, ...]:
@@ -261,6 +281,7 @@ def store_site(
     new = uow.sites.update(replace(
         site, name=entry.name, code=entry.code, region_id=region_id, time_zone=entry.time_zone,
         description=entry.description, retired=retired), writer=API_MANAGED)  # fmt: skip
+    require_open_region(uow, new)
     held = device_count(uow, site.id)  # after the write, so it counts what is committed now
     removing = retired and not site.retired
     if removing and held:

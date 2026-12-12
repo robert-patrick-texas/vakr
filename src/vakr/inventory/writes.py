@@ -27,9 +27,10 @@ from uuid import UUID
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import InterfaceId, SiteId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
+from vakr.domain.inventory import Site
 from vakr.inventory.catalog import ensure_tags
 from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.model import FILE_OWNER, AnnotationEntry, DeviceEntry
+from vakr.inventory.model import FILE_OWNER, AnnotationEntry, DeviceEntry, SiteEntry
 from vakr.inventory.plan_interfaces import wanted_annotation
 from vakr.inventory.plan_model import InventoryPlan
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -107,9 +108,33 @@ def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None, name: str
     return f"site {name!r} was retired while this change was made; choose another site"
 
 
+def retired_region(uow: MetadataUnitOfWork, site: Site | None) -> str | None:
+    """Say why a site may not be in use where it is: its region is retired (E.41 #7, #8).
+
+    The region is read by UUID after the write, so it shows a retirement that
+    another writer committed after the checks.
+
+    Args:
+        uow: The unit of work, after its first write.
+        site: The site as stored, if any.
+
+    Returns:
+        str | None: The reason, or ``None`` when the site may stay.
+
+    Raises:
+        None
+    """
+    if site is None or site.retired or site.region_id is None:
+        return None
+    region = uow.regions.get(site.region_id)
+    if region is None or not region.retired:
+        return None
+    return f"region {region.name!r} is retired: restore it first, or choose another region"
+
+
 def require_open_sites(uow: MetadataUnitOfWork, plan: InventoryPlan, sites: Mapping[str, SiteId]
                        ) -> None:  # fmt: skip
-    """Refuse an applied plan that left a device at a site retired meanwhile (E.37 decision 14).
+    """Refuse a plan that left a device or a site in a place retired meanwhile (E.37 #14, E.41 #7).
 
     Args:
         uow: The unit of work, after the plan's writes and before its commit.
@@ -120,10 +145,14 @@ def require_open_sites(uow: MetadataUnitOfWork, plan: InventoryPlan, sites: Mapp
         None
 
     Raises:
-        InventoryError: At ``devices[n].site`` for each such device; nothing is committed.
+        InventoryError: At ``devices[n].site`` or ``sites[n].region`` for each; nothing is
+            committed.
     """
     problems = [Issue(f"{e.at}.site", why) for c in plan.changes
                 if isinstance(e := c.entry, DeviceEntry) and e.site
                 and (why := retired_meanwhile(uow, sites.get(e.site), e.site))]  # fmt: skip
+    problems += [Issue(f"{e.at}.region", why) for c in plan.changes
+                 if isinstance(e := c.entry, SiteEntry) and e.region
+                 and (why := retired_region(uow, uow.sites.get(sites[e.name])))]  # fmt: skip
     if problems:
         raise InventoryError(plan.source, problems)

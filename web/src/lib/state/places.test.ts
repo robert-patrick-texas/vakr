@@ -104,10 +104,50 @@ describe('META-014: the region tree', () => {
 
 	it('is one plain group without regions, and drops no site whose region the list lacks', () => {
 		expect(placeGroups([], [site('Dallas')], false)).toEqual([
-			{ region: null, depth: 0, sites: [site('Dallas')] }
+			{ region: null, depth: 0, loop: false, empty: false, sites: [site('Dallas')] }
 		]);
 		expect(placeGroups([], [], false)).toEqual([]);
 		expect(placeGroups([EUROPE], [site('Dallas', CENTRAL)], false).at(-1)?.sites).toHaveLength(1);
+	});
+});
+
+describe('META-014: what stands in a region, and damaged data', () => {
+	/** Three regions that go round, and one under them; only damaged data does this. */
+	const [a, b, c] = [region('A'), region('B'), region('C')];
+	const up = (r: RegionOut) => ({ id: r.id, name: r.name, path: r.path });
+	const round = [
+		{ ...a, parent: up(c) },
+		{ ...b, parent: up(a) },
+		{ ...c, parent: up(b) }
+	];
+	const all = [region('Under', b), ...round, EUROPE];
+
+	it('lists regions in a loop at the top, marked, so an admin can repair them', () => {
+		expect(treeOrder(all).map((n) => `${n.depth} ${n.region.name} ${n.loop}`)).toEqual([
+			'0 Europe false',
+			'0 B true',
+			'1 Under false',
+			'1 C false',
+			'2 A false'
+		]);
+		const [group] = placeGroups(all, [site('Dallas', c)], false).filter((g) => g.sites.length);
+		expect(group?.region?.name).toBe('C');
+		expect(regionChoices(all, '')).toHaveLength(5);
+	});
+
+	it('finds what is inside each region of a loop', () => {
+		for (const r of round)
+			expect([...insideOf(all, r.id)].sort()).toEqual(['A', 'B', 'B > Under', 'C']);
+	});
+
+	it('calls a region empty only when nothing is listed in it', () => {
+		const empty = (showRetired: boolean) =>
+			placeGroups([EUROPE, OLD], [], showRetired).map((g) => [g.region?.name, g.empty]);
+		expect(empty(false)).toEqual([['Europe', true]]);
+		expect(empty(true)).toEqual([
+			['Europe', false],
+			['Old', true]
+		]);
 	});
 });
 

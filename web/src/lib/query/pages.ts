@@ -14,21 +14,22 @@ interface PageOf<T> {
 }
 
 /**
- * Read a list page by page.
+ * Read a list page by page. A record that changes its place between two reads can come twice;
+ * only the first is kept.
  *
  * @param read - Reads the page at a cursor; `null` is the first.
  * @returns Every row, in the API's order.
  */
-export async function everyPage<T>(
+export async function everyPage<T extends { id: string }>(
 	read: (cursor: string | null) => Promise<PageOf<T>>
 ): Promise<{ items: T[] }> {
-	const items: T[] = [];
+	const rows = new Map<string, T>();
 	let cursor: string | null = null;
 	for (let n = 0; n < MAX_PAGES; n++) {
 		const answer: PageOf<T> = await read(cursor);
-		items.push(...answer.items);
+		for (const row of answer.items) if (!rows.has(row.id)) rows.set(row.id, row);
 		cursor = answer.page.next_cursor;
 		if (cursor === null) break;
 	}
-	return { items };
+	return { items: [...rows.values()] };
 }

@@ -8,47 +8,53 @@ choice, and nothing can name it until it is restored. It is offered only
 while nothing in use is in it; otherwise the page says what is (`held`),
 so it can be moved first. The API checks again and refuses with 409
 `refused`. The first button only asks; the second names the record. A
-refusal is said in words and announced.
+refusal is said in words and announced, with Reload when someone else
+changed the record. Each press leaves the keyboard on what it brought
+(UI-011).
 
-Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={send} restore={undo} />`
+Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={send} restore={undo} {onSaved} {onReload} />`
 -->
-<script lang="ts">
+<script lang="ts" generics="R extends PlaceRecord">
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
-	import { refusalOf } from './edit-forms.ts';
+	import { focusOn } from '#lib/a11y/focus.ts';
+	import { refreshPlaces } from '#lib/query/places.ts';
+	import { refusalOf, type Refusal } from './edit-forms.ts';
 	import type { PlaceRecord } from './place-forms.ts';
 
 	interface Props {
 		noun: 'site' | 'region';
-		record: PlaceRecord;
+		record: R;
 		/** What is still in it, when something is. */
 		held: Snippet | null;
 		/** What a retired one means. */
 		retired: string;
 		/** What retiring does. */
 		keeps: string;
-		retire: () => Promise<PlaceRecord>;
-		restore: () => Promise<PlaceRecord>;
+		retire: () => Promise<R>;
+		restore: () => Promise<R>;
+		/** The stored record after it was restored. */
+		onSaved: (answer: R) => void;
+		/** Read the stored record again after a conflict. */
+		onReload: () => void;
 	}
 
-	const { noun, record, held, retired, keeps, retire, restore }: Props = $props();
+	const { noun, record, held, retired, keeps, retire, restore, onSaved, onReload }: Props =
+		$props();
 	const client = useQueryClient();
 	let asking = $state(false);
-	let refused = $state<string | null>(null);
+	let refused = $state<Refusal | null>(null);
 
 	/**
-	 * Refresh what lists or picks places, and their records, then say what happened.
+	 * Ask for the confirmation, or take the question back.
 	 *
-	 * @param said - The outcome in words.
+	 * @param on - Whether to ask.
 	 */
-	function done(said: string): void {
-		refused = null;
-		for (const key of ['catalog', 'site-record', 'region-record']) {
-			void client.invalidateQueries({ queryKey: [key] });
-		}
-		announce(said);
+	function ask(on: boolean): void {
+		asking = on;
+		void focusOn(on ? 'retire-yes' : 'retire-ask');
 	}
 
 	/**
@@ -57,23 +63,31 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	 * @param error - What the request threw.
 	 */
 	function refuse(error: unknown): void {
-		const { summary, fields } = refusalOf(error, noun);
-		const why = record.editable ? Object.values(fields).join('; ') : '';
-		refused = why ? `Not saved: ${why}.` : summary;
-		announce(refused);
+		const r = refusalOf(error, noun);
+		const why = record.editable ? Object.values(r.fields).join('; ') : '';
+		refused = { ...r, summary: why ? `${why}.` : r.summary };
+		announce(`Not saved. ${refused.summary}`);
+		void focusOn('retire-refused');
 	}
 
 	const retiring = createMutation(() => ({
 		mutationFn: () => retire(),
-		onSuccess: (answer: PlaceRecord) => {
-			done(`Retired ${answer.name}.`);
-			void goto('/sites');
+		onSuccess: async (answer: R) => {
+			refreshPlaces(client);
+			announce(`Retired ${answer.name}.`);
+			await goto('/sites');
+			await focusOn('main');
 		},
 		onError: refuse
 	}));
 	const restoring = createMutation(() => ({
 		mutationFn: () => restore(),
-		onSuccess: (answer: PlaceRecord) => done(`Restored ${answer.name}.`),
+		onSuccess: (answer: R) => {
+			refreshPlaces(client);
+			client.setQueryData([`${noun}-record`, answer.id], answer);
+			announce(`Restored ${answer.name}.`);
+			onSaved(answer);
+		},
 		onError: refuse
 	}));
 </script>
@@ -94,15 +108,28 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	{:else}
 		<p>{keeps} You can restore it later.</p>
 		{#if asking}
-			<button type="button" onclick={() => retiring.mutate()} disabled={retiring.isPending}>
+			<button
+				id="retire-yes"
+				type="button"
+				onclick={() => retiring.mutate()}
+				disabled={retiring.isPending}
+			>
 				Yes, retire {record.name}
 			</button>
-			<button type="button" onclick={() => (asking = false)}>Keep it</button>
+			<button type="button" onclick={() => ask(false)}>Keep it</button>
 		{:else}
-			<button type="button" onclick={() => (asking = true)} disabled={!record.editable}>
+			<button id="retire-ask" type="button" onclick={() => ask(true)} disabled={!record.editable}>
 				Retire {noun}
 			</button>
 		{/if}
 	{/if}
-	{#if refused}<p class="notice notice-red" role="alert">{refused}</p>{/if}
+	{#if refused}
+		<div id="retire-refused" class="notice notice-red" role="alert" tabindex="-1">
+			<strong>Not saved.</strong>
+			{refused.summary}
+			{#if refused.conflict}
+				<button type="button" onclick={onReload}>Reload the {noun}</button>
+			{/if}
+		</div>
+	{/if}
 </section>

@@ -17,7 +17,7 @@
  */
 import type { AnnotationOut, AnnotationPatch } from '#lib/api/types.ts';
 import type { CircuitType } from '#lib/format/circuits.ts';
-import { names } from './edit-forms.ts';
+import { names } from './bodies.ts';
 
 /** The annotation form's inputs. */
 export interface AnnotationDraft {

@@ -106,16 +106,22 @@ REGIONS = (
     ("Central", None, "Americas"),
     ("North", None, "Central"),
     ("Europe", "EU", None),
+    ("North America", None, None),
+    ("United States", None, "North America"),
+    ("Midwest", None, "United States"),
+    ("Illinois", None, "Midwest"),
 )
-"""Name, code, and the region it is inside, parents first (META-014). ``North`` is empty."""
+"""Name, code, and the region it is inside, parents first (META-014). ``North`` is empty.
+``Illinois`` has a path as long as real ones are, which no page may be too narrow for (UI-011)."""
 SITES = (
     ("Dallas DC1", "DAL1", "America/Chicago", "Central"),
     ("Austin", "AUS1", None, None),
     ("Frankfurt", "FRA1", "Europe/Berlin", "Europe"),
     ("Depot", None, None, "Americas"),
+    ("Chicago Data Center 1", "CHI1", "America/Chicago", "Illinois"),
 )
 """Name, code, site time zone, and region. Frankfurt differs from the display zone (TIME-003),
-Austin is in no region, and Depot, which has no device, has no code (META-015)."""
+Austin is in no region, and Depot has no code (META-015). Depot and Chicago have no device."""
 TAGS = ("wan", "core")
 GROUPS = ("backbone", "branches")
 COLLECTORS = ("east", "west")

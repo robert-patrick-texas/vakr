@@ -20,7 +20,7 @@ Example: `<SiteList />`
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
 	import { regionsQuery, sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
-	import { placeGroups, siteLabel } from '#lib/state/places.ts';
+	import { placeGroups, siteLabel, type PlaceGroup } from '#lib/state/places.ts';
 	import PageStatus from './PageStatus.svelte';
 
 	const regions = createQuery(() => regionsQuery());
@@ -38,19 +38,20 @@ Example: `<SiteList />`
 </script>
 
 {#snippet links(filter: Record<string, string>, label: string, edit: string)}
-	<td>
+	<td class="links">
 		<a href={devicesHref(filter)} aria-label="Devices: {label}">Devices</a> ·
 		<a href={interfacesHref(filter)} aria-label="Interfaces: {label}">Interfaces</a>
 	</td>
 	{#if isAdmin()}<td><a href={edit} aria-label="Edit {label}">Edit</a></td>{/if}
 {/snippet}
 
-{#snippet regionRow(r: RegionOut, depth: number, empty: boolean)}
+{#snippet regionRow(r: RegionOut, g: PlaceGroup)}
 	<tr class="region">
-		<th scope="rowgroup" style:--depth={depth}>
+		<th scope="rowgroup" style:--depth={g.depth}>
 			<span class="sr-only">Region {r.parent ? `${r.parent.path} > ` : ''}</span>{r.name}
 			{#if r.retired}<span class="tag">Retired</span>{/if}
-			{#if empty}<span class="muted">(empty)</span>{/if}
+			{#if g.empty}<span class="muted">(empty)</span>{/if}
+			{#if g.loop}<span class="tag">In a loop: choose another parent</span>{/if}
 		</th>
 		<td>{r.code ?? '—'}</td>
 		<td></td>
@@ -110,7 +111,7 @@ Example: `<SiteList />`
 							{#each groups as g (g.region?.id ?? '')}
 								<tbody>
 									{#if g.region}
-										{@render regionRow(g.region, g.depth, g.sites.length + g.region.regions === 0)}
+										{@render regionRow(g.region, g)}
 									{:else if groups.length > 1}
 										<tr class="region"><th scope="rowgroup" colspan={columns}>No region</th></tr>
 									{/if}
@@ -132,7 +133,11 @@ Example: `<SiteList />`
 </section>
 
 <style>
+	/* One long name breaks instead of pushing every row's links off the screen. */
 	th[scope^='row'] {
+		min-width: 9rem;
+		white-space: normal;
+		overflow-wrap: anywhere;
 		padding-left: calc(0.4rem + var(--depth, 0) * 1rem);
 	}
 	/* A region is a band across the table; its sites stand under it on the plain background. */
@@ -145,6 +150,10 @@ Example: `<SiteList />`
 	}
 	.region th {
 		font-weight: 600;
+	}
+	.links,
+	.tag {
+		white-space: nowrap;
 	}
 	.tag {
 		display: inline-block;

@@ -18,16 +18,18 @@ Example: `<RetireDevice record={record} />`
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
-	import { refusalOf } from './edit-forms.ts';
+	import { refusalOf, type Refusal } from './edit-forms.ts';
 
 	interface Props {
 		record: DeviceRecordOut;
+		/** Read the stored record again after a conflict. */
+		onReload: () => void;
 	}
 
-	const { record }: Props = $props();
+	const { record, onReload }: Props = $props();
 	const client = useQueryClient();
 	let asking = $state(false);
-	let refused = $state<string | null>(null);
+	let refused = $state<Refusal | null>(null);
 
 	const retire = createMutation(() => ({
 		mutationFn: () =>
@@ -44,8 +46,8 @@ Example: `<RetireDevice record={record} />`
 			void goto(deviceHref(answer.id));
 		},
 		onError: (error: unknown) => {
-			refused = refusalOf(error, 'device').summary;
-			announce(refused);
+			refused = refusalOf(error, 'device');
+			announce(`Not saved. ${refused.summary}`);
 		}
 	}));
 </script>
@@ -70,5 +72,13 @@ Example: `<RetireDevice record={record} />`
 			</button>
 		{/if}
 	{/if}
-	{#if refused}<p class="notice notice-red" role="alert">{refused}</p>{/if}
+	{#if refused}
+		<div class="notice notice-red" role="alert">
+			<strong>Not saved.</strong>
+			{refused.summary}
+			{#if refused.conflict}
+				<button type="button" onclick={onReload}>Reload the device</button>
+			{/if}
+		</div>
+	{/if}
 </section>

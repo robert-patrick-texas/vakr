@@ -107,7 +107,7 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 		Browsing by {browsing.join(', ')}. <a href="/devices">Show all devices</a>
 	</p>
 {/if}
-<AddressNotice known={[...Object.keys(filters), 'density']} />
+<AddressNotice read={{ ...filters, density: compact ? 'compact' : null }} />
 <DeviceFilters {filters} options={options.value} {compact} onChange={apply} />
 <PageStatus state={shown} label="Devices" emptyText="No device matches these filters.">
 	{#snippet children(d)}

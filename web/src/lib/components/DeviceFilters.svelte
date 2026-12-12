@@ -160,6 +160,7 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 <style>
 	.filters {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.4rem;
 		margin-bottom: 0.6rem;
 	}

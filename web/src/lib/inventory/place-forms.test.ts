@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { RegionRecordOut, SiteRecordOut } from '#lib/api/types.ts';
-import { REGION_FIELDS, SITE_FIELDS, blank, createBody, patchBody } from './place-forms.ts';
-import { regionDraft, siteDraft } from './place-forms.ts';
+import { createBody, patchBody } from './bodies.ts';
+import { REGION_FIELDS, SITE_FIELDS, blank, regionDraft, siteDraft } from './place-forms.ts';
 
 const CENTRAL = {
 	id: '0190a3c4-0000-7000-8000-00000000004a',

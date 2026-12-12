@@ -128,7 +128,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		},
 		onSuccess: (answer: DeviceRecordOut) => {
 			refusal = null;
-			client.setQueryData(['device-record', answer.id], answer);
+			if (current) client.setQueryData(['device-record', answer.id], answer);
 			for (const key of ['devices', 'device', 'device-interfaces']) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}
@@ -137,7 +137,9 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		},
 		onError: async (error: unknown) => {
 			refusal = refusalOf(error, 'device');
-			announce(refusal.summary);
+			// The site may have been retired since the choices were read.
+			if (refusal.fields['site']) void client.invalidateQueries({ queryKey: ['catalog', 'sites'] });
+			announce(`Not saved. ${refusal.summary}`);
 			await tick();
 			summary?.focus();
 		}

@@ -64,6 +64,7 @@ test('RATE-008: lists name both capacities where they differ, and one where not'
 		const ranked = page.getByRole('row', { name: /core1 Gi0\/0\/1 .*circuit rate/ });
 		await expect(ranked).toContainText('in 500 Mb/s (circuit rate)');
 		await expect(ranked).toContainText('out 50.0 Mb/s (circuit rate)');
+		await expect(page.locator('#main')).not.toContainText(/\d\(partial\)/);
 	}
 });
 

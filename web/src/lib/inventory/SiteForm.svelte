@@ -24,12 +24,13 @@ Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { api, unwrap } from '#lib/api/client.ts';
-	import type { SiteRecordOut } from '#lib/api/types.ts';
+	import type { SiteCreate, SitePatch, SiteRecordOut } from '#lib/api/types.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { regionsQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { regionChoices } from '#lib/state/places.ts';
-	import { SITE_FIELDS, blank, createBody, patchBody, siteDraft } from './place-forms.ts';
+	import { SITE_FIELDS, blank, siteDraft } from './place-forms.ts';
+	import { createBody, patchBody } from './bodies.ts';
 	import PlaceForm from './PlaceForm.svelte';
 
 	interface Props {
@@ -51,10 +52,12 @@ Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record
 	 */
 	function save(draft: typeof before): Promise<SiteRecordOut> {
 		if (record === null) {
-			return unwrap(api.POST('/api/v1/sites', { body: createBody(SITE_FIELDS, draft) }));
+			return unwrap(
+				api.POST('/api/v1/sites', { body: createBody<SiteCreate>(SITE_FIELDS, draft) })
+			);
 		}
 		const path = { params: { path: { site_uuid: record.id } } };
-		const body = patchBody(SITE_FIELDS, draft, before, record.version);
+		const body = patchBody<SitePatch>(SITE_FIELDS, draft, before, record.version);
 		return unwrap(api.PATCH('/api/v1/sites/{site_uuid}', { ...path, body }));
 	}
 </script>

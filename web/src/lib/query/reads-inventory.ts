@@ -16,6 +16,7 @@
  * @packageDocumentation
  */
 import { api, unwrap } from '#lib/api/client.ts';
+import { FORM_RECORD } from './policy.ts';
 
 /**
  * A device's editable record.
@@ -32,7 +33,7 @@ export function deviceRecordQuery(id: string) {
 					params: { path: { device_uuid: id } }
 				})
 			),
-		refetchInterval: false as const
+		...FORM_RECORD
 	};
 }
 
@@ -51,7 +52,7 @@ export function annotationQuery(id: string) {
 					params: { path: { interface_uuid: id } }
 				})
 			),
-		refetchInterval: false as const
+		...FORM_RECORD
 	};
 }
 
@@ -66,7 +67,7 @@ export function siteRecordQuery(id: string) {
 		queryKey: ['site-record', id] as const,
 		queryFn: () =>
 			unwrap(api.GET('/api/v1/sites/{site_uuid}', { params: { path: { site_uuid: id } } })),
-		refetchInterval: false as const
+		...FORM_RECORD
 	};
 }
 
@@ -81,6 +82,6 @@ export function regionRecordQuery(id: string) {
 		queryKey: ['region-record', id] as const,
 		queryFn: () =>
 			unwrap(api.GET('/api/v1/regions/{region_uuid}', { params: { path: { region_uuid: id } } })),
-		refetchInterval: false as const
+		...FORM_RECORD
 	};
 }

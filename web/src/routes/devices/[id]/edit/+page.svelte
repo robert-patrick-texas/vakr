@@ -42,7 +42,7 @@ Retiring, the soft delete, asks for confirmation first.
 					onReload={() => void record.refetch()}
 					onSaved={(answer) => (saved = answer)}
 				/>
-				<RetireDevice record={d} />
+				<RetireDevice record={d} onReload={() => void record.refetch()} />
 			{/key}
 		{/snippet}
 	</PageStatus>

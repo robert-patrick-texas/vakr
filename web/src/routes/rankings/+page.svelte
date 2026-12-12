@@ -51,7 +51,9 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 		include_retired: filters.include_retired
 	});
 	/** The address calls the ranking's length `rows`; `limit` is the API's word for it. */
-	const known = $derived(Object.keys({ ...request, rows }).filter((name) => name !== 'limit'));
+	const read = $derived(
+		Object.fromEntries(Object.entries({ ...request, rows }).filter(([name]) => name !== 'limit'))
+	);
 	const utilization = createQuery(() => utilizationRankingQuery(request));
 	const errors = createQuery(() => errorRankingQuery(request));
 
@@ -110,7 +112,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 		A 24-hour ranking reads every sample of the day; the first answer takes a few seconds.
 	</p>
 {/if}
-<AddressNotice {known} />
+<AddressNotice {read} />
 <InterfaceFilters {filters} options={options.value} onChange={applyFilters} ranking />
 
 <div class="grid wide">

@@ -133,7 +133,10 @@ Example: `<AppNav current="/devices" />`
 		margin: 0;
 		padding: 0;
 	}
+	/* At least 24 px high, so a link in a second row is a target of its own (WCAG 2.5.8). */
 	nav a {
+		display: inline-block;
+		min-height: 24px;
 		text-decoration: none;
 		padding: 0.15rem 0.1rem;
 	}

@@ -6,12 +6,21 @@ The region is API-managed. Operators are told who can add regions; the API
 refuses them anyway.
 -->
 <script lang="ts">
+	import { focusOn } from '#lib/a11y/focus.ts';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { RegionRecordOut } from '#lib/api/types.ts';
 	import PlaceSaved from '#lib/inventory/PlaceSaved.svelte';
 	import RegionForm from '#lib/inventory/RegionForm.svelte';
 
 	let added = $state<RegionRecordOut | null>(null);
+
+	/**
+	 * Open a blank form, with the keyboard on its first field.
+	 */
+	function another(): void {
+		added = null;
+		void focusOn('region-name');
+	}
 </script>
 
 <svelte:head><title>Add a region · vakr</title></svelte:head>
@@ -20,7 +29,7 @@ refuses them anyway.
 <h1>Add a region</h1>
 {#if added}
 	<PlaceSaved record={added} added="Sites and regions can be put in it now." />
-	<p><button type="button" onclick={() => (added = null)}>Add another region</button></p>
+	<p><button type="button" onclick={another}>Add another region</button></p>
 {:else if isAdmin()}
 	<p class="muted">
 		Regions you add here are managed in vakr, not in <code>inventory.toml</code>. A site is put in a

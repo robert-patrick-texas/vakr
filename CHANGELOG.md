@@ -37,6 +37,9 @@ Regions are now records that can be inside one another, and a circuit has its ow
 
 ### Fixed
 
+- Device, site, annotation and dashboard forms keep what you typed when you leave the tab and come back. Before, a version that someone else had saved meanwhile replaced it without a word (DB-003).
+- The list pages and the forms no longer scroll sideways on a narrow screen, or with a long name (UI-011).
+- The graphs and rankings on an open page use a circuit's new rate as soon as it is saved. Before, they kept the old one for up to 60 s (RATE-008).
 - The collector and `vakr-api` start when a device in `inventory.toml` names a site that was created in the web UI (CONF-009, META-006). Before, `vakr config validate` called the site missing, and both services stopped at start with exit code 78. `vakr inventory validate` and `apply` read the stored sites, so they still refuse a site that doesn't exist.
 - A refused import of a circuit's rate names the column in the file, such as `down_mbps` (CONF-008).
 - Lists and filters now read up to 10,000 sites, as many as vakr stores. Before, they read 5,000, and a device at a site beyond that showed no site (E.26, E.29).

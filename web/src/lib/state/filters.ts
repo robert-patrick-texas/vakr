@@ -5,8 +5,8 @@
  * `readDeviceFilters` and `readInterfaceFilters` accept only values the API
  * accepts (known buckets, sorts, and admin states; UUID-shaped catalog
  * filters; page sizes within E.19) and drop anything else, so a hand-edited
- * URL cannot produce a 422 loop. `unknownParams` names the parameters a
- * page does not read at all, so the page can say so. `toQuery` writes back only what differs
+ * URL cannot produce a 422 loop. `ignoredParams` names what a page
+ * does not use, so the page can say so. `toQuery` writes back only what differs
  * from the defaults.
  *
  * @example
@@ -46,11 +46,11 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T
  *
  * @param params - The query string.
  * @param name - Parameter name.
- * @returns The UUID, or `null`.
+ * @returns The UUID in small letters, as the choices have it, or `null`.
  */
 function uuid(params: Params, name: string): string | null {
 	const value = params.get(name);
-	return value && UUID.test(value) ? value : null;
+	return value && UUID.test(value) ? value.toLowerCase() : null;
 }
 
 /**
@@ -116,22 +116,29 @@ export function readInterfaceFilters(params: Params): InterfaceQuery {
 	};
 }
 
-/** At most this many unknown parameters are named, each cut to this length (E.31). */
+/** At most this many ignored parameters are named, each cut to this length (E.31). */
 const MAX_NAMED = 5;
 const MAX_NAME_SHOWN = 64;
 
 /**
- * Find the address parameters that a page does not read.
+ * Find the address parameters that a page does not use: unknown ones, and known ones whose
+ * value it cannot read.
  *
  * @param params - The page's query string: anyone's text.
- * @param known - The parameters that the page reads.
+ * @param read - What the page read from it, by parameter.
  * @returns Their names, bounded, with `?` for what does not print, and how many more there are.
  */
-export function unknownParams(
-	params: Pick<URLSearchParams, 'keys'>,
-	known: readonly string[]
+export function ignoredParams(
+	params: Pick<URLSearchParams, 'entries'>,
+	read: object
 ): { names: string[]; more: number } {
-	const found = [...new Set(params.keys())].filter((name) => name !== '' && !known.includes(name));
+	const values = new Map<string, unknown>(Object.entries(read));
+	const used = (name: string, value: string): boolean =>
+		values.has(name) &&
+		(value === '' ||
+			[values.get(name)].flat().some((v) => String(v).toLowerCase() === value.toLowerCase()));
+	const ignored = [...params.entries()].filter(([name, value]) => name && !used(name, value));
+	const found = [...new Set(ignored.map(([name]) => name))];
 	const names = found
 		.slice(0, MAX_NAMED)
 		.map((name) => [...name].slice(0, MAX_NAME_SHOWN).join(''))

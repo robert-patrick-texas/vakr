@@ -29,9 +29,8 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 </script>
 
 {#snippet coverage(c: { valid: number; expected: number })}
-	{c.valid} of {c.expected}{#if c.valid < c.expected}<strong class="partial">
-			(partial)
-		</strong>{/if}
+	{c.valid} of {c.expected}
+	{#if c.valid < c.expected}<strong class="partial"> (partial) </strong>{/if}
 {/snippet}
 
 {#snippet capacity(way: string, bps: number, source: string)}

@@ -1,15 +1,13 @@
 /**
- * Regions (META-014, META-015, E.41): the tree on the Sites page; adding, moving, retiring and
+ * Regions (META-014, META-015, E.41): adding, moving, retiring and
  * restoring one; what a file manages and what operators see; and two sites of one name told
  * apart.
  *
- * The seed: `Americas` holds `Depot`, which has no code, and `Central`, which holds
- * `Dallas DC1` and the empty `North`. `inventory.toml` manages `Europe`, which holds
- * `Frankfurt`. `Austin` is in no region.
+ * `regions-tree.spec.ts` tells which regions the seed has.
  *
  * @packageDocumentation
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
 import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
@@ -48,70 +46,6 @@ async function retire(
 	expect((await request.delete(`/api/v1/${path}`, { headers: csrf })).status()).toBe(200);
 }
 
-/**
- * The first cell of each row of the tree, as a screen reader gets it.
- *
- * @param page - The page.
- * @returns The places, in order.
- */
-async function places(page: Page): Promise<string[]> {
-	const cells = await page.locator('#sites-h ~ * tbody th, #sites-h ~ * * tbody th').all();
-	const texts = await Promise.all(cells.map((c) => c.textContent()));
-	return texts.map((t) => (t ?? '').replace(/\s+/g, ' ').trim());
-}
-
-test('META-014, META-015: the Sites page shows the sites under their regions', async ({ page }) => {
-	await signIn(page);
-	await page.goto('/sites');
-	await settled(page);
-	expect([...new Set(await places(page))]).toEqual([
-		'Region Americas',
-		'Depot (Americas)',
-		'Region Americas > Central',
-		'Dallas DC1 (Americas > Central)',
-		'Region Americas > Central > North (empty)',
-		'Region Europe',
-		'Frankfurt (Europe)',
-		'No region',
-		'Austin'
-	]);
-	// Each step of the tree stands further in, and the sites without a region start again.
-	const left = async (name: string) =>
-		Number.parseFloat(
-			await page
-				.locator('tbody th', { hasText: name })
-				.first()
-				.evaluate((e) => getComputedStyle(e).paddingLeft)
-		);
-	expect(await left('Depot')).toBeGreaterThan(await left('Region Europe'));
-	expect(await left('Dallas DC1')).toBeGreaterThan(await left('Depot'));
-	expect(await left('Austin')).toBe(await left('Frankfurt'));
-	await expect(page.getByTestId('sites-without-code')).toHaveText('1 site(s) have no code.');
-	await expect(page.getByRole('row', { name: /Depot/ })).toContainText('No code');
-	await page.getByRole('link', { name: 'Devices: region Americas', exact: true }).click();
-	await settled(page);
-	await expect(page.getByTestId('browsing')).toContainText('region Americas');
-	await expect(page.getByRole('link', { name: 'core1', exact: true })).toBeVisible();
-});
-
-test('META-014: without regions, the Sites page is a plain list of sites', async ({ page }) => {
-	await signIn(page);
-	const empty = { items: [], page: { limit: 500, next_cursor: null, total: 0 } };
-	await page.route('**/api/v1/regions?**', (route) => route.fulfill({ json: empty }));
-	await page.route('**/api/v1/sites?**', async (route) => {
-		const answer = await route.fetch();
-		const body = await answer.json();
-		body.items.forEach((s: { region: null }) => (s.region = null));
-		await route.fulfill({ response: answer, json: body });
-	});
-	await page.goto('/sites');
-	await settled(page);
-	expect(await places(page)).toEqual(['Austin', 'Dallas DC1', 'Depot', 'Frankfurt']);
-	await expect(page.getByRole('columnheader', { name: 'Site', exact: true })).toBeVisible();
-	const first = page.locator('tbody th').first();
-	expect(await first.evaluate((e) => getComputedStyle(e).getPropertyValue('--depth'))).toBe('0');
-});
-
 test('META-014, META-009: an admin adds, moves, retires and restores a region', async ({
 	page
 }) => {
@@ -124,7 +58,7 @@ test('META-014, META-009: an admin adds, moves, retires and restores a region', 
 	await page.getByLabel('Name', { exact: true }).fill('CENTRAL');
 	await page.getByLabel('Parent').selectOption('Americas');
 	await page.getByRole('button', { name: 'Add region' }).click();
-	await expect(page.getByRole('alert')).toContainText('correct the fields');
+	await expect(page.getByRole('alert')).toContainText('Correct the fields');
 	await expect(page.getByRole('alert')).toBeFocused();
 	await expect(page.getByLabel('Name', { exact: true })).toHaveAttribute('aria-invalid', 'true');
 	await page.getByLabel('Name', { exact: true }).fill(name);
@@ -165,7 +99,11 @@ test('META-014, E.41 #7, #8: no region goes inside itself, and one in use is not
 	await expect(page.getByLabel('Parent').locator('option')).toHaveText([
 		'None',
 		'Americas',
-		'Europe'
+		'Europe',
+		'North America',
+		'North America > United States',
+		'North America > United States > Midwest',
+		'North America > United States > Midwest > Illinois'
 	]);
 	await expect(page.getByTestId('region-holds')).toContainText('1 site(s) and 1 region(s)');
 	await expect(page.getByRole('button', { name: 'Retire region' })).toHaveCount(0);
@@ -242,6 +180,11 @@ test('META-015, E.41 #5: two sites of one name are told apart, and a device goes
 	await settled(page);
 	for (const label of ['Dallas DC1 (Americas > Central)', `Dallas DC1 (${path})`]) {
 		await expect(page.getByRole('link', { name: `Edit ${label}`, exact: true })).toBeVisible();
+	}
+	await page.goto('/search?q=Dallas');
+	await settled(page);
+	for (const at of ['Americas > Central', path]) {
+		await expect(page.getByRole('link', { name: `Dallas DC1 (${at})`, exact: true })).toBeVisible();
 	}
 	// One at a time on its form, and back in bulk: the list says which Dallas it is.
 	const device = fx.devices['access2'];

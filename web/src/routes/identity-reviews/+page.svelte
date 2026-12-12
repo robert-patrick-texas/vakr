@@ -34,7 +34,7 @@ decision controls.
 <svelte:head><title>Identity reviews · vakr</title></svelte:head>
 
 <h1>Identity reviews</h1>
-<AddressNotice known={['device']} />
+<AddressNotice read={{ device }} />
 {#if device}<p><a href="/identity-reviews">Show reviews of every device</a></p>{/if}
 {#if !isAdmin()}
 	<p class="notice notice-gray">You can read these reviews; an admin decides them.</p>

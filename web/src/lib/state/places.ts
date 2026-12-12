@@ -19,12 +19,17 @@ import type { RegionOut, SiteOut } from '#lib/api/types.ts';
 export interface RegionNode {
 	region: RegionOut;
 	depth: number;
+	/** Its parents come round to itself (damaged data), so it stands at the top. */
+	loop: boolean;
 }
 
 /** A region with the sites directly in it; `region` is null for the sites with no region. */
 export interface PlaceGroup {
 	region: RegionOut | null;
 	depth: number;
+	loop: boolean;
+	/** Nothing is listed in it. */
+	empty: boolean;
 	sites: SiteOut[];
 }
 
@@ -45,19 +50,41 @@ export function siteLabel(site: Pick<SiteOut, 'name' | 'region'>): string {
 }
 
 /**
+ * Find a region whose parents come round to itself again; only damaged data has one.
+ *
+ * @param region - A region that no walk from the top reaches.
+ * @param byId - Every region by its UUID.
+ * @returns A region in the loop.
+ */
+function inLoop(region: RegionOut, byId: Map<string, RegionOut>): RegionOut {
+	const seen = new Set<RegionOut>();
+	let at = region;
+	while (!seen.has(at)) {
+		seen.add(at);
+		at = byId.get(at.parent?.id ?? '') ?? at;
+	}
+	return at;
+}
+
+/**
  * Order regions so that each follows the one it is inside.
  *
  * @param regions - Every region, in the API's order, which siblings keep.
- * @returns The regions with their depths.
+ * @returns The regions with their depths; those in a loop last, starting at a marked one.
  */
 export function treeOrder(regions: RegionOut[]): RegionNode[] {
-	const known = new Set(regions.map((r) => r.id));
-	const inside = Map.groupBy(regions, (r) =>
-		r.parent && known.has(r.parent.id) ? r.parent.id : ''
-	);
-	const below = (id: string, depth: number): RegionNode[] =>
-		(inside.get(id) ?? []).flatMap((region) => [{ region, depth }, ...below(region.id, depth + 1)]);
-	return below('', 0);
+	const byId = new Map(regions.map((r) => [r.id, r]));
+	const inside = Map.groupBy(regions, (r) => (byId.has(r.parent?.id ?? '') ? r.parent?.id : ''));
+	const seen = new Set<string>();
+	const walk = (region: RegionOut, depth: number, loop: boolean): RegionNode[] => {
+		if (seen.has(region.id)) return [];
+		seen.add(region.id);
+		const below = (inside.get(region.id) ?? []).flatMap((r) => walk(r, depth + 1, false));
+		return [{ region, depth, loop }, ...below];
+	};
+	const nodes = (inside.get('') ?? []).flatMap((r) => walk(r, 0, false));
+	for (const r of regions) if (!seen.has(r.id)) nodes.push(...walk(inLoop(r, byId), 0, true));
+	return nodes;
 }
 
 /**
@@ -81,9 +108,14 @@ export function placeGroups(
 		sites.filter((s) => showRetired || !s.retired),
 		at
 	);
-	const groups: PlaceGroup[] = nodes.map((n) => ({ ...n, sites: placed.get(n.region.id) ?? [] }));
+	const parents = new Set(nodes.map((n) => n.region.parent?.id));
+	const groups: PlaceGroup[] = nodes.map((n) => {
+		const here = placed.get(n.region.id) ?? [];
+		return { ...n, sites: here, empty: here.length === 0 && !parents.has(n.region.id) };
+	});
 	const apart = placed.get('') ?? [];
-	return apart.length > 0 ? [...groups, { region: null, depth: 0, sites: apart }] : groups;
+	const none = { region: null, depth: 0, loop: false, empty: false, sites: apart };
+	return apart.length > 0 ? [...groups, none] : groups;
 }
 
 /**
@@ -95,8 +127,9 @@ export function placeGroups(
  */
 export function insideOf(regions: RegionOut[], id: string): Set<string> {
 	const found = new Set<string>([id]);
-	for (const { region } of treeOrder(regions)) {
-		if (region.parent && found.has(region.parent.id)) found.add(region.id);
+	// A set that grows while it is read: each region found brings the ones directly in it.
+	for (const at of found) {
+		for (const r of regions) if (r.parent?.id === at) found.add(r.id);
 	}
 	return found;
 }

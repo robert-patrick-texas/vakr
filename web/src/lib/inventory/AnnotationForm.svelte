@@ -29,6 +29,18 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		],
 		['tags', 'vakr tags', 'Comma-separated; kept apart from description tags (META-013).']
 	] as const;
+	/** The reads that show an annotation, or measure against its rates (RATE-008). */
+	const SHOWN_ON = [
+		'interface',
+		'interfaces',
+		'device-interfaces',
+		'high-priority',
+		'wan',
+		'graph',
+		'ranking',
+		'overview',
+		'dashboard-view'
+	];
 	const MAX_LENGTHS: Record<string, number> = { tags: 4096, enterprise_circuit_id: 100 };
 	const INPUT_MODES: Record<string, 'numeric' | 'decimal'> = {
 		down_mbps: 'decimal',
@@ -98,7 +110,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 			),
 		onSuccess: (answer: AnnotationOut) => {
 			client.setQueryData(['annotation', answer.id], answer);
-			for (const key of ['interface', 'interfaces', 'device-interfaces', 'high-priority', 'wan']) {
+			for (const key of SHOWN_ON) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}
 			announce(answer.changes.length ? 'Annotation saved.' : 'Nothing to change.');
@@ -106,7 +118,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		},
 		onError: async (error: unknown) => {
 			refusal = refusalOf(error, 'interface');
-			announce(refusal.summary);
+			announce(`Not saved. ${refusal.summary}`);
 			await tick();
 			summary?.focus();
 		}

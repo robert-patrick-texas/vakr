@@ -35,6 +35,11 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 		include_retired: filters.include_retired,
 		collector: filters.collector
 	});
+	const filtered = $derived(
+		(['region', 'site', 'tag', 'group', 'carrier', 'interest', 'lifecycle'] as const).some(
+			(name) => request[name]
+		)
+	);
 	const query = createQuery(() => wanQuery({ ...request, cursor: trail.cursor }));
 	const shown = $derived(
 		pageState(query, {
@@ -50,11 +55,12 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 <svelte:head><title>WAN circuits · vakr</title></svelte:head>
 
 <h1>WAN circuits</h1>
-<AddressNotice known={Object.keys(request)} />
+<AddressNotice read={request} />
 <InterfaceFilters
 	{filters}
 	options={options.value}
 	ranking
+	circuits
 	onChange={(f) => {
 		trail.reset();
 		const shared = Object.keys(request) as (keyof typeof request)[];
@@ -65,7 +71,13 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 		});
 	}}
 />
-<PageStatus state={shown} label="WAN circuits" emptyText="No interface is marked as a WAN circuit.">
+<PageStatus
+	state={shown}
+	label="WAN circuits"
+	emptyText={filtered
+		? 'No WAN circuit matches these filters.'
+		: 'No interface is marked as a WAN circuit.'}
+>
 	{#snippet children(d)}
 		<WanTable rows={d.rows} position={d.position} />
 		<Pager

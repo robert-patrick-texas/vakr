@@ -42,6 +42,18 @@ export const REFRESH = {
 	operation: 2 * SECOND
 } as const;
 
+/**
+ * How the record behind a form is read: once, when the form opens, and again only when the admin
+ * asks. A newer version that arrived on its own would replace what they are typing; a stale save
+ * is refused and offers Reload instead (DB-003). Nothing is kept for the next visit (`gcTime`).
+ */
+export const FORM_RECORD = {
+	refetchInterval: false,
+	refetchOnWindowFocus: false,
+	refetchOnReconnect: false,
+	gcTime: 0
+} as const;
+
 /** Most retries of one read after the first attempt (ADR-035 decision 6). */
 export const MAX_RETRIES = 2;
 /** First retry delay; it doubles, up to `MAX_RETRY_DELAY`. */

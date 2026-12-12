@@ -89,7 +89,7 @@ test('META-008, CONF-008: problems show beside their fields; a file-managed devi
 	await page.goto('/devices/new');
 	await nameAndAddress(page, 'core1', '169.254.169.254');
 	await page.getByRole('button', { name: 'Add device' }).click();
-	await expect(page.getByRole('alert')).toContainText('correct the fields');
+	await expect(page.getByRole('alert')).toContainText('Correct the fields');
 	await expect(page.locator('#dev-name-note')).toContainText('already the name of device');
 	await expect(page.locator('#dev-address-note')).toContainText('denied');
 	await expect(page.getByLabel('Poll address')).toHaveAttribute('aria-invalid', 'true');
@@ -148,6 +148,8 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await expect(saved).toContainText('carrier: none -> E2E Carrier');
 	await expect(saved).toContainText('down_mbps: none -> 10.5');
 	await expect(page.getByLabel('Upload rate, out')).toHaveValue(''); // blank stays blank
+	// The graphs on the same page measure against the new rate at once (RATE-008).
+	await expect(page.locator('[data-graph="traffic"] .refs')).toContainText('10.5 Mbit/s (circuit');
 	await expect(facts).toContainText('e2e-uplink');
 	await expect(facts).toContainText('Classified');
 	await expect(facts.getByText('Yes', { exact: true })).toBeVisible();

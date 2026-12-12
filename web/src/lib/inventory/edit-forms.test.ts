@@ -94,8 +94,9 @@ describe('META-008, MPOS-003: refusals in the form’s words', () => {
 		const stale = envelope('conflict', 'device x was changed by someone else (edited version 1)');
 		expect(refusalOf(new ApiFailure('conflict', 409, stale), 'device').conflict).toBe(true);
 		const peer = envelope('peer_read_only', 'this node is a peer; its primary is https://east');
-		expect(refusalOf(new ApiFailure('conflict', 409, peer), 'device').summary).toContain(
-			'https://east'
+		// The form already says "Not saved." before it.
+		expect(refusalOf(new ApiFailure('conflict', 409, peer), 'device').summary).toBe(
+			'This node is a peer; its primary is https://east'
 		);
 	});
 
@@ -106,6 +107,7 @@ describe('META-008, MPOS-003: refusals in the form’s words', () => {
 		};
 		const r = refusalOf(new ApiFailure('invalid', 422, bad), 'device');
 		expect(r.fields).toEqual({ address: 'not an address' });
+		expect(r.summary).toBe('Correct the fields marked below.');
 		expect(refusalOf(new Error('x'), 'device').summary).toBe('Saving failed.');
 	});
 });

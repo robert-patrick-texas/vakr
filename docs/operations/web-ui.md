@@ -47,7 +47,7 @@ The bar at the top has every section, a search box, your name and role, the rele
 | Search | `/search?q=` | Devices, interfaces, regions, sites, carriers, circuits, tags, and groups whose names contain the text. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
 | Admin | `/admin` | Admin tasks and the newest manual rediscoveries (admins only). |
 
-If an address has a filter that a list page does not know, such as `provider` in an old bookmark, the page names it in a short notice and shows the list without it.
+If an address has a filter that a list page does not know, such as `provider` in an old bookmark, or a value that it can't read, the page names the filter in a short notice and shows the list without it.
 
 ## What the page states mean
 
@@ -113,7 +113,7 @@ To answer an identity review, an admin chooses **It is \<interface\>** (the row 
 An admin adds a device with **Devices** → **Add a device**, and changes or retires one with **Edit device** on its page. The fields are those of a `[[devices]]` entry in `inventory.toml`, and vakr applies the same checks ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)). A problem is shown beside its field, with the word "Problem" and the field marked invalid, and the summary above the buttons takes the keyboard focus so a screen reader reads it first. After a save the page says what changed and repeats any warning, such as a device without an SNMP credential. Collectors discover a new device within a minute.
 
 - **A device `inventory.toml` manages** opens read-only: the page names the file, every field says "Managed by inventory.toml", and there is no Save button. Change the file and run `vakr inventory apply`.
-- **Someone else saved first.** The page says so and offers **Reload the device**; your change is not applied over theirs (DB-003).
+- **Someone else saved first.** The page says so and offers **Reload the device**; your change is not applied over theirs (DB-003). What you typed stays until you choose Reload, even when you leave the tab and come back. The site, region, annotation and dashboard forms work the same way.
 - **On a peer node** the save is refused and the message names the primary, where the change belongs ([two positions](two-positions.md#what-a-peer-refuses)).
 - **Retire device** asks once more, naming the device. A retired device stops being polled and keeps its history; set its admin state back to **Enabled** to restore it.
 
@@ -132,6 +132,7 @@ An admin adds a region with **Sites** → **Add a region**, and changes, moves, 
 
 - **Parent** is the region that this one is inside. **None** puts it at the top. Choosing another parent moves the region with everything in it. The list leaves out the region itself and every region inside it.
 - **A region `inventory.toml` manages** opens read-only, naming the file. A site in it can still be changed in vakr if vakr manages the site.
+- **In a loop: choose another parent** marks a region whose parents lead back to itself. Only damaged data does that. Open the region and choose another parent, or **None**.
 - **Retire region** is offered only while no site and no region in use is directly in it. Otherwise the page says how many are: move or retire them first. Retired ones don't count. Nothing can be put in a retired region, and a site or a region in one can't be restored until that region is.
 - **Filtering by a region** includes every region inside it, on devices, interfaces, WAN circuits, rankings, and in dashboard widgets. With a site chosen as well, both must match.
 

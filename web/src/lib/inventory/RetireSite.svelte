@@ -7,7 +7,7 @@ A site is retired only while no device names it, retired devices included
 to them, so they can be moved first. A device `inventory.toml` manages
 moves only in the file, even when it is disabled.
 
-Example: `<RetireSite record={record} />`
+Example: `<RetireSite {record} {onSaved} {onReload} />`
 -->
 <script lang="ts">
 	import { api, unwrap } from '#lib/api/client.ts';
@@ -17,9 +17,11 @@ Example: `<RetireSite record={record} />`
 
 	interface Props {
 		record: SiteRecordOut;
+		onSaved: (answer: SiteRecordOut) => void;
+		onReload: () => void;
 	}
 
-	const { record }: Props = $props();
+	const { record, onSaved, onReload }: Props = $props();
 	const path = $derived({ site_uuid: record.id });
 	const { version } = $derived(record);
 	const retire = () =>
@@ -47,4 +49,6 @@ Example: `<RetireSite record={record} />`
 	keeps="Retiring keeps the site's name, and no device can be given the site."
 	{retire}
 	{restore}
+	{onSaved}
+	{onReload}
 />

@@ -82,7 +82,7 @@ can select interfaces and add or remove vakr tags on them at once, with
 <svelte:head><title>Interfaces · vakr</title></svelte:head>
 
 <h1>Interfaces</h1>
-<AddressNotice known={Object.keys(filters)} />
+<AddressNotice read={filters} />
 <InterfaceFilters {filters} options={options.value} onChange={apply} classify />
 <PageStatus state={shown} label="Interfaces" emptyText="No interface matches these filters.">
 	{#snippet children(d)}

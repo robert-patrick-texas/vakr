@@ -16,11 +16,20 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 		onChange: (next: InterfaceQuery) => void;
 		/** Rankings have no search text or page size. */
 		ranking?: boolean;
+		/** Every row is a WAN circuit, so there is nothing to choose. */
+		circuits?: boolean;
 		/** Offer the "not yet classified" filter (META-013); only the interface list has it. */
 		classify?: boolean;
 	}
 
-	const { filters, options, onChange, ranking = false, classify = false }: Props = $props();
+	const {
+		filters,
+		options,
+		onChange,
+		ranking = false,
+		circuits = false,
+		classify = false
+	}: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let search = $state(filters.search ?? '');
 	// The address follows a moment later: Enter in a box changes that field, then submits the form.
@@ -75,20 +84,22 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 				onchange={(e) => set({ carrier: e.currentTarget.value.trim() || null })}
 			/>
 		</label>
-		<label>
-			WAN
-			<select
-				value={filters.wan === true ? 'true' : filters.wan === false ? 'false' : ''}
-				onchange={(e) => {
-					const v = e.currentTarget.value;
-					set({ wan: v === 'true' ? true : v === 'false' ? false : undefined });
-				}}
-			>
-				<option value="">Any</option>
-				<option value="true">WAN circuits only</option>
-				<option value="false">Not WAN circuits</option>
-			</select>
-		</label>
+		{#if !circuits}
+			<label>
+				WAN
+				<select
+					value={filters.wan === true ? 'true' : filters.wan === false ? 'false' : ''}
+					onchange={(e) => {
+						const v = e.currentTarget.value;
+						set({ wan: v === 'true' ? true : v === 'false' ? false : undefined });
+					}}
+				>
+					<option value="">Any</option>
+					<option value="true">WAN circuits only</option>
+					<option value="false">Not WAN circuits</option>
+				</select>
+			</label>
+		{/if}
 		<label>
 			Interest
 			<select
@@ -147,6 +158,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 <style>
 	.filters {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.4rem;
 		margin-bottom: 0.6rem;
 	}

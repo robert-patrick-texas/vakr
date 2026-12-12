@@ -12,7 +12,7 @@ Example: `<RegionForm record={null} onSaved={show} />` (add) or `<RegionForm {re
 <script module lang="ts">
 	const FIELDS = [
 		['name', 'Name', 'Unique in its parent, retired regions included; capitals don’t count.'],
-		['code', 'Code', 'Optional, at most 40 characters.'],
+		['code', 'Code', 'Optional, at most 40 characters.', 40],
 		['parent', 'Parent', 'The region it is inside. None puts it at the top.'],
 		['description', 'Description', 'Up to 4,096 characters.']
 	] as const;
@@ -21,12 +21,13 @@ Example: `<RegionForm record={null} onSaved={show} />` (add) or `<RegionForm {re
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { api, unwrap } from '#lib/api/client.ts';
-	import type { RegionRecordOut } from '#lib/api/types.ts';
+	import type { RegionCreate, RegionPatch, RegionRecordOut } from '#lib/api/types.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { regionsQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { insideOf, regionChoices } from '#lib/state/places.ts';
-	import { REGION_FIELDS, blank, createBody, patchBody, regionDraft } from './place-forms.ts';
+	import { REGION_FIELDS, blank, regionDraft } from './place-forms.ts';
+	import { createBody, patchBody } from './bodies.ts';
 	import PlaceForm from './PlaceForm.svelte';
 
 	interface Props {
@@ -49,10 +50,12 @@ Example: `<RegionForm record={null} onSaved={show} />` (add) or `<RegionForm {re
 	 */
 	function save(draft: typeof before): Promise<RegionRecordOut> {
 		if (record === null) {
-			return unwrap(api.POST('/api/v1/regions', { body: createBody(REGION_FIELDS, draft) }));
+			return unwrap(
+				api.POST('/api/v1/regions', { body: createBody<RegionCreate>(REGION_FIELDS, draft) })
+			);
 		}
 		const path = { params: { path: { region_uuid: record.id } } };
-		const body = patchBody(REGION_FIELDS, draft, before, record.version);
+		const body = patchBody<RegionPatch>(REGION_FIELDS, draft, before, record.version);
 		return unwrap(api.PATCH('/api/v1/regions/{region_uuid}', { ...path, body }));
 	}
 </script>

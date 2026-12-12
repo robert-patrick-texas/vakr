@@ -16,7 +16,7 @@
 import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
 import type { DashboardView } from '#lib/api/types.ts';
-import { REFRESH } from './policy.ts';
+import { FORM_RECORD, REFRESH } from './policy.ts';
 
 /** Dashboards the list reads at once: the API keeps at most 200 (E.31). */
 export const DASHBOARD_LIST_LIMIT = 200;
@@ -48,7 +48,8 @@ export function dashboardQuery(id: string) {
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/dashboards/{dashboard_uuid}', { params: { path: { dashboard_uuid: id } } })
-			)
+			),
+		...FORM_RECORD
 	};
 }
 

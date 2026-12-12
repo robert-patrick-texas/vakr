@@ -27,7 +27,11 @@ test('META-014, UI-009: every list filters by a region, inner regions included',
 			'Americas',
 			'Americas > Central',
 			'Americas > Central > North',
-			'Europe'
+			'Europe',
+			'North America',
+			'North America > United States',
+			'North America > United States > Midwest',
+			'North America > United States > Midwest > Illinois'
 		]);
 		await choice.selectOption('Americas');
 		await expect(page).toHaveURL(new RegExp(`region=${fx.regions['Americas']}`));

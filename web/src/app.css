@@ -75,6 +75,8 @@ body {
 	font-family: var(--font);
 	font-size: 15px;
 	line-height: 1.45;
+	/* A name of 255 characters with no space in it breaks instead of widening the page. */
+	overflow-wrap: break-word;
 }
 
 a {
@@ -114,6 +116,16 @@ button[aria-current='true'] {
 button:disabled {
 	cursor: not-allowed;
 	opacity: 0.6;
+}
+
+/* A choice as long as a region's path never makes the page wider than the screen: neither the
+   box nor the label around it grows past the row. */
+label,
+input,
+select,
+textarea {
+	min-width: 0;
+	max-width: 100%;
 }
 
 input,

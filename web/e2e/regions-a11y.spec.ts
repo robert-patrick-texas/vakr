@@ -18,7 +18,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		const fx = fixtures();
 		const found: string[] = [];
 		const scan = async (name: string) => {
-			const result = await new AxeBuilder({ page }).include('#main').withTags(TAGS).analyze();
+			const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 			found.push(...result.violations.map((v) => `${name} ${v.id}: ${v.nodes[0]?.target}`));
 		};
 		await signIn(page);

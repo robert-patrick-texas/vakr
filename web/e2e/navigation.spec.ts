@@ -99,7 +99,7 @@ test('12.3, E.31: a list page names an address parameter it does not know, and s
 	page
 }) => {
 	await signIn(page);
-	const notice = page.getByTestId('unknown-parameters');
+	const notice = page.getByTestId('ignored-parameters');
 	for (const [path, known] of [
 		['/devices', 'carrier=ACME&density=compact'],
 		['/interfaces', 'carrier=ACME&wan=true'],
@@ -117,6 +117,10 @@ test('12.3, E.31: a list page names an address parameter it does not know, and s
 		await expect(notice.locator('img')).toHaveCount(0);
 		await expect(page.locator('main table, main article').first()).toBeVisible();
 	}
+	// A filter that the page knows, with a value that it cannot read.
+	await page.goto('/devices?region=not-a-uuid');
+	await settled(page);
+	await expect(notice).toContainText('Ignored in the address: region.');
 	// Choosing a filter writes the address again, without the unknown parameter.
 	await page.goto('/wan?provider=ACME');
 	await settled(page);
@@ -124,6 +128,24 @@ test('12.3, E.31: a list page names an address parameter it does not know, and s
 	await page.getByLabel('Carrier', { exact: true }).press('Tab');
 	await expect(page).toHaveURL(/\/wan\?carrier=ACME$/);
 	await expect(notice).toHaveCount(0);
+});
+
+test('DASH-002: the WAN circuits page says why it is empty, and offers no WAN choice', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto('/wan?carrier=Nobody');
+	await settled(page);
+	await expect(page.getByText('No WAN circuit matches these filters.')).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'WAN', exact: true })).toHaveCount(0);
+	const none = { total: 0, limit: 100, next_cursor: null };
+	await page.route('**/api/v1/wan-circuits?**', async (route) => {
+		const answer = await route.fetch();
+		await route.fulfill({ json: { ...(await answer.json()), rows: [], page: none } });
+	});
+	await page.goto('/wan');
+	await settled(page);
+	await expect(page.getByText('No interface is marked as a WAN circuit.')).toBeVisible();
 });
 
 test('UI-009: Enter in the Carrier box applies it, with the filters already chosen', async ({

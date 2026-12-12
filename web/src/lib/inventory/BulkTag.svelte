@@ -17,7 +17,8 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { InterfaceListRow, TagChangeOut } from '#lib/api/types.ts';
-	import { names, refusalOf } from './edit-forms.ts';
+	import { names } from './bodies.ts';
+	import { refusalOf } from './edit-forms.ts';
 
 	/** Interfaces one change may name (E.37). */
 	const MAX = 500;

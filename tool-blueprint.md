@@ -4436,6 +4436,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Sites, tags, groups | cached 5 min, no polling | search runs only when asked |
 | Retries of reads | at most 2, after 1 s and 2 s (4 s cap) | only when vakr-api did not answer or answered 502, 503, or 504; every 4xx and 500 is final; writes never retry (ADR-035 #6) |
 | Answers kept in memory | 5 min after the last page that used them; refetched on revisit after 10 s | bounds the browser's cache |
+| The record behind a form | read when the form opens and when the admin chooses Reload; not kept | a newer version that arrived on its own would replace what the admin is typing (DB-003) |
 | Points per series | full graphs: 1,200 (E.19); interface graph cards: 120 | cards ask only when visible |
 | Interface graph cards per page | 12 | UI-016; one bounded request per visible card, never one for all interfaces |
 | Device page: primary interfaces / other interfaces per page | up to 500 (one page) / 25, on request | UI-017 |
@@ -4452,7 +4453,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Rotation `pages` | none; required | 2 to 8 names of `overview`, `high-priority`, `wan`, `rankings`, or `dashboard:<uuid>` (decision 17), comma-separated; repeats allowed, so a dashboard can be shown more often; an unknown name is a full-screen error |
 | Rotation read-ahead | 5 s before a switch | the next dashboard's reads, made early instead of at the switch: no extra requests |
 | Kiosk token expiry warning | 7 days before | shown on the display, so an admin can hand over a new token in time |
-| Address parameters that a list page does not know | 5 named, each cut to 64 characters, and the rest counted | the page ignores them, says so, and shows the list; the API refuses them (E.41 decision 3) |
+| Address parameters that a list page does not know, or whose value it cannot read | 5 named, each cut to 64 characters, and the rest counted | the page ignores them, says so, and shows the list; the API refuses them (E.41 decision 3) |
 | Custom dashboards | at most 200 | constant (`vakr.domain.dashboards.MAX_DASHBOARDS`); one bounded list read (decision 17) |
 | Dashboard name / description / widget title | 1–80 / 0–500 / 1–80 characters | names unique, compared exactly; one line, trimmed |
 | Carrier filter of a widget | 1 to 255 characters | as long as an interface's carrier (E.26, E.41) |

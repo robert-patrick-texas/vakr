@@ -17,17 +17,19 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { tick } from 'svelte';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import { refreshPlaces } from '#lib/query/places.ts';
 	import type { Choice } from '#lib/state/places.ts';
 	import { refusalOf, type Refusal } from './edit-forms.ts';
 	import FormField from './FormField.svelte';
-	import type { Draft, PlaceRecord } from './place-forms.ts';
+	import type { Draft } from './bodies.ts';
+	import type { PlaceRecord } from './place-forms.ts';
 
 	interface Props {
 		noun: 'site' | 'region';
 		/** The stored record, or null to add one. */
 		record: R | null;
-		/** Each field with its label and its note, in order. */
-		fields: readonly (readonly [field: F, label: string, note: string])[];
+		/** Each field with its label, its note, and its length where that is not 255, in order. */
+		fields: readonly (readonly [field: F, label: string, note: string, length?: number])[];
 		/** The inputs as the form opens. */
 		before: Draft<F>;
 		/** The field that chooses a region, and what it offers. */
@@ -56,17 +58,18 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 		mutationFn: () => save(draft),
 		onSuccess: (answer: R) => {
 			refusal = null;
-			// Paths change with a region's name or place, so every place record is read again.
-			for (const key of ['catalog', 'site-record', 'region-record', 'devices', 'device']) {
-				void client.invalidateQueries({ queryKey: [key] });
-			}
-			client.setQueryData([`${noun}-record`, answer.id], answer);
+			refreshPlaces(client);
+			if (current) client.setQueryData([`${noun}-record`, answer.id], answer);
 			announce(answer.changes.length ? `Saved ${answer.name}.` : 'Nothing to change.');
 			onSaved(answer);
 		},
 		onError: async (error: unknown) => {
 			refusal = refusalOf(error, noun);
-			announce(refusal.summary);
+			// The region may have been retired since the choices were read.
+			if (refusal.fields[choice.field]) {
+				void client.invalidateQueries({ queryKey: ['catalog', 'regions'] });
+			}
+			announce(`Not saved. ${refusal.summary}`);
 			await tick();
 			summary?.focus();
 		}
@@ -89,7 +92,7 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 	<fieldset disabled={!editable}>
 		<legend class="sr-only">{noun === 'site' ? 'Site' : 'Region'} fields</legend>
 		<div class="grid">
-			{#each fields as [field, label, note] (field)}
+			{#each fields as [field, label, note, length] (field)}
 				{@const id = `${noun}-${field}`}
 				{@const invalid = refusal?.fields[field]}
 				{@const said = {
@@ -108,7 +111,7 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 					{:else}
 						<input
 							required={field === 'name'}
-							maxlength="255"
+							maxlength={length ?? 255}
 							autocomplete="off"
 							{...said}
 							bind:value={draft[field]}

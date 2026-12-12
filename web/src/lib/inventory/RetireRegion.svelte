@@ -5,7 +5,7 @@
 A region is retired only while no site and no region in use is directly in
 it; the page says how many are. Retired ones don't hold it.
 
-Example: `<RetireRegion record={record} />`
+Example: `<RetireRegion {record} {onSaved} {onReload} />`
 -->
 <script lang="ts">
 	import { api, unwrap } from '#lib/api/client.ts';
@@ -14,9 +14,11 @@ Example: `<RetireRegion record={record} />`
 
 	interface Props {
 		record: RegionRecordOut;
+		onSaved: (answer: RegionRecordOut) => void;
+		onReload: () => void;
 	}
 
-	const { record }: Props = $props();
+	const { record, onSaved, onReload }: Props = $props();
 	const path = $derived({ region_uuid: record.id });
 	const { version } = $derived(record);
 	const retire = () =>
@@ -43,4 +45,6 @@ Example: `<RetireRegion record={record} />`
 	keeps="Retiring keeps the region's name, and nothing can be put in it."
 	{retire}
 	{restore}
+	{onSaved}
+	{onReload}
 />

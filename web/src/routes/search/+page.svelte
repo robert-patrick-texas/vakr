@@ -39,6 +39,14 @@ is two interactions from the search box (UI-017).
 	};
 
 	/**
+	 * Tell whether another hit may have the same name, so that the link must say where this one is.
+	 *
+	 * @param hit - One search hit.
+	 * @returns True for a site or a region that is inside a region.
+	 */
+	const isPlace = (hit: SearchHit) => ['site', 'region'].includes(hit.kind) && hit.detail !== '';
+
+	/**
 	 * Where a hit leads.
 	 *
 	 * @param hit - One search hit.
@@ -82,8 +90,12 @@ is two interactions from the search box (UI-017).
 				{#each d.hits as hit, i (i)}
 					<li>
 						<span class="kind">{KINDS[hit.kind] ?? hit.kind}</span>
-						<a href={hrefOf(hit)}>{hit.label}</a>
-						<span class="muted">{hit.detail} · matched {FIELDS[hit.matched] ?? hit.matched}</span>
+						<a href={hrefOf(hit)}>
+							{hit.label}{#if isPlace(hit)}<span class="sr-only">{` (${hit.detail})`}</span>{/if}
+						</a>
+						<span class="muted">
+							{hit.detail} · matched {FIELDS[hit.matched] ?? hit.matched}
+						</span>
 					</li>
 				{/each}
 			</ul>
@@ -101,6 +113,7 @@ is two interactions from the search box (UI-017).
 		list-style: none;
 		padding: 0;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.3rem;
 	}
 	.kind {

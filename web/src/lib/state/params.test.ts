@@ -9,7 +9,7 @@ import { age, formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
 import { query, safeNext } from '#lib/links.ts';
 import { MAX_RETRIES, retryDelay, shouldRetry } from '#lib/query/policy.ts';
 import { ApiFailure } from '#lib/api/errors.ts';
-import { readDeviceFilters, readInterfaceFilters, toQuery, unknownParams } from './filters.ts';
+import { ignoredParams, readDeviceFilters, readInterfaceFilters, toQuery } from './filters.ts';
 import { checkCustom, epochToWall, readRange, rangeParams, wallToEpoch } from './range.ts';
 
 const UUID = '0190a3c4-0000-7000-8000-00000000002a';
@@ -40,6 +40,8 @@ describe('12.3: device and interface filters from the URL', () => {
 		for (const read of [readDeviceFilters, readInterfaceFilters]) {
 			expect(read(new URLSearchParams(`region=${UUID}`)).region).toBe(UUID);
 			expect(read(new URLSearchParams('region=Americas')).region).toBeNull();
+			// The choices are in small letters, so the address is read that way too.
+			expect(read(new URLSearchParams(`region=${UUID.toUpperCase()}`)).region).toBe(UUID);
 		}
 	});
 
@@ -74,23 +76,33 @@ describe('12.3, UI-009: filters written back and read again', () => {
 	});
 });
 
-describe('12.3, E.31: address parameters that a page does not know', () => {
-	const unknown = (query: string) =>
-		unknownParams(new URLSearchParams(query), ['carrier', 'search']);
+describe('12.3, E.31: address parameters that a page does not use', () => {
+	const ignored = (query: string) => {
+		const params = new URLSearchParams(query);
+		return ignoredParams(params, readInterfaceFilters(params));
+	};
 
 	it('names each one once, and none that the page reads', () => {
-		expect(unknown('carrier=a&search=b')).toEqual({ names: [], more: 0 });
-		expect(unknown('provider=a&carrier=b&provider=c')).toEqual({ names: ['provider'], more: 0 });
+		expect(ignored('carrier=a&search=b&wan=false&limit=25')).toEqual({ names: [], more: 0 });
+		expect(ignored('provider=a&carrier=b&provider=c')).toEqual({ names: ['provider'], more: 0 });
+	});
+
+	it('names a filter whose value the page cannot read', () => {
+		const bad = 'region=not-a-uuid&wan=maybe&limit=7&carrier=a';
+		expect(ignored(bad).names).toEqual(['region', 'wan', 'limit']);
+		const params = new URLSearchParams('bucket=active&bucket=bogus');
+		expect(ignoredParams(params, readDeviceFilters(params)).names).toEqual(['bucket']);
+		// Nothing was asked for, and capitals in a UUID are read.
+		expect(ignored(`region=&site=${UUID.toUpperCase()}`).names).toEqual([]);
 	});
 
 	it('bounds what it repeats: 5 names of 64 characters, and counts the rest', () => {
-		const seven = unknown('a&b&c&d&e&f&g');
-		expect(seven).toEqual({ names: ['a', 'b', 'c', 'd', 'e'], more: 2 });
-		expect(unknown('x'.repeat(300)).names).toEqual(['x'.repeat(64)]);
+		expect(ignored('a&b&c&d&e&f&g')).toEqual({ names: ['a', 'b', 'c', 'd', 'e'], more: 2 });
+		expect(ignored('x'.repeat(300)).names).toEqual(['x'.repeat(64)]);
 	});
 
 	it('replaces characters that do not print, as the API does', () => {
-		expect(unknown('a%0Ab%E2%80%AEc%20d').names).toEqual(['a?b?c d']);
+		expect(ignored('a%0Ab%E2%80%AEc%20d').names).toEqual(['a?b?c d']);
 	});
 });
 

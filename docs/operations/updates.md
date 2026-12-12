@@ -111,7 +111,7 @@ vakr: Correct the cause, then run:
 
 Until that is done:
 
-- `vakr check health` is WARNING.
+- `vakr check health` is WARNING, if the new release changes a file format or a database. Otherwise it doesn't show that the installation is unfinished.
 - `vakr self-update` doesn't start, and `vakr db migrate` refuses to run, because the previous release still needs the old database.
 - needrestart, which restarts services after each `apt` run, leaves vakr alone. It lists vakr's services under "Service restarts being deferred": don't run those commands. The package writes `/etc/needrestart/conf.d/vakr-unfinished.conf` for this, and removes it when the installation is finished.
 

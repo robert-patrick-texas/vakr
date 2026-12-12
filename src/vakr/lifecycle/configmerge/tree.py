@@ -7,6 +7,7 @@ their settings (CFGM-002).
 
 Dependencies:
     tomlkit: Round-trip TOML documents.
+    migrations: ``MigrationError``, for a destination that is already set.
 
 Safety:
     Only the in-memory document changes. A table emptied by a move is deleted
@@ -23,7 +24,10 @@ from collections.abc import Mapping
 from typing import Any
 
 import tomlkit
+from tomlkit.container import Container
 from tomlkit.items import AoT, Comment, InlineTable, Table
+
+from .migrations import MigrationError
 
 # tomlkit's documents, tables, and inline tables share a mutable-mapping
 # interface but no common static type, so nodes are typed loosely.
@@ -124,6 +128,22 @@ def container_of(node: Node) -> Node:
     return node.value if isinstance(node, Table | InlineTable) else node
 
 
+def _position(container: Node, name: str) -> int | None:
+    """Find where a key stands in the body of one ``Container``.
+
+    Args:
+        container: A ``tomlkit`` document or a table's ``Container``.
+        name: Key to find.
+
+    Returns:
+        int | None: Its index, or ``None`` when the body has no such key.
+
+    Raises:
+        None
+    """
+    return next((i for i, (k, _) in enumerate(container.body) if k and k.key == name), None)
+
+
 def rename_in_place(container: Node, old: str, new: str) -> Any:
     """Rename a key inside one ``Container`` without moving it.
 
@@ -138,7 +158,7 @@ def rename_in_place(container: Node, old: str, new: str) -> Any:
     Raises:
         None
     """
-    index = next((i for i, (k, _) in enumerate(container.body) if k and k.key == old), None)
+    index = _position(container, old)
     item = container.item(old)
     container.remove(old)
     if index is None:
@@ -149,6 +169,71 @@ def rename_in_place(container: Node, old: str, new: str) -> Any:
         # tomlkit's key index stale for plain values, so insert at the old slot.
         container._insert_at(index, new, item)
     return item
+
+
+def move_key(root: Node, source: str, target: str) -> None:
+    """Rename or move one key, keeping its value, comment, and (in-table) position.
+
+    Args:
+        root: Document or table.
+        source: Dotted key to move; an absent one is left alone.
+        target: Its new dotted key.
+
+    Returns:
+        None
+
+    Raises:
+        MigrationError: If ``target`` is already set.
+        TypeError: If ``target`` lies inside a non-table.
+    """
+    found = locate(root, source)
+    if found is None:
+        return
+    parent, leaf = found
+    source_table, (table, _, target_leaf) = source.rpartition(".")[0], target.rpartition(".")
+    item = parent[leaf]
+    body = container_of(parent)
+    in_place = table == source_table and isinstance(body, Container)
+    destination = parent if in_place else ensure_table(root, table)
+    if target_leaf in destination:
+        # Which of two values the operator means is not ours to guess.
+        raise MigrationError(f"cannot move {source}: {target} is already set; keep one of them")
+    if in_place:
+        rename_in_place(body, leaf, target_leaf)
+    else:
+        del parent[leaf]
+        destination[target_leaf] = item
+        drop_if_empty(root, source_table)
+    invalidate(item)
+
+
+def set_after(root: Node, previous: str, key: str, value: Any) -> None:
+    """Set a new key on the line below ``previous`` when both are in one table.
+
+    At the end of its table the key could land under a comment that the
+    operator wrote for the next table.
+
+    Args:
+        root: Document or table.
+        previous: Dotted key that exists.
+        key: Dotted key to add, not yet present.
+        value: Plain value.
+
+    Returns:
+        None
+
+    Raises:
+        TypeError: If ``key`` lies inside a non-table.
+    """
+    table, _, leaf = key.rpartition(".")
+    parent = ensure_table(root, table)
+    body = container_of(parent)
+    beside, _, name = previous.rpartition(".")
+    index = _position(body, name) if beside == table and isinstance(body, Container) else None
+    if index is None or index + 1 == len(body.body):
+        parent[leaf] = value
+    else:
+        body._insert_at(index + 1, leaf, tomlkit.item(value))
 
 
 def invalidate(item: Any) -> None:

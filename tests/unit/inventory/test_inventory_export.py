@@ -20,6 +20,7 @@ from dataclasses import replace
 import pytest
 
 from tests.unit.inventory.bulk_fixtures import CHECKS, Seeded, plan_text, seeded, toml_doc
+from vakr.config import project
 from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.inventory import export_data
 from vakr.inventory.export_data import ExportError, load_export
@@ -111,7 +112,7 @@ def test_file_export_is_an_inventory_toml_that_plans_as_no_changes() -> None:
 
 
 def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None:
-    """META-010, E.38: the same storage gives the same bytes, in name order, with owners.
+    """META-010, E.38, CFGM-T10: the same storage gives the same bytes, with version and owners.
 
     Args:
         None
@@ -128,7 +129,7 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
     assert _UUID.sub("U", text) == "\n".join([
         "# vakr inventory export (owner all): 1 site(s), 3 device(s), 1 annotation(s).",
         "# Plan it with `vakr inventory import FILE`; an --owner file export is also an "
-        "inventory.toml.", "",
+        "inventory.toml.", f"config_version = {project.catalog().config_version}", "",
         "# file:inventory.toml", "[[sites]]", 'name = "dal1"', 'uuid = "U"', 'code = "DAL1"',
         'region = "US-South"', 'time_zone = "America/Chicago"', "",
         "# api:api", "[[devices]]", 'name = "core9"', 'uuid = "U"', 'address = "192.0.2.90"',

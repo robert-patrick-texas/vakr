@@ -10,8 +10,7 @@ memory before merging, so services keep running on the operator's intent
 between a package upgrade and ``config upgrade`` rewriting the file.
 
 Dependencies:
-    tomllib: Strict TOML parsing of operator files.
-    tomlkit: Only to migrate older files in memory.
+    documents: Reads each file and migrates older ones in memory.
     difflib: Closest-key suggestions for unknown keys (CFGM-006).
 
 Safety:
@@ -28,21 +27,17 @@ Example:
 
 import copy
 import difflib
-import tomllib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-import tomlkit
-from tomlkit.exceptions import TOMLKitError
-
 from .catalog import Catalog, Option
 from .checks import problems, with_field_defaults
-from .lines import key_lines, line_of
-from .migrations import BASE_VERSION, Migration, MigrationError, migration_path, retired_keys
+from .documents import read_document
+from .lines import line_of
+from .migrations import Migration, retired_keys
 from .migrations import retirement as retirement_of
-from .model import DEFAULT_ORIGIN, VERSION_KEY, Issue, Layer, LoadResult, Origin
-from .operations import apply_migrations
+from .model import DEFAULT_ORIGIN, Issue, Layer, LoadResult, Origin
 
 OVERRIDE_ORIGIN = Origin("override")
 """Origin of values passed as ``overrides``."""
@@ -126,34 +121,11 @@ def _parse_layer(
     Raises:
         None
     """
-    path = str(layer.path)
-    try:
-        text = layer.raw.decode("utf-8")
-        data = tomllib.loads(text)
-    except UnicodeDecodeError:
-        result.issues.append(Issue(Origin(path), "", "file is not valid UTF-8"))
-        return {}, {}
-    except tomllib.TOMLDecodeError as exc:
-        result.issues.append(Issue(Origin(path, exc.lineno), "", f"invalid TOML: {exc.msg}"))
-        return {}, {}
-    lines = key_lines(text)
-    where = Origin(path, lines.get(VERSION_KEY))
-    version = data.pop(VERSION_KEY, BASE_VERSION)
-    if isinstance(version, bool) or not isinstance(version, int) or version < BASE_VERSION:
-        result.issues.append(Issue(where, VERSION_KEY, "must be a positive integer"))
-        version = catalog.config_version
-    result.versions[path] = version
-    if version == catalog.config_version:
-        return data, lines
-    try:
-        doc = tomlkit.parse(text)
-        apply_migrations(doc, migration_path(migrations, version, catalog.config_version))
-    except (MigrationError, TOMLKitError) as exc:
-        result.issues.append(Issue(where, VERSION_KEY, str(exc)))
-        return {}, lines
-    migrated = doc.unwrap()
-    migrated.pop(VERSION_KEY, None)
-    return migrated, lines
+    document = read_document(layer, migrations, catalog.config_version)
+    result.issues.extend(document.issues)
+    if document.version is not None:
+        result.versions[str(layer.path)] = document.version
+    return document.data, document.lines
 
 
 def _flatten(

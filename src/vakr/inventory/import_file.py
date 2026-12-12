@@ -9,9 +9,12 @@ The same bounds apply as to ``inventory.toml``: 4 MiB, and 1,000 sites,
 order with the fields each row wrote (``given``), because an import changes
 only those.
 
+A TOML file written for an older release is migrated in memory, as
+``inventory.toml`` is (CFGM-007); a CSV file states no version.
+
 Dependencies:
-    tomllib: TOML.
-    vakr.inventory.csv_codec, csv_columns, parse: Rows and entries.
+    vakr.inventory.files: The TOML format, its version, and the size bound.
+    vakr.inventory.csv_codec, csv_columns: Rows and entries.
 
 Safety:
     Reads bytes the caller supplies; parses data and executes nothing.
@@ -21,15 +24,14 @@ Example:
     'r1'
 """
 
-import tomllib
 from pathlib import Path
 
 from vakr.inventory.csv_codec import locate, read_rows, unknown_columns
 from vakr.inventory.csv_columns import ANNOTATIONS, COLUMNS, DEVICES, detect, entries
 from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.files import MAX_FILE_BYTES
+from vakr.inventory.files import parse_inventory, read_raw
 from vakr.inventory.model import AnnotationEntry, DeviceEntry, InventoryFile
-from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES, parse_document
+from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES
 
 FORMATS = ("csv", "toml")
 KINDS = (DEVICES, ANNOTATIONS)
@@ -37,7 +39,7 @@ _ROWS = {DEVICES: MAX_DEVICES, ANNOTATIONS: MAX_ANNOTATIONS}
 
 
 def read_bounded(path: Path) -> bytes:
-    """Read an import file of at most ``MAX_FILE_BYTES``.
+    """Read an import file, at most 4 MiB (E.26).
 
     Args:
         path: The file.
@@ -48,13 +50,9 @@ def read_bounded(path: Path) -> bytes:
     Raises:
         InventoryError: If it is missing, unreadable, or too large.
     """
-    try:
-        with path.open("rb") as handle:
-            raw = handle.read(MAX_FILE_BYTES + 1)
-    except OSError as exc:
-        raise InventoryError(path.name, [Issue("", f"cannot read: {exc.strerror}")]) from None
-    if len(raw) > MAX_FILE_BYTES:
-        raise InventoryError(path.name, [Issue("", f"larger than {MAX_FILE_BYTES} bytes (E.26)")])
+    raw = read_raw(path)
+    if raw is None:
+        raise InventoryError(path.name, [Issue("", "cannot read: no such file")])
     return raw
 
 
@@ -114,7 +112,7 @@ def parse_import(raw: bytes, name: str, fmt: str | None, kind: str | None) -> In
     """Parse an import file into entries.
 
     Args:
-        raw: File content, at most ``MAX_FILE_BYTES``.
+        raw: File content, from ``read_bounded``.
         name: File name, for messages and the plan.
         fmt: ``csv``, ``toml``, or ``None`` for the suffix.
         kind: For a CSV: ``devices``, ``annotations``, or ``None`` for the header.
@@ -127,8 +125,4 @@ def parse_import(raw: bytes, name: str, fmt: str | None, kind: str | None) -> In
     """
     if _format(name, fmt) == "csv":
         return _csv(raw, name, kind)
-    try:
-        data = tomllib.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise InventoryError(name, [Issue("", f"not valid TOML: {exc}")]) from None
-    return parse_document(data, name, partial=True)
+    return parse_inventory(raw, name, partial=True)

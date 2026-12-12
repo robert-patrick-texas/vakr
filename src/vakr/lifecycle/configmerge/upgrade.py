@@ -7,9 +7,13 @@ each file atomically. Any migration or validation failure raises before a
 single byte changes, so self-update can abort before restarting services
 (CFGM-002, CFGM-003, CFGM-T02, CFGM-T03, CFGM-T05).
 
+Files of records, such as an inventory of devices, go through the same
+migrations in the same upgrade, as ``RecordFile`` (CFGM-007). Their content
+is no option, so the project passes the check that a migrated one must pass.
+
 Dependencies:
-    tomlkit: Comment-preserving edits.
-    difflib: The unified diff shown to the operator.
+    documents: Reads and migrates one file, comments kept.
+    diffs: The unified diff shown to the operator.
 
 Safety:
     ``dry_run`` computes the diff without writing anything. Files that are
@@ -27,20 +31,18 @@ Example:
     '+config_version = 1'
 """
 
-import difflib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-import tomlkit
-
 from .catalog import Catalog
+from .diffs import unified_diff
+from .documents import read_document
 from .fileio import commit
 from .layering import load_config
-from .migrations import BASE_VERSION, Migration, migration_path
-from .model import VERSION_KEY, ConfigLayout, Issue, Layer, read_layers
-from .operations import apply_migrations
+from .migrations import Migration
+from .model import ConfigLayout, Issue, Layer, read_layers
 
 
 class UpgradeError(Exception):
@@ -64,6 +66,19 @@ class UpgradeError(Exception):
         """
         self.issues = tuple(issues)
         super().__init__(f"{len(self.issues)} problem(s); operator files unchanged")
+
+
+@dataclass(frozen=True, slots=True)
+class RecordFile:
+    """A file of records that shares the options' version and migrations (CFGM-007).
+
+    Attributes:
+        layer: The file.
+        check: Finds the problems of its content at the current version.
+    """
+
+    layer: Layer
+    check: Callable[[bytes], Sequence[Issue]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,11 +107,8 @@ class FileChange:
         Raises:
             None
         """
-        old = (self.before or b"").decode("utf-8").splitlines(keepends=True)
-        new = self.after.decode("utf-8").splitlines(keepends=True)
-        name = str(self.path)
-        lines = difflib.unified_diff(old, new, f"{name} (before)", f"{name} (after)")
-        return "".join(line if line.endswith("\n") else f"{line}\n" for line in lines)
+        before = (self.before or b"").decode("utf-8")
+        return unified_diff(before, self.after.decode("utf-8"), str(self.path))
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +142,10 @@ class UpgradeResult:
 
 
 def plan_upgrade(
-    catalog: Catalog, migrations: Sequence[Migration], layers: Sequence[Layer]
+    catalog: Catalog,
+    migrations: Sequence[Migration],
+    layers: Sequence[Layer],
+    records: Sequence[RecordFile] = (),
 ) -> tuple[FileChange, ...]:
     """Compute the migrated content of every out-of-date file, without writing.
 
@@ -138,6 +153,7 @@ def plan_upgrade(
         catalog: Option catalog.
         migrations: Full migration chain.
         layers: Current operator files.
+        records: Files of records that migrate with them.
 
     Returns:
         tuple[FileChange, ...]: One change per file not already at the
@@ -145,7 +161,7 @@ def plan_upgrade(
 
     Raises:
         UpgradeError: If the current files cannot be migrated, or the
-            migrated configuration is invalid.
+            migrated configuration or a migrated record file is invalid.
     """
     before = load_config(catalog, migrations, layers)
     if before.issues:
@@ -156,6 +172,12 @@ def plan_upgrade(
     after = load_config(catalog, migrations, candidate)
     if after.issues:
         raise UpgradeError(after.issues)
+    for record in records:
+        # A current file is not rewritten, so its content is not this upgrade's business.
+        if change := _migrate(catalog, migrations, record.layer):
+            if issues := record.check(change.after):
+                raise UpgradeError(issues)
+            changes.append(change)
     return tuple(changes)
 
 
@@ -165,26 +187,21 @@ def _migrate(catalog: Catalog, migrations: Sequence[Migration], layer: Layer) ->
     Args:
         catalog: Option catalog.
         migrations: Full migration chain.
-        layer: A file that ``load_config`` already accepted.
+        layer: The file.
 
     Returns:
         FileChange | None: The change, or ``None`` when the file already
         states the current version.
 
     Raises:
-        MigrationError: Not expected, since the file was already migrated
-            successfully in memory.
+        UpgradeError: If the file cannot be read or migrated.
     """
-    doc = tomlkit.parse(layer.raw.decode("utf-8"))
-    stated = doc.get(VERSION_KEY)
-    if stated == catalog.config_version:
+    document = read_document(layer, migrations, catalog.config_version)
+    if document.issues:
+        raise UpgradeError(document.issues)
+    if document.migrated is None:
         return None
-    start = stated if isinstance(stated, int) else BASE_VERSION
-    apply_migrations(doc, migration_path(migrations, start, catalog.config_version))
-    # A file that never stated its version gets one, so later upgrades know
-    # exactly where it stands.
-    doc[VERSION_KEY] = catalog.config_version
-    return FileChange(layer.path, layer.raw, doc.as_string().encode("utf-8"))
+    return FileChange(layer.path, layer.raw, document.migrated.encode("utf-8"))
 
 
 def upgrade(
@@ -193,6 +210,7 @@ def upgrade(
     layout: ConfigLayout,
     backup_root: Path,
     *,
+    records: Sequence[RecordFile] = (),
     dry_run: bool = False,
     now: datetime | None = None,
 ) -> UpgradeResult:
@@ -203,6 +221,7 @@ def upgrade(
         migrations: Full migration chain.
         layout: Where operator files live.
         backup_root: Directory receiving ``<timestamp>/`` backups.
+        records: Files of records to upgrade with them, all or nothing.
         dry_run: Compute and return the diff without writing.
         now: Backup timestamp, in the zone the name shows, with its offset;
             ``None`` means now, in UTC.
@@ -214,7 +233,7 @@ def upgrade(
         UpgradeError: If migration or validation fails; nothing is written.
         OSError: If reading or writing fails; written files are rolled back.
     """
-    changes = plan_upgrade(catalog, migrations, read_layers(layout))
+    changes = plan_upgrade(catalog, migrations, read_layers(layout), records)
     if dry_run or not changes:
         return UpgradeResult(changes, None, dry_run)
     triples = [(c.path, c.before, c.after) for c in changes]

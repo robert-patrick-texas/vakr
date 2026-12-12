@@ -9,7 +9,7 @@ options a release added, and render the packaged defaults and starter file
 
 Dependencies:
     argparse: Subcommand parsing.
-    vakr.config.commands: The handlers.
+    vakr.config.commands, vakr.config.upgrading: The handlers.
 
 Safety:
     Only ``upgrade`` (without ``--dry-run``), ``new-options --annotate``, and
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 from vakr.cli.common import SubParsers
-from vakr.config import commands
+from vakr.config import commands, upgrading
 
 
 def register(subparsers: SubParsers) -> None:
@@ -62,7 +62,7 @@ def register(subparsers: SubParsers) -> None:
     check.set_defaults(func=commands.validate)
     up = actions.add_parser("upgrade", parents=[common], help="apply config migrations")
     up.add_argument("--dry-run", action="store_true", help="print the diff without writing")
-    up.set_defaults(func=commands.run_upgrade)
+    up.set_defaults(func=upgrading.run_upgrade)
     new = actions.add_parser("new-options", parents=[common], help="list options a release added")
     new.add_argument("--since", metavar="VERSION", help="baseline release (default: previous)")
     new.add_argument("--describe", action="store_true", help="show each option's description")

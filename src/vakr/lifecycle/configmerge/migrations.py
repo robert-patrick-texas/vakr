@@ -43,7 +43,7 @@ OPERATION_PARAMS: Mapping[str, tuple[str, ...]] = {
     "convert": ("key", "to"),
     "split": ("from", "into"),
 }
-"""Required parameters of each operation; ``convert`` and ``split`` take more options."""
+"""Required parameters; ``scale``, ``convert``, and ``split`` take more options."""
 
 CONVERSIONS = ("str", "int", "float", "duration", "list")
 """Target types of the ``convert`` operation."""
@@ -257,5 +257,7 @@ def _parse_migration(entry: Mapping[str, Any], origin: str) -> Migration:
             raise MigrationError(f"{where}: {raw['op']} needs {', '.join(missing)}")
         if raw["op"] == "convert" and params["to"] not in CONVERSIONS:
             raise MigrationError(f"{where}: convert to must be one of {', '.join(CONVERSIONS)}")
+        if type(decimals := params.get("decimals", 0)) is not int or decimals < 0:
+            raise MigrationError(f"{where}: decimals must be a whole number, 0 or more")
         operations.append(Operation(raw["op"], params))
     return Migration(source, target, entry["description"], tuple(operations))

@@ -311,7 +311,7 @@ def test_files_are_bounded_and_optional(tmp_path: Path) -> None:
         read_inventory(big)
     bad = tmp_path / "bad.toml"
     bad.write_text("[[devices]\n", encoding="utf-8")
-    with pytest.raises(InventoryError, match=r"bad\.toml: not valid TOML"):
+    with pytest.raises(InventoryError, match=r"bad\.toml: invalid TOML"):
         read_inventory(bad)
     many: dict[str, Any] = {"devices": [{"name": "d", "address": "192.0.2.1"}] * 5001}
     with pytest.raises(InventoryError, match="at most 5000"):

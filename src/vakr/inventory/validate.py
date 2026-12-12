@@ -182,6 +182,26 @@ def _annotated(inv: InventoryFile) -> list[Issue]:
     ]
 
 
+def file_problems(inv: InventoryFile) -> list[Issue]:
+    """Run the cross-record checks that the file alone decides.
+
+    An upgrade checks a migrated file with these only: whether a credential
+    or a stored site exists says nothing about the migration.
+
+    Args:
+        inv: The parsed file.
+
+    Returns:
+        list[Issue]: Problems.
+
+    Raises:
+        None
+    """
+    problems: list[Issue] = []
+    unique_problems(inv, problems)
+    return problems + _annotated(inv)
+
+
 def validate(inv: InventoryFile, snapshot: Snapshot, checks: Checks) -> Findings:
     """Run every cross-record check.
 

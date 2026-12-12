@@ -2,13 +2,13 @@
 
 Operators use these during installs, upgrades, and incidents: to see what
 vakr is actually running with and why, to check an edit before a restart,
-to apply config migrations after a package upgrade, and to learn what a
-release added (CONF-006, CONF-009, CFGM-001 to CFGM-006). ``cmd_config``
-defines the arguments; this module does the work.
+and to learn what a release added (CONF-006, CONF-009, CFGM-001, CFGM-004,
+CFGM-006). ``cmd_config`` defines the arguments; this module does the work,
+but for ``upgrade``, which is in ``vakr.config.upgrading``.
 
 Dependencies:
     vakr.config.project: vakr's catalog, layout, and rendered texts.
-    vakr.lifecycle.configmerge: Upgrade, annotation, and state tracking.
+    vakr.lifecycle.configmerge: Annotation and state tracking.
     vakr.query.settings: The master time zone, in which backups are named.
 
 Safety:
@@ -35,16 +35,13 @@ from vakr.lifecycle.configmerge import (
     annotate,
     new_options,
     read_state,
-    record_version,
     redact,
     toml_literal,
-    upgrade,
 )
 from vakr.paths import InstallPaths
-from vakr.version import UNKNOWN_VERSION, get_version
 
 
-def _report(issues: Sequence[Issue], what: str) -> None:
+def report(issues: Sequence[Issue], what: str) -> None:
     """Print validation problems to stderr, one ``file:line: key: message`` each.
 
     Args:
@@ -84,7 +81,7 @@ def show_effective(args: argparse.Namespace) -> int:
             line += "  # " + ", ".join(str(origin) for origin in result.sources[option.key])
         print(line)
     if result.issues:
-        _report(result.issues, "configuration invalid")
+        report(result.issues, "configuration invalid")
     return 1 if result.issues else 0
 
 
@@ -102,7 +99,7 @@ def validate(args: argparse.Namespace) -> int:
     """
     result = project.inspect(args.config_dir or InstallPaths.from_environment().config_dir)
     if result.issues:
-        _report(result.issues, "configuration invalid")
+        report(result.issues, "configuration invalid")
         return 1
     # Lazy import: the subsystem rules import vakr.config.loader themselves.
     from vakr.config.cross_checks import first_problem
@@ -116,72 +113,6 @@ def validate(args: argparse.Namespace) -> int:
         if version < current:
             print(f"note: {path} is at config_version {version}; run `vakr config upgrade`")
     print(f"configuration valid: {len(result.versions)} operator file(s), config_version {current}")
-    return 0
-
-
-def run_upgrade(args: argparse.Namespace) -> int:
-    """Apply pending config migrations, then record the deployed release.
-
-    Args:
-        args: ``config_dir`` and ``dry_run``.
-
-    Returns:
-        int: 0 on success (including nothing to do), 1 when the upgrade is
-        refused or fails; operator files are then unchanged.
-
-    Raises:
-        None
-    """
-    from vakr.query.settings import read_zone  # vakr.query imports vakr.config
-
-    paths = InstallPaths.from_environment()
-    layout = project.layout(args.config_dir or paths.config_dir)
-    catalog = project.catalog()
-    now = datetime.now(read_zone(layout.config_dir)[0])  # the backup's name (ADR-039)
-    try:
-        result = upgrade(catalog, project.migrations(), layout, project.backup_root(paths),
-                         dry_run=args.dry_run, now=now)  # fmt: skip
-    except UpgradeError as exc:
-        _report(exc.issues, "config upgrade refused, operator files unchanged")
-        return 1
-    except OSError as exc:
-        print(f"config upgrade failed, operator files unchanged: {exc}", file=sys.stderr)
-        return 1
-    sys.stdout.write(result.diff)
-    if result.dry_run:
-        print(f"dry run: {len(result.changes)} file(s) would change; nothing written")
-        return 0
-    if result.changes:
-        count = len(result.changes)
-        print(f"upgraded {count} file(s) to config_version {catalog.config_version}")
-        print(f"backup: {result.backup}")
-    else:
-        print(f"configuration already at config_version {catalog.config_version}")
-    return _record_release(paths)
-
-
-def _record_release(paths: InstallPaths) -> int:
-    """Record the running release so ``new-options`` knows the previous one.
-
-    Args:
-        paths: Installation layout.
-
-    Returns:
-        int: 0 when recorded (or skipped for an unbuilt checkout), 1 when the
-        state file cannot be written.
-
-    Raises:
-        None
-    """
-    version = get_version()
-    if version == UNKNOWN_VERSION:
-        print("note: vakr is not installed as a package; release not recorded")
-        return 0
-    try:
-        record_version(project.state_path(paths), version)
-    except OSError as exc:
-        print(f"could not record the deployed release: {exc}", file=sys.stderr)
-        return 1
     return 0
 
 
@@ -245,7 +176,7 @@ def _annotate(args: argparse.Namespace, paths: InstallPaths, options: Sequence) 
         result, added = annotate(project.catalog(), project.migrations(), layout, options,
                                  project.backup_root(paths), now)  # fmt: skip
     except UpgradeError as exc:
-        _report(exc.issues, "annotation refused, operator files unchanged")
+        report(exc.issues, "annotation refused, operator files unchanged")
         return 1
     for change in result.changes:
         print(f"annotated {change.path}")

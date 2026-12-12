@@ -103,7 +103,7 @@ def test_upgrade_records_release_and_refuses_invalid_config(
     assert not (root.state_dir / "config-state.json").exists()
     assert main(["config", "upgrade"]) == 0
     assert "upgraded 1 file(s)" in capsys.readouterr().out
-    assert site.read_text().startswith("# no version yet\nconfig_version = 2\n")
+    assert site.read_text().startswith("config_version = 2\n\n# no version yet\n[update]\n")
     state = json.loads((root.state_dir / "config-state.json").read_text())
     assert (state["current_version"], state["previous_version"]) == (get_version(), None)
     assert main(["config", "upgrade"]) == 0

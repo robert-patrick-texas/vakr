@@ -315,6 +315,8 @@ def test_file_without_config_version_is_treated_as_version_one(
 ) -> None:
     """A drop-in that never stated a version is migrated from 1 and then stamped.
 
+    The version goes on top, where it parts no comment from its table.
+
     Args:
         catalog4: Fixture catalog.
         migrations4: Fixture migration chain.
@@ -333,5 +335,5 @@ def test_file_without_config_version_is_treated_as_version_one(
     assert result.values["update.channel"] == "stable"
     assert result.versions == {str(dropin): 1}
     upgrade(catalog4, migrations4, layout, tmp_path / "backups")
-    assert dropin.read_text().startswith("# mine\nconfig_version = 4\n")
+    assert dropin.read_text().startswith("config_version = 4\n\n# mine\n[update]\n")
     assert fileio.stamp(NOW) == "20261020T010203+0000"

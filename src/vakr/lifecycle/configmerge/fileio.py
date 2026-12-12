@@ -73,13 +73,15 @@ def atomic_write(path: Path, data: bytes, like: Path | None = None) -> None:
     try:
         with os.fdopen(handle, "wb") as stream:
             stream.write(data)
+            # By descriptor, never by name: whoever owns the directory could put a
+            # link to another file under the temporary name while root works here.
+            os.fchmod(stream.fileno(), stat.S_IMODE(info.st_mode) if info else NEW_FILE_MODE)
+            if info and (info.st_uid, info.st_gid) != (os.geteuid(), os.getegid()):
+                # Only root can give a file away; elsewhere keeping the mode is the best we can do.
+                with contextlib.suppress(PermissionError):
+                    os.fchown(stream.fileno(), info.st_uid, info.st_gid)
             stream.flush()
             os.fsync(stream.fileno())
-        temp_path.chmod(stat.S_IMODE(info.st_mode) if info else NEW_FILE_MODE)
-        if info and (info.st_uid, info.st_gid) != (os.geteuid(), os.getegid()):
-            # Only root can give a file away; elsewhere keeping the mode is the best we can do.
-            with contextlib.suppress(PermissionError):
-                os.chown(temp_path, info.st_uid, info.st_gid)
         temp_path.replace(path)
     finally:
         temp_path.unlink(missing_ok=True)
@@ -128,7 +130,8 @@ def write_backup(
         target, suffix = root / f"{name}-{suffix}", suffix + 1
     target.mkdir(parents=True, mode=0o750)
     for path, raw in originals:
-        relative = path.relative_to(base) if path.is_relative_to(base) else Path(path.name)
+        # A file from elsewhere keeps its whole path, so it cannot replace one of the base's.
+        relative = path.relative_to(base if path.is_relative_to(base) else path.anchor)
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         atomic_write(destination, raw, like=path)

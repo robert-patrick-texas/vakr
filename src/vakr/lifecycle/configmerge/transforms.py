@@ -20,11 +20,11 @@ Example:
     '[poll]\ntimeout = 2000  # seconds\n'
 """
 
-import copy
 from collections.abc import Callable, Mapping
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-from .tree import Node, drop_if_empty, ensure_table, locate, plain
+from .tree import Node, locate, move_key, plain, set_after
 from .values import parse_duration
 
 
@@ -73,23 +73,53 @@ def mapped(value: Any, mapping: Mapping[str, Any]) -> Any:
     return mapping.get(value, value) if isinstance(value, str) else value
 
 
-def scaled(value: Any, factor: float) -> Any:
+def scaled(value: Any, factor: float, decimals: int | None = None) -> Any:
     """Multiply a number for a unit change, keeping integers integral when exact.
 
     Args:
         value: Current value.
         factor: Multiplier, such as ``1000`` for seconds to milliseconds.
+        decimals: Decimals to keep, as ``rounded`` does; ``None`` keeps all.
 
     Returns:
         Any: The scaled number.
 
     Raises:
         TypeError: If ``value`` is not a number.
+        ValueError: If the result cannot be rounded, such as infinity.
     """
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise TypeError("expected a number to scale")
+    if decimals is not None:
+        # str() gives the digits the operator wrote: 1.545, not 1.54499999999999992895.
+        return rounded(Decimal(str(value)) * Decimal(str(factor)), decimals)
     result = value * factor
     return int(result) if isinstance(value, int) and float(result).is_integer() else result
+
+
+def rounded(exact: Decimal, decimals: int) -> int | float:
+    """Round half up; a positive number never becomes 0 but the smallest step.
+
+    A rate too small to show must not read as "no rate" (missing data is
+    never zero, and neither is the reverse).
+
+    Args:
+        exact: The number.
+        decimals: Decimals to keep.
+
+    Returns:
+        int | float: The rounded number; an ``int`` for no decimals.
+
+    Raises:
+        ValueError: If the number is not finite or has too many digits.
+    """
+    step = Decimal(1).scaleb(-decimals)
+    try:
+        result = exact.quantize(step, ROUND_HALF_UP)
+        result = step if exact > 0 and not result else result
+    except InvalidOperation:
+        raise ValueError("number out of range for rounding") from None
+    return float(result) if decimals else int(result)
 
 
 def converted(value: Any, params: Mapping[str, Any]) -> Any:
@@ -124,6 +154,9 @@ def converted(value: Any, params: Mapping[str, Any]) -> Any:
 def split(root: Node, params: Mapping[str, Any]) -> None:
     """Split one key into several, by separator or by copying the value.
 
+    The first new key takes the old one's place and comment; the others
+    follow it.
+
     Args:
         root: Document or table.
         params: ``from``, ``into`` (list of keys), optional ``separator``.
@@ -146,14 +179,13 @@ def split(root: Node, params: Mapping[str, Any]) -> None:
         if len(pieces) != len(targets):
             raise TransformError(f"{params['from']}: cannot split into {len(targets)} parts")
         parts = [piece.strip() for piece in pieces]
-    for target, part in zip(targets, parts, strict=True):
-        table, _, target_leaf = target.rpartition(".")
-        destination = ensure_table(root, table)
-        if target_leaf in destination:
+    for target in targets:
+        if locate(root, target) is not None:
             raise TransformError(f"cannot split {params['from']}: {target} is already set")
-        destination[target_leaf] = copy.deepcopy(part)
-    del parent[leaf]
-    drop_if_empty(root, params["from"].rpartition(".")[0])
+    move_key(root, params["from"], targets[0])
+    transform(root, {"key": targets[0]}, lambda _: parts[0])
+    for previous, target, part in zip(targets, targets[1:], parts[1:], strict=False):
+        set_after(root, previous, target, part)
 
 
 def _as_list(value: Any, separator: str | None) -> list[Any]:

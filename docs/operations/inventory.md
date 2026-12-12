@@ -9,6 +9,8 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 `/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has three kinds of table. Every key is optional except where noted.
 
 ```toml
+config_version = 2            # the format of this file; `vakr config upgrade` maintains it
+
 # Sites are optional. A device may also name a site created in the UI.
 [[sites]]
 name = "dal1"                 # required, unique
@@ -61,6 +63,20 @@ contracted_bps = 100000000
 Names and values are trimmed, so a stray trailing space does not create a different device or credential. IP addresses are compared in canonical form. The file may hold up to 1,000 sites, 5,000 devices, and 20,000 annotations, and at most 4 MiB.
 
 Credentials stay in the protected credentials file ([credentials guide](credentials.md)). The inventory names them; vakr checks that each name exists without reading any secret.
+
+### The file and new releases
+
+`config_version` says which release's format the file uses. It is the same number as in `config.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)). Write it in a new file: a file without it counts as version 1, the oldest format.
+
+When a release changes the format, you do not edit the file yourself:
+
+- **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
+- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It keeps your comments and layout, shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, or the inventory file cannot be upgraded, none of them is changed.
+- **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
+
+If you keep the file in version control, commit the rewritten file. If a deployment tool puts the older file back, vakr still reads it.
+
+If `inventory.file` names a file outside `/etc/vakr`, a [rollback](updates.md#rollback) of an update does not put its old version back. Copy it back from `/var/lib/vakr/config-backups/<time>/`, where it has its full path. Only the `vakr inventory` commands read the file, so polling goes on meanwhile.
 
 ## Checking and applying the file
 
@@ -339,6 +355,7 @@ $ sudo vakr inventory export --format csv --kind annotations --unannotated > int
 - `--owner api` lists only what the UI and imports manage, and `--owner all` (the default) both. Each record shows its owner: a `managed_by` column in CSV, a comment above each entry in TOML.
 - Without `--unannotated`, the annotation export lists interfaces that have an annotation, a tag, or a comment. With it, it lists every interface, with its description in the `alias` column: fill in `interest` and `tags` in a spreadsheet and import the file to classify what the description keywords did not (META-013). The import does not read `alias`.
 - Disabled and retired devices, and retired interfaces, are left out, except a device whose interfaces `inventory.toml` still governs.
+- A TOML export states its `config_version`, so a later release can still import it.
 - The same stored records always export to the same bytes, and importing an export unchanged plans as no changes. An export holds at most 5,000 devices and 20,000 interfaces, what one import file may hold.
 
 ## Troubleshooting

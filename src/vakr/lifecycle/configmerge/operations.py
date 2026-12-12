@@ -29,20 +29,9 @@ import copy
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from tomlkit.container import Container
-
 from .migrations import Migration, MigrationError, Operation
 from .transforms import converted, mapped, scaled, split, transform
-from .tree import (
-    Node,
-    container_of,
-    drop_if_empty,
-    ensure_table,
-    find_node,
-    invalidate,
-    locate,
-    rename_in_place,
-)
+from .tree import Node, drop_if_empty, ensure_table, find_node, locate, move_key
 
 _PATH_PARAMS = ("from", "key")
 
@@ -90,9 +79,13 @@ def apply_operation(root: Node, operation: Operation) -> None:
     prefix = paths[0].rpartition("[].")[0]
     if not all(path.startswith(f"{prefix}[].") for path in paths):
         raise MigrationError("paths with [] must share the same array prefix")
-    elements = find_node(root, prefix)
-    for element in elements if isinstance(elements, list) else []:
-        apply_operation(element, _rebase(operation, len(prefix) + 3))
+    elements, inner = find_node(root, prefix), _rebase(operation, len(prefix) + 3)
+    for index, element in enumerate(elements if isinstance(elements, list) else []):
+        try:
+            apply_operation(element, inner)
+        except (ValueError, TypeError) as exc:
+            # One of thousands of entries: say which, as validation paths do.
+            raise MigrationError(f"{prefix}[{index}]: {exc}") from exc
 
 
 def _moves(operation: Operation) -> bool:
@@ -151,58 +144,6 @@ def _rebase(operation: Operation, cut: int) -> Operation:
     return Operation(operation.op, params)
 
 
-def _conflict(source: str, target: str) -> MigrationError:
-    """Build the error for a destination key that is already set.
-
-    Args:
-        source: Key being moved.
-        target: Destination key.
-
-    Returns:
-        MigrationError: Error naming both keys.
-
-    Raises:
-        None
-    """
-    return MigrationError(f"cannot move {source}: {target} is already set")
-
-
-def _rename(root: Node, params: Mapping[str, Any]) -> None:
-    """Rename or move one key, keeping its value, comment, and (in-table) position.
-
-    Args:
-        root: Document or table.
-        params: ``from`` and ``to`` dotted keys.
-
-    Returns:
-        None
-
-    Raises:
-        MigrationError: If ``to`` is already set.
-        TypeError: If ``to`` lies inside a non-table.
-    """
-    found = locate(root, params["from"])
-    if found is None:
-        return
-    parent, leaf = found
-    source_table = params["from"].rpartition(".")[0]
-    table, _, target_leaf = params["to"].rpartition(".")
-    item = parent[leaf]
-    body = container_of(parent)
-    if table == source_table and isinstance(body, Container):
-        if target_leaf in parent:
-            raise _conflict(params["from"], params["to"])
-        rename_in_place(body, leaf, target_leaf)
-    else:
-        target = ensure_table(root, table)
-        if target_leaf in target:
-            raise _conflict(params["from"], params["to"])
-        del parent[leaf]
-        target[target_leaf] = item
-        drop_if_empty(root, source_table)
-    invalidate(item)
-
-
 def _move_table(root: Node, params: Mapping[str, Any]) -> None:
     """Move a whole table, merging into the destination when it already exists.
 
@@ -222,10 +163,10 @@ def _move_table(root: Node, params: Mapping[str, Any]) -> None:
     if not isinstance(source, Mapping) or (target is not None and not isinstance(target, Mapping)):
         raise MigrationError(f"move_table needs tables: {params['from']} -> {params['to']}")
     if target is None:
-        _rename(root, params)
+        move_key(root, params["from"], params["to"])
         return
     for key in list(source):
-        _rename(root, {"from": f"{params['from']}.{key}", "to": f"{params['to']}.{key}"})
+        move_key(root, f"{params['from']}.{key}", f"{params['to']}.{key}")
 
 
 def _remove(root: Node, params: Mapping[str, Any]) -> None:
@@ -265,12 +206,14 @@ def _set(root: Node, params: Mapping[str, Any]) -> None:
 
 
 _HANDLERS: Mapping[str, Callable[[Node, Mapping[str, Any]], None]] = {
-    "rename": _rename,
+    "rename": lambda root, p: move_key(root, p["from"], p["to"]),
     "move_table": _move_table,
     "remove": _remove,
     "set": _set,
     "map_values": lambda root, p: transform(root, p, lambda v: mapped(v, p["map"])),
-    "scale": lambda root, p: transform(root, p, lambda v: scaled(v, p["factor"])),
+    "scale": lambda root, p: transform(
+        root, p, lambda v: scaled(v, p["factor"], p.get("decimals"))
+    ),
     "convert": lambda root, p: transform(root, p, lambda v: converted(v, p)),
     "split": split,
 }

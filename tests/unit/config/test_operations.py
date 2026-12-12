@@ -1,4 +1,6 @@
-"""Migration operation tests: rename, move, remove, set, map, scale, convert, split (CFGM-002).
+"""Migration operation tests: rename, move, remove, set, map, scale, convert, split.
+
+CFGM-002, and CFGM-007 for the operations on lists of records (CFGM-T11).
 
 Dependencies:
     pytest: Parametrised cases.
@@ -11,9 +13,10 @@ Example:
 import pytest
 import tomlkit
 
-from vakr.lifecycle.configmerge import MigrationError
+from vakr.lifecycle.configmerge import MigrationError, parse_migrations
 from vakr.lifecycle.configmerge.migrations import Migration, Operation
 from vakr.lifecycle.configmerge.operations import apply_migrations, apply_operation
+from vakr.lifecycle.configmerge.transforms import scaled
 
 
 def _run(text: str, op: str, **params: object) -> str:
@@ -118,6 +121,25 @@ def _run(text: str, op: str, **params: object) -> str:
         ),
         ("x = 1\n", "rename", {"from": "d[].old", "to": "d[].new"}, "x = 1\n"),
         ("[[d]]\nt = 1\n", "scale", {"key": "d[].t", "factor": 60}, "[[d]]\nt = 60\n"),
+        (
+            "[[d]]\nn = 1\n# paid\nr = 1545000  # c\nw = 2\n\n# next\n[[d]]\nr = 5\n",
+            "split",
+            {"from": "d[].r", "into": ["d[].down", "d[].up"]},
+            "[[d]]\nn = 1\n# paid\ndown = 1545000  # c\nup = 1545000\nw = 2\n\n# next\n"
+            "[[d]]\ndown = 5\nup = 5\n",
+        ),
+        (
+            "[[d]]\nr = 1545000  # c\n\n# next\n[[d]]\nr = 1\n",
+            "scale",
+            {"key": "d[].r", "factor": 0.000001, "decimals": 2},
+            "[[d]]\nr = 1.55  # c\n\n# next\n[[d]]\nr = 0.01\n",
+        ),
+        (
+            "d = [{ n = 1, r = 5, w = 2 }, { r = 7 }]  # inline\n",
+            "split",
+            {"from": "d[].r", "into": ["d[].down", "d[].up"]},
+            "d = [{ n = 1, down = 5, up = 5, w = 2 }, { down = 7,up = 7 }]  # inline\n",
+        ),
     ],
 )
 def test_operations_edit_documents_and_keep_comments(
@@ -216,6 +238,27 @@ def test_operations_edit_documents_and_keep_comments(
             MigrationError,
             "same array prefix",
         ),
+        (
+            "[[d]]\nnew = 1\n[[d]]\nold = 1\nnew = 2\n",
+            "rename",
+            {"from": "d[].old", "to": "d[].new"},
+            MigrationError,
+            r"d\[1\]: cannot move old: new is already set; keep one of them",
+        ),
+        (
+            "[a]\nt = inf\n",
+            "scale",
+            {"key": "a.t", "factor": 2, "decimals": 2},
+            ValueError,
+            "out of range",
+        ),
+        (
+            "[a]\nt = nan\n",
+            "scale",
+            {"key": "a.t", "factor": 2, "decimals": 2},
+            ValueError,
+            "out of range",
+        ),
     ],
 )
 def test_operations_refuse_conflicts_and_bad_values(
@@ -238,6 +281,62 @@ def test_operations_refuse_conflicts_and_bad_values(
     """
     with pytest.raises(error, match=message):
         _run(text, op, **params)
+
+
+@pytest.mark.parametrize(
+    ("value", "factor", "decimals", "expected"),
+    [
+        (1.545, 1, 2, 1.55),
+        (1.544, 1, 2, 1.54),
+        (1_545_000, 0.000001, 2, 1.55),
+        (1_544_000, 0.000001, 2, 1.54),
+        (100_000_000, 0.000001, 2, 100.0),
+        (1, 0.000001, 2, 0.01),
+        (0, 0.000001, 2, 0.0),
+        (2.5, 1, 0, 3),
+        (3, 0.5, None, 1.5),
+    ],
+)
+def test_cfgm_t11_scale_rounds_half_up_and_never_to_zero(
+    value: float, factor: float, decimals: int | None, expected: float
+) -> None:
+    """CFGM-T11: decimal arithmetic, half up; a positive value stays at least one step.
+
+    Args:
+        value: Value before the migration.
+        factor: Multiplier.
+        decimals: Decimals to keep; ``None`` scales as before.
+        expected: Value after it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    result = scaled(value, factor, decimals)
+    assert (result, type(result)) == (expected, type(expected))
+
+
+@pytest.mark.parametrize("decimals", ["-1", "1.5", "true", '"2"'])
+def test_cfgm_t11_decimals_must_be_a_whole_number(decimals: str) -> None:
+    """CFGM-T11: a migration with bad ``decimals`` is refused when the package is built.
+
+    Args:
+        decimals: The TOML value.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    text = (
+        '[[migrations]]\nfrom = 1\nto = 2\ndescription = "d"\n'
+        f'operations = [{{ op = "scale", key = "a", factor = 2, decimals = {decimals} }}]\n'
+    )
+    with pytest.raises(MigrationError, match="decimals must be a whole number"):
+        parse_migrations(text, 2)
 
 
 def test_apply_migrations_names_the_failing_migration() -> None:

@@ -111,6 +111,8 @@ def test_backups_never_overwrite_and_commit_rolls_back_new_files(
 ) -> None:
     """Same-second backups get a suffix; a failed commit removes files it created.
 
+    A file from another directory keeps its whole path in the backup.
+
     Args:
         tmp_path: Temporary directory.
         monkeypatch: Makes the second write fail.
@@ -128,7 +130,7 @@ def test_backups_never_overwrite_and_commit_rolls_back_new_files(
     first = write_backup(base, [(base / "config.toml", b"a = 1\n")], tmp_path / "bk", now)
     second = write_backup(base, [(Path("/elsewhere/x.toml"), b"x\n")], tmp_path / "bk", now)
     assert (first.name, second.name) == ("20261020T000000+0000", "20261020T000000+0000-1")
-    assert (second / "x.toml").read_bytes() == b"x\n"
+    assert (second / "elsewhere/x.toml").read_bytes() == b"x\n"
 
     real = fileio.atomic_write
     calls: list[Path] = []

@@ -6,8 +6,14 @@ not an error: a node may keep its whole inventory in the API. A file that
 exists but cannot be read, is larger than ``MAX_FILE_BYTES``, or is not
 TOML is an error naming the file.
 
+The file states the ``config_version`` of the other operator files, and one
+written for an older release is read through the same migrations, in memory
+(CFGM-007); ``vakr config upgrade`` rewrites it. A TOML import is read the
+same way.
+
 Dependencies:
-    tomllib: The TOML parser.
+    vakr.config.project: The migrations and the version this release reads.
+    vakr.lifecycle.configmerge: The TOML parser and the migrations' rule.
     vakr.inventory.parse: Checks the document.
 
 Safety:
@@ -19,12 +25,13 @@ Example:
     PosixPath('/etc/vakr/inventory.toml')
 """
 
-import tomllib
 from pathlib import Path
 
+from vakr.config import project
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document
+from vakr.lifecycle.configmerge import Layer, read_document
 
 INVENTORY_FILE = "inventory.toml"
 """Default file name inside the configuration directory (11.1)."""
@@ -49,6 +56,71 @@ def inventory_path(config_dir: Path, configured: str) -> Path:
     return Path(configured) if configured else config_dir / INVENTORY_FILE
 
 
+def read_raw(path: Path) -> bytes | None:
+    """Read an inventory file's bytes, at most ``MAX_FILE_BYTES``.
+
+    Args:
+        path: The file.
+
+    Returns:
+        bytes | None: Its content, or ``None`` when the file does not exist.
+
+    Raises:
+        InventoryError: If the file is unreadable or too large.
+    """
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_FILE_BYTES + 1)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise InventoryError(path.name, [Issue("", f"cannot read: {exc.strerror}")]) from None
+    check_size(raw, path.name)
+    return raw
+
+
+def check_size(raw: bytes, source: str) -> None:
+    """Refuse content larger than ``MAX_FILE_BYTES``.
+
+    Args:
+        raw: File content.
+        source: File name for messages.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If it is too large.
+    """
+    if len(raw) > MAX_FILE_BYTES:
+        raise InventoryError(source, [Issue("", f"larger than {MAX_FILE_BYTES} bytes (E.26)")])
+
+
+def parse_inventory(raw: bytes, source: str, *, partial: bool = False) -> InventoryFile:
+    """Check a file in the ``inventory.toml`` format, migrating an older one in memory.
+
+    Args:
+        raw: File content.
+        source: File name for messages.
+        partial: A TOML import (E.38), whose devices may leave out ``address``.
+
+    Returns:
+        InventoryFile: The checked entries.
+
+    Raises:
+        InventoryError: If it is not TOML, states a version this release
+            does not read, or has invalid entries.
+    """
+    found = read_document(
+        Layer(Path(source), raw), project.migrations(), project.catalog().config_version
+    )
+    if found.issues:
+        raise InventoryError(source, [
+            Issue(i.key, i.message + (f" (line {i.origin.line})" if i.origin.line else ""))
+            for i in found.issues])  # fmt: skip
+    return parse_document(found.data, source, partial=partial)
+
+
 def read_inventory(path: Path) -> InventoryFile | None:
     """Read and check an inventory file.
 
@@ -63,17 +135,5 @@ def read_inventory(path: Path) -> InventoryFile | None:
         InventoryError: If the file is unreadable, too large, not TOML, or
             has invalid entries.
     """
-    try:
-        with path.open("rb") as handle:
-            raw = handle.read(MAX_FILE_BYTES + 1)
-    except FileNotFoundError:
-        return None
-    except OSError as exc:
-        raise InventoryError(path.name, [Issue("", f"cannot read: {exc.strerror}")]) from None
-    if len(raw) > MAX_FILE_BYTES:
-        raise InventoryError(path.name, [Issue("", f"larger than {MAX_FILE_BYTES} bytes (E.26)")])
-    try:
-        data = tomllib.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise InventoryError(path.name, [Issue("", f"not valid TOML: {exc}")]) from None
-    return parse_document(data, path.name)
+    raw = read_raw(path)
+    return None if raw is None else parse_inventory(raw, path.name)

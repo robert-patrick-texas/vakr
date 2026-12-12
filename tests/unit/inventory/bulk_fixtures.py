@@ -15,7 +15,6 @@ Example:
     'edge1.example.net'
 """
 
-import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -26,12 +25,12 @@ from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.claim import claim_interface
+from vakr.inventory.files import parse_inventory
 from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.import_apply import apply_import
 from vakr.inventory.import_file import parse_import
 from vakr.inventory.import_plan import import_snapshot, plan_import
 from vakr.inventory.model import InventoryFile
-from vakr.inventory.parse import parse_document
 from vakr.inventory.plan_model import InventoryPlan
 from vakr.inventory.render import plan_lines
 from vakr.inventory.service import InventoryService
@@ -72,7 +71,7 @@ def toml_doc(text: str = SAMPLE_INVENTORY) -> InventoryFile:
     Raises:
         None
     """
-    return parse_document(tomllib.loads(text), "inventory.toml")
+    return parse_inventory(text.encode(), "inventory.toml")
 
 
 def seeded() -> Seeded:

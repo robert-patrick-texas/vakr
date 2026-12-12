@@ -212,7 +212,7 @@ def test_encoding_format_and_size_bounds(tmp_path: Path) -> None:
     assert problems(b"x", "devices.txt") == [
         "devices.txt: cannot tell the format; pass --format csv|toml"]  # fmt: skip
     assert parse_import(b"name,address\nr1,192.0.2.1\n", "d.txt", "csv", None).devices
-    assert problems(b"[[devices]\n", "import.toml")[0].startswith("import.toml: not valid TOML")
+    assert problems(b"[[devices]\n", "import.toml")[0].startswith("import.toml: invalid TOML")
     big = tmp_path / "big.csv"
     big.write_bytes(b"x" * (MAX_FILE_BYTES + 1))
     with pytest.raises(InventoryError, match="larger than 4194304 bytes"):

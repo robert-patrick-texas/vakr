@@ -38,6 +38,7 @@ Example:
 from .annotate import annotate, new_options
 from .catalog import Catalog, CatalogError, Option, version_key
 from .catalog_file import load_catalog, parse_catalog
+from .documents import Document, read_document
 from .layering import load_config
 from .markdown import render_markdown
 from .migrations import Migration, MigrationError, load_migrations, parse_migrations
@@ -53,7 +54,7 @@ from .model import (
 )
 from .render import render_defaults, render_template, toml_literal
 from .state import DeploymentState, read_state, record_version
-from .upgrade import FileChange, UpgradeError, UpgradeResult, plan_upgrade, upgrade
+from .upgrade import FileChange, RecordFile, UpgradeError, UpgradeResult, plan_upgrade, upgrade
 from .values import known_zone, parse_duration, redact
 
 __all__ = [
@@ -63,6 +64,7 @@ __all__ = [
     "CatalogError",
     "ConfigLayout",
     "DeploymentState",
+    "Document",
     "FileChange",
     "Issue",
     "Layer",
@@ -71,6 +73,7 @@ __all__ = [
     "MigrationError",
     "Option",
     "Origin",
+    "RecordFile",
     "UpgradeError",
     "UpgradeResult",
     "annotate",
@@ -83,6 +86,7 @@ __all__ = [
     "parse_duration",
     "parse_migrations",
     "plan_upgrade",
+    "read_document",
     "read_layers",
     "read_state",
     "record_version",

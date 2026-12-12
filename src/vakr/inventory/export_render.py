@@ -6,11 +6,14 @@ default left out, and each record's owner in a comment above it. A
 ``--owner file`` export is therefore an ``inventory.toml`` that plans as no
 changes; any export plans as no changes through ``vakr inventory import``.
 CSV has the columns of ``vakr.inventory.csv_columns`` in their order, with
-``managed_by``, every cell formula-guarded. Neither format carries a
-timestamp or a version, so two exports of the same storage are identical.
+``managed_by``, every cell formula-guarded. TOML states the
+``config_version`` of its format, so a later release can migrate it
+(CFGM-007). Neither format carries a timestamp or the release's version, so
+two exports of the same storage are identical.
 
 Dependencies:
     json: TOML basic-string escapes are a superset of JSON's.
+    vakr.config.project: The ``config_version`` this release writes.
     vakr.inventory.csv_codec, csv_columns, export_data.
 
 Safety:
@@ -24,6 +27,7 @@ Example:
 import json
 from collections.abc import Sequence
 
+from vakr.config import project
 from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.inventory import Site
 from vakr.inventory.csv_codec import write_rows
@@ -191,7 +195,8 @@ def export_toml(found: ExportSet, kind: str | None) -> str:
              else f"only {kind}: not a whole inventory.toml")  # fmt: skip
     lines = [f"# vakr inventory export (owner {found.owner}): {len(sites)} site(s), "
              f"{len(devices)} device(s), {len(notes)} annotation(s).",
-             f"# Plan it with `vakr inventory import FILE`; {usage}.", ""]  # fmt: skip
+             f"# Plan it with `vakr inventory import FILE`; {usage}.",
+             f"config_version = {project.catalog().config_version}", ""]  # fmt: skip
     for s in sites:
         lines += _table("sites", str(s.managed_by), _site_pairs(s))
     for d in devices:

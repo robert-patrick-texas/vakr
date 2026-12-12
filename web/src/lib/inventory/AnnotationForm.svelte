@@ -28,13 +28,8 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { AnnotationOut } from '#lib/api/types.ts';
-	import {
-		annotationDraft,
-		rateProblem,
-		refusalOf,
-		toAnnotationPatch,
-		type Refusal
-	} from './edit-forms.ts';
+	import { annotationDraft, rateProblem, toAnnotationPatch } from './annotation-forms.ts';
+	import { refusalOf, type Refusal } from './edit-forms.ts';
 	import FormField from './FormField.svelte';
 
 	interface Props {

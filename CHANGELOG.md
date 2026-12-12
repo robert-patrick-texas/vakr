@@ -8,7 +8,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### New
 
-- **`inventory.toml` has a version, and new releases upgrade it for you** (CFGM-007). The file takes `config_version`, the same number as in `config.toml`; a file without one counts as version 1. `vakr config upgrade`, which self-update runs, rewrites an older inventory file together with the other configuration files. It keeps your comments, makes a backup, and shows a diff. If one file cannot be upgraded, none is changed. Until then every command reads an older file as it is. A file from a newer release is refused. A TOML export states its version. See [the inventory guide](docs/operations/inventory.md#the-file-and-new-releases).
+- **`inventory.toml` and `policies.toml` have a version, and new releases upgrade them for you** (CFGM-007). Both files take `config_version`, the same number as in `config.toml`; a file without one counts as version 1. `vakr config upgrade`, which self-update runs, rewrites an older file together with the other configuration files. It keeps your comments, makes a backup, and shows a diff. If one file cannot be upgraded, none is changed. Until then the collector and every command read an older file as it is. A file from a newer release is refused. A TOML export of the inventory states its version. See [the inventory guide](docs/operations/inventory.md#the-file-and-new-releases).
 
 ### Changed
 
@@ -20,16 +20,16 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 - API: an interface row's `capacity` is now `in_capacity` and `out_capacity`. A utilization ranking row, and its CSV and JSON export, give `in_capacity_bps`, `in_capacity_source`, `out_capacity_bps` and `out_capacity_source` in place of `capacity_bps` and `capacity_source`. The interface list, the WAN circuits and the kiosk show the capacity in place of the contracted rate, so a row has no `contracted_bps` any more; the interface itself still has it. A traffic graph has one `capacity` line, or `capacity_in` and `capacity_out` when they differ, and no `contracted` line. A utilization graph names its capacity in `notes`.
 - Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now says how vakr's inventory joins hirdir: regions as records, devices rolled up to sites with locations left in hirdir, unique site codes, utilization measured against a circuit's rate, inventory read from a bundle that hirdir writes, first matches confirmed by a person, who adds, removes and moves devices, and a build in two parts (META-006, META-008, RATE-008). Blueprint Appendix E.41 holds the bounds and the rules of the first part (META-014, META-015).
 
+### Fixed
+
+- `vakr config upgrade` shows the diff of a long file in seconds; a full-size inventory file would have taken minutes (E.26).
+- A `config_version` that the upgrade adds to a file now goes on its first line, so no comment is parted from the table below it. A file outside the configuration directory keeps its full path in the backup, where it cannot replace another file (CFGM-002).
+
 ### Additional Notes
 
 - **Before you update:** if a rule in `/etc/vakr/policies.toml` matches on `provider` or `circuit_id`, be ready to change it to `carrier` or `carrier_circuit_id`. That file has no version, so `vakr config upgrade` does not change it, and the collector refuses a rule with an old name (ADR-037).
 - **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, says which schema each node runs, and keeps its last copy (MPOS-003).
 - Scripts that call the API or import CSV files need the new field names.
-
-### Fixed
-
-- `vakr config upgrade` shows the diff of a long file in seconds; a full-size inventory file would have taken minutes (E.26).
-- A `config_version` that the upgrade adds to a file now goes on its first line, so no comment is parted from the table below it. A file outside the configuration directory keeps its full path in the backup, where it cannot replace another file (CFGM-002).
 
 ## 0.7.0 - 2026-12-12
 

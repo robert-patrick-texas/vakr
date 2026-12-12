@@ -3,8 +3,8 @@
 The file lives at ``/etc/vakr/inventory.toml`` (relocated by ``VAKR_ROOT``)
 unless ``inventory.file`` names another absolute path. A missing file is
 not an error: a node may keep its whole inventory in the API. A file that
-exists but cannot be read, is larger than ``MAX_FILE_BYTES``, or is not
-TOML is an error naming the file.
+exists but cannot be read, is larger than 4 MiB, or is not TOML is an error
+naming the file.
 
 The file states the ``config_version`` of the other operator files, and one
 written for an older release is read through the same migrations, in memory
@@ -12,8 +12,7 @@ written for an older release is read through the same migrations, in memory
 same way.
 
 Dependencies:
-    vakr.config.project: The migrations and the version this release reads.
-    vakr.lifecycle.configmerge: The TOML parser and the migrations' rule.
+    vakr.config.records: The bounded read, the TOML parser, the migrations.
     vakr.inventory.parse: Checks the document.
 
 Safety:
@@ -27,17 +26,13 @@ Example:
 
 from pathlib import Path
 
-from vakr.config import project
+from vakr.config.records import RecordsError, read_bounded, tables
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document
-from vakr.lifecycle.configmerge import Layer, read_document
 
 INVENTORY_FILE = "inventory.toml"
 """Default file name inside the configuration directory (11.1)."""
-
-MAX_FILE_BYTES = 4 * 1024 * 1024
-"""Largest inventory file read (E.26), the same bound as policy files (E.18)."""
 
 
 def inventory_path(config_dir: Path, configured: str) -> Path:
@@ -56,46 +51,6 @@ def inventory_path(config_dir: Path, configured: str) -> Path:
     return Path(configured) if configured else config_dir / INVENTORY_FILE
 
 
-def read_raw(path: Path) -> bytes | None:
-    """Read an inventory file's bytes, at most ``MAX_FILE_BYTES``.
-
-    Args:
-        path: The file.
-
-    Returns:
-        bytes | None: Its content, or ``None`` when the file does not exist.
-
-    Raises:
-        InventoryError: If the file is unreadable or too large.
-    """
-    try:
-        with path.open("rb") as handle:
-            raw = handle.read(MAX_FILE_BYTES + 1)
-    except FileNotFoundError:
-        return None
-    except OSError as exc:
-        raise InventoryError(path.name, [Issue("", f"cannot read: {exc.strerror}")]) from None
-    check_size(raw, path.name)
-    return raw
-
-
-def check_size(raw: bytes, source: str) -> None:
-    """Refuse content larger than ``MAX_FILE_BYTES``.
-
-    Args:
-        raw: File content.
-        source: File name for messages.
-
-    Returns:
-        None
-
-    Raises:
-        InventoryError: If it is too large.
-    """
-    if len(raw) > MAX_FILE_BYTES:
-        raise InventoryError(source, [Issue("", f"larger than {MAX_FILE_BYTES} bytes (E.26)")])
-
-
 def parse_inventory(raw: bytes, source: str, *, partial: bool = False) -> InventoryFile:
     """Check a file in the ``inventory.toml`` format, migrating an older one in memory.
 
@@ -111,14 +66,29 @@ def parse_inventory(raw: bytes, source: str, *, partial: bool = False) -> Invent
         InventoryError: If it is not TOML, states a version this release
             does not read, or has invalid entries.
     """
-    found = read_document(
-        Layer(Path(source), raw), project.migrations(), project.catalog().config_version
-    )
-    if found.issues:
-        raise InventoryError(source, [
-            Issue(i.key, i.message + (f" (line {i.origin.line})" if i.origin.line else ""))
-            for i in found.issues])  # fmt: skip
-    return parse_document(found.data, source, partial=partial)
+    try:
+        data = tables(raw)
+    except RecordsError as exc:
+        raise InventoryError(source, [Issue(exc.key, exc.reason)]) from None
+    return parse_document(data, source, partial=partial)
+
+
+def read_raw(path: Path) -> bytes | None:
+    """Read a file's bytes, at most 4 MiB (E.26).
+
+    Args:
+        path: The file.
+
+    Returns:
+        bytes | None: Its content, or ``None`` when the file does not exist.
+
+    Raises:
+        InventoryError: If the file is unreadable or too large.
+    """
+    try:
+        return read_bounded(path)
+    except RecordsError as exc:
+        raise InventoryError(path.name, [Issue(exc.key, exc.reason)]) from None
 
 
 def read_inventory(path: Path) -> InventoryFile | None:

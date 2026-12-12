@@ -6,35 +6,79 @@ only module in the package that touches the filesystem, so the engine stays
 pure. Every problem is reported with the file name in front of the dotted
 path, for example ``policies.toml: interface_policy.rules[0].name: required``.
 
+A TOML policies file states the ``config_version`` of the other operator
+files, and one written for an older release is read through the same
+migrations, in memory (CFGM-007), so the collector starts on it after an
+update. A JSON policies file and a facts file state no version.
+
 Dependencies:
     json, tomllib: Parsers from the standard library.
+    vakr.config.records: The bounded read, and the migrations of a TOML file.
 
 Safety:
     Files are read with a size cap and parsed as data; nothing is executed
     or included. Messages name files and paths, never file contents.
 
 Example:
-    >>> MAX_FILE_BYTES
-    4194304
+    >>> parse_policy_file(b"", "policies.toml").rules
+    ()
 """
 
 import json
 import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from vakr.config.records import RecordsError, read_bounded, tables
 from vakr.policy.errors import PolicyError, PolicyIssue
 from vakr.policy.facts import InterfaceFacts
 from vakr.policy.facts_parse import parse_facts
 from vakr.policy.rules import Policy
 from vakr.policy.rules_parse import parse_policy
 
-MAX_FILE_BYTES = 4 * 1024 * 1024
-"""Largest policy or facts file read; larger files are refused."""
+POLICIES_FILE = "policies.toml"
+"""The collection rules file in the configuration directory (11.1)."""
+
+
+def _read(path: Path) -> bytes:
+    """Read a file that must exist, at most 4 MiB.
+
+    Args:
+        path: The file.
+
+    Returns:
+        bytes: Its content.
+
+    Raises:
+        PolicyError: If the file is missing, unreadable, or too large.
+    """
+    try:
+        raw = read_bounded(path)
+    except RecordsError as exc:
+        raise PolicyError([PolicyIssue(str(path), exc.reason)]) from None
+    if raw is None:
+        raise PolicyError([PolicyIssue(str(path), "cannot read: no such file")])
+    return raw
+
+
+def _is_json(path: Path) -> bool:
+    """Tell the format from the file name.
+
+    Args:
+        path: The file.
+
+    Returns:
+        bool: ``True`` for ``.json``; anything else is TOML.
+
+    Raises:
+        None
+    """
+    return path.suffix.lower() == ".json"
 
 
 def read_document(path: Path) -> dict[str, Any]:
-    """Read and parse one TOML or JSON document.
+    """Read and parse one TOML or JSON document that states no version.
 
     Args:
         path: File to read; ``.json`` selects JSON, anything else TOML.
@@ -46,14 +90,7 @@ def read_document(path: Path) -> dict[str, Any]:
         PolicyError: If the file cannot be read, is too large, or does not
             parse to a table.
     """
-    kind = "JSON" if path.suffix.lower() == ".json" else "TOML"
-    try:
-        with path.open("rb") as handle:
-            raw = handle.read(MAX_FILE_BYTES + 1)
-    except OSError as exc:
-        raise PolicyError([PolicyIssue(str(path), f"cannot read: {exc.strerror}")]) from None
-    if len(raw) > MAX_FILE_BYTES:
-        raise PolicyError([PolicyIssue(str(path), f"larger than {MAX_FILE_BYTES} bytes")])
+    kind, raw = "JSON" if _is_json(path) else "TOML", _read(path)
     try:
         text = raw.decode("utf-8")
         data = json.loads(text) if kind == "JSON" else tomllib.loads(text)
@@ -77,7 +114,49 @@ def _in_file(path: Path, error: PolicyError) -> PolicyError:
     Raises:
         None
     """
-    return PolicyError([PolicyIssue(f"{path}: {i.path}", i.reason) for i in error.issues])
+    return PolicyError([
+        PolicyIssue(f"{path}: {i.path}" if i.path else str(path), i.reason) for i in error.issues
+    ])  # fmt: skip
+
+
+def parse_policy_file(raw: bytes, source: str) -> Policy:
+    """Check a TOML policies file, migrating an older one in memory (CFGM-007).
+
+    Args:
+        raw: File content.
+        source: File name for display.
+
+    Returns:
+        Policy: The validated rules.
+
+    Raises:
+        PolicyError: If it is not TOML, states a version this release does
+            not read, or any rule is invalid; paths are relative to the file.
+    """
+    try:
+        data = tables(raw)
+    except RecordsError as exc:
+        raise PolicyError([PolicyIssue(exc.key, exc.reason)]) from None
+    return parse_policy(data, source)
+
+
+def content_problems(raw: bytes) -> Sequence[PolicyIssue]:
+    """Check a policies file's content, as ``vakr config upgrade`` does before it writes.
+
+    Args:
+        raw: File content.
+
+    Returns:
+        Sequence[PolicyIssue]: Every problem, with paths relative to the file.
+
+    Raises:
+        None
+    """
+    try:
+        parse_policy_file(raw, POLICIES_FILE)
+    except PolicyError as exc:
+        return exc.issues
+    return ()
 
 
 def load_policy_file(path: Path) -> Policy:
@@ -92,9 +171,11 @@ def load_policy_file(path: Path) -> Policy:
     Raises:
         PolicyError: If the file is unreadable or any rule is invalid.
     """
-    data = read_document(path)
+    content = read_document(path) if _is_json(path) else _read(path)
     try:
-        return parse_policy(data, str(path))
+        if isinstance(content, bytes):
+            return parse_policy_file(content, str(path))
+        return parse_policy(content, str(path))
     except PolicyError as exc:
         raise _in_file(path, exc) from None
 

@@ -6,10 +6,11 @@
 # `to` value. `vakr config upgrade` applies every pending migration in order,
 # so a host may skip any number of releases (CFGM-T05).
 #
-# One chain and one number serve config.toml, its drop-ins, and the inventory
-# file (CFGM-007). Every operation is applied to each file, and leaves a file
-# alone that does not have its key. `set` is the exception: it writes its key
-# into every file, and the inventory's own check then refuses the upgrade.
+# One chain and one number serve config.toml, its drop-ins, inventory.toml,
+# and policies.toml (CFGM-007). Every operation is applied to each file, and
+# leaves a file alone that does not have its key. `set` is the exception: it
+# writes its key into every file, and the checks of the files where the key
+# is unknown then refuse the upgrade.
 #
 # Format:
 #
@@ -23,7 +24,8 @@
 #   ]
 #
 # Operations (paths are dotted keys; "devices[].x" addresses every element of
-# an array of tables):
+# an array of tables, and "interface_policy.rules[].match.x" one key of a
+# table in every element):
 #   rename      from, to       move one key, keeping its value and comment;
 #                              refused when both keys are set
 #   move_table  from, to       move a whole table, merging into an existing one

@@ -66,12 +66,12 @@ Credentials stay in the protected credentials file ([credentials guide](credenti
 
 ### The file and new releases
 
-`config_version` says which release's format the file uses. It is the same number as in `config.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)). Write it in a new file: a file without it counts as version 1, the oldest format.
+`config_version` says which release's format the file uses. It is the same number as in `config.toml` and `policies.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)). Write it in a new file: a file without it counts as version 1, the oldest format.
 
 When a release changes the format, you do not edit the file yourself:
 
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
-- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It keeps your comments and layout, shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, or the inventory file cannot be upgraded, none of them is changed.
+- **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It keeps your comments and layout, shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
 - **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
 
 If you keep the file in version control, commit the rewritten file. If a deployment tool puts the older file back, vakr still reads it.

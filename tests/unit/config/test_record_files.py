@@ -1,30 +1,37 @@
-"""CFGM-007: ``inventory.toml`` shares ``config_version`` and the migrations of the other files.
+"""CFGM-007: ``inventory.toml`` and ``policies.toml`` share ``config_version`` and its migrations.
 
 The packaged migrations may hold none for records, so ``next_version`` adds
-one made here: the old file's ``notes``, ``ip``, and ``capacity_mbps`` become
-``description``, ``address``, and ``capacity_override_bps``. The commands
+one made here: the old inventory's ``notes``, ``ip``, and ``capacity_mbps``
+become ``description``, ``address``, and ``capacity_override_bps``, and the
+old rules' ``match.port_label`` becomes ``match.ifalias``. The commands
 run against a relocated install, as an operator and ``vakr self-update``
 run them.
 
 Dependencies:
-    pytest; vakr.cli.main; vakr.config.project, whose chain is extended.
+    pytest; vakr.cli.main; vakr.config.project, whose chain is extended;
+    the collector's own loading of the rules.
 
 Example:
     $ uv run pytest tests/unit/config/test_record_files.py
 """
 
+import re
 import stat
 import tomllib
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
 
+from vakr.app.collector.inventory_service import load_policy
 from vakr.cli.main import main
 from vakr.config import project
-from vakr.inventory.files import MAX_FILE_BYTES, parse_inventory
-from vakr.inventory.validate import file_problems
+from vakr.config.records import MAX_FILE_BYTES
+from vakr.inventory import settings as inventory
 from vakr.lifecycle.configmerge import Catalog, parse_migrations
 from vakr.paths import InstallPaths
+from vakr.policy import files as policies
+from vakr.policy.errors import PolicyError, PolicyIssue
 
 CHAIN = """
 [[migrations]]
@@ -36,6 +43,7 @@ operations = [
     {{ op = "rename", from = "devices[].ip", to = "devices[].address" }},
     {{ op = "rename", from = "interface_annotations[].capacity_mbps", to = "interface_annotations[].capacity_override_bps" }},
     {{ op = "scale", key = "interface_annotations[].capacity_override_bps", factor = 1_000_000 }},
+    {{ op = "rename", from = "interface_policy.rules[].match.port_label", to = "interface_policy.rules[].match.ifalias" }},
 ]
 """  # noqa: E501 - one operation to a line, as in the packaged file
 
@@ -57,6 +65,32 @@ device = "edge1.example.net"
 ifname = "Gi0/0/0"
 # What the carrier delivers
 capacity_mbps = 100  # per contract
+"""
+
+
+OLD_POLICIES = """\
+# Rules for the access layer
+[[interface_policy.rules]]
+name = "user-ports"
+# The wording the port team uses
+match.port_label = ["user port"]  # any case
+match.iftype = ["6"]
+action = "exclude"
+
+[[interface_policy.rules]]
+name = "spares"
+match = { ifname = ["Gi*"], port_label = ["spare"] }  # on one line
+action = "exclude"
+
+[[interface_policy.rules]]
+name = "loopbacks"
+exclude_ifname_patterns = ["Loopback*"]
+"""
+
+FACTS = """\
+[[interfaces]]
+device = { name = "sw1.example.net" }
+interface = { ifindex = 1, ifname = "Gi1/0/1", ifalias = "User port", iftype = 6 }
 """
 
 
@@ -249,6 +283,109 @@ def test_cfgm_t07_the_migrated_inventory_must_stay_within_the_size_bound(
     assert next_version
 
 
+def test_cfgm_t06_old_policies_read_the_same_before_and_after_the_upgrade(
+    root: InstallPaths, next_version: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CFGM-T06: the collector and ``vakr policy`` take old rules, so an update never stops them.
+
+    Args:
+        root: Relocated installation.
+        next_version: The extended chain's version.
+        tmp_path: Holds the facts file.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path, facts = root.config_dir / "policies.toml", tmp_path / "facts.toml"
+    path.write_text(OLD_POLICIES)
+    facts.write_text(FACTS)
+    before = load_policy(root.config_dir)
+    assert [rule.name for rule in before.rules] == ["user-ports", "spares", "loopbacks"]
+    reads = (
+        ("policy", "validate", str(path)),
+        ("policy", "explain", "--facts", str(facts)),
+    )
+    said = [_run(capsys, *argv) for argv in reads]
+    assert [code for code, _ in said] == [0, 0]
+    assert "user-ports" in said[1][1]
+    assert path.read_text() == OLD_POLICIES  # reading writes nothing
+    code, out = _run(capsys, "config", "upgrade")
+    assert code == 0
+    assert f"upgraded 2 file(s) to config_version {next_version}" in out
+    expected = OLD_POLICIES.replace("port_label", "ifalias")
+    assert path.read_text() == f"config_version = {next_version}\n\n{expected}"
+    assert load_policy(root.config_dir) == before
+    assert [_run(capsys, *argv) for argv in reads] == said
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ('match.iftype = ["6"]', 'match.ifalias = ["x"]',
+         "interface_policy.rules[0]: cannot move match.port_label: match.ifalias is already set"),
+        ('name = "spares"', 'name = "user-ports"',
+         "policies.toml: interface_policy.rules[1].name: duplicate rule name"),
+    ],
+)  # fmt: skip
+def test_cfgm_t07_failed_policies_leave_every_file_byte_identical(
+    root: InstallPaths, next_version: int, capsys: pytest.CaptureFixture[str],
+    old: str, new: str, expected: str,
+) -> None:  # fmt: skip
+    """CFGM-T07: rules that do not migrate stop the inventory's and ``config.toml``'s upgrade.
+
+    Args:
+        root: Relocated installation, whose ``config.toml`` is out of date.
+        next_version: The extended chain's version.
+        capsys: Captures output.
+        old: Text of the old file to replace.
+        new: What makes it fail.
+        expected: What the operator must read.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (root.config_dir / "inventory.toml").write_text(OLD_INVENTORY)
+    (root.config_dir / "policies.toml").write_text(OLD_POLICIES.replace(old, new))
+    before = _files(root)
+    code, out = _run(capsys, "config", "upgrade")
+    assert (code, next_version) == (1, project.catalog().config_version)
+    assert expected in out
+    assert _files(root) == before
+
+
+def test_cfgm_t09_newer_policies_are_refused(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CFGM-T09: the collector, ``vakr policy``, and the upgrade name both versions.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    current = project.catalog().config_version
+    path = root.config_dir / "policies.toml"
+    path.write_text(f"config_version = {current + 1}\n")
+    why = f"config_version {current + 1} is newer than this release supports ({current})"
+    with pytest.raises(PolicyError, match=re.escape(f"{path}: config_version: {why}")):
+        load_policy(root.config_dir)
+    for argv in (("policy", "validate", str(path)), ("config", "upgrade")):
+        code, out = _run(capsys, *argv)
+        assert (code, why in out) == (1, True)
+
+
 def test_cfgm_t08_a_dry_run_writes_nothing(
     root: InstallPaths, next_version: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -341,11 +478,18 @@ def test_cfgm_t06_an_inventory_elsewhere_is_upgraded_in_place(
     assert (backup / "config.toml").read_text().startswith("# vakr operator configuration")
 
 
-def test_cfgm007_the_guide_shows_a_file_of_this_release() -> None:
-    """CFGM-007: the guide's example is valid and states the current version, for new files.
+@pytest.mark.parametrize(
+    ("page", "problems"),
+    [("inventory.md", inventory.content_problems), ("policies.md", policies.content_problems)],
+)
+def test_cfgm007_the_guides_show_a_file_of_this_release(
+    page: str, problems: Callable[[bytes], Sequence[PolicyIssue]]
+) -> None:
+    """CFGM-007: each guide's example is valid and states the current version, for new files.
 
     Args:
-        None
+        page: The guide.
+        problems: The file's own checks.
 
     Returns:
         None
@@ -353,7 +497,8 @@ def test_cfgm007_the_guide_shows_a_file_of_this_release() -> None:
     Raises:
         None
     """
-    guide = (Path(__file__).parents[3] / "docs/operations/inventory.md").read_text("utf-8")
-    example = guide.split("```toml\n", 1)[1].split("```", 1)[0]
+    guide = (Path(__file__).parents[3] / "docs/operations" / page).read_text("utf-8")
+    found = re.findall(r"```toml\n(.*?)```", guide, re.DOTALL)
+    example = next(text for text in found if text.startswith("config_version"))
     assert tomllib.loads(example)["config_version"] == project.catalog().config_version
-    assert file_problems(parse_inventory(example.encode(), "inventory.toml")) == []
+    assert not problems(example.encode())

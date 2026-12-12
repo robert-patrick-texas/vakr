@@ -20,11 +20,11 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from vakr.config.records import MAX_FILE_BYTES
 from vakr.domain.enums import InterestClass
 from vakr.inventory.csv_codec import guard, read_rows, unguard, write_rows
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_render import toml_string
-from vakr.inventory.files import MAX_FILE_BYTES
 from vakr.inventory.import_file import parse_import, read_bounded
 from vakr.inventory.parse import parse_document
 

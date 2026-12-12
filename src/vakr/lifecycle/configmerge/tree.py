@@ -24,7 +24,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import tomlkit
-from tomlkit.container import Container
+from tomlkit.container import Container, OutOfOrderTableProxy
 from tomlkit.items import AoT, Comment, InlineTable, Table
 
 from .migrations import MigrationError
@@ -113,11 +113,12 @@ def plain(item: Any) -> Any:
     return item.unwrap() if hasattr(item, "unwrap") else item
 
 
-def container_of(node: Node) -> Node:
-    """Return the ``Container`` holding a table's items.
+def container_of(node: Node, name: str) -> Node:
+    """Return the ``Container`` whose body holds a table's key.
 
     Args:
         node: Document, table, or inline table.
+        name: The key.
 
     Returns:
         Node: The underlying container (a document is its own).
@@ -125,6 +126,10 @@ def container_of(node: Node) -> Node:
     Raises:
         None
     """
+    if isinstance(node, OutOfOrderTableProxy):
+        # Several dotted keys, such as match.a and match.b, are one part each
+        # of the table ``match``; edit the part, so the key keeps its line.
+        node = next((part for part in node._tables if name in part), node)
     return node.value if isinstance(node, Table | InlineTable) else node
 
 
@@ -192,7 +197,7 @@ def move_key(root: Node, source: str, target: str) -> None:
     parent, leaf = found
     source_table, (table, _, target_leaf) = source.rpartition(".")[0], target.rpartition(".")
     item = parent[leaf]
-    body = container_of(parent)
+    body = container_of(parent, leaf)
     in_place = table == source_table and isinstance(body, Container)
     destination = parent if in_place else ensure_table(root, table)
     if target_leaf in destination:
@@ -227,8 +232,8 @@ def set_after(root: Node, previous: str, key: str, value: Any) -> None:
     """
     table, _, leaf = key.rpartition(".")
     parent = ensure_table(root, table)
-    body = container_of(parent)
     beside, _, name = previous.rpartition(".")
+    body = container_of(parent, name)
     index = _position(body, name) if beside == table and isinstance(body, Container) else None
     if index is None or index + 1 == len(body.body):
         parent[leaf] = value

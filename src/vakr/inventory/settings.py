@@ -27,16 +27,22 @@ Example:
     '169.254.169.254/32'
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from vakr.config.loader import EffectiveConfig
 from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
-from vakr.inventory.errors import InventoryError, render_issues
-from vakr.inventory.files import inventory_path, read_inventory
+from vakr.inventory.errors import InventoryError, Issue, render_issues
+from vakr.inventory.files import (
+    INVENTORY_FILE,
+    inventory_path,
+    parse_inventory,
+    read_inventory,
+)
 from vakr.inventory.guardrails import ALLOWED_KEY, DEFAULT_DENIED, DENIED_KEY, TargetPolicy
 from vakr.inventory.snapshot import EMPTY
-from vakr.inventory.validate import Checks, validate
+from vakr.inventory.validate import Checks, file_problems, validate
 from vakr.paths import InstallPaths
 
 FILE_KEY = "inventory.file"
@@ -114,6 +120,27 @@ def configured_path(config: EffectiveConfig, config_dir: Path) -> Path:
         None
     """
     return inventory_path(config_dir, config.get(FILE_KEY) or "")
+
+
+def content_problems(raw: bytes) -> Sequence[Issue]:
+    """Check an inventory file's content, as ``vakr config upgrade`` does before it writes.
+
+    Only what the file alone decides: whether a credential or a stored site
+    exists says nothing about a migration, and must not stop an update.
+
+    Args:
+        raw: File content.
+
+    Returns:
+        Sequence[Issue]: Every problem, with paths relative to the file.
+
+    Raises:
+        None
+    """
+    try:
+        return file_problems(parse_inventory(raw, INVENTORY_FILE))
+    except InventoryError as exc:
+        return exc.issues
 
 
 def inventory_problems(config: EffectiveConfig) -> list[str]:

@@ -19,10 +19,11 @@ from typing import Any
 import pytest
 
 from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY, T0
+from vakr.config.records import MAX_FILE_BYTES
 from vakr.domain.ids import DeviceId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED, Device, Site
 from vakr.inventory.errors import InventoryError, render_issues
-from vakr.inventory.files import MAX_FILE_BYTES, inventory_path, read_inventory
+from vakr.inventory.files import inventory_path, read_inventory
 from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy, target_problem
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document

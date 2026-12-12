@@ -32,13 +32,12 @@ from vakr.config.loader import ConfigError, load_effective_config
 from vakr.paths import InstallPaths
 from vakr.policy.engine import explain
 from vakr.policy.errors import PolicyError
-from vakr.policy.files import load_facts_file, load_policy_file
+from vakr.policy.files import POLICIES_FILE, load_facts_file, load_policy_file
 from vakr.policy.keywords import KeywordSet, keywords_from_config
 from vakr.policy.render import render_text, to_dict
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
 
-POLICIES_FILE = "policies.toml"
 """Policies file inside the configuration directory (section 11.1)."""
 
 

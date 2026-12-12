@@ -3462,7 +3462,7 @@ Production hosts reach GitHub either directly or through an enterprise proxy. So
 | CFGM-T03 | Failure | A migration or validation fails | Operator files are byte-identical to before; the update aborts before restart | CFGM-003 |
 | CFGM-T04 | CLI | `new-options` and `--annotate` | The output lists exactly the added options; annotation is idempotent | CFGM-004 |
 | CFGM-T05 | Integration | Skip several releases in one upgrade | Every intermediate migration applies in order | CFGM-002 |
-| CFGM-T06 | CLI | An older file of records, such as `inventory.toml`, without or with a `config_version` | Every reader reads it the same before and after the upgrade and writes nothing; the upgrade keeps comments, mode, and a backup; a second run changes nothing | CFGM-007, CFGM-002 |
+| CFGM-T06 | CLI | An older file of records, `inventory.toml` or `policies.toml`, without or with a `config_version` | Every reader, the collector included, reads it the same before and after the upgrade and writes nothing; the upgrade keeps comments, mode, and a backup; a second run changes nothing | CFGM-007, CFGM-002 |
 | CFGM-T07 | Failure | A file of records does not migrate, or fails its own checks or size bound afterwards | Every operator file is byte-identical to before, `config.toml` included | CFGM-007, CFGM-003 |
 | CFGM-T08 | CLI | `--dry-run` with an older file of records, and with none | The diff names the file; nothing is written; a missing file is no error | CFGM-007, CFGM-003 |
 | CFGM-T09 | CLI | A file of records from a newer release | Every reader and the upgrade refuse it, naming its version and the one this release reads | CFGM-007 |

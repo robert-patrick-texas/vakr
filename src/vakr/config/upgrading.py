@@ -1,19 +1,20 @@
 """``vakr config upgrade``: migrate every operator file after a package upgrade.
 
 The package's install script and ``vakr self-update`` run this. It rewrites
-``config.toml``, the drop-ins, and the inventory file for the release's
-``config_version``, or none of them: one diff, one backup, and one refusal
-when any file does not migrate or is not valid afterwards (CFGM-002,
-CFGM-003, CFGM-007). It then records the release, so ``new-options`` knows
-the previous one (CFGM-004).
+``config.toml``, the drop-ins, the inventory file, and ``policies.toml`` for
+the release's ``config_version``, or none of them: one diff, one backup, and
+one refusal when any file does not migrate or is not valid afterwards
+(CFGM-002, CFGM-003, CFGM-007). It then records the release, so
+``new-options`` knows the previous one (CFGM-004).
 
 Dependencies:
     vakr.lifecycle.configmerge: The migrations, backup, and atomic writes.
-    vakr.inventory: Where the inventory file is, and its own checks.
+    vakr.config.records: The bounded read of the files of records.
+    vakr.inventory.settings, vakr.policy.files: Where they are, and their checks.
     vakr.query.settings: The master time zone, in which backups are named.
 
 Safety:
-    ``--dry-run`` writes nothing. The inventory file is read once, bounded
+    ``--dry-run`` writes nothing. A file of records is read once, bounded
     (E.26), and checked without credentials or storage, so neither can stop
     an update. Messages name files, lines, and keys, never secrets.
 
@@ -24,13 +25,14 @@ Example:
 
 import argparse
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
 from vakr.config import project
 from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
+from vakr.config.records import RecordsError, read_bounded
 from vakr.lifecycle.configmerge import (
     Issue,
     Layer,
@@ -41,75 +43,68 @@ from vakr.lifecycle.configmerge import (
     upgrade,
 )
 from vakr.paths import InstallPaths
+from vakr.policy.errors import PolicyIssue
 from vakr.version import UNKNOWN_VERSION, get_version
 
 
-def inventory_records(config_dir: Path) -> list[RecordFile]:
-    """Find the inventory file, to upgrade it with the other operator files.
+def record_files(config_dir: Path) -> list[RecordFile]:
+    """List the files of records that share the options' version and migrations (CFGM-007).
 
     Args:
         config_dir: Operator configuration directory.
 
     Returns:
-        list[RecordFile]: The file; empty when there is none, or when the
-        configuration that locates it is invalid, which stops the upgrade.
+        list[RecordFile]: The files that exist; empty when the configuration
+        that locates them is invalid, which stops the upgrade anyway.
 
     Raises:
-        UpgradeError: If the file is unreadable or too large (E.26).
+        UpgradeError: If a file is unreadable or too large (E.26).
         OSError: If an operator file cannot be read.
     """
-    # Lazy imports: vakr.inventory imports vakr.config.
-    from vakr.inventory.errors import InventoryError
-    from vakr.inventory.files import check_size, parse_inventory, read_raw
-    from vakr.inventory.settings import configured_path
-    from vakr.inventory.validate import file_problems
+    # Lazy imports: both packages import vakr.config.
+    from vakr.inventory import settings as inventory
+    from vakr.policy import files as policies
 
     found = project.inspect(config_dir)
     if found.issues:
         return []
-    path = configured_path(EffectiveConfig(found.nested()), config_dir)
+    config = EffectiveConfig(found.nested())
+    joined = (
+        (inventory.configured_path(config, config_dir), inventory.content_problems),
+        (config_dir / policies.POLICIES_FILE, policies.content_problems),
+    )
+    return [record for path, check in joined if (record := _record_file(path, check))]
 
-    def located(issues: Iterable) -> list[Issue]:
-        """Name the file in the inventory's own problems.
 
-        Args:
-            issues: Inventory problems, by path inside the file.
+def _record_file(
+    path: Path, problems: Callable[[bytes], Sequence[PolicyIssue]]
+) -> RecordFile | None:
+    """Read one file of records for the upgrade.
 
-        Returns:
-            list[Issue]: The same problems as the upgrade reports them.
+    Args:
+        path: The file.
+        problems: Finds the problems of its content, by path inside the file.
 
-        Raises:
-            None
-        """
-        return [Issue(Origin(str(path)), i.path, i.reason) for i in issues]
+    Returns:
+        RecordFile | None: The file, or ``None`` when it does not exist.
 
-    def check(after: bytes) -> list[Issue]:
-        """Check the migrated inventory with the checks the file alone decides.
-
-        Args:
-            after: Its new content, which longer key names may have made larger.
-
-        Returns:
-            list[Issue]: Problems; any one refuses the upgrade.
-
-        Raises:
-            None
-        """
-        try:
-            check_size(after, path.name)
-            return located(file_problems(parse_inventory(after, path.name)))
-        except InventoryError as exc:
-            return located(exc.issues)
-
+    Raises:
+        UpgradeError: If the file is unreadable or too large.
+    """
+    origin = Origin(str(path))
     try:
-        raw = read_raw(path)
-    except InventoryError as exc:
-        raise UpgradeError(located(exc.issues)) from None
-    return [] if raw is None else [RecordFile(Layer(path, raw), check)]
+        raw = read_bounded(path)
+    except RecordsError as exc:
+        raise UpgradeError([Issue(origin, exc.key, exc.reason)]) from None
+    if raw is None:
+        return None
+    return RecordFile(
+        Layer(path, raw), lambda after: [Issue(origin, i.path, i.reason) for i in problems(after)]
+    )
 
 
 def run_upgrade(args: argparse.Namespace) -> int:
-    """Apply pending config migrations, the inventory file's too, then record the release.
+    """Apply pending config migrations to every operator file, then record the release.
 
     Args:
         args: ``config_dir`` and ``dry_run``.
@@ -129,7 +124,7 @@ def run_upgrade(args: argparse.Namespace) -> int:
     now = datetime.now(read_zone(layout.config_dir)[0])  # the backup's name (ADR-039)
     try:
         result = upgrade(catalog, project.migrations(), layout, project.backup_root(paths),
-                         records=inventory_records(layout.config_dir), dry_run=args.dry_run,
+                         records=record_files(layout.config_dir), dry_run=args.dry_run,
                          now=now)  # fmt: skip
     except UpgradeError as exc:
         report(exc.issues, "config upgrade refused, operator files unchanged")

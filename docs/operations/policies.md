@@ -88,6 +88,8 @@ Many interfaces have no keyword: user ports, SVIs, blank descriptions. Tags and 
 Rules live in `/etc/vakr/policies.toml` as `[[interface_policy.rules]]` entries. The same table can appear in `config.toml` later; the format is identical.
 
 ```toml
+config_version = 2                    # the format of this file; see below
+
 [[interface_policy.rules]]
 name = "access-user-ports"            # unique; shown in explain output
 description = "User ports are not graphed"
@@ -98,6 +100,8 @@ match.ifalias = ["exact:", "user port"]
 ```
 
 Every rule needs a `name` and at least one of `action`, `settings`, or `annotations`. Unknown keys are errors, reported with their path, for example `interface_policy.rules[2].match.colour: unknown key`.
+
+`config_version` says which release's format the file uses. It is the same number as in `config.toml` and `inventory.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)), and a file without it counts as version 1, the oldest format. When a release changes the format, the collector and `vakr policy` still read an older file: they convert it in memory. `vakr config upgrade`, which `vakr self-update` and the package's install script run, rewrites the file together with the other configuration files, or changes none of them. It keeps your comments and makes a backup; [the inventory guide](inventory.md#the-file-and-new-releases) has the details. A file from a newer release is refused. A rules file in JSON, which only `vakr policy` reads, has no version and is not converted.
 
 ### Scope
 
@@ -135,7 +139,7 @@ Every entry under `match` is a list of patterns. A condition matches when **any*
 | `admin_status` | List of `up`, `down`, `testing` | |
 | `oper_status` | List of `up`, `down`, `testing`, `unknown`, `dormant`, `not_present`, `lower_layer_down` | |
 
-The old field names `provider` and `circuit_id` are refused, and the message gives the new ones. `policies.toml` has no version, so `vakr config upgrade` doesn't change it: edit such a rule by hand.
+The old field names `provider` and `circuit_id` are refused, and the message gives the new ones. Edit such a rule by hand.
 
 "Ignored" means globs and `re:` patterns ignore case. `exact:` patterns always compare case, on every field.
 

@@ -28,15 +28,12 @@ from pathlib import Path
 from vakr.app.collector.inventory import InventoryContext, InventorySource
 from vakr.config.loader import EffectiveConfig
 from vakr.inventory.service import InventoryService
-from vakr.policy.files import load_policy_file
+from vakr.policy.files import POLICIES_FILE, load_policy_file
 from vakr.policy.keywords import keywords_from_config
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
 
 _LOG = logging.getLogger(__name__)
-
-POLICIES_FILE = "policies.toml"
-"""The collection rules file in the configuration directory (11.1)."""
 
 
 def load_policy(config_dir: Path) -> Policy:

@@ -4857,14 +4857,15 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 | `port_mbps`, `down_mbps`, `up_mbps` | 0.01 to 10,000,000 Mb/s, at most two decimals; more decimals are refused, never rounded |
 | Rates in storage | whole bits per second (`port_bps`, `down_bps`, `up_bps`), so sums stay exact |
 | Unknown query parameters named in one refusal | at most 20 (`MAX_FIELDS`), each cut at 64 characters; a control or formatting character is shown as `?` (decision 3) |
-| `config_version` of the release | 3 for every operator file, `inventory.toml` included |
+| `config_version` of the release | 3 for every operator file, `inventory.toml` and `policies.toml` included |
+| Lines that the upgrade's preview compares at a time | 2,000, so that a file of 4 MiB doesn't take minutes |
 | Metadata migrations | 0009 the names, 0010 regions and codes, 0011 the circuit fields |
 | `widget_schema` | 2 |
 
 **Names and files.**
 
 1. **One name for each fact, and no old names** (2026-12-12). A site's `timezone` is `time_zone`; an annotation's `provider` is `carrier`, and its `circuit_id` is `carrier_circuit_id`. The names are the same in storage, files, CSV, the API, command options, filters and dashboards. `provider` still names the source of credentials, and `time.timezone` is still the master time zone. ADR-031 allows the break. A CSV file with an old column name is refused, and the message gives the new name.
-2. **`inventory.toml` has a version** (CFGM-007). It takes `config_version` and the same chain of migrations as the other operator files. A file with none is version 1. Every reader, a TOML import included, reads an old file through the migrations in memory. `vakr config upgrade`, which self-update runs, rewrites it. A CSV file has no version, so it is never migrated.
+2. **`inventory.toml` and `policies.toml` have a version** (CFGM-007). Each takes `config_version` and the same chain of migrations as the other operator files. A file with none is version 1. Every reader, a TOML import included, reads an old file through the migrations in memory. `vakr config upgrade`, which self-update runs, rewrites both, all or nothing with the other files. It checks an inventory only by what the file itself decides: a site made in the web UI or a missing credential never stops an update. A CSV file has no version, so it is never migrated.
 3. **The API refuses a query parameter it does not know** (2026-12-12). An ignored filter would list everything and look like an answer. The refusal is 422 `invalid_request`, as for any other bad parameter, and names the parameter, never its value. The build plan said 400; one code for one kind of mistake is simpler for a client.
 4. **Only what a person can type is in part 1** (2026-12-12). `hid`, `circuit_hid`, `carrier_hid`, the other `carriers`, `hostname`, `fqdn`, the operator and the link to hirdir come with the pull, in part 2. Until then they would be empty columns, and adding them later renames nothing.
 

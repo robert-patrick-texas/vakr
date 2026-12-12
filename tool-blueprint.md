@@ -936,7 +936,7 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | API-001 | Provide documented, versioned APIs for inventory, current state, history, dashboards, collector health, and permitted admin actions. |
 | API-002 | Public APIs expose stable UUIDs/opaque identifiers, not database row IDs. |
 | API-003 | Provide supported read-only integration through API and/or database views. |
-| API-004 | The initial API prefix shall be `/api/v1`; incompatible changes require a new major API version or documented transition. |
+| API-004 | The initial API prefix shall be `/api/v1`; incompatible changes require a new major API version or documented transition. An endpoint shall refuse a query parameter it does not declare and name it, after authorization, so a client that sends a renamed or removed parameter is never answered as if it had sent none. |
 | API-005 | List endpoints shall support bounded pagination, filtering, stable sorting, and total/continuation metadata. |
 | API-006 | History endpoints shall require bounded time ranges and return the actual resolution, timezone, quality fields, and truncation status. |
 | API-007 | Errors shall use a stable envelope containing code, message, request ID, and field details without secrets or stack traces. |

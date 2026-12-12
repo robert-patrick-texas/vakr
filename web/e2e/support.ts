@@ -43,7 +43,17 @@ export const test = playwrightTest.extend<
 		current = undefined;
 	},
 	degraded: async ({ files }, use, info) => use(await files.get('no-telemetry', info.file)),
-	baseURL: async ({ normal }, use) => use(normal.url)
+	baseURL: async ({ normal }, use) => use(normal.url),
+	// The API refuses a query parameter it does not declare (API-004): no page may send one.
+	page: async ({ page }, use) => {
+		const refused: string[] = [];
+		page.on('response', (answer) => {
+			if (answer.status() === 422 && answer.request().method() === 'GET')
+				refused.push(answer.url());
+		});
+		await use(page);
+		expect(refused).toEqual([]);
+	}
 });
 
 /**

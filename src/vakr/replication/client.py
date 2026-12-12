@@ -8,6 +8,10 @@ Certificate and host-name checks are always on: the settings come from
 ``vakr.lifecycle.egress``, which offers no way to turn them off. Redirects
 are never followed, so the token cannot travel to another host.
 
+The two nodes are updated one by one, and a partner refuses a query
+parameter its release does not declare (API-004). So a puller may send a
+new parameter only to a partner known to take it.
+
 Dependencies:
     vakr.lifecycle.egress: Strict-TLS client, settings, and errors.
 

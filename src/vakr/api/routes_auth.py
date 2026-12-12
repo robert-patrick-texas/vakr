@@ -44,7 +44,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.cookies import clear_session_cookie, cookie_allowed, set_session_cookie
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
-from vakr.api.principals import client_view, current_principal, on_socket, session_token
+from vakr.api.principals import Viewer, client_view, on_socket, session_token
 from vakr.api.responses import view_response
 from vakr.api.schemas import SessionInfo
 from vakr.auth import LoginOutcome, Principal, PrincipalKind
@@ -223,9 +223,7 @@ async def logout(request: Request, context: Context) -> Response:
     responses={401: {"model": ErrorEnvelope, "description": "not signed in"}},
     summary="Who am I (role, time zone, CSRF token, expiry)",
 )
-async def session(
-    context: Context, principal: Annotated[Principal | None, Depends(current_principal)]
-) -> JSONResponse:
+async def session(context: Context, principal: Viewer) -> JSONResponse:
     """Describe the caller.
 
     Args:
@@ -236,9 +234,6 @@ async def session(
         JSONResponse: ``SessionInfo``.
 
     Raises:
-        ApiError: 401 when anonymous.
+        None
     """
-    if principal is None:
-        raise ApiError(401, "unauthenticated", "sign in first",
-                       headers={"WWW-Authenticate": 'Bearer realm="vakr"'})  # fmt: skip
     return view_response(await call(session_info, context, principal))

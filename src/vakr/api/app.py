@@ -58,6 +58,7 @@ from vakr.api.openapi import ANONYMOUS_PATHS, describe_security
 from vakr.api.principals import csrf_guard
 from vakr.api.replication_auth import peer_guard
 from vakr.api.settings import ApiSettings
+from vakr.api.unknown_parameters import refuse_unknown_parameters
 
 type WebMount = Callable[[FastAPI], None]
 """Attaches a web front end to the app (routes or a static mount outside ``/api/``)."""
@@ -74,6 +75,7 @@ DESCRIPTION = (
     "On the monitoring node, the Unix socket `/run/vakr/api.sock` authorizes by the "
     "connecting account (root and vakr-admin: admin; vakr-view and vakr: operator). "
     "Errors use one envelope: `code`, `message`, `request_id`, `fields`. "
+    "A query parameter that the endpoint does not list is refused with 422, which names it. "
     "Lists page with `limit` and `cursor` and answer `page.next_cursor`. "
     "Times are UTC ISO 8601 with `Z`; a missing value is `null`, never 0."
 )
@@ -123,6 +125,7 @@ def create_app(context: ApiContext | None = None, *, web: WebMount | None = None
     for module in _ROUTERS:
         v1.include_router(module.router)
     app.include_router(v1)
+    refuse_unknown_parameters(app)
     if web is not None:
         web(app)
     app.state.vakr = context

@@ -146,12 +146,13 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
   | 409 | `conflict` | The decision is not possible (the review is closed, or the interface is on another device) |
   | 413 | `body_too_large` | Body over `api.max_body_bytes` |
   | 415 | `unsupported_media_type` | A sign-in that is not JSON |
-  | 422 | `invalid_request` | A parameter out of bounds; `fields` names it |
+  | 422 | `invalid_request` | A parameter out of bounds, or a query parameter the endpoint does not take; `fields` names it |
   | 429 | `throttled`, `too_many_requests` | Sign-in throttling; see `Retry-After` |
   | 500 | `internal_error` | A failure inside vakr; the log names the request ID |
   | 503 | `storage_unavailable`, `busy`, `unavailable` | The metadata database cannot be read; password checks are saturated |
 
   Every answer, error or not, carries `X-Request-ID`. A trusted proxy may send its own `X-Request-ID` (1 to 64 letters, digits, `.`, `_`, `-`), and vakr then uses it.
+- **Query parameters.** An endpoint refuses a query parameter it does not take, and the answer names that parameter and the ones it does take (API-004). So a misspelled filter, or one a release renamed, never answers with everything. Sign-in and role come first: without them the answer is 401 or 403.
 - **Lists** take `limit` (1 to 500, default 100) and `cursor`, and answer `page`: `{"limit", "total", "next_cursor"}`. Pass `next_cursor` back as `cursor` and change nothing else; it is `null` on the last page (API-005). Cursors are opaque and at most 1,024 characters. Sites, tags, groups, collectors, identity history, and reviews use the store's keyset cursors, so a record added while you page never repeats or skips a row. Device and interface lists are ordered by live status or traffic, so their cursor is a position in a freshly computed order: a device whose status changes between two page requests can move across the page boundary.
 - **Headers** on every answer: `Content-Security-Policy` (same origin only, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`, a restrictive `Permissions-Policy`, and, under `/api/`, `Cache-Control: no-store`. The web UI's pages add the SHA-256 hash of their bootstrap script to `script-src` and are `Cache-Control: no-cache`; its hashed files are cacheable for a year ([web UI](web-ui.md), Appendix E.31).
 

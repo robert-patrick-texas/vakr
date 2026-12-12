@@ -8,6 +8,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### Changed
 
+- **The API refuses a query parameter that the endpoint does not take** (the Architect's decision of 2026-12-12; API-004, API-T03). Before, it ignored one, so a misspelled or renamed filter answered with everything. The answer is 422 `invalid_request`. It names the parameter and the ones the endpoint takes, and `fields` lists each unknown one. Check scripts and links that call the API: remove any parameter that [the API page](docs/operations/api.md) does not list. Sign-in and role are still checked first, with 401 and 403. The web pages and the OpenAPI document ignore unknown parameters as before.
 - Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now says how vakr's inventory joins hirdir: regions as records, devices rolled up to sites with locations left in hirdir, unique site codes, utilization measured against a circuit's rate, inventory read from a bundle that hirdir writes, first matches confirmed by a person, who adds, removes and moves devices, and a build in two parts (META-006, META-008, RATE-008). Blueprint Appendix E.41 holds the bounds and the rules of the first part (META-014, META-015).
 
 ## 0.7.0 - 2026-12-12

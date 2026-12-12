@@ -6,7 +6,9 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-Regions are now records that can be inside one another, and a circuit has its own download and upload rates, against which vakr measures utilization. Sites and circuits take the field names that hirdir uses, so some names change in files, CSV columns and the API. Read the Additional Notes before you update.
+## 0.8.0 - 2026-12-12
+
+Regions are now records that can be inside one another, and a circuit has its own download and upload rates, against which vakr measures utilization. Sites and circuits take the field names that hirdir uses, so some names change in files, CSV columns and the API. This release has breaking changes: read the Additional Notes before you update.
 
 ### New
 
@@ -67,6 +69,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 
 - **Before you update from 0.7.0 or earlier, check the files as the services read them,** and correct what is reported: `sudo -u vakr vakr config validate`, and if you have a `policies.toml`, `sudo -u vakr vakr policy validate /etc/vakr/policies.toml`. The old release's self-update doesn't check them first. If a file holds a mistake that the running services haven't read yet, the restart at the end of its update or rollback stops them. From this release on, `sudo vakr config validate` makes the whole check.
 - **Also before you update:** if `inventory.toml` has a `contracted_bps` above 10,000,000,000,000 (10 Tb/s), correct it. It can only be a typing error, and vakr refuses the file. `vakr self-update` then goes back to the previous release by itself. With `apt`, the services keep running the previous release: don't restart vakr or reboot, correct the file at once, then run `sudo dpkg-reconfigure vakr`.
+- The update changes the configuration to `config_version` 3 and `metadata.db` to schema 11. It leaves `telemetry.db` as it is. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release. If the timer is on, do the checks above before its next daily run.
 - **After an update from 0.7.0 or earlier, look once:** `sudo vakr check health`, and `systemctl is-active vakr-collector vakr-api`. If the health check says that the installation is not finished: run `sudo vakr config validate`, correct what it names, then run `sudo dpkg-reconfigure vakr`. The old release's self-update runs this update. It takes the update back when a service has failed, because it asks this release's `vakr check health`. But it doesn't notice a service that starts and dies again and again. Nor can it tell a service that had already failed before the update: put that one right first, or disable it. If a service that you use isn't `active`, `journalctl -u vakr-collector` or `journalctl -u vakr-api` says why. To start the services again, run `sudo systemctl reset-failed vakr-collector.service vakr-api.service`, then `sudo systemctl restart vakr.target`.
 - **After you update, three things look different.** The percentages of every circuit with a contracted rate change, those of the past included, because they are now measured against that rate. A code that was also another site's code or name is gone: the Sites page shows which sites have none. And the first `vakr inventory plan` may list changes that you didn't make (next note).
 - **Run `vakr inventory plan` after the update, before you apply.** It can show three kinds of lines that come from the update itself:

@@ -392,9 +392,15 @@ interval or slower, and is not on the collection path either.
 - A data migration makes a region record from each `region` text, with no parent, and
   each site refers to it. Texts that differ only in case or outer spaces become one
   region. Devices keep their sites.
-- Site codes stay as they are. Where two sites have one code, without regard to case, the
-  migration clears the code of both, and the Sites page shows the sites with no code. A
-  blank code is no longer filled in.
+- Site codes stay as they are, with two exceptions, both without regard to case. Where two
+  sites have one code, the migration clears the code of both. It also clears a code that is
+  another site's name, so that a device still finds the site it named (the Architect,
+  2026-12-12). The Sites page shows the sites with no code. A blank code is no longer filled
+  in, and the next `vakr inventory apply` clears one that vakr had filled in, unless the file
+  states it.
+- The old codes, region texts and contracted rates stay in the database, unused. A migration
+  that deletes data needs an operator's consent, which would stop every package update (the
+  Architect, 2026-12-12).
 - A peer receives regions by metadata replication, as it receives sites.
 - API fields and filters change name. ADR-031 allows this before enterprise readiness,
   and the changelog marks each change.

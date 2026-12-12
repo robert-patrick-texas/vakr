@@ -25,7 +25,7 @@ Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record
 	};
 	const NOTES: Record<Field, string> = {
 		name: 'Unique, retired sites included.',
-		code: 'Optional, such as DAL1. Unique, in any case.',
+		code: 'Optional, such as DAL1. Unique; capitals don’t count.',
 		region: 'An existing region: its name, code or path.',
 		time_zone:
 			'IANA name, such as America/Chicago. Information only: times show in the master time zone.',

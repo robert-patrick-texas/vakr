@@ -40,7 +40,7 @@ test('12.6, E.41 #16: Show capacity draws a line for each direction', async ({ p
 test('META-007: the interface page says which direction each rate is', async ({ page }) => {
 	const facts = page.getByRole('region', { name: 'Identity and circuit' });
 	await openInterface(page, 'core1/Gi0/0/1');
-	await expect(facts).toContainText('500 Mb/s down (in), 50.0 Mb/s up (out)');
+	await expect(facts).toContainText('500 Mb/s down (in), 50 Mb/s up (out)');
 	await expect(facts).toContainText('Internet');
 	await openInterface(page, 'edge-a/Gi0/0/0');
 	await expect(facts).toContainText('100 Mb/s in both directions');

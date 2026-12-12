@@ -7,13 +7,12 @@
  *
  * @example
  * ```ts
- * circuitRates(500, 50); // '500 Mb/s down (in), 50.0 Mb/s up (out)'
+ * circuitRates(500, 50); // '500 Mb/s down (in), 50 Mb/s up (out)'
  * ```
  *
  * @packageDocumentation
  */
 import type { AnnotationOut } from '#lib/api/types.ts';
-import { bitRate } from './units.ts';
 
 /** A circuit's type as the API names it. */
 export type CircuitType = NonNullable<AnnotationOut['circuit_type']>;
@@ -30,13 +29,13 @@ export const CIRCUIT_TYPES: Record<CircuitType, string> = {
 };
 
 /**
- * Format megabits per second.
+ * Format a rate that a person typed, with every digit of it.
  *
  * @param mbps - Megabits per second, or `null` when not set.
- * @returns Such as `100 Mb/s`, or `—`.
+ * @returns Such as `155.52 Mb/s`, or `—`.
  */
 export function megabits(mbps: number | null): string {
-	return bitRate(mbps === null ? null : mbps * 1e6);
+	return mbps === null ? '—' : `${mbps.toLocaleString('en-US')} Mb/s`;
 }
 
 /**

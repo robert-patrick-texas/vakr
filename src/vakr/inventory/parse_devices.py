@@ -19,6 +19,7 @@ Example:
 from collections.abc import Collection
 
 from vakr.domain.enums import AddressFamily, AdminState, ReachabilityStrategy
+from vakr.domain.references import MAX_REFERENCE
 from vakr.inventory import parse_fields as fields
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import DeviceEntry
@@ -54,7 +55,7 @@ def parse_device(
     name = fields.name(r, "name", required=True)
     address = fields.address(r, family, required=not partial)
     entry = DeviceEntry(
-        at, name or "", address or "", site=fields.name(r, "site"),
+        at, name or "", address or "", site=fields.name(r, "site", limit=MAX_REFERENCE),
         credential=fields.name(r, "credential"), tags=fields.labels(r, "tags"),
         groups=fields.labels(r, "groups"), comment=fields.comment(r),
         admin_state=fields.enum_value(r, "admin_state", AdminState) or AdminState.ENABLED,

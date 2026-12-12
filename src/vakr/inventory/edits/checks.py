@@ -20,7 +20,8 @@ Safety:
 Example:
     >>> from vakr.inventory.edits.device_fields import parse_device
     >>> entry = parse_device({"name": "edge9", "address": "192.0.2.9"})
-    >>> device_findings(entry, (), (), Checks(), None)[1][0].path
+    >>> places = place(InventoryFile("edit"), EMPTY, FILE_OWNER)
+    >>> device_findings(entry, (), places, Checks(), None)[1][0].path
     'credential'
 """
 
@@ -28,11 +29,12 @@ from collections.abc import Sequence
 
 from vakr.domain.enums import AdminState
 from vakr.domain.ids import DeviceId
-from vakr.domain.inventory import Device, Site
+from vakr.domain.inventory import Device
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import DeviceEntry, InventoryFile
-from vakr.inventory.snapshot import Snapshot
+from vakr.inventory.placing import Placed
+from vakr.inventory.snapshot import EMPTY
 from vakr.inventory.validate import Checks, validate
 
 _AT = "devices[0]."
@@ -88,7 +90,7 @@ def _conflicts(entry: DeviceEntry, devices: Sequence[Device], self_id: DeviceId 
 
 
 def device_findings(
-    entry: DeviceEntry, devices: Sequence[Device], sites: Sequence[Site], checks: Checks,
+    entry: DeviceEntry, devices: Sequence[Device], places: Placed, checks: Checks,
     self_id: DeviceId | None,
 ) -> tuple[list[Issue], list[Issue]]:  # fmt: skip
     """Run every check of one device edit.
@@ -96,7 +98,7 @@ def device_findings(
     Args:
         entry: The device as the edit would leave it.
         devices: Every stored device, retired ones included.
-        sites: Every stored site.
+        places: The stored regions and sites.
         checks: Credential names and target guardrails, as ``vakr inventory apply`` uses.
         self_id: The device being changed, or ``None`` for a new one.
 
@@ -106,6 +108,8 @@ def device_findings(
     Raises:
         None
     """
-    found = validate(InventoryFile("edit", devices=(entry,)), Snapshot(tuple(sites)), checks)
+    found = validate(InventoryFile("edit", devices=(entry,)), EMPTY, checks, places)
     problems = [_field(i) for i in found.problems]
+    if why := places.site_names.problem(entry.site):
+        problems.append(Issue("site", why))
     return problems + _conflicts(entry, devices, self_id), [_field(i) for i in found.warnings]

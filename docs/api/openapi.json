@@ -1296,7 +1296,7 @@
           "site": {
             "anyOf": [
               {
-                "maxLength": 255,
+                "maxLength": 4383,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1304,7 +1304,7 @@
                 "type": "null"
               }
             ],
-            "description": "An existing site's name.",
+            "description": "A site's name, code, path, or UUID.",
             "title": "Site"
           },
           "tags": {
@@ -1536,7 +1536,7 @@
           "site": {
             "anyOf": [
               {
-                "maxLength": 255,
+                "maxLength": 4383,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1544,7 +1544,7 @@
                 "type": "null"
               }
             ],
-            "description": "An existing site's name; null: no site.",
+            "description": "A site's name, code, path, or UUID; null: no site.",
             "title": "Site"
           }
         },
@@ -1696,7 +1696,7 @@
           "site": {
             "anyOf": [
               {
-                "maxLength": 255,
+                "maxLength": 4383,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1704,7 +1704,7 @@
                 "type": "null"
               }
             ],
-            "description": "An existing site's name.",
+            "description": "A site's name, code, path, or UUID.",
             "title": "Site"
           },
           "tags": {
@@ -5927,7 +5927,7 @@
                 "type": "null"
               }
             ],
-            "description": "Short code; unique, in any case.",
+            "description": "Short code. Unique; capitals don't count.",
             "title": "Code"
           },
           "description": {
@@ -6084,7 +6084,7 @@
                 "type": "null"
               }
             ],
-            "description": "Short code; unique, in any case.",
+            "description": "Short code. Unique; capitals don't count.",
             "title": "Code"
           },
           "description": {

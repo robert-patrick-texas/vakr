@@ -37,8 +37,8 @@ from uuid import UUID
 
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import RegionId, SiteId, parse_uuid
-from vakr.domain.region_tree import RegionTree, join_path
-from vakr.domain.regions import PATH_SEPARATOR, fold_case
+from vakr.domain.region_tree import RegionTree
+from vakr.domain.regions import PATH_SEPARATOR, fold_case, join_path
 
 MAX_LISTED = 5
 """Most paths one refusal lists; it counts the rest (E.41)."""
@@ -123,6 +123,21 @@ class References[I: UUID]:
         if self._find(self._retired, text):
             raise ValidationError(f"{self._kind} {shown} is retired")
         raise ValidationError(f"no {self._kind} {shown}")
+
+    def knows(self, text: str) -> bool:
+        """Tell whether a reference fits any record, retired or not.
+
+        Args:
+            text: A UUID, a name, a code, or a path.
+
+        Returns:
+            bool: ``False`` when ``read`` would call it unknown.
+
+        Raises:
+            None
+        """
+        text = text.strip()
+        return bool(self._find(self._used, text) or self._find(self._retired, text))
 
     def write(self, place_id: I) -> str:
         """Return the shortest reference that reads back as a record.

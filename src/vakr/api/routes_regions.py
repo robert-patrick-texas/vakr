@@ -55,7 +55,7 @@ from vakr.api.schemas_regions import (
 )
 from vakr.domain.ids import RegionId
 from vakr.domain.paging import PageRequest, paginate
-from vakr.domain.region_tree import join_path
+from vakr.domain.regions import join_path
 from vakr.inventory.edits.region_writes import RegionRecord
 from vakr.inventory.edits.regions import RegionEditor
 from vakr.query import to_jsonable

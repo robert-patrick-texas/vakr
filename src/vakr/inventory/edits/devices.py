@@ -29,6 +29,7 @@ Example:
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Any
 
 from vakr.domain.enums import AdminState
@@ -47,8 +48,9 @@ from vakr.inventory.edits.device_writes import (
 )
 from vakr.inventory.edits.fields import changed_field, only_keys
 from vakr.inventory.edits.ownership import require_api_owner
-from vakr.inventory.edits.records import DeviceRecord, audit, stored_device
+from vakr.inventory.edits.records import DeviceRecord, audit, stored_device, stored_places
 from vakr.inventory.model import DeviceEntry
+from vakr.inventory.places import load_site_names
 from vakr.inventory.plan import device_diff
 from vakr.inventory.plan_model import diff
 from vakr.inventory.validate import Checks
@@ -118,7 +120,9 @@ class DeviceEditor:
         """
         with self._metadata() as uow:
             device = uow.devices.get(device_id)
-            return DeviceRecord(stored_device(uow, device)) if device else None
+            return (
+                DeviceRecord(stored_device(uow, device, load_site_names(uow))) if device else None
+            )
 
     def create(self, fields: Mapping[str, Any], *, actor: str, request_id: str | None = None
                ) -> DeviceRecord:  # fmt: skip
@@ -139,15 +143,18 @@ class DeviceEditor:
         entry = parse_device(only_keys(fields, DEVICE_KEYS))
         now = self._clock.now_utc()
         with self._metadata() as uow:
-            warnings = checked(uow, entry, None, self._checks())
+            places = stored_places(uow)
+            sites = places.site_names
+            entry = replace(entry, site=sites.same(entry.site))
+            warnings = checked(uow, entry, None, self._checks(), places)
             base = Device(DeviceId(new_id(DeviceId)), entry.name, entry.address, API_MANAGED,
                           now, now, address_family=entry.address_family)  # fmt: skip
-            device = uow.devices.add(record_of(uow, base, entry, now))
+            device = uow.devices.add(record_of(uow, base, entry, now, sites))
             require_open_site(uow, device, entry.site)
             changes = ("created", *_created(entry))
             audit(uow, now, actor, "device.create", ("device", device.id),
                   f"{device.name}: {'; '.join(changes)}", request_id)  # fmt: skip
-            record = DeviceRecord(stored_device(uow, device), changes, tuple(warnings))
+            record = DeviceRecord(stored_device(uow, device, sites), changes, tuple(warnings))
             uow.commit()
         return record
 
@@ -176,16 +183,19 @@ class DeviceEditor:
             device = uow.devices.get(device_id)
             if device is None:
                 raise NotFoundError("device", device_id)
-            stored = stored_device(uow, device)
+            places = stored_places(uow)
+            sites = places.site_names
+            stored = stored_device(uow, device, sites)
             entry = parse_device(device_table(stored) | only_keys(changes, DEVICE_KEYS))
+            entry = replace(entry, site=sites.same(entry.site))
             details = device_diff(entry, stored)
             require_api_owner("device", device.name, device.managed_by,
                               [changed_field(d) for d in details])  # fmt: skip
             if not details:
                 return DeviceRecord(stored)
-            warnings = checked(uow, entry, device.id, self._checks())
-            record = store_change(uow, stored, entry, details, author, version=version,
-                                  warnings=tuple(warnings))  # fmt: skip
+            warnings = checked(uow, entry, device.id, self._checks(), places)
+            record = store_change(uow, stored, entry, details, author, sites=sites,
+                                  version=version, warnings=tuple(warnings))  # fmt: skip
             uow.commit()
         return record
 
@@ -212,9 +222,10 @@ class DeviceEditor:
             device = uow.devices.get(device_id)
             if device is None:
                 raise NotFoundError("device", device_id)
+            sites = load_site_names(uow)
             if device.admin_state is AdminState.RETIRED:
-                return DeviceRecord(stored_device(uow, device))
+                return DeviceRecord(stored_device(uow, device, sites))
             require_api_owner("device", device.name, device.managed_by, ["admin_state"])
-            record = store_retire(uow, device, author, version=version)
+            record = store_retire(uow, device, author, sites=sites, version=version)
             uow.commit()
         return record

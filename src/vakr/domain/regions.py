@@ -25,6 +25,7 @@ Example:
     (True, 'americas')
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from string import ascii_lowercase, ascii_uppercase
 
@@ -80,6 +81,38 @@ def name_problem(name: str, stored: str | None = None) -> str | None:
     if PATH_SEPARATOR not in name or name == stored:
         return None
     return f"must not contain {PATH_SEPARATOR!r}, which separates the names in a path"
+
+
+def join_path(names: Iterable[str]) -> str:
+    """Write a path the way vakr shows it.
+
+    Args:
+        names: The names from the top region down.
+
+    Returns:
+        str: Such as ``Americas > Central``.
+
+    Raises:
+        None
+    """
+    return f" {PATH_SEPARATOR} ".join(names)
+
+
+def loop_reason(names: Iterable[str]) -> str:
+    """Describe a loop, naming no more regions than the longest allowed path and one.
+
+    Args:
+        names: The names from the top down; the first one is also the last.
+
+    Returns:
+        str: The reason that refuses it.
+
+    Raises:
+        None
+    """
+    found = list(names)
+    shown = found[: MAX_REGION_DEPTH + 1] + ["..."] * (len(found) > MAX_REGION_DEPTH + 1)
+    return f"would put a region inside itself: {join_path(shown)}"
 
 
 @dataclass(frozen=True, slots=True)

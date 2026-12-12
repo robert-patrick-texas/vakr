@@ -42,11 +42,13 @@ from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change, store_retire
 from vakr.inventory.edits.devices import ChecksSource
 from vakr.inventory.edits.ownership import FileManagedError
-from vakr.inventory.edits.records import stored_device
+from vakr.inventory.edits.records import stored_device, stored_places
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
+from vakr.inventory.places import SiteNames, load_site_names
+from vakr.inventory.placing import Placed
 from vakr.inventory.plan import device_diff
-from vakr.inventory.reads import all_devices, all_sites
+from vakr.inventory.reads import all_devices
 from vakr.inventory.snapshot import StoredDevice
 from vakr.inventory.validate import Checks
 from vakr.ports.clock import Clock
@@ -106,12 +108,12 @@ def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId]) -> list[Devi
     return found
 
 
-def _require_site(uow: MetadataUnitOfWork, site: str | None) -> None:
-    """Refuse a move to a site that does not exist or is retired.
+def _require_site(sites: SiteNames, site: str | None) -> None:
+    """Refuse a move to a site that does not exist, is retired, or is not the only one named so.
 
     Args:
-        uow: The open unit of work.
-        site: The site's name, or ``None`` for no site.
+        sites: The names of the stored sites.
+        site: A reference to the site, or ``None`` for no site.
 
     Returns:
         None
@@ -119,22 +121,20 @@ def _require_site(uow: MetadataUnitOfWork, site: str | None) -> None:
     Raises:
         InventoryError: At ``site`` (422).
     """
-    found = uow.sites.get_by_name(site) if site is not None else None
-    if site is not None and found is None:
-        raise InventoryError("move", [Issue("site", f"no site {site!r}")])
-    if found is not None and found.retired:
-        raise InventoryError("move", [Issue("site", f"site {site!r} is retired")])  # E.37
+    if why := sites.problem(site):
+        raise InventoryError("move", [Issue("site", why)])
 
 
-def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, checks: Checks
-           ) -> tuple[list[Move], list[DeviceId]]:  # fmt: skip
+def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, checks: Checks,
+           places: Placed) -> tuple[list[Move], list[DeviceId]]:  # fmt: skip
     """Check every device as its own edit would be; collect each problem by position.
 
     Args:
         uow: The open unit of work.
         found: The devices, in request order.
-        site: The site's name, or ``None``.
+        site: The text that names the site, or ``None``.
         checks: Credential names and target guardrails.
+        places: The stored regions and sites.
 
     Returns:
         tuple[list[Move], list[DeviceId]]: The moves, and the devices already there.
@@ -142,12 +142,12 @@ def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, check
     Raises:
         InventoryError: Every problem, at ``devices[n].<field>`` (422).
     """
-    devices, sites = all_devices(uow), all_sites(uow)
+    devices = all_devices(uow)
     moves: list[Move] = []
     same: list[DeviceId] = []
     problems: list[Issue] = []
     for n, device in enumerate(found):
-        stored = stored_device(uow, device)
+        stored = stored_device(uow, device, places.site_names)
         if stored.site == site:
             same.append(device.id)
             continue
@@ -156,7 +156,7 @@ def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, check
         except InventoryError as exc:
             problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in exc.issues]
             continue
-        bad, _ = device_findings(entry, devices, sites, checks, device.id)
+        bad, _ = device_findings(entry, devices, places, checks, device.id)
         problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in bad]
         moves.append((stored, entry, device_diff(entry, stored)))
     if problems:
@@ -192,7 +192,7 @@ class DeviceBulkEditor:
 
         Args:
             device_ids: 1 to ``MAX_BULK_DEVICES`` distinct devices, retired ones allowed.
-            site: An existing site's name, or ``None`` for no site.
+            site: A reference to a site in use, or ``None`` for no site.
             actor: Who moves them.
             request_id: The API request, if any.
 
@@ -208,10 +208,12 @@ class DeviceBulkEditor:
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
             found = _found(uow, device_ids)
-            _require_site(uow, site)
-            moves, same = _moves(uow, found, site, self._checks())
+            places = stored_places(uow)
+            sites = places.site_names
+            _require_site(sites, site)
+            moves, same = _moves(uow, found, sites.same(site), self._checks(), places)
             for stored, entry, details in moves:
-                store_change(uow, stored, entry, details, author, version=None)
+                store_change(uow, stored, entry, details, author, sites=sites, version=None)
             uow.commit()
         return BulkOutcome(tuple(m[0].device.id for m in moves), tuple(same))
 
@@ -236,8 +238,9 @@ class DeviceBulkEditor:
         with self._metadata() as uow:
             found = _found(uow, device_ids)
             changed = [d.id for d in found if d.admin_state is not AdminState.RETIRED]
+            sites = load_site_names(uow)
             for device in found:
                 if device.admin_state is not AdminState.RETIRED:
-                    store_retire(uow, device, author, version=None)
+                    store_retire(uow, device, author, sites=sites, version=None)
             uow.commit()
         return BulkOutcome(tuple(changed), tuple(d.id for d in found if d.id not in changed))

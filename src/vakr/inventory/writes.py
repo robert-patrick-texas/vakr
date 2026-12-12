@@ -2,11 +2,12 @@
 
 - ``found`` and ``annotate`` serve ``inventory apply`` and ``interface claim``
   (META-008, E.19).
-- ``retired_meanwhile`` and ``require_open_sites`` keep a device away from a
-  retired site (E.37 decision 14). Validation reads sites before the first
-  write; a site an admin retires in between would still be named. So after
-  its writes, every writer reads each site it gave a device again, by UUID,
-  inside the write transaction, which sees every committed change.
+- ``retired_meanwhile`` and ``retired_region`` keep a device away from a
+  retired site, and a site from a retired region (E.37 decision 14, E.41).
+  Validation reads them before the first write; one that an admin retires in
+  between would still be named. So after its writes, every writer reads each
+  place it gave a record again, by UUID, inside the write transaction, which
+  sees every committed change.
 
 Dependencies:
     vakr.inventory.catalog, plan_interfaces: Tags and the wanted annotation.
@@ -19,7 +20,6 @@ Example:
     1
 """
 
-from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
@@ -29,10 +29,11 @@ from vakr.domain.ids import InterfaceId, SiteId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Site
 from vakr.inventory.catalog import ensure_tags
-from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.model import FILE_OWNER, AnnotationEntry, DeviceEntry, SiteEntry
+from vakr.inventory.model import (
+    FILE_OWNER,
+    AnnotationEntry,
+)
 from vakr.inventory.plan_interfaces import wanted_annotation
-from vakr.inventory.plan_model import InventoryPlan
 from vakr.ports.metadata import MetadataUnitOfWork
 
 FROM_FILE = "Created from inventory.toml."
@@ -130,29 +131,3 @@ def retired_region(uow: MetadataUnitOfWork, site: Site | None) -> str | None:
     if region is None or not region.retired:
         return None
     return f"region {region.name!r} is retired: restore it first, or choose another region"
-
-
-def require_open_sites(uow: MetadataUnitOfWork, plan: InventoryPlan, sites: Mapping[str, SiteId]
-                       ) -> None:  # fmt: skip
-    """Refuse a plan that left a device or a site in a place retired meanwhile (E.37 #14, E.41 #7).
-
-    Args:
-        uow: The unit of work, after the plan's writes and before its commit.
-        plan: The plan just written.
-        sites: Site UUID by name, as the writes used them.
-
-    Returns:
-        None
-
-    Raises:
-        InventoryError: At ``devices[n].site`` or ``sites[n].region`` for each; nothing is
-            committed.
-    """
-    problems = [Issue(f"{e.at}.site", why) for c in plan.changes
-                if isinstance(e := c.entry, DeviceEntry) and e.site
-                and (why := retired_meanwhile(uow, sites.get(e.site), e.site))]  # fmt: skip
-    problems += [Issue(f"{e.at}.region", why) for c in plan.changes
-                 if isinstance(e := c.entry, SiteEntry) and e.region
-                 and (why := retired_region(uow, uow.sites.get(sites[e.name])))]  # fmt: skip
-    if problems:
-        raise InventoryError(plan.source, problems)

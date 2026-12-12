@@ -40,6 +40,7 @@ from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_data import load_export
 from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
+from vakr.inventory.places import load_site_names
 from vakr.inventory.service import InventoryService
 from vakr.inventory.snapshot import load_snapshot
 from vakr.inventory.validate import Checks, validate
@@ -256,12 +257,14 @@ def test_e37_a_device_write_refuses_a_site_retired_meanwhile() -> None:
     site = fleet.site("dal1", "DAL1")
     device = fleet.device("edge1", poll_address="192.0.2.10")
     with fleet.uow() as uow:
-        stored = stored_device(uow, device)
+        sites = load_site_names(uow)
+        stored = stored_device(uow, device, sites)
         entry = parse_device(device_table(stored) | {"site": "dal1"})
         uow.sites.update(replace(site, retired=True), writer=API_MANAGED)  # another admin
         with pytest.raises(InventoryError, match="retired while this change was made"):
             store_change(uow, stored, entry, ("site: none -> dal1",),
-                         Author("alice", None, fleet.clock.now_utc()), version=None)  # fmt: skip
+                         Author("alice", None, fleet.clock.now_utc()), sites=sites,
+                         version=None)  # fmt: skip
 
 
 def test_e37_a_rename_warns_when_the_file_names_the_site(tmp_path: Path) -> None:

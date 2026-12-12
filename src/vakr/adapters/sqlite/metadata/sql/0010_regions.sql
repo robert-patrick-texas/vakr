@@ -8,8 +8,9 @@
 --   nothing changes and the database stays at schema 9. Fix the cause and rerun `vakr db
 --   migrate`, or restore the backup `vakr db migrate` took first. Self-update's rollback
 --   restores the metadata.db it backed up before the update, at schema 9 (E.14).
--- data-volume: Copies the site table twice; at most 10,000 rows (E.26). Finishes in well
---   under a second.
+-- data-volume: Copies the site table twice, at most 10,000 rows (E.26), and reads the
+--   interfaces once for an index that only this migration uses. Takes about half a second
+--   with 100,000 interfaces.
 -- test-impact: MIG-002 and CFG-015 (schema 9 upgrades with every site, device and tag in
 --   place, and with the same regions on both nodes); the metadata contract suites run on
 --   this schema.
@@ -70,6 +71,10 @@ INSERT INTO site_before_0010 (site_id, code, region) SELECT id, code, region FRO
 -- SQLite cannot drop the UNIQUE of a column, and a renamed copy fails the foreign key check at
 -- COMMIT. So the rows go aside, the table is dropped and made again, and the rows come back.
 CREATE TABLE site_aside AS SELECT * FROM site;
+-- The drop looks for each site among the site overrides; without an index it would read every
+-- interface for every site.
+CREATE INDEX interface_by_override ON interface (site_override)
+    WHERE site_override IS NOT NULL;
 DROP TABLE site;
 CREATE TABLE site (
     id                BLOB    NOT NULL PRIMARY KEY CHECK (length(id) = 16),
@@ -96,6 +101,7 @@ FROM site_aside AS s
 LEFT JOIN region AS r
     ON coalesce(r.parent_id, x'') = x'' AND r.name = trim(s.region) COLLATE NOCASE;
 DROP TABLE site_aside;
+DROP INDEX interface_by_override;
 
 -- A site's name is unique in its region and compares exactly. A code is unique among all sites
 -- without regard to case. Retired sites keep both.

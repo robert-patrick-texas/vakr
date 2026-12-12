@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from tests.contract import contract_samples as samples
 from tests.unit.query.history_testkit import catalog, minutes, overview
 from tests.unit.query.query_testkit import NOW, Fleet
 from vakr.domain.enums import AdminState, InterestClass
@@ -146,7 +147,7 @@ def test_12_5_list_search_scope_and_measured_order() -> None:
     rows = service.interface_list(InterfaceListRequest(search="acme")).rows
     assert [r.ref.carrier_circuit_id for r in rows] == ["CKT-77"]
     with fleet.uow() as uow:
-        aus = uow.sites.get_by_name("Austin")
+        aus = samples.site_named(uow, "Austin")
         busy = next(
             i
             for i in uow.interfaces.list_page(PageRequest(), InterfaceFilter()).items
@@ -261,7 +262,7 @@ def test_ui009_browse_devices_by_group() -> None:
     fleet.device("lab", admin_state=AdminState.DISABLED, poll_address="192.0.2.99")
     service = overview(fleet)
     with fleet.uow() as uow:
-        dal = uow.sites.get_by_name("Dallas DC1")
+        dal = samples.site_named(uow, "Dallas DC1")
     assert dal is not None
     assert [r.name for r in service.browse(DeviceScope(site_id=dal.id)).rows] == ["core1"]
     assert [r.name for r in service.browse(DeviceScope(carrier="acme")).rows] == ["core1"]

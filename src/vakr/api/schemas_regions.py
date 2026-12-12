@@ -32,17 +32,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
-from vakr.api.schemas_inventory import Comment, FieldNote, Name, notes
+from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes
 from vakr.domain.enums import ManagedByKind
-from vakr.domain.references import MAX_REFERENCE
 from vakr.domain.region_tree import RegionRef
 from vakr.domain.regions import MAX_REGION_CODE
 from vakr.inventory.edits.region_writes import RegionRecord
 from vakr.query import to_jsonable
 
 _STRICT = ConfigDict(extra="forbid")
-Reference = Annotated[str, Field(min_length=1, max_length=MAX_REFERENCE)]
-"""Names a region or a site: its name, code, path, or UUID."""
 
 
 class _RegionFields(BaseModel):

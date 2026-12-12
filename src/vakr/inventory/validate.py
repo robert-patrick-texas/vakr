@@ -39,9 +39,10 @@ from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.regions import fold_case
 from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
-from vakr.inventory.model import InventoryFile
+from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.ownership import ownership_problems
-from vakr.inventory.snapshot import Snapshot, retired_sites
+from vakr.inventory.placing import Placed, place
+from vakr.inventory.snapshot import EMPTY, Snapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +117,7 @@ def unique_problems(inv: InventoryFile, problems: list[Issue]) -> None:
     Raises:
         None
     """
-    _duplicates(inv.sites, lambda s: s.name, lambda s: f"{s.at}.name", "site name", problems)
+    _duplicates(inv.regions, lambda r: r.uuid, lambda r: f"{r.at}.uuid", "uuid", problems)
     _duplicates(inv.sites, lambda s: s.code and fold_case(s.code), lambda s: f"{s.at}.code",
                 "site code", problems)  # fmt: skip
     _duplicates(inv.sites, lambda s: s.uuid, lambda s: f"{s.at}.uuid", "uuid", problems)
@@ -130,14 +131,11 @@ def unique_problems(inv: InventoryFile, problems: list[Issue]) -> None:
     _duplicates(inv.annotations, lambda a: a.uuid, lambda a: f"{a.at}.uuid", "uuid", problems)
 
 
-def _devices(
-    inv: InventoryFile, snapshot: Snapshot, checks: Checks
-) -> tuple[list[Issue], list[Issue]]:
-    """Check device sites and credentials exist.
+def _credentials(inv: InventoryFile, checks: Checks) -> tuple[list[Issue], list[Issue]]:
+    """Check that the credentials devices name exist.
 
     Args:
         inv: The file.
-        snapshot: Stored records.
         checks: Credential names.
 
     Returns:
@@ -148,13 +146,8 @@ def _devices(
     """
     problems: list[Issue] = []
     warnings: list[Issue] = []
-    sites = {s.name for s in inv.sites} | {s.name for s in snapshot.sites}
-    retired, names = retired_sites(snapshot.sites), checks.credentials
+    names = checks.credentials
     for d in inv.devices:
-        if d.site is not None and d.site not in sites:
-            problems.append(Issue(f"{d.at}.site", f"no site {d.site!r} in the file or storage"))
-        elif d.site in retired:
-            problems.append(Issue(f"{d.at}.site", f"site {d.site!r} is retired"))  # E.37
         if d.credential is None and d.reachability is not ReachabilityStrategy.ICMP_ONLY:
             why = 'not set; SNMP polling will fail unless reachability = "icmp_only"'
             warnings.append(Issue(f"{d.at}.credential", why))
@@ -201,16 +194,20 @@ def file_problems(inv: InventoryFile) -> list[Issue]:
     """
     problems: list[Issue] = []
     unique_problems(inv, problems)
+    problems += place(inv, EMPTY, FILE_OWNER).problems
     return problems + _annotated(inv)
 
 
-def validate(inv: InventoryFile, snapshot: Snapshot, checks: Checks) -> Findings:
+def validate(
+    inv: InventoryFile, snapshot: Snapshot, checks: Checks, placed: Placed | None = None
+) -> Findings:
     """Run every cross-record check.
 
     Args:
         inv: The parsed file.
-        snapshot: Stored records (``EMPTY`` before the first apply).
+        snapshot: Stored records (``EMPTY`` when storage is not read).
         checks: Credential names and target guardrails.
+        placed: The file laid over the snapshot, when the caller has it.
 
     Returns:
         Findings: Problems and warnings, each in file order within its check.
@@ -218,14 +215,14 @@ def validate(inv: InventoryFile, snapshot: Snapshot, checks: Checks) -> Findings
     Raises:
         None
     """
+    placed = placed or place(inv, snapshot, FILE_OWNER)
     problems: list[Issue] = []
     unique_problems(inv, problems)
     for d in inv.devices:
         if (why := target_problem(d.address, checks.targets)) is not None:
             problems.append(Issue(f"{d.at}.address", f"{d.address} {why} (15.5)"))
-    for s in inv.sites if snapshot.regions_read else ():
-        if (why := snapshot.regions.problem(s.region)) is not None:
-            problems.append(Issue(f"{s.at}.region", why))
     ownership_problems(inv, snapshot, problems)
-    device_problems, warnings = _devices(inv, snapshot, checks)
-    return Findings(tuple(problems + device_problems + _annotated(inv)), tuple(warnings))
+    problems += placed.problems
+    credential_problems, warnings = _credentials(inv, checks)
+    return Findings(tuple(problems + credential_problems + _annotated(inv)),
+                    (*placed.warnings, *warnings))  # fmt: skip

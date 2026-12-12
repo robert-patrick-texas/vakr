@@ -9,8 +9,8 @@ a module of its own, because CSV import rows go through the same checks
 
 Dependencies:
     vakr.policy.reader: Typed table reads that collect problems.
-    vakr.inventory.parse_sites, parse_devices, parse_annotations: The
-        parsers of one table.
+    vakr.inventory.parse_regions, parse_sites, parse_devices,
+        parse_annotations: The parsers of one table.
 
 Safety:
     Pure: no I/O. Values are data; nothing is executed or included.
@@ -24,10 +24,12 @@ Example:
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from vakr.domain.regions import MAX_REGIONS
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry, InventoryFile
 from vakr.inventory.parse_annotations import parse_annotation
 from vakr.inventory.parse_devices import parse_device
+from vakr.inventory.parse_regions import parse_region
 from vakr.inventory.parse_sites import parse_site
 from vakr.policy.reader import TableReader
 
@@ -35,7 +37,7 @@ MAX_SITES = 1_000
 MAX_DEVICES = 5_000
 MAX_ANNOTATIONS = 20_000
 
-_TOP = {"sites", "devices", "interface_annotations"}
+_TOP = {"regions", "sites", "devices", "interface_annotations"}
 
 
 def _entries[T](
@@ -100,9 +102,10 @@ def parse_document(data: Mapping[str, Any], source: str, *, partial: bool = Fals
         """
         return parse_device(table, at, found, partial=partial)
 
+    regions = _entries(data, "regions", MAX_REGIONS, parse_region, issues)
     sites = _entries(data, "sites", MAX_SITES, parse_site, issues)
     devices = _entries(data, "devices", MAX_DEVICES, device, issues)
     notes = _entries(data, "interface_annotations", MAX_ANNOTATIONS, parse_annotation, issues)
     if issues:
         raise InventoryError(source, issues)
-    return InventoryFile(source, sites, devices, notes)
+    return InventoryFile(source, sites, devices, notes, regions)

@@ -32,10 +32,14 @@ from vakr.domain.errors import NotFoundError, ValidationError
 from vakr.domain.ids import AuditEventId, DeviceId, new_id
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
+from vakr.domain.region_tree import RegionTree
 from vakr.inventory.catalog import group_names, tag_names
 from vakr.inventory.errors import Issue
-from vakr.inventory.reads import device_interfaces
-from vakr.inventory.snapshot import StoredDevice
+from vakr.inventory.model import FILE_OWNER, InventoryFile
+from vakr.inventory.places import SiteNames
+from vakr.inventory.placing import Placed, place
+from vakr.inventory.reads import all_regions, all_sites, device_interfaces
+from vakr.inventory.snapshot import Snapshot, StoredDevice
 from vakr.ports.metadata import MetadataUnitOfWork
 
 MAX_SUMMARY = 1_000  # as inventory apply: audit summaries stay readable and bounded
@@ -77,12 +81,29 @@ class AnnotationRecord:
     changes: tuple[str, ...] = ()
 
 
-def stored_device(uow: MetadataUnitOfWork, device: Device) -> StoredDevice:
+def stored_places(uow: MetadataUnitOfWork) -> Placed:
+    """Read every region and site once, for the references of device edits.
+
+    Args:
+        uow: The open unit of work.
+
+    Returns:
+        Placed: The stored places, with nothing laid over them.
+
+    Raises:
+        StorageError: If the store fails, or holds more than one list returns.
+    """
+    snapshot = Snapshot(all_sites(uow), tree=RegionTree(all_regions(uow)))
+    return place(InventoryFile("edit"), snapshot, FILE_OWNER)
+
+
+def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames) -> StoredDevice:
     """Give a device its site, tag, and group names.
 
     Args:
         uow: The open unit of work.
         device: The device.
+        sites: The names of the stored sites.
 
     Returns:
         StoredDevice: The device with names.
@@ -90,8 +111,7 @@ def stored_device(uow: MetadataUnitOfWork, device: Device) -> StoredDevice:
     Raises:
         None
     """
-    site = uow.sites.get(device.site_id) if device.site_id else None
-    return StoredDevice(device, site.name if site else None, tag_names(uow, device.tags),
+    return StoredDevice(device, sites.write(device.site_id), tag_names(uow, device.tags),
                         group_names(uow, device.groups))  # fmt: skip
 
 

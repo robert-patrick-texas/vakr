@@ -17,6 +17,8 @@ from vakr.adapters.memory import memory_uow_factory
 from vakr.domain.inventory import API_MANAGED
 from vakr.domain.regions import Region
 from vakr.inventory.apply import apply_inventory
+from vakr.inventory.edits.device_bulk import DeviceBulkEditor
+from vakr.inventory.edits.devices import DeviceEditor
 from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_data import load_export
@@ -86,7 +88,7 @@ def test_cfg013_the_file_names_a_stored_region_in_any_form() -> None:
     )
     assert plan.summary == "1 create"
     with factory() as uow:
-        site = uow.sites.get_by_name("lab")
+        site = samples.site_named(uow, "lab")
         text = export_toml(load_export(uow, "file"), None)
     assert site is not None
     assert (site.region_id, site.code) == (CENTRAL.id, None)  # a blank code stays blank
@@ -201,3 +203,65 @@ def test_e41_a_retired_site_in_a_retired_region_can_still_be_changed() -> None:
     sites = SiteEditor(factory, CLOCK)
     changed = sites.update(site.id, {"description": "closed"}, version=1, actor="a")
     assert (changed.site.region_id, changed.changes) == (AMERICAS.id, ("description changed",))
+
+
+def test_cfg013_a_device_names_one_of_two_sites_by_code_path_or_uuid() -> None:
+    """CFG-013, E.41 #5: by hand, one at a time and in bulk; the bare name is refused at ``site``.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory = stored(AMERICAS, EMEA)
+    sites = SiteEditor(factory, CLOCK)
+    one = sites.create({"name": "lab", "region": "AM", "code": "L1"}, actor="a")
+    two = sites.create({"name": "lab", "region": "EMEA"}, actor="a")
+    assert one.warnings == ()
+    (warning,) = two.warnings
+    assert (warning.path, "Americas > lab" in warning.reason) == ("name", True)
+    devices = DeviceEditor(factory, CLOCK, lambda: CHECKS)
+    base = {"name": "r1", "address": "192.0.2.1", "reachability": "icmp_only"}
+    with pytest.raises(InventoryError, match="matches 2 sites: Americas > lab, EMEA > lab"):
+        devices.create({**base, "site": "lab"}, actor="a")
+    made = devices.create({**base, "site": str(two.site.id)}, actor="a").stored
+    key = made.device.id
+    assert (made.device.site_id, made.site) == (two.site.id, "EMEA > lab")
+    for same in (str(two.site.id), "emea>lab", " EMEA > lab "):
+        kept = devices.update(key, {"site": same}, version=1, actor="a")
+        assert kept.changes == ()
+    moved = devices.update(key, {"site": "l1"}, version=1, actor="a")
+    assert moved.changes == ("site: EMEA > lab -> L1",)
+    bulk = DeviceBulkEditor(factory, CLOCK, lambda: CHECKS)
+    assert bulk.move([key], str(two.site.id), actor="a").changed == (key,)
+    assert bulk.move([key], "EMEA > lab", actor="a").unchanged == (key,)
+    with pytest.raises(InventoryError) as caught:
+        bulk.move([key], "lab", actor="a")
+    assert [i.path for i in caught.value.issues] == ["site"]
+
+
+def test_meta015_a_site_name_is_free_in_another_region() -> None:
+    """META-015: by hand, a name is refused in its own region only, and names the other site.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    sites = SiteEditor(stored(AMERICAS, EMEA), CLOCK)
+    sites.create({"name": "lab", "region": "AM"}, actor="a")
+    other = sites.create({"name": "lab", "region": "EMEA"}, actor="a").site
+    for refused in (
+        lambda: sites.create({"name": "lab", "region": "Americas"}, actor="a"),
+        lambda: sites.update(other.id, {"region": "AM"}, version=1, actor="a"),
+    ):
+        with pytest.raises(InventoryError, match="already the name of site Americas > lab"):
+            refused()

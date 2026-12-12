@@ -25,8 +25,8 @@ from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import DomainError
 from vakr.domain.ids import RegionId
 from vakr.domain.ownership import API_MANAGED
-from vakr.domain.region_tree import RegionRef, RegionTree, join_path
-from vakr.domain.regions import MAX_REGIONS, Region, name_problem
+from vakr.domain.region_tree import RegionRef, RegionTree
+from vakr.domain.regions import MAX_REGIONS, Region, join_path, name_problem
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import RegionEntry
 from vakr.inventory.places import RegionNames

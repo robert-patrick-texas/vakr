@@ -34,25 +34,10 @@ from dataclasses import dataclass
 
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import RegionId
-from vakr.domain.regions import MAX_REGION_DEPTH, PATH_SEPARATOR, Region, fold_case
+from vakr.domain.regions import MAX_REGION_DEPTH, Region, fold_case, join_path, loop_reason
 
 type Problem = tuple[str, str]
 """What is wrong with a region: the field as a person names it, and the reason."""
-
-
-def join_path(names: Iterable[str]) -> str:
-    """Write a path the way vakr shows it.
-
-    Args:
-        names: The names from the top region down.
-
-    Returns:
-        str: Such as ``Americas > Central``.
-
-    Raises:
-        None
-    """
-    return f" {PATH_SEPARATOR} ".join(names)
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +91,35 @@ class RegionTree:
             None
         """
         return tuple(self._regions.values())
+
+    def find(self, region_id: RegionId) -> Region | None:
+        """Return a region by its ID.
+
+        Args:
+            region_id: The region.
+
+        Returns:
+            Region | None: The record, if there is one.
+
+        Raises:
+            None
+        """
+        return self._regions.get(region_id)
+
+    def named(self, parent_id: RegionId | None, name: str) -> Region | None:
+        """Return the region that holds a name in a parent, retired or not.
+
+        Args:
+            parent_id: The parent, or ``None`` for the top.
+            name: The name, compared without regard to case.
+
+        Returns:
+            Region | None: The record, if there is one.
+
+        Raises:
+            None
+        """
+        return next(iter(self._named.get((parent_id, fold_case(name)), ())), None)
 
     def having(self, region: Region) -> RegionTree:
         """Return the tree as a change leaves it.
@@ -199,7 +213,7 @@ class RegionTree:
         walk, repeated = self._walk_up(region_id)
         found: list[Problem] = []
         if repeated is not None:
-            found.append(("parent", _loop([*walk, repeated])))
+            found.append(("parent", loop_reason(r.name for r in reversed([*walk, repeated]))))
         elif (depth := len(walk) - 1 + len(self._levels(region_id))) > MAX_REGION_DEPTH:
             why = f"regions nest at most {MAX_REGION_DEPTH} levels deep; this makes {depth}"
             found.append(("parent", why))
@@ -270,20 +284,3 @@ class RegionTree:
             level = [c for r in level for c in self._children.get(r.id, ()) if c.id not in seen]
             seen.update(c.id for c in level)
         return levels
-
-
-def _loop(walk: list[Region]) -> str:
-    """Describe a loop, naming no more regions than the longest allowed path and one.
-
-    Args:
-        walk: The regions from the changed one up, the last one met twice.
-
-    Returns:
-        str: The reason, with the loop from the top down.
-
-    Raises:
-        None
-    """
-    names = [r.name for r in reversed(walk)]
-    shown = names[: MAX_REGION_DEPTH + 1] + ["..."] * (len(names) > MAX_REGION_DEPTH + 1)
-    return f"would put a region inside itself: {join_path(shown)}"

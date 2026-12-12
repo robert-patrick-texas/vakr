@@ -40,7 +40,9 @@ from vakr.inventory.edits.checks import device_findings
 from vakr.inventory.edits.records import FROM_VAKR, DeviceRecord, audit, stored_device
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
-from vakr.inventory.reads import all_devices, all_sites
+from vakr.inventory.places import SiteNames
+from vakr.inventory.placing import Placed
+from vakr.inventory.reads import all_devices
 from vakr.inventory.snapshot import StoredDevice
 from vakr.inventory.validate import Checks
 from vakr.inventory.writes import retired_meanwhile
@@ -62,7 +64,9 @@ class Author:
     now: datetime
 
 
-def record_of(uow: MetadataUnitOfWork, base: Device, entry: DeviceEntry, now: datetime) -> Device:
+def record_of(
+    uow: MetadataUnitOfWork, base: Device, entry: DeviceEntry, now: datetime, sites: SiteNames
+) -> Device:
     """Return ``base`` with every field the entry sets, as ``inventory apply`` writes them.
 
     Args:
@@ -70,6 +74,7 @@ def record_of(uow: MetadataUnitOfWork, base: Device, entry: DeviceEntry, now: da
         base: A new or stored device.
         entry: The checked fields.
         now: The edit time (UTC).
+        sites: The names of the stored sites.
 
     Returns:
         Device: The record to write.
@@ -77,10 +82,9 @@ def record_of(uow: MetadataUnitOfWork, base: Device, entry: DeviceEntry, now: da
     Raises:
         DuplicateError: If another writer created the same tag or group first.
     """
-    site = uow.sites.get_by_name(entry.site) if entry.site else None
     return replace(
         base, name=entry.name, poll_address=entry.address, address_family=entry.address_family,
-        site_id=site.id if site else None, admin_state=entry.admin_state,
+        site_id=sites.read(entry.site), admin_state=entry.admin_state,
         poll_interval_s=entry.interval_s, discovery_interval_s=entry.discovery_interval_s,
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(uow, entry.tags, API_MANAGED, FROM_VAKR),
@@ -90,7 +94,7 @@ def record_of(uow: MetadataUnitOfWork, base: Device, entry: DeviceEntry, now: da
 
 
 def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | None,
-            checks: Checks) -> list[Issue]:  # fmt: skip
+            checks: Checks, places: Placed) -> list[Issue]:  # fmt: skip
     """Run every check of one device edit; refuse the edit on any problem.
 
     Args:
@@ -98,6 +102,7 @@ def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | Non
         entry: The device as the edit would leave it.
         self_id: The device being changed, or ``None``.
         checks: Credential names and target guardrails.
+        places: The stored regions and sites.
 
     Returns:
         list[Issue]: The warnings.
@@ -105,7 +110,7 @@ def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | Non
     Raises:
         InventoryError: Listing every problem by field (422 in the API).
     """
-    problems, warnings = device_findings(entry, all_devices(uow), all_sites(uow), checks, self_id)
+    problems, warnings = device_findings(entry, all_devices(uow), places, checks, self_id)
     if problems:
         raise InventoryError("device", problems)
     return warnings
@@ -134,7 +139,7 @@ def require_open_site(uow: MetadataUnitOfWork, device: Device, name: str | None)
 
 def store_change(
     uow: MetadataUnitOfWork, stored: StoredDevice, entry: DeviceEntry, details: tuple[str, ...],
-    author: Author, *, version: int | None, warnings: tuple[Issue, ...] = (),
+    author: Author, *, sites: SiteNames, version: int | None, warnings: tuple[Issue, ...] = (),
 ) -> DeviceRecord:  # fmt: skip
     """Write a checked change of a stored device and its ``device.update`` event.
 
@@ -144,6 +149,7 @@ def store_change(
         entry: The device as the change leaves it, already checked.
         details: The change lines (``vakr.inventory.plan.device_diff``).
         author: Who changes it, and when.
+        sites: The names of the stored sites.
         version: The version the change is based on; ``None`` is the stored one.
         warnings: Advice the checks gave.
 
@@ -156,22 +162,23 @@ def store_change(
     """
     device = stored.device
     base = replace(device, version=device.version if version is None else version)
-    new = uow.devices.update(record_of(uow, base, entry, author.now), writer=API_MANAGED)
+    new = uow.devices.update(record_of(uow, base, entry, author.now, sites), writer=API_MANAGED)
     if new.site_id != device.site_id:
         require_open_site(uow, new, entry.site)
     audit(uow, new.updated_at, author.actor, "device.update", ("device", new.id),
           f"{device.name}: {'; '.join(details)}", author.request_id)  # fmt: skip
-    return DeviceRecord(stored_device(uow, new), details, warnings)
+    return DeviceRecord(stored_device(uow, new, sites), details, warnings)
 
 
 def store_retire(uow: MetadataUnitOfWork, device: Device, author: Author, *,
-                 version: int | None) -> DeviceRecord:  # fmt: skip
+                 sites: SiteNames, version: int | None) -> DeviceRecord:  # fmt: skip
     """Retire a device that is not retired yet, with its ``device.retire`` event (META-009).
 
     Args:
         uow: The open unit of work.
         device: The device as read.
         author: Who retires it, and when.
+        sites: The names of the stored sites.
         version: The version the delete is based on; ``None`` is the stored one.
 
     Returns:
@@ -187,4 +194,4 @@ def store_retire(uow: MetadataUnitOfWork, device: Device, author: Author, *,
     detail = f"admin_state: {device.admin_state.value} -> retired"
     audit(uow, at, author.actor, "device.retire", ("device", device.id),
           f"{device.name}: {detail}", author.request_id)  # fmt: skip
-    return DeviceRecord(stored_device(uow, new), (detail,))
+    return DeviceRecord(stored_device(uow, new, sites), (detail,))

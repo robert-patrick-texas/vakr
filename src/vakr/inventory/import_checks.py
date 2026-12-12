@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from vakr.domain.addressing import require_poll_address
+from vakr.domain.circuits import RATE_FIELDS
 from vakr.domain.enums import AdminState, ManagedByKind, ReachabilityStrategy
 from vakr.domain.errors import ValidationError
 from vakr.domain.ownership import ManagedBy
@@ -40,13 +41,14 @@ from vakr.inventory.model import (
     InventoryFile,
     SiteEntry,
 )
-from vakr.inventory.snapshot import Snapshot, StoredDevice, retired_sites
+from vakr.inventory.placing import Placed
+from vakr.inventory.snapshot import Snapshot, StoredDevice
 from vakr.inventory.validate import Checks
 
 LABEL_KEY = {
     "interval_s": "interval", "discovery_interval_s": "discovery_interval",
     "is_wan_circuit": "wan_circuit", "public_dashboard": "public_dashboard_eligible",
-}  # fmt: skip
+} | {field: key for key, field in RATE_FIELDS.items()}  # fmt: skip
 """The file key (CSV column) of each diff label whose name differs."""
 
 MISSING = object()
@@ -61,20 +63,24 @@ class Scope:
         imp: The import file.
         snapshot: Stored records.
         checks: Credential names and target guardrails.
+        placed: The import laid over the snapshot.
         problems: Errors found so far; any one refuses the whole import.
         warnings: Advice that does not block.
         targets: Device rows by name: the stored device each changes, or
             ``None`` for one it creates.
         polled: Stored devices that are not retired, by lower-cased address.
+        sites: Why a device row's site can't be used, by its path, reported with its row.
     """
 
     imp: InventoryFile
     snapshot: Snapshot
     checks: Checks
+    placed: Placed
     problems: list[Issue] = field(default_factory=list)
     warnings: list[Issue] = field(default_factory=list)
     targets: dict[str, StoredDevice | None] = field(default_factory=dict)
     polled: dict[str, StoredDevice] = field(default_factory=dict)
+    sites: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Index stored devices that are not retired by poll address.
@@ -90,6 +96,8 @@ class Scope:
         """
         self.polled = {d.device.poll_address.lower(): d for d in self.snapshot.devices
                        if d.device.admin_state is not AdminState.RETIRED}  # fmt: skip
+        rows = {f"{d.at}.site" for d in self.imp.devices}
+        self.sites = {p.path: p.reason for p in self.placed.problems if p.path in rows}
 
     def problem(self, at: str, reason: str) -> None:
         """Record an error.
@@ -238,11 +246,8 @@ def device_facts(scope: Scope, d: DeviceEntry, stored: StoredDevice | None) -> N
         None
     """
     _address(scope, d, stored)
-    sites = {s.name for s in scope.imp.sites} | {s.name for s in scope.snapshot.sites}
-    if "site" in d.given and d.site is not None and d.site not in sites:
-        scope.problem(f"{d.at}.site", f"no site {d.site!r} in storage or this import")
-    elif "site" in d.given and d.site in retired_sites(scope.snapshot.sites):
-        scope.problem(f"{d.at}.site", f"site {d.site!r} is retired")  # E.37
+    if why := scope.sites.get(f"{d.at}.site"):
+        scope.problem(f"{d.at}.site", why)
     names = scope.checks.credentials
     if "credential" in d.given and d.credential and names is not None and d.credential not in names:
         why = f"no SNMP credential named {d.credential!r} in the credentials file"

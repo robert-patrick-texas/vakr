@@ -25,22 +25,25 @@ from dataclasses import dataclass, replace
 
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import DomainError, StorageError
-from vakr.domain.ids import RegionId, SiteId
+from vakr.domain.ids import SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.domain.region_tree import RegionRef
-from vakr.domain.regions import fold_case, name_problem
 from vakr.inventory.edits.device_writes import Author
-from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.edits.records import audit
+from vakr.inventory.edits.site_checks import (
+    region_of,
+    require_free_keys,
+    require_open_region,
+    site_advice,
+)
 from vakr.inventory.edits.site_fields import SITE_KEYS
-from vakr.inventory.errors import InventoryError, Issue
+from vakr.inventory.errors import Issue
 from vakr.inventory.model import SiteEntry
-from vakr.inventory.places import RegionNames
+from vakr.inventory.places import RegionNames, load_site_names
 from vakr.inventory.plan_model import diff
-from vakr.inventory.reads import MAX_DEVICES, all_pages, all_sites
-from vakr.inventory.writes import retired_region
+from vakr.inventory.reads import MAX_DEVICES, all_pages
 from vakr.ports.metadata import MetadataUnitOfWork
 from vakr.ports.metadata.filters import DeviceFilter
 
@@ -156,99 +159,6 @@ def file_device_count(uow: MetadataUnitOfWork, site_id: SiteId) -> int:
     return sum(d.managed_by.kind is not ManagedByKind.API for d in found)
 
 
-def require_free_keys(uow: MetadataUnitOfWork, entry: SiteEntry, self_id: SiteId | None) -> None:
-    """Refuse a name or a code another site has, retired or not, and a new ``>`` (CONF-008, E.41).
-
-    Args:
-        uow: The open unit of work.
-        entry: The site as the edit leaves it.
-        self_id: The site being changed, or ``None``.
-
-    Returns:
-        None
-
-    Raises:
-        InventoryError: At ``name`` and ``code``.
-    """
-    stored = uow.sites.get(self_id) if self_id else None
-    why = name_problem(entry.name, stored.name if stored else None)
-    problems = [Issue("name", why)] if why else []
-    code = entry.code and fold_case(entry.code)
-    for other in all_sites(uow):
-        taken = [("name", entry.name)] if other.name == entry.name else []
-        if code and other.code and fold_case(other.code) == code:
-            taken.append(("code", other.code))
-        state = ", retired: restore it instead" if other.retired else ""
-        owner = owner_text(other.managed_by)
-        if other.id != self_id:
-            problems += [Issue(field, f"{value!r} is already the {field} of site {other.id} "
-                                      f"({owner}{state})") for field, value in taken]  # fmt: skip
-    if problems:
-        raise InventoryError("site", problems)
-
-
-def region_of(regions: RegionNames, entry: SiteEntry, stored: Site | None) -> RegionId | None:
-    """Return the region an edit puts a site in.
-
-    A site that keeps its region is not checked again, so a retired site in a
-    retired region can still be changed.
-
-    Args:
-        regions: The names of the stored regions.
-        entry: The site as the edit leaves it.
-        stored: The site being changed, or ``None``.
-
-    Returns:
-        RegionId | None: The region's ID, if any.
-
-    Raises:
-        InventoryError: At ``region`` when the text names no region in use, or several.
-    """
-    if stored is not None and entry.region == regions.write(stored.region_id):
-        return stored.region_id
-    if why := regions.problem(entry.region):
-        raise InventoryError("site", [Issue("region", why)])
-    return regions.read(entry.region)
-
-
-def require_open_region(uow: MetadataUnitOfWork, site: Site) -> None:
-    """Refuse a site in use in a retired region, read again after the write (E.41 #7, #8).
-
-    Args:
-        uow: The unit of work, after the site's write.
-        site: The site as stored.
-
-    Returns:
-        None
-
-    Raises:
-        InventoryError: At ``region`` when that region is retired now.
-    """
-    if why := retired_region(uow, site):
-        raise InventoryError("site", [Issue("region", why)])
-
-
-def _rename_warnings(site: Site, entry: SiteEntry, filed: int) -> tuple[Issue, ...]:
-    """Warn that ``inventory.toml`` names a renamed site's devices by the old name.
-
-    Args:
-        site: The site before the change.
-        entry: The site after it.
-        filed: Devices at the site that ``inventory.toml`` manages.
-
-    Returns:
-        tuple[Issue, ...]: One warning at ``name``, or none.
-
-    Raises:
-        None
-    """
-    if not filed or site.name == entry.name:
-        return ()
-    why = (f"{filed} device(s) that inventory.toml manages name this site; change their "
-           f"site to {entry.name!r} there before the next `vakr inventory apply`")  # fmt: skip
-    return (Issue("name", why),)
-
-
 def store_site(
     uow: MetadataUnitOfWork,
     site: Site,
@@ -277,8 +187,9 @@ def store_site(
         ConflictError: A stale version (409).
         SiteInUseError: A removal while devices name the site (409).
     """
-    require_free_keys(uow, entry, site.id)
     region_id = region_of(regions, entry, site)
+    require_free_keys(uow, entry, region_id, site.id)
+    old_text = load_site_names(uow).write(site.id)
     new = uow.sites.update(replace(
         site, name=entry.name, code=entry.code, region_id=region_id, time_zone=entry.time_zone,
         description=entry.description, retired=retired), writer=API_MANAGED)  # fmt: skip
@@ -290,6 +201,7 @@ def store_site(
     action = "site.retire" if removing else "site.update"
     audit(uow, author.now, author.actor, action, ("site", site.id),
           f"{site.name}: {'; '.join(details)}", author.request_id)  # fmt: skip
-    filed = file_device_count(uow, site.id) if held and site.name != entry.name else 0
-    return SiteRecord(new, held, regions.ref(region_id), details,
-                      _rename_warnings(site, entry, filed))  # fmt: skip
+    moved = (site.name, site.region_id) != (new.name, new.region_id)
+    filed = file_device_count(uow, site.id) if held and moved else 0
+    advice = site_advice(uow, site, new, old_text, filed)
+    return SiteRecord(new, held, regions.ref(region_id), details, advice)

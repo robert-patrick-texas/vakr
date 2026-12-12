@@ -119,6 +119,30 @@ def park_changed(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
             tx.execute(sql, (key,))
 
 
+def rehome_sites(tx: SqliteTransaction) -> None:
+    """Take a site of the peer's own out of a region that the copy removed (MPOS-003).
+
+    The primary's sites have their region again by now. A site that only this
+    node holds would point at nothing, and the copy would fail when it commits,
+    at every pull. It stays, in no region. Its ID joins its name if another
+    site there has that name.
+
+    Args:
+        tx: The writing transaction, after the sites were written.
+
+    Returns:
+        None
+
+    Raises:
+        StorageError: If a read or write fails.
+    """
+    for row in tx.query("SELECT id, name FROM site WHERE region_id IS NOT NULL "
+                        "AND region_id NOT IN (SELECT id FROM region)"):  # fmt: skip
+        taken = tx.query("SELECT 1 FROM site WHERE region_id IS NULL AND name = ?", (row["name"],))
+        name = f"{row['name']} {row['id'].hex()}" if taken else row["name"]
+        tx.execute("UPDATE site SET region_id = NULL, name = ? WHERE id = ?", (name, row["id"]))
+
+
 def delete_rows(tx: SqliteTransaction, table: str, keys: tuple[str, ...],
                 gone: Sequence[tuple[object, ...]]) -> int:  # fmt: skip
     """Delete rows by key.

@@ -96,7 +96,7 @@ class MetadataCrudContract:
             uow.interfaces.add(iface)
             uow.commit()
         with metadata_uow_factory() as uow:
-            assert (uow.sites.get(site.id), uow.sites.get_by_name(site.name)) == (site, site)
+            assert (uow.sites.get(site.id), s.site_named(uow, site.name)) == (site, site)
             assert uow.sites.get(gone.id) == gone
             assert (uow.tags.get(tag.id), uow.tags.get_by_name(tag.name)) == (tag, tag)
             assert (uow.groups.get(group.id), uow.groups.get_by_name(group.name)) == (group, group)

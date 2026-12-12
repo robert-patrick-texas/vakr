@@ -35,6 +35,7 @@ from vakr.domain.enums import (
     ManagedByKind,
     ReachabilityStrategy,
 )
+from vakr.domain.references import MAX_REFERENCE
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
 from vakr.inventory.edits.records import AnnotationRecord, DeviceRecord
 from vakr.inventory.errors import Issue
@@ -44,6 +45,8 @@ from vakr.query.jsonable import iso_utc
 
 _STRICT = ConfigDict(extra="forbid")
 Name = Annotated[str, Field(min_length=1, max_length=MAX_NAME)]
+Reference = Annotated[str, Field(min_length=1, max_length=MAX_REFERENCE)]
+"""Names a region or a site: its name, code, path, or UUID (E.41)."""
 EnterpriseCircuitId = Annotated[str, Field(min_length=1, max_length=MAX_ENTERPRISE_CIRCUIT_ID)]
 Labels = Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]],
                    Field(max_length=MAX_LIST_LENGTH)]  # fmt: skip
@@ -60,7 +63,7 @@ class _DeviceFields(BaseModel):
     """The optional ``[[devices]]`` keys."""
 
     model_config = _STRICT
-    site: Name | None = Field(default=None, description="An existing site's name.")
+    site: Reference | None = Field(default=None, description="A site's name, code, path, or UUID.")
     credential: Name | None = Field(default=None, description="SNMP credential name, not secret.")
     tags: Labels | None = None
     groups: Labels | None = None

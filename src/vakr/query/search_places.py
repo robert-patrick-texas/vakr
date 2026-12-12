@@ -26,8 +26,7 @@ from collections.abc import Iterable
 
 from vakr.domain.ids import RegionId
 from vakr.domain.inventory import Site
-from vakr.domain.region_tree import join_path
-from vakr.domain.regions import PATH_SEPARATOR, Region
+from vakr.domain.regions import PATH_SEPARATOR, Region, join_path
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_views import SearchHit, SearchKind

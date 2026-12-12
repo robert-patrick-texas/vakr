@@ -22,6 +22,7 @@ from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY, T0
 from vakr.config.records import MAX_FILE_BYTES
 from vakr.domain.ids import DeviceId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED, Device, Site
+from vakr.domain.region_tree import RegionTree
 from vakr.inventory.errors import InventoryError, render_issues
 from vakr.inventory.files import inventory_path, read_inventory
 from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy, target_problem
@@ -155,10 +156,10 @@ credential = "network-v2c"
 device = "r9"
 ifname = "Gi1"
 """
-    assert _lines(text) == [
+    assert _lines(text, snapshot=Snapshot(tree=RegionTree(()))) == [
         "inventory.toml: devices[1].name: device name already used by devices[0]",
         "inventory.toml: devices[1].address: address already used by devices[0]",
-        "inventory.toml: devices[0].site: no site 'nowhere' in the file or storage",
+        "inventory.toml: devices[0].site: no site 'nowhere'",
         "inventory.toml: devices[0].credential: no SNMP credential named 'missing-cred' "
         "in the credentials file",
         "inventory.toml: interface_annotations[0].device: no [[devices]] entry named 'r9'",

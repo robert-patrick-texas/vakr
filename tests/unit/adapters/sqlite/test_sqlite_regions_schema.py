@@ -297,3 +297,42 @@ def test_mig002_a_new_database_starts_with_no_region(tmp_path: Path) -> None:
     with sqlite_uow_factory(store)() as uow:
         assert uow.regions.list_page(PageRequest()).total == 0
     store.close()
+
+
+def test_cfg015_the_rebuild_does_not_read_every_interface_for_each_site(tmp_path: Path) -> None:
+    """CFG-015, E.26: SQLite's work grows with sites plus interfaces, not with their product.
+
+    Dropping the site table looks up every site among the interfaces' site
+    overrides. The work is counted in SQLite's own steps, so a slow host does
+    not change the result.
+
+    Args:
+        tmp_path: Directory for the databases.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    db, sites, ports = tmp_path / METADATA_FILE, 300, 3_000
+    schema_9(db)
+    ids = [(UUID(int=site_id(0).int + (n << 16)).bytes,) for n in range(1, max(sites, ports) + 1)]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.executemany("INSERT INTO site SELECT ?1, hex(?1), hex(?1), region, time_zone, "
+                         "description, managed_by_kind, managed_by_source, version, retired "
+                         "FROM site WHERE name = 'lab'", ids[:sites])  # fmt: skip
+        columns = [r[1] for r in conn.execute("PRAGMA table_info(interface)")]
+        keep = ", ".join(c for c in columns if c not in ("id", "if_name"))
+        conn.executemany(f"INSERT INTO interface (id, if_name, {keep}) "  # noqa: S608
+                         f"SELECT ?1, hex(?1), {keep} FROM interface WHERE if_name = 'Gi1/0/1'",
+                         ids[:ports])  # fmt: skip
+        conn.commit()
+        steps: list[int] = []
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.set_progress_handler(lambda: steps.append(1), 1_000)
+        conn.executescript("BEGIN;\n" + metadata_family().migrations[9].sql + "\nCOMMIT;")
+        left = conn.execute("SELECT name FROM sqlite_schema WHERE sql LIKE '%site_override%' "
+                            "AND type = 'index'").fetchall()  # fmt: skip
+    assert len(steps) * 1_000 < sites * ports  # without the index: several steps for each pair
+    assert left == []  # the index served the migration only

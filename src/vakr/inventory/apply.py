@@ -25,18 +25,26 @@ from uuid import UUID
 
 from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AdminState, AuditOutcome
-from vakr.domain.ids import AuditEventId, DeviceId, InterfaceId, SiteId, new_id
-from vakr.domain.inventory import Device, Site
+from vakr.domain.ids import AuditEventId, DeviceId, InterfaceId, new_id
+from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_groups, ensure_tags
 from vakr.inventory.errors import InventoryError
-from vakr.inventory.model import FILE_OWNER, AnnotationEntry, DeviceEntry, InventoryFile, SiteEntry
-from vakr.inventory.places import RegionNames
+from vakr.inventory.model import (
+    FILE_OWNER,
+    AnnotationEntry,
+    DeviceEntry,
+    InventoryFile,
+    RegionEntry,
+    SiteEntry,
+)
+from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan import make_plan
 from vakr.inventory.plan_model import Action, Change, InventoryPlan
-from vakr.inventory.snapshot import Snapshot, load_snapshot
+from vakr.inventory.snapshot import load_snapshot
 from vakr.inventory.validate import Checks, Findings, validate
-from vakr.inventory.writes import FROM_FILE, annotate, found, require_open_sites
+from vakr.inventory.write_places import make_room, require_open_places, store_spot
+from vakr.inventory.writes import FROM_FILE, annotate, found
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -51,15 +59,13 @@ class _Run:
         uow: The open unit of work.
         actor: Who applies, for audit.
         now: Apply time (UTC).
-        sites: Site UUID by name, growing as sites are created.
-        regions: The names of the stored regions.
+        placed: Where the file's regions, sites and devices are.
     """
 
     uow: MetadataUnitOfWork
     actor: str
     now: datetime
-    sites: dict[str, SiteId]
-    regions: RegionNames
+    placed: Placed
 
 
 def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: str) -> None:
@@ -83,36 +89,6 @@ def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: s
     run.uow.audit.append(event)
 
 
-def _site(run: _Run, change: Change, entry: SiteEntry) -> UUID:
-    """Create or update a site.
-
-    Args:
-        run: The apply.
-        change: The change.
-        entry: The site entry.
-
-    Returns:
-        UUID: The site's ID.
-
-    Raises:
-        DomainError: From the repository.
-    """
-    if change.record_id is None:
-        site = run.uow.sites.add(Site(
-            SiteId(entry.uuid or new_id(SiteId)), entry.name, entry.code, FILE_OWNER,
-            run.regions.read(entry.region), entry.time_zone, entry.description,
-        ))  # fmt: skip
-    else:
-        key = SiteId(change.record_id)
-        stored = found(run.uow.sites.get(key), "site", key)
-        site = run.uow.sites.update(replace(
-            stored, name=entry.name, code=entry.code, region_id=run.regions.read(entry.region),
-            time_zone=entry.time_zone, description=entry.description,
-        ), writer=FILE_OWNER)  # fmt: skip
-    run.sites[site.name] = site.id
-    return site.id
-
-
 def _device_record(run: _Run, entry: DeviceEntry, base: Device) -> Device:
     """Return ``base`` with every field the file sets.
 
@@ -129,7 +105,7 @@ def _device_record(run: _Run, entry: DeviceEntry, base: Device) -> Device:
     """
     return replace(
         base, name=entry.name, poll_address=entry.address, address_family=entry.address_family,
-        site_id=run.sites[entry.site] if entry.site else None, admin_state=entry.admin_state,
+        site_id=run.placed.device_sites[entry.at], admin_state=entry.admin_state,
         poll_interval_s=entry.interval_s, discovery_interval_s=entry.discovery_interval_s,
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(run.uow, entry.tags, FILE_OWNER, FROM_FILE),
@@ -218,10 +194,14 @@ def _execute(run: _Run, plan: InventoryPlan) -> None:
     Raises:
         DomainError: From the repositories.
     """
+    make_room(run.uow, run.placed.regions, FILE_OWNER)
+    make_room(run.uow, run.placed.sites, FILE_OWNER)
     for change in plan.changes:
         entry = change.entry
-        if isinstance(entry, SiteEntry):
-            object_id = _site(run, change, entry)
+        if isinstance(entry, RegionEntry):
+            object_id = store_spot(run.uow, run.placed.regions[entry.at], FILE_OWNER)
+        elif isinstance(entry, SiteEntry):
+            object_id = store_spot(run.uow, run.placed.sites[entry.at], FILE_OWNER)
         elif isinstance(entry, DeviceEntry):
             object_id = _device(run, change, entry)
         elif change.action is Action.DISABLE:
@@ -258,28 +238,14 @@ def apply_inventory(
     """
     with factory() as uow:
         snapshot = load_snapshot(uow, inv)
-        findings = validate(inv, snapshot, checks)
+        placed = place(inv, snapshot, FILE_OWNER)
+        findings = validate(inv, snapshot, checks, placed)
         if findings.problems:
             raise InventoryError(inv.source, findings.problems)
-        plan = make_plan(inv, snapshot)
+        plan = make_plan(inv, snapshot, placed)
         if plan.changes:
-            run = _Run(uow, actor, clock.now_utc(), _site_ids(snapshot), snapshot.regions)
+            run = _Run(uow, actor, clock.now_utc(), placed)
             _execute(run, plan)
-            require_open_sites(uow, plan, run.sites)  # a site retired since the snapshot
+            require_open_places(uow, plan, placed)  # retired or moved since the snapshot
             uow.commit()
     return plan, findings
-
-
-def _site_ids(snapshot: Snapshot) -> dict[str, SiteId]:
-    """Map stored site names to IDs.
-
-    Args:
-        snapshot: Stored records.
-
-    Returns:
-        dict[str, SiteId]: Site UUID by name.
-
-    Raises:
-        None
-    """
-    return {s.name: s.id for s in snapshot.sites}

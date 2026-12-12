@@ -127,7 +127,8 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
     text = exported(store, "toml")
     assert text == exported(store, "toml")
     assert _UUID.sub("U", text) == "\n".join([
-        "# vakr inventory export (owner all): 1 site(s), 3 device(s), 1 annotation(s).",
+        "# vakr inventory export (owner all): 0 region(s), 1 site(s), 3 device(s), "
+        "1 annotation(s).",
         "# Plan it with `vakr inventory import FILE`; an --owner file export is also an "
         "inventory.toml.", f"config_version = {project.catalog().config_version}", "",
         "# file:inventory.toml", "[[sites]]", 'name = "dal1"', 'uuid = "U"', 'code = "DAL1"',

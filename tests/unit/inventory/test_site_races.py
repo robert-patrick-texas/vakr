@@ -106,7 +106,7 @@ def retire_dal1(uow: MetadataUnitOfWorkFactory, rename: bool = False) -> None:
         None
     """
     with uow() as r:
-        site = r.sites.get_by_name("dal1")
+        site = samples.site_named(r, "dal1")
     assert site is not None
     change: dict[str, Any] = {"retired": True} | ({"name": "dal1-old"} if rename else {})
     SiteEditor(uow, Fleet().clock).update(site.id, change, version=None, actor="bob")

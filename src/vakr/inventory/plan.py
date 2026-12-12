@@ -29,42 +29,36 @@ Example:
     'no changes'
 """
 
+from collections.abc import Sequence
+
 from vakr.domain.enums import AdminState
-from vakr.inventory.model import DeviceEntry, InventoryFile, SiteEntry
-from vakr.inventory.ownership import match_device, match_site
+from vakr.inventory.model import (
+    FILE_OWNER,
+    DeviceEntry,
+    InventoryFile,
+    RegionEntry,
+    SiteEntry,
+)
+from vakr.inventory.ownership import match_device
+from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan_interfaces import interface_changes
 from vakr.inventory.plan_model import Action, Change, InventoryPlan, diff
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 
 __all__ = [
     "Action", "Change", "InventoryPlan", "device_diff", "device_pairs", "make_plan",
-    "site_summary",
+    "region_changes", "site_changes",
 ]  # fmt: skip
 
 _ENDED = frozenset({AdminState.DISABLED, AdminState.RETIRED})
 
 
-def site_summary(entry: SiteEntry) -> tuple[str, ...]:
-    """Describe a new site in a plan.
+def region_changes(entries: Sequence[RegionEntry], placed: Placed) -> tuple[list[Change], int]:
+    """Plan region creates and updates, parents before the regions inside them.
 
     Args:
-        entry: The site.
-
-    Returns:
-        tuple[str, ...]: Its code, if it has one.
-
-    Raises:
-        None
-    """
-    return (f"code {entry.code}",) if entry.code else ("no code",)
-
-
-def _site_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change], int]:
-    """Plan site creates and updates.
-
-    Args:
-        inv: The file.
-        snapshot: Stored records.
+        entries: The region entries of a file or an import.
+        placed: Where each one is.
 
     Returns:
         tuple[list[Change], int]: Changes and the unchanged count.
@@ -72,20 +66,54 @@ def _site_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change],
     Raises:
         None
     """
-    changes, same, regions = [], 0, snapshot.regions
-    for s in sorted(inv.sites, key=lambda e: e.name):
-        stored, _ = match_site(s, snapshot)
-        if stored is None:
-            changes.append(Change(Action.CREATE, "site", s.name, None, site_summary(s), s))
+    changes, same = [], 0
+    for entry in sorted(entries, key=lambda e: placed.path(placed.regions[e.at].record)):
+        spot = placed.regions[entry.at]
+        new, now = spot.record, spot.stored
+        parent = placed.region_text(new.parent_id)
+        if now is None:
+            where = (f"in {parent}" if parent else "at the top",)
+            changes.append(Change(Action.CREATE, "region", new.name, None, where, entry))
             continue
-        found = diff([
-            ("name", stored.name, s.name), ("code", stored.code, s.code),
-            ("region", regions.write(stored.region_id), regions.same(s.region)),
-            ("time_zone", stored.time_zone, s.time_zone),
-            ("description", stored.description, s.description),
-        ])  # fmt: skip
+        before = parent if now.parent_id == new.parent_id else placed.was(now.parent_id)
+        found = diff([("name", now.name, new.name), ("code", now.code, new.code),
+                      ("parent", before, parent),
+                      ("description", now.description, new.description)])  # fmt: skip
         if found:
-            changes.append(Change(Action.UPDATE, "site", s.name, stored.id, found, s))
+            changes.append(Change(Action.UPDATE, "region", new.name, now.id, found, entry))
+        same += not found
+    return changes, same
+
+
+def site_changes(entries: Sequence[SiteEntry], placed: Placed) -> tuple[list[Change], int]:
+    """Plan site creates and updates.
+
+    Args:
+        entries: The site entries of a file or an import.
+        placed: Where each one is.
+
+    Returns:
+        tuple[list[Change], int]: Changes and the unchanged count.
+
+    Raises:
+        None
+    """
+    changes, same = [], 0
+    for entry in sorted(entries, key=lambda e: placed.path(placed.sites[e.at].record)):
+        spot = placed.sites[entry.at]
+        new, now = spot.record, spot.stored
+        region = placed.region_text(new.region_id)
+        if now is None:
+            code = f"code {new.code}" if new.code else "no code"
+            details = (code, *((f"region {region}",) if region else ()))
+            changes.append(Change(Action.CREATE, "site", new.name, None, details, entry))
+            continue
+        before = region if now.region_id == new.region_id else placed.was(now.region_id)
+        found = diff([("name", now.name, new.name), ("code", now.code, new.code),
+                      ("region", before, region), ("time_zone", now.time_zone, new.time_zone),
+                      ("description", now.description, new.description)])  # fmt: skip
+        if found:
+            changes.append(Change(Action.UPDATE, "site", new.name, now.id, found, entry))
         same += not found
     return changes, same
 
@@ -133,12 +161,15 @@ def device_diff(entry: DeviceEntry, stored: StoredDevice) -> tuple[str, ...]:
     return diff(device_pairs(entry, stored))
 
 
-def _device_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change], int]:
+def _device_changes(
+    inv: InventoryFile, snapshot: Snapshot, placed: Placed
+) -> tuple[list[Change], int]:
     """Plan device creates, updates, and disables.
 
     Args:
         inv: The file.
         snapshot: Stored records.
+        placed: The site each device names.
 
     Returns:
         tuple[list[Change], int]: Changes and the unchanged count.
@@ -149,12 +180,13 @@ def _device_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change
     changes, same, kept = [], 0, set()
     for d in sorted(inv.devices, key=lambda e: e.name):
         stored, _ = match_device(d, snapshot)
+        wanted = placed.worded(d, stored)
         if stored is None:
-            where = f"{d.address}" + (f" at site {d.site}" if d.site else "")
+            where = f"{d.address}" + (f" at site {wanted.site}" if d.site else "")
             changes.append(Change(Action.CREATE, "device", d.name, None, (where,), d))
             continue
         kept.add(stored.device.id)
-        found = device_diff(d, stored)
+        found = device_diff(wanted, stored)
         if found:
             changes.append(Change(Action.UPDATE, "device", d.name, stored.device.id, found, d))
         same += not found
@@ -166,12 +198,15 @@ def _device_changes(inv: InventoryFile, snapshot: Snapshot) -> tuple[list[Change
     return changes, same
 
 
-def make_plan(inv: InventoryFile, snapshot: Snapshot) -> InventoryPlan:
+def make_plan(
+    inv: InventoryFile, snapshot: Snapshot, placed: Placed | None = None
+) -> InventoryPlan:
     """Compute the plan for a validated file.
 
     Args:
         inv: The file; it must have passed ``validate``.
         snapshot: Stored records.
+        placed: The file laid over the snapshot, when the caller has it.
 
     Returns:
         InventoryPlan: Changes in apply order and waiting annotations.
@@ -179,8 +214,11 @@ def make_plan(inv: InventoryFile, snapshot: Snapshot) -> InventoryPlan:
     Raises:
         None
     """
-    sites, same_sites = _site_changes(inv, snapshot)
-    devices, same_devices = _device_changes(inv, snapshot)
+    placed = placed or place(inv, snapshot, FILE_OWNER)
+    regions, same_regions = region_changes(inv.regions, placed)
+    sites, same_sites = site_changes(inv.sites, placed)
+    devices, same_devices = _device_changes(inv, snapshot, placed)
     interfaces, waiting, same_ifaces = interface_changes(inv, snapshot)
-    unchanged = same_sites + same_devices + same_ifaces
-    return InventoryPlan(inv.source, (*sites, *devices, *interfaces), waiting, unchanged)
+    unchanged = same_regions + same_sites + same_devices + same_ifaces
+    changes = (*regions, *sites, *devices, *interfaces)
+    return InventoryPlan(inv.source, changes, waiting, unchanged)

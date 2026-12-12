@@ -26,8 +26,7 @@ from typing import Any
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import RegionId, new_id
 from vakr.domain.ownership import API_MANAGED
-from vakr.domain.region_tree import join_path
-from vakr.domain.regions import Region
+from vakr.domain.regions import Region, join_path
 from vakr.inventory.edits.fields import only_keys
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit

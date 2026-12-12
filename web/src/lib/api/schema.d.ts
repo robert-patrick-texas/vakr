@@ -1793,7 +1793,7 @@ export interface components {
             reachability?: components["schemas"]["ReachabilityStrategy"] | null;
             /**
              * Site
-             * @description An existing site's name.
+             * @description A site's name, code, path, or UUID.
              */
             site?: string | null;
             /** Tags */
@@ -1894,7 +1894,7 @@ export interface components {
             devices: string[];
             /**
              * Site
-             * @description An existing site's name; null: no site.
+             * @description A site's name, code, path, or UUID; null: no site.
              */
             site: string | null;
         };
@@ -1929,7 +1929,7 @@ export interface components {
             reachability?: components["schemas"]["ReachabilityStrategy"] | null;
             /**
              * Site
-             * @description An existing site's name.
+             * @description A site's name, code, path, or UUID.
              */
             site?: string | null;
             /** Tags */
@@ -4184,7 +4184,7 @@ export interface components {
         SiteCreate: {
             /**
              * Code
-             * @description Short code; unique, in any case.
+             * @description Short code. Unique; capitals don't count.
              */
             code?: string | null;
             /** Description */
@@ -4254,7 +4254,7 @@ export interface components {
         SitePatch: {
             /**
              * Code
-             * @description Short code; unique, in any case.
+             * @description Short code. Unique; capitals don't count.
              */
             code?: string | null;
             /** Description */

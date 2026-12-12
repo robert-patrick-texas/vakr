@@ -276,7 +276,7 @@ def test_device_rows_are_checked_like_inventory_toml() -> None:
         "'edge1.example.net' (CONF-008)",
         "devices.csv: row 3, column address: 169.254.169.254 is denied by "
         "security.denied_target_addresses (169.254.169.254/32) (15.5)",
-        "devices.csv: row 3, column site: no site 'nowhere' in storage or this import",
+        "devices.csv: row 3, column site: no site 'nowhere'",
         "devices.csv: row 3, column credential: no SNMP credential named 'netwrok-v2c' in the "
         "credentials file",
         "devices.csv: row 5, column name: device name already used by row 4",
@@ -403,11 +403,11 @@ def test_toml_import_creates_and_updates_api_sites() -> None:
         uow.regions.add(central)
         uow.commit()
     assert plan_text(store.factory, raw, "bulk.toml") == [
-        "bulk.toml: 2 create", "  create site aus1: no code",
+        "bulk.toml: 2 create", "  create site aus1: no code; region US-South",
         "  create device lab3: 192.0.2.62 at site aus1"]  # fmt: skip
     apply_raw(store.factory, raw, "bulk.toml")
     with store.factory() as uow:
-        aus1, lab3 = uow.sites.get_by_name("aus1"), uow.devices.get_by_name("lab3")
+        aus1, lab3 = samples.site_named(uow, "aus1"), uow.devices.get_by_name("lab3")
     assert aus1 is not None
     assert lab3 is not None
     assert (aus1.managed_by, lab3.site_id) == (IMPORT_OWNER, aus1.id)
@@ -420,3 +420,22 @@ def test_toml_import_creates_and_updates_api_sites() -> None:
     assert refused(store.factory, file_site, "bulk.toml")[0].startswith(
         "bulk.toml: sites[0].region: site "
     )
+
+
+def test_conf008_a_rate_conflict_names_the_column_that_was_typed() -> None:
+    """CONF-008, META-007: the refusal says ``down_mbps``, the column of the file, not a field name.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = seeded()
+    for column in ("port_mbps", "down_mbps", "up_mbps"):
+        raw = f"device,ifname,{column}\nedge1.example.net,Gi0/0/0,7\n".encode()
+        (line,) = refused(store.factory, raw, "annotations.csv")
+        assert line.startswith(f"annotations.csv: row 2, column {column}: "), line

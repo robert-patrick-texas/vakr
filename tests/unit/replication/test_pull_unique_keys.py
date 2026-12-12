@@ -17,6 +17,7 @@ import sqlite3
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -25,8 +26,11 @@ from tests.contract import contract_samples as samples
 from tests.contract.contract_dashboards import dashboard
 from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
 from tests.unit.replication.repl_testkit import FakePrimary, open_store, puller
+from vakr.adapters.sqlite.metadata import replica
 from vakr.adapters.sqlite.metadata.replica_set import TABLES, UNIQUE_TEXTS
+from vakr.domain.errors import StorageError
 from vakr.domain.paging import PageRequest
+from vakr.replication.metadata_pull import PullError
 
 NOW = datetime(2026, 10, 22, tzinfo=UTC)
 
@@ -185,5 +189,126 @@ def test_mpos003_regions_the_primary_lacks_are_removed(nodes) -> None:
         assert uow.regions.get(up.id) == up
         assert uow.sites.get(site.id) == site
     assert puller(FakePrimary(pf), qf, record).pull_once() == "unchanged"
+    with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
+        raw_write(folder / "west.db", "DELETE FROM region")
+
+
+def test_mpos003_a_site_of_the_peers_own_does_not_stop_the_copy(nodes) -> None:
+    """MPOS-003: migration 0010 gave the peer's own site a region that the primary lacks.
+
+    Args:
+        nodes: The stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    own = samples.region("UP")
+    extra = samples.site("extra", code="X1", region_id=own.id)
+    top = samples.site("same", code="X2", region_id=own.id)  # its name is taken at the top, too
+    with pf() as uow:
+        uow.sites.add(samples.site("same", code=None))
+        uow.commit()
+    with qf() as uow:
+        uow.regions.add(own)
+        uow.sites.add(extra)
+        uow.sites.add(top)
+        uow.commit()
+    record = folder / "pull.json"
+    for _ in range(2):
+        assert puller(FakePrimary(pf), qf, record).pull_once() == "applied", record.read_text()
+    with qf() as uow:
+        assert uow.regions.get(own.id) is None
+        assert uow.sites.get(extra.id) == replace(extra, region_id=None)
+        kept = uow.sites.get(top.id)
+    assert (kept.region_id, kept.code) == (None, "X2")
+    assert kept.name.startswith("same ")
+    assert raw_rows(folder / "west.db", "PRAGMA foreign_key_check") == []
+
+
+def test_mpos003_a_copy_that_fails_keeps_the_region_guard(
+    nodes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MPOS-003, META-009: a failure between the drop and the restore of the guard undoes both.
+
+    Args:
+        nodes: The stores.
+        monkeypatch: Makes the removal fail after it deleted.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    own = samples.region("UP")
+    with qf() as uow:
+        uow.regions.add(own)
+        uow.commit()
+    real = replica.delete_rows
+
+    def failing(*args: Any) -> int:
+        """Delete, then fail as a full disk would.
+
+        Args:
+            *args: What ``delete_rows`` takes.
+
+        Returns:
+            int: Never.
+
+        Raises:
+            StorageError: Always.
+        """
+        real(*args)
+        raise StorageError("disk full", retryable=False)
+
+    schema = "SELECT name, sql FROM sqlite_schema ORDER BY name"
+    before = raw_rows(folder / "west.db", schema)
+    record = folder / "pull.json"
+    with monkeypatch.context() as patched:
+        patched.setattr(replica, "delete_rows", failing)
+        with pytest.raises(PullError, match="disk full"):
+            puller(FakePrimary(pf), qf, record).pull_once()
+    assert raw_rows(folder / "west.db", schema) == before
+    with qf() as uow:
+        assert uow.regions.get(own.id) == own
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "applied"
+
+
+def test_e39_a_replacing_copy_takes_regions_and_swapped_codes(nodes) -> None:
+    """E.39, MPOS-003: a demoted primary's own regions, inner ones too, go; swapped codes land.
+
+    Args:
+        nodes: The stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    puller(FakePrimary(pf), qf, folder / "pull.json").pull_once()
+    own = samples.region("Own")
+    inner = samples.region("Inner", parent_id=own.id)
+    with qf() as uow:
+        uow.regions.add(own)
+        uow.regions.add(inner)
+        uow.sites.add(samples.site("cut off", code="X1", region_id=inner.id))
+        uow.commit()
+    swap(folder / "east.db", "site", "code")
+    with pf() as uow:
+        state = uow.replica.state()
+        pages = {t: (uow.replica.page(t, None, 1000),) for t in uow.replica.tables()}
+    with qf() as uow:
+        result = uow.replica.apply(pages, state.digest, replace=True)
+        uow.commit()
+        assert uow.replica.state().digest == state.digest
+    removed = sorted((d.table, d.label) for d in result.discarded if d.change == "removed")
+    assert removed == [("region", "Inner"), ("region", "Own"), ("site", "cut off")]
     with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
         raw_write(folder / "west.db", "DELETE FROM region")

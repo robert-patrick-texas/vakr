@@ -35,7 +35,6 @@ from collections.abc import Collection
 from uuid import UUID
 
 from vakr.domain.enums import ManagedByKind
-from vakr.domain.inventory import Site
 from vakr.inventory.csv_codec import locate
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.import_checks import (
@@ -47,68 +46,38 @@ from vakr.inventory.import_checks import (
     patch,
 )
 from vakr.inventory.import_interfaces import annotation_changes
-from vakr.inventory.model import InventoryFile, SiteEntry
+from vakr.inventory.model import IMPORT_OWNER, InventoryFile
 from vakr.inventory.ownership import locate_record
-from vakr.inventory.places import RegionNames
-from vakr.inventory.plan import device_pairs, site_summary
+from vakr.inventory.placing import Placed, place
+from vakr.inventory.plan import device_pairs, region_changes, site_changes
 from vakr.inventory.plan_model import Action, Change, InventoryPlan, diff
 from vakr.inventory.snapshot import Snapshot, load_snapshot
 from vakr.inventory.validate import Checks, Findings, unique_problems
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
-def _site_pairs(s: SiteEntry, site: Site, regions: RegionNames) -> list[tuple[str, object, object]]:
-    """Pair a stored site's fields with the row's.
-
-    Args:
-        s: The row.
-        site: The stored site.
-        regions: The names of the stored regions.
-
-    Returns:
-        list[tuple[str, object, object]]: ``(field, stored, wanted)``.
-
-    Raises:
-        None
-    """
-    return [("name", site.name, s.name), ("code", site.code, s.code),
-            ("region", regions.write(site.region_id), regions.same(s.region)),
-            ("time_zone", site.time_zone, s.time_zone),
-            ("description", site.description, s.description)]  # fmt: skip
-
-
-def _sites(scope: Scope) -> tuple[list[Change], int]:
-    """Plan site rows (TOML imports only; a CSV holds devices or annotations).
+def _places(scope: Scope) -> tuple[list[Change], int]:
+    """Plan region and site rows (TOML imports only; a CSV holds devices or annotations).
 
     Args:
         scope: The import.
 
     Returns:
-        tuple[list[Change], int]: Changes by name and the unchanged count.
+        tuple[list[Change], int]: Changes in apply order and the unchanged count.
 
     Raises:
         None
     """
-    changes, same = [], 0
-    for s in sorted(scope.imp.sites, key=lambda e: e.name):
-        stored, conflict = locate_record(s, scope.snapshot.site, "site")
-        if conflict:
-            scope.problem(f"{s.at}.{'uuid' if s.uuid else 'name'}", conflict)
-            continue
-        if why := scope.snapshot.regions.problem(s.region):
-            scope.problem(f"{s.at}.region", why)
-            continue
-        if stored is None:
-            changes.append(Change(Action.CREATE, "site", s.name, None, site_summary(s), s))
-            continue
-        changed = patch(_site_pairs(s, stored, scope.snapshot.regions), s.given)
-        if changed and stored.managed_by.kind is ManagedByKind.FILE:
-            why = file_conflict("site", stored.id, stored.managed_by, "change it")
-            scope.problem(f"{s.at}.{changed[0][0]}", why)
-        elif changed:
-            changes.append(Change(Action.UPDATE, "site", s.name, stored.id, diff(changed), s))
-        same += not changed
-    return changes, same
+    regions, same_regions = region_changes(scope.imp.regions, scope.placed)
+    sites, same_sites = site_changes(scope.imp.sites, scope.placed)
+    spots = scope.placed.regions | scope.placed.sites
+    for change in (*regions, *sites):
+        entry = change.entry
+        stored = spots[entry.at].stored if entry else None
+        if entry and stored and stored.managed_by.kind is ManagedByKind.FILE:
+            why = file_conflict(change.kind, stored.id, stored.managed_by, "change it")
+            scope.problem(f"{entry.at}.{change.details[0].split(':', 1)[0]}", why)
+    return [*regions, *sites], same_regions + same_sites
 
 
 def _devices(scope: Scope) -> tuple[list[Change], int]:
@@ -134,13 +103,14 @@ def _devices(scope: Scope) -> tuple[list[Change], int]:
         if why := owner_problem(d, None if stored is None else stored.managed_by, "device"):
             scope.problem(f"{d.at}.managed_by", why)
         elif stored is None:
-            where = d.address + (f" at site {d.site}" if d.site else "")
+            site = scope.placed.worded(d, None).site
+            where = d.address + (f" at site {site}" if d.site else "")
             changes.append(Change(Action.CREATE, "device", d.name, None, (where,), d))
         elif (other := seen.setdefault(stored.id, d.at)) != d.at:
             scope.problem(
                 f"{d.at}.{'uuid' if d.uuid else 'name'}", f"names the same device as {other}"
             )
-        elif changed := patch(device_pairs(d, stored), d.given):
+        elif changed := patch(device_pairs(scope.placed.worded(d, stored), stored), d.given):
             if stored.managed_by.kind is ManagedByKind.FILE:
                 why = file_conflict("device", stored.id, stored.managed_by, "change it")
                 scope.problem(f"{d.at}.{LABEL_KEY.get(changed[0][0], changed[0][0])}", why)
@@ -152,7 +122,7 @@ def _devices(scope: Scope) -> tuple[list[Change], int]:
 
 
 def plan_import(
-    imp: InventoryFile, snapshot: Snapshot, checks: Checks
+    imp: InventoryFile, snapshot: Snapshot, checks: Checks, placed: Placed | None = None
 ) -> tuple[InventoryPlan, Findings]:
     """Validate an import against storage and compute what it would change.
 
@@ -160,6 +130,7 @@ def plan_import(
         imp: The parsed import file.
         snapshot: Stored records, from ``import_snapshot``.
         checks: Credential names and target guardrails.
+        placed: The import laid over the snapshot, when the caller has it.
 
     Returns:
         tuple[InventoryPlan, Findings]: The plan and its warnings.
@@ -168,9 +139,12 @@ def plan_import(
         InventoryError: Listing every problem at its row and column; the
             import must not be applied.
     """
-    scope = Scope(imp, snapshot, checks)
+    placed = placed or place(imp, snapshot, IMPORT_OWNER)
+    scope = Scope(imp, snapshot, checks, placed)
     unique_problems(imp, scope.problems)
-    sites, same_sites = _sites(scope)
+    scope.problems += [p for p in placed.problems if p.path not in scope.sites]
+    scope.warnings += placed.warnings
+    places, same_places = _places(scope)
     devices, same_devices = _devices(scope)
     interfaces, waiting, same_ifaces = annotation_changes(scope)
     if checks.credentials is None and any(d.credential for d in imp.devices):
@@ -179,8 +153,8 @@ def plan_import(
         )
     if scope.problems:
         raise InventoryError(imp.source, locate(scope.problems))
-    plan = InventoryPlan(imp.source, (*sites, *devices, *interfaces), waiting,
-                         same_sites + same_devices + same_ifaces)  # fmt: skip
+    plan = InventoryPlan(imp.source, (*places, *devices, *interfaces), waiting,
+                         same_places + same_devices + same_ifaces)  # fmt: skip
     return plan, Findings((), tuple(locate(scope.warnings)))
 
 
@@ -208,7 +182,7 @@ def import_snapshot(uow: MetadataUnitOfWork, imp: InventoryFile) -> Snapshot:
         imp: The import.
 
     Returns:
-        Snapshot: Every site and device, and the interfaces of every device
+        Snapshot: Every region, site and device, and the interfaces of every device
         an annotation row names.
 
     Raises:

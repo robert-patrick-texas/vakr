@@ -32,6 +32,7 @@ from vakr.config import project
 from vakr.domain.circuits import bps_to_mbps
 from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.inventory import Site
+from vakr.domain.regions import Region
 from vakr.inventory.csv_codec import write_rows
 from vakr.inventory.csv_columns import ANNOTATION_COLUMNS, DEVICE_COLUMNS, DEVICES
 from vakr.inventory.export_data import ExportSet
@@ -109,6 +110,23 @@ def _seconds(value: int | None) -> str | None:
         None
     """
     return None if value is None else format_seconds(value)
+
+
+def _region_pairs(r: Region, parent: str | None) -> list[tuple[str, object]]:
+    """Return a region's TOML keys.
+
+    Args:
+        r: The region.
+        parent: The text that names its parent, if any.
+
+    Returns:
+        list[tuple[str, object]]: Keys in a fixed order.
+
+    Raises:
+        None
+    """
+    return [("name", r.name), ("uuid", str(r.id)), ("code", r.code), ("parent", parent),
+            ("description", r.description)]  # fmt: skip
 
 
 def _site_pairs(s: Site, region: str | None) -> list[tuple[str, object]]:
@@ -193,18 +211,23 @@ def export_toml(found: ExportSet, kind: str | None) -> str:
     Raises:
         None
     """
+    regions = found.regions if kind != "annotations" else ()
     sites = found.sites if kind != "annotations" else ()
     devices = found.devices if kind != "annotations" else ()
     notes = found.interfaces if kind != DEVICES else ()
     # Without the annotations, applying a partial export as inventory.toml would release claims.
     usage = ("an --owner file export is also an inventory.toml" if kind is None
              else f"only {kind}: not a whole inventory.toml")  # fmt: skip
-    lines = [f"# vakr inventory export (owner {found.owner}): {len(sites)} site(s), "
+    lines = [f"# vakr inventory export (owner {found.owner}): {len(regions)} region(s), "
+             f"{len(sites)} site(s), "
              f"{len(devices)} device(s), {len(notes)} annotation(s).",
              f"# Plan it with `vakr inventory import FILE`; {usage}.",
              f"config_version = {project.catalog().config_version}", ""]  # fmt: skip
+    for r in regions:
+        parent = found.names.write(r.parent_id)
+        lines += _table("regions", str(r.managed_by), _region_pairs(r, parent))
     for s in sites:
-        region = found.regions.write(s.region_id)
+        region = found.names.write(s.region_id)
         lines += _table("sites", str(s.managed_by), _site_pairs(s, region))
     for d in devices:
         lines += _table("devices", str(d.managed_by), _device_pairs(d))

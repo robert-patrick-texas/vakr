@@ -39,14 +39,17 @@ from vakr.inventory.edits.device_writes import Author
 from vakr.inventory.edits.fields import only_keys
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit
+from vakr.inventory.edits.site_checks import (
+    region_of,
+    require_free_keys,
+    require_open_region,
+    site_advice,
+)
 from vakr.inventory.edits.site_fields import SITE_KEYS, parse_site, site_table
 from vakr.inventory.edits.site_writes import (
     SITE_EDIT_KEYS,
     SiteRecord,
     device_count,
-    region_of,
-    require_free_keys,
-    require_open_region,
     site_details,
     store_site,
 )
@@ -111,9 +114,9 @@ class SiteEditor:
         """
         entry = parse_site(only_keys(fields, SITE_KEYS))
         with self._metadata() as uow:
-            require_free_keys(uow, entry, None)
             regions = load_region_names(uow)
             region_id = region_of(regions, entry, None)
+            require_free_keys(uow, entry, region_id, None)
             region = regions.write(region_id)
             site = uow.sites.add(Site(SiteId(new_id(SiteId)), entry.name, entry.code, API_MANAGED,
                                       region_id, entry.time_zone, entry.description))  # fmt: skip
@@ -121,10 +124,11 @@ class SiteEditor:
             changes = ("created", *diff([("code", None, entry.code), ("region", None, region),
                                          ("time_zone", None, entry.time_zone)]),
                        *(("description changed",) if entry.description else ()))  # fmt: skip
+            advice = site_advice(uow, None, site, None, 0)
             audit(uow, self._clock.now_utc(), actor, "site.create", ("site", site.id),
                   f"{site.name}: {'; '.join(changes)}", request_id)  # fmt: skip
             uow.commit()
-        return SiteRecord(site, 0, regions.ref(region_id), changes)
+        return SiteRecord(site, 0, regions.ref(region_id), changes, advice)
 
     def update(self, site_id: SiteId, changes: Mapping[str, Any], *, version: int | None,
                actor: str, request_id: str | None = None) -> SiteRecord:  # fmt: skip

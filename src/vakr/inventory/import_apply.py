@@ -27,8 +27,8 @@ from uuid import UUID
 
 from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AuditOutcome
-from vakr.domain.ids import AuditEventId, DeviceId, InterfaceId, SiteId, new_id
-from vakr.domain.inventory import Device, Site
+from vakr.domain.ids import AuditEventId, DeviceId, InterfaceId, new_id
+from vakr.domain.inventory import Device
 from vakr.inventory.catalog import ensure_groups, ensure_tags
 from vakr.inventory.import_plan import import_snapshot, plan_import
 from vakr.inventory.model import (
@@ -36,13 +36,15 @@ from vakr.inventory.model import (
     AnnotationEntry,
     DeviceEntry,
     InventoryFile,
+    RegionEntry,
     SiteEntry,
 )
-from vakr.inventory.places import RegionNames
+from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan_interfaces import ENTRY_LABEL, wanted_annotation
 from vakr.inventory.plan_model import Change, InventoryPlan
 from vakr.inventory.validate import Checks, Findings
-from vakr.inventory.writes import found, require_open_sites
+from vakr.inventory.write_places import make_room, require_open_places, store_spot
+from vakr.inventory.writes import found
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -67,15 +69,13 @@ class _Run:
         uow: The open unit of work.
         actor: Who imports, for audit.
         now: Import time (UTC).
-        sites: Site UUID by name, growing as sites are created.
-        regions: The names of the stored regions.
+        placed: Where the import's regions, sites and devices are.
     """
 
     uow: MetadataUnitOfWork
     actor: str
     now: datetime
-    sites: dict[str, SiteId]
-    regions: RegionNames
+    placed: Placed
 
 
 def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: str) -> None:
@@ -99,36 +99,6 @@ def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: s
     run.uow.audit.append(event)
 
 
-def _site(run: _Run, change: Change, entry: SiteEntry) -> UUID:
-    """Create a site, or write the fields a row gives to an API-managed one.
-
-    Args:
-        run: The import.
-        change: The change.
-        entry: The row.
-
-    Returns:
-        UUID: The site.
-
-    Raises:
-        DomainError: From the repository.
-    """
-    if change.record_id is None:
-        site_id = SiteId(entry.uuid or new_id(SiteId))
-        site = run.uow.sites.add(Site(site_id, entry.name, entry.code, IMPORT_OWNER,
-                                      run.regions.read(entry.region), entry.time_zone,
-                                      entry.description))  # fmt: skip
-    else:
-        stored = found(run.uow.sites.get(SiteId(change.record_id)), "site", change.record_id)
-        names = ("name", "code", "time_zone", "description")
-        values = {n: getattr(entry, n) for n in names if n in entry.given}
-        if "region" in entry.given:
-            values["region_id"] = run.regions.read(entry.region)
-        site = run.uow.sites.update(replace(stored, **values), writer=IMPORT_OWNER)
-    run.sites[site.name] = site.id
-    return site.id
-
-
 def _device_value(run: _Run, entry: DeviceEntry, name: str) -> object:
     """Return the record value of one device entry field.
 
@@ -144,7 +114,7 @@ def _device_value(run: _Run, entry: DeviceEntry, name: str) -> object:
         DomainError: From the repositories.
     """
     if name == "site":
-        return run.sites[entry.site] if entry.site else None
+        return run.placed.device_sites[entry.at]
     if name == "tags":
         return ensure_tags(run.uow, entry.tags, IMPORT_OWNER, FROM_IMPORT)
     if name == "groups":
@@ -219,10 +189,14 @@ def _execute(run: _Run, plan: InventoryPlan) -> None:
         DomainError: From the repositories.
         TypeError: For a change without a row, which no import plans.
     """
+    make_room(run.uow, run.placed.regions, IMPORT_OWNER)
+    make_room(run.uow, run.placed.sites, IMPORT_OWNER)
     for change in plan.changes:
         entry = change.entry
-        if isinstance(entry, SiteEntry):
-            object_id = _site(run, change, entry)
+        if isinstance(entry, RegionEntry):
+            object_id = store_spot(run.uow, run.placed.regions[entry.at], IMPORT_OWNER)
+        elif isinstance(entry, SiteEntry):
+            object_id = store_spot(run.uow, run.placed.sites[entry.at], IMPORT_OWNER)
         elif isinstance(entry, DeviceEntry):
             object_id = _device(run, change, entry)
         elif isinstance(entry, AnnotationEntry):
@@ -258,11 +232,11 @@ def apply_import(
     """
     with factory() as uow:
         snapshot = import_snapshot(uow, imp)
-        plan, findings = plan_import(imp, snapshot, checks)
+        placed = place(imp, snapshot, IMPORT_OWNER)
+        plan, findings = plan_import(imp, snapshot, checks, placed)
         if plan.changes:
-            run = _Run(uow, actor, clock.now_utc(), {s.name: s.id for s in snapshot.sites},
-                       snapshot.regions)  # fmt: skip
+            run = _Run(uow, actor, clock.now_utc(), placed)
             _execute(run, plan)
-            require_open_sites(uow, plan, run.sites)  # a site retired since the snapshot
+            require_open_places(uow, plan, placed)  # retired or moved since the snapshot
             uow.commit()
     return plan, findings

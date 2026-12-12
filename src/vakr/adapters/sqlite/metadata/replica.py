@@ -53,6 +53,7 @@ from vakr.adapters.sqlite.metadata.replica_rows import (
     hash_rows,
     key_of,
     park_changed,
+    rehome_sites,
     write_row,
 )
 from vakr.adapters.sqlite.metadata.replica_set import (
@@ -241,6 +242,7 @@ class SqliteMetadataReplica:
             written[table] = sum(
                 write_row(self._tx, table, mode, cols, keys, row) for row in decoded
             )
+        rehome_sites(self._tx)
         restore_guards(self._tx, guards)
         return ApplyResult(written, removed, tuple(discarded[:MAX_DISCARDED]), len(discarded))
 

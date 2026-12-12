@@ -21,7 +21,7 @@ from collections import Counter
 from collections.abc import Iterable
 from uuid import UUID
 
-from vakr.domain.region_tree import join_path
+from vakr.domain.regions import join_path
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.listing import bucket_counts

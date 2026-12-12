@@ -53,7 +53,7 @@ IMPORT_OWNER = ManagedBy(ManagedByKind.API, "import")
 
 @dataclass(frozen=True, slots=True)
 class RegionEntry:
-    """One region table.
+    """One ``[[regions]]`` table.
 
     Attributes:
         at: Location, such as ``regions[0]``.
@@ -63,6 +63,7 @@ class RegionEntry:
         description: Free-form text.
         uuid: Explicit UUID to keep across re-creation, if given.
         given: Fields the entry wrote; an import changes only these.
+        managed_by: Owner an import row states, if any.
     """
 
     at: str
@@ -72,6 +73,7 @@ class RegionEntry:
     description: str = ""
     uuid: UUID | None = None
     given: frozenset[str] = frozenset()
+    managed_by: ManagedBy | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,9 +205,11 @@ class InventoryFile:
         sites: Sites in file order.
         devices: Devices in file order.
         annotations: Interface annotations in file order.
+        regions: Regions in file order.
     """
 
     source: str
     sites: tuple[SiteEntry, ...] = ()
     devices: tuple[DeviceEntry, ...] = ()
     annotations: tuple[AnnotationEntry, ...] = ()
+    regions: tuple[RegionEntry, ...] = ()

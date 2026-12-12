@@ -61,6 +61,7 @@ from vakr.domain.observations import (
     InterfaceObservation,
     SnmpDeviceObservation,
 )
+from vakr.domain.paging import PageRequest
 from vakr.domain.quality import Quality
 from vakr.domain.regions import Region
 from vakr.domain.status_observations import InterfaceStatusObservation
@@ -88,6 +89,24 @@ def site(name: str = "Dallas DC1", **overrides: Any) -> Site:
     base: dict[str, Any] = {"id": new_id(SiteId), "name": name, "code": "DAL1"}
     base["managed_by"] = API_MANAGED
     return Site(**base | overrides)
+
+
+def site_named(uow: Any, name: str) -> Site | None:
+    """Return the one stored site with a name, for tests that have one of each.
+
+    Args:
+        uow: An open unit of work.
+        name: The name.
+
+    Returns:
+        Site | None: The site.
+
+    Raises:
+        AssertionError: If two sites have the name.
+    """
+    found = [s for s in uow.sites.list_page(PageRequest(limit=500)).items if s.name == name]
+    assert len(found) <= 1, found
+    return found[0] if found else None
 
 
 def region(name: str = "Americas", **overrides: Any) -> Region:

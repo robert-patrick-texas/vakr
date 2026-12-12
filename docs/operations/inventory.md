@@ -6,16 +6,26 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 
 ## The file
 
-`/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has three kinds of table. Every key is optional except where noted.
+`/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has four kinds of table. Every key is optional except where noted.
 
 ```toml
 config_version = 3            # the format of this file; `vakr config upgrade` maintains it
 
+# Regions group sites. One may be inside another, at most 16 deep.
+[[regions]]
+name = "Americas"             # required, unique in its parent; capitals don't count
+code = "AM"                   # optional; may repeat
+# uuid = "..."                # keep this region's identity if you rename it
+
+[[regions]]
+name = "US-South"
+parent = "Americas"           # a region, declared anywhere in this file or stored already
+
 # Sites are optional. A device may also name a site created in the UI.
 [[sites]]
-name = "dal1"                 # required, unique
-code = "DAL1"                 # optional; unique among all sites, in any case
-region = "US-South"           # an existing region: its name, code, path or UUID
+name = "dal1"                 # required, unique in its region
+code = "DAL1"                 # optional. Unique; capitals don't count
+region = "US-South"           # a region: its name, code, path or UUID
 time_zone = "America/Chicago" # IANA name
 description = "Dallas primary data center"
 # uuid = "..."                # keep this site's identity if you rename it
@@ -23,7 +33,7 @@ description = "Dallas primary data center"
 [[devices]]
 name = "edge1.example.net"    # required, unique; the display name
 address = "192.0.2.10"        # required, unique: an IP address or a DNS name
-site = "dal1"
+site = "dal1"                 # a site: its name, code, path or UUID
 credential = "network-v2c"    # a NAME in /etc/vakr/secrets/credentials.toml, never the community
 tags = ["edge", "wan"]
 groups = ["routers"]
@@ -64,7 +74,22 @@ up_mbps = 20                  # Mb/s out of it; leave one out if both are the sa
 # uuid = "..."                # the interface's UUID: the annotation follows it even if renamed
 ```
 
-Names and values are trimmed, so a stray trailing space does not create a different device or credential. IP addresses are compared in canonical form. The file may hold up to 1,000 sites, 5,000 devices, and 20,000 annotations, and at most 4 MiB.
+Names and values are trimmed, so a stray trailing space does not create a different device or credential. IP addresses are compared in canonical form. The file may hold up to 1,000 regions, 1,000 sites, 5,000 devices, and 20,000 annotations, and at most 4 MiB.
+
+### Naming a region or a site
+
+A site names its region, a region its parent, and a device its site. Write any one of these:
+
+- **the name**, such as `dal1`;
+- **the code**, such as `DAL1`;
+- **the path** from the top region down, such as `Americas > US-South > dal1`;
+- **the UUID**.
+
+If the text fits two records, vakr refuses it and lists both. Then write the path, or a code that fits only one. A site's name must match exactly; for a region's name and for every code, capitals don't count. `>` separates the names in a path, so a new name can't hold it.
+
+**Moving and renaming.** vakr finds a region by its name in its parent, and a site by its name in its region. If you move one in the file, vakr keeps the same record, as long as the file and the records it manages have that name only once. To rename one, or when the name repeats, give its `uuid`: `vakr inventory export` writes it. Two sites may swap names or codes in one apply.
+
+**A code or a name that another site has.** `vakr inventory validate` names the other site. If it is the same site under a new name, give the entry its `uuid`. If it left the file, put it back without the code.
 
 Credentials stay in the protected credentials file ([credentials guide](credentials.md)). The inventory names them; vakr checks that each name exists without reading any secret.
 
@@ -202,13 +227,14 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 
 ## Adding and changing sites by hand
 
-An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
+An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique in its region, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
 
 - **Ownership.** A site added this way is API-managed. A site the file manages cannot be changed this way: change the file and apply it.
 - **Retiring a site is a soft delete** (META-009). The site keeps its name, leaves the choice of a device's site and `vakr inventory export`, and no device may name it: a device edit, `vakr inventory apply`, and `vakr inventory import` refuse it. Restore it on its **Edit** page, or with `"retired": false` in the API.
 - **A site that still holds devices cannot be retired.** Retired devices count, because they keep their site and can be restored. Move them first: select them on **Devices** (tick **Include retired**) and use **Move to site**, or `POST /api/v1/devices/move`.
 - **A device the file manages moves only in the file.** This holds for a device you removed from `inventory.toml` too: apply disabled it, but it stays the file's and keeps its site. To free the site, put the device back in the file with another site, or with no `site`, and run `vakr inventory apply`. Remove it from the file again afterwards if you want it disabled.
-- **Renaming.** Devices are tied to a site's UUID, so a rename keeps them. But `inventory.toml` names sites by name: when devices in the file name a site you rename, vakr saves the rename with a warning, and you change the file before the next `vakr inventory apply`.
+- **Renaming and moving.** Devices are tied to a site's UUID, so a rename or another region keeps them. But `inventory.toml` names sites in text: when the text for this site changes and devices in the file name it, vakr saves the change with a warning, and you change the file before the next `vakr inventory apply`.
+- **Two sites of one name** are allowed in different regions. vakr warns, because a policy rule by that name then matches both, and a device must name one by its path or code.
 
 **Moving and retiring many devices.** On **Devices**, or with `POST /api/v1/devices/move` and `/devices/retire`, an admin moves up to 500 devices to one site (or to no site), or retires them, in one change that is all or nothing. Each device meets the checks its own edit would; a device the file manages refuses the whole change. Every changed device gets its own audit event.
 

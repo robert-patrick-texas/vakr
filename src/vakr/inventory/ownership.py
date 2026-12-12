@@ -25,13 +25,13 @@ from typing import Protocol
 from uuid import UUID
 
 from vakr.domain.enums import AdminState
-from vakr.domain.inventory import Site
 from vakr.domain.ownership import ManagedBy
 from vakr.inventory.errors import Issue
-from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile, SiteEntry
+from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 
-_CONF008 = "remove the entry, or remove or retire the API-managed record first (CONF-008)"
+CONF008 = "remove the entry, or remove or retire the API-managed record first (CONF-008)"
+"""What an operator does about a file entry that collides with an API-managed record."""
 
 
 class Owned(Protocol):
@@ -69,7 +69,7 @@ class Owned(Protocol):
 
 
 def locate_record[R: Owned](
-    entry: SiteEntry | DeviceEntry, find: Callable[[UUID | str], R | None], what: str
+    entry: DeviceEntry, find: Callable[[UUID | str], R | None], what: str
 ) -> tuple[R | None, str | None]:
     """Find the stored record an entry names: by ``uuid`` when given, else by name.
 
@@ -93,7 +93,7 @@ def locate_record[R: Owned](
 
 
 def match_record[R: Owned](
-    entry: SiteEntry | DeviceEntry, find: Callable[[UUID | str], R | None], what: str
+    entry: DeviceEntry, find: Callable[[UUID | str], R | None], what: str
 ) -> tuple[R | None, str | None]:
     """Find the stored record an entry manages, or explain the conflict (CONF-008).
 
@@ -113,24 +113,8 @@ def match_record[R: Owned](
     if conflict is not None:
         return None, conflict
     if target is not None and target.managed_by != FILE_OWNER:
-        return None, f"{what} {target.id} is {target.managed_by}; {_CONF008}"
+        return None, f"{what} {target.id} is {target.managed_by}; {CONF008}"
     return target, None
-
-
-def match_site(entry: SiteEntry, snapshot: Snapshot) -> tuple[Site | None, str | None]:
-    """Find the stored site an entry manages.
-
-    Args:
-        entry: The site entry.
-        snapshot: Stored records.
-
-    Returns:
-        tuple[Site | None, str | None]: The site and any conflict.
-
-    Raises:
-        None
-    """
-    return match_record(entry, snapshot.site, "site")
 
 
 def match_device(entry: DeviceEntry, snapshot: Snapshot) -> tuple[StoredDevice | None, str | None]:
@@ -164,10 +148,6 @@ def ownership_problems(inv: InventoryFile, snapshot: Snapshot, problems: list[Is
         None
     """
     claimed: dict[UUID, str] = {}
-    for s in inv.sites:
-        _, conflict = match_site(s, snapshot)
-        if conflict:
-            problems.append(Issue(f"{s.at}.{'uuid' if s.uuid else 'name'}", conflict))
     others = {d.device.poll_address.lower(): d for d in snapshot.devices
               if not d.file_managed and d.device.admin_state is not AdminState.RETIRED}  # fmt: skip
     for d in inv.devices:
@@ -181,4 +161,4 @@ def ownership_problems(inv: InventoryFile, snapshot: Snapshot, problems: list[Is
             claimed[stored.device.id] = d.at
         if (other := others.get(d.address.lower())) is not None:
             problems.append(Issue(f"{d.at}.address", f"already polled as {other.device.managed_by} "
-                                  f"device {other.device.name!r}; {_CONF008}"))  # fmt: skip
+                                  f"device {other.device.name!r}; {CONF008}"))  # fmt: skip

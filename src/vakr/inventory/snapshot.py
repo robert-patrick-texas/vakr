@@ -26,24 +26,9 @@ from vakr.domain.inventory import Device, ManagedBy, Site
 from vakr.domain.region_tree import RegionTree
 from vakr.inventory.catalog import group_names, tag_names
 from vakr.inventory.model import FILE_OWNER, InventoryFile
-from vakr.inventory.places import RegionNames, load_region_names
-from vakr.inventory.reads import all_devices, all_sites, device_interfaces
+from vakr.inventory.places import SiteNames
+from vakr.inventory.reads import all_devices, all_regions, all_sites, device_interfaces
 from vakr.ports.metadata import MetadataUnitOfWork
-
-
-def retired_sites(sites: Collection[Site]) -> frozenset[str]:
-    """Name the sites an admin removed, which no device may name (E.37).
-
-    Args:
-        sites: Stored sites.
-
-    Returns:
-        frozenset[str]: Names of the retired ones.
-
-    Raises:
-        None
-    """
-    return frozenset(s.name for s in sites if s.retired)
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +37,7 @@ class StoredDevice:
 
     Attributes:
         device: The record.
-        site: Its site's name, if any.
+        site: The text that names its site, if any (E.41).
         tags: Tag names, sorted.
         groups: Group names, sorted.
     """
@@ -130,8 +115,8 @@ class Snapshot:
         sites: Every site.
         devices: Every device, retired ones included.
         interfaces: Interfaces of file-managed or annotated devices.
-        regions: The names of the stored regions.
-        regions_read: Whether storage was read; without it a region can't be called missing.
+        tree: The stored regions.
+        complete: Whether storage was read; without it no place can be called missing.
     """
 
     def __init__(
@@ -139,7 +124,7 @@ class Snapshot:
         sites: tuple[Site, ...] = (),
         devices: tuple[StoredDevice, ...] = (),
         interfaces: tuple[StoredInterface, ...] = (),
-        regions: RegionNames | None = None,
+        tree: RegionTree | None = None,
     ) -> None:
         """Keep the records and index them by ID and name.
 
@@ -147,7 +132,7 @@ class Snapshot:
             sites: Every site.
             devices: Every device.
             interfaces: Governable interfaces.
-            regions: The stored regions; ``None`` when storage was not read.
+            tree: The stored regions; ``None`` when storage was not read.
 
         Returns:
             None
@@ -156,9 +141,9 @@ class Snapshot:
             None
         """
         self.sites, self.devices, self.interfaces = sites, devices, interfaces
-        self.regions = regions or RegionNames(RegionTree(()))
-        self.regions_read = regions is not None
-        self._sites: dict[UUID | str, Site] = {s.id: s for s in sites} | {s.name: s for s in sites}
+        self.tree = tree or RegionTree(())
+        self.complete = tree is not None
+        self._sites: dict[UUID, Site] = {s.id: s for s in sites}
         self._devices: dict[UUID | str, StoredDevice] = {d.device.id: d for d in devices} | {
             d.device.name: d for d in devices
         }
@@ -167,11 +152,11 @@ class Snapshot:
         for i in interfaces:
             self._by_device.setdefault(i.interface.device_id, []).append(i)
 
-    def site(self, key: UUID | str) -> Site | None:
-        """Return a site by UUID or name.
+    def site(self, key: UUID) -> Site | None:
+        """Return a site by UUID.
 
         Args:
-            key: UUID or name.
+            key: The site's UUID.
 
         Returns:
             Site | None: The site.
@@ -246,10 +231,10 @@ def load_snapshot(
         StorageError: If the store fails or a list exceeds its bound.
     """
     sites = all_sites(uow)
-    site_names = {s.id: s.name for s in sites}
+    tree = RegionTree(all_regions(uow))
+    names = SiteNames(tree, sites)
     devices = tuple(
-        StoredDevice(d, site_names.get(d.site_id) if d.site_id else None,
-                     tag_names(uow, d.tags), group_names(uow, d.groups))
+        StoredDevice(d, names.write(d.site_id), tag_names(uow, d.tags), group_names(uow, d.groups))
         for d in all_devices(uow)
     )  # fmt: skip
     annotated = {a.device for a in inventory.annotations} if inventory else set()
@@ -258,4 +243,4 @@ def load_snapshot(
         if stored.file_managed or stored.device.name in annotated or stored.id in also:
             for i in device_interfaces(uow, stored.device.id):
                 interfaces.append(StoredInterface(i, stored.device.name, tag_names(uow, i.tags)))
-    return Snapshot(sites, devices, tuple(interfaces), load_region_names(uow))
+    return Snapshot(sites, devices, tuple(interfaces), tree)

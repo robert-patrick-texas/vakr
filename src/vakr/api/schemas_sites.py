@@ -32,8 +32,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
-from vakr.api.schemas_inventory import Comment, FieldNote, Name, notes
-from vakr.api.schemas_regions import Reference
+from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.region_tree import RegionRef
 from vakr.inventory.edits.device_bulk import MAX_BULK_DEVICES, BulkOutcome
@@ -86,7 +85,7 @@ class _SiteFields(BaseModel):
     """The optional ``[[sites]]`` keys."""
 
     model_config = _STRICT
-    code: Name | None = Field(default=None, description="Short code; unique, in any case.")
+    code: Name | None = Field(default=None, description="Short code. Unique; capitals don't count.")
     region: Reference | None = Field(
         default=None, description="A region's name, code, path, or UUID."
     )
@@ -132,7 +131,7 @@ class DeviceMove(BaseModel):
 
     model_config = _STRICT
     devices: DeviceIds
-    site: Name | None = Field(description="An existing site's name; null: no site.")
+    site: Reference | None = Field(description="A site's name, code, path, or UUID; null: no site.")
 
 
 class DeviceSelection(BaseModel):

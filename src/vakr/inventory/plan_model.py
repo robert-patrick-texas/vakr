@@ -18,7 +18,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from vakr.domain.circuits import RATE_FIELDS, bps_to_mbps
-from vakr.inventory.model import AnnotationEntry, DeviceEntry, SiteEntry
+from vakr.inventory.model import AnnotationEntry, DeviceEntry, RegionEntry, SiteEntry
 
 _RATE_KEYS = {field: key for key, field in RATE_FIELDS.items()}
 
@@ -38,7 +38,7 @@ class Change:
 
     Attributes:
         action: What happens.
-        kind: ``site``, ``device``, or ``interface``.
+        kind: ``region``, ``site``, ``device``, or ``interface``.
         name: Display name; ``device ifname`` for interfaces.
         record_id: The stored record, or ``None`` for a create.
         details: What changes, one item per field.
@@ -50,7 +50,7 @@ class Change:
     name: str
     record_id: UUID | None
     details: tuple[str, ...]
-    entry: SiteEntry | DeviceEntry | AnnotationEntry | None = None
+    entry: RegionEntry | SiteEntry | DeviceEntry | AnnotationEntry | None = None
 
 
 @dataclass(frozen=True, slots=True)

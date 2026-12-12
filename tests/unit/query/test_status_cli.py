@@ -261,7 +261,7 @@ def test_device_detail_text_and_json(state: Path, capsys: pytest.CaptureFixture[
     assert (code, doc["device"]["name"]) == (0, "core1")
     labels = [f["label"] for f in doc["facts"]]
     assert labels[:3] == ["Status", "Poll address", "Admin state"]
-    assert doc["interfaces"][0]["capacity"]["text"] == "1.00 Gb/s (ifHighSpeed)"
+    assert doc["interfaces"][0]["in_capacity"]["text"] == "1.00 Gb/s (ifHighSpeed)"
     code, _, err = run(capsys, "missing-device")
     assert code == 3
     assert "no device named 'missing-device'" in err

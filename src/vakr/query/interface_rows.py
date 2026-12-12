@@ -7,8 +7,8 @@ the operator's ``display_rank``; then the name in natural order
 (``Gi1/0/2`` before ``Gi1/0/10``); then the interface UUID, so the order is
 total. ``ifIndex`` never decides anything (invariant 6).
 
-Utilization is shown only against a known effective capacity, and the row
-names the denominator (RATE-008); without one it is "—" with the reason,
+Utilization is shown only against a known capacity, one for each direction,
+and the row names each (RATE-008); without one it is "—" with the reason,
 never a guess (RATE-010, ``vakr.query.interface_capacity``). A rate that
 could not be derived says why: an agent restart, a counter discontinuity,
 a first sample (RATE-004, 18.3).
@@ -21,8 +21,8 @@ Safety:
     Pure.
 
 Example:
-    >>> utilization(500_000_000.0, 1_000_000_000).text
-    '50.0%'
+    >>> _rate(950.0, "bps", "").text, _rate(None, "bps", "first sample").reason
+    ('950 b/s', 'first sample')
 """
 
 from dataclasses import replace
@@ -36,7 +36,12 @@ from vakr.logic.capacity import Capacity
 from vakr.logic.natural import natural_key
 from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.query.detail_views import InterfaceRow
-from vakr.query.interface_capacity import capacity_of, no_capacity_reason, utilization
+from vakr.query.interface_capacity import (
+    capacity_of,
+    capacity_reading,
+    no_capacity_reason,
+    utilization,
+)
 from vakr.query.interface_status import int_status
 from vakr.query.labels import if_state_text, mark_stale, rate_gap_reason
 from vakr.query.text import age_text, bits_per_second, packets_per_second
@@ -140,14 +145,14 @@ class _Measured(NamedTuple):
 
 
 def _measured(
-    state: CurrentInterfaceState, cap: Capacity | None, interface: Interface
+    state: CurrentInterfaceState, caps: tuple[Capacity | None, Capacity | None], no_cap: str
 ) -> _Measured:
     """Return the sampled columns of a row with a current sample.
 
     Args:
         state: The sample.
-        cap: The effective capacity, if known.
-        interface: The interface, for why it may have no capacity.
+        caps: What inbound and outbound are measured against, if known.
+        no_cap: Why there is no capacity, when there is none.
 
     Returns:
         _Measured: Readings, each marked stale when the sample is stale.
@@ -157,11 +162,10 @@ def _measured(
     """
     o = state.observation
     why = rate_gap_reason(o.quality)
-    cap_bps = cap.bps if cap else None
     over = Quality.RATE_EXCEEDS_CAPACITY in o.quality
-    no_cap = no_capacity_reason(interface)
     in_util, out_util = (
-        _over(utilization(v, cap_bps, why, no_cap), over) for v in (o.in_bps, o.out_bps)
+        _over(utilization(bps, cap, why, no_cap), over)
+        for bps, cap in zip((o.in_bps, o.out_bps), caps, strict=True)
     )
     if_state = if_state_text(o.admin_status, o.oper_status)
     age = state.age.total_seconds()
@@ -218,13 +222,14 @@ def interface_row(
         None
     """
     a = interface.annotation
-    cap = capacity_of(interface)
+    cap, no_cap = capacity_of(interface), no_capacity_reason(interface)
+    caps = (cap.inbound, cap.outbound) if cap else (None, None)
     flags = (("sticky", a.sticky), ("WAN", a.is_wan_circuit))
     flags += (("primary", a.interest is InterestClass.PRIMARY),)
     if state is None:
         m = _Measured(*([missing(f"no sample from {position}")] * len(_Measured._fields)))
     else:
-        m = _measured(state, cap, interface)
+        m = _measured(state, caps, no_cap)
     if status is not None:
         # Stage 1 read it not up/up after its last sample (E.6, E.35): that is the state now.
         text = if_state_text(int_status(IfAdminStatus, status.admin_status),
@@ -236,9 +241,8 @@ def interface_row(
         alias=interface.if_alias,
         markers=tuple(name for name, on in flags if on),
         lifecycle=interface.lifecycle,
-        capacity=Reading(f"{bits_per_second(cap.bps)} ({cap.label})", cap.bps)
-        if cap
-        else missing(no_capacity_reason(interface)),
+        in_capacity=capacity_reading(caps[0], no_cap),
+        out_capacity=capacity_reading(caps[1], no_cap),
         state=m.state,
         in_rate=m.in_rate,
         out_rate=m.out_rate,

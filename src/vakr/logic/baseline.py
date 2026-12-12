@@ -39,7 +39,7 @@ from vakr.logic.capacity import NO_CAPACITY, CapacityInputs, line_rate_bps
 from vakr.logic.counters import CounterSample, counter_width
 
 MAX_GAP_INTERVALS = 5.0  # E.4: maximum baseline gap in effective intervals
-PLAUSIBILITY_FACTOR = 1.10  # E.4: flag rates above 1.10 x effective capacity
+PLAUSIBILITY_FACTOR = 1.10  # E.4: flag rates above 1.10 x what the port can carry
 _WRAP_32 = 2**32
 _HALF_WRAP_BITS = 2**32 * 8 / 2  # half a 32-bit octet counter's range, in bits
 

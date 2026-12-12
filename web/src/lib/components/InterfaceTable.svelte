@@ -16,6 +16,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
 	import DataTable from './DataTable.svelte';
+	import CapacityText from './CapacityText.svelte';
 	import Link from './Link.svelte';
 	import ReadingText from './ReadingText.svelte';
 	import type { Column } from './table.ts';
@@ -96,10 +97,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	<ReadingText reading={r.current.out_pps} compact />
 {/snippet}
 {#snippet errors(r: InterfaceListRow)}<ReadingText reading={r.current.errors} compact />{/snippet}
-{#snippet capacity(r: InterfaceListRow)}<ReadingText
-		reading={r.current.capacity}
-		compact
-	/>{/snippet}
+{#snippet capacity(r: InterfaceListRow)}<CapacityText current={r.current} compact />{/snippet}
 {#snippet addresses(r: InterfaceListRow)}<span class="mono small">
 		{r.addresses.join(', ') || '—'}
 	</span>{/snippet}

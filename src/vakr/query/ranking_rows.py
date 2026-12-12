@@ -148,8 +148,8 @@ def utilization_rows(
         if cap is None or s is None or (s.in_p95_bps is None and s.out_p95_bps is None):
             excluded.append(ExcludedRow(ref, _why_not(iface, cap is None, s, position)))
             continue
-        p_in = None if s.in_p95_bps is None else 100.0 * s.in_p95_bps / cap.bps
-        p_out = None if s.out_p95_bps is None else 100.0 * s.out_p95_bps / cap.bps
+        p_in = None if s.in_p95_bps is None else 100.0 * s.in_p95_bps / cap.inbound.bps
+        p_out = None if s.out_p95_bps is None else 100.0 * s.out_p95_bps / cap.outbound.bps
         inbound = p_out is None or (p_in is not None and p_in >= p_out)
         score = p_in if inbound else p_out
         valid = s.in_valid if inbound else s.out_valid
@@ -164,8 +164,10 @@ def utilization_rows(
                 p_out,
                 s.in_p95_bps,
                 s.out_p95_bps,
-                cap.bps,
-                cap.label,
+                cap.inbound.bps,
+                cap.inbound.label,
+                cap.outbound.bps,
+                cap.outbound.label,
                 coverage,
             )
         )

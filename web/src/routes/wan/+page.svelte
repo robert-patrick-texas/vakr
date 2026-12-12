@@ -1,6 +1,6 @@
 <!--
 @component
-WAN circuits with carrier, carrier circuit ID, contracted rate, and current use (DASH-002, UI-008).
+WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-002, UI-008).
 
 Circuits are in name order, paged by the API (500 per page by default),
 filterable by site, tag, group, and carrier, and refreshed every 30 s.

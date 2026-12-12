@@ -159,7 +159,7 @@ def test_12_5_list_search_scope_and_measured_order() -> None:
 
 
 def test_dash002_wan_circuits_carry_circuit_metadata() -> None:
-    """DASH-002, UI-008: WAN rows name carrier, circuit, contracted rate, and site.
+    """DASH-002, UI-008: WAN rows name carrier, circuit, capacity, and site (E.41 #16).
 
     Args:
         None
@@ -172,8 +172,9 @@ def test_dash002_wan_circuits_carry_circuit_metadata() -> None:
     """
     view = catalog(_fleet()).wan_circuits()
     assert [
-        (r.ref.carrier, r.ref.carrier_circuit_id, r.contracted_bps, r.ref.site) for r in view.rows
-    ] == [("ACME", "CKT-77", 50_000_000, "Dallas DC1")]
+        (r.ref.carrier, r.ref.carrier_circuit_id, r.current.capacity.text, r.ref.site)
+        for r in view.rows
+    ] == [("ACME", "CKT-77", "50.0 Mb/s (circuit rate)", "Dallas DC1")]
 
 
 def test_12_1_search_kinds_and_sec019_plain_text() -> None:

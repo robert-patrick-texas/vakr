@@ -114,7 +114,6 @@ def list_rows(
             InterfaceListRow(
                 interface_ref(index, i),
                 interface_row(i, states.get(i.id), position, down.get(i.id)),
-                i.annotation.contracted_bps,
                 i.addresses,
             )
             for i in interfaces

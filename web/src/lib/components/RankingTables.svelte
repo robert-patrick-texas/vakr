@@ -3,7 +3,7 @@
 Top utilization or top errors for a window (DASH-003, DASH-004, DASH-005; UI-008).
 
 Utilization ranks by the higher directional p95 of the window against the
-interface's capacity (named with its source); errors rank by valid error
+capacity in that direction (named with its source); errors rank by valid error
 deltas, with errors per million packets when known. Each row says how many
 samples it rests on, and a row with fewer than expected is marked partial
 in words, so incomplete coverage never looks exact (UI-015). Interfaces
@@ -32,6 +32,10 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 	{c.valid} of {c.expected}{#if c.valid < c.expected}<strong class="partial">
 			(partial)
 		</strong>{/if}
+{/snippet}
+
+{#snippet capacity(bps: number, source: string)}
+	{bitRate(bps)} <span class="muted">({source})</span>
 {/snippet}
 
 {#snippet subject(ref: { interface_id: string; device: string; name: string })}
@@ -63,7 +67,14 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 						<td class="num">
 							{percent(r.out_p95_pct)} <span class="muted">{bitRate(r.out_p95_bps)}</span>
 						</td>
-						<td>{bitRate(r.capacity_bps)} <span class="muted">({r.capacity_source})</span></td>
+						<td>
+							{#if r.in_capacity_bps === r.out_capacity_bps}
+								{@render capacity(r.in_capacity_bps, r.in_capacity_source)}
+							{:else}
+								in {@render capacity(r.in_capacity_bps, r.in_capacity_source)}, out
+								{@render capacity(r.out_capacity_bps, r.out_capacity_source)}
+							{/if}
+						</td>
 						<td>{@render coverage(r.coverage)}</td>
 					</tr>
 				{/each}

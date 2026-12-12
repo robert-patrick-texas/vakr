@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from vakr.domain.enums import BaselineState
 from vakr.domain.quality import BASELINE_INVALIDATING, Quality
 from vakr.logic.baseline import RateContext, counter_delta, pair_flags
-from vakr.logic.capacity import Capacity, effective_capacity
+from vakr.logic.capacity import Capacity, port_capacity
 from vakr.logic.counters import COUNTERS, OCTET_COUNTERS, CounterSample, MetricRate
 
 
@@ -55,7 +55,7 @@ class RateResult:
         out_packets: Outbound packet delta and packets per second.
         in_errors: Inbound error delta and errors per second (RATE-007).
         out_errors: Outbound error delta and errors per second.
-        capacity: Utilization denominator used, or None (RATE-008, RATE-010).
+        capacity: What the port can carry, or None (RATE-009, RATE-010).
         in_utilization_pct: Inbound percent of capacity; None if unavailable.
         out_utilization_pct: Outbound percent of capacity; None if unavailable.
     """
@@ -102,7 +102,7 @@ def _metric(
         delta: Counter increase, or None.
         flags: Flags from ``counter_delta``.
         elapsed: Positive seconds between the samples.
-        capacity: Utilization denominator, or None.
+        capacity: What the port can carry, or None.
         ctx: Pair evidence.
 
     Returns:
@@ -132,7 +132,7 @@ def _result(
         baseline: Baseline verdict.
         quality: Sample-wide flags.
         metrics: One result per counter name.
-        capacity: Utilization denominator, or None.
+        capacity: What the port can carry, or None.
 
     Returns:
         RateResult: The assembled result.
@@ -168,7 +168,7 @@ def _unavailable(
         curr: Current sample, which still becomes the next baseline.
         baseline: NO_BASELINE or INVALIDATED.
         reasons: Why the baseline was refused; set on every metric.
-        capacity: Utilization denominator, or None.
+        capacity: What the port can carry, or None.
 
     Returns:
         RateResult: No deltas, rates, or utilization; reasons on every metric.
@@ -204,7 +204,7 @@ def compute_rates(prev: CounterSample | None, curr: CounterSample, ctx: RateCont
     Raises:
         ValueError: If ``prev`` is given without ``ctx.elapsed_s``.
     """
-    capacity = effective_capacity(ctx.capacity)
+    capacity = port_capacity(ctx.capacity)
     if prev is None:
         reason = (
             Quality.BASELINE_MISSING_PRIOR if ctx.prior_missing else Quality.BASELINE_FIRST_SAMPLE

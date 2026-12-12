@@ -65,13 +65,11 @@ class InterfaceListRow:
     Attributes:
         ref: The interface.
         current: Current values from the shown position (rates, utilization, age).
-        contracted_bps: Contracted rate, if annotated.
         addresses: IP interface addresses.
     """
 
     ref: InterfaceRef
     current: InterfaceRow
-    contracted_bps: int | None
     addresses: tuple[str, ...]
 
 

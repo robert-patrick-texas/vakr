@@ -67,7 +67,7 @@ Guides: [collector](operations/collector.md), [web UI](operations/web-ui.md#grap
 - **Polled every 60 seconds by default.** A device or a policy rule may set another interval, from 30 seconds to 1 hour.
 - **Rates from the real time between samples**, not the nominal interval.
 - **No artificial reset spikes.** After a counter reset, an agent restart, or the first sample, the rate is left out instead of drawn as a spike. `sysUpTime` continuity detects agent restarts.
-- **Utilization** against the interface's speed, or a capacity override, with the contracted rate shown for WAN circuits.
+- **Utilization** in each direction against a capacity override, the circuit's rate, or the interface's speed, with the one used named.
 - **Status every poll.** Stage 1 reads uptime and interface status on every poll, and Stage 2 reads counters for interfaces that are up/up. A link that goes down shows as inactive within one poll.
 - **State timeline.** The interface page shows admin and operational state over the last 7 days of the range, with a table of every change.
 - **Interface lifecycle.** Each interface is active, inactive, stale (down for 10 days by default), or retired. Stale and retired interfaces keep their history.
@@ -122,7 +122,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
   - collector health and identity reviews;
   - global search, so any interface's history is two steps from the search box.
 - **SmokePing-style latency graphs.** Each graph plots every probe's round-trip time as a dot (the "smoke"), the median as a line, and loss as bars, with one graph per collector position.
-- **Traffic graphs** of utilization, packets, and errors, with optional capacity and contracted-rate lines.
+- **Traffic graphs** of utilization, packets, and errors, with an optional capacity line, or one for each direction when they differ.
 - **Ranges from 1 hour to 400 days**, or any custom range, in the master time zone. The page states the resolution and any point cap.
 - **One master time zone.** Every page, the TUI, and the command line show every time in one zone, `time.timezone` (America/New_York by default), with the zone named, the same for everyone. Backup and download file names use it too; storage, the API, and exports stay in UTC.
 - **Exact values.** A table under each graph gives the last, minimum, mean, and maximum of each series, and how many points are missing.

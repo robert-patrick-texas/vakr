@@ -5,10 +5,10 @@ collector (MPOS-008: counters are never summed across collectors) and keep
 the E.17 #13 rules:
 
 - utilization ranks by the higher of the inbound and outbound nearest-rank
-  p95 over the window, each divided by the interface's capacity; on a tie
+  p95 over the window, each divided by the capacity in its direction; on a tie
   the inbound direction is reported. Only interfaces with a utilization
   denominator rank (E.17 #15: tunnels and other logical interfaces are
-  excluded with the reason unless ``capacity_override_bps`` is set);
+  excluded with the reason unless a person stated a capacity);
 - errors rank by valid input plus output error deltas; errors per million
   packets only when every counted sample had packet deltas; interfaces with
   zero errors still rank, at the bottom;

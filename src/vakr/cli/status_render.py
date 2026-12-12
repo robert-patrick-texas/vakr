@@ -28,7 +28,7 @@ LIST_HEADERS = ["STATE", "DEVICE", "SITE", "ADDRESS", "ICMP", "LOSS", "RTT", "SN
 LIST_HEADERS += ["AGE", "COLLECTOR"]
 IF_HEADERS = ["INTERFACE", "FLAGS", "ALIAS", "STATE", "IN", "OUT", "IN%", "OUT%", "IN PPS"]
 IF_HEADERS += ["OUT PPS", "ERR I/O", "CAPACITY", "AGE"]
-_MAX_WIDTH = {"STATE": 36, "ALIAS": 24, "CAPACITY": 28, "SITE": 20, "INTERFACE": 24}
+_MAX_WIDTH = {"STATE": 36, "ALIAS": 24, "CAPACITY": 64, "SITE": 20, "INTERFACE": 24}
 
 
 def _clip(text: str, width: int | None) -> str:

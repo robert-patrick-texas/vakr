@@ -373,10 +373,6 @@ def test_rate_t04_plausible_wrap_is_accepted(
     [
         pytest.param(ctx(capacity=CapacityInputs()), id="RATE-T04 no line rate: wrap unproven"),
         pytest.param(
-            ctx(capacity=CapacityInputs(contracted_bps=10**8, contracted_is_denominator=True)),
-            id="RATE-T04 a contracted rate is not a line rate",
-        ),
-        pytest.param(
             ctx(capacity=CapacityInputs(if_speed_bps=10**5)),
             id="RATE-T04 wrapped delta impossible at 100 kb/s",
         ),

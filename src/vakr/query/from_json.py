@@ -51,7 +51,7 @@ __all__ = ["MAX_DEPTH", "MAX_NODES", "ContractError", "from_jsonable"]
 MAX_DEPTH = 32
 """Deepest nesting decoded; the status views nest six levels (E.29)."""
 MAX_NODES = 1_000_000
-"""Most values one answer may hold; a 2,000-interface device screen holds about 112,000 (E.29)."""
+"""Most values one answer may hold; a 2,000-interface device screen holds about 150,000 (E.29)."""
 _SEQUENCES = (tuple, list, frozenset)
 _UNIONS = (typing.Union, types.UnionType)
 

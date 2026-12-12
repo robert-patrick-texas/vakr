@@ -6,7 +6,7 @@ It fetches the graph for the page's range, draws it, and lists the
 resolution, display zone, markers, exact values, and bounded exports. A
 graph the API cannot compute (no telemetry, or utilization without a
 capacity) says why instead of drawing nothing. Traffic graphs can show the
-capacity and contracted-rate lines (12.6).
+capacity line, or one for each direction when they differ (12.6).
 
 Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} title="Traffic" />`
 -->

@@ -55,7 +55,7 @@ A missing value is `null`, never `0` (invariant 1).
 - **Native gaps (E.19).** A native series has one point per stored observation. Where two consecutive points are more than 1.5 times the effective poll interval apart, the service inserts a `null` point one interval after the earlier one, so a graph breaks its line instead of drawing across the outage (STORE-012). The effective interval is the one on the position's latest poll record, else the device's override, else `polling.default_interval`.
 - **Bucket gaps.** Every bucket in a bucketed span is present, and a bucket with no valid value is `null` (ROLL-T05).
 - **Flags.** Each point lists its quality flags by name, such as `baseline_uptime_reset`.
-- **Markers.** Each series has `markers`: stretches with a `kind`, `start`, `end`, and operator `text`. The kinds are `restart` (agent restart reset the counters), `discontinuity` (counter discontinuity, width change, decrease, or unresolved identity), `baseline` (first sample, missing prior, baseline gap, or non-advancing time), `partial` (partial SNMP reply or missing fields), `collector` (collector degraded or poll not attempted), `over_capacity` (a rate above 110% of capacity, kept), and `gap` (no data, including empty stretches at the start or end of the window). Consecutive markers of one kind are merged.
+- **Markers.** Each series has `markers`: stretches with a `kind`, `start`, `end`, and operator `text`. The kinds are `restart` (agent restart reset the counters), `discontinuity` (counter discontinuity, width change, decrease, or unresolved identity), `baseline` (first sample, missing prior, baseline gap, or non-advancing time), `partial` (partial SNMP reply or missing fields), `collector` (collector degraded or poll not attempted), `over_capacity` (a rate above 110% of what the port can carry, kept), and `gap` (no data, including empty stretches at the start or end of the window). Consecutive markers of one kind are merged.
 
 ## Units, positions, and reference lines
 
@@ -63,7 +63,7 @@ Values are always in the unit named by `unit.base`: `bit/s`, `pkt/s`, `err/s`, `
 
 Each series is one collector's evidence for one metric, and series are never merged or summed across collectors (MPOS-008). Labels read like `Inbound (east)`.
 
-Traffic graphs carry `references`. One is `capacity`: the RATE-008 denominator with its source, for example `Capacity 1 Gbit/s (ifHighSpeed)`. The other is `contracted`: the annotation's contracted rate. Utilization graphs exist only when the interface has a utilization denominator under E.17 #15: a physical port, a port-channel, an interface of unknown type, or any interface with `capacity_override_bps`. A tunnel or other logical interface still has a traffic graph, but its utilization graph has `available=False` and the reason. Utilization uses the current capacity for the whole window, because capacity history is not kept.
+Traffic graphs carry `references`: what each direction is measured against (RATE-008), with its source. There is one line, `capacity`, when both directions have the same capacity, for example `Capacity 1 Gbit/s (ifHighSpeed)`. When they differ there are two, `capacity_in` and `capacity_out`, for example `Inbound capacity 100 Mbit/s (circuit rate)` (E.41 decision 16). A utilization graph has no such line: its `notes` name the capacity. Utilization graphs exist only when the interface has a capacity: a physical port, a port-channel, or an interface of unknown type with a reported speed (E.17 #15), or any interface with a capacity override, a circuit rate or a circuit port speed. A tunnel or other logical interface still has a traffic graph, but its utilization graph has `available=False` and the reason. Utilization uses the current capacity for the whole window, because capacity history is not kept.
 
 ## Timezone
 
@@ -83,7 +83,7 @@ All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (
 
 `RankingQueries` makes one `HistoryQuery.window_summaries` scan of one collector per window. That single scan gives, for every interface, its sample counts, the nearest-rank p95 of inbound and outbound rates (`vakr.logic.stats.p95`), its valid error-delta sums, and its packet sums.
 
-- **Utilization.** Each direction's p95 is divided by the interface's capacity, and the higher one is the score; a tie reports `in`. Interfaces without a denominator (E.17 #15), without samples from that position, or without a valid baseline are listed in `excluded` with the reason.
+- **Utilization.** Each direction's p95 is divided by the capacity in that direction, and the higher percentage is the score; a tie reports `in`. Each row gives `in_capacity_bps` and `out_capacity_bps`, each with its source. Interfaces without a capacity (E.17 #15), without samples from that position, or without a valid baseline are listed in `excluded` with the reason.
 - **Errors.** Interfaces rank by input plus output error deltas. `per_million` is present only when every counted sample had packet deltas (`(in_pps + out_pps) × elapsed`) and packets moved. Interfaces with zero errors still rank, at the bottom. Logical interfaces rank here too, because errors need no denominator.
 - **Coverage.** Every row's `coverage` says how many samples it rests on against the number the window should hold (DASH-005).
 
@@ -96,7 +96,7 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 `CatalogQueries` works over a bounded in-memory index of the inventory: at most 5,000 devices and 20,000 interfaces (E.29). It rereads the index only when `MetadataUnitOfWork.change_counter()` moves. Collectors are reread every time, because the counter does not cover them.
 
 - **Interface list.** The `priority` order puts sticky interfaces first, then WAN circuits, then primary interfaces (the high-priority annotation, META-011), then `display_rank`, then natural device and interface names (UI-017, DASH-001). `name`, `traffic`, and `utilization` sort the other ways; the measured sorts put interfaces without a value last. Each row's `current` is the same `InterfaceRow` the device screen shows, from one position.
-- **WAN circuits.** `wan_circuits` lists WAN interfaces with carrier, carrier circuit ID, contracted rate, site, and current values. Group the rows by `ref.carrier` or `ref.site` for the carrier and site views (DASH-002, UI-008).
+- **WAN circuits.** `wan_circuits` lists WAN interfaces with carrier, carrier circuit ID, capacity, site, and current values. Group the rows by `ref.carrier` or `ref.site` for the carrier and site views (DASH-002, UI-008).
 - **Search.** `search` matches a case-insensitive plain substring, never a pattern (SEC-019). It matches devices by name, poll address, or UUID; interfaces by `ifName`, `ifAlias`, `ifDescr`, or UUID; sites by name or code; and carriers, circuit IDs, tags, and groups. It returns up to 50 hits per kind, plus totals. Interface and circuit hits carry `interface_id` and `device_id`, so a client opens the full history straight from the result (UI-017). The API filters results by permission (12.1).
 
 ## Overview (12.2)

@@ -1,39 +1,47 @@
 """Tests for the utilization denominator and line rate (RATE-T08, RATE-008, RATE-010).
 
-The denominator order is override, contracted rate (only when configured as
-the denominator), ``ifHighSpeed`` normalised from Mb/s, then ``ifSpeed``.
-Each row also checks the label the UI shows. Line rate, used for 32-bit wrap
-checks, is tested separately because it deliberately ignores contracts.
+The order for each direction is override, the circuit's rate, the circuit's
+port speed, ``ifHighSpeed`` normalised from Mb/s, then ``ifSpeed``. Each row
+also checks the label the UI shows. What the port can carry, which flags a
+sample, and the line rate, which judges 32-bit wraps, are tested apart,
+because neither may ever see a circuit's rate (E.41 decision 14).
 
 Dependencies:
     pytest: Tables.
-    vakr.logic.capacity, vakr.logic.rates: Under test.
+    vakr.logic.capacity, circuit_capacity, rates: Under test.
 
 Example:
     $ uv run pytest tests/unit/logic/test_logic_capacity.py
 """
 
-from dataclasses import replace
+from dataclasses import fields, replace
+from pathlib import Path
+from typing import get_type_hints
 
 import pytest
 
 from vakr.domain.enums import CounterFamily, UptimeContinuity
+from vakr.logic import circuit_capacity
 from vakr.logic.baseline import RateContext
 from vakr.logic.capacity import (
     IF_SPEED_MAX,
     Capacity,
     CapacityInputs,
     CapacitySource,
-    effective_capacity,
     line_rate_bps,
+    port_capacity,
+)
+from vakr.logic.circuit_capacity import (
+    NO_CIRCUIT,
+    CircuitRates,
+    DirectionalCapacity,
+    utilization_capacity,
 )
 from vakr.logic.counters import CounterSample
 from vakr.logic.rates import compute_rates
 
 ALL = CapacityInputs(
     override_bps=50_000_000,
-    contracted_bps=20_000_000,
-    contracted_is_denominator=True,
     if_high_speed_mbps=1000,
     if_speed_bps=1_000_000_000,
 )
@@ -66,20 +74,6 @@ def inputs(**changes: object) -> CapacityInputs:
         ),
         pytest.param(
             inputs(override_bps=None),
-            20_000_000,
-            CapacitySource.CONTRACTED,
-            "contracted rate",
-            id="RATE-T08 contracted rate as denominator",
-        ),
-        pytest.param(
-            inputs(override_bps=None, contracted_is_denominator=False),
-            10**9,
-            CapacitySource.IF_HIGH_SPEED,
-            "ifHighSpeed",
-            id="RATE-T08 contract not configured as denominator is skipped",
-        ),
-        pytest.param(
-            inputs(override_bps=None, contracted_bps=None),
             10**9,
             CapacitySource.IF_HIGH_SPEED,
             "ifHighSpeed",
@@ -108,10 +102,10 @@ def inputs(**changes: object) -> CapacityInputs:
         ),
     ],
 )
-def test_rate_t08_denominator_precedence_and_label(
+def test_rate_t08_port_capacity_precedence_and_label(
     given: CapacityInputs, bps: int, source: CapacitySource, label: str
 ) -> None:
-    """RATE-T08: the first usable source in RATE-008 order, with its label.
+    """RATE-T08, RATE-009: what the port can carry is the override, else the reported speed.
 
     Args:
         given: What is known about the interface.
@@ -125,9 +119,94 @@ def test_rate_t08_denominator_precedence_and_label(
     Raises:
         None
     """
-    capacity = effective_capacity(given)
+    capacity = port_capacity(given)
     assert capacity == Capacity(bps, source)
     assert capacity.label == label
+    # With no circuit, a view measures both directions against the same capacity.
+    assert utilization_capacity(given, NO_CIRCUIT) == DirectionalCapacity(capacity, capacity)
+
+
+GIG = CapacityInputs(if_high_speed_mbps=1000)
+TUNNEL = CapacityInputs(if_speed_bps=100_000, link_speed=False)
+
+
+@pytest.mark.parametrize(
+    ("port", "circuit", "inbound", "outbound"),
+    [
+        pytest.param(ALL, CircuitRates(2 * 10**7, 10**7, 3 * 10**7),
+                     (50_000_000, "capacity override"), (50_000_000, "capacity override"),
+                     id="RATE-T08 the override wins in both directions"),
+        pytest.param(GIG, CircuitRates(10**8, 2 * 10**7, 5 * 10**8),
+                     (10**8, "circuit rate"), (2 * 10**7, "circuit rate"),
+                     id="RATE-T08 inbound is the download, outbound the upload"),
+        pytest.param(GIG, CircuitRates(down_bps=10**8),
+                     (10**8, "circuit rate"), (10**8, "circuit rate"),
+                     id="RATE-T08 a download rate alone covers both directions"),
+        pytest.param(GIG, CircuitRates(up_bps=10**8, port_bps=5 * 10**8),
+                     (10**8, "circuit rate"), (10**8, "circuit rate"),
+                     id="RATE-T08 an upload rate alone covers both, before the port speed"),
+        pytest.param(GIG, CircuitRates(port_bps=5 * 10**8),
+                     (5 * 10**8, "circuit port speed"), (5 * 10**8, "circuit port speed"),
+                     id="RATE-T08 the circuit's port speed before ifHighSpeed"),
+        pytest.param(GIG, NO_CIRCUIT,
+                     (10**9, "ifHighSpeed"), (10**9, "ifHighSpeed"),
+                     id="RATE-T08 no circuit: the reported speed"),
+        pytest.param(TUNNEL, CircuitRates(10**8, 2 * 10**7),
+                     (10**8, "circuit rate"), (2 * 10**7, "circuit rate"),
+                     id="E.41 #13 a tunnel with a circuit rate has a capacity"),
+        pytest.param(TUNNEL, CircuitRates(port_bps=10**8),
+                     (10**8, "circuit port speed"), (10**8, "circuit port speed"),
+                     id="E.41 #13 a tunnel with a circuit port speed has one too"),
+    ],
+)  # fmt: skip
+def test_rate_t08_each_direction(
+    port: CapacityInputs,
+    circuit: CircuitRates,
+    inbound: tuple[int, str],
+    outbound: tuple[int, str],
+) -> None:
+    """RATE-T08, E.41 #13: the order, the direction, and the label.
+
+    Args:
+        port: What the port can carry.
+        circuit: What the circuit is limited to.
+        inbound: Expected inbound capacity and label.
+        outbound: Expected outbound capacity and label.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    found = utilization_capacity(port, circuit)
+    assert found is not None
+    assert (found.inbound.bps, found.inbound.label) == inbound
+    assert (found.outbound.bps, found.outbound.label) == outbound
+
+
+def test_rate_t10_the_collector_never_sees_a_circuit_rate() -> None:
+    """RATE-T10, E.41 #14: the flag and the wrap check take the port's inputs only.
+
+    The code that judges and stores samples does not import the views' rule either.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    names = {f.name for f in fields(CapacityInputs)}
+    assert names == {"override_bps", "if_high_speed_mbps", "if_speed_bps", "link_speed"}
+    assert get_type_hints(RateContext)["capacity"] is CapacityInputs
+    source = Path(circuit_capacity.__file__).parents[1]
+    judges = [*(source / "app").rglob("*.py"), *(source / "collectors").rglob("*.py"),
+              source / "logic/rates.py", source / "logic/baseline.py"]  # fmt: skip
+    assert len(judges) > 20
+    assert [p.name for p in judges if "circuit_capacity" in p.read_text(encoding="utf-8")] == []
 
 
 @pytest.mark.parametrize(
@@ -138,9 +217,6 @@ def test_rate_t08_denominator_precedence_and_label(
             CapacityInputs(if_speed_bps=IF_SPEED_MAX), id="RATE-T08 saturated ifSpeed only"
         ),
         pytest.param(CapacityInputs(if_speed_bps=0, if_high_speed_mbps=0), id="RATE-T08 zeros"),
-        pytest.param(
-            CapacityInputs(contracted_bps=10**8), id="RATE-T08 contract not a denominator"
-        ),
     ],
 )
 def test_rate_t08_unknown_capacity(given: CapacityInputs) -> None:
@@ -155,7 +231,8 @@ def test_rate_t08_unknown_capacity(given: CapacityInputs) -> None:
     Raises:
         None
     """
-    assert effective_capacity(given) is None
+    assert port_capacity(given) is None
+    assert utilization_capacity(given, NO_CIRCUIT) is None
     prev, curr = (
         CounterSample(CounterFamily.HC64, in_octets=0),
         CounterSample(CounterFamily.HC64, in_octets=7500),
@@ -168,11 +245,6 @@ def test_rate_t08_unknown_capacity(given: CapacityInputs) -> None:
     ("given", "expected"),
     [
         pytest.param(CapacityInputs(), None, id="E.4 unknown"),
-        pytest.param(
-            CapacityInputs(contracted_bps=10**8, contracted_is_denominator=True),
-            None,
-            id="E.4 a contract does not bound what the hardware counts",
-        ),
         pytest.param(
             CapacityInputs(override_bps=5 * 10**7, if_high_speed_mbps=1000),
             10**9,
@@ -220,6 +292,8 @@ def test_negative_capacity_is_rejected() -> None:
     """
     with pytest.raises(ValueError, match="negative"):
         CapacityInputs(if_speed_bps=-1)
+    with pytest.raises(ValueError, match="negative"):
+        CircuitRates(port_bps=-1)
 
 
 def test_slow_links_prefer_exact_if_speed_over_rounded_if_high_speed() -> None:
@@ -234,15 +308,15 @@ def test_slow_links_prefer_exact_if_speed_over_rounded_if_high_speed() -> None:
     Raises:
         None
     """
-    from vakr.logic.capacity import CapacityInputs, CapacitySource, effective_capacity
+    from vakr.logic.capacity import CapacityInputs, CapacitySource, port_capacity
 
-    t1 = effective_capacity(CapacityInputs(if_high_speed_mbps=2, if_speed_bps=1_544_000))
+    t1 = port_capacity(CapacityInputs(if_high_speed_mbps=2, if_speed_bps=1_544_000))
     assert t1 is not None
     assert (t1.bps, t1.source) == (1_544_000, CapacitySource.IF_SPEED)
-    fast = effective_capacity(CapacityInputs(if_high_speed_mbps=1000, if_speed_bps=1_000_000_000))
+    fast = port_capacity(CapacityInputs(if_high_speed_mbps=1000, if_speed_bps=1_000_000_000))
     assert fast is not None
     assert fast.source is CapacitySource.IF_HIGH_SPEED
-    no_if_speed = effective_capacity(CapacityInputs(if_high_speed_mbps=2, if_speed_bps=None))
+    no_if_speed = port_capacity(CapacityInputs(if_high_speed_mbps=2, if_speed_bps=None))
     assert no_if_speed is not None
     assert (no_if_speed.bps, no_if_speed.source) == (2_000_000, CapacitySource.IF_HIGH_SPEED)
 
@@ -280,14 +354,14 @@ def test_e17_15_only_link_speeds_are_denominators(
     from vakr.logic.capacity import (
         CapacityInputs,
         CapacitySource,
-        effective_capacity,
+        port_capacity,
         reports_link_capacity,
     )
 
     assert reports_link_capacity(if_type, if_name) is link
     reported = CapacityInputs(if_speed_bps=100_000, link_speed=link)
-    assert (effective_capacity(reported) is not None) is link
+    assert (port_capacity(reported) is not None) is link
     override = replace(reported, override_bps=50_000_000)
-    capacity = effective_capacity(override)
+    capacity = port_capacity(override)
     assert capacity is not None  # an override always gives a percentage
     assert capacity.source is CapacitySource.OVERRIDE

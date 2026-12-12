@@ -37,12 +37,13 @@ class InterfaceRow:
         state: ``admin/oper`` text, such as ``up/down``.
         in_rate: Inbound bits per second.
         out_rate: Outbound bits per second.
-        in_util: Inbound utilization of the effective capacity.
-        out_util: Outbound utilization of the effective capacity.
+        in_util: Inbound rate as a percentage of ``in_capacity``.
+        out_util: Outbound rate as a percentage of ``out_capacity``.
         in_pps: Inbound packets per second.
         out_pps: Outbound packets per second.
         errors: Input and output error count since the previous sample.
-        capacity: Effective capacity and its source (RATE-008).
+        in_capacity: What inbound traffic is measured against, with its source (RATE-008).
+        out_capacity: What outbound traffic is measured against, with its source.
         age: Age of the sample.
     """
 
@@ -59,8 +60,27 @@ class InterfaceRow:
     in_pps: Reading
     out_pps: Reading
     errors: Reading
-    capacity: Reading
+    in_capacity: Reading
+    out_capacity: Reading
     age: Reading
+
+    @property
+    def capacity(self) -> Reading:
+        """Word both capacities as one value, for a text table (RATE-008).
+
+        Args:
+            None
+
+        Returns:
+            Reading: The one capacity, or ``"in ..., out ..."`` when they differ.
+
+        Raises:
+            None
+        """
+        if self.in_capacity == self.out_capacity:
+            return self.in_capacity
+        text = f"in {self.in_capacity.text}, out {self.out_capacity.text}"
+        return Reading(text, text)
 
 
 @dataclass(frozen=True, slots=True)

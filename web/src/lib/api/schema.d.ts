@@ -2278,7 +2278,7 @@ export interface components {
          *         source: Requested source: ``auto``, ``native``, or ``rollup``.
          *         unit: Unit of every value.
          *         series: One per metric and collector; never merged (MPOS-008).
-         *         references: Capacity and contracted-rate lines, when known.
+         *         references: The capacity line, or one for each direction, when known.
          *         truncated: True when any series hit the point cap.
          *         available: False when the graph cannot be drawn at all.
          *         reason: Why not, in operator words.
@@ -2531,14 +2531,11 @@ export interface components {
          *     Attributes:
          *         ref: The interface.
          *         current: Current values from the shown position (rates, utilization, age).
-         *         contracted_bps: Contracted rate, if annotated.
          *         addresses: IP interface addresses.
          */
         InterfaceListRow: {
             /** Addresses */
             addresses: string[];
-            /** Contracted Bps */
-            contracted_bps: number | null;
             current: components["schemas"]["InterfaceRow"];
             ref: components["schemas"]["InterfaceRef"];
         };
@@ -2734,20 +2731,21 @@ export interface components {
          *         state: ``admin/oper`` text, such as ``up/down``.
          *         in_rate: Inbound bits per second.
          *         out_rate: Outbound bits per second.
-         *         in_util: Inbound utilization of the effective capacity.
-         *         out_util: Outbound utilization of the effective capacity.
+         *         in_util: Inbound rate as a percentage of ``in_capacity``.
+         *         out_util: Outbound rate as a percentage of ``out_capacity``.
          *         in_pps: Inbound packets per second.
          *         out_pps: Outbound packets per second.
          *         errors: Input and output error count since the previous sample.
-         *         capacity: Effective capacity and its source (RATE-008).
+         *         in_capacity: What inbound traffic is measured against, with its source (RATE-008).
+         *         out_capacity: What outbound traffic is measured against, with its source.
          *         age: Age of the sample.
          */
         InterfaceRow: {
             age: components["schemas"]["Reading"];
             /** Alias */
             alias: string;
-            capacity: components["schemas"]["Reading"];
             errors: components["schemas"]["Reading"];
+            in_capacity: components["schemas"]["Reading"];
             in_pps: components["schemas"]["Reading"];
             in_rate: components["schemas"]["Reading"];
             in_util: components["schemas"]["Reading"];
@@ -2761,6 +2759,7 @@ export interface components {
             markers: string[];
             /** Name */
             name: string;
+            out_capacity: components["schemas"]["Reading"];
             out_pps: components["schemas"]["Reading"];
             out_rate: components["schemas"]["Reading"];
             out_util: components["schemas"]["Reading"];
@@ -3152,7 +3151,7 @@ export interface components {
          *         devices: Device state summary with freshness.
          *         health: Metadata, telemetry, and per-collector health (spool fill included).
          *         high_priority: Primary-interest interfaces with current values.
-         *         wan: WAN circuits with carrier, circuit, contracted rate, and state.
+         *         wan: WAN circuits with carrier, circuit, capacity, and state.
          *         top_utilization: Top utilization for the selected window.
          *         top_errors: Top errors for the selected window.
          *         events: Restart, rediscovery, identity-review, and telemetry-loss feeds.
@@ -3553,10 +3552,11 @@ export interface components {
         };
         /**
          * ReferenceView
-         * @description A horizontal reference line, such as capacity or the contracted rate (12.6).
+         * @description A horizontal reference line: what a direction's traffic is measured against (12.6).
          *
          *     Attributes:
-         *         kind: ``capacity`` or ``contracted``.
+         *         kind: ``capacity`` for both directions, or ``capacity_in`` and
+         *             ``capacity_out`` when they differ (E.41 decision 16).
          *         value: Value in the graph's base unit.
          *         label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)``.
          */
@@ -4258,23 +4258,29 @@ export interface components {
          *         out_p95_pct: Outbound p95 utilization, if any outbound sample.
          *         in_p95_bps: Inbound p95 rate.
          *         out_p95_bps: Outbound p95 rate.
-         *         capacity_bps: The denominator.
-         *         capacity_source: Where it came from, such as ``ifHighSpeed``.
+         *         in_capacity_bps: What inbound traffic is measured against.
+         *         in_capacity_source: Where that came from, such as ``circuit rate``.
+         *         out_capacity_bps: What outbound traffic is measured against.
+         *         out_capacity_source: Where that came from, such as ``ifHighSpeed``.
          *         coverage: Samples behind the scoring direction.
          */
         UtilizationRow: {
-            /** Capacity Bps */
-            capacity_bps: number;
-            /** Capacity Source */
-            capacity_source: string;
             coverage: components["schemas"]["CoverageView"];
             /** Direction */
             direction: string;
+            /** In Capacity Bps */
+            in_capacity_bps: number;
+            /** In Capacity Source */
+            in_capacity_source: string;
             /** In P95 Bps */
             in_p95_bps: number | null;
             /** In P95 Pct */
             in_p95_pct: number | null;
             interface: components["schemas"]["InterfaceRef"];
+            /** Out Capacity Bps */
+            out_capacity_bps: number;
+            /** Out Capacity Source */
+            out_capacity_source: string;
             /** Out P95 Bps */
             out_p95_bps: number | null;
             /** Out P95 Pct */

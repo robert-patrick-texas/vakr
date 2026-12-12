@@ -18,6 +18,7 @@ This page covers the entities, the observation contract, the envelope encoding, 
 | `regions`, `region_tree` | `Region`; every region as one tree: paths, inner regions, and the checks of a change (META-014, E.41) |
 | `references` | How a region or a site is named in text: by UUID, name, code, or path (META-015, E.41) |
 | `interfaces` | `Interface`, `InterfaceAnnotation`, and the owned/observed field groups |
+| `circuits` | A circuit's rates: Mb/s as a person types them, whole bit/s as stored, converted exactly (E.41) |
 | `control` | `CollectionPolicy`, `IdentityHistoryEntry`, `AuditEvent` |
 | `reviews` | `IdentityReview`, `ReviewState`: discovered interfaces whose identity waits for an administrator (IFID-007, E.26) |
 | `users`, `sessions` | `Role`, `User`, `LoginFailure`, `Session`, `KioskToken`, `canonical_username`: local accounts and their sessions; hashes and token digests stay out of `repr` (SEC-005, SEC-010, E.12) |

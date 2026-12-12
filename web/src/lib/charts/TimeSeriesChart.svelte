@@ -31,7 +31,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		view: GraphView;
 		height?: number;
 		compact?: boolean;
-		/** Draw capacity and contracted-rate lines, extending the scale to them (12.6). */
+		/** Draw the capacity lines, extending the scale to them (12.6). */
 		showReferences?: boolean;
 	}
 

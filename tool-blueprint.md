@@ -1782,7 +1782,7 @@ All graphs shall:
 - keep inbound and outbound visually distinct without relying only on hue;
 - permit bounded CSV/JSON export for authorized users.
 
-Traffic graphs shall optionally show capacity/contracted-rate reference lines. Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay.
+Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay.
 
 ### 12.7 Public dashboards
 
@@ -3005,7 +3005,7 @@ The source drafts were strong on polling, identity, scheduling, ClickHouse durab
 | Device status colors | Red/green/gray alone can conflate target failure, unknown data, collector outage, and administrative offline. | Added Attention (red/amber), Active (green), and explicit Offline/Retired (gray) buckets with text/icons/freshness. |
 | ICMP-filtered devices | Strict ICMP gating prevents SNMP collection from devices that intentionally block ping. | Preserved `icmp_gated` as default and added opt-in `snmp_fallback`, `icmp_only`, and `snmp_only` strategies. |
 | Ranking definitions | “Top talkers” and “top errors” were not mathematically defined. | Defined 15-minute p95 directional utilization and valid error-delta/error-ppm ranking with coverage rules. |
-| Utilization denominator | `ifSpeed`/`ifHighSpeed` may differ from contracted circuit capacity. | Defined override -> contracted rate -> `ifHighSpeed` -> `ifSpeed` precedence and required labeling. |
+| Utilization denominator | `ifSpeed`/`ifHighSpeed` may differ from contracted circuit capacity. | Defined override -> circuit rate -> circuit port speed -> `ifHighSpeed` -> `ifSpeed` precedence in each direction, and required labeling (E.41). |
 | Interface ambiguity workflow | The sources prohibited ambiguous auto-merge but did not define operator resolution. | Added review, explicit map/new decision, evidence display, and audit. |
 | Data freshness | A latest value can be old but look current. | Current-state models and UI/TUI always expose age, freshness, collector, and quality. |
 | Storage exhaustion | The drafts required no silent loss but did not fully define collector behavior when spool is full. | Added capacity states and a fail-safe pause of normal polling with unknown/not-attempted semantics. |
@@ -3714,8 +3714,8 @@ An observation is stale when its age exceeds `max(2.5 × effective_interval, eff
 
 ### E.4 Counter baselines and plausibility
 
-- Maximum baseline gap: `5 × effective_interval` for 64-bit (HC) counters. For 32-bit counters it is the smaller of that and half the wrap time at effective capacity. A longer gap invalidates the baseline (RATE-003).
-- Plausibility: a derived rate above `1.10 × effective capacity` is kept and flagged `RATE_EXCEEDS_CAPACITY` (RATE-009).
+- Maximum baseline gap: `5 × effective_interval` for 64-bit (HC) counters. For 32-bit counters it is the smaller of that and half the wrap time at line rate (E.17 #8). A longer gap invalidates the baseline (RATE-003).
+- Plausibility: a derived rate above `1.10 ×` what the port can carry (the capacity override, else the reported speed) is kept and flagged `RATE_EXCEEDS_CAPACITY` (RATE-009).
 - Per-device SNMP request sizing: start at 30 varbinds per PDU and halve after a `tooBig` or a timeout that suggests size trouble, down to 5 (SNMP-017).
 
 ### E.5 Uptime continuity
@@ -3923,14 +3923,14 @@ Building `vakr.logic` exposed edge cases the text above doesn't settle. The deci
 | 5 | E.2 row 3 | Also covers "no reachability result at all": a device is never green without evidence (UI-015). |
 | 6 | E.2 strategy skips | For `icmp_only` and `snmp_only`, the other protocol's *conditions* are dropped rather than whole rows, so an unreachable `icmp_only` device is still Down. Under `snmp_only`: TIMEOUT is Down, ERROR is "SNMP failing", SKIPPED or UNKNOWN is Unknown. |
 | 7 | Composite (MPOS-007) | A position whose own status is Unknown is ignored for "most severe" whenever another position has evidence, so a collector outage cannot turn every device amber. If admin states disagree, row 1 wins. |
-| 8 | E.4 wrap window | The 32-bit wrap check uses the *line rate* (the largest of the override, `ifHighSpeed`, and `ifSpeed`), not a smaller contracted rate. Accepting a wrap requires a known line rate. For packet and error counters the bound is one octet per packet. RATE-009 flagging still uses the effective capacity. |
+| 8 | E.4 wrap window | The 32-bit wrap check uses the *line rate* (the largest of the override, `ifHighSpeed`, and `ifSpeed`), not a circuit's smaller rate. Accepting a wrap requires a known line rate. For packet and error counters the bound is one octet per packet. RATE-009 flagging uses what the port can carry: the override, else the reported speed (E.41 decision 14). |
 | 9 | RATE-008 normalisation | A saturated `ifSpeed` (4,294,967,295) or a speed of 0 is never a denominator. Below 20 Mb/s an unsaturated `ifSpeed` is preferred over the whole-Mb/s `ifHighSpeed`, so T1/E1 utilization is exact. |
 | 10 | RATE-003 | A discontinuity-time value that appears or disappears counts as a change. `UNKNOWN` uptime continuity, including a missing `sysUpTime`, invalidates the baseline. Non-positive elapsed time sets `BASELINE_ELAPSED_INVALID` (quality bit 23). |
 | 11 | Missing counters | A missing counter blanks only its own metric. The sample-level `BASELINE_*` flags are set only when every metric is unavailable. |
 | 12 | E.6 lifecycle | An oper status of `unknown`, or a missing one, changes nothing. `testing` counts as not up/up. Rediscovery without status reactivates only interfaces that had gone missing. A restored interface starts `INACTIVE`. Evidence older than the current state is ignored. `STALE` keeps the reason it became inactive. |
 | 13 | Rankings | In and out p95 are computed separately; on a tie the inbound direction is reported. Errors per million packets is shown only when every counted sample has packet deltas. Interfaces with zero errors still rank, at the bottom. p95 is nearest-rank (`vakr.logic.stats.p95`), and rollups (RET-004) must use the same function. Neither of SQLite's `percentile_cont` (interpolated) or `percentile_disc` matches nearest-rank, so rollups compute p95 in Python (ADR-021 amendment). |
 | 14 | E.3 freshness | A negative age (a future timestamp) is not stale and gets no flag. A clock-skew threshold would be a new default and is deferred. |
-| 15 | RATE-008 denominators | A reported speed is a utilization denominator only on a physical port (an E.23 port type whose `ifName` has no dot) or a port-channel (`ieee8023adLag`, the sum of its members), or when the agent reported no type. Tunnels, loopbacks, VLAN interfaces, subinterfaces, and other logical types report a configured or nominal speed (IOS XE: 100 kb/s on many tunnels), so their traffic is shown without a percentage, `CAPACITY_UNKNOWN` is set instead of `RATE_EXCEEDS_CAPACITY`, and rankings leave them out, unless `capacity_override_bps` is set. Line rate for 32-bit wrap checks still uses the reported speed. Owner decision 2026-10-20 (`vakr.logic.capacity.reports_link_capacity`). |
+| 15 | RATE-008 denominators | A reported speed is a utilization denominator only on a physical port (an E.23 port type whose `ifName` has no dot) or a port-channel (`ieee8023adLag`, the sum of its members), or when the agent reported no type. Tunnels, loopbacks, VLAN interfaces, subinterfaces, and other logical types report a configured or nominal speed (IOS XE: 100 kb/s on many tunnels), so their traffic is shown without a percentage, `CAPACITY_UNKNOWN` is set instead of `RATE_EXCEEDS_CAPACITY`, and rankings leave them out, unless a person states a capacity: `capacity_override_bps`, or a circuit's rate or port speed (E.41 decision 13). The collector's flags know only the override. Line rate for 32-bit wrap checks still uses the reported speed. Owner decision 2026-10-20 (`vakr.logic.capacity.reports_link_capacity`). |
 
 `icmp.impaired_loss_percent` and `icmp.impaired_rtt_ms` arrived with the M3 ICMP adapter (E.22). These keys arrive with M3, when the collector uses them. Until then the defaults above apply in code:
 
@@ -4246,7 +4246,7 @@ Decisions taken with the M3 collector:
 9. **ICMP.** A cycle that sent nothing raises, so the gate sees no reply count and `icmp_gated` runs SNMP (E.25 #5); a refusal because ping is not permitted stops the collector instead, with exit 78 (E.22). The ICMP capability is the first startup check after configuration, so a host that cannot ping stops before any database or spool is opened. With fewer than 2 replies under `icmp_gated`, the collector writes a `SKIPPED` SNMP device observation (9.2).
 10. **"Collector unhealthy" in E.1** means overload or event-loop lag above 1 s, the conditions that distort every measurement. One device's DNS or credential failure does not turn another device's lost probes into `UNKNOWN`.
 11. **Baselines.** Elapsed time is monotonic within one kernel boot (`/proc/sys/kernel/random/boot_id`), so it stays monotonic across a service restart (RATE-001), and is wall-clock time across a reboot. A baseline taken from another `ifIndex` is not used (`BASELINE_MISSING_PRIOR`). A sample with no counter at all does not replace the baseline; the E.4 gap rule still bounds the older one. Each device's last `sysUpTime` reading is checkpointed too, so continuity (E.5, E.17 #10) is judged across a restart instead of invalidating every rate.
-12. **Capacity** comes from the metadata interface records (override, contracted rate, `ifHighSpeed`, `ifSpeed`), read per device at each re-plan and after each discovery. A device without records gets absolute rates with `CAPACITY_UNKNOWN`, and no 32-bit wrap is accepted (RATE-010, E.17 #8). The contracted rate is never the utilization denominator until policy can say so.
+12. **Capacity** comes from the metadata interface records (override, `ifHighSpeed`, `ifSpeed`), read per device at each re-plan and after each discovery. A device without records gets absolute rates with `CAPACITY_UNKNOWN`, and no 32-bit wrap is accepted (RATE-010, E.17 #8). A circuit's rate is not among them: only views use it (E.41 decision 14).
 13. **Rollups.** The hourly pass runs the rollup job (`vakr.app.collector.rollup_job`, built by `collector_job` when the service starts) and then retention, so native data expires only behind rollup coverage (E.10, ROLL-T04). A `TelemetryUpkeep` given no job uses `NoRollups`, which keeps every native row.
 14. **Collector health** is the worst of the scheduler's state (E.25 #7), the spool's (E.24), and `DEGRADED` when any step failed on the collector side during the period.
 15. **Inventory seam.** The collector depends on the four-method `InventorySource` protocol only, and calls it in worker threads. `vakr.app.collector.inventory.INVENTORY_FACTORY` builds `InventoryService`, and `INVENTORY_RELOAD` hands it a reloaded policy on SIGHUP (`replace_policy`); until they are wired, `EmptyInventory` applies. `poll_plan` raising `NotFoundError` means the device was removed between two reads: it is left out of that re-plan, and a discovery whose recording raises it is dropped, neither counted nor logged as a failure.
@@ -4317,8 +4317,8 @@ Decisions taken with the M4 query services:
 | Collector health report stale after | E.3 at `polling.default_interval`: 150 s at 60 s | follows E.3 |
 | Socket client: connect | 2 s | constant (`vakr.client.transport`) |
 | Socket client: one whole request and answer | 30 s | constant; a watchdog cuts a slow or trickling answer |
-| Socket client: answer body | 16 MiB | constant; a 500-row list is about 0.8 MB and a 2,000-interface device screen about 1.9 MB |
-| Socket client: decoded values per answer / nesting | 1,000,000 / 32 levels | constant; the 2,000-interface screen holds about 112,000 values, six levels deep |
+| Socket client: answer body | 16 MiB | constant; a 500-row list is about 0.8 MB and a 2,000-interface device screen about 2 MB |
+| Socket client: decoded values per answer / nesting | 1,000,000 / 32 levels | constant; the 2,000-interface screen holds about 150,000 values, six levels deep |
 | Socket client: requests in flight per TUI screen | 1 | constant; a refresh asked for while one runs replaces any that has not started |
 | Socket client: retries | none | `vakr status` is a monitoring check; the TUI's next refresh is its retry |
 | Device key sent to `device-lookup` | 1,024 characters | constant; a longer name or UUID matches no device |

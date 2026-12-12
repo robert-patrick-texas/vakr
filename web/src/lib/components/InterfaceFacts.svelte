@@ -12,6 +12,7 @@ Example: `<InterfaceFacts detail={answer} />`
 <script lang="ts">
 	import type { InterfaceDetail } from '#lib/api/types.ts';
 	import { bitRate } from '#lib/format/units.ts';
+	import CapacityText from './CapacityText.svelte';
 	import ReadingText from './ReadingText.svelte';
 
 	interface Props {
@@ -84,7 +85,7 @@ Example: `<InterfaceFacts detail={answer} />`
 				<dt>Errors</dt>
 				<dd><ReadingText reading={c.errors} /></dd>
 				<dt>Capacity</dt>
-				<dd><ReadingText reading={c.capacity} /></dd>
+				<dd><CapacityText current={c} /></dd>
 				<dt>Age</dt>
 				<dd><ReadingText reading={c.age} /></dd>
 			</dl>

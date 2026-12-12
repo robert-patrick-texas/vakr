@@ -37,7 +37,8 @@ from vakr.query.text import display_zone
 COMMON = ("rank", "device", "interface", "alias", "site", "carrier", "carrier_circuit_id",
           "interface_id", "device_id")  # fmt: skip
 UTILIZATION = ("score_pct", "direction", "in_p95_pct", "out_p95_pct", "in_p95_bps",
-               "out_p95_bps", "capacity_bps", "capacity_source")  # fmt: skip
+               "out_p95_bps", "in_capacity_bps", "in_capacity_source", "out_capacity_bps",
+               "out_capacity_source")  # fmt: skip
 ERRORS = ("errors", "in_errors", "out_errors", "per_million")
 TAIL = ("samples", "expected_samples", "position", "collector_id", "window_start_utc",
         "window_end_utc", "timezone")  # fmt: skip
@@ -77,7 +78,8 @@ def _metrics(row: UtilizationRow | ErrorRow) -> tuple[object, ...]:
     """
     if isinstance(row, UtilizationRow):
         return (row.score_pct, row.direction, row.in_p95_pct, row.out_p95_pct, row.in_p95_bps,
-                row.out_p95_bps, row.capacity_bps, row.capacity_source)  # fmt: skip
+                row.out_p95_bps, row.in_capacity_bps, row.in_capacity_source,
+                row.out_capacity_bps, row.out_capacity_source)  # fmt: skip
     return row.errors, row.in_errors, row.out_errors, row.per_million
 
 

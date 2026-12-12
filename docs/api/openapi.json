@@ -2393,7 +2393,7 @@
         "type": "string"
       },
       "GraphView": {
-        "description": "An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).\n\nAttributes:\n    kind: ``traffic``, ``packets``, ``errors``, or ``utilization``.\n    subject_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone.\n    source: Requested source: ``auto``, ``native``, or ``rollup``.\n    unit: Unit of every value.\n    series: One per metric and collector; never merged (MPOS-008).\n    references: Capacity and contracted-rate lines, when known.\n    truncated: True when any series hit the point cap.\n    available: False when the graph cannot be drawn at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
+        "description": "An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).\n\nAttributes:\n    kind: ``traffic``, ``packets``, ``errors``, or ``utilization``.\n    subject_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone.\n    source: Requested source: ``auto``, ``native``, or ``rollup``.\n    unit: Unit of every value.\n    series: One per metric and collector; never merged (MPOS-008).\n    references: The capacity line, or one for each direction, when known.\n    truncated: True when any series hit the point cap.\n    available: False when the graph cannot be drawn at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
         "properties": {
           "available": {
             "title": "Available",
@@ -2914,7 +2914,7 @@
         "type": "object"
       },
       "InterfaceListRow": {
-        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values from the shown position (rates, utilization, age).\n    contracted_bps: Contracted rate, if annotated.\n    addresses: IP interface addresses.",
+        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values from the shown position (rates, utilization, age).\n    addresses: IP interface addresses.",
         "properties": {
           "addresses": {
             "items": {
@@ -2922,17 +2922,6 @@
             },
             "title": "Addresses",
             "type": "array"
-          },
-          "contracted_bps": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contracted Bps"
           },
           "current": {
             "$ref": "#/components/schemas/InterfaceRow"
@@ -2944,7 +2933,6 @@
         "required": [
           "ref",
           "current",
-          "contracted_bps",
           "addresses"
         ],
         "title": "InterfaceListRow",
@@ -3324,7 +3312,7 @@
         "type": "object"
       },
       "InterfaceRow": {
-        "description": "One line of a device's interface table (TUI-005, 12.5).\n\nAttributes:\n    interface_id: Persistent interface UUID (never ``ifIndex``).\n    name: ``ifName``, or ``ifDescr`` when the agent reports no name.\n    alias: ``ifAlias``, the description configured on the device.\n    markers: ``sticky``, ``WAN``, ``primary`` flags that order the table.\n    lifecycle: Inventory lifecycle state.\n    state: ``admin/oper`` text, such as ``up/down``.\n    in_rate: Inbound bits per second.\n    out_rate: Outbound bits per second.\n    in_util: Inbound utilization of the effective capacity.\n    out_util: Outbound utilization of the effective capacity.\n    in_pps: Inbound packets per second.\n    out_pps: Outbound packets per second.\n    errors: Input and output error count since the previous sample.\n    capacity: Effective capacity and its source (RATE-008).\n    age: Age of the sample.",
+        "description": "One line of a device's interface table (TUI-005, 12.5).\n\nAttributes:\n    interface_id: Persistent interface UUID (never ``ifIndex``).\n    name: ``ifName``, or ``ifDescr`` when the agent reports no name.\n    alias: ``ifAlias``, the description configured on the device.\n    markers: ``sticky``, ``WAN``, ``primary`` flags that order the table.\n    lifecycle: Inventory lifecycle state.\n    state: ``admin/oper`` text, such as ``up/down``.\n    in_rate: Inbound bits per second.\n    out_rate: Outbound bits per second.\n    in_util: Inbound rate as a percentage of ``in_capacity``.\n    out_util: Outbound rate as a percentage of ``out_capacity``.\n    in_pps: Inbound packets per second.\n    out_pps: Outbound packets per second.\n    errors: Input and output error count since the previous sample.\n    in_capacity: What inbound traffic is measured against, with its source (RATE-008).\n    out_capacity: What outbound traffic is measured against, with its source.\n    age: Age of the sample.",
         "properties": {
           "age": {
             "$ref": "#/components/schemas/Reading"
@@ -3333,10 +3321,10 @@
             "title": "Alias",
             "type": "string"
           },
-          "capacity": {
+          "errors": {
             "$ref": "#/components/schemas/Reading"
           },
-          "errors": {
+          "in_capacity": {
             "$ref": "#/components/schemas/Reading"
           },
           "in_pps": {
@@ -3367,6 +3355,9 @@
             "title": "Name",
             "type": "string"
           },
+          "out_capacity": {
+            "$ref": "#/components/schemas/Reading"
+          },
           "out_pps": {
             "$ref": "#/components/schemas/Reading"
           },
@@ -3394,7 +3385,8 @@
           "in_pps",
           "out_pps",
           "errors",
-          "capacity",
+          "in_capacity",
+          "out_capacity",
           "age"
         ],
         "title": "InterfaceRow",
@@ -3994,7 +3986,7 @@
         "type": "string"
       },
       "OverviewView": {
-        "description": "The authenticated overview (12.2).\n\nAttributes:\n    devices: Device state summary with freshness.\n    health: Metadata, telemetry, and per-collector health (spool fill included).\n    high_priority: Primary-interest interfaces with current values.\n    wan: WAN circuits with carrier, circuit, contracted rate, and state.\n    top_utilization: Top utilization for the selected window.\n    top_errors: Top errors for the selected window.\n    events: Restart, rediscovery, identity-review, and telemetry-loss feeds.\n    filters: Quick-filter choices.\n    generated_at: When the view was computed (UTC).",
+        "description": "The authenticated overview (12.2).\n\nAttributes:\n    devices: Device state summary with freshness.\n    health: Metadata, telemetry, and per-collector health (spool fill included).\n    high_priority: Primary-interest interfaces with current values.\n    wan: WAN circuits with carrier, circuit, capacity, and state.\n    top_utilization: Top utilization for the selected window.\n    top_errors: Top errors for the selected window.\n    events: Restart, rediscovery, identity-review, and telemetry-loss feeds.\n    filters: Quick-filter choices.\n    generated_at: When the view was computed (UTC).",
         "properties": {
           "devices": {
             "$ref": "#/components/schemas/DeviceSummary"
@@ -4743,7 +4735,7 @@
         "type": "object"
       },
       "ReferenceView": {
-        "description": "A horizontal reference line, such as capacity or the contracted rate (12.6).\n\nAttributes:\n    kind: ``capacity`` or ``contracted``.\n    value: Value in the graph's base unit.\n    label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)``.",
+        "description": "A horizontal reference line: what a direction's traffic is measured against (12.6).\n\nAttributes:\n    kind: ``capacity`` for both directions, or ``capacity_in`` and\n        ``capacity_out`` when they differ (E.41 decision 16).\n    value: Value in the graph's base unit.\n    label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)``.",
         "properties": {
           "kind": {
             "title": "Kind",
@@ -6039,21 +6031,21 @@
         "type": "object"
       },
       "UtilizationRow": {
-        "description": "One ranked interface by directional p95 utilization (DASH-003).\n\nAttributes:\n    rank: 1 for the highest score.\n    interface: The interface.\n    score_pct: The higher of the two directional p95 values.\n    direction: ``in`` or ``out``: the direction that set the score (ties: ``in``).\n    in_p95_pct: Inbound p95 utilization, if any inbound sample.\n    out_p95_pct: Outbound p95 utilization, if any outbound sample.\n    in_p95_bps: Inbound p95 rate.\n    out_p95_bps: Outbound p95 rate.\n    capacity_bps: The denominator.\n    capacity_source: Where it came from, such as ``ifHighSpeed``.\n    coverage: Samples behind the scoring direction.",
+        "description": "One ranked interface by directional p95 utilization (DASH-003).\n\nAttributes:\n    rank: 1 for the highest score.\n    interface: The interface.\n    score_pct: The higher of the two directional p95 values.\n    direction: ``in`` or ``out``: the direction that set the score (ties: ``in``).\n    in_p95_pct: Inbound p95 utilization, if any inbound sample.\n    out_p95_pct: Outbound p95 utilization, if any outbound sample.\n    in_p95_bps: Inbound p95 rate.\n    out_p95_bps: Outbound p95 rate.\n    in_capacity_bps: What inbound traffic is measured against.\n    in_capacity_source: Where that came from, such as ``circuit rate``.\n    out_capacity_bps: What outbound traffic is measured against.\n    out_capacity_source: Where that came from, such as ``ifHighSpeed``.\n    coverage: Samples behind the scoring direction.",
         "properties": {
-          "capacity_bps": {
-            "title": "Capacity Bps",
-            "type": "integer"
-          },
-          "capacity_source": {
-            "title": "Capacity Source",
-            "type": "string"
-          },
           "coverage": {
             "$ref": "#/components/schemas/CoverageView"
           },
           "direction": {
             "title": "Direction",
+            "type": "string"
+          },
+          "in_capacity_bps": {
+            "title": "In Capacity Bps",
+            "type": "integer"
+          },
+          "in_capacity_source": {
+            "title": "In Capacity Source",
             "type": "string"
           },
           "in_p95_bps": {
@@ -6080,6 +6072,14 @@
           },
           "interface": {
             "$ref": "#/components/schemas/InterfaceRef"
+          },
+          "out_capacity_bps": {
+            "title": "Out Capacity Bps",
+            "type": "integer"
+          },
+          "out_capacity_source": {
+            "title": "Out Capacity Source",
+            "type": "string"
           },
           "out_p95_bps": {
             "anyOf": [
@@ -6121,8 +6121,10 @@
           "out_p95_pct",
           "in_p95_bps",
           "out_p95_bps",
-          "capacity_bps",
-          "capacity_source",
+          "in_capacity_bps",
+          "in_capacity_source",
+          "out_capacity_bps",
+          "out_capacity_source",
           "coverage"
         ],
         "title": "UtilizationRow",

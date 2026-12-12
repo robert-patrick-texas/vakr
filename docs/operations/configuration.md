@@ -191,4 +191,4 @@ Packaged entries:
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
 | `rates.max_gap_intervals` | float, >= 2, <= 20 | `5.0` | live | v0.2.0 | Longest gap between two counter samples, in effective polling intervals, across which a rate is still derived (Appendix E.4). A longer gap leaves the rate unavailable with BASELINE_GAP instead of averaging over the outage (RATE-003). 32-bit counters are further limited to half their wrap time at line rate. |
-| `rates.plausibility_factor` | float, >= 1, <= 10 | `1.1` | live | v0.2.0 | A derived rate above this multiple of the interface's effective capacity is kept and flagged RATE_EXCEEDS_CAPACITY, never clipped (RATE-009, Appendix E.4). |
+| `rates.plausibility_factor` | float, >= 1, <= 10 | `1.1` | live | v0.2.0 | A derived rate above this multiple of what the port can carry (its capacity override, else its reported speed) is kept and flagged RATE_EXCEEDS_CAPACITY, never clipped (RATE-009, Appendix E.4). |

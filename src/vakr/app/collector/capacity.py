@@ -2,11 +2,12 @@
 
 Rates themselves need no capacity, but two baseline rules do: a 32-bit
 counter wrap is accepted only when the interface's line rate makes it
-physically possible (RATE-005, E.17 #8), and a rate above 1.10 times the
-effective capacity is flagged ``RATE_EXCEEDS_CAPACITY`` (RATE-009). The
+physically possible (RATE-005, E.17 #8), and a rate above 1.10 times what
+the port can carry is flagged ``RATE_EXCEEDS_CAPACITY`` (RATE-009). The
 interface records in the metadata database carry ``ifSpeed``,
-``ifHighSpeed``, and the operator's capacity override and contracted rate,
-so the collector reads them per device when its plan changes. A device
+``ifHighSpeed``, and the operator's capacity override, so the collector
+reads them per device when its plan changes. They carry a circuit's rate
+too, which stays out of this: only views use it (E.41 decision 14). A device
 whose records are missing gets ``NO_CAPACITY``: absolute rates, flagged
 ``CAPACITY_UNKNOWN``, and no 32-bit wrap accepted (RATE-010).
 
@@ -58,7 +59,6 @@ def load_capacity(
                 note = record.annotation
                 found[record.id] = CapacityInputs(
                     override_bps=note.capacity_override_bps,
-                    contracted_bps=note.contracted_bps,
                     if_high_speed_mbps=record.if_high_speed,
                     if_speed_bps=record.if_speed,
                     link_speed=reports_link_capacity(record.if_type, record.if_name),

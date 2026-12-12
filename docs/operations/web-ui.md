@@ -41,7 +41,7 @@ The bar at the top has every section, a search box, your name and role, the rele
 | Dashboards | `/dashboards` | The built-in dashboards (overview, rankings, high priority, WAN circuits) and the custom dashboards admins define ([dashboards](dashboards.md)). |
 | Rankings | `/rankings` | Top utilization (p95 of the window against capacity) and top errors, 10 to 100 rows, with coverage per row, interfaces left out and why, and CSV/JSON downloads. |
 | High priority | `/high-priority` | Every high-priority (primary-interest) interface. |
-| WAN circuits | `/wan` | Circuits with carrier, carrier circuit ID, contracted rate, and current use. |
+| WAN circuits | `/wan` | Circuits with carrier, carrier circuit ID, capacity, and current use. |
 | Collectors/Health | `/collectors` | Each collector with its state, report age, and spool use, and the API's own components. |
 | Identity reviews | `/identity-reviews` | Interfaces that discovery could not match with certainty. Admins decide them here. |
 | Search | `/search?q=` | Devices, interfaces, sites, carriers, circuits, tags, and groups whose names contain the text. Every hit opens its page, so any interface's history is two steps from the search box. |
@@ -72,7 +72,7 @@ Graphs follow blueprint 12.6:
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
 - **Latency.** One graph per collector position: every probe's round-trip time as a dot (the "smoke"), the median as a line that breaks where all probes were lost, and loss as bars against the right-hand axis. Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
-- **Capacity.** On traffic graphs, **Show capacity** draws the capacity and contracted-rate lines.
+- **Capacity.** On traffic graphs, **Show capacity** draws the capacity line, or one line for each direction when they differ.
 - **Exact values.** Under each graph a table gives the last, minimum, mean, and maximum of each series, and how many points were missing. The **Read values point by point** slider moves the cursor along the graph with the keyboard and reads out the time and every value.
 - **Downloads.** **CSV** and **JSON** download the same window from the API (at most 20,000 rows and 4 MiB).
 - **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment.

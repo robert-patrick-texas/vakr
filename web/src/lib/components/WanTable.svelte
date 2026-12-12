@@ -1,6 +1,6 @@
 <!--
 @component
-WAN circuits with carrier, carrier circuit ID, contracted rate, and current use (DASH-002, UI-008).
+WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-002, UI-008).
 
 Shared by the WAN page and its kiosk dashboard; on a kiosk display the
 device and interface names are plain text (UI-013). Every value is the
@@ -10,9 +10,9 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 -->
 <script lang="ts">
 	import type { InterfaceListRow } from '#lib/api/types.ts';
-	import { bitRate } from '#lib/format/units.ts';
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
+	import CapacityText from './CapacityText.svelte';
 	import Link from './Link.svelte';
 	import ReadingText from './ReadingText.svelte';
 
@@ -37,7 +37,7 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 				<th scope="col">Carrier</th>
 				<th scope="col">Device and interface</th>
 				<th scope="col">Site</th>
-				<th scope="col" class="num">Contracted</th>
+				<th scope="col">Capacity</th>
 				<th scope="col" class="num">In / out</th>
 				<th scope="col" class="num">Util. in / out</th>
 				<th scope="col">Admin/oper</th>
@@ -54,7 +54,7 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 						<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
 					</td>
 					<td>{r.ref.site ?? '—'}</td>
-					<td class="num">{bitRate(r.contracted_bps)}</td>
+					<td><CapacityText current={r.current} compact /></td>
 					<td class="num">
 						<ReadingText reading={r.current.in_rate} compact /> /
 						<ReadingText reading={r.current.out_rate} compact />

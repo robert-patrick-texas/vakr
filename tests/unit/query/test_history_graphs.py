@@ -22,11 +22,11 @@ from tests.unit.query.query_testkit import NOW
 from vakr.domain.enums import BaselineState
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId
-from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.quality import Quality
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import Metric
 from vakr.domain.state import RollupBucket
+from vakr.query.graph_build import CAPACITY_NOTE
 from vakr.query.history_limits import RangePreset
 from vakr.query.history_requests import GraphKind, GraphRequest, SourceChoice, TimeRange
 from vakr.query.history_views import MarkerKind
@@ -237,13 +237,6 @@ def test_e17_15_utilization_needs_a_link_and_lines_show_capacity() -> None:
     """
     fleet, device, iface = physical_fleet()
     tunnel = fleet.interface(device, "Tunnel1", if_type=TUNNEL, if_speed=100_000)
-    contracted = fleet.interface(
-        device,
-        "Gi0/0/2",
-        if_type=6,
-        if_high_speed=1000,
-        annotation=InterfaceAnnotation(contracted_bps=200_000_000),
-    )
     minutes(fleet, iface, range(3), in_bps=250_000_000.0)
     service = history(fleet)
     util = service.interface_graph(iface.id, GraphKind.UTILIZATION, H1)
@@ -258,15 +251,14 @@ def test_e17_15_utilization_needs_a_link_and_lines_show_capacity() -> None:
     assert traffic is not None
     assert traffic.available
     assert traffic.references == ()
-    lines = service.interface_graph(contracted.id, GraphKind.TRAFFIC, H1)
+    lines = service.interface_graph(iface.id, GraphKind.TRAFFIC, H1)
     assert lines is not None
-    assert [(r.kind, r.label) for r in lines.references] == [
-        ("capacity", "Capacity 1 Gbit/s (ifHighSpeed)"),
-        ("contracted", "Contracted 200 Mbit/s"),
+    assert [(r.kind, r.value, r.label) for r in lines.references] == [
+        ("capacity", 1e9, "Capacity 1 Gbit/s (ifHighSpeed)")
     ]
-    percent = service.interface_graph(contracted.id, GraphKind.UTILIZATION, H1)
-    assert percent is not None
-    assert [r.value for r in percent.references] == [20.0]
+    assert (util.references, util.notes) == (
+        (), ("Capacity 1 Gbit/s (ifHighSpeed).", CAPACITY_NOTE)
+    )  # fmt: skip
 
 
 def test_12_6_quality_markers_and_flags() -> None:

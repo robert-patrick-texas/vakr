@@ -79,8 +79,10 @@ class UtilizationRow:
         out_p95_pct: Outbound p95 utilization, if any outbound sample.
         in_p95_bps: Inbound p95 rate.
         out_p95_bps: Outbound p95 rate.
-        capacity_bps: The denominator.
-        capacity_source: Where it came from, such as ``ifHighSpeed``.
+        in_capacity_bps: What inbound traffic is measured against.
+        in_capacity_source: Where that came from, such as ``circuit rate``.
+        out_capacity_bps: What outbound traffic is measured against.
+        out_capacity_source: Where that came from, such as ``ifHighSpeed``.
         coverage: Samples behind the scoring direction.
     """
 
@@ -92,8 +94,10 @@ class UtilizationRow:
     out_p95_pct: float | None
     in_p95_bps: float | None
     out_p95_bps: float | None
-    capacity_bps: int
-    capacity_source: str
+    in_capacity_bps: int
+    in_capacity_source: str
+    out_capacity_bps: int
+    out_capacity_source: str
     coverage: CoverageView
 
 

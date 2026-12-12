@@ -81,7 +81,7 @@ QUALITY_WORDS: dict[Quality, str] = {
     Quality.BASELINE_DECREASE: "counter decreased unexpectedly",
     Quality.BASELINE_IDENTITY_UNRESOLVED: "interface identity unresolved",
     Quality.COUNTER_WRAP_32: "a 32-bit counter wrap was accepted",
-    Quality.RATE_EXCEEDS_CAPACITY: "rate above 110% of capacity (kept, not clipped)",
+    Quality.RATE_EXCEEDS_CAPACITY: "rate above 110% of what the port can carry (kept, not clipped)",
     Quality.CAPACITY_UNKNOWN: "capacity unknown; utilization unavailable",
     Quality.UPTIME_AHEAD: "sysUpTime ran ahead of the clock",
     Quality.CLOCK_UNSYNCED: "collector clock not synchronised",

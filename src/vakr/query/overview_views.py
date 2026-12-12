@@ -136,7 +136,7 @@ class OverviewView:
         devices: Device state summary with freshness.
         health: Metadata, telemetry, and per-collector health (spool fill included).
         high_priority: Primary-interest interfaces with current values.
-        wan: WAN circuits with carrier, circuit, contracted rate, and state.
+        wan: WAN circuits with carrier, circuit, capacity, and state.
         top_utilization: Top utilization for the selected window.
         top_errors: Top errors for the selected window.
         events: Restart, rediscovery, identity-review, and telemetry-loss feeds.

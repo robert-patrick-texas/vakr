@@ -3,13 +3,14 @@
 Traffic and utilization graphs read ``in_bps``/``out_bps``, packet graphs
 ``in_pps``/``out_pps``, and error graphs the per-second error rates, each
 from every chosen position separately (MPOS-008). Utilization is the same
-read scaled by ``100 / capacity``, and only exists when the interface has a
-utilization denominator by E.17 #15 (a physical port, a port-channel, an
-interface of unknown type, or a capacity override); otherwise the view is
-unavailable with the reason, while its traffic graph still works. The
-current capacity is used for the whole window; vakr keeps no capacity
-history yet, which the view notes. Traffic graphs carry the capacity and
-contracted-rate reference lines when known (12.6).
+read scaled by ``100 / capacity``, each direction by its own (RATE-008), and
+only exists when the interface has a capacity (E.17 #15: a physical port, a
+port-channel, an interface of unknown type, or a capacity that a person
+stated); otherwise the view is unavailable with the reason, while its
+traffic graph still works. Today's capacity is used for the whole window;
+vakr keeps no capacity history yet. The view notes that, and names the
+capacity. A traffic graph carries it as a reference line, or as two when the
+directions differ (12.6, E.41 decision 16).
 
 Dependencies:
     vakr.query.history_*: Context, requests, reads, and views.
@@ -27,6 +28,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from vakr.domain.series import Metric, TimeWindow
+from vakr.logic.circuit_capacity import DirectionalCapacity
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.history_context import Subject, choose_collectors, interval_of
 from vakr.query.history_fetch import SeriesAsk, read_series
@@ -101,41 +103,28 @@ def unavailable_graph(
     )
 
 
-def _references(subject: Subject, kind: GraphKind) -> tuple[ReferenceView, ...]:
-    """Return the capacity and contracted-rate lines a graph shows (12.6).
+def _references(cap: DirectionalCapacity | None) -> tuple[ReferenceView, ...]:
+    """Return the capacity line of a graph, or one for each direction when they differ (12.6).
 
     Args:
-        subject: The interface's inventory.
-        kind: Which graph.
+        cap: What each direction is measured against, if known.
 
     Returns:
-        tuple[ReferenceView, ...]: Capacity, then contracted rate, when known.
+        tuple[ReferenceView, ...]: Nothing without a capacity; inbound first.
 
     Raises:
         None
     """
-    iface = subject.interface
-    if iface is None or kind not in (GraphKind.TRAFFIC, GraphKind.UTILIZATION):
+    if cap is None:
         return ()
-    cap, contracted = capacity_of(iface), iface.annotation.contracted_bps
-    found = []
-    if kind is GraphKind.TRAFFIC:
-        if cap is not None:
-            found.append(
-                ReferenceView(
-                    "capacity", float(cap.bps), f"Capacity {si_text(cap.bps, BITS)} ({cap.label})"
-                )
-            )
-        if contracted is not None:
-            found.append(
-                ReferenceView(
-                    "contracted", float(contracted), f"Contracted {si_text(contracted, BITS)}"
-                )
-            )
-    elif cap is not None and contracted is not None:
-        pct = 100.0 * contracted / cap.bps
-        found.append(ReferenceView("contracted", pct, f"Contracted {si_text(contracted, BITS)}"))
-    return tuple(found)
+    lines = [("capacity_in", "Inbound capacity", cap.inbound),
+             ("capacity_out", "Outbound capacity", cap.outbound)]  # fmt: skip
+    if cap.inbound == cap.outbound:
+        lines = [("capacity", "Capacity", cap.inbound)]
+    return tuple(
+        ReferenceView(kind, float(c.bps), f"{words} {si_text(c.bps, BITS)} ({c.label})")
+        for kind, words, c in lines
+    )
 
 
 def _unit(kind: GraphKind, series: list[SeriesView]) -> UnitView:
@@ -198,7 +187,9 @@ def interface_graph_view(
     )
     if not chosen:
         return replace(base, available=False, reason="no such collector")
-    scale = 100.0 / cap.bps if kind is GraphKind.UTILIZATION and cap is not None else 1.0
+    scales = (1.0, 1.0)
+    if kind is GraphKind.UTILIZATION and cap is not None:
+        scales = (100.0 / cap.inbound.bps, 100.0 / cap.outbound.bps)
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
     series: list[SeriesView] = []
     for c in chosen:
@@ -206,15 +197,17 @@ def interface_graph_view(
         how = plan(
             window, request.source, interval, request.max_points, horizon=horizon, rollups=rollups
         )
-        for metric, label in METRICS[kind]:
+        for (metric, label), scale in zip(METRICS[kind], scales, strict=True):
             ask = SeriesAsk(iface.id, c, metric, label, interval, scale)
             series.append(read_series(backend, ask, window, how, request.max_points))
-    notes = {GraphKind.UTILIZATION: (CAPACITY_NOTE,), GraphKind.ERRORS: (ERRORS_NOTE,)}
+    lines = _references(cap)
+    notes = {GraphKind.UTILIZATION: (*(f"{r.label}." for r in lines), CAPACITY_NOTE),
+             GraphKind.ERRORS: (ERRORS_NOTE,)}  # fmt: skip
     return replace(
         base,
         unit=_unit(kind, series),
         series=tuple(series),
-        references=_references(subject, kind),
+        references=lines if kind is GraphKind.TRAFFIC else (),
         truncated=any(s.truncated for s in series),
         notes=notes.get(kind, ()),
     )

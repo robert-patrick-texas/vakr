@@ -38,6 +38,7 @@ from vakr.domain.errors import NotFoundError, StorageError
 from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.inventory import Device
+from vakr.logic.capacity import CapacityInputs
 from vakr.ports.clock import SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.scheduler.driver import Scheduler
@@ -64,7 +65,7 @@ def metadata(tmp_path: Path) -> tuple[SqliteMetadataStore, MetadataUnitOfWorkFac
 
 
 def test_capacity_comes_from_interface_records(tmp_path: Path) -> None:
-    """RATE-008: override, contracted rate, and speeds are read per interface.
+    """RATE-009, RATE-T10: the override and the speeds are read per interface; a contract is not.
 
     Args:
         tmp_path: Test directory.
@@ -86,9 +87,7 @@ def test_capacity_comes_from_interface_records(tmp_path: Path) -> None:
     found = load_capacity(uow, device.id)
     store.close()
     inputs = found[record.id]
-    assert inputs.override_bps == 100_000_000
-    assert inputs.contracted_bps == 50_000_000
-    assert (inputs.if_speed_bps, inputs.if_high_speed_mbps) == (10**9, 1000)
+    assert inputs == CapacityInputs(100_000_000, 1000, 10**9)
 
 
 def test_build_targets_skips_disabled_and_applies_the_test_override() -> None:

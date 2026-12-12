@@ -30,7 +30,7 @@ Things worth knowing on IOS XE:
 
 - **`snmp ifmib ifalias long`** lets `ifAlias` carry the full interface description instead of the first 64 characters. vakr classifies interfaces from description keywords (ISP, WAN, UPLINK; see [policies](policies.md)), so a truncated description can lose its keyword.
 - **`snmp-server ifindex persist`** keeps `ifIndex` numbers across reloads. vakr does not depend on it, because it tracks interfaces by its own identity, but it means fewer renumberings to reconcile.
-- **Tunnel interfaces report 100 kb/s** (`ifSpeed` 100000, `ifHighSpeed` 0) unless `bandwidth` is configured. vakr uses that speed as the utilization denominator. Real tunnel traffic then shows as far above capacity, and the rates are flagged `RATE_EXCEEDS_CAPACITY` rather than clipped. Configure `bandwidth`, or set a capacity override on the interface.
+- **Tunnel interfaces report 100 kb/s** (`ifSpeed` 100000, `ifHighSpeed` 0) unless `bandwidth` is configured. That is not a link's speed, so vakr shows a tunnel's traffic without a percentage (Appendix E.17 #15). To get one, set a contracted rate or a capacity override on the interface.
 - **10 Gb/s and faster ports report `ifSpeed` 4294967295**, the 32-bit maximum. vakr uses `ifHighSpeed` (in Mb/s) for those, and `ifSpeed` only below 20 Mb/s, where it is more precise.
 - **Catalyst SVIs (`VlanN`) all report the chassis MAC.** A MAC address is evidence about an interface, not proof of which one it is.
 - **`ifCounterDiscontinuityTime`** is missing on many interfaces and releases. vakr notices, stops asking for it, and checks again after `snmp.capability_reprobe_interval` (7 days). The same applies to interfaces without 64-bit (HC) counters, which then fall back to 32-bit counters.

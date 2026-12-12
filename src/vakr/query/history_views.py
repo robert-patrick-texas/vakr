@@ -144,10 +144,11 @@ class SeriesView:
 
 @dataclass(frozen=True, slots=True)
 class ReferenceView:
-    """A horizontal reference line, such as capacity or the contracted rate (12.6).
+    """A horizontal reference line: what a direction's traffic is measured against (12.6).
 
     Attributes:
-        kind: ``capacity`` or ``contracted``.
+        kind: ``capacity`` for both directions, or ``capacity_in`` and
+            ``capacity_out`` when they differ (E.41 decision 16).
         value: Value in the graph's base unit.
         label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)``.
     """
@@ -188,7 +189,7 @@ class GraphView:
         source: Requested source: ``auto``, ``native``, or ``rollup``.
         unit: Unit of every value.
         series: One per metric and collector; never merged (MPOS-008).
-        references: Capacity and contracted-rate lines, when known.
+        references: The capacity line, or one for each direction, when known.
         truncated: True when any series hit the point cap.
         available: False when the graph cannot be drawn at all.
         reason: Why not, in operator words.

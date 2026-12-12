@@ -189,10 +189,10 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/devices/{device_uuid}/history/reachability` | operator | Latency, loss, jitter, and the per-probe smoke, one set per position (graph parameters below) |
 | `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `tag`, `group`, `carrier`, `wan`, `interest`, `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
 | `GET /api/v1/interfaces/{interface_uuid}` | operator | Identity and annotations (names, `ifIndex`, speeds, addresses, lifecycle, `carrier`, `carrier_circuit_id`, contracted rate) plus current values from one position |
-| `GET /api/v1/interfaces/{interface_uuid}/history/traffic` | operator | Inbound and outbound bit/s per position, with capacity and contracted-rate lines |
+| `GET /api/v1/interfaces/{interface_uuid}/history/traffic` | operator | Inbound and outbound bit/s per position, with the capacity as one reference line, or one for each direction when they differ |
 | `GET /api/v1/interfaces/{interface_uuid}/history/packets` | operator | Packets per second |
 | `GET /api/v1/interfaces/{interface_uuid}/history/errors` | operator | Errors per second |
-| `GET /api/v1/interfaces/{interface_uuid}/history/utilization` | operator | Percent of capacity; `available: false` for tunnels and other interfaces without a denominator |
+| `GET /api/v1/interfaces/{interface_uuid}/history/utilization` | operator | Percent of capacity; `available: false` for tunnels and other interfaces without a capacity; `notes` name the capacity |
 | `GET /api/v1/interfaces/{interface_uuid}/history/status` | operator | Admin and oper state as segments, last 7 days of the range |
 | `GET /api/v1/interfaces/{interface_uuid}/identity-history` | operator | Every identity decision, oldest first; paged |
 | `POST /api/v1/interfaces/{interface_uuid}/identity-resolution` | admin | Answers an identity review (below) |
@@ -210,10 +210,10 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `DELETE /api/v1/sites/{site_uuid}` | admin | Retire the site (the soft delete): 200 with the retired record; optional `version`; 409 `refused` while any device names it |
 | `GET /api/v1/collectors` | operator | Each polling position with its latest health report and spool level; paged |
 | `GET /api/v1/collectors/{collector_uuid}/health` | operator | One collector |
-| `GET /api/v1/rankings/utilization` | operator | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with coverage and excluded interfaces |
+| `GET /api/v1/rankings/utilization` | operator | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with the capacity in each direction (`in_capacity_bps`, `in_capacity_source`, `out_capacity_bps`, `out_capacity_source`), coverage and excluded interfaces |
 | `GET /api/v1/rankings/errors` | operator | Top N by valid error deltas, with errors per million packets when known |
 | `GET /api/v1/high-priority` | operator | Primary-interest interfaces in priority order; paged |
-| `GET /api/v1/wan-circuits` | operator | WAN circuits in name order with carrier, circuit, contracted rate; interface filters; paged (500 per page by default) |
+| `GET /api/v1/wan-circuits` | operator | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
 | `GET /api/v1/search?q=` | operator | Plain substring search over devices, interfaces, sites, carriers, circuits, tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
 | `GET /api/v1/exports/interfaces/{interface_uuid}/history/{kind}` | operator | The graph as a CSV or JSON file (`format`); same parameters as the graph |
 | `GET /api/v1/exports/devices/{device_uuid}/history/reachability` | operator | Latency and loss as a file |

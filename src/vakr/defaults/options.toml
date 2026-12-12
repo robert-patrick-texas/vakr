@@ -777,4 +777,4 @@ max = 10
 default = 1.1
 since = "0.2.0"
 reload = "live"
-description = "A derived rate above this multiple of the interface's effective capacity is kept and flagged RATE_EXCEEDS_CAPACITY, never clipped (RATE-009, Appendix E.4)."
+description = "A derived rate above this multiple of what the port can carry (its capacity override, else its reported speed) is kept and flagged RATE_EXCEEDS_CAPACITY, never clipped (RATE-009, Appendix E.4)."

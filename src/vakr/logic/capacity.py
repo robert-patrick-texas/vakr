@@ -1,11 +1,13 @@
-"""Choose an interface's utilization denominator and its line rate (RATE-008..010).
+"""What a port can carry, and its line rate (RATE-008..010).
 
-Utilization is only as honest as its denominator. RATE-008 fixes the order:
-an operator's explicit capacity override, then a contracted or committed
-rate when it is configured as the denominator, then ``ifHighSpeed``
-(reported in Mb/s and normalised to b/s), then ``ifSpeed``. The result names
-the source so the UI can label it. With none of them, utilization is
-unavailable rather than guessed (RATE-010).
+``port_capacity`` is the operator's capacity override, else the reported
+speed. The collector flags a sample above it (RATE-009), and the flag is
+stored for good. A view measures utilization against the same capacity,
+unless the port has a circuit: ``vakr.logic.circuit_capacity``. A circuit
+may burst above its rate, and its rate does not slow the port's counters,
+so nothing here takes one (E.41 decision 14). Each result names its source
+so the UI can label it. With no capacity, utilization is unavailable rather
+than guessed (RATE-010).
 
 ``ifSpeed`` is a Gauge32: on links faster than about 4.29 Gb/s it is pinned
 at 4,294,967,295 and only ``ifHighSpeed`` is meaningful (RFC 2863), so a
@@ -16,14 +18,13 @@ Reported speeds are a denominator only where they are a link's capacity:
 physical ports and port-channels (whose speed is the sum of their member
 links). A tunnel's, loopback's, VLAN interface's, or subinterface's
 ``ifSpeed`` is a configured or nominal number (IOS XE reports 100 kb/s for
-many tunnels), so there only an operator's override or contracted rate is
-used, and traffic is shown without a percentage (owner decision 2026-10-20,
-Appendix E.17 #15).
+many tunnels), so there only a stated capacity is used, and without one
+traffic is shown without a percentage (owner decision 2026-10-20, Appendix
+E.17 #15).
 
 Line rate is a separate question: the fastest the hardware can count, used
-to judge 32-bit counter wraps (E.4). A contracted rate below the port speed
-does not stop the counter from moving at port speed, so line rate ignores
-contracts and takes the largest of the override and the reported speeds.
+to judge 32-bit counter wraps (E.4). It is the largest of the override and
+the reported speeds.
 
 Dependencies:
     dataclasses, enum: Immutable inputs and results.
@@ -32,10 +33,9 @@ Safety:
     Pure. Missing or zero speeds yield ``None``, never a default capacity.
 
 Example:
-    >>> c = effective_capacity(CapacityInputs(if_high_speed_mbps=1000, if_speed_bps=IF_SPEED_MAX))
-    >>> c.bps, c.source.value
-    (1000000000, 'if_high_speed')
-    >>> line_rate_bps(CapacityInputs(contracted_bps=50_000_000, contracted_is_denominator=True))
+    >>> port = CapacityInputs(if_high_speed_mbps=1000, if_speed_bps=IF_SPEED_MAX)
+    >>> port_capacity(port).label, line_rate_bps(port)
+    ('ifHighSpeed', 4294967295)
 """
 
 from dataclasses import dataclass
@@ -53,29 +53,46 @@ class CapacitySource(StrEnum):
     """Which configured or reported value is the utilization denominator (RATE-008)."""
 
     OVERRIDE = "override"
-    CONTRACTED = "contracted"
+    CIRCUIT_RATE = "circuit_rate"
+    CIRCUIT_PORT_SPEED = "circuit_port_speed"
     IF_HIGH_SPEED = "if_high_speed"
     IF_SPEED = "if_speed"
 
 
 DENOMINATOR_LABELS = {
     CapacitySource.OVERRIDE: "capacity override",
-    CapacitySource.CONTRACTED: "contracted rate",
+    CapacitySource.CIRCUIT_RATE: "circuit rate",
+    CapacitySource.CIRCUIT_PORT_SPEED: "circuit port speed",
     CapacitySource.IF_HIGH_SPEED: "ifHighSpeed",
     CapacitySource.IF_SPEED: "ifSpeed",
 }
 """Operator-facing names for each denominator, for UI labels (RATE-008)."""
 
 
+def refuse_negative(*values: int | None) -> None:
+    """Reject negative rates, which no agent or person can mean.
+
+    Args:
+        *values: Rates; None means not known.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: If any rate is negative.
+    """
+    if any(v is not None and v < 0 for v in values):
+        raise ValueError("capacity values must not be negative")
+
+
 @dataclass(frozen=True, slots=True)
 class CapacityInputs:
-    """Everything known about an interface's capacity; None means not known.
+    """What is known about what a port can carry; None means not known.
+
+    It has no field for a circuit's rate, on purpose (E.41 decision 14).
 
     Attributes:
         override_bps: Operator-set capacity in bits per second.
-        contracted_bps: Contracted or committed rate in bits per second.
-        contracted_is_denominator: True when policy uses the contracted rate
-            as the utilization denominator.
         if_high_speed_mbps: ``ifHighSpeed`` as reported, in Mb/s.
         if_speed_bps: ``ifSpeed`` as reported, in b/s.
         link_speed: True when the reported speeds are the link's capacity
@@ -83,8 +100,6 @@ class CapacityInputs:
     """
 
     override_bps: int | None = None
-    contracted_bps: int | None = None
-    contracted_is_denominator: bool = False
     if_high_speed_mbps: int | None = None
     if_speed_bps: int | None = None
     link_speed: bool = True
@@ -101,9 +116,7 @@ class CapacityInputs:
         Raises:
             ValueError: If any rate is negative.
         """
-        values = (self.override_bps, self.contracted_bps, self.if_high_speed_mbps)
-        if any(v is not None and v < 0 for v in (*values, self.if_speed_bps)):
-            raise ValueError("capacity values must not be negative")
+        refuse_negative(self.override_bps, self.if_high_speed_mbps, self.if_speed_bps)
 
 
 NO_CAPACITY = CapacityInputs()
@@ -152,20 +165,19 @@ def _known(value: int | None) -> int | None:
     return value if value else None
 
 
-def effective_capacity(inputs: CapacityInputs) -> Capacity | None:
-    """Pick the utilization denominator in RATE-008 order.
+def port_capacity(inputs: CapacityInputs) -> Capacity | None:
+    """Return what the port can carry: the override, else the reported speed (RATE-009).
 
     Args:
         inputs: What is known about the interface.
 
     Returns:
-        Capacity | None: The first usable source, or None when capacity is
-        unknown and utilization must be shown as unavailable (RATE-010).
+        Capacity | None: The first usable source, or None when the port's
+        capacity is unknown (RATE-010).
 
     Raises:
         None
     """
-    contracted = _known(inputs.contracted_bps) if inputs.contracted_is_denominator else None
     reported = inputs.link_speed
     high_speed = _known(inputs.if_high_speed_mbps) if reported else None
     if_speed = _known(inputs.if_speed_bps) if reported else None
@@ -176,7 +188,6 @@ def effective_capacity(inputs: CapacityInputs) -> Capacity | None:
         high_speed = None
     candidates = (
         (_known(inputs.override_bps), CapacitySource.OVERRIDE),
-        (contracted, CapacitySource.CONTRACTED),
         (high_speed * BPS_PER_MBPS if high_speed else None, CapacitySource.IF_HIGH_SPEED),
         (if_speed if if_speed != IF_SPEED_MAX else None, CapacitySource.IF_SPEED),
     )
@@ -217,8 +228,7 @@ def line_rate_bps(inputs: CapacityInputs) -> int | None:
 
     Returns:
         int | None: The largest of the override, ``ifHighSpeed`` (normalised),
-        and ``ifSpeed``, or None when none is known. Contracted rates are
-        ignored because they do not limit what the hardware counts.
+        and ``ifSpeed``, or None when none is known.
 
     Raises:
         None

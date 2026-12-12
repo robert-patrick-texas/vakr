@@ -10,7 +10,8 @@ Modules:
     stats: Exact half-to-even summaries and the shared nearest-rank p95 (E.7, RET-004).
     icmp: Probe-group summary, reachability state, SNMP gating (9.3, E.1).
     uptime: ``sysUpTime`` continuity across a gap (E.5, UPTIME-001..005).
-    capacity: Utilization denominator and line rate (RATE-008..010).
+    capacity: What a port can carry, and its line rate (RATE-008..010).
+    circuit_capacity: What a view measures each direction against (RATE-008, E.41).
     counters, baseline, rates: Counter samples, baseline validation, and
         rates (9.7, E.4, RATE-001..010).
     freshness: When an observation stops counting as current (E.3).

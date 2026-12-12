@@ -87,7 +87,8 @@ def test_dash_t01_directional_p95_tie_reports_inbound() -> None:
     shown = [(r.rank, r.interface.name, r.score_pct, r.direction) for r in view.rows]
     assert shown == [(1, "Gi0/0/2", 80.0, "out"), (2, "Gi0/0/1", 50.0, "in")]
     first = view.rows[0]
-    assert (first.capacity_bps, first.capacity_source) == (1_000_000_000, "ifHighSpeed")
+    assert (first.in_capacity_bps, first.in_capacity_source) == (1_000_000_000, "ifHighSpeed")
+    assert (first.out_capacity_bps, first.out_capacity_source) == (1_000_000_000, "ifHighSpeed")
     assert (first.coverage.label, first.coverage.complete) == ("10 of 15 samples", False)
     assert view.rows[1].coverage.complete
 
@@ -133,7 +134,7 @@ def test_e17_15_capacity_override_lets_a_tunnel_rank() -> None:
     )
     minutes(fleet, tunnel, LAST_15, in_bps=5e6, out_bps=1e6)
     view = rankings(fleet).top_utilization()
-    assert [(r.interface.name, r.score_pct, r.capacity_source) for r in view.rows] == [
+    assert [(r.interface.name, r.score_pct, r.in_capacity_source) for r in view.rows] == [
         ("Tunnel9", 50.0, "capacity override")
     ]
 

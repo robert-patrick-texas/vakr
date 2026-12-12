@@ -152,7 +152,7 @@ export function bandHook(bands: Band[], palette: Palette): (u: uPlot) => void {
 }
 
 /**
- * Build the draw hook for reference lines such as capacity and contracted rate.
+ * Build the draw hook for reference lines: the capacity, or one for each direction.
  *
  * @param refs - Values in the display unit, with labels.
  * @param palette - Colours.

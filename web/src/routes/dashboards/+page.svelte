@@ -38,7 +38,7 @@ dashboards (UI-007) come in a later release; the page says so.
 	</a>
 	<a class="card tile" href="/wan">
 		<h2>WAN circuits</h2>
-		<p>Circuits with carrier, carrier circuit ID, contracted rate, and current use.</p>
+		<p>Circuits with carrier, carrier circuit ID, capacity, and current use.</p>
 	</a>
 </div>
 

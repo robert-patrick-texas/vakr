@@ -127,22 +127,25 @@ Every applicable reason is recorded, not just the first. A decrease is judged on
 - the line rate is known;
 - the wrapped difference is physically possible at that rate.
 
-Error counters are always 32-bit, because IF-MIB defines no 64-bit error counters, so they can wrap even on HC interfaces. *Line rate* is the largest of the capacity override, `ifHighSpeed`, and `ifSpeed`. A contracted rate is not used here, because it does not limit what the port counts.
+Error counters are always 32-bit, because IF-MIB defines no 64-bit error counters, so they can wrap even on HC interfaces. *Line rate* is the largest of the capacity override, `ifHighSpeed`, and `ifSpeed`. A circuit's rate is not used here, because it does not limit what the port counts.
 
 **Missing counters.** If one counter is missing from the reply (`MISSING_FIELDS`) or from the previous sample, only that metric is unavailable. The other rates are computed normally.
 
 ### Utilization
 
-Utilization is a rate divided by a capacity. The denominator comes from the first available source in this order (RATE-008), and the UI names the one used:
+Utilization is a rate divided by a capacity. Inbound and outbound traffic each have their own. The capacity comes from the first available source in this order (RATE-008, Appendix E.41), and the UI names the one used:
 
 1. the capacity override;
-2. the contracted rate, only when it is configured as the utilization denominator;
-3. `ifHighSpeed`, converted from Mb/s;
-4. `ifSpeed`.
+2. the circuit's rate in that direction: the download rate for inbound traffic, and the upload rate for outbound. One rate alone applies in both directions;
+3. the circuit's port speed;
+4. `ifHighSpeed`, converted from Mb/s;
+5. `ifSpeed`.
+
+Until the circuit fields of ADR-037 arrive, an interface's contracted rate is its circuit's rate in both directions.
 
 A speed of 0 means the agent does not know. An `ifSpeed` pinned at 4,294,967,295 means the link is faster than the field can hold. Neither value is used. With no usable source, rates are shown in absolute units and utilization is unavailable, flagged `CAPACITY_UNKNOWN` (RATE-010).
 
-A rate above 1.10 × capacity is kept and flagged `RATE_EXCEEDS_CAPACITY` (RATE-009). It is never clipped: it usually means the configured capacity is wrong, which is worth seeing.
+A rate above 1.10 × what the port can carry is kept and flagged `RATE_EXCEEDS_CAPACITY` (RATE-009). What the port can carry is the capacity override, else the reported speed. The rate is never clipped: it usually means the configured capacity is wrong, which is worth seeing. A circuit's rate never sets this flag, because a circuit may burst above its rate. Such a burst reads above 100% and has no flag.
 
 ## Interface lifecycle
 
@@ -169,7 +172,7 @@ A retired interface returns to service as Inactive and becomes Active when Stage
 
 ## Rankings
 
-**Top utilization** ranks interfaces by the higher of their inbound and outbound 95th-percentile utilization over the window, 15 minutes by default (DASH-003). The ranking also shows which direction set the score and which denominator was used.
+**Top utilization** ranks interfaces by the higher of their inbound and outbound 95th-percentile utilization over the window, 15 minutes by default (DASH-003). The ranking also shows which direction set the score, and the capacity each direction was measured against.
 
 **The 95th percentile is the nearest-rank percentile.** Sort the available samples and take the one at position `ceil(0.95 × n)`. It is always a real sample, never an interpolated value, and the rollups use the identical definition (RET-004), so a dashboard and a report never disagree. With 15 one-minute samples the p95 is the highest sample; with 30 half-minute samples it is the second highest.
 
@@ -199,8 +202,8 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 13 | `BASELINE_DECREASE` | No rate: unexplained decrease. |
 | 14 | `BASELINE_IDENTITY_UNRESOLVED` | No rate: interface identity not settled. |
 | 15 | `COUNTER_WRAP_32` | A plausible 32-bit wrap was accepted; the rate is valid. |
-| 16 | `RATE_EXCEEDS_CAPACITY` | Rate above 1.10 × capacity; kept, not clipped. |
-| 17 | `CAPACITY_UNKNOWN` | Absolute rates only; utilization unavailable. |
+| 16 | `RATE_EXCEEDS_CAPACITY` | Rate above 1.10 × what the port can carry; kept, not clipped. |
+| 17 | `CAPACITY_UNKNOWN` | What the port can carry is not known. There is a percentage only if its circuit has a rate or a port speed. |
 | 18 | `UPTIME_AHEAD` | Uptime further ahead than the wall clock allows. |
 | 19 | `CLOCK_UNSYNCED` | Collector clock trouble, such as time going backwards. |
 | 20 | `MAINTENANCE` | Collected while the device was in maintenance. |
@@ -221,5 +224,5 @@ These choices make the rules safe at their edges. Each is covered by tests that 
 - **No reachability result is Unknown** (row 3), so a device is never green without evidence (UI-015).
 - **Strategy rows.** "Skip rows referring to SNMP or ICMP" drops the other protocol's conditions rather than whole rows; dropping whole rows would make an unreachable `icmp_only` device green.
 - **Composite and unknown positions.** A row-3 position is not used for "most severe" when another position has evidence. This keeps a collector outage from turning every device amber (blueprint 4.3, invariant 3).
-- **Wrap checks use line rate, not the contracted rate.** A sub-rate contract does not stop the port from counting at port speed, so using it would lengthen the wrap window beyond what the hardware allows.
+- **Wrap checks use line rate, not the circuit's rate.** A slower circuit does not stop the port from counting at port speed, so using it would lengthen the wrap window beyond what the hardware allows.
 - **Lifecycle evidence.** `ifOperStatus` `unknown` and missing status change nothing. Rediscovery without status returns only interfaces that were missing.

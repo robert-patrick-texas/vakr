@@ -182,7 +182,7 @@ class CatalogQueries:
         limit: int = MAX_PAGE_LIMIT,
         collector_id: CollectorId | None = None,
     ) -> InterfaceListView:
-        """Return WAN circuits with carrier, circuit, contracted rate, and state (DASH-002).
+        """Return WAN circuits with carrier, circuit, capacity, and state (DASH-002).
 
         Group them by ``ref.carrier`` or ``ref.site`` for the carrier and
         site views (UI-008); rows are in name order so groups stay stable.

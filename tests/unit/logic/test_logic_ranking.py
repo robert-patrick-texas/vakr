@@ -92,10 +92,10 @@ def test_dash_t01_p95_directional_utilization_and_denominator() -> None:
     assert (top[1].score_pct, top[1].direction) == (pytest.approx(10.0), Direction.OUT)
     assert top[0].denominator is CapacitySource.IF_SPEED
     assert top[0].coverage.complete
-    contracted = CapacityInputs(contracted_bps=50_000_000, contracted_is_denominator=True)
-    sub_rate = UtilizationSeries.from_rates("wan0", window(ramp, ramp, contracted), n)
+    pinned = CapacityInputs(override_bps=50_000_000)
+    sub_rate = UtilizationSeries.from_rates("wan0", window(ramp, ramp, pinned), n)
     (entry,) = rank_utilization([sub_rate]).ranked
-    assert (entry.score_pct, entry.denominator) == (pytest.approx(58.0), CapacitySource.CONTRACTED)
+    assert (entry.score_pct, entry.denominator) == (pytest.approx(58.0), CapacitySource.OVERRIDE)
 
 
 @pytest.mark.parametrize(

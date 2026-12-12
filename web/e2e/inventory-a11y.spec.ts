@@ -51,6 +51,21 @@ for (const scheme of ['light', 'dark'] as const) {
 	});
 }
 
+test('UI-011: the inventory forms fit a screen of 320 px (WCAG 1.4.10)', async ({ page }) => {
+	await signIn(page);
+	await page.setViewportSize({ width: 320, height: 900 });
+	const fx = fixtures();
+	for (const path of ['/devices/new', `/devices/${fx.devices['core1']}/edit`, '/sites/new',
+		`/sites/${fx.sites['Austin']}/edit`, `/interfaces/${fx.interfaces['core1/Gi0/0/1']}`]) {
+		await page.goto(path);
+		await settled(page);
+		for (const field of await page.locator('form.inventory-form :is(input, select, textarea)').all()) {
+			const box = await field.boundingBox();
+			expect(box && box.x + box.width, `${path} ${await field.getAttribute('id')}`).toBeLessThanOrEqual(320);
+		}
+	} // prettier-ignore
+});
+
 test('WEB-T08: the device form works from the keyboard alone', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/devices/new');

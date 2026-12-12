@@ -228,18 +228,3 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		</a>
 	</div>
 </form>
-
-<style>
-	.inventory-form fieldset {
-		border: none;
-		margin: 0;
-		padding: 0;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: max-content minmax(12rem, 36rem);
-		gap: 0.6rem 0.8rem;
-		align-items: start;
-		margin-bottom: var(--gap);
-	}
-</style>

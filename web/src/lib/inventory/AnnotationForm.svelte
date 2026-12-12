@@ -207,24 +207,3 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	{/if}
 	{#if !owner}<button type="submit" disabled={save.isPending}>Save annotation</button>{/if}
 </form>
-
-<style>
-	.inventory-form fieldset {
-		border: none;
-		margin: 0;
-		padding: 0;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: max-content minmax(12rem, 32rem);
-		gap: 0.6rem 0.8rem;
-		align-items: start;
-		margin-bottom: var(--gap);
-	}
-	/* A narrow screen has no room beside the labels: each stands over its field. */
-	@media (max-width: 40rem) {
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-</style>

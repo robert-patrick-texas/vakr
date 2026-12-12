@@ -181,6 +181,26 @@ h3 {
 	grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
 }
 
+/* The inventory forms: a label beside its field, or over it where a screen has no room. */
+.inventory-form fieldset {
+	border: none;
+	margin: 0;
+	padding: 0;
+}
+
+.inventory-form .grid {
+	grid-template-columns: max-content minmax(12rem, 36rem);
+	gap: 0.6rem 0.8rem;
+	align-items: start;
+	margin-bottom: var(--gap);
+}
+
+@media (max-width: 40rem) {
+	.inventory-form .grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 .card {
 	background: var(--bg-raised);
 	border: 1px solid var(--border);

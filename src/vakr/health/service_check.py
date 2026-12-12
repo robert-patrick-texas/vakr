@@ -37,7 +37,7 @@ ANSWER_S = 2.0
 """Seconds that systemd has for its answer, which takes about 0.01 s (E.27)."""
 
 
-def _ask(units: tuple[str, ...]) -> dict[str, Unit] | None:
+def ask_systemd(units: tuple[str, ...]) -> dict[str, Unit] | None:
     """Ask systemd for the state of some units, where it runs.
 
     Args:
@@ -54,7 +54,7 @@ def _ask(units: tuple[str, ...]) -> dict[str, Unit] | None:
     return read_units(run_command, SYSTEMCTL, units, ANSWER_S) if booted.is_dir() else None
 
 
-def _wanted(unit: Unit) -> bool:
+def wanted(unit: Unit) -> bool:
     """Say whether somebody wants the service to run.
 
     Args:
@@ -99,21 +99,21 @@ def check_services() -> CheckResult:
     Raises:
         None
     """
-    found = _ask(UNITS)
+    found = ask_systemd(UNITS)
     if found is None:
         return CheckResult(NAME, Status.OK, "systemd does not run here")
     if not found:
         why = f"not known: systemd did not answer within {ANSWER_S:g} s"
         return CheckResult(NAME, Status.OK, why)
-    failed = {name: unit for name, unit in found.items() if unit.failed and _wanted(unit)}
+    failed = {name: unit for name, unit in found.items() if unit.failed and wanted(unit)}
     if not failed:
         states = ", ".join(_shown(name, unit) for name, unit in found.items())
         return CheckResult(NAME, Status.OK, states)
     what = ", ".join(f"{name} failed ({unit.reason})" for name, unit in failed.items())
     refused = any(unit.reason == f"exit code {EX_CONFIG}" for unit in failed.values())
-    step = "run `vakr config validate`, then" if refused else "see"
+    step = "run `sudo vakr config validate`, then" if refused else "see"
     journal = " ".join(f"-u {name}" for name in failed)
-    commands = f"`systemctl status {' '.join(failed)}` and `journalctl {journal}`"
+    commands = f"`sudo systemctl status {' '.join(failed)}` and `sudo journalctl {journal}`"
     return CheckResult(NAME, Status.CRITICAL, f"{what}; {step} {commands}")
 
 
@@ -129,8 +129,8 @@ def failed_daily_run() -> str | None:
     Raises:
         None
     """
-    found = _ask((UPDATE_TIMER, UPDATE_SERVICE)) or {}
+    found = ask_systemd((UPDATE_TIMER, UPDATE_SERVICE)) or {}
     timer, run = found.get(UPDATE_TIMER), found.get(UPDATE_SERVICE)
     if timer is None or run is None or timer.state != "active" or not run.failed:
         return None
-    return f"the daily run failed ({run.reason}); see `journalctl -u {UPDATE_SERVICE}`"
+    return f"the daily run failed ({run.reason}); see `sudo journalctl -u {UPDATE_SERVICE}`"

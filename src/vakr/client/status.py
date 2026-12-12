@@ -206,5 +206,6 @@ class SocketStatusSource:
         except ContractError as exc:
             raise SourceUnavailableError(
                 f"vakr-api's answer does not fit this release's views ({exc}); after an update, "
-                f"`sudo systemctl restart vakr-api` so both run the same release; {HINT}"
+                "run `sudo vakr config validate` and, if it is valid, `sudo systemctl restart "
+                f"vakr-api`, so both run the same release; {HINT}"
             ) from None

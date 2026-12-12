@@ -92,10 +92,10 @@ class Services:
         return {name: u.run for name, u in found.items() if u.state in UP} if found else None
 
     def clear_start_limits(self) -> None:
-        """Set the start counter of every unit to zero, so the next restart is not refused.
+        """Set the start counter of every unit that is up to zero, so a restart is not refused.
 
-        The result does not matter: systemd answers with an error for a unit
-        that it has not loaded, and that one has no counter.
+        A unit that had failed keeps its state: cleared, it would look as if
+        a person had stopped it, and the health check would fall silent.
 
         Args:
             None
@@ -106,7 +106,8 @@ class Services:
         Raises:
             None
         """
-        self.run((self.systemctl, "reset-failed", *self.units), timeout=ANSWER_S)
+        if up := self.running():
+            self.run((self.systemctl, "reset-failed", *up), timeout=ANSWER_S)
 
     def stopped(self, before: Mapping[str, str]) -> tuple[str, ...]:
         """Wait until the units run steadily, and name those that do not.

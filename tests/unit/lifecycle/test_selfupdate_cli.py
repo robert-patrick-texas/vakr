@@ -228,7 +228,7 @@ def test_e36_only_a_rollback_restarts_services(
     argv = ["self-update", "--yes", "--file", str(package), "--sums", str(sums), "--sig", str(sig)]
     units = "vakr-collector.service vakr-api.service"
     ask = f"show {PROPERTIES} {units}"
-    update = [ask, ask, f"reset-failed {units}"]  # before the start check, and before the install
+    update = [ask, ask, ask]  # before the start check, and twice before the install
     assert main(argv) == 0
     assert calls.read_text().splitlines() == update
     calls.unlink()
@@ -236,6 +236,34 @@ def test_e36_only_a_rollback_restarts_services(
     assert main(argv) == 1  # CRITICAL health: rolled back
     rollback = [f"reset-failed {units}", f"try-restart vakr.target {units}"]
     assert calls.read_text().splitlines() == update + rollback
+
+
+def test_upd_t07_no_update_starts_while_an_installation_is_unfinished(
+    host: tuple[InstallPaths, FakeInstaller],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """UPD-T07: the package's script marks it; a rollback would end on an older database.
+
+    Args:
+        host: Relocated installation and fake installer.
+        monkeypatch: Pytest monkeypatch.
+        capsys: Pytest output capture.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.setattr(cmd_selfupdate, "API_BASE", "https://127.0.0.1:1")  # never asked
+    paths, installer = host
+    paths.update_dir.mkdir(parents=True)
+    (paths.update_dir / "unfinished").touch()
+    for argv in (["--yes"], ["--rollback", "--yes"]):
+        assert main(["self-update", *argv]) == 1
+        assert "run `sudo dpkg-reconfigure vakr`" in capsys.readouterr().out
+    assert installer.installed == []
 
 
 def test_usage_and_environment_errors(

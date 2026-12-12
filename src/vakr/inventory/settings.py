@@ -194,19 +194,20 @@ def inventory_problems(config: EffectiveConfig) -> list[str]:
         config: The effective configuration.
 
     Returns:
-        list[str]: One ``file: path: reason`` line per problem.
+        list[str]: One ``file: path: reason`` line per problem, with the file's whole path.
 
     Raises:
         None
     """
     paths = InstallPaths.from_environment()
+    path = configured_path(config, paths.config_dir)
     try:
-        inv = read_inventory(configured_path(config, paths.config_dir))
+        inv = read_inventory(path)
         if inv is None:
             return []
         checks = checks_for(config, paths.secrets_dir, development=False)
     except InventoryError as exc:
-        return exc.lines
+        return render_issues(str(path), exc.issues)
     except ValueError as exc:
         return [str(exc)]
-    return render_issues(inv.source, validate_alone(inv, checks).problems)
+    return render_issues(str(path), validate_alone(inv, checks).problems)

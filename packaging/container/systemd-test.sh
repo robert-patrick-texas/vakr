@@ -250,7 +250,7 @@ check "the command that finishes the update is the package's last line" \
     "  sudo dpkg-reconfigure vakr"
 check "the collector was not restarted, needrestart included" still_runs "$collector"
 check "needrestart ran, and was held back" \
-    bash -c 'grep -q "restarts being deferred" /tmp/apt.log && test -f /etc/needrestart/conf.d/vakr.conf'
+    bash -c 'grep -q "restarts being deferred" /tmp/apt.log && test -f /etc/needrestart/conf.d/vakr-unfinished.conf'
 check "a later apt run of another package leaves the collector alone too" \
     bash -c 'apt-get -qq -y install --reinstall hostname >/dev/null && [ "$(systemctl show \
         -p MainPID --value vakr-collector.service)" = "$1" ]' _ "$collector"
@@ -259,11 +259,12 @@ check "vakr db migrate refuses as well, and says why" \
 systemctl restart vakr.target
 check "a restart before the correction stops both services" services_are failed
 check "check health names the exit code and the command that says why (OPS-T01)" health_is 2 \
-    "${SERVICES[0]} failed (exit code 78), ${SERVICES[1]} failed (exit code 78); run \`vakr config validate\`"
+    "${SERVICES[0]} failed (exit code 78), ${SERVICES[1]} failed (exit code 78); run \`sudo vakr config validate\`"
 cp /tmp/inventory.good /etc/vakr/inventory.toml
 check "that command finishes the update" dpkg-reconfigure vakr
 check "both services run again" services_are active
-check "needrestart may restart vakr again" test ! -e /etc/needrestart/conf.d/vakr.conf
+check "needrestart may restart vakr again, and self-update may start" \
+    test ! -e /etc/needrestart/conf.d/vakr-unfinished.conf -a ! -e /var/lib/vakr-update/unfinished
 
 section "a mistake in a file at the current version, saved while the services run (CFGM-T15, UPD-T07)"
 collector=$(prop MainPID vakr-collector.service)
@@ -272,9 +273,11 @@ printf 'config_version = 3\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1
     >/etc/vakr/inventory.toml
 check "apt succeeds" apt_get install --reinstall "$DEB_N1"
 check "the message names the file and the key" grep -q \
-    '^  inventory.toml: interface_annotations\[0\].down_mbps: must be from' /tmp/apt.log
+    '^  /etc/vakr/inventory.toml: interface_annotations\[0\].down_mbps: must be from' /tmp/apt.log
 check "the collector was not restarted" still_runs "$collector"
 cp /tmp/inventory.good /etc/vakr/inventory.toml
+check "self-update doesn't start before that installation is finished (UPD-T07)" bash -c \
+    '! vakr self-update --yes >/tmp/self-update.log && grep -q "sudo dpkg-reconfigure vakr" /tmp/self-update.log'
 check "dpkg-reconfigure finishes the update" dpkg-reconfigure vakr
 check "both services run, and the collector is a new process" \
     bash -c '! [ "$(systemctl show -p MainPID --value vakr-collector.service)" = "$1" ] &&
@@ -284,6 +287,22 @@ check "a file that the services' user can't read is refused too" \
     bash -c 'vakr config validate; [ $? = 78 ]'
 rm /etc/vakr/inventory.toml
 install -m 0640 -o root -g vakr /tmp/inventory.good /etc/vakr/inventory.toml
+
+section "a migration that fails: the services go on, and the message says how to finish (CFGM-T15)"
+collector=$(prop MainPID vakr-collector.service)
+mv /var/lib/vakr/metadata.db /tmp/metadata.db
+echo "no database" >/var/lib/vakr/metadata.db
+check "apt fails" bash -c '! apt-get -o Dpkg::Use-Pty=0 -y install --reinstall "$1" >/tmp/apt.log 2>&1' \
+    _ "$DEB_N1"
+sed -n '/^vakr: NOT/,/  sudo/p' /tmp/apt.log | sed 's/^/      /'
+check "the message warns of a restart" grep -q '^vakr: DO NOT RESTART vakr' /tmp/apt.log
+check "the collector was not restarted" still_runs "$collector"
+mv /tmp/metadata.db /var/lib/vakr/metadata.db
+check "the command in the message finishes the installation" \
+    bash -c "$(sed -n 's/^  sudo //p' /tmp/apt.log | tail -n 1)"
+check "both services run, and the package is configured" \
+    bash -c 'systemctl is-active vakr-collector.service vakr-api.service && vakr db status &&
+        dpkg-query -W -f="\${Status}" vakr | grep -qx "install ok installed"'
 
 section "a service that runs without vakr.target is restarted too (PKG-003)"
 systemctl stop vakr.target

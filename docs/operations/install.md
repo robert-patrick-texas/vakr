@@ -129,14 +129,14 @@ A single node needs no `[node]` settings. To run a second position, install a se
 Run `vakr check health` every minute on each node. It prints one line in the Nagios plugin format and exits with 0 (OK), 1 (WARNING), 2 (CRITICAL), or 3 (UNKNOWN). Run it as root, or as an account in the `vakr-view` group ([status and TUI](status-and-tui.md#exit-status)). The line starts with the worst problem:
 
 ```text
-VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `systemctl status vakr-collector.service` and `journalctl -u vakr-collector.service`; ...
+VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `sudo systemctl status vakr-collector.service` and `sudo journalctl -u vakr-collector.service`; ...
 ```
 
 **The `services` check** asks systemd about the collector and the API:
 
 | systemd says | Result |
 |---|---|
-| `failed`: systemd gave up on the service | CRITICAL, with the reason and the commands to run next. For exit code 78, a failed startup check, the first one is `vakr config validate`. |
+| `failed`: systemd gave up on the service | CRITICAL, with the reason and the commands to run next. For exit code 78, a failed startup check, the first one is `sudo vakr config validate`. |
 | `inactive`: a person stopped it | No alarm |
 | `activating` or `deactivating`: it starts, stops, or waits for its next try | No alarm. A service that can't start becomes `failed` after five starts in ten minutes. |
 | `failed`, but the service is disabled or masked | No alarm |

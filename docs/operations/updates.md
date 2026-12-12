@@ -16,7 +16,7 @@ The requirements behind this behavior are in the blueprint, sections [28.3 Self-
 
 1. **Lock.** It takes `/var/lib/vakr-update/self-update.lock`, so a second update (for example, the timer firing while you update by hand) fails immediately with "another update is already running".
 2. **Discover.** It lists the 30 most recent releases of `update.repository` from the GitHub API and selects the newest release on `update.channel`, at or below `update.hold_version`.
-3. **Check the files.** While a vakr service runs, the installed release makes [the check that the services make at their start](#when-a-configuration-file-is-refused), `vakr config validate`. If it fails, the update stops here with nothing changed, because any restart would stop collection.
+3. **Check the installation and the files.** If the last installation isn't finished, the update stops and names the command that finishes it. While a vakr service runs, the installed release makes [the check that the services make at their start](#when-a-configuration-file-is-refused), `vakr config validate`. If it fails, the update stops here with nothing changed, because any restart would stop collection.
 4. **Download.** It saves `vakr_<version>_amd64.deb`, `SHA256SUMS`, and `SHA256SUMS.sig` into `/var/cache/vakr/updates/<version>/`.
 5. **Verify.** It runs `ssh-keygen -Y verify` to check the signature on `SHA256SUMS` against the release signers in the installed package (`/opt/vakr/share/release-signers`, identity and namespace `vakr-release`). It then checks that the package's SHA-256 matches its line in `SHA256SUMS`. If either check fails, the update stops with nothing changed.
 6. **Back up.** It writes `/var/lib/vakr-update/backups/pre-update-<time>.tar.gz` (mode 0600), with the time in the master time zone and its offset, such as `20261112T210000-0500`. The archive holds `/etc/vakr`, which includes `secrets/` and the trusted-CA directory, plus a consistent snapshot of the metadata database, `/var/lib/vakr/metadata.db`. The five newest archives are kept. The telemetry database, `telemetry.db`, is not copied: at the MVP workload it grows to about 40 GB, too large to copy before every update. A rollback therefore keeps the telemetry collected so far, and releases never make a change to it that the previous release cannot read.
@@ -84,7 +84,9 @@ The services read their files only when they start. So a running service doesn't
 $ sudo vakr config validate
 ```
 
-It checks everything that the services check in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. Run it after each edit, before you restart anything. It exits 0, or 78 when a service would refuse to start.
+It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. It refuses a file that the services can't see, such as an inventory under `/home` or `/tmp`. For the API it also checks that this host has the address in `api.listen_address` and the folder of `api.socket_path`. Run it after each edit, before you restart anything. It exits 0, or 78 when a service would refuse to start.
+
+**It doesn't check** whether the API may use its port (one below 1024 needs an extra right) or write in its socket's folder. It doesn't check the databases or the ICMP permission either: `vakr check health` does.
 
 What happens next depends on how you update:
 
@@ -107,12 +109,24 @@ vakr: Correct the cause, then run:
 1. Correct the file at once. Until then, don't restart vakr and don't reboot.
 2. Run `sudo dpkg-reconfigure vakr`. It runs the package's script again, which upgrades the configuration and the databases, and restarts the services.
 
-Until that is done, `vakr check health` is WARNING. `vakr db migrate` refuses to run, because the previous release still needs the old database. needrestart, which restarts services after each `apt` run, is told to leave vakr alone by `/etc/needrestart/conf.d/vakr.conf`. The package removes that file when the installation is finished.
+Until that is done:
 
-**To go back instead,** install the previous release's package. This works as long as nobody has migrated the database:
+- `vakr check health` is WARNING.
+- `vakr self-update` doesn't start, and `vakr db migrate` refuses to run, because the previous release still needs the old database.
+- needrestart, which restarts services after each `apt` run, leaves vakr alone. It lists vakr's services under "Service restarts being deferred": don't run those commands. The package writes `/etc/needrestart/conf.d/vakr-unfinished.conf` for this, and removes it when the installation is finished.
+
+**If a migration failed,** the message names `vakr db migrate`, and `apt` fails too. Correct the cause, such as a full disk, then run the command in the message, `sudo dpkg --configure vakr`.
+
+**To go back instead,** install the previous release's package. This works as long as no database has been migrated:
 
 ```console
 $ sudo apt install --allow-downgrades ./vakr_<old version>_amd64.deb
+```
+
+If a migration failed, the configuration files are already in the new format, which the previous release refuses. So first put the old ones back, from the newest folder in `/var/lib/vakr/config-backups/`:
+
+```console
+$ sudo cp -a /var/lib/vakr/config-backups/<newest>/. /etc/vakr/
 ```
 
 ### An update without the service check
@@ -364,7 +378,7 @@ If `apt-get` fails, a post-install hook fails (including a CRITICAL `check healt
 
 1. It reinstalls the cached, re-verified package of the previous version.
 2. It restores `/etc/vakr` and the metadata database from the pre-update backup. Databases are replaced atomically, and stale `-wal` and `-shm` files are removed.
-3. It checks the files with the previous release, restarts the services, and checks that those that ran before the update run again. The summary names one that does not. If the previous release refuses a file, it restarts nothing, and the summary says what to correct.
+3. It checks the files with the previous release, migrates the restored database if that release needs it, restarts the services, and checks that those that ran before the update run again. The summary names one that does not. If the check or the migration fails, it restarts nothing, and the summary says what to correct.
 4. It records the failed version, so the timer doesn't retry it, and exits with status 1.
 
 If no previous package could be cached, the output says so (`update.rollback.unavailable`). That can happen on the very first update of a host that was installed by hand while offline. In that case only configuration and data are restored.

@@ -14,7 +14,9 @@ set -e
 CONFIG=/etc/vakr/config.toml
 FALLBACK_TEMPLATE=/opt/vakr/share/templates/config.toml
 SERVICES="vakr-collector.service vakr-api.service"
-NEEDRESTART=/etc/needrestart/conf.d
+# Both say that this script has not finished well. Self-update starts no update
+# then, and needrestart leaves vakr alone.
+MARKS="/var/lib/vakr-update/unfinished /etc/needrestart/conf.d/vakr-unfinished.conf"
 
 create_config() {
     [ -e "$CONFIG" ] && return 0
@@ -34,15 +36,17 @@ create_config() {
     echo "vakr: created $CONFIG from $origin"
 }
 
-hold_needrestart() {
+mark_unfinished() {
     # needrestart, on most Ubuntu servers, restarts services after every apt
     # run. Until this script has finished well, that would start a release that
     # refuses a file or the old schema, and collection would stop.
-    [ -d "$NEEDRESTART" ] || return 0
-    {
-        echo "# Written by the vakr package until its installation is finished."
-        echo '$nrconf{override_rc}{qr(^vakr-)} = 0;'
-    } >"$NEEDRESTART/vakr.conf"
+    for mark in $MARKS; do
+        [ -d "$(dirname "$mark")" ] || continue
+        {
+            echo "# Written by the vakr package until its installation is finished."
+            echo '$nrconf{override_rc}{qr(^vakr-)} = 0;'
+        } >"$mark"
+    done
 }
 
 upgrade_config() {
@@ -76,17 +80,18 @@ migrate_databases() {
         0) ;;
         2) return 1 ;;
         *)
-            printf '%s\n' "$said" >&2
-            echo "vakr: database migration failed; see 'vakr db status'" >&2
+            # dpkg-reconfigure takes only a package that dpkg has configured.
+            report_unfinished "dpkg --configure vakr"
             exit 1
             ;;
     esac
 }
 
 report_unfinished() {
+    # $1 is the command that runs this script again. Unless a migration failed,
     # dpkg gets a success, because a half-configured vakr would block every
-    # other apt run on the host. So this message is all that the operator
-    # sees, and it comes last.
+    # other apt run on the host. So this message is all that the operator sees.
+    # It is the last one of this script; needrestart may add its own after it.
     running=""
     for unit in $SERVICES; do
         systemctl is-active --quiet "$unit" 2>/dev/null || continue
@@ -108,13 +113,16 @@ report_unfinished() {
         else
             printf '%s\n' "$said" | sed 's/^/  /'
         fi
-        echo "vakr: No database was migrated and no service was restarted."
+        case $step in
+            db*) echo "vakr: No service was restarted." ;;
+            *) echo "vakr: No database was migrated and no service was restarted." ;;
+        esac
         if [ -n "$running" ]; then
             echo "vakr: Still running as before the installation:$running."
             echo "vakr: DO NOT RESTART vakr or reboot now: COLLECTION $stops."
         fi
         echo "vakr: Correct the cause, then run:"
-        echo "  sudo dpkg-reconfigure vakr"
+        echo "  sudo $1"
     } >&2
 }
 
@@ -147,7 +155,7 @@ case "$1" in
         systemd-sysusers vakr.conf
         systemd-tmpfiles --create vakr.conf
         create_config
-        hold_needrestart
+        mark_unfinished
         # Without systemd as PID 1 (containers, chroots) there is nothing to reload.
         if [ -d /run/systemd/system ]; then
             systemctl --system daemon-reload >/dev/null || true
@@ -156,9 +164,10 @@ case "$1" in
             if [ -d /run/systemd/system ]; then
                 restart_if_active "$2"
             fi
-            rm -f "$NEEDRESTART/vakr.conf"
+            # shellcheck disable=SC2086  # two names
+            rm -f $MARKS
         else
-            report_unfinished
+            report_unfinished "dpkg-reconfigure vakr"
         fi
         ;;
     abort-upgrade | abort-remove | abort-deconfigure)

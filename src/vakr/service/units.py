@@ -17,7 +17,8 @@ Example:
 
 SYSTEMCTL = "/usr/bin/systemctl"
 COLLECTOR = "vakr-collector.service"
-UNITS = (COLLECTOR, "vakr-api.service")
+API = "vakr-api.service"
+UNITS = (COLLECTOR, API)
 """The services of ``vakr.target``: what collects and what serves."""
 
 UPDATE_SERVICE = "vakr-update.service"

@@ -11,13 +11,17 @@ Example:
     $ uv run pytest tests/unit/config/test_start_check.py
 """
 
+import socket
 from pathlib import Path
 
 import pytest
 
 from vakr.cli.main import main
+from vakr.health import service_check
 from vakr.lifecycle.configmerge import Issue, Origin
+from vakr.lifecycle.update.process import RunResult
 from vakr.paths import InstallPaths
+from vakr.service.units import UNITS
 
 DEVICE = 'config_version = 3\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
 BAD_RATE = '[[interface_annotations]]\ndevice = "r1"\nifname = "Gi0/0"\ndown_mbps = 20000000000\n'
@@ -117,6 +121,148 @@ def test_conf009_an_unreadable_file_is_refused_not_a_crash(
     assert main(["config", "validate"]) == 78
     said = capsys.readouterr().err
     assert f"cannot read {root.config_dir / 'config.toml'}: Permission denied" in said
+
+
+@pytest.fixture
+def systemd(root: InstallPaths, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """Let systemd run on the relocated node.
+
+    Args:
+        root: Relocated installation.
+        monkeypatch: Replaces the command runner.
+
+    Returns:
+        dict[str, str]: State and enablement of each service, to change.
+
+    Raises:
+        None
+    """
+    units = dict.fromkeys(UNITS, "active enabled")
+
+    def run(argv: tuple[str, ...], **_options: object) -> RunResult:
+        """Answer ``systemctl show``.
+
+        Args:
+            argv: Command.
+            _options: Runner options, ignored.
+
+        Returns:
+            RunResult: The units.
+
+        Raises:
+            None
+        """
+        blocks = []
+        for name in argv[3:]:
+            state, _, enabled = units[name].partition(" ")
+            blocks.append(f"Id={name}\nActiveState={state}\nUnitFileState={enabled}\n")
+        return RunResult(0, "\n".join(blocks))
+
+    monkeypatch.setattr(service_check, "run_command", run)
+    (root.run_dir.parent / "systemd/system").mkdir(parents=True)
+    root.run_dir.mkdir()
+    return units
+
+
+def _options(root: InstallPaths, text: str) -> None:
+    """Write a drop-in with a few options.
+
+    Args:
+        root: Relocated installation.
+        text: TOML.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (root.config_dir / "conf.d/50.toml").write_text(text)
+
+
+@pytest.mark.parametrize("folder", ["home/ops", "root", "tmp", "var/tmp"])
+def test_conf009_a_file_that_the_services_sandbox_hides_is_refused(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str], folder: str
+) -> None:
+    """CONF-009, 15.3: the units hide these folders, so a file there stops both services.
+
+    Args:
+        root: Relocated installation.
+        capsys: Output capture.
+        folder: Where the inventory is.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.root / folder / "inv.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text(DEVICE)
+    _options(root, f'[inventory]\nfile = "{path}"\n')
+    assert main(["config", "validate"]) == 78
+    assert f"{path}: the services can't see files under " in capsys.readouterr().err
+    _options(root, "")
+    (root.config_dir / "policies.toml").symlink_to(path)
+    assert main(["config", "validate"]) == 78
+
+
+def test_conf009_the_api_address_and_folder_are_checked_where_the_api_is_wanted(
+    root: InstallPaths, systemd: dict[str, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CONF-009: only what cannot be wrong is refused; the running API holds its own port.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services.
+        capsys: Output capture.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    for options, said in (
+        ('listen_address = "192.0.2.77"', "this host does not have the address 192.0.2.77"),
+        (f'socket_path = "{root.root}/srv/x/api.sock"', "srv/x does not exist"),
+    ):
+        _options(root, f"[api]\n{options}\n")
+        assert main(["config", "validate"]) == 78
+        assert said in capsys.readouterr().err
+    systemd[UNITS[1]] = "inactive disabled"
+    assert main(["config", "validate"]) == 0
+    systemd[UNITS[1]] = "active enabled"
+    with socket.create_server(("127.0.0.1", 0)) as held:
+        _options(root, f"[api]\nport = {held.getsockname()[1]}\n")
+        assert main(["config", "validate"]) == 0
+
+
+@pytest.mark.parametrize("name", ["policies.toml", "secrets/credentials.toml"])
+def test_conf009_a_node_without_the_collector_is_not_held_to_its_files(
+    root: InstallPaths, systemd: dict[str, str], name: str
+) -> None:
+    """CONF-009: on an API-only node nothing reads the rules or the credentials at a start.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services.
+        name: The bad file.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _break(root, name)
+    for collector, status in (
+        ("inactive disabled", 0), ("failed disabled", 0), ("active disabled", 78),
+        ("inactive enabled", 78),
+    ):  # fmt: skip
+        systemd[UNITS[0]] = collector
+        assert main(["config", "validate"]) == status, collector
 
 
 @pytest.mark.parametrize("name", BAD_FILES)

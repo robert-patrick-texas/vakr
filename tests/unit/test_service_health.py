@@ -103,7 +103,7 @@ def systemd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeSystemd:
 @pytest.mark.parametrize(
     ("result", "status", "reason", "step"),
     [
-        ("exit-code", "78", "exit code 78", "run `vakr config validate`, then "),
+        ("exit-code", "78", "exit code 78", "run `sudo vakr config validate`, then "),
         ("exit-code", "1", "exit code 1", "see "),
         ("exit-code", "0", "exit-code", "see "),  # ExecStartPre failed, so no main process ran
         ("start-limit-hit", "15", "start-limit-hit", "see "),  # 15: the signal of its last stop
@@ -132,8 +132,8 @@ def test_ops_t01_a_failed_service_is_critical_with_its_reason_and_the_next_step(
     found = service_check.check_services()
     assert (found.name, found.status) == ("services", Status.CRITICAL)
     assert found.summary == (
-        f"{COLLECTOR} failed ({reason}); {step}`systemctl status {COLLECTOR}` "
-        f"and `journalctl -u {COLLECTOR}`"
+        f"{COLLECTOR} failed ({reason}); {step}`sudo systemctl status {COLLECTOR}` "
+        f"and `sudo journalctl -u {COLLECTOR}`"
     )
 
 
@@ -156,8 +156,8 @@ def test_ops_t01_two_failed_services_share_one_line_with_one_set_of_commands(
     assert found.status is Status.CRITICAL
     assert found.summary == (
         f"{COLLECTOR} failed (exit code 78), {API} failed (start-limit-hit); "
-        f"run `vakr config validate`, then `systemctl status {COLLECTOR} {API}` "
-        f"and `journalctl -u {COLLECTOR} -u {API}`"
+        f"run `sudo vakr config validate`, then `sudo systemctl status {COLLECTOR} {API}` "
+        f"and `sudo journalctl -u {COLLECTOR} -u {API}`"
     )
 
 
@@ -277,7 +277,7 @@ def test_upd006_a_failed_daily_run_is_a_warning_of_the_update_check(
         save_state(tmp_path / "var/lib/vakr-update/update-state.json", state)
     found = check_update()
     assert (found.name, found.status) == ("update", status)
-    said = "; the daily run failed (exit code 1); see `journalctl -u vakr-update.service`"
+    said = "; the daily run failed (exit code 1); see `sudo journalctl -u vakr-update.service`"
     assert found.summary.endswith(said) is (status is Status.WARNING)
     assert service_check.check_services().status is Status.OK
 

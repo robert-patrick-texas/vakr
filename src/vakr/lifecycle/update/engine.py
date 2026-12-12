@@ -168,7 +168,6 @@ def rollback_to(
         except (OSError, tarfile.TarError) as exc:
             ok = False
             notes.append(f"restoring {archive.name} failed: {exc}")
-    kit.services.clear_start_limits()
     failure = run_hooks(kit, kit.rollback_hooks) or run_again(kit, running, "rollback")
     if failure is not None:
         ok = False

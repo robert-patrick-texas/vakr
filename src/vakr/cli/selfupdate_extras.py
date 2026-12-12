@@ -31,8 +31,10 @@ from vakr.paths import InstallPaths
 from vakr.service.units import UNITS
 
 ENV = "/usr/bin/env"
-NEEDRESTART = "etc/needrestart/conf.d/vakr.conf"
-"""Keeps needrestart from restarting vakr; the package's postinst writes and removes it."""
+UNFINISHED = "var/lib/vakr-update/unfinished"
+"""Says that an installation is not finished; the package's postinst writes and removes it."""
+NEEDRESTART = "etc/needrestart/conf.d/vakr-unfinished.conf"
+"""Keeps needrestart from restarting vakr for as long."""
 
 
 def health_hook(new_vakr: str, settle_seconds: int) -> Hook:
@@ -87,15 +89,20 @@ def update_hooks(
     # reinstalled package restarted. The target starts a service that had failed; a
     # service that runs without the target is restarted by its name.
     restart = Hook("restart services", (systemctl, "try-restart", "vakr.target", *UNITS))
-    # Written by a postinst that met a refused file; everything is put right again here.
-    allow = Hook("allow needrestart", ("/usr/bin/rm", "-f", str(paths.root / NEEDRESTART)))
+    # systemd answers 1 for a unit that it has not loaded, which has no counter.
+    clear = Hook("clear start limits", (systemctl, "reset-failed", *UNITS), frozenset({0, 1}))
+    # The restored database may be older than the release that is installed now: its own,
+    # when the package could not be reinstalled.
+    migrate = Hook("db migrate", (vakr, "db", "migrate"))
+    marks = (str(paths.root / mark) for mark in (UNFINISHED, NEEDRESTART))
+    done = Hook("finish", ("/usr/bin/rm", "-f", *marks))  # as the postinst does at its end
     after = (
         start,
         # Exit 3 means "not implemented yet" until the config upgrade command lands.
         Hook("config upgrade", (vakr, "config", "upgrade"), skip_codes=frozenset({3})),
         health_hook(vakr, settle_seconds),
     )
-    return (start,), after, (start, restart, allow)
+    return (start,), after, (start, migrate, clear, restart, done)
 
 
 def new_options_lines(

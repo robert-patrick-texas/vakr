@@ -29,6 +29,7 @@ COLLECTOR, API = UNITS
 CLEAR = f"reset-failed {COLLECTOR} {API}"
 RESTART = "try-restart vakr.target"
 CHECK = "config validate"
+MIGRATE = "db migrate"
 
 
 def yes(question: str) -> bool:
@@ -109,7 +110,7 @@ def test_upd006_an_update_that_stops_a_service_is_rolled_back(harness: Harness) 
     # Each install and each restart starts with the counters at zero (SVC-009).
     assert h.runner.calls == [
         CHECK, CLEAR, "vakr_7.3.0_amd64.deb", CHECK, "config upgrade", "check health",
-        CLEAR, "vakr_7.2.0_amd64.deb", CLEAR, CHECK, RESTART,
+        f"reset-failed {API}", "vakr_7.2.0_amd64.deb", CHECK, MIGRATE, CLEAR, RESTART,
     ]  # fmt: skip
 
 
@@ -131,6 +132,8 @@ def test_upd006_only_a_service_that_ran_before_must_run_after(harness: Harness) 
     h.installer.on_install = _breaks(h, "7.3.0")
     assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
     assert ("update.services.ok", f"running after the update: {API}") in h.events
+    # The collector keeps its failed state: cleared, `vakr check health` would fall silent.
+    assert h.runner.calls[1] == f"reset-failed {API}"
 
 
 def test_upd005_a_rollback_whose_services_stay_down_is_not_called_done(harness: Harness) -> None:
@@ -155,7 +158,7 @@ def test_upd005_a_rollback_whose_services_stay_down_is_not_called_done(harness: 
     outcome = h.updater.rollback(V("7.3.0"), yes)
     assert (outcome.status, outcome.exit_code) == ("failed", 1)
     assert f"not running after the rollback: {COLLECTOR} (activating)" in outcome.message
-    assert h.runner.calls == [CLEAR, "vakr_7.2.0_amd64.deb", CLEAR, CHECK, RESTART]
+    assert h.runner.calls == [CLEAR, "vakr_7.2.0_amd64.deb", CHECK, MIGRATE, CLEAR, RESTART]
     assert "update.rollback.incomplete" in h.ids()
 
 
@@ -212,13 +215,22 @@ def test_upd_t07_with_no_service_running_the_update_may_be_the_cure(harness: Har
     assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
 
 
-def test_upd_t07_a_rollback_never_restarts_onto_files_that_the_release_refuses(
-    harness: Harness,
+@pytest.mark.parametrize(
+    ("command", "said"),
+    [(CHECK, "start check failed (exit 78)"), (MIGRATE, "db migrate failed (exit 78)")],
+)
+def test_upd_t07_a_rollback_never_restarts_onto_files_or_a_schema_that_the_release_refuses(
+    harness: Harness, command: str, said: str
 ) -> None:
     """UPD-T07, UPD-005: what still runs goes on, and the summary says what to correct.
 
+    The restored database may be older than the reinstalled release, after
+    an installation that was never finished.
+
     Args:
         harness: Updater with fakes.
+        command: What fails after the restore.
+        said: How the summary says it.
 
     Returns:
         None
@@ -232,11 +244,11 @@ def test_upd_t07_a_rollback_never_restarts_onto_files_that_the_release_refuses(
     h.runner.units = dict.fromkeys(UNITS, "active")
     assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
     h.runner.calls.clear()
-    h.runner.codes[CHECK] = 78
+    h.runner.codes[command] = 78
     outcome = h.updater.rollback(V("7.3.0"), yes)
     assert outcome.status == "failed"
-    assert "start check failed (exit 78)" in outcome.message
-    assert RESTART not in h.runner.calls
+    assert said in outcome.message
+    assert h.runner.calls[-1] == command  # no limit cleared, and no restart
 
 
 def test_upd006_a_service_that_was_not_restarted_does_not_run_the_new_release(

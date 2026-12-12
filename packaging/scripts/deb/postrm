@@ -20,7 +20,7 @@ case "$1" in
     remove | purge | upgrade)
         # Written by postinst while an installation is not finished. A newer or
         # older release's script runs after this one, and writes it if it must.
-        rm -f /etc/needrestart/conf.d/vakr.conf
+        rm -f /var/lib/vakr-update/unfinished /etc/needrestart/conf.d/vakr-unfinished.conf
         ;;
 esac
 

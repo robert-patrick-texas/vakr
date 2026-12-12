@@ -1075,9 +1075,10 @@ def make_harness(root: Path, signer: Signer, http: FakeHttp | None) -> Harness:
     installer, runner, clock = FakeInstaller(), HookRunner(), FakeClock()
     services = Services(runner, "/usr/bin/systemctl", UNITS, 30, clock, clock.sleep)
     clock_utc = lambda: datetime.now(UTC)  # noqa: E731 - one short use
-    kit = Toolkit(
-        layout, (start,), hooks, (start, restart), installer, runner, emit, clock_utc, services
-    )
+    migrate = Hook("db migrate", ("/new/vakr", "db", "migrate"))
+    clear = Hook("clear start limits", ("/usr/bin/systemctl", "reset-failed", *UNITS))
+    undo = (start, migrate, clear, restart)
+    kit = Toolkit(layout, (start,), hooks, undo, installer, runner, emit, clock_utc, services)
 
     def restarted() -> None:
         """Start the next run of the services.

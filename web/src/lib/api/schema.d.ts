@@ -1214,10 +1214,12 @@ export interface components {
         AnnotationOut: {
             /** Capacity Override Bps */
             capacity_override_bps: number | null;
-            /** Changes */
-            changes: string[];
+            /** Carrier */
+            carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
+            /** Changes */
+            changes: string[];
             /**
              * Classified
              * @description False: not yet classified (META-013).
@@ -1254,8 +1256,6 @@ export interface components {
             managed_by: components["schemas"]["ManagedByKind"];
             /** Managed By Source */
             managed_by_source: string;
-            /** Carrier */
-            carrier: string | null;
             /** Sticky */
             sticky: boolean;
             /**
@@ -1280,6 +1280,8 @@ export interface components {
         AnnotationPatch: {
             /** Capacity Override Bps */
             capacity_override_bps?: number | null;
+            /** Carrier */
+            carrier?: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id?: string | null;
             /** Comment */
@@ -1292,8 +1294,6 @@ export interface components {
              */
             high_priority?: boolean | null;
             interest?: components["schemas"]["InterestClass"] | null;
-            /** Carrier */
-            carrier?: string | null;
             /** Sticky */
             sticky?: boolean | null;
             /**
@@ -1476,12 +1476,12 @@ export interface components {
          *         text: The whole filter in words, such as ``site Dallas DC1, WAN only``.
          */
         CriteriaView: {
+            /** Carrier */
+            carrier: string | null;
             /** Group */
             group: string | null;
             /** Interest */
             interest: string | null;
-            /** Carrier */
-            carrier: string | null;
             /** Site */
             site: string | null;
             /** Tag */
@@ -2234,13 +2234,13 @@ export interface components {
          *         wan_circuits: How many interfaces are WAN circuits.
          */
         FilterOptions: {
+            /** Carriers */
+            carriers: string[];
             /** Groups */
             groups: [
                 string,
                 string
             ][];
-            /** Carriers */
-            carriers: string[];
             /** Sites */
             sites: [
                 string,
@@ -2447,12 +2447,12 @@ export interface components {
          * @description Which interfaces a selection or ranking covers; absent fields do not filter.
          */
         InterfaceCriteriaIn: {
+            /** Carrier */
+            carrier?: string | null;
             /** Group Id */
             group_id?: string | null;
             /** Interest */
             interest?: ("primary" | "secondary") | null;
-            /** Carrier */
-            carrier?: string | null;
             /** Site Id */
             site_id?: string | null;
             /** Tag Id */
@@ -2617,6 +2617,8 @@ export interface components {
             addresses: string[];
             /** Capacity Override Bps */
             capacity_override_bps: number | null;
+            /** Carrier */
+            carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
             /** Comment */
@@ -2664,8 +2666,6 @@ export interface components {
             mac: string | null;
             /** Managed By */
             managed_by: string;
-            /** Carrier */
-            carrier: string | null;
             /** Sticky */
             sticky: boolean;
             /**
@@ -2694,6 +2694,8 @@ export interface components {
         InterfaceRef: {
             /** Alias */
             alias: string;
+            /** Carrier */
+            carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
             /** Description */
@@ -2716,8 +2718,6 @@ export interface components {
             markers: string[];
             /** Name */
             name: string;
-            /** Carrier */
-            carrier: string | null;
             /** Site */
             site: string | null;
         };

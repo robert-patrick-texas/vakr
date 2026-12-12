@@ -28,6 +28,7 @@ from pathlib import Path
 
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
+from vakr.lifecycle.update.units import Unit
 from vakr.paths import InstallPaths
 from vakr.service.units import COLLECTOR, UNITS
 
@@ -36,8 +37,10 @@ type Problem = tuple[str, Sequence[str]]
 
 RUNNING_ENV = "VAKR_CHECK_RUNNING_ONLY"
 """Set by the package's script and self-update; older releases ignore it."""
-HIDDEN = ("home", "root", "run/user", "tmp", "var/tmp")
-"""What ``ProtectHome`` and ``PrivateTmp`` in both units hide from the services (15.3)."""
+HOME = ("home", "root", "run/user")
+"""What ``ProtectHome=yes`` hides: a service that must read a file there exits 78 (15.3)."""
+TMP = ("tmp", "var/tmp")
+"""What ``PrivateTmp`` hides: a file there looks as if it were missing, and the service starts."""
 
 
 def start_problem(config_dir: Path | None = None, *, running_only: bool = False) -> Problem | None:
@@ -57,7 +60,7 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
     """
     from vakr.config.cross_checks import first_problem  # the rules import vakr.config
 
-    services = frozenset[str]() if config_dir else _services(running_only)
+    services = {} if config_dir else _services(running_only)
     if running_only and not services:
         return None
     folder = config_dir or InstallPaths.from_environment().config_dir
@@ -65,7 +68,11 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
         found = project.inspect(folder)
         if found.issues:
             return "configuration invalid", [str(issue) for issue in found.issues]
-        if problem := first_problem(EffectiveConfig(found.nested(), found.sources)):
+        config = EffectiveConfig(found.nested(), found.sources)
+        hidden = any(unit.protect_home == "yes" for unit in services.values())
+        if hidden and (lines := _in_folders(config, HOME)):
+            return "file hidden from the services by ProtectHome=yes", lines
+        if problem := first_problem(config):
             return f"configuration invalid: {problem[0]}", problem[1]
     except OSError as exc:
         where = exc.filename or folder
@@ -73,14 +80,14 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
     return _collector_problem() if COLLECTOR in services else None
 
 
-def _services(running_only: bool) -> frozenset[str]:
+def _services(running_only: bool) -> dict[str, Unit]:
     """Find the services to check for; both when systemd does not answer.
 
     Args:
         running_only: Leave out a service that is enabled and does not run.
 
     Returns:
-        frozenset[str]: Their units.
+        dict[str, Unit]: Their units, with nothing known when there is no answer.
 
     Raises:
         None
@@ -89,10 +96,31 @@ def _services(running_only: bool) -> frozenset[str]:
 
     found = ask_systemd(UNITS)
     if found is None and running_only:
-        return frozenset()  # without systemd no service runs
+        return {}  # without systemd no service runs
     if not found:
-        return frozenset(UNITS)
-    return frozenset(n for n, u in found.items() if u.up or (not running_only and wanted(u)))
+        return dict.fromkeys(UNITS, Unit("", "", "", ""))
+    return {n: u for n, u in found.items() if u.up or (not running_only and wanted(u))}
+
+
+def _in_folders(config: EffectiveConfig, folders: tuple[str, ...]) -> list[str]:
+    """Say whether the inventory, or what it links to, is in one of these folders.
+
+    Args:
+        config: The effective configuration, which locates it.
+        folders: Folders, from the root.
+
+    Returns:
+        list[str]: One line, or none.
+
+    Raises:
+        None
+    """
+    from vakr.inventory.settings import configured_path
+
+    paths = InstallPaths.from_environment()
+    file = configured_path(config, paths.config_dir)
+    return [f"{file}: the services' units hide {paths.root / name}; keep it in {paths.config_dir}"
+            for name in folders if file.resolve().is_relative_to(paths.root / name)]  # fmt: skip
 
 
 def host_notes(config: EffectiveConfig) -> list[str]:
@@ -108,14 +136,9 @@ def host_notes(config: EffectiveConfig) -> list[str]:
         None
     """
     from vakr.api.settings import api_settings_from_config
-    from vakr.inventory.settings import configured_path
-    from vakr.policy.files import POLICIES_FILE
 
-    paths = InstallPaths.from_environment()
-    api = api_settings_from_config(config, paths)
-    files = (configured_path(config, paths.config_dir), paths.config_dir / POLICIES_FILE)
-    notes = [f"{file}: the units hide {paths.root / name} from the services" for file in files
-             for name in HIDDEN if file.resolve().is_relative_to(paths.root / name)]  # fmt: skip
+    api = api_settings_from_config(config, InstallPaths.from_environment())
+    notes = _in_folders(config, HOME + TMP)
     if config.get("api.socket_path") and not api.socket_path.parent.is_dir():
         notes.append(f"api.socket_path: {api.socket_path.parent} does not exist now")
     if api.listen_address and api.port < 1024:

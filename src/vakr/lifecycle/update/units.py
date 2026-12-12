@@ -23,7 +23,10 @@ from dataclasses import dataclass
 
 from vakr.lifecycle.update.process import Runner
 
-PROPERTIES = "--property=Id,ActiveState,SubState,UnitFileState,Result,ExecMainStatus,InvocationID"
+PROPERTIES = (
+    "--property=Id,ActiveState,SubState,UnitFileState,Result,ExecMainStatus,InvocationID,"
+    "ProtectHome"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +44,7 @@ class Unit:
             that ended it, as a text.
         sub: The state in more detail, such as ``start-pre`` or ``auto-restart``.
         run: systemd's ID of this run of the unit; each start makes a new one.
+        protect_home: ``yes`` when the unit hides the home folders from the service.
     """
 
     state: str
@@ -49,6 +53,7 @@ class Unit:
     status: str
     sub: str = ""
     run: str = ""
+    protect_home: str = ""
 
     @property
     def up(self) -> bool:
@@ -138,6 +143,6 @@ def read_units(
     for block in answer.stdout.strip().split("\n\n"):
         values = dict(line.partition("=")[::2] for line in block.splitlines())
         keys = ("ActiveState", "UnitFileState", "Result", "ExecMainStatus", "SubState",
-                "InvocationID")  # fmt: skip
+                "InvocationID", "ProtectHome")  # fmt: skip
         found[values.get("Id", "")] = Unit(*(values.get(key, "") for key in keys))
     return found

@@ -132,7 +132,7 @@ def systemd(root: InstallPaths, monkeypatch: pytest.MonkeyPatch) -> dict[str, st
         monkeypatch: Replaces the command runner.
 
     Returns:
-        dict[str, str]: State and enablement of each service, to change.
+        dict[str, str]: State, enablement, and ``ProtectHome`` of each service, to change.
 
     Raises:
         None
@@ -154,8 +154,9 @@ def systemd(root: InstallPaths, monkeypatch: pytest.MonkeyPatch) -> dict[str, st
         """
         blocks = []
         for name in argv[3:]:
-            state, _, enabled = units[name].partition(" ")
-            blocks.append(f"Id={name}\nActiveState={state}\nUnitFileState={enabled}\n")
+            state, enabled, home = f"{units[name]} ".split(" ")[:3]
+            blocks.append(f"Id={name}\nActiveState={state}\nUnitFileState={enabled}\n"
+                          f"ProtectHome={home}\n")  # fmt: skip
         return RunResult(0, "\n".join(blocks))
 
     monkeypatch.setattr(service_check, "run_command", run)
@@ -191,6 +192,55 @@ def test_conf009_what_the_files_alone_cannot_decide_is_a_note(
     assert [n.split(": ")[2] for n in notes] == [
         str(path), "api.socket_path", "api.port", "api.listen_address",
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("folder", "protect", "state", "statuses"),
+    [
+        ("home/ops", "yes", "active", (78, 78)),
+        ("root", "yes", "active", (78, 78)),
+        ("run/user/1", "yes", "active", (78, 78)),
+        ("home/ops", "yes", "inactive", (78, 0)),  # nothing runs that an update could stop
+        ("home/ops", "no", "active", (0, 0)),  # a drop-in
+        ("home/ops", "", "active", (0, 0)),
+        ("var/tmp", "yes", "active", (0, 0)),  # the services start there, without the file
+    ],
+)
+def test_conf009_an_inventory_that_protect_home_hides_is_refused(
+    root: InstallPaths, systemd: dict[str, str], monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str], folder: str, protect: str, state: str,
+    statuses: tuple[int, int],
+) -> None:  # fmt: skip
+    """CONF-009, 15.3: both services exit 78 there, for certain, while systemd says so.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services.
+        monkeypatch: Sets what an update sets.
+        capsys: Output capture.
+        folder: Where the file is; the configuration holds a link to it.
+        protect: What systemd says of ``ProtectHome``.
+        state: State of both services, which are enabled.
+        statuses: Exit status for a person, and for an update.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.root / folder / "inv.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text(DEVICE)
+    (root.config_dir / "inventory.toml").symlink_to(path)
+    systemd.update(dict.fromkeys(UNITS, f"{state} enabled {protect}"))
+    person, update = statuses
+    assert main(["config", "validate"]) == person
+    said = capsys.readouterr()
+    assert ("ProtectHome=yes" in said.err, "note: not checked: " in said.out) == (
+        person == 78, person == 0)  # fmt: skip
+    monkeypatch.setenv(RUNNING_ENV, "1")
+    assert main(["config", "validate"]) == update
 
 
 @pytest.mark.parametrize("name", BAD_FILES)

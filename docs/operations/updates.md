@@ -86,7 +86,9 @@ $ sudo vakr config validate
 
 It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. Run it after each edit, before you restart anything. It exits 0, or 78 when a service that runs or is enabled would refuse to start.
 
-**What the files alone can't decide is only a note:** a file in a folder that the units hide from the services, such as `/home` or `/tmp`, and the API's address, port, and socket folder. A drop-in for the unit, or the host, may make it right. It doesn't check the databases or the ICMP permission: `vakr check health` does.
+It refuses an inventory under `/home`, `/root`, or `/run/user`, and a link to one, because the services' units hide these folders (`ProtectHome=yes`). With `ProtectHome=no` in a drop-in it is only a note.
+
+**What the files alone can't decide is only a note:** an inventory under `/tmp` or `/var/tmp`, which the services don't see but start without, and the API's address, port, and socket folder. A drop-in for the unit, or the host, may make it right. It doesn't check the databases or the ICMP permission: `vakr check health` does.
 
 What happens next depends on how you update:
 

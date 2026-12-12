@@ -14,7 +14,7 @@ The requirements behind this behavior are in the blueprint, sections [28.3 Self-
 
 `vakr self-update` runs as root and makes no change to the host until the release passes verification. It runs these steps in order:
 
-1. **Lock.** It takes `/run/vakr/self-update.lock`, so a second update (for example, the timer firing while you update by hand) fails immediately with "another update is already running".
+1. **Lock.** It takes `/var/lib/vakr-update/self-update.lock`, so a second update (for example, the timer firing while you update by hand) fails immediately with "another update is already running".
 2. **Discover.** It lists the 30 most recent releases of `update.repository` from the GitHub API and selects the newest release on `update.channel`, at or below `update.hold_version`.
 3. **Download.** It saves `vakr_<version>_amd64.deb`, `SHA256SUMS`, and `SHA256SUMS.sig` into `/var/cache/vakr/updates/<version>/`.
 4. **Verify.** It runs `ssh-keygen -Y verify` to check the signature on `SHA256SUMS` against the release signers in the installed package (`/opt/vakr/share/release-signers`, identity and namespace `vakr-release`). It then checks that the package's SHA-256 matches its line in `SHA256SUMS`. If either check fails, the update stops with nothing changed.

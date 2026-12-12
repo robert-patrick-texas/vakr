@@ -164,8 +164,9 @@ registration that is `removed` disables the device. Nothing is deleted (META-009
 
 **The bundle for vakr holds only records registered with vakr** (the Architect,
 2026-12-12), the `removed` ones included, each with the status of its registration.
-Without this rule, vakr would take in the whole of hirdir's inventory. The shared format
-has no field for the status yet, and needs one.
+Without this rule, vakr would take in the whole of hirdir's inventory. The shared format,
+[netops-contract](https://github.com/robert-patrick-texas/netops-contract), has the status
+in each record's `registrations`, and names vakr as the bundle's `audience`.
 
 **`vakr inventory pull`** reads the bundle, and with each record:
 - the status of its registration, and vakr's `id` where hirdir holds it;
@@ -267,9 +268,9 @@ Files, imports and the source match `(device, ifname)` by the canonical form of 
 P-331. It takes out spaces, uses lower case, and writes the short form of a type out in
 full from one table, with no prefix guessing. The stored `if_name` stays as the device
 reports it. Identity reconciliation (§8.10) is unchanged. The table and its test vectors
-are on hirdir's Integrations page, and vakr's tests use the same vectors. The table gains
-more forms, such as `Et` and `HundredGigabitEthernet`, once they are checked against the
-names in vakr's SNMP simulator data (the Architect, 2026-12-12).
+are in netops-contract, in `contract/interface-names.json`, and vakr's tests use the same
+vectors. The table gains more forms, such as `Et` and `HundredGigabitEthernet`, once they
+are checked against the names in vakr's SNMP simulator data (the Architect, 2026-12-12).
 
 ### 7. What does not change
 

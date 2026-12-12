@@ -593,7 +593,7 @@ Responsibilities shall remain separated even if exact file names change.
 | Site | Immutable UUID, name, optional unique code, optional region, time zone and description, tags, retired state (E.37, E.41). Provides explicit site browsing without becoming a CMDB. |
 | Device | Immutable UUID, display name, poll address, address family/preference, site, enabled/admin state, intervals, credential reference, comments, tags/groups, management source. |
 | Interface | Immutable UUID, device UUID, current observed `ifIndex`, discovered attributes, lifecycle, monitoring state, comments, tags, display priority, management source. |
-| InterfaceCircuitMetadata | Interface UUID, `is_wan_circuit`, the shared circuit fields (E.41: carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates, side), capacity override, site override, high-priority flag, sticky flag, public-dashboard eligibility. |
+| InterfaceCircuitMetadata | Interface UUID, `is_wan_circuit`, the shared circuit fields (E.41: carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates), capacity override, site override, high-priority flag, sticky flag, public-dashboard eligibility. |
 | Tag | UUID, name, description. |
 | Group | UUID, name, type, membership rules or explicit members. |
 | CollectionPolicy | UUID, name, order, scope, match rules, include/exclude actions, intervals, timeout/retry/adaptive settings. |
@@ -698,7 +698,7 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | META-004 | Interfaces shall support free-form operator comments. |
 | META-005 | Devices and interfaces shall support tags and groups for navigation, dashboards, policy selection, and filtering. |
 | META-006 | Devices shall optionally belong to a first-class Site record, and a site optionally to a Region (META-014). Interfaces may override site association only when operationally necessary. |
-| META-007 | Interfaces shall support explicit high-priority, WAN-circuit, sticky, and capacity-override metadata, and the circuit fields that hirdir and sunstone share: carrier, the carrier's circuit ID, the enterprise's circuit ID, circuit type, port speed, download and upload rates, and the side of the circuit the device is on (ADR-037, Appendix E.41). |
+| META-007 | Interfaces shall support explicit high-priority, WAN-circuit, sticky, and capacity-override metadata, and the circuit fields that hirdir and sunstone share: carrier, the carrier's circuit ID, the enterprise's circuit ID, circuit type, port speed, and download and upload rates, as the interface sees them (ADR-037, Appendix E.41). |
 | META-008 | Each configurable record shall identify whether it is file-managed or API-managed. UI/API writes shall reject changes to file-managed fields with a clear explanation. |
 | META-009 | Deleting an inventory record shall be a soft lifecycle operation by default; historical telemetry and identity history shall remain available. |
 | META-010 | Bulk import/export shall support validated CSV and TOML for device inventory and interface annotations, using stable UUIDs where supplied and deterministic dry-run output. |
@@ -2413,7 +2413,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | CFG-011 | Import | Idempotent import | Reapplying the same import creates no duplicates or unintended changes | META-010 |
 | CFG-012 | Unit | Region rules | A loop, a 17th level, a repeated name in one parent, and the retirement of a region with a site or a region in use are refused, each with the reason; a filter includes inner regions | META-014 |
 | CFG-013 | Unit | Site codes and references | A repeated code is refused without regard to case; a blank code stays blank; two sites of one name in two regions are told apart by code or path, and the bare name is refused naming both paths | META-015 |
-| CFG-014 | Unit | Circuit fields | Rates keep two decimals; rates that differ with no `side` are refused, in every way a circuit can be changed | META-007 |
+| CFG-014 | Unit | Circuit fields | Rates keep two decimals, and a third decimal is refused, in every way a circuit can be changed; a blank rate stays blank in storage and in every answer | META-007 |
 | CFG-015 | Integration | Migration to regions and codes | Region texts become records with the same IDs on both nodes, repeated codes are cleared, and devices keep their sites | META-014, META-015, MIG-002 |
 | CRED-001 | Security | Credential file permissions | Unsafe owner/mode is rejected in strict production mode and clearly warned in development mode | SEC-002, SEC-016 |
 | CRED-002 | Security | Redaction corpus | Secrets do not appear in repr, logs, exceptions, API, diagnostics, audit, or support bundle under forced failures | SEC-003, SEC-020 |
@@ -2488,7 +2488,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | RATE-T05 | Unit | Implausible decrease | Baseline invalidated; no wrap/spike | RATE-003, RATE-005 |
 | RATE-T06 | Unit | Excessive sample gap | Rate unavailable and quality reason recorded | RATE-003 |
 | RATE-T07 | Unit | Counter family switch | HC/legacy change invalidates one interval | RATE-003 |
-| RATE-T08 | Unit | Utilization denominator | The order override, circuit rate, circuit port speed, ifHighSpeed, ifSpeed, and its label, are correct in each direction and on each side | RATE-008, RATE-010 |
+| RATE-T08 | Unit | Utilization denominator | The order override, circuit rate, circuit port speed, ifHighSpeed, ifSpeed, and its label, are correct in each direction; inbound uses the download rate and outbound the upload rate; one rate alone applies in both directions | RATE-008, RATE-010 |
 | RATE-T09 | Unit | Implausible over-capacity | Value retained and quality flagged according to policy, not silently clipped | RATE-009 |
 | RATE-T10 | Integration | Burst above a circuit's rate | Utilization reads above 100%; the stored sample has no over-capacity flag; a counter wrap is judged by the line rate alone | RATE-005, RATE-008, RATE-009 |
 
@@ -4846,7 +4846,6 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 | Finding a circuit | the API filters device, interface and WAN circuit lists by `carrier` and by `enterprise_circuit_id` (compared whole); search finds both circuit IDs, and the web UI uses search for them |
 | `circuit_type` | `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other` |
 | `port_mbps`, `down_mbps`, `up_mbps` | 0.01 to 10,000,000 Mb/s, at most two decimals; more decimals are refused, never rounded |
-| `side` | `a` or `z` |
 | Rates in storage | whole bits per second (`port_bps`, `down_bps`, `up_bps`), so sums stay exact |
 | `config_version` of the release | 3 for every operator file, `inventory.toml` included |
 | Metadata migrations | 0009 the names, 0010 regions and codes, 0011 the circuit fields |
@@ -4871,8 +4870,8 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 
 **Circuits and utilization.**
 
-12. **`side` is required when the rates could be confused** (2026-12-12): when `down_mbps` and `up_mbps` differ, or when only one is set. vakr refuses the change and asks for `side`, because a guess could swap the percentages. The rule looks at the record after the change, so a CSV row that gives one rate is checked together with the stored fields. Equal rates need no side.
-13. **The denominator for each direction (RATE-008).** In order: `capacity_override_bps`; the circuit's rate in that direction; the circuit's `port_mbps`; the reported speed, where E.17 #15 allows it. On side `a`, inbound uses `down_mbps` and outbound `up_mbps`. On side `z` it is the other way round. Each view names the one it used: "capacity override", "circuit rate", "circuit port speed", "ifHighSpeed" or "ifSpeed". A subinterface or a tunnel with a circuit rate or port speed gets a percentage, because a person stated that capacity.
+12. **Rates are as the interface sees them** (the Architect, 2026-12-12). Traffic is downloaded into an interface and uploaded out of it, so inbound is measured against `down_mbps` and outbound against `up_mbps`, on every interface. When only one rate is set, it applies in both directions; the blank one stays blank in storage and in every answer. An annotation belongs to one interface, so vakr needs no `side`. This replaces the rule agreed earlier that day, which asked for a side when the rates differ. **hirdir needs a side because it keeps one record for both ends of a circuit:** its `down_mbps` is the rate toward the A side, and a blank rate there means the port's speed. The pull (part 2) translates: for an interface on the Z side it swaps the two rates, and it fills a blank one with the port's speed.
+13. **The denominator for each direction (RATE-008).** In order: `capacity_override_bps`; the circuit's rate in that direction; the circuit's `port_mbps`; the reported speed, where E.17 #15 allows it. Each view names the one it used: "capacity override", "circuit rate", "circuit port speed", "ifHighSpeed" or "ifSpeed". A subinterface or a tunnel with a circuit rate or port speed gets a percentage, because a person stated that capacity.
 14. **Only views use the circuit's rate.** The collector still judges a sample by what the port can carry: the override, else the reported speed (RATE-009), and a wrap by the line rate (E.17 #8). A burst above the circuit's rate shows above 100% and sets no flag, because the flag is stored with the sample for good.
 15. **Past percentages change too.** A percentage is worked out when it is read, from today's capacity. The release notes say so.
 16. **One capacity in each direction in every answer.** Rankings and their export give an inbound and an outbound capacity, each with its source. A traffic graph draws one capacity line, or two, named by direction, when they differ. The contracted-rate line is gone: the rate is the capacity.

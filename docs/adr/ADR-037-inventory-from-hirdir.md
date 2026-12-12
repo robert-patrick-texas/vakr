@@ -126,15 +126,19 @@ An interface's circuit annotation becomes hirdir's block of circuit fields:
 | `carrier`, `carrier_hid` | the primary carrier: a vendor's name and HID | `provider` |
 | `carrier_circuit_id` | the ID the primary carrier gives the circuit, as the carrier writes it | `circuit_id` |
 | `carriers` | the other carriers, each with `carrier`, `carrier_hid`, `role`, `side` and `carrier_circuit_id` | (none) |
-| `port_mbps`, `down_mbps`, `up_mbps` | the port's speed, and the download and upload rates the circuit is limited to, in Mbps. A blank rate means the port's speed | `contracted_bps` |
-| `side` | `a` or `z`: the side of the circuit this interface's device is on | (none) |
+| `port_mbps`, `down_mbps`, `up_mbps` | the port's speed, and the download and upload rates the circuit is limited to, in Mbps, as the interface sees them. One rate alone applies in both directions. With none, the port's speed counts | `contracted_bps` |
 
 `is_wan_circuit` stays. `capacity_override_bps` stays, as vakr's own override of the rate
 it computes utilization against.
 
-**Which rate each direction uses.** `down_mbps` is the rate toward the A side. On an
-interface whose `side` is `a`, inbound traffic is compared with `down_mbps` and outbound
-traffic with `up_mbps`. On the Z side it is the other way round.
+**Which rate each direction uses** (the Architect, 2026-12-12). Traffic is downloaded into
+an interface and uploaded out of it. So inbound traffic is compared with `down_mbps`, and
+outbound traffic with `up_mbps`, on every interface. vakr has no `side`: an annotation
+belongs to one interface, so its rates are already that interface's own.
+
+hirdir keeps one record for both ends of a circuit, so there `down_mbps` is the rate toward
+the A side, and a blank rate means the port's speed. The pull translates: for an interface
+on the Z side it swaps the two rates, and it fills a blank one with the port's speed.
 
 **Utilization is measured against the circuit's rate, not the port's speed** (the
 Architect, 2026-12-12). A full 100 Mb/s circuit on a 1 Gb/s port shows 100%, not 10%.
@@ -406,7 +410,8 @@ interval or slower, and is not on the collection path either.
   migration of `region` texts and codes.
 - The three cases of a site that differs (decision 4), a first match that a person
   confirms, one that is not unique, and a bundle that holds an unregistered record.
-- Utilization against a circuit's rate in each direction and on each side.
+- Utilization against a circuit's rate in each direction, and the swap of the two rates
+  when a pull reads an interface on a circuit's Z side.
 - Each row of the table in decision 4, alone and with a source, in the API, the CLI and
   the web UI; and a running vakr that joins hirdir.
 - The interface-name vectors.

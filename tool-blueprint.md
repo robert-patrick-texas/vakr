@@ -4847,6 +4847,7 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 | `circuit_type` | `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other` |
 | `port_mbps`, `down_mbps`, `up_mbps` | 0.01 to 10,000,000 Mb/s, at most two decimals; more decimals are refused, never rounded |
 | Rates in storage | whole bits per second (`port_bps`, `down_bps`, `up_bps`), so sums stay exact |
+| Unknown query parameters named in one refusal | at most 20 (`MAX_FIELDS`), each cut at 64 characters; a control or formatting character is shown as `?` (decision 3) |
 | `config_version` of the release | 3 for every operator file, `inventory.toml` included |
 | Metadata migrations | 0009 the names, 0010 regions and codes, 0011 the circuit fields |
 | `widget_schema` | 2 |

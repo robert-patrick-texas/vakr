@@ -249,7 +249,7 @@ def test_cfgm_t07_a_failed_inventory_leaves_every_file_byte_identical(
     (root.config_dir / "inventory.toml").write_text(OLD_INVENTORY.replace(old, new))
     before = _files(root)
     code, out = _run(capsys, "config", "upgrade")
-    assert code == 1
+    assert code == 78
     assert expected in out
     assert "config upgrade refused, operator files unchanged" in out
     assert _files(root) == before
@@ -276,9 +276,9 @@ def test_cfgm_t07_the_migrated_inventory_must_stay_within_the_size_bound(
     path.write_text(OLD_INVENTORY + "#" * (MAX_FILE_BYTES - len(OLD_INVENTORY)))
     before = _files(root)
     code, out = _run(capsys, "config", "upgrade")
-    assert (code, f"{path}: larger than {MAX_FILE_BYTES} bytes" in out) == (1, True)
+    assert (code, f"{path}: larger than {MAX_FILE_BYTES} bytes" in out) == (78, True)
     path.write_bytes(b"#" * (MAX_FILE_BYTES + 1))
-    assert _run(capsys, "config", "upgrade")[0] == 1
+    assert _run(capsys, "config", "upgrade")[0] == 78
     path.write_bytes(before[str(path)])
     assert _files(root) == before
     assert next_version
@@ -356,7 +356,7 @@ def test_cfgm_t07_failed_policies_leave_every_file_byte_identical(
     (root.config_dir / "policies.toml").write_text(OLD_POLICIES.replace(old, new))
     before = _files(root)
     code, out = _run(capsys, "config", "upgrade")
-    assert (code, next_version) == (1, project.catalog().config_version)
+    assert (code, next_version) == (78, project.catalog().config_version)
     assert expected in out
     assert _files(root) == before
 
@@ -382,9 +382,9 @@ def test_cfgm_t09_newer_policies_are_refused(
     why = f"config_version {current + 1} is newer than this release supports ({current})"
     with pytest.raises(PolicyError, match=re.escape(f"{path}: config_version: {why}")):
         load_policy(root.config_dir)
-    for argv in (("policy", "validate", str(path)), ("config", "upgrade")):
+    for status, *argv in ((1, "policy", "validate", str(path)), (78, "config", "upgrade")):
         code, out = _run(capsys, *argv)
-        assert (code, why in out) == (1, True)
+        assert (code, why in out) == (status, True)
 
 
 def test_cfgm_t08_a_dry_run_writes_nothing(
@@ -440,7 +440,7 @@ def test_cfgm_t09_a_newer_inventory_is_refused(
         _run(capsys, "config", "validate"),
         _run(capsys, "config", "upgrade"),
     ]:
-        assert code == 1
+        assert code in (1, 78)  # 78 where the services would refuse to start
         assert why in out
     path.write_text('config_version = "2"\n')
     assert "config_version: must be a positive integer" in _readings(capsys, path)[0][1]

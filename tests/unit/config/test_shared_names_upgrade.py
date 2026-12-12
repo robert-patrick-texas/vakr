@@ -410,12 +410,12 @@ def test_a_contracted_rate_above_the_bound_stops_the_file_upgrade(
     [
         ("match.provider = []",
          "match.carrier: expected 1 to 256 patterns; its old name is provider"),
-        ('match = { ifname = ["Gi*"], provider = [3] }',
-         "match.carrier[0]: expected a pattern string; its old name is provider"),
+        ('match = { ifname = ["Gi*"], carrier = [3] }',
+         "match.carrier[0]: expected a pattern string"),
         ("match.carrier = []", "match.carrier: expected 1 to 256 patterns"),
         ("match.ifname = []", "match.ifname: expected 1 to 256 patterns"),
     ],
-    ids=["old", "old-inline", "new", "same"],
+    ids=["old", "new-inline", "new", "same"],
 )  # fmt: skip
 def test_a_refused_upgrade_names_the_line_and_the_key_that_the_file_has(
     root: InstallPaths, capsys: pytest.CaptureFixture[str], rule: str, problem: str
@@ -436,7 +436,7 @@ def test_a_refused_upgrade_names_the_line_and_the_key_that_the_file_has(
     """
     path = root.config_dir / "policies.toml"
     path.write_text(f'[[interface_policy.rules]]\nname = "a"\naction = "exclude"\n{rule}\n')
-    assert main(["config", "upgrade"]) == 1
+    assert main(["config", "upgrade"]) == 78
     (line, _) = capsys.readouterr().err.splitlines()
     assert line == f"{path}:4: interface_policy.rules[0].{problem}"
 

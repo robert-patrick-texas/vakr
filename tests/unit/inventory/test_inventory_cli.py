@@ -145,7 +145,7 @@ def test_invalid_file_exits_1_with_located_messages(
     assert code == 1
     assert "inventory.toml: devices[1].address: 169.254.169.254 is denied by" in text
     code, text = _run(capsys, "config", "validate")
-    assert code == 1
+    assert code == 78
     assert "invalid inventory file" in text
     assert "devices[1].address" in text
 

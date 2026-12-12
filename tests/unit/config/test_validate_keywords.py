@@ -50,8 +50,8 @@ def test_unsafe_regex_keyword_fails_validation(
         None
     """
     _write(tmp_path, "re:(a+)+")
-    assert main(["config", "validate", "--config-dir", str(tmp_path)]) == 1
-    assert "unsafe or invalid interface keyword" in capsys.readouterr().out
+    assert main(["config", "validate", "--config-dir", str(tmp_path)]) == 78
+    assert "unsafe or invalid interface keyword" in capsys.readouterr().err
 
 
 def test_safe_keyword_validates(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -91,8 +91,8 @@ def test_inconsistent_scheduler_settings_fail_validation(
         "config_version = 1\n\n[scheduler]\nlate_after = '60s'\nmax_start_delay = '30s'\n",
         encoding="utf-8",
     )
-    assert main(["config", "validate", "--config-dir", str(tmp_path)]) == 1
-    out = capsys.readouterr().out
+    assert main(["config", "validate", "--config-dir", str(tmp_path)]) == 78
+    out = capsys.readouterr().err
     assert "scheduler.late_after (1m) must not exceed scheduler.max_start_delay (30s)" in out
     assert "inconsistent scheduler settings" in out
 
@@ -116,5 +116,5 @@ def test_inconsistent_spool_settings_fail_validation(
         "config_version = 1\n\n[spool]\nwarning_pct = 90\ncritical_pct = 80\n",
         encoding="utf-8",
     )
-    assert main(["config", "validate", "--config-dir", str(tmp_path)]) == 1
-    assert "inconsistent spool settings" in capsys.readouterr().out
+    assert main(["config", "validate", "--config-dir", str(tmp_path)]) == 78
+    assert "inconsistent spool settings" in capsys.readouterr().err

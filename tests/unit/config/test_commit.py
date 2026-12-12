@@ -250,7 +250,7 @@ def test_only_a_regular_file_is_read(root: InstallPaths, tmp_path: Path) -> None
             read_regular(path, 10)
     assert read_regular(tmp_path / "missing", 10) is None
     assert main(["inventory", "validate"]) == 1
-    assert main(["config", "upgrade"]) == 1
+    assert main(["config", "upgrade"]) == 78
 
 
 def test_a_file_full_of_unknown_keys_is_refused_before_the_slow_parser(
@@ -274,7 +274,7 @@ def test_a_file_full_of_unknown_keys_is_refused_before_the_slow_parser(
     (root.config_dir / "policies.toml").write_text(text)
     monkeypatch.setattr(rewriting.tomlkit, "parse", lambda _text: pytest.fail("slow parser used"))
     assert main(["policy", "validate", str(root.config_dir / "policies.toml")]) == 1
-    assert main(["config", "upgrade"]) == 1
+    assert main(["config", "upgrade"]) == 78
     assert "match.k7999: unknown key" in capsys.readouterr().err
 
 

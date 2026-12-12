@@ -28,6 +28,7 @@ V = Version.parse
 COLLECTOR, API = UNITS
 CLEAR = f"reset-failed {COLLECTOR} {API}"
 RESTART = "try-restart vakr.target"
+CHECK = "config validate"
 
 
 def yes(question: str) -> bool:
@@ -107,8 +108,8 @@ def test_upd006_an_update_that_stops_a_service_is_rolled_back(harness: Harness) 
     assert "update.rollback.done" in h.ids()
     # Each install and each restart starts with the counters at zero (SVC-009).
     assert h.runner.calls == [
-        CLEAR, "vakr_7.3.0_amd64.deb", "config upgrade", "check health",
-        CLEAR, "vakr_7.2.0_amd64.deb", CLEAR, RESTART,
+        CHECK, CLEAR, "vakr_7.3.0_amd64.deb", CHECK, "config upgrade", "check health",
+        CLEAR, "vakr_7.2.0_amd64.deb", CLEAR, CHECK, RESTART,
     ]  # fmt: skip
 
 
@@ -154,8 +155,130 @@ def test_upd005_a_rollback_whose_services_stay_down_is_not_called_done(harness: 
     outcome = h.updater.rollback(V("7.3.0"), yes)
     assert (outcome.status, outcome.exit_code) == ("failed", 1)
     assert f"not running after the rollback: {COLLECTOR} (activating)" in outcome.message
-    assert h.runner.calls == [CLEAR, "vakr_7.2.0_amd64.deb", CLEAR, RESTART]
+    assert h.runner.calls == [CLEAR, "vakr_7.2.0_amd64.deb", CLEAR, CHECK, RESTART]
     assert "update.rollback.incomplete" in h.ids()
+
+
+def test_upd_t07_a_mistake_in_a_file_stops_the_update_before_anything_changes(
+    harness: Harness,
+) -> None:
+    """UPD-T07, E.14 decision 8: the services run, but a restart would stop them.
+
+    Somebody saved a mistake, or ``apt`` installed a release that refuses a
+    file. The installed release then refuses it too, so a rollback would
+    end with both releases down.
+
+    Args:
+        harness: Updater with fakes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    h = harness
+    h.publish("7.3.0")
+    h.runner.units = dict.fromkeys(UNITS, "active")
+    h.runner.codes[CHECK] = 78
+    timer = Request(if_newer=True, unattended=True)
+    outcome = h.updater.update(V("7.2.0"), timer, yes)
+    assert (outcome.status, outcome.exit_code) == ("refused", 1)
+    assert "a restart would stop the services that run now" in outcome.message
+    assert "start check failed (exit 78)" in outcome.message
+    assert (h.installer.installed, h.http.downloads()) == ([], [])
+    assert h.runner.calls == [CHECK]
+    assert load_state(h.kit.layout.state_file).result == "never"  # the last good one stays known
+    assert "update.refused" in h.ids()
+    assert h.updater.update(V("7.3.0"), timer, yes).status == "up-to-date"
+
+
+def test_upd_t07_with_no_service_running_the_update_may_be_the_cure(harness: Harness) -> None:
+    """UPD-T07: a release that takes the files can be installed when nothing is left to stop.
+
+    Args:
+        harness: Updater with fakes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    h = harness
+    h.publish("7.3.0")
+    h.runner.codes[CHECK] = 78
+    h.installer.on_install = lambda _package: h.runner.codes.clear()
+    assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
+
+
+def test_upd_t07_a_rollback_never_restarts_onto_files_that_the_release_refuses(
+    harness: Harness,
+) -> None:
+    """UPD-T07, UPD-005: what still runs goes on, and the summary says what to correct.
+
+    Args:
+        harness: Updater with fakes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    h = harness
+    h.publish("7.2.0")
+    h.publish("7.3.0")
+    h.runner.units = dict.fromkeys(UNITS, "active")
+    assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
+    h.runner.calls.clear()
+    h.runner.codes[CHECK] = 78
+    outcome = h.updater.rollback(V("7.3.0"), yes)
+    assert outcome.status == "failed"
+    assert "start check failed (exit 78)" in outcome.message
+    assert RESTART not in h.runner.calls
+
+
+def test_upd006_a_service_that_was_not_restarted_does_not_run_the_new_release(
+    harness: Harness,
+) -> None:
+    """UPD-006: ``active`` is not enough, the run must be a new one.
+
+    Args:
+        harness: Updater with fakes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    h = harness
+    h.publish("7.3.0")
+    h.runner.units = dict.fromkeys(UNITS, "active")
+    h.installer.restart = lambda: None
+    outcome = h.updater.update(V("7.2.0"), Request(), yes)
+    assert outcome.status == "failed"
+    assert f"{COLLECTOR} (active, but not restarted)" in outcome.message
+
+
+def test_upd006_no_answer_from_systemd_is_said(harness: Harness) -> None:
+    """UPD-006: an update goes on when systemd can't say what runs, with a warning.
+
+    Args:
+        harness: Updater with fakes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    h = harness
+    h.publish("7.3.0")
+    h.runner.answers = False
+    assert h.updater.update(V("7.2.0"), Request(), yes).status == "updated"
+    assert "update.services.unknown" in h.ids()
 
 
 def _services(clock: FakeClock, states: Sequence[str], settle_s: float) -> Services:
@@ -203,8 +326,22 @@ def _services(clock: FakeClock, states: Sequence[str], settle_s: float) -> Servi
         (["failed"], 30, ("a.service (failed, exit code 78)",), 30),
         ((["active"] * 3 + ["activating"] * 10) * 4, 30, ("a.service (activating)",), 30),
         ([""], 2, ("a.service (unknown)",), 2),
+        (["activating/start-pre"] * 60 + ["active"], 30, (), 64),  # slow, but within its limit
+        (["activating/start"], 30, ("a.service (activating)",), 180),
+        (["activating/auto-restart"], 30, ("a.service (activating)",), 30),
     ],
-    ids=["steady", "steady-0", "down-0", "second-try", "down", "crash-loop", "no-answer"],
+    ids=[
+        "steady",
+        "steady-0",
+        "down-0",
+        "second-try",
+        "down",
+        "crash-loop",
+        "no-answer",
+        "slow-start",
+        "endless-start",
+        "between-tries",
+    ],
 )
 def test_e14_a_service_counts_as_running_after_five_seconds_in_a_row(
     states: list[str], settle_s: int, down: tuple[str, ...], seconds: int
@@ -224,6 +361,6 @@ def test_e14_a_service_counts_as_running_after_five_seconds_in_a_row(
         None
     """
     clock = FakeClock()
-    assert _services(clock, states, settle_s).stopped(("a.service",)) == down
+    assert _services(clock, states, settle_s).stopped({"a.service": "0"}) == down
     assert clock.now == seconds
-    assert _services(clock, states, settle_s).stopped(()) == ()
+    assert _services(clock, states, settle_s).stopped({}) == ()

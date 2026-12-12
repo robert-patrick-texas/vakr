@@ -52,6 +52,7 @@ from .model import (
     Layer,
     LoadResult,
     Origin,
+    one_line,
     read_layers,
 )
 from .render import render_defaults, render_template, toml_literal
@@ -88,6 +89,7 @@ __all__ = [
     "load_config",
     "load_migrations",
     "new_options",
+    "one_line",
     "parse_catalog",
     "parse_duration",
     "parse_migrations",

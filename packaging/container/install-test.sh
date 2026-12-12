@@ -129,6 +129,22 @@ check "$CONFIG is kept unchanged" equals "$(config_sum)" "$before"
 check "/var/lib/vakr data is kept" test -e /var/lib/vakr/history.sentinel
 check "user vakr is kept" getent passwd vakr
 
+section "an installation that refuses a file migrates no database (CFGM-T15)"
+mv /var/lib/vakr/metadata.db /tmp/metadata.db
+mkdir -p /etc/vakr/conf.d
+echo "typo = 1" >/etc/vakr/conf.d/90-typo.toml
+check "apt succeeds" apt_get install "$DEB_N"
+sed -n '/^vakr: NOT/,/dpkg-reconfigure/p' /tmp/apt.log | sed 's/^/      /'
+check "the message names the file and the line" \
+    grep -q '^  /etc/vakr/conf.d/90-typo.toml:1: typo: ' /tmp/apt.log
+check "nothing is said of services, for none runs" bash -c '! grep -q "DO NOT RESTART" /tmp/apt.log'
+check "no database was made or migrated" test ! -e /var/lib/vakr/metadata.db
+rm /etc/vakr/conf.d/90-typo.toml
+check "the command in the message finishes the installation" dpkg-reconfigure vakr
+check "both databases are at the current schema now" vakr db status
+mv /tmp/metadata.db /var/lib/vakr/metadata.db
+apt_get remove vakr
+
 section "reinstall release N"
 apt_get install "$DEB_N"
 check "reinstall leaves the operator's config untouched" equals "$(config_sum)" "$before"

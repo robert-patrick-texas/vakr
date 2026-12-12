@@ -29,11 +29,12 @@ Every `vakr db` subcommand acts on both databases, metadata first, unless you na
 |---|---|
 | `vakr db status [metadata\|telemetry]` | Shows each database's path, schema version, the range this release supports, pending migrations, the applied history with durations, and `PRAGMA quick_check`. For telemetry it also shows the WAL size and the age of the oldest staged row. Changes nothing. |
 | `vakr db status telemetry --full` | Checks every telemetry partition too. On a full 40 GB file this takes several minutes; without `--full`, only the dictionaries, catalog, and staging tables are checked. |
-| `vakr db migrate [metadata\|telemetry]` | Writes a verified online backup of each database that has pending migrations, then applies them. It creates missing databases on a fresh install. |
+| `vakr db migrate [metadata\|telemetry]` | Writes a verified online backup of each database that has pending migrations, then applies them. It creates missing databases on a fresh install. First it makes the services' start check: if a service would [refuse a configuration file](updates.md#when-a-configuration-file-is-refused), it migrates nothing and exits with 78, because the previous release may still run and need the old schema. |
+| `vakr db migrate --no-start-check` | Migrates even then. Use it for a recovery, when no service of the previous release runs. |
 | `vakr db migrate --allow-destructive --backup-confirmed` | Also applies migrations that remove or rewrite data (MIG-005). |
 | `vakr db backup [metadata\|telemetry] [--output DIR]` | Writes verified online backups while services keep running. The default directory is `backups/` beside the databases. |
 
-The package runs `vakr db migrate` on every install and upgrade, so both databases are always migrated. When it runs as root, `vakr db` switches to the `vakr` service user before it opens anything, so the files it creates stay vakr-owned.
+The package runs `vakr db migrate` on every install and upgrade, once the services would accept the configuration files. When it runs as root, `vakr db` switches to the `vakr` service user before it opens anything, so the files it creates stay vakr-owned.
 
 All subcommands accept `--database FILE` to work on another file, such as a backup you want to check before restoring it. vakr reads the file's kind from its header, so `vakr db status --database /var/lib/vakr/backups/telemetry-20261019T231500-0400.db` checks it as a telemetry database.
 
@@ -131,7 +132,7 @@ state:     current: schema 4 (readable by schema 2 and later) was written by a n
 
 In that state the collector starts and ingests, `vakr db status` exits 0, and `vakr db migrate` does nothing. A newer schema with a breaking migration above this release's is still refused, as below. The metadata database has no such versioning: rollback restores it from the pre-update backup. Releases older than this feature refuse every newer telemetry schema, so releases that add telemetry migrations keep the `manual-update-required` marker for now ([updates](updates.md)). How to write a migration is in [writing migrations](../development/migrations.md).
 
-**Startup check.** Services start only on the schema versions the installed release runs on ([16.3](../../tool-blueprint.md#163-startup-preflight)). After installing a release by hand, for example with `apt install`, run `vakr db migrate` before starting services.
+**Startup check.** Services start only on the schema versions the installed release runs on ([16.3](../../tool-blueprint.md#163-startup-preflight)). The package migrates the databases when you install a release with `apt install`. If it says `NOT FINISHED`, follow [its message](updates.md#when-a-configuration-file-is-refused) before you start or restart anything.
 
 **Destructive migrations.** A migration that removes or rewrites data needs two flags: `--allow-destructive` (you mean it) and `--backup-confirmed` (you have kept the backup that `vakr db migrate` just wrote, preferably off the host). vakr re-verifies that backup before it continues. A fresh install has nothing to destroy, so it needs neither flag.
 

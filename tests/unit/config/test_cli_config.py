@@ -50,7 +50,7 @@ def _dropin(paths: InstallPaths, text: str) -> Path:
 def test_validate_and_show_effective(
     root: InstallPaths, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """CONF-009 and CONF-006: validate exits 0/1 with file:line:key; show-effective names sources.
+    """CONF-009 and CONF-006: validate exits 0/78 with file:line:key; show-effective names sources.
 
     Args:
         root: Relocated installation.
@@ -65,7 +65,7 @@ def test_validate_and_show_effective(
     throwaway = secrets.token_hex(8)  # generated per run; never a real credential
     proxy = f"http://ops:{throwaway}@proxy:3128"
     site = _dropin(root, f'[update]\nchannel = "stable"\n[network]\nhttps_proxy = "{proxy}"\n')
-    assert main(["config", "validate"]) == 1
+    assert main(["config", "validate"]) == 78
     err = capsys.readouterr().err
     assert f"{site}:4: network.https_proxy: must not contain credentials" in err
     assert throwaway not in err
@@ -85,7 +85,7 @@ def test_validate_and_show_effective(
 def test_upgrade_records_release_and_refuses_invalid_config(
     root: InstallPaths, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """CFGM-003: upgrade records the release; an invalid config exits 1 with files unchanged.
+    """CFGM-003: upgrade records the release; an invalid config exits 78 with files unchanged.
 
     Args:
         root: Relocated installation.
@@ -110,7 +110,7 @@ def test_upgrade_records_release_and_refuses_invalid_config(
     assert "already at config_version 3" in capsys.readouterr().out
     before = site.read_bytes()
     site.write_text(before.decode() + "colour = 1\n")
-    assert main(["config", "upgrade"]) == 1
+    assert main(["config", "upgrade"]) == 78
     assert "config upgrade refused, operator files unchanged" in capsys.readouterr().err
     assert site.read_text().endswith("colour = 1\n")
 

@@ -40,7 +40,7 @@ from vakr.lifecycle.update.state import UpdateState, load_state, save_state
 from vakr.lifecycle.update.units import PROPERTIES
 from vakr.paths import InstallPaths
 
-NEW_VAKR = '#!/bin/sh\n[ "$1" = config ] && exit 3\nexit 0\n'
+NEW_VAKR = '#!/bin/sh\n[ "$1 $2" = "config upgrade" ] && exit 3\nexit 0\n'
 """Stand-in for the newly installed binary: ``config upgrade`` is not implemented yet."""
 
 pytestmark = pytest.mark.skipif(
@@ -227,13 +227,14 @@ def test_e36_only_a_rollback_restarts_services(
     sums, sig = package.with_name("SHA256SUMS"), package.with_name("SHA256SUMS.sig")
     argv = ["self-update", "--yes", "--file", str(package), "--sums", str(sums), "--sig", str(sig)]
     units = "vakr-collector.service vakr-api.service"
-    update = [f"show {PROPERTIES} {units}", f"reset-failed {units}"]
+    ask = f"show {PROPERTIES} {units}"
+    update = [ask, ask, f"reset-failed {units}"]  # before the start check, and before the install
     assert main(argv) == 0
     assert calls.read_text().splitlines() == update
     calls.unlink()
     (paths.opt_dir / "venv/bin/vakr").write_text('#!/bin/sh\n[ "$1" = check ] && exit 2\nexit 0\n')
     assert main(argv) == 1  # CRITICAL health: rolled back
-    rollback = [f"reset-failed {units}", "try-restart vakr.target"]
+    rollback = [f"reset-failed {units}", f"try-restart vakr.target {units}"]
     assert calls.read_text().splitlines() == update + rollback
 
 

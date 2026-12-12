@@ -14,26 +14,29 @@ Dependencies:
 
 Safety:
     Only reads states and clears counters; it starts and stops nothing. The
-    wait is bounded: the settle time, then ``STEADY_S``.
+    wait is bounded: the settle time, or ``START_S`` for a slow start, then
+    ``STEADY_S``.
 
 Example:
     >>> from vakr.lifecycle.update.process import RunResult
-    >>> said = RunResult(0, "Id=a.service\nActiveState=active\n")
+    >>> said = RunResult(0, "Id=a.service\nActiveState=active\nInvocationID=7c1e\n")
     >>> up = Services(lambda argv, **_: said, "systemctl", ("a.service",), 30)
     >>> up.running()
-    ('a.service',)
+    {'a.service': '7c1e'}
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from vakr.lifecycle.update.process import Runner
-from vakr.lifecycle.update.units import read_units
+from vakr.lifecycle.update.units import Unit, read_units
 
 STEADY_S = 5.0
 """Seconds in a row that a service must be up, so one that starts and dies is seen (E.14)."""
 POLL_S = 1.0
+START_S = 180.0
+"""Longest wait for a service whose start is under way; its own time limit is shorter (E.14)."""
 ANSWER_S = 10.0
 """Seconds that systemd has for one answer."""
 UP = frozenset({"active", "reloading"})
@@ -59,37 +62,34 @@ class Services:
     clock: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
 
-    def _states(self, units: tuple[str, ...]) -> dict[str, str]:
-        """Ask systemd for the state of some units.
+    def _ask(self, units: tuple[str, ...]) -> dict[str, Unit]:
+        """Ask systemd about some units.
 
         Args:
             units: The units.
 
         Returns:
-            dict[str, str]: Such as ``active``, or ``failed, exit code 78``;
-            empty when systemd did not answer.
+            dict[str, Unit]: Each one by name; empty when systemd did not answer.
 
         Raises:
             None
         """
-        found = read_units(self.run, self.systemctl, units, ANSWER_S)
-        return {name: f"failed, {unit.reason}" if unit.failed else unit.state
-                for name, unit in found.items()}  # fmt: skip
+        return read_units(self.run, self.systemctl, units, ANSWER_S)
 
-    def running(self) -> tuple[str, ...]:
-        """Return the units that run now.
+    def running(self) -> dict[str, str] | None:
+        """Return the units that run now, with the ID of each run.
 
         Args:
             None
 
         Returns:
-            tuple[str, ...]: Their names.
+            dict[str, str] | None: Run by name; ``None`` when systemd did not answer.
 
         Raises:
             None
         """
-        states = self._states(self.units)
-        return tuple(unit for unit in self.units if states.get(unit) in UP)
+        found = self._ask(self.units)
+        return {name: u.run for name, u in found.items() if u.state in UP} if found else None
 
     def clear_start_limits(self) -> None:
         """Set the start counter of every unit to zero, so the next restart is not refused.
@@ -108,32 +108,56 @@ class Services:
         """
         self.run((self.systemctl, "reset-failed", *self.units), timeout=ANSWER_S)
 
-    def stopped(self, units: tuple[str, ...]) -> tuple[str, ...]:
+    def stopped(self, before: Mapping[str, str]) -> tuple[str, ...]:
         """Wait until the units run steadily, and name those that do not.
 
         Args:
-            units: The units that ran before the install.
+            before: The run of each unit that was up before the install. A
+                unit that still has it was not restarted, so it runs the
+                previous release.
 
         Returns:
             tuple[str, ...]: Each unit that is down once the settle time is
-            over, with its state; empty when all of them were up for
+            over, with its state; empty when a new run of each was up for
             ``STEADY_S`` in a row.
 
         Raises:
             None
         """
-        if not units:
+        if not before:
             return ()
         start = steady_since = self.clock()
         while True:
-            states = self._states(units)
-            down = tuple(f"{u} ({states.get(u, 'unknown')})" for u in units
-                         if states.get(u) not in UP)  # fmt: skip
+            found = self._ask(tuple(before))
+            down = tuple(f"{name} ({why})" for name, run in before.items()
+                         if (why := _why_down(found.get(name), run)))  # fmt: skip
             now = self.clock()
-            if down and now - start >= self.settle_s:
+            # A slow start has the unit's own time limit, and is not over yet.
+            limit = START_S if any(unit.starting for unit in found.values()) else self.settle_s
+            if down and now - start >= limit:
                 return down
             if down:
                 steady_since = now
             elif now - steady_since >= STEADY_S:
                 return ()
             self.sleep(POLL_S)
+
+
+def _why_down(unit: Unit | None, before: str) -> str | None:
+    """Say why a unit does not count as running after an install.
+
+    Args:
+        unit: The unit now; ``None`` when systemd did not answer.
+        before: The ID of its run before the install.
+
+    Returns:
+        str | None: Its state in words, or ``None`` when a new run of it is up.
+
+    Raises:
+        None
+    """
+    if unit is None:
+        return "unknown"
+    if unit.state not in UP:
+        return f"failed, {unit.reason}" if unit.failed else unit.state
+    return f"{unit.state}, but not restarted" if unit.run == before else None

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 from vakr.lifecycle.update.process import Runner
 
-PROPERTIES = "--property=Id,ActiveState,UnitFileState,Result,ExecMainStatus"
+PROPERTIES = "--property=Id,ActiveState,SubState,UnitFileState,Result,ExecMainStatus,InvocationID"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,12 +39,31 @@ class Unit:
         result: Why its last run ended, such as ``success`` or ``start-limit-hit``.
         status: Exit status of its main process, or the number of the signal
             that ended it, as a text.
+        sub: The state in more detail, such as ``start-pre`` or ``auto-restart``.
+        run: systemd's ID of this run of the unit; each start makes a new one.
     """
 
     state: str
     enabled: str
     result: str
     status: str
+    sub: str = ""
+    run: str = ""
+
+    @property
+    def starting(self) -> bool:
+        """Say whether a start is under way, within the unit's own time limit.
+
+        Args:
+            None
+
+        Returns:
+            bool: ``False`` also for a unit that waits for its next try.
+
+        Raises:
+            None
+        """
+        return self.state == "activating" and self.sub.startswith("start")
 
     @property
     def failed(self) -> bool:
@@ -98,11 +117,12 @@ def read_units(
         None
     """
     answer = run((systemctl, "show", PROPERTIES, *units), timeout=timeout)
-    if answer.returncode != 0:
+    if answer.returncode != 0 or not answer.stdout.strip():
         return {}
     found = {}
     for block in answer.stdout.strip().split("\n\n"):
         values = dict(line.partition("=")[::2] for line in block.splitlines())
-        keys = ("ActiveState", "UnitFileState", "Result", "ExecMainStatus")
+        keys = ("ActiveState", "UnitFileState", "Result", "ExecMainStatus", "SubState",
+                "InvocationID")  # fmt: skip
         found[values.get("Id", "")] = Unit(*(values.get(key, "") for key in keys))
     return found

@@ -40,6 +40,7 @@ from vakr.lifecycle.update.sources import (
     rollback_artifacts,
     version_from_name,
 )
+from vakr.lifecycle.update.steps import refused_files
 from vakr.lifecycle.update.verify import Artifacts, VerificationError
 from vakr.lifecycle.update.versions import Version
 
@@ -111,6 +112,8 @@ class SelfUpdater:
             if skip is not None or release is None:
                 reason = skip or no_release(request)
                 return Outcome(reason.status, reason.reason, current.semver())
+            if (stop := refused_files(self.kit, current)) is not None:
+                return stop
             target, notes = release.version, notes_excerpt(release.body)
             if not confirm(f"Install {self.project.package} {target} (installed {current})?"):
                 return Outcome("cancelled", "cancelled by operator", current.semver())
@@ -152,6 +155,8 @@ class SelfUpdater:
             failed = engine.current_state(self.kit).failed_versions
             if (skip := gate(target, current, request, failed, explicit=True)) is not None:
                 return Outcome(skip.status, skip.reason, current.semver())
+            if (stop := refused_files(self.kit, current)) is not None:
+                return stop
             names = asset_names(self.project.package, target, self.project.arch)
             try:
                 stored = acquire(self.sources, target, lambda d: copy_given(files, d, names))

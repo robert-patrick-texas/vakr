@@ -22,7 +22,7 @@ Sources for the vakr `.deb` (blueprint 28.6, ADR-025). The package installs ever
 
 Rules for changes here:
 
-- A new service unit joins the target with `WantedBy=vakr.target` and `PartOf=vakr.target`, so the upgrade restart and removal stop reach it. Add it to `UNITS` in `src/vakr/service/units.py` and to `clear_start_limits` in `postinst`, so updates clear its start limit and check that it runs. A unit outside the target must be added to `prerm`. `vakr-update.service` must never join the target, because the update restarts it.
+- A new service unit joins the target with `WantedBy=vakr.target` and `PartOf=vakr.target`, so the upgrade restart and removal stop reach it. Add it to `UNITS` in `src/vakr/service/units.py` and to `SERVICES` in `postinst`, so updates clear its start limit and check that it runs. A unit outside the target must be added to `prerm`. `vakr-update.service` must never join the target, because the update restarts it.
 - A unit keeps its name. Self-update checks that each unit that ran before the update runs after it, so a renamed unit would make every update roll back (Appendix E.14 decision 7).
 - New lintian overrides need owner approval and a written justification, and must be confined to `/opt/vakr`. `tests/test_packaging.py` enforces this.
 - Nothing in `/etc` is ever a dpkg conffile (CFGM-005).

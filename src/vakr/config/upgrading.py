@@ -52,6 +52,7 @@ from vakr.lifecycle.configmerge import (
 )
 from vakr.paths import InstallPaths
 from vakr.policy.errors import PolicyIssue
+from vakr.service.units import EX_CONFIG
 from vakr.version import UNKNOWN_VERSION, get_version
 
 OUTSIDE = "--include-outside"
@@ -113,17 +114,16 @@ def _issue(path: Path, lines: Mapping[str, int], found: PolicyIssue) -> Issue:
         found: The problem, at the path that the key has after the migration.
 
     Returns:
-        Issue: The problem, with the key's old name where the file does not have the new one.
+        Issue: The problem, with the key's old name where the file has that one.
 
     Raises:
         None
     """
     table, _, leaf = found.path.rpartition(".")
-    key = leaf.partition("[")[0]  # a list's element has no line of its own
-    old = None if f"{table}.{key}" in lines else former(key)
-    line = line_of(lines, f"{table}.{old}" if old else found.path)
-    reason = f"{found.reason}; its old name is {old}" if old else found.reason
-    return Issue(Origin(str(path), line), found.path, reason)
+    old = former(leaf.partition("[")[0])  # a list's element has no line of its own
+    if old and (line := lines.get(f"{table}.{old}")):
+        return Issue(Origin(str(path), line), found.path, f"{found.reason}; its old name is {old}")
+    return Issue(Origin(str(path), line_of(lines, found.path)), found.path, found.reason)
 
 
 def old_record_notes(config: EffectiveConfig, config_dir: Path) -> list[str]:
@@ -156,8 +156,8 @@ def run_upgrade(args: argparse.Namespace) -> int:
         args: ``config_dir``, ``dry_run``, and ``include_outside``.
 
     Returns:
-        int: 0 on success (including nothing to do), 1 when the upgrade is
-        refused or fails; operator files are then unchanged.
+        int: 0 on success (including nothing to do), 78 when a file is
+        refused, 1 when anything else fails; operator files are then unchanged.
 
     Raises:
         None
@@ -176,7 +176,7 @@ def run_upgrade(args: argparse.Namespace) -> int:
                          include_outside=args.include_outside, now=now)  # fmt: skip
     except UpgradeError as exc:
         report(exc.issues, "config upgrade refused, operator files unchanged")
-        return 1
+        return EX_CONFIG
     except OSError as exc:
         lost = isinstance(exc, NotRestoredError)
         state = "some files changed" if lost else "operator files unchanged"

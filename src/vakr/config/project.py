@@ -101,8 +101,9 @@ DOC_INTRO = (
     "a validation error that names the file, line, and key, and suggests the closest valid "
     "key or the migration that removed it (CFGM-006).",
     "Useful commands: `vakr config show-effective --sources` prints every effective "
-    "value and the file and line that set it; `vakr config validate` checks files "
-    "without starting collectors; `vakr config new-options [--describe] [--annotate]` "
+    "value and the file and line that set it; `vakr config validate` makes the "
+    "check that the services make at their start, without starting them; "
+    "`vakr config new-options [--describe] [--annotate]` "
     "lists options added since the previous deployed release, by section (with "
     "`--describe`, each one's description), and can append them as comments to your "
     "files (CFGM-004); `vakr config template` prints the starter `config.toml`.",

@@ -8,6 +8,7 @@ but for ``upgrade``, which is in ``vakr.config.upgrading``.
 
 Dependencies:
     vakr.config.project: vakr's catalog, layout, and rendered texts.
+    vakr.config.start_check: The services' own check of the files.
     vakr.lifecycle.configmerge: Annotation and state tracking.
     vakr.query.settings: The master time zone, in which backups are named.
 
@@ -29,23 +30,26 @@ from datetime import datetime
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.config.option_listing import brief_lines, described_lines
+from vakr.config.start_check import start_problem
 from vakr.lifecycle.configmerge import (
     Issue,
     UpgradeError,
     annotate,
     new_options,
+    one_line,
     read_state,
     redact,
     toml_literal,
 )
 from vakr.paths import InstallPaths
+from vakr.service.units import EX_CONFIG
 
 
-def report(issues: Sequence[Issue], what: str) -> None:
+def report(issues: Sequence[Issue | str], what: str) -> None:
     """Print validation problems to stderr, one ``file:line: key: message`` each.
 
     Args:
-        issues: Problems to print.
+        issues: Problems to print, each on one line, whatever the files hold.
         what: Closing sentence, such as ``"configuration invalid"``.
 
     Returns:
@@ -55,7 +59,7 @@ def report(issues: Sequence[Issue], what: str) -> None:
         None
     """
     for issue in issues:
-        print(issue, file=sys.stderr)
+        print(one_line(str(issue)), file=sys.stderr)
     print(f"{what}: {len(issues)} problem(s)", file=sys.stderr)
 
 
@@ -102,31 +106,27 @@ def print_warnings(lines: Sequence[str]) -> None:
 
 
 def validate(args: argparse.Namespace) -> int:
-    """Validate operator files without starting anything (CONF-009).
+    """Check what the services check at their start, without starting anything (CONF-009).
 
     Args:
         args: ``config_dir``.
 
     Returns:
-        int: 0 when valid, 1 when any problem is found.
+        int: 0 when the services take the files, 78 when one would refuse
+        them, as its own exit status would be then.
 
     Raises:
         OSError: If an operator file cannot be read.
     """
-    config_dir = args.config_dir or InstallPaths.from_environment().config_dir
-    result = project.inspect(config_dir)
-    if result.issues:
-        report(result.issues, "configuration invalid")
-        return 1
+    if found := start_problem(args.config_dir):
+        report(found[1], found[0])
+        return EX_CONFIG
     # Lazy imports: the subsystem rules import vakr.config.loader themselves.
-    from vakr.config.cross_checks import first_problem
     from vakr.config.upgrading import old_record_notes
 
+    config_dir = args.config_dir or InstallPaths.from_environment().config_dir
+    result = project.inspect(config_dir)
     config = EffectiveConfig(result.nested(), result.sources)
-    if found := first_problem(config):
-        what, problems = found
-        print("\n".join([*problems, f"configuration invalid: {what}"]))
-        return 1
     current = project.catalog().config_version
     from vakr.inventory.settings import inventory_warnings, places_note
 

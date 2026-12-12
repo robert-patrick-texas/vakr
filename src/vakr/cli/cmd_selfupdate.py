@@ -32,7 +32,7 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.cli.cmd_tls import DIAGNOSIS_TIMEOUT, STRICT_HINT, TRUST_HINT, build_egress_settings
 from vakr.cli.common import SubParsers
-from vakr.cli.selfupdate_extras import health_hook, new_options_lines
+from vakr.cli.selfupdate_extras import new_options_lines, update_hooks
 from vakr.cli.times import zone_of
 from vakr.cli.tls_strict import FALLBACK
 from vakr.config.loader import EffectiveConfig, load_effective_config
@@ -44,7 +44,7 @@ from vakr.lifecycle.update.console import confirmer
 from vakr.lifecycle.update.github import GITHUB_API
 from vakr.lifecycle.update.journal import EventSink
 from vakr.lifecycle.update.lock import LockBusyError
-from vakr.lifecycle.update.model import Hook, Layout, Outcome, Toolkit
+from vakr.lifecycle.update.model import Layout, Outcome, Toolkit
 from vakr.lifecycle.update.policy import Request
 from vakr.lifecycle.update.process import apt_installer, run_command
 from vakr.lifecycle.update.releases import CHANNELS, ReleaseError
@@ -215,18 +215,8 @@ def _updater(
     repository = config.get("update.repository")
     trust = ReleaseTrust(paths.release_signers, SIGNER, SIGNER)
     project = Project(str(repository), PACKAGE, ARCH, trust, api_base=API_BASE)
-    new_vakr = str(paths.opt_dir / "venv/bin/vakr")
-    restart = Hook("restart services", (SYSTEMCTL, "try-restart", "vakr.target"))
-    # No restart among the post-install hooks: the package's postinst already
-    # restarts vakr.target, and a second restart cost another gap in collection
-    # (E.36 decision 6). A rollback still needs one, because it restores the
-    # configuration and the database after the reinstalled package restarted.
     settle = int(config.get("update.health_settle_seconds") or 0)
-    hooks = (
-        # Exit 3 means "not implemented yet" until the config upgrade command lands.
-        Hook("config upgrade", (new_vakr, "config", "upgrade"), skip_codes=frozenset({3})),
-        health_hook(new_vakr, settle),
-    )
+    before, hooks, rollback_hooks = update_hooks(paths, SYSTEMCTL, settle)
     layout = Layout(
         cache_root=paths.cache_dir / "updates",
         # Root's own directory: rollback restores what is kept here (UPD-005).
@@ -242,8 +232,8 @@ def _updater(
         zone=zone_of(config),  # backup names, as hirdir writes them (ADR-039)
     )
     emit = EventSink("vakr-update", echo_always=not unattended)
-    kit = Toolkit(layout, hooks, (restart,), INSTALLER(run_command), run_command, emit, UTC_NOW,
-                  Services(run_command, SYSTEMCTL, UNITS, settle))  # fmt: skip
+    kit = Toolkit(layout, before, hooks, rollback_hooks, INSTALLER(run_command), run_command,
+                  emit, UTC_NOW, Services(run_command, SYSTEMCTL, UNITS, settle))  # fmt: skip
     try:
         http = HttpsClient(build_egress_settings(paths, config))
     except EgressError:

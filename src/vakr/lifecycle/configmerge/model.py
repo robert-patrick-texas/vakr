@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+MAX_KEY = 120
+"""Characters of a key that a message shows (E.14 decision 8)."""
 VERSION_KEY = "config_version"
 """Reserved top-level key recording an operator file's schema version."""
 
@@ -115,6 +117,23 @@ DEFAULT_ORIGIN = Origin("default")
 """Origin of values that come from the catalog."""
 
 
+def one_line(text: str, limit: int = 1000) -> str:
+    """Make a text safe to print on one line, whatever an operator's file holds.
+
+    Args:
+        text: A message that may quote a key.
+        limit: Characters to keep.
+
+    Returns:
+        str: The text without characters that a terminal acts on.
+
+    Raises:
+        None
+    """
+    cut = text if len(text) <= limit else f"{text[:limit]}..."
+    return "".join(c if c.isprintable() else "\N{REPLACEMENT CHARACTER}" for c in cut)
+
+
 @dataclass(frozen=True, slots=True)
 class Issue:
     """One validation problem, formatted ``file:line: key: message``.
@@ -136,12 +155,14 @@ class Issue:
             None
 
         Returns:
-            str: ``file:line: key: message`` (no key for whole-file problems).
+            str: ``file:line: key: message`` (no key for whole-file problems),
+            on one line, with a long key cut.
 
         Raises:
             None
         """
-        where = f"{self.origin}: {self.key}" if self.key else str(self.origin)
+        key = one_line(self.key, MAX_KEY)
+        where = f"{self.origin}: {key}" if key else str(self.origin)
         return f"{where}: {self.message}"
 
 

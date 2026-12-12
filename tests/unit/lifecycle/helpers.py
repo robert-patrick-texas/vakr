@@ -54,11 +54,12 @@ STOP_POLL_S = 0.01
 UNITS = ("vakr-collector.service", "vakr-api.service")
 
 
-def unit_blocks(states: Mapping[str, str]) -> str:
+def unit_blocks(states: Mapping[str, str], run: str = "1") -> str:
     """Write what ``systemctl show`` prints for some units; a failed one exited with 78.
 
     Args:
-        states: The state of each unit.
+        states: The state of each unit, with its sub-state after a slash where it matters.
+        run: Which run of the units this is.
 
     Returns:
         str: One block of properties for each unit.
@@ -68,8 +69,9 @@ def unit_blocks(states: Mapping[str, str]) -> str:
     """
     end = {"failed": "Result=exit-code\nExecMainStatus=78\n"}
     return "\n".join(
-        f"Id={unit}\nActiveState={state}\nUnitFileState=enabled\n{end.get(state, '')}"
-        for unit, state in states.items()
+        f"Id={unit}\nActiveState={state}\nSubState={sub}\nUnitFileState=enabled\n"
+        f"InvocationID={run}\n{end.get(state, '')}"
+        for unit, (state, _, sub) in ((u, s.partition("/")) for u, s in states.items())
     )
 
 
@@ -828,6 +830,7 @@ class FakeInstaller:
         installed: Package file names, in install order.
         fail_for: Package names whose install fails.
         on_install: Called with each package, to simulate side effects.
+        restart: Called by each install, as the package's script restarts the services.
     """
 
     def __init__(self) -> None:
@@ -845,6 +848,7 @@ class FakeInstaller:
         self.installed: list[str] = []
         self.fail_for: set[str] = set()
         self.on_install: Callable[[Path], None] | None = None
+        self.restart: Callable[[], None] = lambda: None
 
     def __call__(self, package: Path) -> RunResult:
         """Pretend to install ``package``.
@@ -859,6 +863,7 @@ class FakeInstaller:
             None
         """
         self.installed.append(package.name)
+        self.restart()
         if self.on_install is not None:
             self.on_install(package)
         if package.name in self.fail_for:
@@ -874,6 +879,8 @@ class HookRunner:
             questions about units.
         codes: Exit status per faked command (default 0).
         units: The state of each unit, for ``systemctl show`` (default ``inactive``).
+        run: Which run of the units this is; an install starts the next one.
+        answers: Whether systemd answers.
     """
 
     def __init__(self) -> None:
@@ -891,6 +898,8 @@ class HookRunner:
         self.calls: list[str] = []
         self.codes: dict[str, int] = {}
         self.units: dict[str, str] = {}
+        self.run = 1
+        self.answers = True
 
     def __call__(
         self,
@@ -917,7 +926,10 @@ class HookRunner:
         if Path(argv[0]).name == "ssh-keygen":
             return run_command(argv, stdin=stdin, env=env, timeout=timeout)
         if argv[1] == "show":
-            return RunResult(0, unit_blocks({u: self.units.get(u, "inactive") for u in argv[3:]}))
+            if not self.answers:
+                return RunResult(1, "", "Failed to connect to system scope bus")
+            states = {u: self.units.get(u, "inactive") for u in argv[3:]}
+            return RunResult(0, unit_blocks(states, str(self.run)))
         key = " ".join(argv[1:])
         self.calls.append(key)
         code = self.codes.get(key, 0)
@@ -1054,15 +1066,34 @@ def make_harness(root: Path, signer: Signer, http: FakeHttp | None) -> Harness:
 
     restart = Hook("restart services", ("/usr/bin/systemctl", "try-restart", "vakr.target"))
     # As vakr binds it: the package's postinst restarts, so only a rollback does (E.36).
+    start = Hook("start check", ("/new/vakr", "config", "validate"))
     hooks = (
+        start,
         Hook("config upgrade", ("/new/vakr", "config", "upgrade"), skip_codes=frozenset({3})),
         Hook("health check", ("/new/vakr", "check", "health"), ok_codes=frozenset({0, 1, 3})),
     )
     installer, runner, clock = FakeInstaller(), HookRunner(), FakeClock()
     services = Services(runner, "/usr/bin/systemctl", UNITS, 30, clock, clock.sleep)
+    clock_utc = lambda: datetime.now(UTC)  # noqa: E731 - one short use
     kit = Toolkit(
-        layout, hooks, (restart,), installer, runner, emit, lambda: datetime.now(UTC), services
+        layout, (start,), hooks, (start, restart), installer, runner, emit, clock_utc, services
     )
+
+    def restarted() -> None:
+        """Start the next run of the services.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        runner.run += 1
+
+    installer.restart = restarted
     trust = ReleaseTrust(signer.allowed, "vakr-release", "vakr-release", signer.ssh_keygen)
     project = Project("o/r", "vakr", "amd64", trust, api_base="https://api.example")
     fake = http if http is not None else FakeHttp()

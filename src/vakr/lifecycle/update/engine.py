@@ -9,7 +9,7 @@ before and does not run afterwards is such a failure.
 
 Dependencies:
     vakr.lifecycle.update.backup, cache, state: Durable side effects.
-    vakr.lifecycle.update.services: Which services run before and after.
+    vakr.lifecycle.update.steps: Hooks, and which services run before and after.
     vakr.lifecycle.update.model: Toolkit, hooks, and outcome types.
 
 Safety:
@@ -25,15 +25,16 @@ Example:
 """
 
 import tarfile
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
 from vakr.lifecycle.update import backup as backups
 from vakr.lifecycle.update import cache, private
 from vakr.lifecycle.update.journal import PRIORITY_ERROR, PRIORITY_INFO, PRIORITY_WARNING
-from vakr.lifecycle.update.model import Hook, Outcome, Toolkit
-from vakr.lifecycle.update.process import RunResult
+from vakr.lifecycle.update.model import Outcome, Toolkit
 from vakr.lifecycle.update.state import StateError, UpdateState, load_state, save_state
+from vakr.lifecycle.update.steps import install, note_running, run_again, run_hooks
 from vakr.lifecycle.update.verify import Artifacts
 from vakr.lifecycle.update.versions import Version
 
@@ -75,74 +76,6 @@ def record(kit: Toolkit, update: UpdateState) -> None:
     save_state(kit.layout.state_file, replace(update, at=stamp))
 
 
-def run_hooks(kit: Toolkit, hooks: tuple[Hook, ...]) -> str | None:
-    """Run hooks in order, stopping at the first failure.
-
-    Args:
-        kit: Toolkit with the runner and emitter.
-        hooks: Hooks to run.
-
-    Returns:
-        str | None: Failure description, or ``None`` when all passed.
-
-    Raises:
-        None
-    """
-    for hook in hooks:
-        result = kit.run(hook.argv)
-        if result.returncode in hook.skip_codes:
-            kit.emit(
-                "update.hook.skipped", f"{hook.name}: not available (exit {result.returncode})"
-            )
-        elif result.returncode in hook.ok_codes:
-            kit.emit("update.hook.ok", f"{hook.name}: ok")
-        else:
-            detail = result.tail(5)
-            return f"{hook.name} failed (exit {result.returncode}){': ' + detail if detail else ''}"
-    return None
-
-
-def install(kit: Toolkit, package: Path) -> RunResult:
-    """Install a package whose script restarts the services, however often they started lately.
-
-    The script of an older release does not clear the start limits itself.
-
-    Args:
-        kit: Toolkit with the installer and the services.
-        package: Verified package file.
-
-    Returns:
-        RunResult: The installer's outcome.
-
-    Raises:
-        None
-    """
-    kit.services.clear_start_limits()
-    return kit.installer(package)
-
-
-def run_again(kit: Toolkit, units: tuple[str, ...], step: str) -> str | None:
-    """Check that the services that ran before an install run after it (UPD-006).
-
-    Args:
-        kit: Toolkit with the services and emitter.
-        units: The units that ran before.
-        step: What was done, ``"update"`` or ``"rollback"``.
-
-    Returns:
-        str | None: Failure description, or ``None`` when all of them run.
-
-    Raises:
-        None
-    """
-    if down := kit.services.stopped(units):
-        first = down[0].partition(" ")[0]
-        return f"not running after the {step}: {', '.join(down)}; see journalctl -u {first}"
-    if units:
-        kit.emit("update.services.ok", f"running after the {step}: {', '.join(units)}")
-    return None
-
-
 def apply_update(
     kit: Toolkit,
     artifacts: Artifacts,
@@ -178,7 +111,7 @@ def apply_update(
     backups.prune_backups(layout.backups_dir, layout.keep_backups)
     kit.emit("update.backup.done", f"backup written to {archive}")
     kit.emit("update.install.start", f"installing {artifacts.package.name}")
-    running = kit.services.running()
+    running = note_running(kit)
     result = install(kit, artifacts.package)
     failure = None
     if result.returncode != 0:
@@ -203,7 +136,7 @@ def apply_update(
 
 
 def rollback_to(
-    kit: Toolkit, rollback: Artifacts | None, archive: Path | None, running: tuple[str, ...]
+    kit: Toolkit, rollback: Artifacts | None, archive: Path | None, running: Mapping[str, str]
 ) -> tuple[bool, str]:
     """Reinstall the previous package, restore the backup, restart services.
 
@@ -211,7 +144,7 @@ def rollback_to(
         kit: Side-effecting collaborators.
         rollback: Verified previous package files, or ``None``.
         archive: Backup to restore, or ``None``.
-        running: Units that ran before, and must run again.
+        running: The run of each unit that was up before, and must run again.
 
     Returns:
         tuple[bool, str]: Whether every step succeeded, and a summary.
@@ -279,7 +212,7 @@ def manual_rollback(
     )
     backups.prune_backups(layout.backups_dir, layout.keep_backups, prefix="pre-rollback")
     kit.emit("update.rollback.start", f"rolling back {current} -> {target}; saved {safety.name}")
-    running = kit.services.running()
+    running = note_running(kit)
     ok, summary = rollback_to(kit, rollback, archives[-1] if archives else None, running)
     status = "rolled-back" if ok else "failed"
     versions = (current.semver(), target.semver())

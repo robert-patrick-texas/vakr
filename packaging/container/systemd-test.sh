@@ -13,6 +13,7 @@ prop() { systemctl show --property "$1" --value "$2"; }
 active_since() { prop ActiveEnterTimestampMonotonic vakr.target; }
 SERVICES=(vakr-collector.service vakr-api.service)
 services_are() { [ "$(systemctl is-active "${SERVICES[@]}" | sort -u)" = "$1" ]; }
+still_runs() { [ "$(prop MainPID vakr-collector.service)" = "$1" ] && services_are active; }
 health_is() {
     # health_is STATUS TEXT [USER]: `vakr check health` exits with STATUS and says TEXT.
     local status=0 said
@@ -241,12 +242,20 @@ printf '[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\ncredential = "lab
     >/etc/vakr/inventory.toml
 check "apt succeeds" apt_get install --reinstall "$DEB_N1"
 check "the package is not left half-configured" installed vakr
-tail -n 9 /tmp/apt.log | sed 's/^/      /'
+grep -A 12 '^vakr: ' /tmp/apt.log | sed 's/^/      /'
 check "the message names the file, the line and the old key" grep -qE \
     'inventory.toml:9: interface_annotations\[0\]\.down_mbps: .*contracted_bps$' /tmp/apt.log
-check "the command that finishes the update comes last" \
-    equals "$(tail -n 1 /tmp/apt.log)" "  sudo dpkg-reconfigure vakr"
-check "the collector was not restarted" equals "$(prop MainPID vakr-collector.service)" "$collector"
+check "the command that finishes the update is the package's last line" \
+    equals "$(grep -A 99 '^vakr: NOT FINISHED' /tmp/apt.log | grep '^vakr:\|^  sudo' | tail -n 1)" \
+    "  sudo dpkg-reconfigure vakr"
+check "the collector was not restarted, needrestart included" still_runs "$collector"
+check "needrestart ran, and was held back" \
+    bash -c 'grep -q "restarts being deferred" /tmp/apt.log && test -f /etc/needrestart/conf.d/vakr.conf'
+check "a later apt run of another package leaves the collector alone too" \
+    bash -c 'apt-get -qq -y install --reinstall hostname >/dev/null && [ "$(systemctl show \
+        -p MainPID --value vakr-collector.service)" = "$1" ]' _ "$collector"
+check "vakr db migrate refuses as well, and says why" \
+    bash -c '! vakr db migrate 2>/tmp/migrate.err && grep -q "nothing was migrated" /tmp/migrate.err'
 systemctl restart vakr.target
 check "a restart before the correction stops both services" services_are failed
 check "check health names the exit code and the command that says why (OPS-T01)" health_is 2 \
@@ -254,6 +263,39 @@ check "check health names the exit code and the command that says why (OPS-T01)"
 cp /tmp/inventory.good /etc/vakr/inventory.toml
 check "that command finishes the update" dpkg-reconfigure vakr
 check "both services run again" services_are active
+check "needrestart may restart vakr again" test ! -e /etc/needrestart/conf.d/vakr.conf
+
+section "a mistake in a file at the current version, saved while the services run (CFGM-T15, UPD-T07)"
+collector=$(prop MainPID vakr-collector.service)
+printf 'config_version = 3\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\n
+[[interface_annotations]]\ndevice = "lab-rtr1"\nifname = "Gi0/0/0"\ndown_mbps = 20000000000\n' \
+    >/etc/vakr/inventory.toml
+check "apt succeeds" apt_get install --reinstall "$DEB_N1"
+check "the message names the file and the key" grep -q \
+    '^  inventory.toml: interface_annotations\[0\].down_mbps: must be from' /tmp/apt.log
+check "the collector was not restarted" still_runs "$collector"
+cp /tmp/inventory.good /etc/vakr/inventory.toml
+check "dpkg-reconfigure finishes the update" dpkg-reconfigure vakr
+check "both services run, and the collector is a new process" \
+    bash -c '! [ "$(systemctl show -p MainPID --value vakr-collector.service)" = "$1" ] &&
+        systemctl is-active vakr-collector.service vakr-api.service' _ "$collector"
+install -m 0600 -o root -g root /tmp/inventory.good /etc/vakr/inventory.toml
+check "a file that the services' user can't read is refused too" \
+    bash -c 'vakr config validate; [ $? = 78 ]'
+rm /etc/vakr/inventory.toml
+install -m 0640 -o root -g vakr /tmp/inventory.good /etc/vakr/inventory.toml
+
+section "a service that runs without vakr.target is restarted too (PKG-003)"
+systemctl stop vakr.target
+systemctl start vakr-collector.service
+collector=$(prop MainPID vakr-collector.service)
+apt_get install --reinstall "$DEB_N1"
+check "the collector is a new process" \
+    bash -c '! [ "$(systemctl show -p MainPID --value vakr-collector.service)" = "$1" ]' _ "$collector"
+check "only what ran was started" equals \
+    "$(systemctl is-active vakr-collector.service vakr-api.service vakr.target | tr '\n' ' ')" \
+    "active inactive inactive "
+systemctl start vakr.target
 
 section "self-update takes back a release on which the collector does not run (UPD-006, UPD-T06)"
 printf '\n[update]\nhealth_settle_seconds = 2\n' >>/etc/vakr/config.toml
@@ -271,6 +313,17 @@ refused() { ! "$@"; }
 check "an update whose services run again succeeds" self_update "$DEB_N1"
 check "it says which services run" \
     grep -q "running after the update: ${SERVICES[0]}, ${SERVICES[1]}" /tmp/self-update.log
+collector=$(prop MainPID vakr-collector.service)
+mkdir -p /etc/vakr/conf.d
+echo 'typo = 1' >/etc/vakr/conf.d/90-typo.toml
+check "with a mistake in a file, an update stops before it changes anything (UPD-T07)" \
+    refused self_update "$DEB_N"
+check "it says that a restart would stop the services, and why" bash -c \
+    'grep -q "a restart would stop the services that run now" "$1" && grep -q "90-typo.toml:1: typo" "$1"' \
+    _ /tmp/self-update.log
+check "the collector still runs the same process" still_runs "$collector"
+check "and the installed release is the same" equals "$(vakr --version)" "vakr $PEP_N1"
+rm /etc/vakr/conf.d/90-typo.toml
 mkdir -p /etc/systemd/system/vakr-collector.service.d
 printf '[Service]\nExecStartPre=/bin/sh -c "/opt/vakr/venv/bin/vakr --version | grep -qxF \\"vakr %s\\""\n' \
     "$PEP_N1" >/etc/systemd/system/vakr-collector.service.d/test.conf

@@ -163,13 +163,13 @@ def test_postinst_never_overwrites_operator_config() -> None:
     """
     postinst = (PKG / "scripts/deb/postinst").read_text(encoding="utf-8")
     assert '[ -e "$CONFIG" ] && return 0' in postinst
-    assert "systemctl try-restart vakr.target" in postinst
+    assert "systemctl try-restart vakr.target $SERVICES" in postinst
     assert "systemd-sysusers vakr.conf" in postinst
     assert "systemd-tmpfiles --create vakr.conf" in postinst
 
 
 def test_updates_clear_the_start_limit_of_every_unit_they_restart() -> None:
-    """SVC-009, E.14 decision 7: postinst and self-update name the units of vakr.target.
+    """SVC-009, E.14 decision 7: the package and self-update name the units of vakr.target.
 
     Args:
         None
@@ -186,8 +186,33 @@ def test_updates_clear_the_start_limit_of_every_unit_they_restart() -> None:
         if "\nPartOf=vakr.target\n" in path.read_text(encoding="utf-8")
     }
     postinst = (PKG / "scripts/deb/postinst").read_text(encoding="utf-8")
-    cleared = next(x for x in postinst.splitlines() if x.lstrip().startswith("systemctl reset-"))
-    assert members == set(UNITS) == {word for word in cleared.split() if word.startswith("vakr-")}
+    (named,) = re.findall(r'^SERVICES="([^"]*)"$', postinst, re.MULTILINE)
+    assert members == set(UNITS) == set(named.split())
+    assert "systemctl reset-failed $SERVICES" in postinst
+
+
+def test_nothing_restarts_or_migrates_before_the_start_check() -> None:
+    """E.14 decision 8, CFGM-T15: the script's order, and the file that holds needrestart back.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If a step moved before the check.
+    """
+    postinst = (PKG / "scripts/deb/postinst").read_text(encoding="utf-8")
+    steps = 'for step in "config upgrade --dry-run" "config validate" "config upgrade"; do'
+    assert steps in postinst
+    main = postinst[postinst.index("    configure)") :]
+    order = ["hold_needrestart", "if upgrade_config && migrate_databases; then",
+             'restart_if_active "$2"', 'rm -f "$NEEDRESTART/vakr.conf"', "report_unfinished",
+             ]  # fmt: skip
+    assert [main.index(step) for step in order] == sorted(main.index(step) for step in order)
+    postrm = (PKG / "scripts/deb/postrm").read_text(encoding="utf-8")
+    assert "rm -f /etc/needrestart/conf.d/vakr.conf" in postrm
 
 
 def test_postrm_purge_keeps_telemetry_history() -> None:

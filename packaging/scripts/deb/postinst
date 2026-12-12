@@ -5,14 +5,16 @@
 # /etc/vakr/config.toml only when it does not exist (it is never a dpkg
 # conffile, so upgrades never prompt), runs `vakr config upgrade` to apply
 # config migrations and record the release, runs `vakr db migrate`, and on
-# upgrade restarts vakr.target only if it was already running. A configuration
-# that `vakr config upgrade` refuses stops it there, with a message that says
-# how to finish. Nothing is enabled or started on a first install: collection
-# begins after `vakr setup`.
+# upgrade restarts vakr.target only if it was already running. A file that the
+# services would refuse at their start stops it before any of that, with a
+# message that says how to finish (Appendix E.14 decision 8). Nothing is
+# enabled or started on a first install: collection begins after `vakr setup`.
 set -e
 
 CONFIG=/etc/vakr/config.toml
 FALLBACK_TEMPLATE=/opt/vakr/share/templates/config.toml
+SERVICES="vakr-collector.service vakr-api.service"
+NEEDRESTART=/etc/needrestart/conf.d
 
 create_config() {
     [ -e "$CONFIG" ] && return 0
@@ -32,60 +34,106 @@ create_config() {
     echo "vakr: created $CONFIG from $origin"
 }
 
+hold_needrestart() {
+    # needrestart, on most Ubuntu servers, restarts services after every apt
+    # run. Until this script has finished well, that would start a release that
+    # refuses a file or the old schema, and collection would stop.
+    [ -d "$NEEDRESTART" ] || return 0
+    {
+        echo "# Written by the vakr package until its installation is finished."
+        echo '$nrconf{override_rc}{qr(^vakr-)} = 0;'
+    } >"$NEEDRESTART/vakr.conf"
+}
+
 upgrade_config() {
     # Apply packaged config migrations and record the installed release, so
     # `vakr config new-options` has a baseline at the next upgrade (CFGM-002,
     # CFGM-004). Manual `apt install` upgrades get migrations this way too.
-    refusal=$(PYTHONDONTWRITEBYTECODE=1 /opt/vakr/venv/bin/vakr config upgrade 2>&1 >/dev/null)
-}
-
-report_refusal() {
-    # Nothing is migrated or restarted after a refusal (CFGM-003): the new
-    # release would not start, so collection would stop, while the running
-    # processes of the previous one still work. dpkg gets a success, because a
-    # half-configured vakr would block every other apt run on the host. So this
-    # message is all that the operator sees, and it comes last.
-    {
-        echo "vakr: NOT FINISHED: vakr refused a configuration file:"
-        printf '%s\n' "$refusal" | head -n 10 | sed 's/^/  /'
-        echo "vakr: No database was migrated and no service was restarted, so a running one is"
-        echo "vakr: still the previous release. COLLECTION STOPS at the next restart or reboot"
-        echo "vakr: unless you correct the file first. Correct it now, then run:"
-        echo "  sudo dpkg-reconfigure vakr"
-    } >&2
+    # Both checks pass before a file is written: the first has the best message
+    # for an older file, the second is the services' own at their start.
+    for step in "config upgrade --dry-run" "config validate" "config upgrade"; do
+        code=0
+        # PYTHONDONTWRITEBYTECODE: see create_config.
+        # shellcheck disable=SC2086  # the words of one command
+        said=$(PYTHONDONTWRITEBYTECODE=1 /opt/vakr/venv/bin/vakr $step 2>&1 >/dev/null) || code=$?
+        [ "$code" = 0 ] || return 1
+    done
 }
 
 migrate_databases() {
     # Apply schema migrations so new code never runs on an old schema (§5.6,
     # UPD-002). `vakr db` drops to the vakr user itself, so files stay
     # vakr-owned. A failed migration fails the install, which makes
-    # self-update roll back. Exit 2 (schema newer than this release) only
-    # warns: a self-update rollback reinstalls the older package *before* it
-    # restores the pre-update database backup, and services refuse to start
-    # on a newer schema anyway (MIG-004).
-    status=0
-    PYTHONDONTWRITEBYTECODE=1 /opt/vakr/venv/bin/vakr db migrate || status=$?
-    case $status in
+    # self-update roll back. Exit 2 (schema newer than this release) does not:
+    # a self-update rollback reinstalls the older package *before* it restores
+    # the pre-update database backup. But the services would refuse that schema
+    # (MIG-004), so nothing is restarted.
+    step="db migrate --no-start-check"
+    code=0
+    # shellcheck disable=SC2086  # the words of one command
+    { said=$(PYTHONDONTWRITEBYTECODE=1 /opt/vakr/venv/bin/vakr $step 2>&1 >&3) || code=$?; } 3>&1
+    case $code in
         0) ;;
-        2) echo "vakr: database schema is newer than this release; see 'vakr db status'" >&2 ;;
-        *) echo "vakr: database migration failed; see 'vakr db status'" >&2; exit 1 ;;
+        2) return 1 ;;
+        *)
+            printf '%s\n' "$said" >&2
+            echo "vakr: database migration failed; see 'vakr db status'" >&2
+            exit 1
+            ;;
     esac
+}
+
+report_unfinished() {
+    # dpkg gets a success, because a half-configured vakr would block every
+    # other apt run on the host. So this message is all that the operator
+    # sees, and it comes last.
+    running=""
+    for unit in $SERVICES; do
+        systemctl is-active --quiet "$unit" 2>/dev/null || continue
+        running="$running $unit"
+        # An older release's self-update starts it twice when it rolls back.
+        systemctl reset-failed "$unit" || true
+    done
+    {
+        if [ "$code" = 78 ]; then
+            echo "vakr: NOT FINISHED: vakr refuses a configuration file:"
+        else
+            echo "vakr: NOT FINISHED: 'vakr $step' failed (exit $code):"
+        fi
+        if [ "$(printf '%s\n' "$said" | wc -l)" -gt 10 ]; then
+            printf '%s\n' "$said" | sed -n -e '1,8p' -e '$p' | sed 's/^/  /'
+            echo "  To see them all: sudo vakr $step"
+        else
+            printf '%s\n' "$said" | sed 's/^/  /'
+        fi
+        echo "vakr: No database was migrated and no service was restarted."
+        if [ -n "$running" ]; then
+            echo "vakr: Still running as before the installation:$running."
+            echo "vakr: DO NOT RESTART vakr or reboot now: COLLECTION WOULD STOP."
+        fi
+        echo "vakr: Correct the cause, then run:"
+        echo "  sudo dpkg-reconfigure vakr"
+    } >&2
 }
 
 clear_start_limits() {
     # systemd refuses a sixth start in ten minutes (SVC-009), and it counts the
     # restarts of updates and rollbacks too. A unit it has not loaded has no
     # counter and gives an error.
-    systemctl reset-failed vakr-collector.service vakr-api.service 2>/dev/null || true
+    # shellcheck disable=SC2086  # two names
+    systemctl reset-failed $SERVICES 2>/dev/null || true
 }
 
 restart_if_active() {
     # $1 is the previously configured version; empty on a first install.
     [ -n "$1" ] || return 0
-    # try-restart restarts vakr.target (and the units PartOf it) only if it is
-    # active. deb-systemd-invoke is not used: its "restart" also starts an
-    # enabled unit that the operator had stopped.
-    if ! systemctl try-restart vakr.target; then
+    clear_start_limits
+    # try-restart restarts vakr.target with its services only if the target is
+    # active, and by its name a service that runs without the target. An active
+    # target also starts a service that is enabled and was stopped by hand:
+    # `systemctl disable` or `mask` keeps one down.
+    # shellcheck disable=SC2086  # two names
+    if ! systemctl try-restart vakr.target $SERVICES; then
         # Self-update's post-update health checks report and roll back
         # (UPD-006); failing here would only leave dpkg half-configured.
         echo "vakr: restarting vakr.target failed; see 'journalctl -u vakr.target'" >&2
@@ -97,19 +145,18 @@ case "$1" in
         systemd-sysusers vakr.conf
         systemd-tmpfiles --create vakr.conf
         create_config
+        hold_needrestart
         # Without systemd as PID 1 (containers, chroots) there is nothing to reload.
         if [ -d /run/systemd/system ]; then
             systemctl --system daemon-reload >/dev/null || true
-            # Also when nothing restarts here: self-update's rollback then does.
-            clear_start_limits
         fi
-        if upgrade_config; then
-            migrate_databases
+        if upgrade_config && migrate_databases; then
             if [ -d /run/systemd/system ]; then
                 restart_if_active "$2"
             fi
+            rm -f "$NEEDRESTART/vakr.conf"
         else
-            report_refusal
+            report_unfinished
         fi
         ;;
     abort-upgrade | abort-remove | abort-deconfigure)

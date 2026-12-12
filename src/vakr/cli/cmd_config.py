@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 from vakr.cli.common import SubParsers
+from vakr.cli.service_user import drop_to_service_user
 from vakr.config import commands, upgrading
 
 
@@ -58,8 +59,10 @@ def register(subparsers: SubParsers) -> None:
     )
     show.add_argument("--sources", action="store_true", help="show the file:line behind each")
     show.set_defaults(func=commands.show_effective)
-    check = actions.add_parser("validate", parents=[common], help="validate files; exit 0 or 1")
-    check.set_defaults(func=commands.validate)
+    check = actions.add_parser(
+        "validate", parents=[common], help="check what the services check at start; exit 0 or 78"
+    )
+    check.set_defaults(func=_validate)
     up = actions.add_parser("upgrade", parents=[common], help="apply config migrations")
     up.add_argument("--dry-run", action="store_true", help="print the diff without writing")
     up.add_argument(
@@ -78,6 +81,24 @@ def register(subparsers: SubParsers) -> None:
     defaults.set_defaults(func=commands.write_defaults)
     template = actions.add_parser("template", help="print the starter config.toml")
     template.set_defaults(func=commands.print_template)
+
+
+def _validate(args: argparse.Namespace) -> int:
+    """Run the check as the services' user, so a file that they can't read is found too.
+
+    Args:
+        args: ``config_dir``; another directory is read as the caller.
+
+    Returns:
+        int: As ``commands.validate``, or 1 when the switch to that user fails.
+
+    Raises:
+        None
+    """
+    if args.config_dir is None and (failure := drop_to_service_user()):
+        print(f"vakr: {failure}", file=sys.stderr)
+        return 1
+    return commands.validate(args)
 
 
 def _usage(parser: argparse.ArgumentParser) -> int:

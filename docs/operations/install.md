@@ -170,7 +170,7 @@ Self-update, manual updates with `vakr self-update`, offline installs, and rollb
 
 | Command | What happens |
 |---|---|
-| `sudo apt install ./vakr_<newer>_amd64.deb`, or `vakr self-update` | Replaces `/opt/vakr`. Your settings are kept: files in an older format are rewritten in the new one, with a backup. `vakr.target` is restarted only if it was running. Read the last lines that `apt` prints: if vakr [refused a configuration file](updates.md#when-a-configuration-file-is-refused), they say how to finish. |
+| `sudo apt install ./vakr_<newer>_amd64.deb`, or `vakr self-update` | Replaces `/opt/vakr`. Your settings are kept: files in an older format are rewritten in the new one, with a backup. `vakr.target` is restarted only if it was running. Read the last lines that `apt` prints: if they say `NOT FINISHED`, [don't restart vakr](updates.md#when-a-configuration-file-is-refused) before you have done what they say. |
 | `sudo apt remove vakr` | Stops vakr's units and removes `/opt/vakr` and the integration files. Keeps `/etc/vakr`, `/var/lib/vakr`, and `/var/cache/vakr` (PKG-005). |
 | `sudo apt purge vakr` | Also removes `/etc/vakr`, `/var/cache/vakr`, and your enablement links for vakr units. Keeps the telemetry history in `/var/lib/vakr` and prints a notice (PKG-005). |
 

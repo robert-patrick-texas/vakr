@@ -19,6 +19,7 @@ databases are migrated on every install and upgrade.
 Dependencies:
     vakr.adapters.sqlite.metadata, telemetry: The migration managers.
     vakr.cli.db_targets: Target selection and status rendering.
+    vakr.cli.migration_guard: Whether the services would start, before a migration.
 
 Safety:
     ``status`` and ``backup`` never change a database. Run as root, the
@@ -57,6 +58,7 @@ from vakr.cli.db_targets import (
     vitals_lines,
 )
 from vakr.cli.db_targets import targets as resolve_targets
+from vakr.cli.migration_guard import add_option, refusal_status
 from vakr.cli.service_user import drop_to_service_user
 from vakr.cli.times import cli_zone
 from vakr.domain.errors import StorageError
@@ -100,6 +102,7 @@ def register(subparsers: SubParsers) -> None:
         action="store_true",
         help="confirm the automatic backup is kept where you can restore it",
     )
+    add_option(migrate)
     migrate.set_defaults(func=run_migrate)
     backup = actions.add_parser("backup", parents=[common], help="write a verified online backup")
     backup.add_argument("--output", type=Path, metavar="DIR", help="directory (default: backups/)")
@@ -214,15 +217,16 @@ def run_migrate(args: argparse.Namespace) -> int:
     """Back up each database that needs it, then apply pending migrations.
 
     Args:
-        args: Parsed arguments with ``allow_destructive`` and ``backup_confirmed``.
+        args: Parsed arguments; ``migration_guard`` adds ``no_start_check``.
 
     Returns:
-        int: 0 all current afterwards, 2 a newer schema, otherwise 1.
+        int: 0 all current afterwards, 78 a refused file, 2 a newer schema, otherwise 1.
 
     Raises:
         None
     """
-    return combined([_migrate_one(t.path, m, args) for t, m in _targets(args)])
+    chosen = _targets(args)  # this process is the services' user from here on
+    return refusal_status(args) or combined([_migrate_one(t.path, m, args) for t, m in chosen])
 
 
 def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Namespace) -> int:

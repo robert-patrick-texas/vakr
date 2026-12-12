@@ -15,6 +15,7 @@ always polls within E.18's limits.
 
 Dependencies:
     dataclasses: The frozen settings value.
+    vakr.service.units: The exit status that systemd does not restart on.
 
 Safety:
     Every bound is finite; ``__post_init__`` refuses non-positive cadences.
@@ -25,6 +26,8 @@ Example:
 """
 
 from dataclasses import dataclass
+
+from vakr.service.units import EX_CONFIG
 
 MAX_BASELINES = 200_000
 """Most interfaces with a remembered rate baseline: twice the enterprise design point (4.1)."""
@@ -38,7 +41,7 @@ MAX_CHECKPOINT_BYTES = 64 << 20
 SPOOL_BATCH = 2_000
 """Most observations per spool append; never more than ``spool.queue_capacity``."""
 
-EX_PREFLIGHT = 78
+EX_PREFLIGHT = EX_CONFIG
 """Exit status of a failed startup preflight (``EX_CONFIG``); the unit does not restart on it."""
 
 

@@ -108,6 +108,8 @@ class Toolkit:
 
     Attributes:
         layout: File locations.
+        before: Checks by the installed release before anything changes, made
+            only while a service runs that a restart could stop.
         hooks: Post-install hooks, run through the new binary.
         rollback_hooks: Commands run after a rollback (service restart).
         installer: Installs a package file.
@@ -118,6 +120,7 @@ class Toolkit:
     """
 
     layout: Layout
+    before: tuple[Hook, ...]
     hooks: tuple[Hook, ...]
     rollback_hooks: tuple[Hook, ...]
     installer: Installer

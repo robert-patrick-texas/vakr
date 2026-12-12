@@ -9,6 +9,7 @@ should see without having to diff files (CFGM-004).
 Dependencies:
     vakr.lifecycle.update.model: The post-install ``Hook`` type.
     vakr.lifecycle.update.process: Runs the newly installed binary.
+    vakr.service.units: The services that a rollback restarts.
 
 Safety:
     The settle window travels in an environment variable that older
@@ -26,8 +27,12 @@ from collections.abc import Callable, Sequence
 from vakr.cli.cmd_check import RETRY_ENV, WATCHED_ENV
 from vakr.lifecycle.update.model import Hook
 from vakr.lifecycle.update.process import RunResult
+from vakr.paths import InstallPaths
+from vakr.service.units import UNITS
 
 ENV = "/usr/bin/env"
+NEEDRESTART = "etc/needrestart/conf.d/vakr.conf"
+"""Keeps needrestart from restarting vakr; the package's postinst writes and removes it."""
 
 
 def health_hook(new_vakr: str, settle_seconds: int) -> Hook:
@@ -52,6 +57,45 @@ def health_hook(new_vakr: str, settle_seconds: int) -> Hook:
     gate = (f"{RETRY_ENV}={max(0, settle_seconds)}", f"{WATCHED_ENV}=1")
     argv = (ENV, *gate, new_vakr, "check", "health")
     return Hook("health check", argv, ok_codes=frozenset({0, 1, 3}))
+
+
+def update_hooks(
+    paths: InstallPaths, systemctl: str, settle_seconds: int
+) -> tuple[tuple[Hook, ...], tuple[Hook, ...], tuple[Hook, ...]]:
+    """Build the commands around an install: before it, after it, and after a rollback.
+
+    The start check comes first each time: nothing restarts the services
+    before the release that is installed at that moment takes the files as
+    they are (E.14 decision 8).
+
+    Args:
+        paths: Installation paths.
+        systemctl: Path of ``systemctl``.
+        settle_seconds: How long to keep re-checking while CRITICAL.
+
+    Returns:
+        tuple[tuple[Hook, ...], tuple[Hook, ...], tuple[Hook, ...]]: The three lists.
+
+    Raises:
+        None
+    """
+    vakr = str(paths.opt_dir / "venv/bin/vakr")
+    start = Hook("start check", (vakr, "config", "validate"))
+    # No restart after an install: the package's postinst already restarts the services,
+    # and a second restart cost another gap in collection (E.36 decision 6). A rollback
+    # still needs one, because it restores the configuration and the database after the
+    # reinstalled package restarted. The target starts a service that had failed; a
+    # service that runs without the target is restarted by its name.
+    restart = Hook("restart services", (systemctl, "try-restart", "vakr.target", *UNITS))
+    # Written by a postinst that met a refused file; everything is put right again here.
+    allow = Hook("allow needrestart", ("/usr/bin/rm", "-f", str(paths.root / NEEDRESTART)))
+    after = (
+        start,
+        # Exit 3 means "not implemented yet" until the config upgrade command lands.
+        Hook("config upgrade", (vakr, "config", "upgrade"), skip_codes=frozenset({3})),
+        health_hook(vakr, settle_seconds),
+    )
+    return (start,), after, (start, restart, allow)
 
 
 def new_options_lines(

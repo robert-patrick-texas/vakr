@@ -58,8 +58,9 @@ def test_postinst_migrate_creates_both_databases(
     Raises:
         None
     """
-    calls = re.findall(r"bin/vakr db migrate[^\n]*", POSTINST.read_text(encoding="utf-8"))
-    assert calls == ["bin/vakr db migrate || status=$?"]  # no database named: both
+    calls = re.findall(r'step="(db migrate[^"]*)"', POSTINST.read_text(encoding="utf-8"))
+    # No database named: both. The script has just made the start check itself.
+    assert calls == ["db migrate --no-start-check"]
     assert main(["db", "migrate"]) == 0
     out = capsys.readouterr().out
     assert out.count("applied 0001 initial") == 2

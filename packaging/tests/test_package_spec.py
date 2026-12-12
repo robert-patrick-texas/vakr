@@ -14,7 +14,7 @@ justified and confined to the bundled runtime, the release signer identity
 Dependencies:
     pytest: Test runner.
     subprocess: ``sh -n`` syntax checks of the maintainer scripts.
-    vakr.cli.node_support: The units that self-update watches.
+    vakr.service.units: The units that self-update and the health check watch.
 
 Safety:
     Read-only; nothing is built or installed.
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from vakr.cli.node_support import UNITS
+from vakr.service.units import UNITS
 
 PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parent

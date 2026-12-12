@@ -54,6 +54,25 @@ STOP_POLL_S = 0.01
 UNITS = ("vakr-collector.service", "vakr-api.service")
 
 
+def unit_blocks(states: Mapping[str, str]) -> str:
+    """Write what ``systemctl show`` prints for some units; a failed one exited with 78.
+
+    Args:
+        states: The state of each unit.
+
+    Returns:
+        str: One block of properties for each unit.
+
+    Raises:
+        None
+    """
+    end = {"failed": "Result=exit-code\nExecMainStatus=78\n"}
+    return "\n".join(
+        f"Id={unit}\nActiveState={state}\nUnitFileState=enabled\n{end.get(state, '')}"
+        for unit, state in states.items()
+    )
+
+
 class FakeClock:
     """Seconds that pass only when something sleeps.
 
@@ -854,7 +873,7 @@ class HookRunner:
         calls: Faked commands as ``argv[1:]`` joined by spaces, without the
             questions about units.
         codes: Exit status per faked command (default 0).
-        units: What ``systemctl is-active`` says of each unit (default ``inactive``).
+        units: The state of each unit, for ``systemctl show`` (default ``inactive``).
     """
 
     def __init__(self) -> None:
@@ -897,8 +916,8 @@ class HookRunner:
         """
         if Path(argv[0]).name == "ssh-keygen":
             return run_command(argv, stdin=stdin, env=env, timeout=timeout)
-        if argv[1] == "is-active":
-            return RunResult(3, "".join(f"{self.units.get(u, 'inactive')}\n" for u in argv[2:]))
+        if argv[1] == "show":
+            return RunResult(0, unit_blocks({u: self.units.get(u, "inactive") for u in argv[3:]}))
         key = " ".join(argv[1:])
         self.calls.append(key)
         code = self.codes.get(key, 0)

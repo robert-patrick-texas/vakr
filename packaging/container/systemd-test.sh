@@ -13,6 +13,12 @@ prop() { systemctl show --property "$1" --value "$2"; }
 active_since() { prop ActiveEnterTimestampMonotonic vakr.target; }
 SERVICES=(vakr-collector.service vakr-api.service)
 services_are() { [ "$(systemctl is-active "${SERVICES[@]}" | sort -u)" = "$1" ]; }
+health_is() {
+    # health_is STATUS TEXT [USER]: `vakr check health` exits with STATUS and says TEXT.
+    local status=0 said
+    said=$(runuser -u "${3:-root}" -- vakr check health) || status=$?
+    [ "$status" = "$1" ] && grep -qF "$2" <<<"$said"
+}
 
 # api_get PATH tcp|unix: GET from vakr-api with the bundled Python's http.client
 # (the image has no curl); prints "<status> <body>".
@@ -216,8 +222,16 @@ systemctl enable "${SERVICES[@]}" 2>/dev/null
 systemctl start vakr.target
 for _ in 1 2 3 4 5 6; do systemctl restart "${SERVICES[@]}" 2>/dev/null || true; done
 check "systemd refuses a sixth start in ten minutes" services_are failed
+check "check health is CRITICAL and names both services and the reason (OPS-T01)" health_is 2 \
+    "services: ${SERVICES[0]} failed (start-limit-hit), ${SERVICES[1]} failed (start-limit-hit); see"
+check "a monitoring account sees the same" \
+    health_is 2 "services: ${SERVICES[0]} failed (start-limit-hit)" vakrview
 apt_get install --reinstall "$DEB_N1"
 check "both services run after the upgrade" services_are active
+systemctl stop vakr-api.service
+check "a service that a person stopped is no alarm (OPS-T01)" \
+    bash -c 'vakr check health | grep -qF "services: $1 active, $2 inactive"' _ "${SERVICES[@]}"
+systemctl start vakr-api.service
 
 section "apt with a refused configuration file: told last, and collection goes on (CFGM-003, CFGM-T15)"
 collector=$(prop MainPID vakr-collector.service)
@@ -235,6 +249,8 @@ check "the command that finishes the update comes last" \
 check "the collector was not restarted" equals "$(prop MainPID vakr-collector.service)" "$collector"
 systemctl restart vakr.target
 check "a restart before the correction stops both services" services_are failed
+check "check health names the exit code and the command that says why (OPS-T01)" health_is 2 \
+    "${SERVICES[0]} failed (exit code 78), ${SERVICES[1]} failed (exit code 78); run \`vakr config validate\`"
 cp /tmp/inventory.good /etc/vakr/inventory.toml
 check "that command finishes the update" dpkg-reconfigure vakr
 check "both services run again" services_are active

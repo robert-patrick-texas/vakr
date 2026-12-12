@@ -32,7 +32,6 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.cli.cmd_tls import DIAGNOSIS_TIMEOUT, STRICT_HINT, TRUST_HINT, build_egress_settings
 from vakr.cli.common import SubParsers
-from vakr.cli.node_support import UNITS
 from vakr.cli.selfupdate_extras import health_hook, new_options_lines
 from vakr.cli.times import zone_of
 from vakr.cli.tls_strict import FALLBACK
@@ -55,11 +54,11 @@ from vakr.lifecycle.update.updater import SelfUpdater
 from vakr.lifecycle.update.verify import Artifacts, ReleaseTrust
 from vakr.lifecycle.update.versions import Version
 from vakr.paths import InstallPaths
+from vakr.service.units import SYSTEMCTL, UNITS
 from vakr.version import get_version
 
 PACKAGE, ARCH, SIGNER = "vakr", "amd64", "vakr-release"
 API_BASE = GITHUB_API
-SYSTEMCTL = "/usr/bin/systemctl"
 INSTALLER = apt_installer
 """Installer factory; tests replace it to avoid touching the host."""
 UTC_NOW = functools.partial(datetime.now, UTC)

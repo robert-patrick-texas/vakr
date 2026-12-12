@@ -41,9 +41,8 @@ from vakr.domain.errors import DomainError
 from vakr.paths import InstallPaths
 from vakr.replication.client import PartnerClient, PartnerReader
 from vakr.replication.token_file import read_token, token_path
+from vakr.service.units import SYSTEMCTL, UNITS
 
-SYSTEMCTL = "/usr/bin/systemctl"
-UNITS = ("vakr-collector.service", "vakr-api.service")
 RESTART_TIMEOUT_S = 120
 
 

@@ -1,0 +1,26 @@
+"""The names of vakr's systemd units, for every command that restarts or watches them.
+
+The files are in ``packaging/systemd``. ``vakr.target`` starts and stops the
+services; the update timer stands apart, because an update restarts the
+target. A packaging test compares the names with the files.
+
+Dependencies:
+    None.
+
+Safety:
+    Constants only.
+
+Example:
+    >>> UNITS
+    ('vakr-collector.service', 'vakr-api.service')
+"""
+
+SYSTEMCTL = "/usr/bin/systemctl"
+COLLECTOR = "vakr-collector.service"
+UNITS = (COLLECTOR, "vakr-api.service")
+"""The services of ``vakr.target``: what collects and what serves."""
+
+UPDATE_SERVICE = "vakr-update.service"
+UPDATE_TIMER = "vakr-update.timer"
+EX_CONFIG = 78
+"""Exit status of a failed startup check; systemd does not try again (E.27)."""

@@ -9,6 +9,7 @@ commands that build outbound HTTPS settings.
 
 Dependencies:
     vakr.lifecycle.update.state: Reads the last self-update record.
+    vakr.health.service_check: Whether the update timer's last run failed.
     vakr.lifecycle.egress.expiry: Summarises CA certificate expiry.
     vakr.config.loader: Reads ``network.tls_strict_x509`` and ``time.timezone``.
     vakr.paths: Locates the state, CA, and configuration directories.
@@ -26,6 +27,7 @@ from datetime import UTC, datetime
 
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.health.model import CheckResult, PerfDatum, Status
+from vakr.health.service_check import failed_daily_run
 from vakr.lifecycle.egress.expiry import expiry_report
 from vakr.lifecycle.update.state import StateError, load_state
 from vakr.paths import InstallPaths
@@ -55,7 +57,30 @@ def strict_x509_enabled(config: EffectiveConfig) -> bool:
 
 
 def check_update() -> CheckResult:
-    """Health check: outcome of the last update attempt (UPD-006); no network I/O.
+    """Health check: the last update attempt and the daily run (UPD-006); no network I/O.
+
+    A daily run can fail without a record of it, such as when GitHub cannot
+    be reached. The node then stays on its release unseen, so that is a
+    WARNING too, until a run succeeds.
+
+    Args:
+        None
+
+    Returns:
+        CheckResult: WARNING after a failed or refused update, an unreadable
+        record, or a failed run of the update timer; otherwise OK.
+
+    Raises:
+        None
+    """
+    last = _last_update()
+    if last.status is Status.OK and (failure := failed_daily_run()):
+        return CheckResult("update", Status.WARNING, f"{last.summary}; {failure}")
+    return last
+
+
+def _last_update() -> CheckResult:
+    """Judge the record of the last update attempt.
 
     Args:
         None

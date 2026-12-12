@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.lifecycle.helpers import UNITS, FakeClock, Harness
+from tests.unit.lifecycle.helpers import UNITS, FakeClock, Harness, unit_blocks
 from vakr.lifecycle.update.policy import Request
 from vakr.lifecycle.update.process import RunResult
 from vakr.lifecycle.update.services import Services
@@ -98,7 +98,9 @@ def test_upd006_an_update_that_stops_a_service_is_rolled_back(harness: Harness) 
     h.installer.on_install = _breaks(h, "7.3.0")
     outcome = h.updater.update(V("7.2.0"), Request(), yes)
     assert (outcome.status, outcome.exit_code) == ("failed", 1)
-    assert outcome.message.startswith(f"not running after the update: {COLLECTOR} (failed)")
+    assert outcome.message.startswith(
+        f"not running after the update: {COLLECTOR} (failed, exit code 78)"
+    )
     assert API not in outcome.message
     assert "rollback: reinstalled vakr_7.2.0_amd64.deb" in outcome.message
     assert load_state(h.kit.layout.state_file).failed_versions == ("7.3.0",)
@@ -172,7 +174,7 @@ def _services(clock: FakeClock, states: Sequence[str], settle_s: float) -> Servi
     """
 
     def run(argv: Sequence[str], **_options: object) -> RunResult:
-        """Answer ``systemctl is-active`` for the current second.
+        """Answer ``systemctl show`` for the current second.
 
         Args:
             argv: Command.
@@ -184,9 +186,9 @@ def _services(clock: FakeClock, states: Sequence[str], settle_s: float) -> Servi
         Raises:
             None
         """
-        assert list(argv) == ["systemctl", "is-active", "a.service"]
+        assert (argv[0], argv[1], argv[3:]) == ("systemctl", "show", ("a.service",))
         state = states[min(int(clock.now), len(states) - 1)]
-        return RunResult(0 if state == "active" else 3, f"{state}\n" if state else "")
+        return RunResult(0, unit_blocks({"a.service": state})) if state else RunResult(124)
 
     return Services(run, "systemctl", ("a.service",), settle_s, clock, clock.sleep)
 
@@ -196,9 +198,9 @@ def _services(clock: FakeClock, states: Sequence[str], settle_s: float) -> Servi
     [
         (["active"], 30, (), 5),
         (["active"], 0, (), 5),  # 0 checks once, then watches like any other
-        (["failed"], 0, ("a.service (failed)",), 0),
+        (["failed"], 0, ("a.service (failed, exit code 78)",), 0),
         (["activating"] * 12 + ["active"], 30, (), 16),  # systemd tried again after 10 s
-        (["failed"], 30, ("a.service (failed)",), 30),
+        (["failed"], 30, ("a.service (failed, exit code 78)",), 30),
         ((["active"] * 3 + ["activating"] * 10) * 4, 30, ("a.service (activating)",), 30),
         ([""], 2, ("a.service (unknown)",), 2),
     ],

@@ -161,6 +161,7 @@ def test_health_hook_passes_settle_through_environment() -> None:
     assert hook.argv == (
         "/usr/bin/env",
         "VAKR_HEALTH_RETRY_FOR=30",
+        "VAKR_HEALTH_SERVICES_WATCHED=1",
         "/opt/vakr/venv/bin/vakr",
         "check",
         "health",

@@ -1,4 +1,4 @@
-"""The services across an update: what ran before must run after (UPD-006, E.14).
+r"""The services across an update: what ran before must run after (UPD-006, E.14).
 
 A package's install script restarts the project's services, and a rollback
 restarts them again. Two things can go wrong there without any command
@@ -10,6 +10,7 @@ systemd afterwards whether the services that ran before run again.
 
 Dependencies:
     vakr.lifecycle.update.process: Runs ``systemctl``.
+    vakr.lifecycle.update.units: The question to systemd.
 
 Safety:
     Only reads states and clears counters; it starts and stops nothing. The
@@ -17,7 +18,8 @@ Safety:
 
 Example:
     >>> from vakr.lifecycle.update.process import RunResult
-    >>> up = Services(lambda argv, **_: RunResult(0, "active"), "systemctl", ("a.service",), 30)
+    >>> said = RunResult(0, "Id=a.service\nActiveState=active\n")
+    >>> up = Services(lambda argv, **_: said, "systemctl", ("a.service",), 30)
     >>> up.running()
     ('a.service',)
 """
@@ -27,6 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from vakr.lifecycle.update.process import Runner
+from vakr.lifecycle.update.units import read_units
 
 STEADY_S = 5.0
 """Seconds in a row that a service must be up, so one that starts and dies is seen (E.14)."""
@@ -63,14 +66,15 @@ class Services:
             units: The units.
 
         Returns:
-            dict[str, str]: Such as ``active`` or ``failed``; a unit is
-            missing when systemd did not answer.
+            dict[str, str]: Such as ``active``, or ``failed, exit code 78``;
+            empty when systemd did not answer.
 
         Raises:
             None
         """
-        answer = self.run((self.systemctl, "is-active", *units), timeout=ANSWER_S)
-        return dict(zip(units, answer.stdout.split(), strict=False))
+        found = read_units(self.run, self.systemctl, units, ANSWER_S)
+        return {name: f"failed, {unit.reason}" if unit.failed else unit.state
+                for name, unit in found.items()}  # fmt: skip
 
     def running(self) -> tuple[str, ...]:
         """Return the units that run now.

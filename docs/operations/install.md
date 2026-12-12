@@ -10,6 +10,7 @@ vakr ships as one `.deb` for Ubuntu 26.04 LTS on amd64 (PKG-001). The package is
 - [3. Install the package](#3-install-the-package)
 - [What the package installs](#what-the-package-installs)
 - [First run](#first-run)
+- [Monitoring vakr with CheckMK or Nagios](#monitoring-vakr-with-checkmk-or-nagios)
 - [Automatic updates](#automatic-updates)
 - [Proxies, TLS inspection, and updates](#proxies-tls-inspection-and-updates)
 - [Upgrade, removal, and purge](#upgrade-removal-and-purge)
@@ -119,9 +120,31 @@ To start monitoring:
 3. Enable the collector and `vakr.target`, the unit that starts and stops all vakr services together: `sudo systemctl enable --now vakr-collector.service vakr.target` ([collector](collector.md)).
 4. Watch the result with `vakr status` or `vakr tui` ([status and TUI](status-and-tui.md)).
 5. Start the API for the web UI, integrations, and the local socket: `sudo systemctl enable --now vakr-api.service`, then put it behind TLS with a reverse proxy ([API](api.md), [web access](web-access.md)). The same service serves the web UI at the proxy's address; sign in with the account `vakr setup` created ([web UI](web-ui.md)).
-6. Point your monitoring at vakr itself: `vakr check health` for CheckMK or Nagios, run by an account in `vakr-view` ([status and TUI](status-and-tui.md)), and `GET /api/v1/metrics` for Prometheus ([metrics](metrics.md)).
+6. Point your monitoring at vakr itself: `vakr check health` for [CheckMK or Nagios](#monitoring-vakr-with-checkmk-or-nagios), and `GET /api/v1/metrics` for Prometheus ([metrics](metrics.md)).
 
 A single node needs no `[node]` settings. To run a second position, install a second node the same way and follow [two positions](two-positions.md): one node is the primary, the other a peer, and each gets a replication token from the other.
+
+## Monitoring vakr with CheckMK or Nagios
+
+Run `vakr check health` every minute on each node. It prints one line in the Nagios plugin format and exits with 0 (OK), 1 (WARNING), 2 (CRITICAL), or 3 (UNKNOWN). Run it as root, or as an account in the `vakr-view` group ([status and TUI](status-and-tui.md#exit-status)). The line starts with the worst problem:
+
+```text
+VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `systemctl status vakr-collector.service` and `journalctl -u vakr-collector.service`; ...
+```
+
+**The `services` check** asks systemd about the collector and the API:
+
+| systemd says | Result |
+|---|---|
+| `failed`: systemd gave up on the service | CRITICAL, with the reason and the commands to run next. For exit code 78, a failed startup check, the first one is `vakr config validate`. |
+| `inactive`: a person stopped it | No alarm |
+| `activating` or `deactivating`: it starts, stops, or waits for its next try | No alarm. A service that can't start becomes `failed` after five starts in ten minutes. |
+| `failed`, but the service is disabled or masked | No alarm |
+| No answer within 2 seconds, or no systemd, as in a container | No alarm, and the line says so |
+
+`systemctl stop` doesn't clear a failure. Correct the cause and restart the service. If you don't want the service to run, disable it.
+
+**The web UI and the API** don't run these checks. They show a dead collector from its own last report: **Unavailable** at once after a clean stop, and after a crash once the report is 150 seconds old. Its devices show **Unknown**, never **Down**. They can't show that `vakr-api` itself is dead, because then no page loads. So let your monitoring run the command.
 
 ## Automatic updates
 

@@ -95,7 +95,12 @@ Collection goes on, but the processes of the previous release can't start again.
 
 ### An update without the service check
 
-The installed release runs the update. So the first update to a release that checks the services (step 9) runs without that check: its output has no `update.services.ok` line, and it can say `updated` while a service is down. After such an update, look once:
+The installed release runs the update. So the first update to a release that checks the services (step 9) runs without that step, and its output has no `update.services.ok` line. Step 8 still runs the new release's `check health`, which is CRITICAL when systemd gave up on a service. So the older self-update takes the update back then. Two cases are left:
+
+- **It doesn't notice a service that starts and dies again and again.** systemd is still trying, so the check is no alarm yet.
+- **It can't tell a service that had already failed before the update.** If that service fails again, the update is taken back. Put the service right first, or disable it.
+
+After such an update, look once:
 
 ```console
 $ systemctl is-active vakr-collector vakr-api
@@ -174,7 +179,7 @@ $ journalctl EVENT_ID=update.failed
 | `update.rollback.unavailable` | No verified previous package could be cached, so a rollback could restore only configuration and data. |
 | `tls.ca.trusted`, `tls.ca.system`, `tls.ca.removed`, `tls.ca.system.removed` | Audit trail of trust changes (`journalctl -t vakr-tls`). |
 
-`vakr check health` and CheckMK report the outcome of the last update. The `update` check is WARNING after a failed or refused update. It reads only the local state file, never the network. The state file keeps the time of the attempt in UTC; the check shows it in the master time zone.
+`vakr check health` and CheckMK report the outcome of the last update. The `update` check is WARNING after a failed or refused update. While the timer is on, it is also WARNING after a daily run that failed, such as when GitHub could not be reached, until a run succeeds. It reads only the local state file and asks systemd, never the network. The state file keeps the time of the attempt in UTC; the check shows it in the master time zone.
 
 ## Proxies
 

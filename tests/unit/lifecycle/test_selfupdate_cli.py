@@ -37,6 +37,7 @@ from vakr.health.model import Status
 from vakr.lifecycle.update.lock import exclusive_lock
 from vakr.lifecycle.update.process import RunResult
 from vakr.lifecycle.update.state import UpdateState, load_state, save_state
+from vakr.lifecycle.update.units import PROPERTIES
 from vakr.paths import InstallPaths
 
 NEW_VAKR = '#!/bin/sh\n[ "$1" = config ] && exit 3\nexit 0\n'
@@ -226,7 +227,7 @@ def test_e36_only_a_rollback_restarts_services(
     sums, sig = package.with_name("SHA256SUMS"), package.with_name("SHA256SUMS.sig")
     argv = ["self-update", "--yes", "--file", str(package), "--sums", str(sums), "--sig", str(sig)]
     units = "vakr-collector.service vakr-api.service"
-    update = [f"is-active {units}", f"reset-failed {units}"]
+    update = [f"show {PROPERTIES} {units}", f"reset-failed {units}"]
     assert main(argv) == 0
     assert calls.read_text().splitlines() == update
     calls.unlink()

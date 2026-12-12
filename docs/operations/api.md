@@ -276,7 +276,7 @@ $ make openapi                                       # developers: regenerate do
 
 - `GET /api/v1/health/live` says the process answers. Use it for liveness probes.
 - `GET /api/v1/health/ready` says whether the API can serve: 200 `ready`, 200 `degraded` (telemetry unavailable, so graphs are empty but inventory works), or 503 `not_ready` (metadata unavailable).
-- `vakr check health` and `vakr doctor` include an `api` check that asks `health/ready` over the socket. It is OK when the API is ready, and also when it is not installed or not running (the unit ships disabled). It is CRITICAL when the socket exists but nothing answers within 2 seconds, or the API is not ready, and UNKNOWN when the caller may not use the socket. Run it as root or as a member of `vakr`. The API never runs this check itself.
+- `vakr check health` and `vakr doctor` include an `api` check that asks `health/ready` over the socket. It is OK when the API is ready, and also when it is not installed or not running (the unit ships disabled). The [`services` check](install.md#monitoring-vakr-with-checkmk-or-nagios) reports an API that failed. The `api` check is CRITICAL when the socket exists but nothing answers within 2 seconds, or the API is not ready, and UNKNOWN when the caller may not use the socket. Run it as root or as a member of `vakr`. The API never runs this check itself.
 - `GET /api/v1/metrics` answers the API's own figures (requests by route group, durations, connections, event-loop lag) beside the collector's and the databases', for Prometheus and compatible scrapers. See [self-metrics](metrics.md).
 
 ## Limits

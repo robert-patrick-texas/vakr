@@ -34,6 +34,7 @@ from vakr.health.model import CheckResult, Status
 from vakr.health.ranking_check import check_rankings
 from vakr.health.replication_check import check_replication
 from vakr.health.rollup_check import check_rollups
+from vakr.health.service_check import check_services
 from vakr.health.spool_check import check_spool
 from vakr.version import UNKNOWN_VERSION, get_version
 
@@ -77,6 +78,7 @@ def check_python() -> CheckResult:
 CHECKS: tuple[Check, ...] = (
     check_version,
     check_python,
+    check_services,
     check_config,
     check_credentials,
     check_update,

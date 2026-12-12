@@ -23,7 +23,7 @@ Example:
 
 from collections.abc import Callable, Sequence
 
-from vakr.cli.cmd_check import RETRY_ENV
+from vakr.cli.cmd_check import RETRY_ENV, WATCHED_ENV
 from vakr.lifecycle.update.model import Hook
 from vakr.lifecycle.update.process import RunResult
 
@@ -41,12 +41,16 @@ def health_hook(new_vakr: str, settle_seconds: int) -> Hook:
         Hook: Runs ``check health``. WARNING and UNKNOWN count as success,
         because only CRITICAL means the new release is broken; the retry
         variable also tells ``check health`` to count host-setting checks
-        (ICMP permission) as warnings, which a rollback could not fix.
+        (ICMP permission) as warnings, which a rollback could not fix. The
+        second variable does that for a failed service: the updater checks
+        the services that ran before, and one that had failed before must
+        not hold an update back (E.14 decision 7).
 
     Raises:
         None
     """
-    argv = (ENV, f"{RETRY_ENV}={max(0, settle_seconds)}", new_vakr, "check", "health")
+    gate = (f"{RETRY_ENV}={max(0, settle_seconds)}", f"{WATCHED_ENV}=1")
+    argv = (ENV, *gate, new_vakr, "check", "health")
     return Hook("health check", argv, ok_codes=frozenset({0, 1, 3}))
 
 

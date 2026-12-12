@@ -158,7 +158,7 @@ Guides: [API](operations/api.md), [metrics](operations/metrics.md), [acceptance]
 - **A JSON API (version 1)** with an OpenAPI document. The web UI, the TUI, and the CLI all read monitoring state through it, so your own tools see exactly what they see.
 - **Two ways in.** A local socket serves the CLI and TUI, and HTTP behind the reverse proxy serves remote clients, with sessions and CSRF protection.
 - **History exports** as CSV and JSON, in UTC ISO 8601 timestamps, with bounded sizes.
-- **`vakr check health` for CheckMK and Nagios.** It uses the standard exit codes (0 OK, 1 warning, 2 critical, 3 unknown) and covers the collector, the spool, ingestion, rollups, replication, and updates.
+- **`vakr check health` for CheckMK and Nagios.** It uses the standard exit codes (0 OK, 1 warning, 2 critical, 3 unknown) and covers the services, the collector, the spool, ingestion, rollups, replication, and updates.
 - **Prometheus metrics** about vakr itself: poll durations and lateness, spool fill, ingestion and rollup lag, and API load. A metric that can't be read disappears instead of reading zero.
 - **Acceptance evidence.** `vakr acceptance schedule`, `gaps`, and `coverage` compute, from vakr's own data, whether polls ran on time, what was missed and why, and how complete the data is.
 

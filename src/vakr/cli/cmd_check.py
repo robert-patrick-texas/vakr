@@ -11,8 +11,11 @@ releases ignore) keeps re-checking while the result is CRITICAL, instead of
 triggering a needless rollback (UPD-006). Every self-update sets that
 variable, so its presence also marks the update gate: there a CRITICAL from
 a host-setting check (``HOST_CHECKS``, such as ICMP permission) counts as a
-warning, because rolling the release back cannot fix the host. Monitoring
-agents never set it and see the CRITICAL.
+warning, because rolling the release back cannot fix the host. A service
+that systemd gave up on counts as CRITICAL in the gate of an older release's
+updater. The updater of this release knows which services ran before and
+watches those, so it says so (``WATCHED_ENV``) and gets a warning. Monitoring
+agents never set either and see the CRITICAL.
 
 Dependencies:
     vakr.health: Shared checks and Nagios rendering.
@@ -33,11 +36,15 @@ import time
 from collections.abc import Callable
 
 from vakr.cli.common import SubParsers
+from vakr.health import service_check
 from vakr.health.model import CheckResult, Status, nagios_line, worst
 from vakr.health.registry import HOST_CHECKS, run_checks
 
 RETRY_ENV = "VAKR_HEALTH_RETRY_FOR"
 """Environment variable self-update uses to pass the settle window."""
+
+WATCHED_ENV = "VAKR_HEALTH_SERVICES_WATCHED"
+"""Set by an updater that checks itself that the services that ran before run again (E.14)."""
 
 MAX_RETRY_SECONDS = 600
 RETRY_INTERVAL = 2.0
@@ -116,22 +123,25 @@ def settle(
 
 
 def for_update(results: tuple[CheckResult, ...]) -> tuple[CheckResult, ...]:
-    """Count host-setting failures as warnings, for the self-update gate.
+    """Count as warnings what the self-update gate must not roll back for.
 
     Args:
         results: One evaluation of all checks.
 
     Returns:
         tuple[CheckResult, ...]: The results, with each CRITICAL host check
-        reported as WARNING and saying why.
+        reported as WARNING and saying why, and a failed service too when the
+        updater watches the services itself.
 
     Raises:
         None
     """
-    note = " (a host setting: an update rollback cannot fix it)"
+    notes = dict.fromkeys(HOST_CHECKS, " (a host setting: an update rollback cannot fix it)")
+    if WATCHED_ENV in os.environ:
+        notes[service_check.NAME] = " (self-update checks the services that ran before)"
     return tuple(
-        CheckResult(r.name, Status.WARNING, r.summary + note, r.perfdata)
-        if r.name in HOST_CHECKS and r.status is Status.CRITICAL
+        CheckResult(r.name, Status.WARNING, r.summary + notes[r.name], r.perfdata)
+        if r.name in notes and r.status is Status.CRITICAL
         else r
         for r in results
     )

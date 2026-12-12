@@ -43,6 +43,7 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
+from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, ordered
 from vakr.query.overview_events import events
@@ -67,6 +68,8 @@ class DeviceScope:
         tag_id: Only devices with this tag.
         group_id: Only devices in this group.
         carrier: Only devices with an interface of this carrier (case-insensitive).
+        enterprise_circuit_id: Only devices with an interface of this circuit, compared
+            whole (case-insensitive); with a carrier, the same interface has both.
         admin_state: Only devices in this admin state.
     """
 
@@ -75,16 +78,34 @@ class DeviceScope:
     group_id: GroupId | None = None
     carrier: str | None = None
     admin_state: AdminState | None = None
+    enterprise_circuit_id: str | None = None
 
-    def matches(self, device: Device, carriers: set[str]) -> bool:
-        """Tell whether a device is in scope.
+    def circuits(self) -> InterfaceScope | None:
+        """Return the filter that one of a device's interfaces must pass.
+
+        Args:
+            None
+
+        Returns:
+            InterfaceScope | None: ``None`` when no circuit filter is set.
+
+        Raises:
+            None
+        """
+        if not (self.carrier or self.enterprise_circuit_id):
+            return None
+        return InterfaceScope(
+            carrier=self.carrier, enterprise_circuit_id=self.enterprise_circuit_id
+        )
+
+    def matches(self, device: Device) -> bool:
+        """Tell whether a device is in scope, apart from its circuits.
 
         Args:
             device: The device.
-            carriers: Case-folded carrier names on the device's interfaces.
 
         Returns:
-            bool: True when every set filter matches.
+            bool: True when every set filter of the device itself matches.
 
         Raises:
             None
@@ -93,7 +114,6 @@ class DeviceScope:
             (self.site_id is None or device.site_id == self.site_id)
             and (self.tag_id is None or self.tag_id in device.tags)
             and (self.group_id is None or self.group_id in device.groups)
-            and (self.carrier is None or self.carrier.casefold() in carriers)
             and (self.admin_state is None or device.admin_state is self.admin_state)
         )
 
@@ -237,16 +257,17 @@ class OverviewQueries(StatusQueries):
         include = request.include_retired or scope.admin_state is AdminState.RETIRED
         judged = self._judge(include_retired=include)
         index = self._index.get()
-        carriers: dict[object, set[str]] = {}
-        for i in index.interfaces:
-            if i.annotation.carrier:
-                carriers.setdefault(i.device_id, set()).add(i.annotation.carrier.casefold())
+        wanted = scope.circuits()
+        on_circuit = {
+            i.device_id for i in index.interfaces if wanted and wanted.circuit_ok(i.annotation)
+        }
         devices = {d.id: d for d in judged.inv.devices}
         chosen = [
             r
             for r in judged.rows
             if matches(r, request)
-            and scope.matches(devices[r.device_id], carriers.get(r.device_id, set()))
+            and scope.matches(devices[r.device_id])
+            and (wanted is None or r.device_id in on_circuit)
         ]
         listed = ordered(chosen, request.sort)
         page = listed[request.offset : request.offset + request.limit]

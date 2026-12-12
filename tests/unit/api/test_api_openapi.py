@@ -96,6 +96,7 @@ def test_api_t05_no_row_ids_in_the_contract() -> None:
             exempt = (name, field) in UUID_TEXT_FIELDS or field in (
                 "request_id",
                 "carrier_circuit_id",
+                "enterprise_circuit_id",
             )
             if (field == "id" or field.endswith("_id")) and not exempt:
                 text = json.dumps(spec)

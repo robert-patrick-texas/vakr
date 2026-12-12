@@ -260,7 +260,7 @@ A facts file lists interfaces; the keys match the rule match fields ([full examp
 device = { name = "edge-rtr1", address = "192.0.2.1", site = "nyc01", groups = ["wan-routers"] }
 interface = { ifindex = 20, ifname = "Vlan100", ifalias = "", iftype = 53, physical = false, admin_status = "up", oper_status = "up" }
 annotations = { tags = ["mgmt"] }          # optional: interest, high_priority, sticky, wan_circuit, display_rank, tags
-circuit = { carrier = "Carrier-X" }       # optional: carrier, carrier_circuit_id, contracted_bps
+circuit = { carrier = "Carrier-X" }       # optional: carrier, carrier_circuit_id, enterprise_circuit_id, circuit_type, port_mbps, down_mbps, up_mbps
 ```
 
 Status values may be names (`lower_layer_down` or `lowerLayerDown`) or the numbers the agent sends (`7`).

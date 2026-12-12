@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from tests.contract import contract_samples as samples
+from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
 from tests.unit.replication.repl_testkit import FakePrimary, open_store, puller, seed
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.errors import ValidationError
@@ -139,6 +140,27 @@ def test_mpos003_a_peer_copies_the_primary_exactly(pair) -> None:
     assert puller(fake, qf, record).pull_once() == "unchanged"
     assert fake.calls == ["metadata/state"]  # no pages when nothing changed
     assert _record(record).pulls == {"applied": 1, "unchanged": 1, "failed": 0}
+
+
+def test_mpos003_the_dead_contracted_rate_travels_with_its_row(pair, tmp_path: Path) -> None:
+    """MPOS-003, E.41 #17: the unread old column is part of the copy, so both nodes agree.
+
+    Args:
+        pair: The stores.
+        tmp_path: Where their databases are.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, _, record = pair
+    raw_write(tmp_path / "east.db", "UPDATE interface SET contracted_bps = 1544000")
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "applied"
+    stored = "SELECT DISTINCT contracted_bps FROM interface"
+    assert raw_rows(tmp_path / "west.db", stored) == [(1_544_000,)]
+    assert _digest(qf) == _digest(pf)
 
 
 def test_mpos003_changes_and_removals_follow_the_primary(pair) -> None:

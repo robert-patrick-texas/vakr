@@ -5,7 +5,7 @@
 [[interfaces]]
 device = { name = "edge-rtr1", address = "192.0.2.1", site = "nyc01", groups = ["wan-routers"] }
 interface = { ifindex = 1, ifname = "GigabitEthernet0/0/0", ifdescr = "GigabitEthernet0/0/0", ifalias = "ISP: Carrier-X 1G ckt ABC12345", iftype = 6, physical = true, admin_status = "up", oper_status = "up", addresses = ["198.51.100.2/30"] }
-circuit = { carrier = "Carrier-X", carrier_circuit_id = "ABC12345", contracted_bps = 1000000000 }
+circuit = { carrier = "Carrier-X", carrier_circuit_id = "ABC12345", enterprise_circuit_id = "ENT-0001", circuit_type = "internet", down_mbps = 1000, up_mbps = 500.5 }
 
 [[interfaces]]
 device = { name = "edge-rtr1", address = "192.0.2.1", site = "nyc01", groups = ["wan-routers"] }

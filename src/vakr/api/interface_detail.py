@@ -21,6 +21,7 @@ Example:
 
 from vakr.api.context import ApiContext
 from vakr.api.schemas import InterfaceDetail, InterfaceOut
+from vakr.domain.circuits import mbps_number
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import MAX_PAGE_LIMIT
@@ -51,7 +52,10 @@ def interface_out(iface: Interface) -> InterfaceOut:
         if_speed=iface.if_speed, if_high_speed=iface.if_high_speed, addresses=iface.addresses,
         lifecycle=iface.lifecycle.value, managed_by=iface.managed_by.kind.value,
         interest=a.interest.value, sticky=a.sticky, is_wan_circuit=a.is_wan_circuit,
-        carrier=a.carrier, carrier_circuit_id=a.carrier_circuit_id, contracted_bps=a.contracted_bps,
+        carrier=a.carrier, carrier_circuit_id=a.carrier_circuit_id,
+        enterprise_circuit_id=a.enterprise_circuit_id, circuit_type=a.circuit_type,
+        port_mbps=mbps_number(a.port_bps), down_mbps=mbps_number(a.down_bps),
+        up_mbps=mbps_number(a.up_bps),
         capacity_override_bps=a.capacity_override_bps, display_rank=a.display_rank,
         comment=iface.comment, created_at=iface.created_at, updated_at=iface.updated_at,
     )  # fmt: skip

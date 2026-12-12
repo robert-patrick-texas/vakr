@@ -27,7 +27,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from vakr.domain.enums import AddressFamily, InterestClass, ManagedByKind, ReachabilityStrategy
+from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID, MAX_MBPS, MIN_MBPS, mbps_number
+from vakr.domain.enums import (
+    AddressFamily,
+    CircuitType,
+    InterestClass,
+    ManagedByKind,
+    ReachabilityStrategy,
+)
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
 from vakr.inventory.edits.records import AnnotationRecord, DeviceRecord
 from vakr.inventory.errors import Issue
@@ -37,10 +44,13 @@ from vakr.query.jsonable import iso_utc
 
 _STRICT = ConfigDict(extra="forbid")
 Name = Annotated[str, Field(min_length=1, max_length=MAX_NAME)]
+EnterpriseCircuitId = Annotated[str, Field(min_length=1, max_length=MAX_ENTERPRISE_CIRCUIT_ID)]
 Labels = Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]],
                    Field(max_length=MAX_LIST_LENGTH)]  # fmt: skip
 Duration = Annotated[str, Field(min_length=1, max_length=32, description="Such as 60s, 5m, 1h.")]
 Comment = Annotated[str, Field(max_length=MAX_COMMENT)]
+Mbps = Annotated[float, Field(ge=float(MIN_MBPS), le=float(MAX_MBPS), strict=True,
+                             description="Mb/s, with at most two decimals.")]  # fmt: skip
 Rate = Annotated[int, Field(ge=1, le=2**63 - 1, description="Bits per second.")]
 Settable = Literal["enabled", "maintenance", "disabled"]
 """Admin states an edit sets; ``DELETE`` retires (META-009)."""
@@ -122,7 +132,11 @@ class AnnotationPatch(BaseModel):
     wan_circuit: bool | None = None
     carrier: Name | None = None
     carrier_circuit_id: Name | None = None
-    contracted_bps: Rate | None = None
+    enterprise_circuit_id: EnterpriseCircuitId | None = None
+    circuit_type: CircuitType | None = None
+    port_mbps: Mbps | None = None
+    down_mbps: Mbps | None = None
+    up_mbps: Mbps | None = None
     capacity_override_bps: Rate | None = None
     comment: Comment | None = None
     tags: Labels | None = Field(default=None, description="vakr tags; replaces the set.")
@@ -144,7 +158,11 @@ class AnnotationOut(BaseModel):
     wan_circuit: bool
     carrier: str | None
     carrier_circuit_id: str | None
-    contracted_bps: int | None
+    enterprise_circuit_id: str | None
+    circuit_type: CircuitType | None
+    port_mbps: float | None = Field(description="The circuit's port speed, in Mb/s.")
+    down_mbps: float | None = Field(description="Download rate (inbound), in Mb/s.")
+    up_mbps: float | None = Field(description="Upload rate (outbound), in Mb/s.")
     capacity_override_bps: int | None
     comment: str
     tags: list[str] = Field(description="Tags added in vakr.")
@@ -237,7 +255,10 @@ def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
         "editable": owner.kind is ManagedByKind.API, "interest": a.interest.value,
         "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "carrier": a.carrier,
-        "carrier_circuit_id": a.carrier_circuit_id, "contracted_bps": a.contracted_bps,
+        "carrier_circuit_id": a.carrier_circuit_id,
+        "enterprise_circuit_id": a.enterprise_circuit_id, "circuit_type": a.circuit_type,
+        "port_mbps": mbps_number(a.port_bps), "down_mbps": mbps_number(a.down_bps),
+        "up_mbps": mbps_number(a.up_bps),
         "capacity_override_bps": a.capacity_override_bps, "comment": i.comment,
         "tags": list(record.tags), "description_tags": list(record.description_tags),
         "classified": classified, "version": i.version, "updated_at": iso_utc(i.updated_at),

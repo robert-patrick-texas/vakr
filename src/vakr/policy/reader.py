@@ -8,7 +8,7 @@ rather than stopping at the first (section 11.4).
 
 Dependencies:
     vakr.policy.errors: The issue record.
-    vakr.domain.renamed_keys: The message for an unknown key.
+    vakr.domain.renamed_keys, circuits: The message for an unknown key, and Mb/s.
 
 Safety:
     Readers never evaluate or execute values; they only check types.
@@ -23,6 +23,8 @@ Example:
 from collections.abc import Collection, Mapping
 from typing import Any
 
+from vakr.domain.circuits import mbps_to_bps
+from vakr.domain.errors import ValidationError
 from vakr.domain.renamed_keys import unknown
 from vakr.policy.errors import PolicyIssue
 
@@ -146,6 +148,27 @@ class TableReader:
             self.problem(key, f"must be at most {high}")
             return None
         return value
+
+    def mbps(self, key: str) -> int | None:
+        """Read a circuit rate in Mb/s, with at most two decimals (E.41).
+
+        Args:
+            key: Key name, such as ``down_mbps``.
+
+        Returns:
+            int | None: The rate in bits per second, or ``None`` when absent or invalid.
+
+        Raises:
+            None
+        """
+        value = self.data.get(key)
+        if value is None:
+            return None
+        try:
+            return mbps_to_bps(value, key)
+        except ValidationError as exc:
+            self.problem(key, str(exc).removeprefix(f"{key} "))
+            return None
 
     def boolean(self, key: str) -> bool | None:
         """Read a boolean.

@@ -65,7 +65,7 @@ def metadata(tmp_path: Path) -> tuple[SqliteMetadataStore, MetadataUnitOfWorkFac
 
 
 def test_capacity_comes_from_interface_records(tmp_path: Path) -> None:
-    """RATE-009, RATE-T10: the override and the speeds are read per interface; a contract is not.
+    """RATE-009, RATE-T10: the override and the speeds are read per interface; a circuit is not.
 
     Args:
         tmp_path: Test directory.
@@ -78,7 +78,8 @@ def test_capacity_comes_from_interface_records(tmp_path: Path) -> None:
     """
     store, uow = metadata(tmp_path)
     device = samples.device()
-    note = InterfaceAnnotation(contracted_bps=50_000_000, capacity_override_bps=100_000_000)
+    note = InterfaceAnnotation(port_bps=80_000_000, down_bps=50_000_000, up_bps=20_000_000,
+                               capacity_override_bps=100_000_000)  # fmt: skip
     record = samples.interface(device.id, if_speed=10**9, if_high_speed=1000, annotation=note)
     with uow() as tx:
         tx.devices.add(device)

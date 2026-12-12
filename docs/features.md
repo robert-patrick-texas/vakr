@@ -93,7 +93,7 @@ Guides: [inventory](operations/inventory.md), [policies](operations/policies.md)
 - **Many devices at once:** select devices in the web UI and move them to a site, or retire them, in one all-or-nothing change of up to 500.
 - **Bulk import and export** of devices and interface annotations as CSV or TOML (`vakr inventory import` and `export`), with a plan before anything changes.
 - **Sites, tags, and groups** for browsing and filtering. Each site can record its own time zone, as information.
-- **Interface annotations:** interest class (high priority), sticky ordering, WAN circuit, carrier, carrier circuit ID, contracted rate, capacity override, and comments.
+- **Interface annotations:** interest class (high priority), sticky ordering, WAN circuit, the circuit (carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates), capacity override, and comments.
 - **Classification from descriptions.** Policy rules match interface descriptions and decide whether an interface is graphed, how important it is, and which tags it gets. `vakr policy explain` shows why a rule applied.
 - **Suppressed interfaces stay known.** An interface excluded from collection stays in the inventory, keeps its history, and is still rediscovered.
 

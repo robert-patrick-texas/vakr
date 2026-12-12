@@ -17,13 +17,14 @@ Example:
 from collections.abc import Mapping
 from typing import Any
 
+from vakr.domain.circuits import RATE_FIELDS, bps_to_mbps
 from vakr.domain.interfaces import Interface
 from vakr.inventory.edits.fields import parse_one
 from vakr.inventory.model import AnnotationEntry
 
 ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier",
-                   "carrier_circuit_id", "contracted_bps", "capacity_override_bps", "comment",
-                   "tags")  # fmt: skip
+                   "carrier_circuit_id", "enterprise_circuit_id", "circuit_type", *RATE_FIELDS,
+                   "capacity_override_bps", "comment", "tags")  # fmt: skip
 """Annotation fields an edit may set (META-007, META-011, META-013)."""
 
 _PLACEHOLDER = "-"  # an annotation table needs device and ifname; edits never use them
@@ -63,7 +64,9 @@ def annotation_table(iface: Interface, tags: tuple[str, ...]) -> dict[str, Any]:
     return {
         "interest": a.interest.value, "sticky": a.sticky, "wan_circuit": a.is_wan_circuit,
         "carrier": a.carrier, "carrier_circuit_id": a.carrier_circuit_id,
-        "contracted_bps": a.contracted_bps, "capacity_override_bps": a.capacity_override_bps,
+        "enterprise_circuit_id": a.enterprise_circuit_id, "circuit_type": a.circuit_type,
+        "port_mbps": bps_to_mbps(a.port_bps), "down_mbps": bps_to_mbps(a.down_bps),
+        "up_mbps": bps_to_mbps(a.up_bps), "capacity_override_bps": a.capacity_override_bps,
         "public_dashboard_eligible": a.public_dashboard, "display_rank": a.display_rank,
         "comment": iface.comment, "tags": list(tags),
     }  # fmt: skip

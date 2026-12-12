@@ -165,14 +165,27 @@ def test_meta013_interface_annotate_and_tag(root: Path, capsys: pytest.CaptureFi
     finally:
         opened.close()
     code, text = run(capsys, "interface", "annotate", "edge1", "gi0/0/0", "--high-priority",
-                     "--wan-circuit", "--carrier", "Example Carrier", "--contracted-bps",
-                     "100000000", "--tags", "uplink")  # fmt: skip
+                     "--wan-circuit", "--carrier", "Example Carrier", "--down-mbps",
+                     "100", "--up-mbps", "1.54", "--circuit-type", "internet",
+                     "--enterprise-circuit-id", "ENT-0001", "--tags", "uplink")  # fmt: skip
     assert code == 0, text
     assert "interest: primary" in text
-    assert "contracted_bps: 100000000" in text
+    assert "down_mbps: 100\n" in text
+    assert "up_mbps: 1.54\n" in text
+    assert "enterprise_circuit_id: ENT-0001" in text
+    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--up-mbps", "1.544")
+    assert (code, "up_mbps: takes at most two decimals" in text) == (1, True), text
+    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--up-mbps", "1e2")
+    assert (code, "up_mbps: must be a number of Mb/s" in text) == (1, True), text
+    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--up-mbps", "0")
+    assert (code, "up_mbps: must be from 0.01 to 10,000,000 Mb/s" in text) == (1, True), text
     code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--carrier", "",
                      "--json")  # fmt: skip
-    assert (code, json.loads(text)["carrier"]) == (0, None)
+    assert (code, json.loads(text)["carrier"], json.loads(text)["up_mbps"]) == (0, None, 1.54)
+    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--up-mbps", "",
+                     "--circuit-type", "", "--json")  # fmt: skip
+    cleared = json.loads(text)
+    assert (cleared["up_mbps"], cleared["circuit_type"], cleared["down_mbps"]) == (None, None, 100)
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/0", "Gi0/0/1", "--add", "core")
     assert (code, text.strip()) == (0, "tagged 2 interface(s), 0 already so")
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/1", "Gi0/0/9", "--add", "x")

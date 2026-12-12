@@ -141,8 +141,6 @@ Utilization is a rate divided by a capacity. Inbound and outbound traffic each h
 4. `ifHighSpeed`, converted from Mb/s;
 5. `ifSpeed`.
 
-Until the circuit fields of ADR-037 arrive, an interface's contracted rate is its circuit's rate in both directions.
-
 A speed of 0 means the agent does not know. An `ifSpeed` pinned at 4,294,967,295 means the link is faster than the field can hold. Neither value is used. With no usable source, rates are shown in absolute units and utilization is unavailable, flagged `CAPACITY_UNKNOWN` (RATE-010).
 
 A rate above 1.10 × what the port can carry is kept and flagged `RATE_EXCEEDS_CAPACITY` (RATE-009). What the port can carry is the capacity override, else the reported speed. The rate is never clipped: it usually means the configured capacity is wrong, which is worth seeing. A circuit's rate never sets this flag, because a circuit may burst above its rate. Such a burst reads above 100% and has no flag.

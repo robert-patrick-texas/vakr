@@ -26,8 +26,10 @@ Example:
 
 import json
 from collections.abc import Sequence
+from decimal import Decimal
 
 from vakr.config import project
+from vakr.domain.circuits import bps_to_mbps
 from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.inventory import Site
 from vakr.inventory.csv_codec import write_rows
@@ -53,7 +55,7 @@ def toml_string(text: str) -> str:
 
 
 def _value(value: object) -> str:
-    """Render a TOML value: string, list of strings, integer, or boolean.
+    """Render a TOML value: string, list of strings, number, or boolean.
 
     Args:
         value: The value.
@@ -66,7 +68,7 @@ def _value(value: object) -> str:
     """
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, int):
+    if isinstance(value, int | Decimal):
         return str(value)
     if isinstance(value, tuple):
         return "[" + ", ".join(toml_string(str(v)) for v in value) + "]"
@@ -168,7 +170,10 @@ def _annotation_pairs(stored: StoredInterface) -> list[tuple[str, object]]:
         ("device", stored.device), ("ifname", i.if_name), ("uuid", str(i.id)),
         ("interest", None if a.interest is InterestClass.SECONDARY else a.interest.value),
         ("wan_circuit", a.is_wan_circuit), ("sticky", a.sticky), ("carrier", a.carrier),
-        ("carrier_circuit_id", a.carrier_circuit_id), ("contracted_bps", a.contracted_bps),
+        ("carrier_circuit_id", a.carrier_circuit_id),
+        ("enterprise_circuit_id", a.enterprise_circuit_id), ("circuit_type", a.circuit_type),
+        ("port_mbps", bps_to_mbps(a.port_bps)), ("down_mbps", bps_to_mbps(a.down_bps)),
+        ("up_mbps", bps_to_mbps(a.up_bps)),
         ("capacity_override_bps", a.capacity_override_bps), ("display_rank", a.display_rank),
         ("public_dashboard_eligible", a.public_dashboard), ("tags", stored.tags),
         ("comment", i.comment),

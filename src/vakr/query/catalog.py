@@ -32,6 +32,7 @@ Example:
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from vakr.domain.checks import require_int
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
@@ -199,18 +200,7 @@ class CatalogQueries:
             ValidationError: If ``limit`` is out of range.
             StorageError: If the metadata store cannot be read.
         """
-        base = scope or InterfaceScope()
-        wan = InterfaceScope(
-            base.device_id,
-            base.site_id,
-            base.tag_id,
-            base.group_id,
-            base.carrier,
-            True,
-            base.interest,
-            base.lifecycle,
-            base.include_retired,
-        )
+        wan = replace(scope or InterfaceScope(), wan_only=True)
         return self.interface_list(
             InterfaceListRequest(
                 scope=wan, sort=InterfaceSort.NAME, limit=limit, collector_id=collector_id

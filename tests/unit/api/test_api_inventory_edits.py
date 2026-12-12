@@ -246,3 +246,50 @@ def test_meta013_annotate_tag_and_find_the_unclassified() -> None:
     assert sorted(r["ref"]["name"] for r in left) == ["Gi0/0/2", "Gi0/0/9"]
     mine = admin.get(f"{DEVICES}/{device.id}/interfaces", params={"unclassified": True}).json()
     assert sorted(r["ref"]["name"] for r in mine["rows"]) == ["Gi0/0/2", "Gi0/0/9"]
+
+
+def test_cfg014_a_circuit_through_the_api_and_the_lists_that_find_it() -> None:
+    """CFG-014, META-007, E.41: rates are JSON numbers, blank is null, and the ID filters lists.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    edge, core = (kit.fleet.device(n, poll_address=a)
+                  for n, a in (("edge1", "192.0.2.10"), ("core1", "192.0.2.11")))  # fmt: skip
+    wan = kit.fleet.interface(edge, "Gi0/0/0", if_index=1)
+    other = kit.fleet.interface(core, "Gi0/0/1", if_index=1)
+    url = f"/api/v1/interfaces/{wan.id}"
+    circuit = {"enterprise_circuit_id": "ENT-0001", "circuit_type": "internet",
+               "port_mbps": 1000, "down_mbps": 1.54, "up_mbps": None}  # fmt: skip
+    made = admin.patch(f"{url}/annotation", headers=csrf,
+                       json={"version": 1, "wan_circuit": True, "carrier": "Example ISP",
+                             **circuit})  # fmt: skip
+    assert made.status_code == 200, made.text
+    AnnotationOut.model_validate(made.json())
+    for answer in (made.json(), admin.get(url).json()["interface"]):
+        assert {k: answer[k] for k in circuit} == circuit  # one rate alone: the other stays null
+    for key, value in (("up_mbps", 1.544), ("up_mbps", "5"), ("up_mbps", True), ("down_mbps", 0),
+                       ("circuit_type", "satellite"), ("contracted_bps", 10**8)):  # fmt: skip
+        bad = admin.patch(f"{url}/annotation", json={"version": 2, key: value}, headers=csrf)
+        assert (bad.status_code, fields_of(bad)) == (422, [f"body.{key}"]), key
+    assert "contracted_bps is now down_mbps and up_mbps" in bad.text
+    admin.patch(f"/api/v1/interfaces/{other.id}/annotation", headers=csrf,
+                json={"version": 1, "carrier": "Example ISP"})  # fmt: skip
+    for path in ("interfaces", "wan-circuits"):
+        rows = admin.get(f"/api/v1/{path}", params={"enterprise_circuit_id": "ent-0001"}).json()
+        assert [r["ref"]["enterprise_circuit_id"] for r in rows["rows"]] == ["ENT-0001"], path
+        part = admin.get(f"/api/v1/{path}", params={"enterprise_circuit_id": "ENT-00"}).json()
+        assert part["rows"] == [], path  # compared whole
+    both = {"carrier": "Example ISP", "enterprise_circuit_id": "ENT-0001"}
+    devices = admin.get(DEVICES, params=both).json()["rows"]
+    assert [d["name"] for d in devices] == ["edge1"]
+    (hit,) = admin.get("/api/v1/search", params={"q": "ent-00"}).json()["hits"]
+    assert (hit["kind"], hit["label"], hit["matched"]) == (
+        "circuit", "ENT-0001", "enterprise_circuit_id")  # fmt: skip

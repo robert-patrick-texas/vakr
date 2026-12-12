@@ -133,7 +133,8 @@ def _annotations(interface: Interface, tags: tuple[str, ...]) -> tuple[Annotatio
         sticky=True if a.sticky else None, wan_circuit=True if a.is_wan_circuit else None,
         display_rank=a.display_rank, tags=tags,
     )  # fmt: skip
-    return annotations, Circuit(a.carrier, a.carrier_circuit_id, a.contracted_bps)
+    return annotations, Circuit(a.carrier, a.carrier_circuit_id, a.enterprise_circuit_id,
+                                a.circuit_type, a.port_bps, a.down_bps, a.up_bps)  # fmt: skip
 
 
 def stored_facts(

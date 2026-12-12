@@ -29,6 +29,7 @@ from datetime import datetime
 from uuid import UUID
 
 from vakr.api.paging import PageInfo
+from vakr.domain.enums import CircuitType
 from vakr.query import DeviceListView
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.views import CollectorHealthView, Reading
@@ -217,7 +218,11 @@ class InterfaceOut:
         is_wan_circuit: Marked as a WAN circuit.
         carrier: Circuit carrier.
         carrier_circuit_id: Carrier circuit ID.
-        contracted_bps: Contracted rate.
+        enterprise_circuit_id: The enterprise's own circuit ID.
+        circuit_type: What kind of circuit it is.
+        port_mbps: The circuit's port speed in Mb/s.
+        down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.
+        up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.
         capacity_override_bps: Operator capacity override.
         display_rank: Ordering hint, lower first.
         comment: Operator comment.
@@ -243,7 +248,11 @@ class InterfaceOut:
     is_wan_circuit: bool
     carrier: str | None
     carrier_circuit_id: str | None
-    contracted_bps: int | None
+    enterprise_circuit_id: str | None
+    circuit_type: CircuitType | None
+    port_mbps: float | None
+    down_mbps: float | None
+    up_mbps: float | None
     capacity_override_bps: int | None
     display_rank: int | None
     comment: str

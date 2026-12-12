@@ -49,7 +49,7 @@ def test_mig002_schema_8_upgrades_with_the_renamed_values(tmp_path: Path) -> Non
     aus = s.site("Austin", code="AUS1")
     device = s.device(site_id=dal.id, tags=frozenset(), groups=frozenset())
     circuit = InterfaceAnnotation(is_wan_circuit=True, carrier="Example ISP",
-                                  carrier_circuit_id="CKT-0001", contracted_bps=10**8)  # fmt: skip
+                                  carrier_circuit_id="CKT-0001")  # fmt: skip
     wan = s.interface(device.id, "Gi1", annotation=circuit)
     lan = s.interface(device.id, "Gi2")
     store = migrated_store(current)

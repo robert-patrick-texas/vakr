@@ -29,6 +29,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from vakr.domain.addressing import require_poll_address
+from vakr.domain.circuits import RATE_FIELDS
 from vakr.domain.enums import AddressFamily
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import parse_uuid
@@ -43,7 +44,8 @@ _LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")  # the keyword tag rule
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 _FIELD = {"interval": "interval_s", "discovery_interval": "discovery_interval_s",
-          "high_priority": "interest", "public_dashboard_eligible": "public_dashboard"}  # fmt: skip
+          "high_priority": "interest", "public_dashboard_eligible": "public_dashboard",
+          **RATE_FIELDS}  # fmt: skip
 """Entry field of each key whose name differs; every other key names its field."""
 
 
@@ -67,13 +69,14 @@ def given_fields(
     return frozenset(_FIELD.get(str(k), str(k)) for k in present if k in allowed)
 
 
-def name(r: TableReader, key: str, *, required: bool = False) -> str | None:
-    """Read a trimmed single-line name of at most ``MAX_NAME`` characters.
+def name(r: TableReader, key: str, *, required: bool = False, limit: int = MAX_NAME) -> str | None:
+    """Read a trimmed single-line name of at most ``limit`` characters.
 
     Args:
         r: The table reader.
         key: Key name.
         required: Whether the key must be present.
+        limit: Most characters.
 
     Returns:
         str | None: The name, or ``None`` when absent or invalid.
@@ -83,8 +86,8 @@ def name(r: TableReader, key: str, *, required: bool = False) -> str | None:
     """
     raw = r.text(key, required=required)
     value = None if raw is None else raw.strip()
-    if raw is not None and (not value or len(value) > MAX_NAME or _CONTROL.search(value)):
-        r.problem(key, f"must be 1-{MAX_NAME} characters on one line")
+    if raw is not None and (not value or len(value) > limit or _CONTROL.search(value)):
+        r.problem(key, f"must be 1-{limit} characters on one line")
         return None
     return value
 

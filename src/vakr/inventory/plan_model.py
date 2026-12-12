@@ -17,7 +17,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
+from vakr.domain.circuits import RATE_FIELDS, bps_to_mbps
 from vakr.inventory.model import AnnotationEntry, DeviceEntry, SiteEntry
+
+_RATE_KEYS = {field: key for key, field in RATE_FIELDS.items()}
 
 
 class Action(StrEnum):
@@ -120,8 +123,27 @@ def _show(value: object) -> str:
     return str(value)
 
 
+def _as_typed(pair: tuple[str, object, object]) -> tuple[str, object, object]:
+    """Word a circuit's stored rate as a person types it: ``down_mbps``, in Mb/s (E.41).
+
+    Args:
+        pair: ``(field, stored, wanted)``.
+
+    Returns:
+        tuple[str, object, object]: The pair, unchanged for any other field.
+
+    Raises:
+        None
+    """
+    name, *values = pair
+    if (key := _RATE_KEYS.get(name)) is None:
+        return pair
+    old, new = (bps_to_mbps(v) if isinstance(v, int) else None for v in values)
+    return key, old, new
+
+
 def diff(pairs: Sequence[tuple[str, object, object]]) -> tuple[str, ...]:
-    """List ``field: old -> new`` for every pair that differs.
+    """List ``field: old -> new`` for every pair that differs; a circuit's rates in Mb/s.
 
     Args:
         pairs: ``(field, stored, wanted)`` triples.
@@ -134,6 +156,6 @@ def diff(pairs: Sequence[tuple[str, object, object]]) -> tuple[str, ...]:
     """
     return tuple(
         "comment changed" if name == "comment" else f"{name}: {_show(old)} -> {_show(new)}"
-        for name, old, new in pairs
+        for name, old, new in map(_as_typed, pairs)
         if old != new
     )

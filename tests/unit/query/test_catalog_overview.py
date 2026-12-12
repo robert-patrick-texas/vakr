@@ -3,7 +3,7 @@
 Requirement and test IDs: UI-017 and DASH-001 (primary interfaces first),
 API-005 and API-T02 (stable paging, totals, no duplicates), SEC-019 (no
 patterns, bounded text), 12.1 search kinds, DASH-002 and UI-008 (WAN with
-carrier, circuit, contracted rate), UI-009 (browse by site, tag, group,
+carrier, circuit, capacity), UI-009 (browse by site, tag, group,
 carrier, admin state), UI-014 (unavailable feeds say so), TIME-005
 (freshness counts).
 
@@ -54,7 +54,11 @@ def _fleet() -> Fleet:
         fleet.interface(core, f"Gi0/0/{n}", if_type=6, if_high_speed=1000)
     fleet.interface(edge, "Gi0/0/3", if_type=6, if_high_speed=1000, annotation=PRIMARY)
     wan = InterfaceAnnotation(
-        is_wan_circuit=True, carrier="ACME", carrier_circuit_id="CKT-77", contracted_bps=50_000_000
+        is_wan_circuit=True,
+        carrier="ACME",
+        carrier_circuit_id="CKT-77",
+        enterprise_circuit_id="ENT-9",
+        down_bps=50_000_000,
     )
     fleet.interface(
         core, "Gi0/1/0", if_type=6, if_high_speed=100, annotation=wan, if_alias="ACME uplink"

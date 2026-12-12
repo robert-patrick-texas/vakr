@@ -25,6 +25,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from vakr.config.loader import load_effective_config
+from vakr.domain.circuits import bps_to_mbps
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.edits.records import AnnotationRecord, DeviceRecord
 from vakr.inventory.settings import checks_for
@@ -117,7 +118,10 @@ def annotation_lines(record: AnnotationRecord) -> list[str]:
     i, a = record.interface, record.interface.annotation
     pairs = (("interest", a.interest.value), ("sticky", a.sticky),
              ("wan_circuit", a.is_wan_circuit), ("carrier", a.carrier),
-             ("carrier_circuit_id", a.carrier_circuit_id), ("contracted_bps", a.contracted_bps),
+             ("carrier_circuit_id", a.carrier_circuit_id),
+             ("enterprise_circuit_id", a.enterprise_circuit_id), ("circuit_type", a.circuit_type),
+             ("port_mbps", bps_to_mbps(a.port_bps)), ("down_mbps", bps_to_mbps(a.down_bps)),
+             ("up_mbps", bps_to_mbps(a.up_bps)),
              ("capacity_override_bps", a.capacity_override_bps), ("tags", ", ".join(record.tags)),
              ("description_tags", ", ".join(record.description_tags)),
              ("comment", i.comment))  # fmt: skip

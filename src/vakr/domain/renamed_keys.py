@@ -22,16 +22,34 @@ Example:
 
 from collections.abc import Collection
 
-RENAMED = {
-    "provider": "carrier",
-    "circuit_id": "carrier_circuit_id",
-    "timezone": "time_zone",
-    "include_provider_patterns": "include_carrier_patterns",
-    "exclude_provider_patterns": "exclude_carrier_patterns",
-    "include_circuit_id_patterns": "include_carrier_circuit_id_patterns",
-    "exclude_circuit_id_patterns": "exclude_carrier_circuit_id_patterns",
+RENAMED: dict[str, tuple[str, ...]] = {
+    "provider": ("carrier",),
+    "circuit_id": ("carrier_circuit_id",),
+    "timezone": ("time_zone",),
+    "contracted_bps": ("down_mbps", "up_mbps"),
+    "include_provider_patterns": ("include_carrier_patterns",),
+    "exclude_provider_patterns": ("exclude_carrier_patterns",),
+    "include_circuit_id_patterns": ("include_carrier_circuit_id_patterns",),
+    "exclude_circuit_id_patterns": ("exclude_carrier_circuit_id_patterns",),
 }
-"""Each old name and the name it has now; a policy rule's short form holds a field's name."""
+"""Each old name and what took its place; a policy rule's short form holds a field's name."""
+
+
+def renamed(key: str, allowed: Collection[str]) -> str | None:
+    """Return what took an old key's place, where the same table or body takes that.
+
+    Args:
+        key: The key that was refused.
+        allowed: Keys that are taken there.
+
+    Returns:
+        str | None: Such as ``"carrier"`` or ``"down_mbps and up_mbps"``.
+
+    Raises:
+        None
+    """
+    new = RENAMED.get(key, ())
+    return " and ".join(new) if new and set(new) <= set(allowed) else None
 
 
 def unknown(key: str, allowed: Collection[str], what: str = "key") -> str:
@@ -48,7 +66,6 @@ def unknown(key: str, allowed: Collection[str], what: str = "key") -> str:
     Raises:
         None
     """
-    new = RENAMED.get(key)
-    if new in allowed:
+    if new := renamed(key, allowed):
         return f"unknown {what}; it is now {new}"
     return f"unknown {what}; expected one of: {', '.join(sorted(allowed))}"

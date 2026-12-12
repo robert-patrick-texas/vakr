@@ -34,6 +34,7 @@ from uuid import UUID
 from vakr.domain.enums import (
     AddressFamily,
     AdminState,
+    CircuitType,
     InterestClass,
     ManagedByKind,
     ReachabilityStrategy,
@@ -132,7 +133,11 @@ class AnnotationEntry:
         sticky: Sticky flag (LIFE-007).
         carrier: Carrier or ISP.
         carrier_circuit_id: Carrier circuit ID.
-        contracted_bps: Contracted rate, bits per second.
+        enterprise_circuit_id: The enterprise's own circuit ID.
+        circuit_type: What kind of circuit it is.
+        port_bps: The circuit's port speed, bits per second (``port_mbps`` in files).
+        down_bps: Download rate, bits per second (``down_mbps``).
+        up_bps: Upload rate, bits per second (``up_mbps``).
         capacity_override_bps: Capacity to use instead of ``ifSpeed``.
         public_dashboard: Eligible for public dashboards.
         display_rank: Ordering hint; lower first.
@@ -152,7 +157,11 @@ class AnnotationEntry:
     sticky: bool = False
     carrier: str | None = None
     carrier_circuit_id: str | None = None
-    contracted_bps: int | None = None
+    enterprise_circuit_id: str | None = None
+    circuit_type: CircuitType | None = None
+    port_bps: int | None = None
+    down_bps: int | None = None
+    up_bps: int | None = None
     capacity_override_bps: int | None = None
     public_dashboard: bool = False
     display_rank: int | None = None

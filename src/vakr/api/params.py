@@ -22,12 +22,13 @@ Example:
 
 from dataclasses import replace
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, NamedTuple
 from uuid import UUID
 
 from fastapi import Depends, Query
 
 from vakr.api.paging import DEFAULT_PAGE_LIMIT, MAX_CURSOR_LENGTH, MAX_PAGE_LIMIT
+from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import CollectorId, GroupId, SiteId, TagId
 from vakr.domain.series import MAX_SERIES_POINTS
@@ -104,11 +105,47 @@ def graph_request(
     )
 
 
+class CircuitFilter(NamedTuple):
+    """The circuit filters that the device and interface lists share (E.41)."""
+
+    carrier: str | None
+    enterprise_circuit_id: str | None
+
+
+NO_CIRCUIT_FILTER = CircuitFilter(None, None)
+
+
+def circuit_filter(
+    carrier: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
+    enterprise_circuit_id: Annotated[
+        str | None,
+        Query(max_length=MAX_ENTERPRISE_CIRCUIT_ID,
+              description="The enterprise's own circuit ID, compared whole."),
+    ] = None,
+) -> CircuitFilter:  # fmt: skip
+    """Read the circuit filters.
+
+    Args:
+        carrier: Only circuits of this carrier.
+        enterprise_circuit_id: Only circuits with this ID.
+
+    Returns:
+        CircuitFilter: The filters; empty text does not filter.
+
+    Raises:
+        None
+    """
+    return CircuitFilter(carrier or None, enterprise_circuit_id or None)
+
+
+type Circuit = Annotated[CircuitFilter, Depends(circuit_filter)]
+
+
 def interface_scope(
     site: Annotated[UUID | None, Query(description="Site UUID.")] = None,
     tag: Annotated[UUID | None, Query(description="Tag UUID.")] = None,
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
-    carrier: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
+    circuit: Circuit = NO_CIRCUIT_FILTER,
     wan: Annotated[bool, Query(description="Only WAN circuits.")] = False,
     interest: Annotated[InterestClass | None, Query(description="primary = high priority.")] = None,
     lifecycle: InterfaceLifecycle | None = None,
@@ -120,7 +157,7 @@ def interface_scope(
         site: Only interfaces at this site.
         tag: Only interfaces with this tag, or on a device with it.
         group: Only interfaces of devices in this group.
-        carrier: Only circuits of this carrier.
+        circuit: Only circuits of this carrier, and with this enterprise circuit ID.
         wan: Only WAN circuits.
         interest: Only this interest class.
         lifecycle: Only this lifecycle state.
@@ -136,7 +173,8 @@ def interface_scope(
         site_id=SiteId(site) if site else None,
         tag_id=TagId(tag) if tag else None,
         group_id=GroupId(group) if group else None,
-        carrier=carrier or None,
+        carrier=circuit.carrier,
+        enterprise_circuit_id=circuit.enterprise_circuit_id,
         wan_only=wan,
         interest=interest,
         lifecycle=lifecycle,
@@ -167,7 +205,7 @@ def device_scope(
     site: Annotated[UUID | None, Query(description="Site UUID.")] = None,
     tag: Annotated[UUID | None, Query(description="Tag UUID.")] = None,
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
-    carrier: Annotated[str | None, Query(max_length=SEARCH_TEXT_MAX)] = None,
+    circuit: Circuit = NO_CIRCUIT_FILTER,
     admin_state: AdminState | None = None,
 ) -> DeviceScope | None:
     """Build a device scope (UI-009), or ``None`` when no filter is given.
@@ -176,7 +214,8 @@ def device_scope(
         site: Only devices at this site.
         tag: Only devices with this tag.
         group: Only devices in this group.
-        carrier: Only devices with an interface of this carrier.
+        circuit: Only devices with an interface of this carrier, and with this enterprise
+            circuit ID; with both, the same interface has both.
         admin_state: Only devices in this admin state.
 
     Returns:
@@ -185,12 +224,13 @@ def device_scope(
     Raises:
         None
     """
-    if not (site or tag or group or carrier or admin_state):
+    if not (site or tag or group or any(circuit) or admin_state):
         return None
     return DeviceScope(
         site_id=SiteId(site) if site else None,
         tag_id=TagId(tag) if tag else None,
         group_id=GroupId(group) if group else None,
-        carrier=carrier or None,
+        carrier=circuit.carrier,
+        enterprise_circuit_id=circuit.enterprise_circuit_id,
         admin_state=admin_state,
     )

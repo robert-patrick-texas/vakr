@@ -289,6 +289,7 @@ def matches_text(index: CatalogIndex, iface: Interface, needle: str) -> bool:
         iface.if_descr,
         a.carrier or "",
         a.carrier_circuit_id or "",
+        a.enterprise_circuit_id or "",
         site.name if site else "",
     )
     return any(needle in t.casefold() for t in texts)

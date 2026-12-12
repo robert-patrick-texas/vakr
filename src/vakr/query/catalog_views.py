@@ -41,6 +41,7 @@ class InterfaceRef:
         site: Site name (the interface's override, else the device's), if any.
         carrier: Circuit carrier, if annotated.
         carrier_circuit_id: Carrier circuit ID, if annotated.
+        enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
         markers: ``sticky``, ``WAN``, ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
     """
@@ -54,6 +55,7 @@ class InterfaceRef:
     site: str | None
     carrier: str | None
     carrier_circuit_id: str | None
+    enterprise_circuit_id: str | None
     markers: tuple[str, ...]
     lifecycle: str
 

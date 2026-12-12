@@ -19,7 +19,7 @@ soft change that keeps every observation and history entry (META-009).
 
 Dependencies:
     dataclasses: Frozen, slotted records with ``__post_init__`` invariants.
-    vakr.domain.checks, addressing, timestamps: Shared invariant checks.
+    vakr.domain.checks, addressing, circuits, timestamps: Shared invariant checks.
 
 Safety:
     No field holds credentials. Descriptions are operator-visible text.
@@ -45,7 +45,8 @@ from vakr.domain.checks import (
     require_uuid,
     require_uuid_set,
 )
-from vakr.domain.enums import InterestClass, InterfaceLifecycle
+from vakr.domain.circuits import require_rate
+from vakr.domain.enums import CircuitType, InterestClass, InterfaceLifecycle
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId, SiteId, TagId
 from vakr.domain.ownership import ManagedBy, require_record
@@ -98,7 +99,12 @@ class InterfaceAnnotation:
         is_wan_circuit: The interface is a WAN circuit (``wan_circuit`` in files).
         carrier: ISP or carrier name.
         carrier_circuit_id: Carrier circuit ID.
-        contracted_bps: Contracted or committed rate, bits per second.
+        enterprise_circuit_id: The enterprise's own circuit ID; both ends may share one.
+        circuit_type: What kind of circuit it is.
+        port_bps: The circuit's port speed, bits per second.
+        down_bps: Download rate, for inbound traffic, bits per second.
+        up_bps: Upload rate, for outbound traffic, bits per second. A blank rate
+            stays blank here; views read the other one (E.41 decision 12).
         capacity_override_bps: Capacity to use instead of ``ifSpeed``.
         site_override: Site for this interface when it differs from the device's.
         public_dashboard: Eligible for public dashboards (invariant 12).
@@ -110,7 +116,11 @@ class InterfaceAnnotation:
     is_wan_circuit: bool = False
     carrier: str | None = None
     carrier_circuit_id: str | None = None
-    contracted_bps: int | None = None
+    enterprise_circuit_id: str | None = None
+    circuit_type: CircuitType | None = None
+    port_bps: int | None = None
+    down_bps: int | None = None
+    up_bps: int | None = None
     capacity_override_bps: int | None = None
     site_override: SiteId | None = None
     public_dashboard: bool = False
@@ -133,7 +143,11 @@ class InterfaceAnnotation:
         require_bool(self.is_wan_circuit, "is_wan_circuit")
         require_name(self.carrier, "carrier", optional=True)
         require_name(self.carrier_circuit_id, "carrier_circuit_id", optional=True)
-        require_int(self.contracted_bps, "contracted_bps", minimum=1, optional=True)
+        require_name(self.enterprise_circuit_id, "enterprise_circuit_id", optional=True)
+        require_enum(self.circuit_type, CircuitType, "circuit_type", optional=True)
+        require_rate(self.port_bps, "port_bps")
+        require_rate(self.down_bps, "down_bps")
+        require_rate(self.up_bps, "up_bps")
         require_int(self.capacity_override_bps, "capacity_override_bps", minimum=1, optional=True)
         require_uuid(self.site_override, "site_override", optional=True)
         require_bool(self.public_dashboard, "public_dashboard")

@@ -104,8 +104,10 @@ def test_sample_is_valid_and_canonical() -> None:
          "inventory.toml: interface_annotations[0].provider: unknown key; it is now carrier"),
         ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\nhigh_priority = true\n'
          'interest = "secondary"\n', "contradicts interest = 'secondary'"),
-        ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\ncontracted_bps = 0\n',
-         "interface_annotations[0].contracted_bps"),
+        ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\ndown_mbps = 1.544\n',
+         "interface_annotations[0].down_mbps: takes at most two decimals"),
+        ('[[interface_annotations]]\ndevice = "r1"\nifname = "Gi1"\ncontracted_bps = 10\n',
+         "interface_annotations[0].contracted_bps: unknown key; it is now down_mbps and up_mbps"),
         ('devices = 3\n', "inventory.toml: devices: expected an array of tables"),
         ('[extra]\n', "inventory.toml: extra: unknown key"),
     ],

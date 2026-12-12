@@ -6,8 +6,8 @@ pattern, so no input can make matching expensive (SEC-019); it is at most
 
 - devices by name, poll address, or UUID;
 - interfaces by ``ifName``, ``ifAlias``, ``ifDescr``, or UUID;
-- sites by name or code; carriers and circuit IDs from interface
-  annotations; tags and groups by name.
+- sites by name or code; carriers, carrier circuit IDs and enterprise circuit
+  IDs from interface annotations; tags and groups by name.
 
 Each kind keeps at most ``per_kind`` hits in natural order, with the full
 match count in ``totals``. Interface and circuit hits carry the interface
@@ -99,7 +99,7 @@ def _devices(index: CatalogIndex, needle: str) -> list[SearchHit]:
 
 
 def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list[SearchHit]]:
-    """Match interfaces by names, alias, description, or UUID, and circuits by circuit ID.
+    """Match interfaces by names, alias, description, or UUID, and circuits by either circuit ID.
 
     Args:
         index: The inventory.
@@ -133,8 +133,9 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                     ),
                 )
             )
-        circuit = i.annotation.carrier_circuit_id
-        if circuit and needle in circuit.casefold():
+        ids = (("carrier_circuit_id", ref.carrier_circuit_id or ""),
+               ("enterprise_circuit_id", ref.enterprise_circuit_id or ""))  # fmt: skip
+        if matched := _first(needle, ids):
             detail = " ".join(x for x in (ref.carrier, label) if x)
             circuits.append(
                 (
@@ -142,9 +143,9 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                     SearchHit(
                         SearchKind.CIRCUIT,
                         str(i.id),
-                        circuit,
+                        dict(ids)[matched],
                         detail,
-                        "carrier_circuit_id",
+                        matched,
                         i.device_id,
                         i.id,
                     ),

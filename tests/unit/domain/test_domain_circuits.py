@@ -104,6 +104,7 @@ def test_e41_every_storable_rate_survives_the_round_trip(hundredths: int) -> Non
         None
     """
     mbps = bps_to_mbps(hundredths * 10_000)
+    assert mbps is not None
     assert mbps_to_bps(mbps, "port_mbps") == hundredths * 10_000
     assert mbps_to_bps(float(mbps), "port_mbps") == hundredths * 10_000
 

@@ -90,12 +90,12 @@ def test_meta011_annotation_rows_and_high_priority_alias() -> None:
         None
     """
     raw = (
-        b"device,ifname,high_priority,wan_circuit,contracted_bps,display_rank,tags,alias,"
-        b"managed_by\nedge1,Gi0/0/0,TRUE,False,100000000,0,transit;isp,anything,api:api\n"
+        b"device,ifname,high_priority,wan_circuit,down_mbps,display_rank,tags,alias,"
+        b"managed_by\nedge1,Gi0/0/0,TRUE,False,100.5,0,transit;isp,anything,api:api\n"
     )
     (note,) = parse_import(raw, "notes.csv", None, None).annotations
-    assert (note.interest, note.wan_circuit, note.contracted_bps, note.display_rank) == (
-        InterestClass.PRIMARY, False, 100_000_000, 0)  # fmt: skip
+    assert (note.interest, note.wan_circuit, note.down_bps, note.display_rank) == (
+        InterestClass.PRIMARY, False, 100_500_000, 0)  # fmt: skip
     assert note.tags == ("isp", "transit")
     assert "interest" in note.given
     assert "alias" not in note.given  # export-only: never written
@@ -114,14 +114,13 @@ def test_every_cell_error_is_located_by_row_and_column() -> None:
     Raises:
         None
     """
-    raw = (b"device,ifname,interest,high_priority,sticky,contracted_bps,capacity_override_bps,"
+    raw = (b"device,ifname,interest,high_priority,sticky,down_mbps,capacity_override_bps,"
            b"display_rank,managed_by,uuid,tags\n"
            b"e1,Gi1,primary,false,maybe,1E+11,12345678901234567890,-1,owner,not-a-uuid,bad tag\n"
            b",Gi2,,,,,,,,,\n")  # fmt: skip
     assert problems(raw, "notes.csv") == [
         "notes.csv: row 2, column sticky: expected true or false",
-        "notes.csv: row 2, column contracted_bps: is in scientific notation; format the column as "
-        "text so every digit is kept",
+        "notes.csv: row 2, column down_mbps: expected Mb/s in plain digits, such as 100 or 1.54",
         "notes.csv: row 2, column capacity_override_bps: at most 18 digits",
         "notes.csv: row 2, column display_rank: expected a whole number, such as 100000000",
         "notes.csv: row 2, column managed_by: expected an owner such as api:api or "

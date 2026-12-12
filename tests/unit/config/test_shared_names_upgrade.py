@@ -14,6 +14,7 @@ Example:
 
 import pytest
 
+from tests.contract.contracted_rates import ABOVE_THE_BOUND, ROUNDED
 from vakr.app.collector.inventory_service import load_policy
 from vakr.cli.main import main
 from vakr.config import project
@@ -95,6 +96,7 @@ NEW_NAMES = (
     ("\ntimezone =", "\ntime_zone ="),
     ("\nprovider =", "\ncarrier ="),
     ("\ncircuit_id =", "\ncarrier_circuit_id ="),
+    ("\ncontracted_bps = 100000000\n", "\ndown_mbps = 100.0\nup_mbps = 100.0\n"),
     ("match.provider", "match.carrier"),
     ("match.circuit_id", "match.carrier_circuit_id"),
     ("{ provider", "{ carrier"),
@@ -212,7 +214,7 @@ def test_a_file_at_version_three_may_not_use_an_old_name(
     assert f"{path}: interface_policy.rules[0].{refusal}\n" in capsys.readouterr().err
 
 
-def _old_keys() -> dict[str, str]:
+def _old_keys() -> dict[str, tuple[str, ...]]:
     """List every key that the renames reach, from the parsers' own key tables.
 
     A shorthand key holds a match field's name, so it is renamed with the field.
@@ -221,7 +223,7 @@ def _old_keys() -> dict[str, str]:
         None
 
     Returns:
-        dict[str, str]: The old path of each key to the new one.
+        dict[str, tuple[str, ...]]: The old path of each key to the new ones.
 
     Raises:
         None
@@ -238,13 +240,16 @@ def _old_keys() -> dict[str, str]:
         "time_zone": "timezone",
         "carrier": "provider",
         "carrier_circuit_id": "circuit_id",
+        "down_mbps": "contracted_bps",  # one rate became two
+        "up_mbps": "contracted_bps",
     }
-    return {
-        f"{table}{key.replace(field, before[field])}": f"{table}{key}"
-        for table, keys in fields.items()
-        for key, field in keys.items()
-        if field in before
-    }
+    found: dict[str, tuple[str, ...]] = {}
+    for table, keys in fields.items():
+        for key, field in sorted(keys.items()):
+            if field in before:
+                old = f"{table}{key.replace(field, before[field])}"
+                found[old] = (*found.get(old, ()), f"{table}{key}")
+    return found
 
 
 def test_the_migrations_and_the_messages_hold_every_rename() -> None:
@@ -260,11 +265,109 @@ def test_the_migrations_and_the_messages_hold_every_rename() -> None:
         None
     """
     migrated = {
-        operation.params["from"]: operation.params["to"]
+        operation.params["from"]: tuple(operation.params.get("into", [operation.params.get("to")]))
         for migration in project.migrations()
         for operation in migration.operations
-        if operation.op == "rename" and "[]" in operation.params["from"]
+        if operation.op in {"rename", "split"} and "[]" in operation.params["from"]
     }
     assert migrated == _old_keys()
-    leaves = {old.rpartition(".")[2]: new.rpartition(".")[2] for old, new in _old_keys().items()}
+    leaves = {
+        old.rpartition(".")[2]: tuple(path.rpartition(".")[2] for path in new)
+        for old, new in _old_keys().items()
+    }
     assert leaves == RENAMED
+
+
+def _circuits(*rates: int) -> str:
+    """Write an old ``inventory.toml`` with one circuit for each contracted rate.
+
+    Args:
+        *rates: Contracted rates in bit/s.
+
+    Returns:
+        str: The file.
+
+    Raises:
+        None
+    """
+    device = '[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
+    return device + "".join(
+        f'[[interface_annotations]]\ndevice = "r1"\nifname = "Gi0/{n}"\ncontracted_bps = {rate}\n'
+        for n, rate in enumerate(rates)
+    )
+
+
+def test_a_contracted_rate_rounds_in_a_file_as_it_does_in_storage(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.41 #17, CFGM-T06: both migrations round alike, so ``apply`` finds no change nobody made.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.config_dir / "inventory.toml"
+    path.write_text(_circuits(*ROUNDED))
+    in_memory = read_inventory(path)
+    assert in_memory is not None
+    assert [(a.down_bps, a.up_bps) for a in in_memory.annotations] == [
+        (rate, rate) for rate in ROUNDED.values()
+    ]
+    assert main(["config", "upgrade"]) == 0, capsys.readouterr().err
+    assert "contracted_bps" not in path.read_text()
+    assert read_inventory(path) == in_memory
+
+
+@pytest.mark.parametrize("version", ["", "config_version = 3\n"], ids=["no version", "version 3"])
+def test_a_rate_already_in_mbps_is_never_scaled(root: InstallPaths, version: str) -> None:
+    """E.41 #17: a file with no version counts as version 1, yet its ``down_mbps`` is Mb/s.
+
+    Args:
+        root: Relocated installation.
+        version: The file's version line, if any.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.config_dir / "inventory.toml"
+    path.write_text(version + _circuits(0).replace("contracted_bps = 0", "down_mbps = 100"))
+    found = read_inventory(path)
+    assert found is not None
+    (entry,) = found.annotations
+    assert (entry.down_bps, entry.up_bps) == (100_000_000, None)
+    assert main(["config", "upgrade"]) == 0
+    assert "\ndown_mbps = 100\n" in path.read_text()
+
+
+@pytest.mark.parametrize("rate", ABOVE_THE_BOUND)
+def test_a_contracted_rate_above_the_bound_stops_the_file_upgrade(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str], rate: int
+) -> None:
+    """E.41 #17, CFGM-003: it can only be a typing error, so it is named and nothing is written.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+        rate: A contracted rate above 10 Tb/s.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.config_dir / "inventory.toml"
+    path.write_text(_circuits(10**8, rate))
+    assert main(["config", "upgrade"]) != 0
+    said = capsys.readouterr().err
+    assert "interface_annotations[1].down_mbps: must be from 0.01 to 10,000,000 Mb/s" in said
+    assert path.read_text() == _circuits(10**8, rate)

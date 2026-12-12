@@ -2,8 +2,8 @@
 
 ``annotate DEVICE IFNAME`` sets an interface's annotation: interest
 (``--high-priority`` is the alias of ``--interest primary``, META-011),
-sticky, WAN circuit, carrier, circuit ID, contracted rate, capacity
-override, comment, and vakr tags. An option given as ``""`` clears its
+sticky, WAN circuit, the circuit's carrier, IDs, type and rates (in Mb/s,
+E.41), capacity override, comment, and vakr tags. An option given as ``""`` clears its
 field. ``tag DEVICE IFNAME... --add T --remove T`` adds and removes vakr
 tags on several interfaces of one device at once, all or nothing.
 
@@ -35,7 +35,8 @@ from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.device_edit_support import fields_from, print_record
 from vakr.cli.inventory_support import EXIT_OK, guarded, local_actor, require_store
 from vakr.cli.node_guard import refused_on_peer
-from vakr.domain.enums import InterestClass
+from vakr.domain.circuits import RATE_FIELDS, mbps_from_text
+from vakr.domain.enums import CircuitType, InterestClass
 from vakr.domain.errors import NotFoundError
 from vakr.domain.interfaces import Interface
 from vakr.inventory.edits.annotations import AnnotationEditor
@@ -44,7 +45,8 @@ from vakr.ports.clock import SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
 SCALARS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier", "carrier_circuit_id",
-           "contracted_bps", "capacity_override_bps", "comment")  # fmt: skip
+           "enterprise_circuit_id", "circuit_type", *RATE_FIELDS, "capacity_override_bps",
+           "comment")  # fmt: skip
 """Options that set one ``[[interface_annotations]]`` field each."""
 
 
@@ -68,9 +70,14 @@ def register_edits(actions: Any) -> None:
              ("wan-circuit", "a WAN circuit"))  # fmt: skip
     for flag, what in flags:
         note.add_argument(f"--{flag}", action=argparse.BooleanOptionalAction, help=what)
-    for flag in ("carrier", "carrier-circuit-id", "comment"):
+    for flag in ("carrier", "carrier-circuit-id", "enterprise-circuit-id", "comment"):
         note.add_argument(f"--{flag}")
-    note.add_argument("--contracted-bps", help="contracted rate in bit/s")
+    note.add_argument("--circuit-type", choices=[*(t.value for t in CircuitType), ""],
+                      metavar="TYPE", help=", ".join(CircuitType))  # fmt: skip
+    rates = (("port", "the circuit's port speed"), ("down", "download rate, for inbound traffic"),
+             ("up", "upload rate, for outbound traffic"))  # fmt: skip
+    for flag, what in rates:
+        note.add_argument(f"--{flag}-mbps", metavar="MBPS", help=f"{what}, in Mb/s")
     note.add_argument("--capacity-override-bps", help="capacity to use instead of ifSpeed")
     note.add_argument("--tags", help="comma-separated vakr tags; replaces them")
     note.add_argument("--json", action="store_true", help="print JSON instead of text")
@@ -90,16 +97,19 @@ def _changes(args: argparse.Namespace) -> dict[str, Any]:
         args: Parsed options.
 
     Returns:
-        dict[str, Any]: The fields; rates given as digits become integers.
+        dict[str, Any]: The fields; rates given as digits become numbers.
 
     Raises:
         None
     """
     found = fields_from(args, SCALARS)
-    for key in ("contracted_bps", "capacity_override_bps"):
-        value = found.get(key)
-        if isinstance(value, str) and value.isdigit():
-            found[key] = int(value)
+    override = found.get("capacity_override_bps")
+    if isinstance(override, str) and override.isdigit():
+        found["capacity_override_bps"] = int(override)
+    for key in RATE_FIELDS:
+        text = found.get(key)
+        if isinstance(text, str) and (mbps := mbps_from_text(text)) is not None:
+            found[key] = mbps  # the parser refuses what is left as text
     return found
 
 

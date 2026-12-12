@@ -208,7 +208,12 @@ def test_interface_invariants(overrides: dict[str, Any]) -> None:
         {"interest": "primary"},
         {"sticky": 1},
         {"carrier": ""},
-        {"contracted_bps": 0},
+        {"down_bps": 0},
+        {"up_bps": 1_544_000},  # E.41: not a whole number of 0.01 Mb/s
+        {"port_bps": 10**13 + 10_000},
+        {"down_bps": True},
+        {"circuit_type": "mpls"},
+        {"enterprise_circuit_id": " ENT-1"},
         {"display_rank": -1},
         {"site_override": "dal1"},
     ],

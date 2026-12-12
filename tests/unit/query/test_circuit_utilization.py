@@ -1,9 +1,8 @@
-"""Utilization against a circuit's rate, in every view (RATE-008, RATE-T10, E.41 #13, #14, #16).
+"""Utilization against a circuit's rate, in every view (RATE-008, E.41 #12, #13, #16).
 
 A 1 Gb/s port carries a circuit of 100 Mb/s down and 20 Mb/s up. Each view
 measures inbound against 100 Mb/s and outbound against 20 Mb/s, and names
-the source. The collector's flag and its counter-wrap check never see the
-circuit.
+the source. RATE-T10 is in ``test_col_circuit_burst.py``.
 
 Dependencies:
     pytest; tests.unit.query.history_testkit, query_testkit.
@@ -30,30 +29,21 @@ from tests.unit.query.history_testkit import (
 from tests.unit.query.query_testkit import Fleet
 from vakr.api.export_rankings import export_ranking
 from vakr.cli.status_render import render_detail
-from vakr.domain.enums import CounterFamily, UptimeContinuity
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
-from vakr.domain.quality import Quality
-from vakr.logic.baseline import RateContext
-from vakr.logic.capacity import CapacityInputs
-from vakr.logic.circuit_capacity import CircuitRates
-from vakr.logic.counters import CounterSample
-from vakr.logic.rates import compute_rates
 from vakr.query import DeviceDetailView, ExportFormat, GraphKind, from_jsonable, to_jsonable
-from vakr.query import interface_capacity as module
 from vakr.query.catalog_order import InterfaceListRequest, InterfaceSort
 from vakr.query.graph_build import CAPACITY_NOTE
-from vakr.query.interface_capacity import capacity_of
 
 DOWN, UP = 100_000_000, 20_000_000
-WAN = InterfaceAnnotation(is_wan_circuit=True, contracted_bps=DOWN)
+WAN = InterfaceAnnotation(is_wan_circuit=True, down_bps=DOWN, up_bps=UP)
 
 
 @pytest.fixture
-def fleet(monkeypatch: pytest.MonkeyPatch) -> tuple[Fleet, Interface]:
+def fleet() -> tuple[Fleet, Interface]:
     """Build one circuit whose rates differ: 50 Mb/s in, 15 Mb/s out, on a 1 Gb/s port.
 
     Args:
-        monkeypatch: Gives the marked circuit two rates, which storage cannot hold yet.
+        None
 
     Returns:
         tuple: The fleet and the circuit's interface.
@@ -61,9 +51,6 @@ def fleet(monkeypatch: pytest.MonkeyPatch) -> tuple[Fleet, Interface]:
     Raises:
         None
     """
-    monkeypatch.setattr(
-        module, "circuit_rates", lambda a: CircuitRates(DOWN, UP) if a == WAN else CircuitRates()
-    )
     found, device, _ = physical_fleet()
     wan = found.interface(device, "Gi0/0/2", if_type=ETHERNET, if_high_speed=1000, annotation=WAN)
     found.poll(device)
@@ -152,11 +139,22 @@ def test_12_6_graphs_draw_two_lines_and_scale_each_direction(
     )
 
 
-def test_e41_a_contracted_rate_is_the_capacity_both_ways() -> None:
-    """E.41 #13, #17: a full 100 Mb/s circuit on a 1 Gb/s port reads 100%; so does a tunnel's.
+@pytest.mark.parametrize(
+    ("note", "source"),
+    [
+        (InterfaceAnnotation(down_bps=DOWN), "circuit rate"),
+        (InterfaceAnnotation(up_bps=DOWN), "circuit rate"),
+        (InterfaceAnnotation(port_bps=DOWN), "circuit port speed"),
+    ],
+)
+def test_e41_one_stated_capacity_covers_both_directions(
+    note: InterfaceAnnotation, source: str
+) -> None:
+    """E.41 #12, #13: a full 100 Mb/s circuit on a 1 Gb/s port reads 100%; so does a tunnel's.
 
     Args:
-        None
+        note: A circuit with one stated rate.
+        source: The label the views show.
 
     Returns:
         None
@@ -165,43 +163,13 @@ def test_e41_a_contracted_rate_is_the_capacity_both_ways() -> None:
         None
     """
     built, device, _ = physical_fleet()
-    note = InterfaceAnnotation(contracted_bps=DOWN)
     port = built.interface(device, "Gi0/0/2", if_type=ETHERNET, if_high_speed=1000, annotation=note)
     tunnel = built.interface(device, "Tu1", if_type=TUNNEL, if_speed=100_000, annotation=note)
     for iface in (port, tunnel):
         minutes(built, iface, range(15, 0, -1), in_bps=1e8, out_bps=1e7)
-        cap = capacity_of(iface)
-        assert cap is not None
-        assert (cap.inbound, cap.inbound.label) == (cap.outbound, "circuit rate")
     rows = rankings(built).top_utilization().rows
     assert [(r.interface.name, r.in_p95_pct, r.out_p95_pct) for r in rows] == [
         ("Gi0/0/2", 100.0, 10.0),
         ("Tu1", 100.0, 10.0),
     ]
-
-
-def test_rate_t10_a_burst_above_the_circuit_rate_sets_no_flag() -> None:
-    """RATE-T10: 200 Mb/s on a 100 Mb/s circuit reads 200%, unflagged; the port could carry it.
-
-    Args:
-        None
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    built, device, _ = physical_fleet()
-    note = InterfaceAnnotation(contracted_bps=DOWN)
-    wan = built.interface(device, "Gi0/0/2", if_type=ETHERNET, if_high_speed=1000, annotation=note)
-    samples = [CounterSample(CounterFamily.HC64, in_octets=n) for n in (0, 200_000_000 * 60 // 8)]
-    port = CapacityInputs(if_high_speed_mbps=wan.if_high_speed)
-    result = compute_rates(*samples, RateContext(60.0, 60.0, UptimeContinuity.CONTINUOUS, port))
-    assert Quality.RATE_EXCEEDS_CAPACITY not in result.quality
-    built.poll(device)
-    built.sample(wan, in_bps=result.in_octets.rate, quality=result.quality)
-    detail = built.queries().device_detail("core1")
-    assert detail is not None
-    row = next(r for r in detail.interfaces if r.name == "Gi0/0/2")
-    assert row.in_util.text == "200.0%"
+    assert {(r.in_capacity_source, r.out_capacity_source) for r in rows} == {(source, source)}

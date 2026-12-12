@@ -12,7 +12,7 @@
   why (DASH-005).
 - ``GET /api/v1/high-priority``: primary-interest interfaces (DASH-001).
 - ``GET /api/v1/wan-circuits``: WAN circuits with carrier, circuit, and
-  contracted rate, in name order; group by ``ref.carrier`` or ``ref.site``
+  capacity, in name order; group by ``ref.carrier`` or ``ref.site``
   (DASH-002).
 - ``GET /api/v1/search?q=``: plain substring search over devices,
   interfaces, sites, carriers, circuits, tags, and groups; interface hits
@@ -33,6 +33,7 @@ Example:
     True
 """
 
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -214,7 +215,7 @@ async def wan_circuits(
     Args:
         _: The caller.
         context: The services.
-        scope: Site, tag, group, carrier filters (WAN only is always applied).
+        scope: Site, tag, group, carrier, circuit filters (WAN only is always applied).
         collector: Position whose current values to show.
         limit: Page size (500 by default, so one page covers a typical site list).
         cursor: ``page.next_cursor`` of the previous page.
@@ -225,11 +226,8 @@ async def wan_circuits(
     Raises:
         ValidationError: If a bound is broken (422).
     """
-    wan = InterfaceScope(scope.device_id, scope.site_id, scope.tag_id, scope.group_id,
-                         scope.carrier, True, scope.interest, scope.lifecycle,
-                         scope.include_retired)  # fmt: skip
-    request = InterfaceListRequest("", wan, InterfaceSort.NAME, offset_of(cursor), limit,
-                                   collector_id(collector))  # fmt: skip
+    request = InterfaceListRequest("", replace(scope, wan_only=True), InterfaceSort.NAME,
+                                   offset_of(cursor), limit, collector_id(collector))  # fmt: skip
     return await _list(context, request)
 
 

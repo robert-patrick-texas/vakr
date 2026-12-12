@@ -64,6 +64,16 @@
             "title": "Changes",
             "type": "array"
           },
+          "circuit_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CircuitType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "classified": {
             "description": "False: not yet classified (META-013).",
             "title": "Classified",
@@ -72,17 +82,6 @@
           "comment": {
             "title": "Comment",
             "type": "string"
-          },
-          "contracted_bps": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contracted Bps"
           },
           "description_tags": {
             "description": "Tags from description keywords.",
@@ -101,9 +100,32 @@
             "title": "Device Id",
             "type": "string"
           },
+          "down_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Download rate (inbound), in Mb/s.",
+            "title": "Down Mbps"
+          },
           "editable": {
             "title": "Editable",
             "type": "boolean"
+          },
+          "enterprise_circuit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Circuit Id"
           },
           "id": {
             "format": "uuid",
@@ -128,6 +150,18 @@
             "title": "Managed By Source",
             "type": "string"
           },
+          "port_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The circuit's port speed, in Mb/s.",
+            "title": "Port Mbps"
+          },
           "sticky": {
             "title": "Sticky",
             "type": "boolean"
@@ -139,6 +173,18 @@
             },
             "title": "Tags",
             "type": "array"
+          },
+          "up_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upload rate (outbound), in Mb/s.",
+            "title": "Up Mbps"
           },
           "updated_at": {
             "format": "date-time",
@@ -168,7 +214,11 @@
           "wan_circuit",
           "carrier",
           "carrier_circuit_id",
-          "contracted_bps",
+          "enterprise_circuit_id",
+          "circuit_type",
+          "port_mbps",
+          "down_mbps",
+          "up_mbps",
           "capacity_override_bps",
           "comment",
           "tags",
@@ -225,6 +275,16 @@
             ],
             "title": "Carrier Circuit Id"
           },
+          "circuit_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CircuitType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "comment": {
             "anyOf": [
               {
@@ -237,19 +297,32 @@
             ],
             "title": "Comment"
           },
-          "contracted_bps": {
+          "down_mbps": {
             "anyOf": [
               {
-                "description": "Bits per second.",
-                "maximum": 9.223372036854776e+18,
-                "minimum": 1.0,
-                "type": "integer"
+                "description": "Mb/s, with at most two decimals.",
+                "maximum": 10000000.0,
+                "minimum": 0.01,
+                "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Contracted Bps"
+            "title": "Down Mbps"
+          },
+          "enterprise_circuit_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Circuit Id"
           },
           "high_priority": {
             "anyOf": [
@@ -272,6 +345,20 @@
                 "type": "null"
               }
             ]
+          },
+          "port_mbps": {
+            "anyOf": [
+              {
+                "description": "Mb/s, with at most two decimals.",
+                "maximum": 10000000.0,
+                "minimum": 0.01,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port Mbps"
           },
           "sticky": {
             "anyOf": [
@@ -301,6 +388,20 @@
             ],
             "description": "vakr tags; replaces the set.",
             "title": "Tags"
+          },
+          "up_mbps": {
+            "anyOf": [
+              {
+                "description": "Mb/s, with at most two decimals.",
+                "maximum": 10000000.0,
+                "minimum": 0.01,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up Mbps"
           },
           "version": {
             "description": "The version this change is based on (DB-003).",
@@ -441,6 +542,20 @@
         ],
         "title": "CheckInfo",
         "type": "object"
+      },
+      "CircuitType": {
+        "description": "What kind of circuit an interface carries (META-007, E.41); hirdir uses the same words.",
+        "enum": [
+          "internet",
+          "mpls",
+          "point_to_point",
+          "dark_fiber",
+          "wavelength",
+          "voice",
+          "other"
+        ],
+        "title": "CircuitType",
+        "type": "string"
       },
       "CollectorHealthView": {
         "description": "A collector's latest self-report, as the header shows it (TUI-009, OBS-002).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    state: Health state, ``unavailable`` when the report is stale, or missing.\n    age: Age of the latest report.\n    spool: Spool fill level, when reported.",
@@ -3016,7 +3131,7 @@
         "type": "object"
       },
       "InterfaceOut": {
-        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: ``primary`` (high priority) or ``secondary``.\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    carrier: Circuit carrier.\n    carrier_circuit_id: Carrier circuit ID.\n    contracted_bps: Contracted rate.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
+        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: ``primary`` (high priority) or ``secondary``.\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    carrier: Circuit carrier.\n    carrier_circuit_id: Carrier circuit ID.\n    enterprise_circuit_id: The enterprise's own circuit ID.\n    circuit_type: What kind of circuit it is.\n    port_mbps: The circuit's port speed in Mb/s.\n    down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.\n    up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
         "properties": {
           "addresses": {
             "items": {
@@ -3058,20 +3173,19 @@
             ],
             "title": "Carrier Circuit Id"
           },
-          "comment": {
-            "title": "Comment",
-            "type": "string"
-          },
-          "contracted_bps": {
+          "circuit_type": {
             "anyOf": [
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/CircuitType"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Contracted Bps"
+            ]
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "string"
           },
           "created_at": {
             "format": "date-time",
@@ -3093,6 +3207,28 @@
               }
             ],
             "title": "Display Rank"
+          },
+          "down_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Down Mbps"
+          },
+          "enterprise_circuit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Circuit Id"
           },
           "id": {
             "format": "uuid",
@@ -3182,9 +3318,31 @@
             "title": "Managed By",
             "type": "string"
           },
+          "port_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port Mbps"
+          },
           "sticky": {
             "title": "Sticky",
             "type": "boolean"
+          },
+          "up_mbps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up Mbps"
           },
           "updated_at": {
             "format": "date-time",
@@ -3211,7 +3369,11 @@
           "is_wan_circuit",
           "carrier",
           "carrier_circuit_id",
-          "contracted_bps",
+          "enterprise_circuit_id",
+          "circuit_type",
+          "port_mbps",
+          "down_mbps",
+          "up_mbps",
           "capacity_override_bps",
           "display_rank",
           "comment",
@@ -3222,7 +3384,7 @@
         "type": "object"
       },
       "InterfaceRef": {
-        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
+        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
         "properties": {
           "alias": {
             "title": "Alias",
@@ -3262,6 +3424,17 @@
             "format": "uuid",
             "title": "Device Id",
             "type": "string"
+          },
+          "enterprise_circuit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Circuit Id"
           },
           "interface_id": {
             "format": "uuid",
@@ -3305,6 +3478,7 @@
           "site",
           "carrier",
           "carrier_circuit_id",
+          "enterprise_circuit_id",
           "markers",
           "lifecycle"
         ],
@@ -7548,6 +7722,22 @@
           },
           {
             "in": "query",
+            "name": "admin_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AdminState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admin State"
+            }
+          },
+          {
+            "in": "query",
             "name": "carrier",
             "required": false,
             "schema": {
@@ -7564,19 +7754,22 @@
             }
           },
           {
+            "description": "The enterprise's own circuit ID, compared whole.",
             "in": "query",
-            "name": "admin_state",
+            "name": "enterprise_circuit_id",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/AdminState"
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Admin State"
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
             }
           },
           {
@@ -9349,23 +9542,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "carrier",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 256,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Carrier"
-            }
-          },
-          {
             "description": "Only WAN circuits.",
             "in": "query",
             "name": "wan",
@@ -9419,6 +9595,42 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carrier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            }
+          },
+          {
+            "description": "The enterprise's own circuit ID, compared whole.",
+            "in": "query",
+            "name": "enterprise_circuit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
             }
           }
         ],
@@ -10153,23 +10365,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "carrier",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 256,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Carrier"
-            }
-          },
-          {
             "description": "Only WAN circuits.",
             "in": "query",
             "name": "wan",
@@ -10223,6 +10418,42 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carrier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            }
+          },
+          {
+            "description": "The enterprise's own circuit ID, compared whole.",
+            "in": "query",
+            "name": "enterprise_circuit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
             }
           }
         ],
@@ -12508,23 +12739,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "carrier",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 256,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Carrier"
-            }
-          },
-          {
             "description": "Only WAN circuits.",
             "in": "query",
             "name": "wan",
@@ -12578,6 +12792,42 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carrier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            }
+          },
+          {
+            "description": "The enterprise's own circuit ID, compared whole.",
+            "in": "query",
+            "name": "enterprise_circuit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
             }
           }
         ],
@@ -12746,23 +12996,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "carrier",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 256,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Carrier"
-            }
-          },
-          {
             "description": "Only WAN circuits.",
             "in": "query",
             "name": "wan",
@@ -12816,6 +13049,42 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carrier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            }
+          },
+          {
+            "description": "The enterprise's own circuit ID, compared whole.",
+            "in": "query",
+            "name": "enterprise_circuit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
             }
           }
         ],
@@ -14067,23 +14336,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "carrier",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 256,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Carrier"
-            }
-          },
-          {
             "description": "Only WAN circuits.",
             "in": "query",
             "name": "wan",
@@ -14137,6 +14389,42 @@
               "default": false,
               "title": "Include Retired",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carrier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            }
+          },
+          {
+            "description": "The enterprise's own circuit ID, compared whole.",
+            "in": "query",
+            "name": "enterprise_circuit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
             }
           }
         ],

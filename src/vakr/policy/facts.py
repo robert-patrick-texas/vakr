@@ -31,7 +31,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from vakr.domain.enums import IfAdminStatus, IfOperStatus, InterestClass
+from vakr.domain.enums import CircuitType, IfAdminStatus, IfOperStatus, InterestClass
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,12 +79,20 @@ class Circuit:
     Attributes:
         carrier: Carrier or ISP name.
         carrier_circuit_id: Carrier circuit identifier.
-        contracted_bps: Contracted rate in bits per second.
+        enterprise_circuit_id: The enterprise's own circuit identifier.
+        circuit_type: What kind of circuit it is.
+        port_bps: The circuit's port speed in bits per second.
+        down_bps: Download rate in bits per second.
+        up_bps: Upload rate in bits per second.
     """
 
     carrier: str | None = None
     carrier_circuit_id: str | None = None
-    contracted_bps: int | None = None
+    enterprise_circuit_id: str | None = None
+    circuit_type: CircuitType | None = None
+    port_bps: int | None = None
+    down_bps: int | None = None
+    up_bps: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

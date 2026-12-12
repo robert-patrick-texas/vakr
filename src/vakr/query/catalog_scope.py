@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, GroupId, SiteId, TagId
-from vakr.domain.interfaces import Interface
+from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_views import InterfaceRef
@@ -45,6 +45,7 @@ class InterfaceScope:
         tag_id: Only interfaces with this tag, or on a device with it.
         group_id: Only interfaces of devices in this group.
         carrier: Only circuits of this carrier (case-insensitive).
+        enterprise_circuit_id: Only circuits with this ID, compared whole (case-insensitive).
         wan_only: Only WAN circuits.
         interest: Only this interest class.
         lifecycle: Only this lifecycle state; overrides ``include_retired``.
@@ -62,6 +63,7 @@ class InterfaceScope:
     lifecycle: InterfaceLifecycle | None = None
     include_retired: bool = False
     unclassified: bool = False
+    enterprise_circuit_id: str | None = None
 
     def _inventory_ok(self, index: CatalogIndex, iface: Interface) -> bool:
         """Apply the device, site, tag, and group filters.
@@ -113,7 +115,7 @@ class InterfaceScope:
         return self._annotation_ok(iface) and self._inventory_ok(index, iface)
 
     def _annotation_ok(self, iface: Interface) -> bool:
-        """Apply the WAN, carrier, and "not yet classified" filters.
+        """Apply the WAN, circuit, and "not yet classified" filters.
 
         Args:
             iface: The interface.
@@ -127,8 +129,22 @@ class InterfaceScope:
         a = iface.annotation
         if (self.wan_only and not a.is_wan_circuit) or (self.unclassified and classified(iface)):
             return False
-        wanted = self.carrier.casefold() if self.carrier else None
-        return wanted is None or (a.carrier or "").casefold() == wanted
+        return self.circuit_ok(a)
+
+    def circuit_ok(self, a: InterfaceAnnotation) -> bool:
+        """Apply the carrier and enterprise circuit ID filters.
+
+        Args:
+            a: An interface's annotation.
+
+        Returns:
+            bool: True when each one that is set matches, without regard to case.
+
+        Raises:
+            None
+        """
+        pairs = ((self.carrier, a.carrier), (self.enterprise_circuit_id, a.enterprise_circuit_id))
+        return all(not want or (have or "").casefold() == want.casefold() for want, have in pairs)
 
 
 def classified(iface: Interface) -> bool:
@@ -186,7 +202,8 @@ def interface_ref(index: CatalogIndex, iface: Interface) -> InterfaceRef:
     return InterfaceRef(
         iface.id, iface.device_id, device.name if device else str(iface.device_id),
         display_name(iface), iface.if_alias, iface.if_descr, site.name if site else None,
-        a.carrier, a.carrier_circuit_id, markers_of(iface), iface.lifecycle.value,
+        a.carrier, a.carrier_circuit_id, a.enterprise_circuit_id, markers_of(iface),
+        iface.lifecycle.value,
     )  # fmt: skip
 
 

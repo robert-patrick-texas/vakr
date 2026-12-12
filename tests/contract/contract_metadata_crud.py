@@ -18,6 +18,7 @@ from tests.contract import contract_samples as s
 from vakr.domain.enums import (
     AddressFamily,
     AdminState,
+    CircuitType,
     InterestClass,
     InterfaceLifecycle,
     ReachabilityStrategy,
@@ -78,8 +79,9 @@ class MetadataCrudContract:
             comment="to ISP", tags=frozenset({tag.id}), description_tags=frozenset({tag.id}),
             annotation=InterfaceAnnotation(interest=InterestClass.PRIMARY, sticky=True,
                 is_wan_circuit=True, carrier="Carrier", carrier_circuit_id="C-1",
-                contracted_bps=10**9, capacity_override_bps=5 * 10**8, site_override=site.id,
-                public_dashboard=True, display_rank=1),
+                enterprise_circuit_id="ENT-1", circuit_type=CircuitType.MPLS, port_bps=10**9,
+                down_bps=10**8, up_bps=1_540_000, capacity_override_bps=5 * 10**8,
+                site_override=site.id, public_dashboard=True, display_rank=1),
         )  # fmt: skip
         pol, col = s.policy(), s.collector()
         gone = s.site("Closed DC9", code="CLS9", retired=True)  # E.37: the soft delete

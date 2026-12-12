@@ -27,7 +27,8 @@ from collections.abc import Mapping
 from enum import IntEnum
 from typing import Any
 
-from vakr.domain.enums import IfAdminStatus, IfOperStatus
+from vakr.domain.circuits import RATE_FIELDS
+from vakr.domain.enums import CircuitType, IfAdminStatus, IfOperStatus
 from vakr.policy.errors import PolicyIssue, raise_if_any
 from vakr.policy.facts import Annotations, Circuit, InterfaceFacts
 from vakr.policy.reader import TableReader
@@ -49,7 +50,8 @@ _INTERFACE_KEYS = (
     "oper_status",
 )
 _ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "display_rank", "tags")
-_CIRCUIT_KEYS = ("carrier", "carrier_circuit_id", "contracted_bps")
+_CIRCUIT_KEYS = ("carrier", "carrier_circuit_id", "enterprise_circuit_id", "circuit_type",
+                 *RATE_FIELDS)  # fmt: skip
 
 
 def _status[T: IntEnum](reader: TableReader, key: str, enum: type[T]) -> T | None:
@@ -100,6 +102,33 @@ def _addresses(reader: TableReader) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _circuit(table: object, path: str, issues: list[PolicyIssue]) -> Circuit:
+    """Read the circuit metadata (META-007).
+
+    Args:
+        table: The ``circuit`` table as loaded.
+        path: Dotted location.
+        issues: List that problems are appended to.
+
+    Returns:
+        Circuit: The circuit; unset values are ``None``.
+
+    Raises:
+        None
+    """
+    reader = TableReader(table, path, issues, _CIRCUIT_KEYS)
+    kind = reader.choice("circuit_type", [t.value for t in CircuitType])
+    return Circuit(
+        carrier=reader.text("carrier"),
+        carrier_circuit_id=reader.text("carrier_circuit_id"),
+        enterprise_circuit_id=reader.text("enterprise_circuit_id"),
+        circuit_type=None if kind is None else CircuitType(kind),
+        port_bps=reader.mbps("port_mbps"),
+        down_bps=reader.mbps("down_mbps"),
+        up_bps=reader.mbps("up_mbps"),
+    )
+
+
 def _annotations(table: object, path: str, issues: list[PolicyIssue]) -> Annotations:
     """Read the explicit vakr annotations.
 
@@ -144,7 +173,6 @@ def _interface(entry: object, path: str, issues: list[PolicyIssue]) -> Interface
     iface = TableReader(
         outer.data.get("interface", {}), outer.at("interface"), issues, _INTERFACE_KEYS
     )
-    circuit = TableReader(outer.data.get("circuit", {}), outer.at("circuit"), issues, _CIRCUIT_KEYS)
     name = device.text("name", required=True)
     facts = InterfaceFacts(
         device_name=name or "",
@@ -164,11 +192,7 @@ def _interface(entry: object, path: str, issues: list[PolicyIssue]) -> Interface
         annotations=_annotations(
             outer.data.get("annotations", {}), outer.at("annotations"), issues
         ),
-        circuit=Circuit(
-            carrier=circuit.text("carrier"),
-            carrier_circuit_id=circuit.text("carrier_circuit_id"),
-            contracted_bps=circuit.integer("contracted_bps", 1),
-        ),
+        circuit=_circuit(outer.data.get("circuit", {}), outer.at("circuit"), issues),
     )
     return facts if name else None
 

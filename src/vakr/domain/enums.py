@@ -114,6 +114,18 @@ class InterestClass(StrEnum):
     SECONDARY = "secondary"
 
 
+class CircuitType(StrEnum):
+    """What kind of circuit an interface carries (META-007, E.41); hirdir uses the same words."""
+
+    INTERNET = "internet"
+    MPLS = "mpls"
+    POINT_TO_POINT = "point_to_point"
+    DARK_FIBER = "dark_fiber"
+    WAVELENGTH = "wavelength"
+    VOICE = "voice"
+    OTHER = "other"
+
+
 class ReachabilityStrategy(StrEnum):
     """How ICMP results gate SNMP collection for a device (ICMP-006..014)."""
 

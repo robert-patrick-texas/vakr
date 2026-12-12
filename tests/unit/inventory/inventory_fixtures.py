@@ -61,7 +61,8 @@ high_priority = true
 wan_circuit = true
 carrier = "Example Carrier"
 carrier_circuit_id = "CKT-0001"
-contracted_bps = 100000000
+down_mbps = 100
+up_mbps = 100
 """
 
 

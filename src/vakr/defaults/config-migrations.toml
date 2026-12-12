@@ -56,11 +56,15 @@ operations = [
 [[migrations]]
 from = 2
 to = 3
-description = "The shared names of sites and circuits: time_zone, carrier, and carrier_circuit_id (ADR-037)"
+description = "The shared names of sites and circuits: time_zone, carrier, and carrier_circuit_id; a contracted rate in bit/s becomes down_mbps and up_mbps, in Mb/s with two decimals (ADR-037)"
 operations = [
     { op = "rename", from = "sites[].timezone", to = "sites[].time_zone" },
     { op = "rename", from = "interface_annotations[].provider", to = "interface_annotations[].carrier" },
     { op = "rename", from = "interface_annotations[].circuit_id", to = "interface_annotations[].carrier_circuit_id" },
+    # Scale before the split: a file without a version counts as version 1, and one that
+    # already says down_mbps must keep its number.
+    { op = "scale", key = "interface_annotations[].contracted_bps", factor = 0.000001, decimals = 2 },
+    { op = "split", from = "interface_annotations[].contracted_bps", into = ["interface_annotations[].down_mbps", "interface_annotations[].up_mbps"] },
     { op = "rename", from = "interface_policy.rules[].match.provider", to = "interface_policy.rules[].match.carrier" },
     { op = "rename", from = "interface_policy.rules[].match.circuit_id", to = "interface_policy.rules[].match.carrier_circuit_id" },
     { op = "rename", from = "interface_policy.rules[].include_provider_patterns", to = "interface_policy.rules[].include_carrier_patterns" },

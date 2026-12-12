@@ -12,7 +12,8 @@ formats are validated alike. The cell rules (E.38):
   the header keeps every stored value;
 - lists (``tags``, ``groups``) are separated by ``;``;
 - booleans are ``true`` or ``false`` in any case;
-- whole numbers are plain digits, at most 18 of them;
+- whole numbers are plain digits, at most 18 of them; a rate in Mb/s may
+  have a decimal point (E.41);
 - ``managed_by`` states the owner an export saw; an import compares it and
   never changes ownership. ``alias`` is the interface description an export
   shows for classification; an import does not read it.
@@ -31,8 +32,10 @@ Example:
 
 import re
 from dataclasses import replace
+from decimal import Decimal
 from enum import StrEnum
 
+from vakr.domain.circuits import RATE_FIELDS, mbps_from_text
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import ValidationError
 from vakr.domain.ownership import ManagedBy
@@ -50,6 +53,7 @@ class Cell(StrEnum):
     LIST = "list"
     BOOL = "bool"
     INT = "int"
+    MBPS = "mbps"
     OWNER = "owner"
     INFO = "info"
 
@@ -67,7 +71,9 @@ DEVICE_COLUMNS: dict[str, Cell] = {
 ANNOTATION_COLUMNS: dict[str, Cell] = {
     "device": Cell.TEXT, "ifname": Cell.TEXT, "uuid": Cell.TEXT, "managed_by": Cell.OWNER,
     "alias": Cell.INFO, "interest": Cell.TEXT, "wan_circuit": Cell.BOOL, "sticky": Cell.BOOL,
-    "carrier": Cell.TEXT, "carrier_circuit_id": Cell.TEXT, "contracted_bps": Cell.INT,
+    "carrier": Cell.TEXT, "carrier_circuit_id": Cell.TEXT,
+    "enterprise_circuit_id": Cell.TEXT, "circuit_type": Cell.TEXT,
+    **dict.fromkeys(RATE_FIELDS, Cell.MBPS),
     "capacity_override_bps": Cell.INT, "display_rank": Cell.INT,
     "public_dashboard_eligible": Cell.BOOL, "tags": Cell.LIST, "comment": Cell.TEXT,
     "high_priority": Cell.BOOL,
@@ -126,6 +132,25 @@ def _number(text: str, at: str, issues: list[Issue]) -> int | None:
     return None
 
 
+def _mbps(text: str, at: str, issues: list[Issue]) -> Decimal | None:
+    """Read a rate cell in Mb/s; the table parser checks its bounds and its decimals.
+
+    Args:
+        text: The cell.
+        at: Its path.
+        issues: Problems are appended here.
+
+    Returns:
+        Decimal | None: The rate, or ``None`` when invalid.
+
+    Raises:
+        None
+    """
+    if (value := mbps_from_text(text)) is None:
+        issues.append(Issue(at, "expected Mb/s in plain digits, such as 100 or 1.54"))
+    return value
+
+
 def _owner(text: str, at: str, issues: list[Issue]) -> ManagedBy | None:
     """Read a ``managed_by`` cell such as ``api:api`` or ``file:inventory.toml``.
 
@@ -172,6 +197,8 @@ def cell_value(kind: Cell, text: str, at: str, issues: list[Issue]) -> object | 
         return None
     if kind is Cell.INT:
         return _number(text, at, issues)
+    if kind is Cell.MBPS:
+        return _mbps(text, at, issues)
     return _owner(text, at, issues) if kind is Cell.OWNER else text
 
 

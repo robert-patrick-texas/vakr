@@ -1571,7 +1571,8 @@ wan_circuit = true
 sticky = true
 carrier = "Example ISP"
 carrier_circuit_id = "ABC12345"
-contracted_bps = 1000000000
+down_mbps = 1000
+up_mbps = 1000
 ```
 
 Collection rules live in `/etc/vakr/policies.toml` ([policy guide](docs/operations/policies.md)):
@@ -2752,7 +2753,7 @@ A component is not complete until every applicable checkbox is satisfied.
 
 - [ ] Device/site/tag/group entities and APIs are implemented.
 - [ ] Device/admin state and management source are explicit.
-- [ ] Interface high-priority, WAN, sticky, carrier, circuit ID, contracted rate, capacity override, and public eligibility fields exist.
+- [ ] Interface high-priority, WAN, sticky, circuit (E.41), capacity override, and public eligibility fields exist.
 - [ ] CSV/TOML import has validation, dry run, idempotency, and audit.
 - [ ] Search and filters cover operational identifiers.
 - [ ] Deletion defaults to disable/retire rather than historical erasure.
@@ -3216,7 +3217,7 @@ The [ADR-021 benchmark](docs/performance/adr021-compact-sqlite-benchmark.md) and
 
 **In the MVP:**
 
-- **Inventory:** manual device entry (web, CLI, TOML/CSV import); sites, tags, and groups; interface annotations (interest class, sticky, WAN circuit, carrier, circuit ID, contracted rate, capacity override, comments); policy-assigned annotations (META-012); file/API ownership (META-008).
+- **Inventory:** manual device entry (web, CLI, TOML/CSV import); sites, tags, and groups; interface annotations (interest class, sticky, WAN circuit, the circuit fields of E.41, capacity override, comments); policy-assigned annotations (META-012); file/API ownership (META-008).
 - **Discovery:** SNMPv2c system, IF-MIB, and IP-MIB; scheduled and manual rediscovery; capability memory.
 - **Identity:** persistent interface UUIDs, reconciliation, and admin review of ambiguous cases. Weights are calibrated on IOS XE field captures (ADR-015).
 - **ICMP:** five-probe reachability over IPv4, and IPv6 where management addressing uses it. `icmp_gated` is the default; `snmp_fallback` and `icmp_only` are opt-in.
@@ -4672,7 +4673,7 @@ Added with manual device entry and interface classification in vakr (27.4 "Inven
 |---|---|
 | Device fields | the `[[devices]]` keys but `uuid`: `name`, `address`, `site` (an existing site), `credential` (a name, never a secret), `tags`, `groups`, `comment`, `admin_state` (`enabled`, `maintenance`, `disabled`), `interval`, `discovery_interval`, `reachability`, `address_family` |
 | Site fields | the `[[sites]]` keys but `uuid`: `name` (unique, retired sites included), `code` (optional, META-015), `region` (a reference to a region, E.41), `time_zone` (an IANA name), `description` (at most 4,096 characters through the API, the E.26 comment bound); and `retired`, which the file does not have (`true` retires, `false` restores) |
-| Annotation fields | `interest` (`high_priority` is the alias, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
+| Annotation fields | `interest` (`high_priority` is the alias, META-011), `sticky`, `wan_circuit`, the circuit fields of E.41 (`carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`), `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
 | Field bounds | E.26's: names and carrier/circuit 255 characters on one line, comments 4,096, at most 256 tags or groups per record under the E.15 tag rule, intervals within E.18's policy limits, rates at least 1 bit/s |
 | Interfaces per bulk tag change | 1 to 500 (the largest list page, E.19), distinct; all or nothing in one unit of work |
 | Devices per bulk move or bulk retirement | 1 to 500, distinct, retired devices allowed; all or nothing in one unit of work (decision 15) |
@@ -4730,7 +4731,7 @@ Added with M6 (META-010, META-013, META-008, CONF-008, CFG-010, CFG-011, SEC-018
 - The first row names the columns. Names are trimmed and compared without case; the order is free. An unknown, repeated, or unnamed column is refused. Every other row has as many cells as the header; a row whose cells are all empty is skipped.
 - What a file holds: `ifname` in the header means interface annotations, else `address` means devices, else `--kind devices|annotations` must say.
 - Rows are numbered as a spreadsheet shows them, the header being row 1, and every problem in one run is reported as `FILE: row N, column C: reason`, in row order.
-- Device columns: `name` (required), `uuid`, `managed_by`, `address`, `site`, `credential`, `admin_state`, `interval`, `discovery_interval`, `reachability`, `address_family`, `tags`, `groups`, `comment`. Annotation columns: `device` and `ifname` (required), `uuid` (the interface's), `managed_by`, `alias`, `interest`, `high_priority` (META-011's alias, import only), `wan_circuit`, `sticky`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `display_rank`, `public_dashboard_eligible`, `tags`, `comment`. Values mean what the `inventory.toml` keys of the same name mean, and go through the same parser, so both formats are validated alike.
+- Device columns: `name` (required), `uuid`, `managed_by`, `address`, `site`, `credential`, `admin_state`, `interval`, `discovery_interval`, `reachability`, `address_family`, `tags`, `groups`, `comment`. Annotation columns: `device` and `ifname` (required), `uuid` (the interface's), `managed_by`, `alias`, `interest`, `high_priority` (META-011's alias, import only), `wan_circuit`, `sticky`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `display_rank`, `public_dashboard_eligible`, `tags`, `comment`. Values mean what the `inventory.toml` keys of the same name mean, and go through the same parser, so both formats are validated alike.
 - Cells are trimmed. Lists are `;`-separated (`edge;wan`), which no tag or group name can contain. Booleans are `true` or `false` in any case. Whole numbers are plain digits; scientific notation, as a spreadsheet may show 100 Gb/s, is refused with a hint to format the column as text. Durations and enums are written as in TOML.
 - **Absent versus empty.** A column left out of the header keeps every stored value (a created record gets the default). An empty cell sets the default: no site, credential, carrier, or carrier circuit ID; no tags or groups; the inherited interval and reachability; `false`; `secondary`; `enabled`. `name`, `device`, and `ifname` cannot be empty, and neither can `address`, which a created device needs. A TOML import follows the same rule with keys: a key left out keeps the stored value. TOML has no empty value for a name, so clearing a site, credential, carrier, or circuit ID takes an empty CSV cell or the web UI.
 - **Formula guard.** An export prefixes `'` to a cell that starts with `=`, `+`, `-`, `@`, a tab, or a carriage return, or with `'` followed by one of those or by `'` (E.30 decision 10), because interface descriptions come from devices. An import removes one leading `'` in exactly those cases, so every value survives an export and re-import.
@@ -4893,6 +4894,6 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 14. **Only views use the circuit's rate.** The collector still judges a sample by what the port can carry: the override, else the reported speed (RATE-009), and a wrap by the line rate (E.17 #8). A burst above the circuit's rate shows above 100% and sets no flag, because the flag is stored with the sample for good.
 15. **Past percentages change too.** A percentage is worked out when it is read, from today's capacity. The release notes say so.
 16. **One capacity in each direction in every answer.** Rankings and their export give an inbound and an outbound capacity, each with its source. A traffic graph draws one capacity line, or two, named by direction, when they differ. The contracted-rate line is gone: the rate is the capacity.
-17. **`contracted_bps` becomes both rates.** The migration rounds it half up to 0.01 Mb/s. A T1's 1,544,000 becomes 1.54. A rate too small to show becomes 0.01. One above the bound becomes the bound in storage; in a file, `vakr config upgrade` refuses it and names the key, because it can only be a typing error. Both rates are set, so a later change of one leaves the other as it was; clear the other to have one rate for both directions. `capacity_override_bps` still holds an exact rate where one is needed.
+17. **`contracted_bps` becomes both rates.** The migration rounds it half up to 0.01 Mb/s. A T1's 1,544,000 becomes 1.54. A rate too small to show becomes 0.01. One above the bound becomes the bound in storage; in a file, `vakr config upgrade` refuses it and names the key, because it can only be a typing error. The file migration scales the old key before it makes two of it: a file with no version counts as version 1, and one that already says `down_mbps` must keep its number. Both rates are set, so a later change of one leaves the other as it was; clear the other to have one rate for both directions. `capacity_override_bps` still holds an exact rate where one is needed.
 
 **Bounds that differ from the shared format.** netops-contract allows 200 characters for a site's or a region's name and for a carrier's name and circuit ID, 40 for a site's code, and 0 for a rate. vakr keeps its 255, so no stored value is refused, and 0.01, because a circuit of rate 0 has no utilization. A bundle's values all fit, but for a rate of 0, which part 2 reads as blank.

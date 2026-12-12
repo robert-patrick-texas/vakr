@@ -63,14 +63,15 @@ def circuit_rates(annotation: InterfaceAnnotation) -> CircuitRates:
         annotation: The interface's annotation.
 
     Returns:
-        CircuitRates: The rates; ``NO_CIRCUIT`` when none is stated. The
-        contracted rate is the rate both ways (E.41 decision 17).
+        CircuitRates: The rates; ``NO_CIRCUIT`` when none is stated.
 
     Raises:
         None
     """
-    rate = annotation.contracted_bps
-    return CircuitRates(down_bps=rate, up_bps=rate) if rate else NO_CIRCUIT
+    a = annotation
+    if a.down_bps is None and a.up_bps is None and a.port_bps is None:
+        return NO_CIRCUIT
+    return CircuitRates(a.down_bps, a.up_bps, a.port_bps)
 
 
 def capacity_of(interface: Interface) -> DirectionalCapacity | None:

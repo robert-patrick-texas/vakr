@@ -51,8 +51,12 @@ wan_circuit = true
 sticky = true                 # list it first on device pages
 carrier = "Example Carrier"
 carrier_circuit_id = "CKT-0001"
-contracted_bps = 100000000
-# capacity_override_bps = 1000000000
+enterprise_circuit_id = "ENT-0001" # your own ID; both ends of a circuit may have the same one
+circuit_type = "internet"     # internet | mpls | point_to_point | dark_fiber | wavelength | voice | other
+down_mbps = 100               # Mb/s into the interface, at most two decimals
+up_mbps = 20                  # Mb/s out of it; leave one out if both are the same
+# port_mbps = 1000            # the circuit's port speed, used when it has no rate
+# capacity_override_bps = 1000000000 # bit/s; used before every rate above
 # display_rank = 10
 # tags = ["transit"]
 # comment = "Handed off on port 3 of the carrier NID"
@@ -212,13 +216,22 @@ Interface descriptions are the first source of classification ([policies](polici
 
 ```text
 $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --high-priority --wan-circuit \
-    --carrier "Example Carrier" --carrier-circuit-id CKT-0001 --contracted-bps 100000000
+    --carrier "Example Carrier" --carrier-circuit-id CKT-0001 --down-mbps 100 --up-mbps 20
 $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --carrier ""     # clear it
 $ sudo vakr interface tag edge1.example.net Gi0/0/4 Gi0/0/5 --add uplink --remove legacy
 tagged 2 interface(s), 0 already so
 ```
 
-The annotation fields are the file's: `interest` (`--high-priority` is the same as `--interest primary`, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `contracted_bps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
+The annotation fields are the file's: `interest` (`--high-priority` is the same as `--interest primary`, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
+
+**A circuit's rates** are in Mb/s, as the interface sees them: traffic downloads into an interface and uploads out of it. vakr measures inbound traffic against `down_mbps` and outbound against `up_mbps`.
+
+- **If both directions have the same rate, set only one.** It then counts for both, and the other stays blank. If both are set, a change of one leaves the other as it was. Clear the other to have one rate for both directions.
+- **Rates take 0.01 to 10,000,000 Mb/s with at most two decimals.** vakr refuses a third decimal and never rounds what you type. For an exact rate, such as a T1's 1,544,000 bit/s, use `capacity_override_bps`.
+- **`port_mbps` counts when the circuit has no rate.** With none of these, the interface's own speed counts ([which capacity is used](../architecture/quality-states.md#utilization)).
+- **To find a circuit,** search for either ID, or filter the API's lists by `enterprise_circuit_id`.
+
+`contracted_bps`, in bit/s, was the only rate before. The update sets both rates from it, rounded to 0.01 Mb/s: 1544000 becomes 1.54. `vakr config upgrade` does the same in `inventory.toml`. A contracted rate above 10,000,000 Mb/s stops the upgrade of the file, because it can only be a typing error: correct it and run the command again.
 
 An interface is **not yet classified** when it has no primary, sticky, or WAN annotation, no vakr tag, and no description tag. The interface list and each device page filter for these, so you can work through them, select several, and tag them at once (up to 500 per change, all or nothing). An interface `inventory.toml` governs (claimed, above) is refused, naming the file.
 
@@ -333,16 +346,16 @@ core3.example.net,192.0.2.31,dal1,network-v2c,core;dc,2m,
 An annotation CSV:
 
 ```text
-device,ifname,interest,wan_circuit,carrier,carrier_circuit_id,contracted_bps,tags
-edge1.example.net,Gi0/0/1,primary,true,Example Carrier,CKT-0002,100000000,isp;transit
-edge1.example.net,Gi0/0/2,secondary,false,,,,
+device,ifname,interest,wan_circuit,carrier,carrier_circuit_id,down_mbps,up_mbps,tags
+edge1.example.net,Gi0/0/1,primary,true,Example Carrier,CKT-0002,100,20,isp;transit
+edge1.example.net,Gi0/0/2,secondary,false,,,,,
 ```
 
-- Save the file as **CSV UTF-8**. The first row names the columns; the order and the case of the names do not matter, but an unknown or repeated column is refused. The old names `provider` and `circuit_id` are refused too, and the message gives the new ones: `carrier` and `carrier_circuit_id`.
+- Save the file as **CSV UTF-8**. The first row names the columns; the order and the case of the names do not matter, but an unknown or repeated column is refused. The old names `provider`, `circuit_id` and `contracted_bps` are refused too, and the message gives the new ones. `contracted_bps` was in bit/s; `down_mbps` and `up_mbps` are in Mb/s.
 - The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` (`true` or `false`) may stand in for `interest`.
 - **A column you leave out keeps what is stored.** A CSV with only `name` and `comment` changes comments and nothing else (name the kind: `--kind devices`).
 - **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, `secondary`. Every device needs an address, so `address` cannot be empty.
-- Separate tags and groups with `;`. Write booleans as `true` or `false`, and rates as plain digits. A spreadsheet may show large numbers such as 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
+- Separate tags and groups with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
 - A cell that starts with `'` followed by `=`, `+`, `-`, or `@` is read without the `'`. Exports add it so a spreadsheet does not run such a cell as a formula.
 
 ### Exporting

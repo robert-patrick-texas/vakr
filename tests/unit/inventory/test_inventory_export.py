@@ -143,7 +143,7 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
         "# file:inventory.toml", "[[interface_annotations]]", 'device = "edge1.example.net"',
         'ifname = "Gi0/0/0"', 'uuid = "U"', 'interest = "primary"', "wan_circuit = true",
         'carrier = "Example Carrier"', 'carrier_circuit_id = "CKT-0001"',
-        "contracted_bps = 100000000", "",
+        "down_mbps = 100", "up_mbps = 100", "",
     ])  # fmt: skip
     with store.factory() as uow:
         edge_ifaces = device_interfaces(uow, store.edge.id)
@@ -177,7 +177,10 @@ def test_annotation_csv_lists_the_classification_worklist() -> None:
     assert [line.split(",")[:2] for line in exported(store, "csv", "annotations").splitlines()] == [
         ["device", "ifname"], ["edge1.example.net", "Gi0/0/0"]]  # fmt: skip
     rows = exported(store, "csv", "annotations", unannotated=True).splitlines()
-    assert ",carrier,carrier_circuit_id,contracted_bps," in rows[0]
+    assert (
+        ",carrier,carrier_circuit_id,enterprise_circuit_id,circuit_type,port_mbps,down_mbps,up_mbps,"
+        in rows[0]
+    )
     assert [r.split(",")[1] for r in rows[1:]] == ["Te1/0/1", "Gi0/0/0", "Gi0/0/1", "Gi0/0/2"]
     assert ",'=HYPERLINK(1)," in rows[3]  # the alias the device reported, guarded
     edited = "\n".join([rows[0], rows[3].replace("'=HYPERLINK(1)", "ignored alias")]) + "\n"

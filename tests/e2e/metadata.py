@@ -111,7 +111,7 @@ def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     interest = InterestClass.PRIMARY if spec.primary else InterestClass.SECONDARY
     return InterfaceAnnotation(interest=interest, sticky=spec.sticky, is_wan_circuit=spec.wan,
                                carrier=spec.carrier, carrier_circuit_id=spec.circuit,
-                               contracted_bps=contracted)  # fmt: skip
+                               down_bps=contracted, up_bps=contracted)  # fmt: skip
 
 
 def _interface(device: Device, spec: IfaceSpec) -> Interface:

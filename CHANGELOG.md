@@ -31,6 +31,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 ### Fixed
 
 - Lists and filters now read up to 10,000 sites, as many as vakr stores. Before, they read 5,000, and a device at a site beyond that showed no site (E.26, E.29).
+- A dashboard widget's carrier filter takes up to 255 characters, as long as an interface's carrier may be. Before, it stopped at 128 (DASH-006).
 - The peer copies two records that exchanged a unique name or code between two pulls, such as two devices that swapped names (MPOS-003). Before, the copy failed every minute until someone renamed one of them.
 - The box that shows the capacity on a traffic graph now draws the line. Before, ticking it changed nothing (UI-010).
 - `vakr config upgrade` shows the diff of a long file in seconds; a full-size inventory file would have taken minutes (E.26).

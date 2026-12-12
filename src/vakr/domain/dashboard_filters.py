@@ -25,7 +25,7 @@ from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
 
-MAX_CARRIER_LENGTH = 128
+MAX_CARRIER_LENGTH = 255  # as long as an interface's carrier may be (E.26, E.41)
 ID_FILTERS = ("site_id", "region_id", "tag_id", "group_id")
 """The filters that name a record by UUID, in both kinds of criteria."""
 

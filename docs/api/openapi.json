@@ -2873,7 +2873,7 @@
           "carrier": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 255,
                 "minLength": 1,
                 "type": "string"
               },

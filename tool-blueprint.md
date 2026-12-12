@@ -4451,6 +4451,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Kiosk token expiry warning | 7 days before | shown on the display, so an admin can hand over a new token in time |
 | Custom dashboards | at most 200 | constant (`vakr.domain.dashboards.MAX_DASHBOARDS`); one bounded list read (decision 17) |
 | Dashboard name / description / widget title | 1–80 / 0–500 / 1–80 characters | names unique, compared exactly; one line, trimmed |
+| Carrier filter of a widget | 1 to 255 characters | as long as an interface's carrier (E.26, E.41) |
 | Widgets per dashboard | at most 12, of which at most 2 rankings | rankings scan samples; two keep a `/view` within 12.9's 2 s at the default 15-minute window |
 | Pinned interfaces per widget | 1 to 50, distinct, in the admin's order | UI-004 |
 | Selection rows (interface or device selection) | 25 | 1 to 100; more matches are counted ("N more"), not listed |

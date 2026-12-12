@@ -67,7 +67,7 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 		<label for="{idPrefix}-carrier">Carrier</label>
 		<input
 			id="{idPrefix}-carrier"
-			maxlength="128"
+			maxlength="255"
 			value={iface.carrier ?? ''}
 			oninput={(e) => setIface({ carrier: e.currentTarget.value.trim() || null })}
 		/>

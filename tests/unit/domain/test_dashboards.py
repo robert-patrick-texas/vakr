@@ -34,6 +34,7 @@ from vakr.domain.dashboard_widgets import (
 from vakr.domain.dashboards import MAX_WIDGETS, WIDGET_SCHEMA
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId, SiteId, new_id
+from vakr.inventory.parse_fields import MAX_NAME
 
 SITE = new_id(SiteId)
 
@@ -63,7 +64,7 @@ def pins(n: int) -> tuple[InterfaceId, ...]:
         lambda: PinnedInterfaces("x" * 81, pins(1)),
         lambda: InterfaceSelection("x", InterfaceCriteria()),
         lambda: InterfaceSelection("x", InterfaceCriteria(site_id=SITE), MAX_SELECTION_ROWS + 1),
-        lambda: InterfaceSelection("x", InterfaceCriteria(carrier="p" * 129)),
+        lambda: InterfaceSelection("x", InterfaceCriteria(carrier="p" * 256)),
         lambda: DeviceSelection("x", DeviceCriteria()),
         lambda: RankingWidget("x", RankingKind.ERRORS, window="2h"),
         lambda: RankingWidget("x", RankingKind.ERRORS, limit=26),
@@ -90,6 +91,21 @@ def test_dash010_every_bound_is_refused_one_past_its_limit(build: Any) -> None:
     """
     with pytest.raises(ValidationError):
         build()
+
+
+def test_dash006_a_filter_takes_every_carrier_an_interface_may_have() -> None:
+    """DASH-006, E.41: the filter's bound is the annotation's, so each carrier can be chosen.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert InterfaceCriteria(carrier="p" * MAX_NAME).carrier == "p" * 255
 
 
 def test_dash007_the_codec_round_trips_every_widget_kind() -> None:

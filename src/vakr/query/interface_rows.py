@@ -185,21 +185,21 @@ def _measured(
 
 
 def _over(reading: Reading, over: bool) -> Reading:
-    """Mark a utilization above the RATE-009 plausibility bound; it is kept, not clipped.
+    """Mark a rate above what the port can carry (RATE-009); it is kept, not clipped.
 
     Args:
         reading: The utilization.
         over: Whether the sample carries ``RATE_EXCEEDS_CAPACITY``.
 
     Returns:
-        Reading: ``"... (over capacity)"`` when flagged and present.
+        Reading: ``"... (over port speed)"`` when flagged and present.
 
     Raises:
         None
     """
     if not over or reading.value is None:
         return reading
-    return replace(reading, text=f"{reading.text} (over capacity)")
+    return replace(reading, text=f"{reading.text} (over port speed)")
 
 
 def interface_row(

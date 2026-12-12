@@ -72,14 +72,16 @@ class InterfaceRow:
             None
 
         Returns:
-            Reading: The one capacity, or ``"in ..., out ..."`` when they differ.
+            Reading: The one capacity, or ``"in 100 Mb/s, out 20.0 Mb/s (circuit rate)"``.
 
         Raises:
             None
         """
         if self.in_capacity == self.out_capacity:
             return self.in_capacity
-        text = f"in {self.in_capacity.text}, out {self.out_capacity.text}"
+        # Only a circuit's rates can differ, so both name one source: say it once.
+        source = " (" + self.out_capacity.text.partition(" (")[2]
+        text = f"in {self.in_capacity.text.removesuffix(source)}, out {self.out_capacity.text}"
         return Reading(text, text)
 
 

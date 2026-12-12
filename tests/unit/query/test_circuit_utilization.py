@@ -30,9 +30,11 @@ from tests.unit.query.query_testkit import Fleet
 from vakr.api.export_rankings import export_ranking
 from vakr.cli.status_render import render_detail
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
+from vakr.domain.quality import Quality
 from vakr.query import DeviceDetailView, ExportFormat, GraphKind, from_jsonable, to_jsonable
 from vakr.query.catalog_order import InterfaceListRequest, InterfaceSort
 from vakr.query.graph_build import CAPACITY_NOTE
+from vakr.tui.columns import INTERFACE_COLUMNS
 
 DOWN, UP = 100_000_000, 20_000_000
 WAN = InterfaceAnnotation(is_wan_circuit=True, down_bps=DOWN, up_bps=UP)
@@ -77,7 +79,9 @@ def test_rate_008_rows_measure_each_direction_against_its_rate(
     current = row.current
     assert (current.in_util.value, current.out_util.value) == (50.0, 75.0)
     assert (current.in_capacity.value, current.out_capacity.value) == (DOWN, UP)
-    assert current.capacity.text == "in 100 Mb/s (circuit rate), out 20.0 Mb/s (circuit rate)"
+    assert current.capacity.text == "in 100 Mb/s, out 20.0 Mb/s (circuit rate)"
+    capacity = next(c for c in INTERFACE_COLUMNS if c.key == "capacity")
+    assert len(current.capacity.text) <= capacity.max_width  # the TUI shows all of it
     detail = built.queries().device_detail("core1")
     assert detail is not None
     assert from_jsonable(DeviceDetailView, json.loads(json.dumps(to_jsonable(detail)))) == detail
@@ -85,6 +89,26 @@ def test_rate_008_rows_measure_each_direction_against_its_rate(
     assert current.capacity.text in text
     busiest = catalog(built).interface_list(InterfaceListRequest(sort=InterfaceSort.UTILIZATION))
     assert busiest.rows[0].ref.name == "Gi0/0/2"
+
+
+def test_rate_009_the_flag_is_worded_as_the_ports_limit(fleet: tuple[Fleet, Interface]) -> None:
+    """RATE-009, E.41 #14: beside a percentage of the circuit's rate, the flag names the port.
+
+    Args:
+        fleet: The circuit.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    built, wan = fleet
+    built.sample(wan, ago=5, in_bps=1.2e9, out_bps=1e6, quality=Quality.RATE_EXCEEDS_CAPACITY)
+    (row,) = catalog(built).wan_circuits().rows
+    assert row.current.in_util.text == "1200.0% (over port speed)"
+    column = next(c for c in INTERFACE_COLUMNS if c.key == "in_util")
+    assert len(row.current.in_util.text) <= column.max_width
 
 
 def test_dash_t01_ranking_and_export_give_both_capacities(fleet: tuple[Fleet, Interface]) -> None:

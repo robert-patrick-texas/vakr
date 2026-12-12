@@ -133,6 +133,17 @@ test('META-014, UI-011: names sixteen levels down stay whole on a narrow screen'
 	await settled(page);
 	const rows = page.locator('tbody th');
 	await expect(rows.nth(15)).toContainText('Level 16');
-	const height = async (n: number) => (await rows.nth(n).boundingBox())?.height ?? 0;
-	expect(await height(15)).toBeLessThanOrEqual((await height(0)) + 1);
+	// The name's own lines, not the row's height: in a wide font the mark "(empty)" beside it
+	// may go to a second line, and the name is still whole.
+	const lines = await rows.nth(15).evaluate((cell, name) => {
+		const text = [...cell.childNodes].find(
+			(n): n is Text => n instanceof Text && n.data.includes(name)
+		);
+		if (!text) return 0;
+		const range = document.createRange();
+		range.setStart(text, text.data.indexOf(name));
+		range.setEnd(text, text.data.indexOf(name) + name.length);
+		return range.getClientRects().length;
+	}, 'Level 16');
+	expect(lines).toBe(1);
 });

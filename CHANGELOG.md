@@ -35,6 +35,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 - A policy rule finds a site by its name, its code, or its path (POLICY-003). A name that two sites share matches both.
 - Two sites may swap names or codes in one `vakr inventory apply` or import (META-015).
 - Metadata migration 0010 makes a region of each region text that a site has, and texts that differ only in case become one region (MIG-002). It clears a site code that is also another site's code or name, in capitals or not, because a code now names a site too, and a device that named a site by its name must still find it. A site's own name in capitals stays its code. The old codes and region texts stay in the table `site_before_0010`.
+- Package builder: uv 0.13.15 (0.13.14), pinned by digest. With it, the package bundles CPython 3.15.3 (3.15.2), which is no longer held back (PKG-004, TOOLS-002, TOOLS-004). The browser tests' image takes the same uv.
 - Documentation: [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md), still a proposal, now says how vakr's inventory joins hirdir: regions as records, devices rolled up to sites with locations left in hirdir, unique site codes, utilization measured against a circuit's rate, inventory read from a bundle that hirdir writes, first matches confirmed by a person, who adds, removes and moves devices, and a build in two parts (META-006, META-008, RATE-008). Blueprint Appendix E.41 holds the bounds and the rules of the first part (META-014, META-015).
 
 ### Fixed
@@ -78,6 +79,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 - If `inventory.file` names a file outside `/etc/vakr`, the update leaves that file as it is, and vakr reads it in the old format. To rewrite it, run `vakr config upgrade --include-outside` once you will not roll back: the previous release's collector and `vakr-api` do not start on the new format.
 - **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, says which schema each node runs, and keeps its last copy (MPOS-003).
 - Scripts that call the API or import CSV files need the new field names.
+- **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-12). TypeScript 7.0 has no JavaScript API until 7.1, which is only a release candidate. typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release, and whenever SvelteKit or typescript-eslint adds support for the 7.x API.
 
 ## 0.7.0 - 2026-12-12
 

@@ -49,14 +49,3 @@ item = "typescript"
 version = "7.0.2"
 reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
 recorded = 2026-12-12
-
-# CPython 3.15.3 came out on 2026-12-08. python-build-standalone built it in
-# its release 20261210 (18:35 UTC), after uv 0.13.14, the newest uv, came out
-# (15:16 UTC). uv installs only the builds its release lists, so neither the
-# development hosts nor the package builder can install 3.15.3 yet. Tested
-# again when uv publishes its next release.
-[[exception]]
-item = "Python (interpreter uv selects)"
-version = "3.15.3"
-reason = "uv 0.13.14, the newest uv, offers no download for 3.15.3: `uv python upgrade 3.15` says 3.15.2 is the latest supported patch release; python-build-standalone built 3.15.3 after that uv release"
-recorded = 2026-12-10

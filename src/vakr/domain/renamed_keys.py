@@ -3,7 +3,9 @@
 vakr accepts no old names (ADR-031). A refusal that says the new name
 saves the operator a search in the release notes. One table serves every
 place that refuses an unknown key: TOML tables, CSV headers, and API
-bodies.
+bodies. An operator file of an older release is not refused: the migrations
+in ``config-migrations.toml`` hold the same renames (CFGM-007), and a test
+compares the two.
 
 Dependencies:
     collections.abc: Collection type.

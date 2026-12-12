@@ -1,7 +1,7 @@
 """CFGM-007: ``inventory.toml`` and ``policies.toml`` share ``config_version`` and its migrations.
 
-The packaged migrations may hold none for records, so ``next_version`` adds
-one made here: the old inventory's ``notes``, ``ip``, and ``capacity_mbps``
+The packaged migrations change with the releases, so ``next_version`` adds one
+made here: the old inventory's ``notes``, ``ip``, and ``capacity_mbps``
 become ``description``, ``address``, and ``capacity_override_bps``, and the
 old rules' ``match.port_label`` becomes ``match.ifalias``. The commands
 run against a relocated install, as an operator and ``vakr self-update``

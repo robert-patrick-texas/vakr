@@ -9,7 +9,7 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 `/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has three kinds of table. Every key is optional except where noted.
 
 ```toml
-config_version = 2            # the format of this file; `vakr config upgrade` maintains it
+config_version = 3            # the format of this file; `vakr config upgrade` maintains it
 
 # Sites are optional. A device may also name a site created in the UI.
 [[sites]]
@@ -73,6 +73,8 @@ When a release changes the format, you do not edit the file yourself:
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
 - **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It keeps your comments and layout, shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
 - **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
+
+Version 3 renamed three keys: a site's `timezone` is `time_zone`, and an annotation's `provider` and `circuit_id` are `carrier` and `carrier_circuit_id`. A file that states version 3 and still uses an old name is refused, and the message gives the new one.
 
 If you keep the file in version control, commit the rewritten file. If a deployment tool puts the older file back, vakr still reads it.
 

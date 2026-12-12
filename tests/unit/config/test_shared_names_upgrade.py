@@ -1,0 +1,217 @@
+"""Configuration migration 2 to 3: ADR-037's shared names, in files of the release before them.
+
+``config.toml``, ``inventory.toml``, and ``policies.toml`` hold what that
+release's template and guides showed, with the old names. One ``vakr config
+upgrade`` takes them to the names of this release, and the collector starts
+on the old rules even before it (CFGM-007, E.41 decisions 1 and 2).
+
+Dependencies:
+    pytest; vakr.cli.main; the collector's own loading of the rules.
+
+Example:
+    $ uv run pytest tests/unit/config/test_shared_names_upgrade.py
+"""
+
+from pathlib import Path
+
+import pytest
+
+from vakr.app.collector.inventory_service import load_policy
+from vakr.cli.main import main
+from vakr.config import project
+from vakr.domain.renamed_keys import RENAMED
+from vakr.inventory import settings
+from vakr.inventory.files import read_inventory
+from vakr.inventory.parse_annotations import ANNOTATION_KEYS
+from vakr.inventory.parse_devices import DEVICE_KEYS
+from vakr.inventory.parse_sites import SITE_KEYS
+from vakr.paths import InstallPaths
+from vakr.policy.facts import MatchField
+
+CONFIG = """\
+# vakr operator configuration.
+config_version = 2  # maintained by `vakr config upgrade`; do not edit (CFGM-002)
+
+[time]
+timezone = "Europe/Berlin"  # the master time zone keeps its name
+"""
+
+INVENTORY = """\
+# Sites are optional. A device may also name a site created in the UI.
+[[sites]]
+name = "dal1"                 # required, unique
+code = "DAL1"                 # default: the name in upper case
+region = "US-South"
+timezone = "America/Chicago"  # IANA name
+description = "Dallas primary data center"
+
+[[devices]]
+name = "edge1.example.net"    # required, unique; the display name
+address = "192.0.2.10"
+site = "dal1"
+credential = "network-v2c"    # a NAME, never the community
+tags = ["edge", "wan"]
+
+# Annotations describe what an interface is for (META-007, META-011).
+[[interface_annotations]]
+device = "edge1.example.net"  # required: a [[devices]] entry in this file
+ifname = "Gi0/0/0"
+wan_circuit = true
+# As on the carrier's invoice
+provider = "Example Carrier"
+circuit_id = "CKT-0001"       # ask the NOC
+contracted_bps = 100000000
+
+[[interface_annotations]]
+device = "edge1.example.net"
+ifname = "Gi0/0/1"
+comment = "provider = none"
+"""
+
+POLICIES = """\
+# WAN circuits of one carrier are polled faster.
+[[interface_policy.rules]]
+name = "carrier-fast-poll"
+# Any of its names
+match.provider = ["Example Carrier", "Example*"]  # trial until June
+match.circuit_id = ["CKT-*"]
+settings.polling_interval = "30s"
+
+[[interface_policy.rules]]
+name = "lab-circuits"
+match = { provider = ["Lab ISP"], ifname = ["Gi*"] }
+action = "exclude"
+"""
+
+NEW_NAMES = (
+    ("\ntimezone =", "\ntime_zone ="),
+    ("\nprovider =", "\ncarrier ="),
+    ("\ncircuit_id =", "\ncarrier_circuit_id ="),
+    ("match.provider", "match.carrier"),
+    ("match.circuit_id", "match.carrier_circuit_id"),
+    ("{ provider", "{ carrier"),
+)
+
+
+def _renamed(text: str) -> str:
+    """Write an old file as this release would.
+
+    Args:
+        text: The old text, which states no version.
+
+    Returns:
+        str: The new text.
+
+    Raises:
+        None
+    """
+    for old, new in NEW_NAMES:
+        text = text.replace(old, new)
+    return f"config_version = 3\n\n{text}"
+
+
+def test_files_of_the_previous_release_upgrade_in_one_run(
+    root: InstallPaths, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CFGM-T06, E.41: every file gets the new names, and every reader says the same as before.
+
+    Args:
+        root: Relocated installation.
+        monkeypatch: Names the credential that the inventory uses.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    names = frozenset({"network-v2c"}), None
+    monkeypatch.setattr(settings, "credential_names", lambda *_a, **_k: names)
+    files = {"config.toml": CONFIG, "inventory.toml": INVENTORY, "policies.toml": POLICIES}
+    paths = {name: root.config_dir / name for name in files}
+    for name, text in files.items():
+        paths[name].write_text(text)
+
+    def read() -> list[object]:
+        """Read the files as the collector and the commands do.
+
+        Args:
+            None
+
+        Returns:
+            list[object]: The rules, the entries, and what each command printed.
+
+        Raises:
+            None
+        """
+        said = []
+        for argv in (("config", "validate"), ("inventory", "validate"), ("inventory", "plan"),
+                     ("policy", "validate", str(paths["policies.toml"]))):  # fmt: skip
+            assert main(list(argv)) == 0, capsys.readouterr().err
+            lines = capsys.readouterr().out.splitlines()
+            said.append([line for line in lines if "run `vakr config upgrade`" not in line])
+        return [load_policy(root.config_dir), read_inventory(paths["inventory.toml"]), *said]
+
+    before = read()
+    assert {name: path.read_text() for name, path in paths.items()} == files
+    assert main(["config", "upgrade"]) == 0
+    assert "upgraded 3 file(s) to config_version 3" in capsys.readouterr().out
+    assert paths["config.toml"].read_text() == CONFIG.replace("= 2 ", "= 3 ")
+    assert paths["inventory.toml"].read_text() == _renamed(INVENTORY)
+    assert paths["policies.toml"].read_text() == _renamed(POLICIES)
+    assert read() == before
+    assert main(["config", "upgrade"]) == 0
+    assert "already at config_version 3" in capsys.readouterr().out
+
+
+def test_a_file_at_version_three_may_not_use_an_old_name(root: InstallPaths) -> None:
+    """E.41 decision 1: only an older file is converted; a current one is refused by name.
+
+    Args:
+        root: Relocated installation.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path: Path = root.config_dir / "policies.toml"
+    path.write_text(f"config_version = 3\n{POLICIES}")
+    with pytest.raises(ValueError, match=r"rules\[0\]\.match\.provider: .* it is now carrier"):
+        load_policy(root.config_dir)
+
+
+def test_the_migrations_and_the_messages_hold_the_same_renames() -> None:
+    """E.41 decision 1: each table that takes a new name has its old one renamed, and no other.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    tables = {
+        "sites[].": SITE_KEYS,
+        "devices[].": DEVICE_KEYS,
+        "interface_annotations[].": ANNOTATION_KEYS,
+        "interface_policy.rules[].match.": {field.value for field in MatchField},
+    }
+    told = {
+        (f"{table}{old}", f"{table}{new}")
+        for table, keys in tables.items()
+        for old, new in RENAMED.items()
+        if new in keys
+    }
+    migrated = {
+        (operation.params["from"], operation.params["to"])
+        for migration in project.migrations()
+        for operation in migration.operations
+        if operation.op == "rename" and "[]" in operation.params["from"]
+    }
+    assert migrated == told
+    assert {old.rpartition(".")[2] for old, _ in migrated} == set(RENAMED)

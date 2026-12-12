@@ -88,7 +88,7 @@ Many interfaces have no keyword: user ports, SVIs, blank descriptions. Tags and 
 Rules live in `/etc/vakr/policies.toml` as `[[interface_policy.rules]]` entries. The same table can appear in `config.toml` later; the format is identical.
 
 ```toml
-config_version = 2                    # the format of this file; see below
+config_version = 3                    # the format of this file; see below
 
 [[interface_policy.rules]]
 name = "access-user-ports"            # unique; shown in explain output
@@ -139,7 +139,7 @@ Every entry under `match` is a list of patterns. A condition matches when **any*
 | `admin_status` | List of `up`, `down`, `testing` | |
 | `oper_status` | List of `up`, `down`, `testing`, `unknown`, `dormant`, `not_present`, `lower_layer_down` | |
 
-The old field names `provider` and `circuit_id` are refused, and the message gives the new ones. Edit such a rule by hand.
+Version 3 of the file renamed `provider` and `circuit_id` to these names. Rules in an older file keep working, and `vakr config upgrade` rewrites them. In a file that states version 3 an old name is refused, and the message gives the new one.
 
 "Ignored" means globs and `re:` patterns ignore case. `exact:` patterns always compare case, on every field.
 

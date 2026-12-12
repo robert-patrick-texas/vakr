@@ -15,6 +15,7 @@ Example:
 
 import asyncio
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from tests.simulators.snmp.iosxe_dataset import router
@@ -219,7 +220,12 @@ def test_snmp_t10_too_big_reduces_requests_with_one_pdu_in_flight() -> None:
             device.faults.bulk_too_big = True
             device.faults.delay_s = 0.002
             target = sim.target("rtr-sim-001")
-            async with sim.factory.open(target, FAST) as a, sim.factory.open(target, FAST) as b:
+            # No retry here: a loaded host may hold an answer for longer than FAST waits, and a
+            # retry then rightly overlaps the request it repeats.
+            patient = replace(FAST, timeout_s=5.0)
+            async with (
+                sim.factory.open(target, patient) as a, sim.factory.open(target, patient) as b,
+            ):  # fmt: skip
                 plan = PollPlan(tuple(InterfacePlan(i) for i in sorted(UP_UP)))
                 found, polled = await asyncio.gather(discover(a, c), poll_device(b, plan, c))
         assert found.complete

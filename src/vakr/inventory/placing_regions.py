@@ -47,6 +47,9 @@ from vakr.inventory.model import IMPORT_OWNER, RegionEntry
 from vakr.inventory.ownership import CONF008
 from vakr.inventory.places import RegionNames
 
+NOT_WRITTEN = "if you wrote no such entry, put config_version = 3 at the top of the file"
+"""An older file, or one with no version, declares each region that its sites name (E.41 #10)."""
+
 
 @dataclass(frozen=True, slots=True)
 class Scope:
@@ -269,7 +272,7 @@ def _check_places(entries: Sequence[RegionEntry], scope: Scope, found: PlacedReg
             continue
         if now is not None and not scope.importing and now.managed_by != scope.owner:
             key = "uuid" if entry.uuid else "name"
-            why = f"region {now.id} is {now.managed_by}; {CONF008}"
+            why = f"region {now.name!r} is {now.managed_by}; {CONF008}; {NOT_WRITTEN}"
             found.problems.append(Issue(f"{at}.{key}", why))
         if why := name_problem(region.name, now.name if now else None):
             (found.problems if scope.complete else found.warnings).append(Issue(f"{at}.name", why))

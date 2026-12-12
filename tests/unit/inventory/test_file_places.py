@@ -435,6 +435,10 @@ def test_conf008_a_region_by_hand_is_not_the_files(store: MetadataUnitOfWorkFact
     (line,) = problems(store, '[[regions]]\nname = "emea"\n')
     assert line.startswith("regions[0].name: ")
     assert "CONF-008" in line
+    # An old file declares what its sites name, so the person may never have written this entry.
+    assert line.endswith(
+        "if you wrote no such entry, put config_version = 3 at the top of the file"
+    )
     apply(store, '[[sites]]\nname = "fra1"\nregion = "EMEA"\n')
     assert places(store)[1]["EMEA/fra1"].region_id == region.id
 

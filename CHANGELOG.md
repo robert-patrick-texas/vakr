@@ -53,6 +53,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 ### Additional Notes
 
 - **Before you update:** if `inventory.toml` has a `contracted_bps` above 10,000,000,000,000 (10 Tb/s), correct it. It can only be a typing error, and the update stops at it.
+- **Also before you update:** if a device in `inventory.toml` names a site (`site = "DFW"`) and that same text is the code of another site, give the other site a different code. A name, a code or a path now names a site, so the update stops at a text that fits two.
 - **After you update, three things look different.** The percentages of every circuit with a contracted rate change, those of the past included, because they are now measured against that rate. Two sites that shared a code have none: the Sites page shows which. And if a site in `inventory.toml` states no `code`, the next `vakr inventory apply` clears the one that vakr had filled in from its name; `vakr inventory plan` lists each. To keep such a code, write it in the file.
 - **In a new `inventory.toml`, write `config_version = 3` at the top.** Without it, vakr reads the file in the oldest format, where a site's region also declares that region.
 - If you keep `inventory.toml` or `policies.toml` in version control, commit the files that the update rewrote. If a deployment tool puts the older files back, vakr still reads them.
@@ -86,7 +87,6 @@ Every time that vakr shows to a person is now in one master time zone, America/N
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - `scheduler.shutdown_grace` now allows at most 60 seconds, down from 300 (SVC-003, SVC-T06, Appendix E.27 decision 18). The rest of a stop is planned for 45 seconds more, and systemd kills the collector when its stop takes longer than 120 seconds. A larger grace could therefore get the collector killed in the middle of its stop. **If your configuration sets a grace above 60 seconds, lower it before you update.** Otherwise the configuration fails validation: the collector and `vakr-api` do not start, and `vakr self-update` rolls the update back. `vakr config validate` shows the file and line.
 - An internal error in the collector's scheduler now ends polling the way a stop does (SVC-003, SVC-009, SVC-T07, Appendix E.25 decision 11). Polls already running get `scheduler.shutdown_grace`, and every poll that will not run is recorded. Before, such polls were neither finished nor recorded. The error is logged once as `collector.component_failed`, and the collector exits 1, so systemd restarts it. An error during a stop is now logged and exits 1 too; before, the stop hid it and exited 0.
 - When a collector stop begins, ingestion and database maintenance now start nothing new (SVC-003, SVC-T08, Appendix E.36 decision 11). Before, they learned of the stop only after the running polls ended, so a new database write, with its retries, or a new maintenance pass could still start and make the stop longer. A write or a pass already under way still finishes, and the stop still makes a last write. If a write failed just before the stop, the last write now tries that batch again and then writes what was spooled after it, with one attempt each. Before, it tried only the failed batch, so the records spooled during the stop, the last health report among them, waited for the next start. What the stop cannot write stays in the spool for the next start, as before.
@@ -131,7 +131,6 @@ Admins now add, change, and retire sites in the web UI and the API, and move or 
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - Runtime: opentelemetry-api 1.45.3 (1.45.1), which fastapi depends on. pip-audit reports CVE-2026-126360 in 1.45.1, fixed in 1.45.2, so CI's `audit` job failed from 2026-11-14 on (QG-008).
 - Developers: cross-spawn 7.1.2 (7.0.6), which ESLint depends on. npm reports GHSA-ghv9-86vm-4v8m, a critical command injection on Windows, in 7.0.0 to 7.0.6, so `make web-audit` and CI's `audit` job failed from 2026-12-01 on (QG-008). It is a development tool only: nothing in the package uses it.
 - Developers: the systemd test nodes of `make package-test`, `make mpos-test`, `make resilience-test`, and `make github-update-test` set `net.ipv4.ping_group_range` themselves, with one shared `docker run` option, `ICMP_RANGE_OPT` in `packaging/container/testlib.sh` (owner, 2026-12-03). Docker leaves the range at the kernel default when Docker itself runs in a user namespace, such as nested in an unprivileged LXC container. The collector's ICMP startup check then failed in the node (exit 78), and every check that needs a running collector failed with it (ICMP-012, PKG-003, MVP-ACC-06). Nothing in the package changed.
@@ -152,7 +151,6 @@ Fix release. `vakr self-update` restarts the services once instead of twice, ins
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - `vakr self-update` restarts the collector and the API once, not twice (UPD-002, Appendix E.36 decision 6). The package's install script already restarts `vakr.target`, and a post-install hook restarted it again, so collection paused twice, about 3 seconds each in the resilience test. The hook is gone; only a rollback restarts after restoring the configuration and the database. The installed release's updater runs an update, so updating *to* this release from an earlier one still restarts twice. Updates from this release on restart once.
 - `vakr self-update --version X` or `--file` with the version already installed now reinstalls it, as the update guide says, so it repairs a damaged install (UPD-004, Appendix E.36 decision 7). Before, `apt-get` reported "already the newest version" and changed nothing, and self-update still reported success.
 - The package now depends on `tzdata` (TIME-002, TIME-003). The bundled Python finds time zones only in the host's database. On a host without it, such as a minimal or container image, the display zone fell back to UTC, and a configured timezone or a site's timezone in the inventory was rejected as "not an IANA timezone". A full Ubuntu Server install normally has `tzdata` already.
@@ -170,7 +168,6 @@ Fix release. Editing a down interface's annotation or tags no longer restarts it
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - A down interface's 10-day stale countdown no longer restarts when its annotation or tags are edited (LIFE-003, Appendix E.6). vakr now stores when each interface became inactive and counts the ten days from then; only a lifecycle change moves that time, so editing a comment, tags, or the annotation of a down port, or claiming it for `inventory.toml`, leaves its countdown alone. Before, the countdown started again at every edit, and a port edited every few days never went stale. On two positions the peer takes the time from the primary with the rest of the interface.
 - Metadata migration `0007_interface_inactive_since.sql` adds that time to `metadata.db` (schema 7) when the package runs `vakr db migrate`. Interfaces that are already inactive or stale at the upgrade count from their last change, the best evidence the old schema kept, so one edited shortly before the upgrade may take a little longer than ten days to go stale, once. Self-update backs up `metadata.db` before migrating and restores it on rollback, so `sudo vakr self-update --rollback` still works and no manual update is needed.
 
@@ -185,7 +182,6 @@ Fix release for two-position deployments. It changes no database schema and adds
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - Two positions: a replication page now counts the interface status records it carries against its 6 MiB budget (E.13, ADR-024 decision 31). Before, a page near the budget whose polls carried many status records, such as the baseline recorded at every collector start, could pass the partner's 8 MiB answer limit and be refused on every retry, stopping observation replication at that point. Only two-position deployments are affected.
 
 ### Changed
@@ -240,7 +236,6 @@ The first M6 (MVP acceptance) release. It adds the tools that turn the parallel 
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - After a crash or power cut, the `unclean_stop` telemetry-loss incident now estimates the loss from the busiest second among the newest spool records. Its time range now runs from the last durable record to the restart (SPOOL-T08, E.24). Before, after a quiet spell, it could undercount a lost burst of poll results and give a time range that did not contain them.
 - `vakr replication status --json` no longer fails on a peer that has a pull record.
 - Observation and metadata replication keep running when a state file under `/var/lib/vakr/replication` cannot be written, for example on a full disk. The failure is recorded as node health (MPOS-006). Before, the replication task stopped until the collector restarted.
@@ -272,7 +267,6 @@ Maintenance release. vakr now ships on the newest release of every tool and depe
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - `vakr setup`'s closing checklist no longer says the web UI arrives in a later release. It now ends with starting `vakr-api` behind the HTTPS reverse proxy and signing in, then giving read-only people and monitoring agents the `vakr-view` group, as the [install guide](docs/operations/install.md#first-run) does.
 
 ### Held dependencies (TOOLS-004)
@@ -336,7 +330,6 @@ Fixes the update from 0.2.x. `vakr self-update` to 0.3.0 failed, and rolled itse
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - The package now gives `/var/lib/vakr/backups` to `vakr` (mode 0700) before it migrates the databases (PKG-003). A 0.2.x self-update had created the directory as root, so the migration, which runs as `vakr`, could not write its pre-migration backup. dpkg then failed, and self-update rolled back to 0.2.x, as designed. Installing the 0.3.0 package with `apt` on a node that had never self-updated was not affected.
 - Developers: `make github-update-test` understands a release marked `manual-update-required`. After the rollback it expects the older release to refuse the new telemetry schema, and it expects the timer to skip the release; it then updates as an operator would.
 
@@ -432,7 +425,6 @@ Fixes from the first production walk-through (0.2.0 installed from GitHub, a dev
 
 ### Fixed
 
-- Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - The field kit's GitHub reachability test got HTTP 404 from the release API, because it asked for `/releases/latest`, which ignores pre-releases. It now lists releases the way self-update does.
 
 ### Added

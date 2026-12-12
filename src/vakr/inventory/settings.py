@@ -43,7 +43,7 @@ from vakr.inventory.files import (
 from vakr.inventory.guardrails import ALLOWED_KEY, DEFAULT_DENIED, DENIED_KEY, TargetPolicy
 from vakr.inventory.parse import parse_document
 from vakr.inventory.snapshot import EMPTY
-from vakr.inventory.validate import Checks, file_problems, validate
+from vakr.inventory.validate import Checks, file_problems, name_warnings, validate
 from vakr.paths import InstallPaths
 
 FILE_KEY = "inventory.file"
@@ -142,6 +142,27 @@ def content_problems(data: Mapping[str, Any]) -> Sequence[Issue]:
         return file_problems(parse_document(data, INVENTORY_FILE))
     except InventoryError as exc:
         return exc.issues
+
+
+def inventory_warnings(config: EffectiveConfig, config_dir: Path) -> list[str]:
+    """Return the advice of ``vakr config validate`` and ``upgrade`` on the inventory file.
+
+    Args:
+        config: The effective configuration.
+        config_dir: The configuration directory.
+
+    Returns:
+        list[str]: One ``file: path: reason`` line for each old name with ``>``;
+        empty when the file is missing or can't be read, which is a problem, not advice.
+
+    Raises:
+        None
+    """
+    try:
+        inv = read_inventory(configured_path(config, config_dir))
+    except InventoryError:
+        return []
+    return render_issues(inv.source, name_warnings(inv)) if inv else []
 
 
 def inventory_problems(config: EffectiveConfig) -> list[str]:

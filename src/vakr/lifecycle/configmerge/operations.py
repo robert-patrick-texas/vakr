@@ -33,6 +33,7 @@ import copy
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from .arrays import clear_repeats, tables_from
 from .migrations import Migration, MigrationError, Operation
 from .transforms import converted, mapped, scaled, split, transform
 from .tree import Node, drop_if_empty, ensure_table, find_node, locate, move_key
@@ -76,6 +77,9 @@ def apply_operation(root: Node, operation: Operation) -> None:
             cannot be transformed (``MigrationError`` is a ``ValueError``).
         TypeError: If a path crosses a value that is not a table.
     """
+    if operation.op in _ARRAY_HANDLERS:
+        _ARRAY_HANDLERS[operation.op](root, operation.params)
+        return
     paths = _paths(operation)
     if not any("[]." in path for path in paths):
         _HANDLERS[operation.op](root, operation.params)
@@ -208,6 +212,12 @@ def _set(root: Node, params: Mapping[str, Any]) -> None:
     table, _, leaf = params["key"].rpartition(".")
     ensure_table(root, table)[leaf] = copy.deepcopy(params["value"])
 
+
+_ARRAY_HANDLERS: Mapping[str, Callable[[Node, Mapping[str, Any]], None]] = {
+    "tables_from": tables_from,
+    "clear_repeats": clear_repeats,
+}
+"""Operations that compare the elements of an array, so they get the whole document."""
 
 _HANDLERS: Mapping[str, Callable[[Node, Mapping[str, Any]], None]] = {
     "rename": lambda root, p: move_key(root, p["from"], p["to"]),

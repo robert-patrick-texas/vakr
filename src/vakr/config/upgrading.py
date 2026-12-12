@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from vakr.config import project
-from vakr.config.commands import report
+from vakr.config.commands import print_warnings, report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.records import MAX_FILE_BYTES, stated_version
 from vakr.lifecycle.configmerge import (
@@ -161,6 +161,7 @@ def run_upgrade(args: argparse.Namespace) -> int:
         print(f"note: {path} is outside {layout.config_dir}, so it was not checked or upgraded; "
               "vakr reads an older file as it is. To rewrite it, run "
               f"`vakr config upgrade {OUTSIDE}`")  # fmt: skip
+    print_warnings(_advice(layout.config_dir, result.left))
     if result.dry_run:
         print(f"dry run: {len(result.changes)} file(s) would change; nothing written")
         return 0
@@ -171,6 +172,28 @@ def run_upgrade(args: argparse.Namespace) -> int:
     else:
         print(f"configuration already at config_version {catalog.config_version}")
     return _record_release(paths)
+
+
+def _advice(config_dir: Path, left: Sequence[Path]) -> list[str]:
+    """Return what to say about the inventory file that stops no upgrade (E.41 #6).
+
+    Args:
+        config_dir: The configuration directory.
+        left: Files outside it, which the upgrade did not open.
+
+    Returns:
+        list[str]: The lines; empty when the file was not opened.
+
+    Raises:
+        OSError: If an operator file cannot be read.
+    """
+    from vakr.inventory import settings  # vakr.inventory imports vakr.config
+
+    found = project.inspect(config_dir)
+    config = EffectiveConfig(found.nested())
+    if found.issues or settings.configured_path(config, config_dir) in left:
+        return []
+    return settings.inventory_warnings(config, config_dir)
 
 
 def _record_release(paths: InstallPaths) -> int:

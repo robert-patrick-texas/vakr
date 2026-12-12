@@ -76,7 +76,7 @@ def edge(
     values: dict[str, Any] = {
         "device_name": device,
         "device_address": "192.0.2.1",
-        "site": "nyc01",
+        "site": ("nyc01",),
         "device_groups": groups,
         "if_index": if_index,
         "if_name": if_name,

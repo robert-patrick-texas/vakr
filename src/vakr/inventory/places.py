@@ -28,6 +28,7 @@ from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.references import Place, References, region_references, site_references
 from vakr.domain.region_tree import RegionRef, RegionTree
+from vakr.domain.regions import join_path
 from vakr.inventory.reads import all_regions, all_sites
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -182,6 +183,34 @@ def site_path(tree: RegionTree, site: Site) -> tuple[str, ...]:
         NotFoundError: If its region is not in the tree.
     """
     return (*tree.names(site.region_id), site.name)
+
+
+def site_texts(uow: MetadataUnitOfWork, site: Site) -> tuple[str, ...]:
+    """Return what a policy rule may call a site: its name, its code, and its path (POLICY-003).
+
+    The regions are read one by one up the path, because a collector asks for
+    one device at a time.
+
+    Args:
+        uow: The open unit of work.
+        site: The site.
+
+    Returns:
+        tuple[str, ...]: The texts, each one once. A loop or a missing region ends the path.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    path, above, key = [site.name], set(), site.region_id
+    while key is not None and key not in above:
+        above.add(key)
+        region = uow.regions.get(key)
+        if region is None:
+            break
+        path.insert(0, region.name)
+        key = region.parent_id
+    texts = (site.name, *((site.code,) if site.code else ()), join_path(path))
+    return tuple(dict.fromkeys(texts))
 
 
 def load_region_names(uow: MetadataUnitOfWork) -> RegionNames:

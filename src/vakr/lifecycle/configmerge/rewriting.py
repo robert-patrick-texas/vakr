@@ -37,6 +37,7 @@ from typing import Any
 import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
+from .arrays import take_new_tables
 from .documents import read_document
 from .migrations import Migration, MigrationError, migration_path
 from .model import VERSION_KEY, Layer
@@ -71,12 +72,16 @@ def rewritten(text: str, migrations: Sequence[Migration], current: int) -> str:
     try:
         doc = tomlkit.parse(whole)
         gathered = doc.as_string()
-        apply_migrations(doc, migration_path(migrations, found.version or current, current))
+        path = migration_path(migrations, found.version or current, current)
+        apply_migrations(doc, path)
+        new = take_new_tables(doc, tomllib.loads(whole), path)
         if found.stated:
             doc[VERSION_KEY] = current
         after = doc.as_string()
         if gathered != whole:
             after = in_order(after, whole)
+        for tables, source in new:
+            after = above_first(after, source, tables)
         after = _LONE_LF.sub("\r\n", after) if crlf else after
         after = after if whole == text else after.removesuffix(end)
         if not found.stated:
@@ -116,6 +121,53 @@ def in_order(after: str, before: str) -> str:
         place = places.get(part, place)
         placed.append((place, index))
     return "".join(parts[index][1] for _, index in sorted(placed))
+
+
+def above_first(text: str, name: str, tables: str) -> str:
+    """Put new tables above the first table of a name, and above the comment that belongs to it.
+
+    Args:
+        text: The migrated text.
+        name: The array whose elements name the new tables, such as ``sites``.
+        tables: The text of the new tables, with a blank line after each.
+
+    Returns:
+        str: The whole text; the new tables end it when no header has the name.
+
+    Raises:
+        tomllib.TOMLDecodeError: If the text is not valid TOML.
+    """
+    parts = _parts(text)
+    first = next((n for n, (found, _) in enumerate(parts) if found == (name,)), len(parts))
+    head = "".join(part for _, part in parts[:first])
+    lines = head.splitlines(keepends=True)
+    cut = len(lines)
+    while first < len(parts) and cut and lines[cut - 1].lstrip().startswith("#"):
+        cut -= 1
+    while not _whole(lines[:cut]):  # a line that begins like a comment may end a string
+        cut += 1
+    gap = "\n" if cut and lines[cut - 1].strip() else ""
+    rest = "".join(lines[cut:]) + "".join(part for _, part in parts[first:])
+    return "".join(lines[:cut]) + gap + (tables if rest else tables.removesuffix("\n")) + rest
+
+
+def _whole(lines: Sequence[str]) -> bool:
+    """Tell whether lines from the start of a file end between two statements.
+
+    Args:
+        lines: The lines.
+
+    Returns:
+        bool: ``True`` when they parse alone.
+
+    Raises:
+        None
+    """
+    try:
+        tomllib.loads("".join(lines))
+    except tomllib.TOMLDecodeError:
+        return False
+    return True
 
 
 def _numbered(parts: Sequence[Part]) -> list[tuple[tuple[str, ...], int]]:

@@ -62,7 +62,8 @@ address = "192.0.2.2"
 site = "aus1"
 """
 
-type Line = tuple[str, str]
+type Line = tuple[str, str | None]
+"""A line before and after the migration; ``None`` when it goes."""
 
 
 def upgraded(text: str) -> str:
@@ -178,9 +179,12 @@ def table(header: str, *keys: st.SearchStrategy[list[Line]]) -> st.SearchStrateg
 
 
 CIRCUIT = (("provider", "carrier"), ("circuit_id", "carrier_circuit_id"))
+REGIONS = st.sampled_from(['"US-South"', "'us-south'", '" EMEA "', '"EMEA"', '"\\u00c9vry"', '""'])
+CODES = st.sampled_from(['"A1"', "'a1'", '"B2"', '" b2 "', '"C3"', '"D4"', '"E5"', '"F6"'])
 SITE = table(
     "[[sites]]", key("timezone", "time_zone", TEXTS), key("name", "name", TEXTS),
-    key("description", "description", TEXTS),
+    key("description", "description", TEXTS), key("region", "region", REGIONS),
+    key("code", "code", CODES),
 )  # fmt: skip
 DEVICE = table("[[ devices ]]", key("tags", "tags", LISTS), key("name", "name", TEXTS))
 NOTE = table(
@@ -201,6 +205,56 @@ RULE_WITH_TABLES = st.tuples(
 INLINE = key(
     "places", "places", st.just('[ { name = "a", timezone = "b" },\n  { name = "c" } ]')
 )  # fmt: skip
+
+
+def read(line: str) -> str:
+    """Read the value of a generated one-line key, trimmed and without regard to case.
+
+    Args:
+        line: The line.
+
+    Returns:
+        str: The value.
+
+    Raises:
+        tomllib.TOMLDecodeError: If the line is not one key.
+    """
+    ((_, value),) = tomllib.loads(line).items()
+    return value.strip()
+
+
+def regions_and_codes(lines: list[Line]) -> list[Line]:
+    """Work out what the region texts and the repeated codes of the sites become.
+
+    Args:
+        lines: The lines of the file, with the renames done.
+
+    Returns:
+        list[Line]: The same lines without the codes that repeat, and with the
+        new regions above the first site and the comments that belong to it.
+
+    Raises:
+        None
+    """
+    of = {at: line.lstrip().partition("=")[0].strip() for at, (line, _) in enumerate(lines)
+          if not line.lstrip().startswith("#")}  # fmt: skip
+    codes = [at for at, name in of.items() if name == "code"]
+    used = [read(lines[at][0]).lower() for at in codes]
+    gone = {at for at, code in zip(codes, used, strict=True) if used.count(code) > 1}
+    names: dict[str, str] = {}
+    for at, name in of.items():
+        if name == "region" and (text := read(lines[at][0])):
+            names.setdefault(text.lower(), text)
+    made = [(line, None if at in gone else new) for at, (line, new) in enumerate(lines)]
+    if not names:
+        return made
+    place = next(at for at, (line, _) in enumerate(lines) if line.startswith("[[sites]]"))
+    while place and lines[place - 1][0].lstrip().startswith("#"):
+        place -= 1
+    new = [line for name in names.values() for line in ("[[regions]]", f'name = "{name}"', "")]
+    if place and lines[place - 1][0].strip():
+        new.insert(0, "")
+    return [*made[:place], ("", "\n".join(new)), *made[place:]]
 
 
 @settings(max_examples=400, deadline=None)
@@ -232,15 +286,44 @@ def test_cfgm_t13_only_the_lines_of_a_rename_change(
     stated = "config_version = {}  # kept by hand"
     top = [(stated.format(version), stated.format(3))] if version else []
     lines = [*top, *root, *(line for block in tables for line in block)]
-    before, after = (
-        "\n".join(side) + ("\n" if final and lines else "")
-        for side in ([old for old, _ in lines], [new for _, new in lines])
-    )
+    before = "\n".join(old for old, _ in lines) + ("\n" if final and lines else "")
+    kept = [new for _, new in regions_and_codes(lines) if new is not None]
+    after = "\n".join(kept) + ("\n" if final and lines else "")
     if version is None:
         after = f"config_version = 3\n\n{after}"
         if end == "\r\n" and "\n" not in before:
             return  # no line end to tell the file's style by
     assert upgraded(before.replace("\n", end)) == after.replace("\n", end)
+
+
+def test_cfg015_the_file_declares_its_regions_and_loses_repeated_codes() -> None:
+    """CFG-015, E.41 #10 and #11: the file becomes what the metadata migration made of storage.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    text = BY_SITE.replace(
+        'name = "dal1"', 'name = "dal1"\ncode = "X1"  # ours\nregion = "US-South"'
+    )
+    text = text.replace('name = "aus1"', 'name = "aus1"\ncode = "x1"\nregion = "us-south "')
+    expected = text.replace("timezone", "time_zone").replace("provider", "carrier")
+    expected = expected.replace('code = "X1"  # ours\n', "").replace('code = "x1"\n', "")
+    expected = expected.replace(
+        "# ---- Dallas", '[[regions]]\nname = "US-South"\n\n# ---- Dallas', 1
+    )
+    assert upgraded(text) == f"config_version = 3\n\n{expected}"
+    declared = f'[[regions]]\nname = "US-South"\nparent = "Americas"\n\n{expected}'
+    for new in (
+        declared,
+        declared.replace('region = "US-South"', 'region = "Americas > US-South"'),
+    ):
+        assert upgraded(new) == f"config_version = 3\n\n{new}"  # its own regions are never added to
 
 
 def test_cfgm_t13_new_lines_take_the_line_end_and_the_place_of_the_old_one() -> None:

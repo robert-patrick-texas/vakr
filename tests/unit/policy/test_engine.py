@@ -226,7 +226,7 @@ def test_unknown_facts_match_nothing_and_say_so() -> None:
         None
     """
     policy = rules({"name": "nyc", "sites": ["*"], "action": "exclude"})
-    (trace,) = explain(edge("Vlan100", site=None), policy, NO_KEYWORDS).rules
+    (trace,) = explain(edge("Vlan100", site=()), policy, NO_KEYWORDS).rules
     assert trace.deciding is not None
     assert trace.deciding.note == "value unknown"
     (tags,) = explain(

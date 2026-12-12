@@ -85,6 +85,22 @@ def show_effective(args: argparse.Namespace) -> int:
     return 1 if result.issues else 0
 
 
+def print_warnings(lines: Sequence[str]) -> None:
+    """Print advice that changes no exit code.
+
+    Args:
+        lines: The advice.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    for line in lines:
+        print(f"warning: {line}")
+
+
 def validate(args: argparse.Namespace) -> int:
     """Validate operator files without starting anything (CONF-009).
 
@@ -112,6 +128,11 @@ def validate(args: argparse.Namespace) -> int:
         print("\n".join([*problems, f"configuration invalid: {what}"]))
         return 1
     current = project.catalog().config_version
+    from vakr.inventory.settings import inventory_warnings
+
+    folder = args.config_dir or InstallPaths.from_environment().config_dir
+    config = EffectiveConfig(result.nested(), result.sources)
+    print_warnings(inventory_warnings(config, folder))
     for path, version in result.versions.items():
         if version < current:
             print(f"note: {path} is at config_version {version}; run `vakr config upgrade`")

@@ -392,7 +392,7 @@ def test_toml_import_creates_and_updates_api_sites() -> None:
         None
     """
     store = seeded()
-    raw = (b'[[sites]]\nname = "aus1"\nregion = "US-South"\n'
+    raw = (b'config_version = 3\n[[sites]]\nname = "aus1"\nregion = "US-South"\n'
            b'[[devices]]\nname = "lab3"\naddress = "192.0.2.62"\nsite = "aus1"\n'
            b'credential = "network-v2c"\n')  # fmt: skip
     assert refused(store.factory, raw, "bulk.toml") == [
@@ -416,7 +416,7 @@ def test_toml_import_creates_and_updates_api_sites() -> None:
     assert plan_text(store.factory, renamed, "bulk.toml")[1] == (
         "  update site aus1: region: US-South -> US-Central"
     )
-    file_site = b'[[sites]]\nname = "dal1"\nregion = "US-Central"\n'
+    file_site = b'config_version = 3\n[[sites]]\nname = "dal1"\nregion = "US-Central"\n'
     assert refused(store.factory, file_site, "bulk.toml")[0].startswith(
         "bulk.toml: sites[0].region: site "
     )

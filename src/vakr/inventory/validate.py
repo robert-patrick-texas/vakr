@@ -36,7 +36,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from vakr.domain.enums import ReachabilityStrategy
-from vakr.domain.regions import fold_case
+from vakr.domain.regions import fold_case, name_problem
 from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.model import FILE_OWNER, InventoryFile
@@ -196,6 +196,22 @@ def file_problems(inv: InventoryFile) -> list[Issue]:
     unique_problems(inv, problems)
     problems += place(inv, EMPTY, FILE_OWNER).problems
     return problems + _annotated(inv)
+
+
+def name_warnings(inv: InventoryFile) -> list[Issue]:
+    """List the names with ``>`` in a file, where storage is not read (E.41 #6).
+
+    Args:
+        inv: The parsed file.
+
+    Returns:
+        list[Issue]: One warning for each, at its name.
+
+    Raises:
+        None
+    """
+    return [Issue(f"{e.at}.name", f"{why}; `vakr inventory apply` refuses it unless it is stored")
+            for e in (*inv.regions, *inv.sites) if (why := name_problem(e.name))]  # fmt: skip
 
 
 def validate(

@@ -118,6 +118,8 @@ The scope says what a rule applies to and sets its precedence tier. You can writ
 
 A rule has one scope. Put any further conditions under `match`.
 
+`sites` finds a site by its name, its code, or its path. When two sites in different regions share a name, a rule with that name matches both. To mean one, write its path or a code. `"Americas > *"` matches every site inside `Americas`.
+
 ### Match conditions
 
 Every entry under `match` is a list of patterns. A condition matches when **any** pattern matches **any** value of the field (OR within the list). A rule matches when its scope and **every** condition match (AND across fields). A fact that is unknown matches nothing; vakr never guesses a value for missing data.
@@ -126,7 +128,7 @@ Every entry under `match` is a list of patterns. A condition matches when **any*
 |---|---|---|
 | `device` | Device inventory name | ignored |
 | `device_address` | Poll address or DNS name | ignored |
-| `site` | Device site | ignored |
+| `site` | The name, the code, or the path of the device's site, such as `lab`, `LAB1`, or `Americas > Central > lab` | ignored |
 | `device_tags`, `device_groups` | Device tags, device groups | ignored |
 | `interface_tags` | Tags added in vakr, plus description tags | ignored |
 | `tags` | Device tags plus `interface_tags` | ignored |

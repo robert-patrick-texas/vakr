@@ -97,6 +97,8 @@ Credentials stay in the protected credentials file ([credentials guide](credenti
 
 `config_version` says which release's format the file uses. It is the same number as in `config.toml` and `policies.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)). Write it in a new file: a file without it counts as version 1, the oldest format.
 
+Version 3 made regions records. In an older file, each region text of a site becomes a `[[regions]]` table, and a code that two sites share is removed from both. So state `config_version = 3` in a new file: without it, vakr reads `region = "EMEA"` as the old free text and declares that region, even if it was created in the web UI.
+
 When a release changes the format, you do not edit the file yourself:
 
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.

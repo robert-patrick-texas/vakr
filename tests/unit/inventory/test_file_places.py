@@ -93,6 +93,7 @@ def apply(store: MetadataUnitOfWorkFactory, text: str) -> list[str]:
     Raises:
         InventoryError: If the file is refused.
     """
+    text = text if "config_version" in text else f"config_version = 3\n{text}"
     return plan_lines(apply_inventory(store, toml_doc(text), CHECKS, "cli:a", CLOCK)[0])
 
 
@@ -514,7 +515,7 @@ def test_conf009_without_storage_an_unknown_place_is_not_judged() -> None:
     device = '[[devices]]\nname = "r1"\naddress = "192.0.2.1"\nreachability = "icmp_only"\nsite = '
     for text in (f'{device}"made-in-ui"\n', '[[sites]]\nname = "s"\nregion = "stored"\n',
                  '[[regions]]\nname = "r"\nparent = "stored"\n'):  # fmt: skip
-        assert validate(toml_doc(text), EMPTY, CHECKS).problems == ()
+        assert validate(toml_doc(f"config_version = 3\n{text}"), EMPTY, CHECKS).problems == ()
     old = validate(toml_doc('[[regions]]\nname = "US > South"\n'), EMPTY, CHECKS)
     assert (old.problems, [w.path for w in old.warnings]) == ((), ["regions[0].name"])
     twice = NESTED.replace('"EMEA > Central > lab"', '"lab"')

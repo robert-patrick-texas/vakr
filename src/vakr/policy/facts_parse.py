@@ -177,7 +177,7 @@ def _interface(entry: object, path: str, issues: list[PolicyIssue]) -> Interface
     facts = InterfaceFacts(
         device_name=name or "",
         device_address=device.text("address"),
-        site=device.text("site"),
+        site=(site,) if (site := device.text("site")) else (),
         device_tags=device.strings("tags"),
         device_groups=device.strings("groups"),
         if_index=iface.integer("ifindex", 1, 2**31 - 1),

@@ -43,14 +43,14 @@ class DeviceContext:
     Attributes:
         name: Inventory name of the device.
         address: Poll address or DNS name.
-        site: Site name, if any.
+        site: Every text that names its site: name, code, and path (E.41).
         tags: Device tags.
         groups: Device groups.
     """
 
     name: str
     address: str | None = None
-    site: str | None = None
+    site: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
     groups: tuple[str, ...] = ()
 

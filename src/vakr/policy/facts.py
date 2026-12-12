@@ -102,7 +102,8 @@ class InterfaceFacts:
     Attributes:
         device_name: Inventory name of the device.
         device_address: Poll address or DNS name.
-        site: Site name, or ``None`` when the device has no site.
+        site: Every text that names the device's site: its name, its code, and its
+            path (E.41); empty when the device has no site.
         device_tags: Device tags (META-005).
         device_groups: Device groups (META-005).
         if_index: Current ``ifIndex``; a match field, never identity.
@@ -121,7 +122,7 @@ class InterfaceFacts:
 
     device_name: str
     device_address: str | None = None
-    site: str | None = None
+    site: tuple[str, ...] = ()
     device_tags: tuple[str, ...] = ()
     device_groups: tuple[str, ...] = ()
     if_index: int | None = None
@@ -232,7 +233,7 @@ def _state(value: IfAdminStatus | IfOperStatus | bool | None) -> tuple[str, ...]
 _ACCESSORS: Mapping[MatchField, Callable[[InterfaceFacts], tuple[str, ...]]] = {
     MatchField.DEVICE: lambda f: _one(f.device_name),
     MatchField.DEVICE_ADDRESS: lambda f: _one(f.device_address),
-    MatchField.SITE: lambda f: _one(f.site),
+    MatchField.SITE: lambda f: f.site,
     MatchField.DEVICE_TAGS: lambda f: f.device_tags,
     MatchField.DEVICE_GROUPS: lambda f: f.device_groups,
     MatchField.IFNAME: lambda f: _one(f.if_name),

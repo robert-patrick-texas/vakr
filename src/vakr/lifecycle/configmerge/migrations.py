@@ -42,6 +42,8 @@ OPERATION_PARAMS: Mapping[str, tuple[str, ...]] = {
     "scale": ("key", "factor"),
     "convert": ("key", "to"),
     "split": ("from", "into"),
+    "tables_from": ("from", "to"),
+    "clear_repeats": ("key",),
 }
 """Required parameters; ``scale``, ``convert``, and ``split`` take more options."""
 

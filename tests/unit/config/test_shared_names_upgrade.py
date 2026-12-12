@@ -170,11 +170,38 @@ def test_files_of_the_previous_release_upgrade_in_one_run(
     assert main(["config", "upgrade"]) == 0
     assert "upgraded 3 file(s) to config_version 3" in capsys.readouterr().out
     assert paths["config.toml"].read_text() == CONFIG.replace("= 2 ", "= 3 ")
-    assert paths["inventory.toml"].read_text() == _renamed(INVENTORY)
+    regions = '[[regions]]\nname = "US-South"\n\n'
+    assert paths["inventory.toml"].read_text() == _renamed(regions + INVENTORY)
     assert paths["policies.toml"].read_text() == _renamed(POLICIES)
     assert read() == before
     assert main(["config", "upgrade"]) == 0
     assert "already at config_version 3" in capsys.readouterr().out
+
+
+def test_e41_an_old_region_with_the_separator_is_advice_not_a_problem(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.41 #6: validate and the upgrade warn about ``>`` in a name, and both succeed.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = root.config_dir / "inventory.toml"
+    path.write_text('[[sites]]\nname = "dal1"\nregion = "US > South"\n')
+    warning = "warning: inventory.toml: regions[0].name: must not contain '>'"
+    for command in (["validate"], ["upgrade", "--dry-run"], ["upgrade"], ["validate"]):
+        assert main(["config", *command]) == 0
+        (line,) = [x for x in capsys.readouterr().out.splitlines() if x.startswith("warning:")]
+        assert line.startswith(warning)
+        assert "unless it is stored" in line
+    assert '[[regions]]\nname = "US > South"\n' in path.read_text()
 
 
 @pytest.mark.parametrize(

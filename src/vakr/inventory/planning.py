@@ -43,6 +43,7 @@ from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.reviews import IdentityReview
 from vakr.inventory.catalog import group_names, tag_names
+from vakr.inventory.places import site_texts
 from vakr.inventory.reads import device_interfaces, open_reviews
 from vakr.policy.engine import decide
 from vakr.policy.facts import Annotations, Circuit, InterfaceFacts
@@ -102,14 +103,14 @@ def device_context(uow: MetadataUnitOfWork, device: Device) -> DeviceContext:
         device: The device.
 
     Returns:
-        DeviceContext: Name, address, site name, tag and group names.
+        DeviceContext: Name, address, the texts that name its site, tag and group names.
 
     Raises:
         None
     """
     site = uow.sites.get(device.site_id) if device.site_id is not None else None
     return DeviceContext(
-        device.name, device.poll_address, site.name if site else None,
+        device.name, device.poll_address, site_texts(uow, site) if site else (),
         tag_names(uow, device.tags), group_names(uow, device.groups),
     )  # fmt: skip
 

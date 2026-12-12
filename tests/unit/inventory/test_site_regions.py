@@ -67,7 +67,7 @@ def site_file(region: str, code: str = "") -> str:
     Raises:
         None
     """
-    return f'[[sites]]\nname = "lab"\nregion = "{region}"\n{code}'
+    return f'config_version = 3\n[[sites]]\nname = "lab"\nregion = "{region}"\n{code}'
 
 
 def test_cfg013_the_file_names_a_stored_region_in_any_form() -> None:
@@ -176,7 +176,9 @@ def test_meta015_a_code_another_site_has_is_refused() -> None:
         (issue,) = caught.value.issues
         assert issue.path == "code"
         assert "already the code of site" in issue.reason
-    twice = '[[sites]]\nname = "a"\ncode = "X"\n[[sites]]\nname = "b"\ncode = "x"\n'
+    twice = (
+        'config_version = 3\n[[sites]]\nname = "a"\ncode = "X"\n[[sites]]\nname = "b"\ncode = "x"\n'
+    )
     with pytest.raises(InventoryError) as caught:
         apply_inventory(factory, toml_doc(twice), CHECKS, "a", CLOCK)
     assert [i.path for i in caught.value.issues] == ["sites[1].code"]

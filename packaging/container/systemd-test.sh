@@ -49,7 +49,7 @@ web_get() { PYTHONDONTWRITEBYTECODE=1 /opt/vakr/venv/bin/python3 /tmp/web_get.py
 api_get_as() { local user=$1; shift; runuser -u "$user" -- env PYTHONDONTWRITEBYTECODE=1 /opt/vakr/venv/bin/python3 /tmp/api_get.py "$@" 2>&1; }
 
 stage_debs
-apt-get -qq update
+apt_update
 
 section "first install starts and enables nothing (PKG-003, UPD-003)"
 apt_get install "$DEB_N"

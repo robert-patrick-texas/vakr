@@ -107,7 +107,7 @@ check_commands() {
 }
 
 stage_debs
-apt-get -qq update
+apt_update
 
 section "install release N ($DEBVER_N)"
 apt_get install "$DEB_N"

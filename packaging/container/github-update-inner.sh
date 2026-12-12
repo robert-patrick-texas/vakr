@@ -25,7 +25,7 @@ newest_backup() {
 }
 
 section "install v$FROM from GitHub (docs/operations/install.md)"
-apt_get update && apt_get install --no-install-recommends curl openssh-client ca-certificates
+apt_update && apt_get install --no-install-recommends curl openssh-client ca-certificates
 work=$(mktemp -d) && cd "$work" || exit 1
 base=https://github.com/$REPO/releases/download/v$FROM
 debver=$(sed 's/-rc\./~rc./' <<<"$FROM")

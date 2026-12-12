@@ -95,7 +95,7 @@ mounts=(--volume "$PWD/$WORK:/work:ro" --volume "$PWD/tests/system/resilience:/a
 docker run --detach --name "$SIM" --network "$NETWORK" --ip "$SIM_IP" --cap-add NET_ADMIN \
     "${mounts[@]}" ubuntu:26.04 sleep infinity >/dev/null
 endpoints=$(printf -- '--agent-udpv4-endpoint=%s:161 ' "${ips[@]}")
-on_sim "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && \
+on_sim "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
     apt-get -qq install -y --no-install-recommends iproute2 >/dev/null && \
     for ip in ${ips[*]}; do ip addr add \$ip/24 dev eth0; done && \
     dpkg-deb -x /work/vakr.deb / && mkdir -p /sim/lib /sim/cache && cp -r /work/fleet/sim/data /sim/ && \
@@ -115,7 +115,7 @@ docker run --detach --name "$NODE" --hostname acc06 --privileged --cgroupns=priv
     "${mounts[@]}" "$image" >/dev/null
 check "the node boots systemd" wait_systemd
 check "the package installs (${installed_deb##*/})" on_sh "export DEBIAN_FRONTEND=noninteractive; \
-    apt-get -qq update && cp $installed_deb /tmp/vakr.deb && chmod 0644 /tmp/vakr.deb && \
+    $APT_UPDATE && cp $installed_deb /tmp/vakr.deb && chmod 0644 /tmp/vakr.deb && \
     apt-get -qq install -y --no-install-recommends /tmp/vakr.deb >/tmp/apt.log 2>&1"
 # The password is made here, piped in, and never printed or written to a file.
 password="acc06-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"

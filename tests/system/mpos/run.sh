@@ -92,7 +92,7 @@ mounts=(--volume "$PWD/$work:/work:ro" --volume "$PWD/tests/system/mpos:/mpos:ro
 docker run --detach --name vakr-mpos-sim --privileged --network vakr-mpos-dev --ip "$SIM_DEV" \
     "${mounts[@]}" ubuntu:26.04 sleep infinity >/dev/null
 endpoints=$(printf -- '--agent-udpv4-endpoint=%s:161 ' "${ips[@]}")
-on_sh sim "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && \
+on_sh sim "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
     apt-get -qq install -y --no-install-recommends iproute2 >/dev/null && \
     for ip in ${ips[*]}; do ip addr add \$ip/24 dev eth0; done && \
     dpkg-deb -x /work/vakr.deb / && mkdir -p /sim/lib /sim/cache && cp -r /work/fleet/sim/data /sim/ && \
@@ -115,7 +115,7 @@ start_node() {
         "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network vakr-mpos-inter --ip "$inter" \
         "${mounts[@]}" "$image" >/dev/null &&
         docker network connect --ip "$dev" vakr-mpos-dev "$name" && wait_systemd "$node" &&
-        on_sh "$node" "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && \
+        on_sh "$node" "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
             cp /work/vakr.deb /tmp/ && chmod 0644 /tmp/vakr.deb && \
             apt-get -qq install -y --no-install-recommends nftables iproute2 /tmp/vakr.deb >/tmp/apt.log 2>&1" &&
         on "$node" install -D -m 0644 "/work/$node-position.toml" /etc/vakr/conf.d/40-mpos-position.toml &&

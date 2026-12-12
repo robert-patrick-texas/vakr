@@ -36,6 +36,16 @@ equals() { [ "$1" = "$2" ]; }
 installed() { [ "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" = "install ok installed" ]; }
 not_installed() { ! installed "$1"; }
 
+# apt retries each download 3 times by itself, about 7 s, but a mirror caught mid-sync
+# ("File has unexpected size ... Mirror sync in progress?") outlasts that. So the index
+# refresh is tried whole, up to 3 times, 20 s apart; --error-on=any counts a failed fetch,
+# which plain apt-get update only warns about. Installs are not retried: a retry could
+# hide a real failure of the package under test. APT_UPDATE is the same loop as one command,
+# for the harnesses that run apt in another container.
+# shellcheck disable=SC2016  # $try expands in the shell that runs the loop
+APT_UPDATE='for try in 1 2 3; do apt-get -qq --error-on=any update && break; if [ "$try" = 3 ]; then false; else echo "apt-get update failed; trying again in 20 s" >&2; sleep 20; fi; done'
+apt_update() { eval "$APT_UPDATE"; }
+
 apt_get() {
     # apt's own progress output is noise; show it only when apt fails.
     if ! apt-get -o Dpkg::Use-Pty=0 -y "$@" >/tmp/apt.log 2>&1; then

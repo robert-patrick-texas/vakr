@@ -439,3 +439,29 @@ def test_a_refused_upgrade_names_the_line_and_the_key_that_the_file_has(
     assert main(["config", "upgrade"]) == 1
     (line, _) = capsys.readouterr().err.splitlines()
     assert line == f"{path}:4: interface_policy.rules[0].{problem}"
+
+
+@pytest.mark.parametrize(("device", "noted"), [('site = "dal1"\n', True), ("", False)])
+def test_conf009_a_file_whose_devices_name_a_site_gets_the_note(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str], device: str, noted: bool
+) -> None:
+    """CONF-009: ``config validate`` says what it leaves out, with no site or region declared too.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+        device: More of the device's table.
+        noted: Whether the note belongs there.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (root.config_dir / "inventory.toml").write_text(
+        'config_version = 3\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
+        f'reachability = "icmp_only"\n{device}'
+    )
+    assert main(["config", "validate"]) == 0
+    assert ("note: regions and sites are checked by" in capsys.readouterr().out) == noted

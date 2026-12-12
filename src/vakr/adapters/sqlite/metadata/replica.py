@@ -52,7 +52,6 @@ from vakr.adapters.sqlite.metadata.replica_rows import (
     delete_rows,
     hash_rows,
     key_of,
-    write_row,
 )
 from vakr.adapters.sqlite.metadata.replica_set import (
     MAX_PAGE_ROWS,
@@ -62,10 +61,11 @@ from vakr.adapters.sqlite.metadata.replica_set import (
     verified,
 )
 from vakr.adapters.sqlite.metadata.replica_unique import (
-    log_removed,
+    leaving_regions,
     make_way,
     park_changed,
     rehome_sites,
+    write_rows,
 )
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.domain.errors import ValidationError
@@ -233,24 +233,26 @@ class SqliteMetadataReplica:
         written: dict[str, int] = {}
         removed: dict[str, int] = {}
         discarded: list[DiscardedRow] = []
+        notes: list[str] = []
         for table, mode in TABLES:
             cols, keys = self._columns(table)
             decoded = [tuple(decode_cell(v) for v in row) for row in rows[table]]
             found = discard_divergent(self._tx, table, mode, cols, keys, decoded) if replace else []
             discarded += found
             removed[table] = sum(1 for d in found if d.change == "removed")
+            if table == "region":
+                notes += leaving_regions(self._tx, cols, decoded)
             if mode in (MEMBERS, MIRROR, PRUNE):
                 removed[table] += self._remove_absent(table, cols, keys, decoded)
             if table in UNIQUE_TEXTS:
                 if table == "site":  # a region of the peer's own is gone by now
-                    make_way(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
+                    notes += make_way(self._tx, cols, decoded)
                 park_changed(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
-            written[table] = sum(
-                write_row(self._tx, table, mode, cols, keys, row) for row in decoded
-            )
-        rehome_sites(self._tx)
+            written[table] = write_rows(self._tx, table, mode, cols, keys, decoded)
+        notes += rehome_sites(self._tx)
         restore_guards(self._tx, guards)
-        return ApplyResult(written, removed, tuple(discarded[:MAX_DISCARDED]), len(discarded))
+        return ApplyResult(written, removed, tuple(discarded[:MAX_DISCARDED]), len(discarded),
+                           tuple(notes[:MAX_DISCARDED]))  # fmt: skip
 
     def _remove_absent(self, table: str, cols: tuple[str, ...], keys: tuple[str, ...],
                        rows: Sequence[tuple[object, ...]]) -> int:  # fmt: skip
@@ -271,8 +273,6 @@ class SqliteMetadataReplica:
         gone = absent_keys(self._tx, table, cols, keys, rows)
         if not gone:  # the usual case changes no trigger
             return 0
-        if table == "region":
-            log_removed(self._tx, gone)
         guards = drop_guards(self._tx, (table,))
         removed = delete_rows(self._tx, table, keys, gone)
         restore_guards(self._tx, guards)

@@ -255,6 +255,32 @@ def test_mpos003_force_overrides_an_answering_primary_and_is_recorded(
     assert role_record.read_changes(west.state_dir / role_record.ROLE_FILE)[-1]["forced"] is True
 
 
+def test_mpos003_a_peer_takes_the_primarys_records_whole_in_two_commands(
+    west: InstallPaths, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-003: the guide's way out of a name that both nodes use; the role ends as it was.
+
+    Args:
+        west: The node.
+        monkeypatch: The fake partner, which stays the primary.
+        capsys: Output capture.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _partner(monkeypatch, {"role": "primary", "position": "east"})
+    before = _node(west)
+    code, _, err = _run(capsys, "node", "promote", "--force", "--no-restart", "--yes")
+    assert (code, err) == (0, "")
+    code, _, err = _run(capsys, "node", "demote", "--no-restart", "--yes")
+    assert (code, err) == (0, "")
+    assert _node(west) == before
+    assert (west.state_dir / "replication" / "resync.json").exists()
+
+
 def test_mpos003_demote_makes_the_old_primary_a_peer_that_resyncs(
     west: InstallPaths, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

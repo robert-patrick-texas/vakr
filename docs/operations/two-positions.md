@@ -20,6 +20,7 @@ Contents:
 - [Swapping the roles on purpose](#swapping-the-roles-on-purpose)
 - [Watching replication](#watching-replication)
 - [Rotating and revoking the token](#rotating-and-revoking-the-token)
+- [Taking the primary's records whole](#taking-the-primarys-records-whole)
 - [Troubleshooting](#troubleshooting)
 
 ## Planning
@@ -212,7 +213,7 @@ To move the primary role without a partition, demote first, then promote:
 | Self-metrics | `vakr_replication_metadata_age_seconds`, `vakr_replication_metadata_pulls_total{result}`, `vakr_replication_observation_lag_seconds`, `vakr_replication_backlog`, `vakr_replication_gaps_total`, `vakr_replication_observations_total{result}`, and `vakr_replication_observation_pulls_total{result}` ([self-metrics](metrics.md)). |
 | `vakr status`, the TUI header, the web UI health panel | A `replication` part of the health line: for example `replication east 42 s behind (backlog 0)`. |
 | Web UI and TUI headers | The position and role of the node you are looking at. |
-| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.observations`, `replication.observations_failed`, and, after a demotion, `replication.resync_done` events. |
+| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, and, after a demotion, `replication.resync_done` events. |
 
 The lag is the age of the newest partner observation held here. It grows during a partition, and also when the partner itself stops polling: both are node health. A lag never changes a device's state (MPOS-006).
 
@@ -223,6 +224,32 @@ The lag is the age of the newest partner observation held here. It grows during 
 3. On the primary, `sudo vakr replication token revoke west` once `vakr replication status` on the peer shows a recent success.
 
 `sudo vakr replication token list` shows labels, expiry, and last use, never the tokens. A revoked or expired token is refused at the peer's next pull.
+
+## Taking the primary's records whole
+
+Do this when the peer's copy stops at a record of the peer's own. A peer refuses edits, so you can't rename or delete that record there. A new name for the primary's record would let the copy go on, but the peer's own record would stay: an account left this way can still sign in on the peer.
+
+1. If you need the peer's own record, note what it holds, and add it on the primary under another name.
+2. On the peer, run these two commands. Nothing restarts between them, so the peer never works as a primary:
+
+   ```console
+   $ sudo vakr node promote --force --no-restart
+   $ sudo vakr node demote
+   ```
+
+3. Within a minute the peer backs up its `metadata.db`, removes every record that the primary doesn't have, and copies the rest. `vakr node status` lists what it removed, and names the backup ([when the old primary comes back](#when-the-old-primary-comes-back)).
+
+### Two collectors of one name
+
+Each node's collector record stays when a peer takes the primary's records, so the steps above don't help here. The name is `scheduler.collector_name`, by default the host's short name, and a registered collector keeps it. Register the peer's collector again, under another name, in a new `metadata.db`:
+
+1. On the peer, stop vakr: `sudo systemctl stop vakr.target`.
+2. Set another `scheduler.collector_name` in `/etc/vakr/config.toml`.
+3. Move `metadata.db`, `metadata.db-wal` and `metadata.db-shm` out of `/var/lib/vakr`, and keep them as a backup. Leave `collector/identity.json` in place: the history of this position belongs to its UUID.
+4. Create the new database: `sudo -u vakr vakr db migrate`.
+5. Start vakr: `sudo systemctl start vakr.target`. Within a minute the peer has the primary's metadata again.
+
+This also removes the peer's own sessions and kiosk tokens: sign in again, and create the kiosk tokens again.
 
 ## Troubleshooting
 
@@ -236,4 +263,5 @@ The lag is the age of the newest partner observation held here. It grows during 
 | `does not match the primary's digest` (once) | Metadata changed on the primary during the pull. | Nothing: the next pull copies it whole. |
 | `two primaries: ...` (CRITICAL) | A promoted peer and a returning old primary are both primaries. | `sudo vakr node demote` on the node the message names ([when the old primary comes back](#when-the-old-primary-comes-back)). |
 | `partner ... was last seen as a primary at ...` (WARNING) | The old primary answered as a primary more than 5 minutes ago and has been silent since, for example it was switched off instead of demoted. | Demote it before it rejoins. If it is gone for good, remove `node.peer_url` here. |
-| a unique-name conflict (`name`) | Two records swapped names in one change. | Rename through an intermediate name on the primary. |
+| `this node's own device with name ... already exists` (or `local_user with username`, `tag`, `device_group`, `collection_policy`) | The peer holds a record that the primary doesn't have, and the primary has another one of that name. It can be left from a time when this node was not a peer. The copy stops, and the peer works on with its last copy. | [Take the primary's records whole](#taking-the-primarys-records-whole). |
+| `this node's own collector with name ... already exists` | The two nodes use one collector name. | Give the peer [another collector name](#two-collectors-of-one-name). |

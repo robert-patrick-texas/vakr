@@ -18,7 +18,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 
@@ -29,6 +29,7 @@ from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
 from tests.unit.replication.repl_testkit import FakePrimary, open_store, puller
 from vakr.adapters.sqlite.metadata import replica
 from vakr.adapters.sqlite.metadata.replica_set import TABLES, UNIQUE_TEXTS
+from vakr.app.collector.identity import ensure_collector
 from vakr.domain.errors import StorageError
 from vakr.domain.paging import PageRequest
 from vakr.replication.metadata_pull import PullError
@@ -369,9 +370,16 @@ def test_mpos003_only_a_site_of_the_peers_own_makes_room_and_a_region_goes(
     record, pull = folder / "pull.json", puller(FakePrimary(pf), qf, folder / "pull.json")
     one = f"SELECT {column} FROM {table} WHERE id = ?"  # noqa: S608
     if after is None:
-        with pytest.raises(PullError, match=f"{table} .*'{taken}'"):
+        named = rf"this node's own {table} with {column} 'a' \({UUID(bytes=own)}\) already"
+        with pytest.raises(PullError, match=named):
             pull.pull_once()
         assert raw_rows(west, one, (own,)) == [(taken,)]
+        with pf() as uow, qf() as peer:  # the guide's way out: take the primary's records whole
+            pages = {t: (uow.replica.page(t, None, 1000),) for t in uow.replica.tables()}
+            peer.replica.apply(pages, uow.replica.state().digest, replace=True)
+            peer.commit()
+        assert raw_rows(west, one, (own,)) == []
+        assert pull.pull_once() == "unchanged"
         return
     with caplog.at_level("WARNING"):
         assert pull.pull_once() == "applied", record.read_text()
@@ -389,7 +397,7 @@ def test_mpos003_only_a_site_of_the_peers_own_makes_room_and_a_region_goes(
 
 
 def test_mpos002_a_copy_that_meets_two_collectors_of_one_name_says_so(nodes) -> None:
-    """MPOS-002: a collector's name is its position, so it is never changed; the error names it.
+    """MPOS-002: a collector's record is each node's own, so it stays; the error names it.
 
     Args:
         nodes: The stores.
@@ -401,8 +409,57 @@ def test_mpos002_a_copy_that_meets_two_collectors_of_one_name_says_so(nodes) -> 
         None
     """
     pf, qf, folder = nodes
+    own = samples.collector("a")
     with qf() as uow:
-        uow.collectors.add(samples.collector("a"))
+        uow.collectors.add(own)
         uow.commit()
-    with pytest.raises(PullError, match="collector"):
+    with pytest.raises(PullError, match=f"this node's own collector with name 'a' .{own.id}."):
         puller(FakePrimary(pf), qf, folder / "pull.json").pull_once()
+    store, fresh = open_store(folder / "fresh.db")  # the guide's way out: another name, a new file
+    ensure_collector(fresh, own.id, "a2", "west")
+    assert puller(FakePrimary(pf), fresh, folder / "pull.json").pull_once() == "applied"
+    with fresh() as uow:
+        assert uow.collectors.get(own.id).name == "a2"
+    store.close()
+
+
+def test_mpos003_a_copy_that_is_rolled_back_logs_no_change(
+    nodes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """MPOS-003: a site that gave way and a region that went are logged once the copy is committed.
+
+    Args:
+        nodes: The stores.
+        caplog: Captures the log.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    own = samples.region("Own")
+    with qf() as uow:
+        uow.regions.add(own)
+        uow.sites.add(samples.site("mine", code="UP", region_id=own.id))
+        uow.tags.add(samples.tag("other"))
+        uow.devices.add(samples.device("a", poll_address="own.example.net"))
+        uow.commit()
+    pull = puller(FakePrimary(pf), qf, folder / "pull.json")
+    with caplog.at_level("INFO"):
+        for _ in range(2):
+            with pytest.raises(PullError, match="device"):
+                pull.pull_once()
+        assert caplog.records == []
+        raw_write(folder / "west.db", "UPDATE device SET name = 'free'")
+        for _ in range(2):  # the second pull finds nothing to give up
+            assert pull.pull_once() == "applied"
+    warned = [r for r in caplog.records if r.levelname == "WARNING"]
+    events = [(vars(r)["event_id"], r.getMessage()) for r in warned]
+    assert events == [
+        ("replication.own_record_changed",
+         "region 'Own' of this node's own is not on the primary: removed"),
+        ("replication.own_record_changed",
+         "site of this node's own gives way to the primary's: code 'UP' is now no code"),
+    ]  # fmt: skip

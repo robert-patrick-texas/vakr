@@ -48,25 +48,6 @@ def key_text(key: Iterable[object]) -> str:
     return "/".join(parts)
 
 
-def _called(cols: Sequence[str], keys: Sequence[str], row: Sequence[object]) -> str:
-    """Name a row for an error: its name, if it has one, and its key.
-
-    Args:
-        cols: The table's columns.
-        keys: Its key columns.
-        row: Decoded values.
-
-    Returns:
-        str: Such as ``'core1' (01900000-...)``.
-
-    Raises:
-        None
-    """
-    key = key_text(row[cols.index(k)] for k in keys)
-    name = next((row[cols.index(c)] for c in ("name", "username") if c in cols), None)
-    return f"{name!r} ({key})" if name else key
-
-
 def write_row(tx: SqliteTransaction, table: str, mode: str, cols: tuple[str, ...],
               keys: tuple[str, ...], row: tuple[object, ...]) -> int:  # fmt: skip
     """Insert or update one row; ``0`` when nothing changed.
@@ -95,7 +76,7 @@ def write_row(tx: SqliteTransaction, table: str, mode: str, cols: tuple[str, ...
     return tx.execute(
         f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({marks}) "  # noqa: S608
         f"ON CONFLICT ({', '.join(keys)}) DO UPDATE SET {sets} WHERE {differs}",
-        row, ErrorContext(table, _called(cols, keys, row)),
+        row, ErrorContext(table, key_text(row[cols.index(k)] for k in keys)),
     )  # fmt: skip
 
 

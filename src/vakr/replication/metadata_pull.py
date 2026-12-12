@@ -213,6 +213,8 @@ class MetadataPuller:
             if self._resync is not None:  # the report is durable before anything is discarded
                 self._resync.report(result, remote)
             uow.commit()
+        for note in result.notes:  # a copy that was rolled back changed nothing
+            _LOG.warning("%s", note, extra={"event_id": "replication.own_record_changed"})
         if self._resync is not None:
             self._resync.finish()
 

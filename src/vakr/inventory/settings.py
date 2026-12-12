@@ -172,7 +172,7 @@ def places_note(config: EffectiveConfig, config_dir: Path) -> list[str]:
         config_dir: The configuration directory.
 
     Returns:
-        list[str]: One line when the file has regions or sites, else nothing.
+        list[str]: One line when the file declares or names a region or a site, else nothing.
 
     Raises:
         None
@@ -181,7 +181,7 @@ def places_note(config: EffectiveConfig, config_dir: Path) -> list[str]:
         inv = read_inventory(configured_path(config, config_dir))
     except InventoryError:
         return []
-    if inv is None or not (inv.regions or inv.sites):
+    if inv is None or not (inv.regions or inv.sites or any(d.site for d in inv.devices)):
         return []
     return ["note: regions and sites are checked by `vakr inventory validate`, which reads the "
             "database"]  # fmt: skip

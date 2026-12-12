@@ -51,6 +51,7 @@ Regions are now records that can be inside one another, and a circuit has its ow
 - Enter in a list page's **Carrier** box now applies the filter. Before, the page dropped it and showed every row (UI-009).
 - A dashboard widget's carrier filter takes up to 255 characters, as long as an interface's carrier may be. Before, it stopped at 128 (DASH-006).
 - The peer copies two records that exchanged a unique name or code between two pulls, such as two devices that swapped names (MPOS-003). Before, the copy failed every minute until someone renamed one of them.
+- When a record that only the peer has stops the copy, because the primary has another record of that name, the error names the peer's record (MPOS-003). The guide [two positions](docs/operations/two-positions.md#taking-the-primarys-records-whole) says how to make the peer take the primary's records. A site never stops the copy: the peer's own site gets another name, or loses its code, and the log says so.
 - The box that shows the capacity on a traffic graph now draws the line. Before, ticking it changed nothing (UI-010).
 - A graph on an open page now draws the quality markers and the scale of each new answer. Before, a refresh moved the lines but kept the shaded stretches from when the page was opened (UI-010, UI-013).
 - `vakr config upgrade` shows the diff of a long file in seconds; a full-size inventory file would have taken minutes (E.26).

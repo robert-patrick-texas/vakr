@@ -92,12 +92,15 @@ class ApplyResult:
         removed: Rows removed, per table (membership and dashboards; any table when replacing).
         discarded: Local rows a replacing apply removed or overwrote, at most ``MAX_DISCARDED``.
         discarded_total: How many there were in all.
+        notes: A line for each region or site of the peer's own that went or gave way to
+            the primary's, at most ``MAX_DISCARDED``. Log them after the commit.
     """
 
     written: Mapping[str, int]
     removed: Mapping[str, int]
     discarded: tuple[DiscardedRow, ...] = ()
     discarded_total: int = 0
+    notes: tuple[str, ...] = ()
 
 
 class MetadataReplica(Protocol):

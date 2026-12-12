@@ -25,6 +25,8 @@ from vakr.domain.errors import ValidationError
 from vakr.ports.metadata.replica import Cell
 
 UPSERT, MEMBERS, MIRROR, APPEND = "upsert", "members", "mirror", "append"
+PRUNE = "prune"
+"""Upserted, like an entity; a local row the primary lacks is left over from a migration."""
 
 
 def write_row(tx: SqliteTransaction, table: str, mode: str, cols: tuple[str, ...],
@@ -59,16 +61,73 @@ def write_row(tx: SqliteTransaction, table: str, mode: str, cols: tuple[str, ...
     )
 
 
-def remove_absent(tx: SqliteTransaction, table: str, cols: tuple[str, ...], keys: tuple[str, ...],
-                   rows: Iterable[tuple[object, ...]]) -> int:  # fmt: skip
-    """Delete local rows whose key the snapshot no longer holds.
+def absent_keys(tx: SqliteTransaction, table: str, cols: tuple[str, ...], keys: tuple[str, ...],
+                rows: Iterable[tuple[object, ...]]) -> list[tuple[object, ...]]:  # fmt: skip
+    """List the local rows whose key the snapshot does not hold.
 
     Args:
         tx: The writing transaction.
-        table: A membership table or ``dashboard``.
+        table: A replicated table.
         cols: Its columns.
         keys: Its key columns.
         rows: The snapshot's decoded rows.
+
+    Returns:
+        list[tuple[object, ...]]: Their keys.
+
+    Raises:
+        StorageError: If the read fails.
+    """
+    at = [cols.index(k) for k in keys]
+    wanted = {tuple(row[i] for i in at) for row in rows}
+    local = tx.query(f"SELECT {', '.join(keys)} FROM {table}")  # noqa: S608
+    return [key for r in local if (key := tuple(r[k] for k in keys)) not in wanted]
+
+
+def park_changed(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
+                 unique: tuple[tuple[str, ...], tuple[str, ...]],
+                 rows: Iterable[tuple[object, ...]]) -> None:  # fmt: skip
+    """Give each row whose unique key is about to change a name that no other row can have.
+
+    The rows are written one by one, and a unique index applies to each write.
+    So two records that exchanged a name or a code since the last pull would
+    stop the copy at the first of them (E.41).
+
+    Args:
+        tx: The writing transaction.
+        table: A replicated table with an ``id``.
+        cols: Its columns.
+        unique: Its entry in ``replica_set.UNIQUE_TEXTS``.
+        rows: The snapshot's decoded rows, which are written next.
+
+    Returns:
+        None
+
+    Raises:
+        StorageError: If a read or write fails.
+    """
+    scope, texts = unique
+    compared = (*scope, *texts)
+    at, key_at = [cols.index(c) for c in compared], cols.index("id")
+    found = tx.query(f"SELECT id, {', '.join(compared)} FROM {table}")  # noqa: S608
+    local = {r["id"]: tuple(r[c] for c in compared) for r in found}
+    sets = ", ".join(f"{c} = '~' || hex(id)" for c in texts)
+    sql = f"UPDATE {table} SET {sets} WHERE id = ?"  # noqa: S608  # allowlisted names
+    for row in rows:
+        key = row[key_at]
+        if key in local and local[key] != tuple(row[i] for i in at):
+            tx.execute(sql, (key,))
+
+
+def delete_rows(tx: SqliteTransaction, table: str, keys: tuple[str, ...],
+                gone: Sequence[tuple[object, ...]]) -> int:  # fmt: skip
+    """Delete rows by key.
+
+    Args:
+        tx: The writing transaction.
+        table: A replicated table.
+        keys: Its key columns.
+        gone: The keys, from ``absent_keys``.
 
     Returns:
         int: Rows deleted.
@@ -76,10 +135,6 @@ def remove_absent(tx: SqliteTransaction, table: str, cols: tuple[str, ...], keys
     Raises:
         StorageError: If the write fails.
     """
-    at = [cols.index(k) for k in keys]
-    wanted = {tuple(row[i] for i in at) for row in rows}
-    local = tx.query(f"SELECT {', '.join(keys)} FROM {table}")  # noqa: S608
-    gone = [tuple(r[k] for k in keys) for r in local if tuple(r[k] for k in keys) not in wanted]
     match = " AND ".join(f"{k} = ?" for k in keys)
     sql = f"DELETE FROM {table} WHERE {match}"  # noqa: S608  # allowlisted names
     return sum(tx.execute(sql, key) for key in gone)

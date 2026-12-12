@@ -24,6 +24,7 @@ from vakr.adapters.sqlite.metadata.replica_rows import (
     APPEND,
     MEMBERS,
     MIRROR,
+    PRUNE,
     UPSERT,
     hash_rows,
 )
@@ -31,7 +32,7 @@ from vakr.domain.errors import ValidationError
 from vakr.ports.metadata.replica import Cell, ReplicaPage
 
 TABLES: tuple[tuple[str, str], ...] = (
-    ("tag", UPSERT), ("device_group", UPSERT), ("region", UPSERT), ("site", UPSERT),
+    ("tag", UPSERT), ("device_group", UPSERT), ("region", PRUNE), ("site", UPSERT),
     ("site_tag", MEMBERS),
     ("collector", UPSERT), ("collection_policy", UPSERT), ("device", UPSERT),
     ("device_tag", MEMBERS), ("device_group_member", MEMBERS), ("interface", UPSERT),
@@ -39,6 +40,13 @@ TABLES: tuple[tuple[str, str], ...] = (
     ("dashboard", MIRROR), ("identity_review", UPSERT),
 )  # fmt: skip
 """Replicated tables, parents first, and how each is applied."""
+UNIQUE_TEXTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "tag": ((), ("name",)), "device_group": ((), ("name",)), "collector": ((), ("name",)),
+    "collection_policy": ((), ("name",)), "device": ((), ("name",)),
+    "dashboard": ((), ("name",)), "local_user": ((), ("username",)),
+    "region": (("parent_id",), ("name",)), "site": (("region_id",), ("name", "code")),
+}  # fmt: skip
+"""Unique keys besides the ID: the columns that scope a key, and the texts in it (E.41)."""
 MAX_PAGE_ROWS = 1000
 MAX_SNAPSHOT_ROWS = 500_000
 """Bound of the whole replicated set; far above the 4,000-device design point (E.13)."""

@@ -9,6 +9,11 @@ peer applies them in one transaction with deferred foreign keys:
   here or on the primary);
 - membership tables (tags, groups) and dashboards mirror the snapshot:
   rows it no longer holds are removed;
+- regions are upserted, and a region the snapshot lacks is removed: the
+  primary never deletes one, so it can only be left over from the peer's own
+  migration, and its name would stop every copy (E.41);
+- two records may have exchanged a unique name or code since the last pull, so
+  the keys that change are moved out of the way first;
 - identity history is append-only: new rows are added.
 
 The peer's own collector row and every node-local table (sessions, kiosk
@@ -27,7 +32,7 @@ Safety:
 
 Example:
     >>> TABLES[0], len(TABLES)
-    (('tag', 'upsert'), 15)
+    (('tag', 'upsert'), 16)
 """
 
 import hashlib
@@ -41,16 +46,20 @@ from vakr.adapters.sqlite.metadata.replica_replace import (
 from vakr.adapters.sqlite.metadata.replica_rows import (
     MEMBERS,
     MIRROR,
+    PRUNE,
+    absent_keys,
     cursor_part,
+    delete_rows,
     hash_rows,
     key_of,
-    remove_absent,
+    park_changed,
     write_row,
 )
 from vakr.adapters.sqlite.metadata.replica_set import (
     MAX_PAGE_ROWS,
     MAX_SNAPSHOT_ROWS,
     TABLES,
+    UNIQUE_TEXTS,
     verified,
 )
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
@@ -225,10 +234,36 @@ class SqliteMetadataReplica:
             found = discard_divergent(self._tx, table, mode, cols, keys, decoded) if replace else []
             discarded += found
             removed[table] = sum(1 for d in found if d.change == "removed")
-            if mode in (MEMBERS, MIRROR):
-                removed[table] += remove_absent(self._tx, table, cols, keys, decoded)
+            if mode in (MEMBERS, MIRROR, PRUNE):
+                removed[table] += self._remove_absent(table, cols, keys, decoded)
+            if table in UNIQUE_TEXTS:
+                park_changed(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
             written[table] = sum(
                 write_row(self._tx, table, mode, cols, keys, row) for row in decoded
             )
         restore_guards(self._tx, guards)
         return ApplyResult(written, removed, tuple(discarded[:MAX_DISCARDED]), len(discarded))
+
+    def _remove_absent(self, table: str, cols: tuple[str, ...], keys: tuple[str, ...],
+                       rows: Sequence[tuple[object, ...]]) -> int:  # fmt: skip
+        """Delete the local rows the snapshot lacks, under a dropped guard where there is one.
+
+        Args:
+            table: A replicated table.
+            cols: Its columns.
+            keys: Its key columns.
+            rows: The snapshot's decoded rows.
+
+        Returns:
+            int: Rows deleted.
+
+        Raises:
+            StorageError: If the write fails.
+        """
+        gone = absent_keys(self._tx, table, cols, keys, rows)
+        if not gone:  # the usual case changes no trigger
+            return 0
+        guards = drop_guards(self._tx, (table,))
+        removed = delete_rows(self._tx, table, keys, gone)
+        restore_guards(self._tx, guards)
+        return removed

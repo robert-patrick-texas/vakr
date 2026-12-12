@@ -146,6 +146,8 @@ Code lives in `src/vakr/domain/`, `src/vakr/ports/`, and `src/vakr/adapters/memo
 | META-003..007 | Implemented | `domain/{inventory,interfaces,catalog}.py`, `ports/metadata/filters.py` | DB-001 suite, `test_domain_records.py` | `domain.md`, `storage.md` | Interface field `is_wan_circuit`; config key `wan_circuit`. |
 | META-008 | Implemented | `domain/ownership.py`, repository `update(writer=)` | `contract_metadata_rules.py::test_meta008_*` | `storage.md` | Ownership is checked before version (E.19). |
 | META-009 | Implemented | `set_admin_state`, `set_lifecycle`; the ports have no delete | `test_meta009_retiring_keeps_records_and_history` | `storage.md` | |
+| META-014 | In progress | | CFG-012, CFG-015 | Blueprint E.41 | ADR-037 part 1. The rules are written; regions are not built yet. |
+| META-015 | In progress | | CFG-013, CFG-015 | Blueprint E.41 | ADR-037 part 1. The rules are written; unique codes are not built yet. |
 | META-011/013 | Implemented | `InterfaceAnnotation.interest`, `Interface.tags` vs `description_tags` | DB-001, `test_meta008_interface_write_paths` | `domain.md` | |
 | IFID-005 | Implemented | `domain/control.py` (`IdentityHistoryEntry`), `InterfaceRepository` history methods | `test_ifid005_identity_history` | `domain.md` | |
 | SEC-018 | In progress | `AuditEvent`, `AuditRepository` | `test_sec018_audit_events` | `storage.md` | The application layer emits events. |

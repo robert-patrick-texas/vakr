@@ -285,13 +285,17 @@ are checked against the names in vakr's SNMP simulator data (the Architect, 2026
 The Architect, 2026-12-12. The pull needs parts of hirdir 0.9.20 that are designed and
 not built, and vakr's production install does not wait for them:
 
-1. **Before the production install,** with no need of hirdir: `hid`, the renamed fields,
-   site codes, regions, and the circuit block with its rates, typed by hand. Production
-   then starts on the shared names and the final meaning of utilization.
-2. **After hirdir 0.9.20:** the bundle, the pull, joining, the report, and decisions 5 and
-   6. It needs from hirdir the bundle, the box (P-341), the interface of a circuit's
-   device (P-330), a site's time zone (P-339), and the handover of a registration when a
-   device is replaced (P-332).
+1. **Before the production install,** with no need of hirdir: the renamed fields, site
+   codes, regions, and the circuit fields with their rates, typed by hand. Production
+   then starts on the shared names and the final meaning of utilization. The blueprint's
+   Appendix E.41 holds the bounds and the rules.
+2. **After hirdir 0.9.20:** the bundle, the pull, joining, the report, decisions 5 and 6,
+   and every field that only hirdir can fill: `hid`, `circuit_hid`, `carrier_hid`, the
+   other `carriers`, `hostname`, `fqdn`, the operator, and the link to hirdir (moved from
+   part 1 by the Architect, 2026-12-12: until the pull they would be empty). It needs from
+   hirdir the bundle, the box (P-341), the interface of a circuit's device (P-330), a
+   site's time zone (P-339), and the handover of a registration when a device is replaced
+   (P-332).
 
 ## Alternatives
 
@@ -385,7 +389,8 @@ interval or slower, and is not on the collection path either.
   each site refers to it. Texts that differ only in case or outer spaces become one
   region. Devices keep their sites.
 - Site codes stay as they are. Where two sites have one code, without regard to case, the
-  migration clears the code of both and names them. A blank code is no longer filled in.
+  migration clears the code of both, and the Sites page shows the sites with no code. A
+  blank code is no longer filled in.
 - A peer receives regions by metadata replication, as it receives sites.
 - API fields and filters change name. ADR-031 allows this before enterprise readiness,
   and the changelog marks each change.

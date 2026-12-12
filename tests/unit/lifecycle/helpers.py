@@ -41,6 +41,7 @@ from vakr.lifecycle.egress.errors import EgressError
 from vakr.lifecycle.update import journal
 from vakr.lifecycle.update.model import Hook, Layout, Toolkit
 from vakr.lifecycle.update.process import RunResult, run_command
+from vakr.lifecycle.update.services import Services
 from vakr.lifecycle.update.sources import Project
 from vakr.lifecycle.update.updater import SelfUpdater
 from vakr.lifecycle.update.verify import ReleaseTrust
@@ -50,6 +51,57 @@ NOW = datetime.now(UTC)
 # ``serve_forever`` looks for a shutdown request this often; at its 0.5 s
 # default, each server stop waited up to half a second.
 STOP_POLL_S = 0.01
+UNITS = ("vakr-collector.service", "vakr-api.service")
+
+
+class FakeClock:
+    """Seconds that pass only when something sleeps.
+
+    Attributes:
+        now: The current second.
+    """
+
+    def __init__(self) -> None:
+        """Start at 0.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        """Read the time.
+
+        Args:
+            None
+
+        Returns:
+            float: Seconds since the start.
+
+        Raises:
+            None
+        """
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        """Let time pass.
+
+        Args:
+            seconds: How much.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.now += seconds
 
 
 @dataclass
@@ -799,8 +851,10 @@ class HookRunner:
     """Runs ``ssh-keygen`` for real and fakes every other command.
 
     Attributes:
-        calls: Faked commands as ``argv[1:]`` joined by spaces.
+        calls: Faked commands as ``argv[1:]`` joined by spaces, without the
+            questions about units.
         codes: Exit status per faked command (default 0).
+        units: What ``systemctl is-active`` says of each unit (default ``inactive``).
     """
 
     def __init__(self) -> None:
@@ -817,6 +871,7 @@ class HookRunner:
         """
         self.calls: list[str] = []
         self.codes: dict[str, int] = {}
+        self.units: dict[str, str] = {}
 
     def __call__(
         self,
@@ -842,6 +897,8 @@ class HookRunner:
         """
         if Path(argv[0]).name == "ssh-keygen":
             return run_command(argv, stdin=stdin, env=env, timeout=timeout)
+        if argv[1] == "is-active":
+            return RunResult(3, "".join(f"{self.units.get(u, 'inactive')}\n" for u in argv[2:]))
         key = " ".join(argv[1:])
         self.calls.append(key)
         code = self.codes.get(key, 0)
@@ -982,8 +1039,11 @@ def make_harness(root: Path, signer: Signer, http: FakeHttp | None) -> Harness:
         Hook("config upgrade", ("/new/vakr", "config", "upgrade"), skip_codes=frozenset({3})),
         Hook("health check", ("/new/vakr", "check", "health"), ok_codes=frozenset({0, 1, 3})),
     )
-    installer, runner = FakeInstaller(), HookRunner()
-    kit = Toolkit(layout, hooks, (restart,), installer, runner, emit, lambda: datetime.now(UTC))
+    installer, runner, clock = FakeInstaller(), HookRunner(), FakeClock()
+    services = Services(runner, "/usr/bin/systemctl", UNITS, 30, clock, clock.sleep)
+    kit = Toolkit(
+        layout, hooks, (restart,), installer, runner, emit, lambda: datetime.now(UTC), services
+    )
     trust = ReleaseTrust(signer.allowed, "vakr-release", "vakr-release", signer.ssh_keygen)
     project = Project("o/r", "vakr", "amd64", trust, api_base="https://api.example")
     fake = http if http is not None else FakeHttp()

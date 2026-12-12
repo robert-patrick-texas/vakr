@@ -22,7 +22,8 @@ Sources for the vakr `.deb` (blueprint 28.6, ADR-025). The package installs ever
 
 Rules for changes here:
 
-- A new service unit joins the target with `WantedBy=vakr.target` and `PartOf=vakr.target`, so the upgrade restart and removal stop reach it. A unit outside the target must be added to `prerm`. `vakr-update.service` must never join the target, because the update restarts it.
+- A new service unit joins the target with `WantedBy=vakr.target` and `PartOf=vakr.target`, so the upgrade restart and removal stop reach it. Add it to `UNITS` in `src/vakr/cli/node_support.py` and to `clear_start_limits` in `postinst`, so updates clear its start limit and check that it runs. A unit outside the target must be added to `prerm`. `vakr-update.service` must never join the target, because the update restarts it.
+- A unit keeps its name. Self-update checks that each unit that ran before the update runs after it, so a renamed unit would make every update roll back (Appendix E.14 decision 7).
 - New lintian overrides need owner approval and a written justification, and must be confined to `/opt/vakr`. `tests/test_packaging.py` enforces this.
 - Nothing in `/etc` is ever a dpkg conffile (CFGM-005).
 - A script that boots a systemd test node passes `"${ICMP_RANGE_OPT[@]}"` from `container/testlib.sh` to its `docker run`, as `package-test.sh` and `github-update-test.sh` do. It sets `net.ipv4.ping_group_range` in the node, which the collector's startup check needs (ICMP-012). Docker leaves the range at the kernel default when Docker itself runs in a user namespace, such as nested in an unprivileged LXC container, and the collector then stops with exit 78. A packaging test keeps the option on every such node.

@@ -6,6 +6,7 @@ reusing project build its own front end against the same types.
 
 Dependencies:
     vakr.lifecycle.update.process: ``Runner`` and ``RunResult``.
+    vakr.lifecycle.update.services: The services that an update restarts.
 
 Safety:
     Plain data; no I/O at import or construction.
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Protocol
 
 from vakr.lifecycle.update.process import Runner, RunResult
+from vakr.lifecycle.update.services import Services
 
 type Installer = Callable[[Path], RunResult]
 SUCCESS_STATUSES = frozenset({"updated", "up-to-date", "skipped", "available", "rolled-back"})
@@ -112,6 +114,7 @@ class Toolkit:
         run: Command runner for hooks.
         emit: Event emitter.
         now: Clock returning aware UTC datetimes.
+        services: The units that the package restarts, which must run again.
     """
 
     layout: Layout
@@ -121,6 +124,7 @@ class Toolkit:
     run: Runner
     emit: Emit
     now: Callable[[], datetime]
+    services: Services
 
 
 @dataclass(frozen=True, slots=True)

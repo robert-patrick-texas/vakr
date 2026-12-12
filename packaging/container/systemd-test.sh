@@ -1,16 +1,18 @@
 #!/bin/bash
-# Unit behaviour under a running systemd (UPD-003, PKG-003, PKG-005), run
-# with `docker exec` inside a container booted from Dockerfile.systemd.
+# Unit behaviour under a running systemd (UPD-003, UPD-006, PKG-003, PKG-005),
+# run with `docker exec` inside a container booted from Dockerfile.systemd.
 # packaging/package-test.sh runs it.
 #
-# Environment: DEB_N, DEB_N1, DEBVER_N1 as for install-test.sh.
+# Environment: DEB_N, DEB_N1, DEBVER_N1, PEP_N, PEP_N1 as for install-test.sh.
 set -euo pipefail
-: "${DEB_N:?}" "${DEB_N1:?}" "${DEBVER_N1:?}"
+: "${DEB_N:?}" "${DEB_N1:?}" "${DEBVER_N1:?}" "${PEP_N:?}" "${PEP_N1:?}"
 # shellcheck source=packaging/container/testlib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/testlib.sh"
 
 prop() { systemctl show --property "$1" --value "$2"; }
 active_since() { prop ActiveEnterTimestampMonotonic vakr.target; }
+SERVICES=(vakr-collector.service vakr-api.service)
+services_are() { [ "$(systemctl is-active "${SERVICES[@]}" | sort -u)" = "$1" ]; }
 
 # api_get PATH tcp|unix: GET from vakr-api with the bundled Python's http.client
 # (the image has no curl); prints "<status> <body>".
@@ -208,6 +210,64 @@ systemctl stop vakr.target
 apt_get install --reinstall "$DEB_N1"
 check "upgrade leaves a stopped vakr.target stopped" \
     equals "$(systemctl is-active vakr.target)" inactive
+
+section "an upgrade starts the services that systemd's start limit stopped (SVC-009, UPD-006)"
+systemctl enable "${SERVICES[@]}" 2>/dev/null
+systemctl start vakr.target
+for _ in 1 2 3 4 5 6; do systemctl restart "${SERVICES[@]}" 2>/dev/null || true; done
+check "systemd refuses a sixth start in ten minutes" services_are failed
+apt_get install --reinstall "$DEB_N1"
+check "both services run after the upgrade" services_are active
+
+section "apt with a refused configuration file: told last, and collection goes on (CFGM-003, CFGM-T15)"
+collector=$(prop MainPID vakr-collector.service)
+cp /etc/vakr/inventory.toml /tmp/inventory.good
+printf '[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\ncredential = "lab-v2c"\n
+[[interface_annotations]]\ndevice = "lab-rtr1"\nifname = "Gi0/0/0"\ncontracted_bps = 20000000000000\n' \
+    >/etc/vakr/inventory.toml
+check "apt succeeds" apt_get install --reinstall "$DEB_N1"
+check "the package is not left half-configured" installed vakr
+tail -n 9 /tmp/apt.log | sed 's/^/      /'
+check "the message names the file, the line and the old key" grep -qE \
+    'inventory.toml:9: interface_annotations\[0\]\.down_mbps: .*contracted_bps$' /tmp/apt.log
+check "the command that finishes the update comes last" \
+    equals "$(tail -n 1 /tmp/apt.log)" "  sudo dpkg-reconfigure vakr"
+check "the collector was not restarted" equals "$(prop MainPID vakr-collector.service)" "$collector"
+systemctl restart vakr.target
+check "a restart before the correction stops both services" services_are failed
+cp /tmp/inventory.good /etc/vakr/inventory.toml
+check "that command finishes the update" dpkg-reconfigure vakr
+check "both services run again" services_are active
+
+section "self-update takes back a release on which the collector does not run (UPD-006, UPD-T06)"
+printf '\n[update]\nhealth_settle_seconds = 2\n' >>/etc/vakr/config.toml
+ssh-keygen -q -t ed25519 -N '' -f /tmp/test-signer
+self_update() {
+    # self_update DEB: install DEB as an operator does, signed by this run's key.
+    (cd /tmp/debs && sha256sum "$(basename "$1")" >SHA256SUMS && rm -f SHA256SUMS.sig &&
+        ssh-keygen -q -Y sign -f /tmp/test-signer -n vakr-release SHA256SUMS)
+    echo "vakr-release namespaces=\"vakr-release\" $(cut -d' ' -f1,2 /tmp/test-signer.pub)" \
+        >>/opt/vakr/share/release-signers
+    vakr self-update --yes --file "$1" --sums /tmp/debs/SHA256SUMS --sig /tmp/debs/SHA256SUMS.sig \
+        >/tmp/self-update.log 2>&1
+}
+refused() { ! "$@"; }
+check "an update whose services run again succeeds" self_update "$DEB_N1"
+check "it says which services run" \
+    grep -q "running after the update: ${SERVICES[0]}, ${SERVICES[1]}" /tmp/self-update.log
+mkdir -p /etc/systemd/system/vakr-collector.service.d
+printf '[Service]\nExecStartPre=/bin/sh -c "/opt/vakr/venv/bin/vakr --version | grep -qxF \\"vakr %s\\""\n' \
+    "$PEP_N1" >/etc/systemd/system/vakr-collector.service.d/test.conf
+systemctl daemon-reload
+check "an update after which the collector does not start fails" \
+    refused self_update "$DEB_N"
+grep '^vakr self-update:' /tmp/self-update.log | sed 's/^/      /'
+check "it names the service" \
+    grep -q "failed: not running after the update: ${SERVICES[0]}" /tmp/self-update.log
+check "the previous release is back" equals "$(vakr --version)" "vakr $PEP_N1"
+check "and both services run on it" services_are active
+rm -r /etc/systemd/system/vakr-collector.service.d
+systemctl daemon-reload
 
 section "remove stops units; purge removes enablement links (PKG-005)"
 systemctl start vakr.target vakr-collector.service vakr-api.service

@@ -37,6 +37,10 @@ Regions are now records that can be inside one another, and a circuit has its ow
 
 ### Fixed
 
+- **Two or more updates or rollbacks within ten minutes no longer leave the collector and `vakr-api` stopped** (UPD-006, SVC-009, Appendix E.14 decision 7). systemd refuses a service's sixth start in ten minutes, and each update counted. The package and self-update now clear that count before they restart the services.
+- **Self-update checks that the services run again** (UPD-006). Before, it could say `health check: ok` and `updated` while both services were stopped. Now each service that ran before must run steadily after an update, or self-update takes the update back and names the service. It checks a rollback the same way. An update takes about 5 seconds longer.
+- **`apt` says plainly when vakr refuses a configuration file, and collection goes on** (CFGM-003). Before, the package printed one line, migrated the databases and restarted, and both services stayed down. Now it migrates and restarts nothing: the running services stay on the previous release. The last lines name the file, the line and the key, and give the command that finishes the update. See [When a configuration file is refused](docs/operations/updates.md#when-a-configuration-file-is-refused).
+- When `vakr config upgrade` refuses `inventory.toml` or `policies.toml`, the message gives the line, and the old name of a key that this release renamed, such as `contracted_bps` (CFGM-006).
 - Device, site, annotation and dashboard forms keep what you typed when you leave the tab and come back. Before, a version that someone else had saved meanwhile replaced it without a word (DB-003).
 - The list pages and the forms no longer scroll sideways on a narrow screen, or with a long name (UI-011).
 - The graphs and rankings on an open page use a circuit's new rate as soon as it is saved. Before, they kept the old one for up to 60 s (RATE-008).
@@ -55,7 +59,8 @@ Regions are now records that can be inside one another, and a circuit has its ow
 
 ### Additional Notes
 
-- **Before you update:** if `inventory.toml` has a `contracted_bps` above 10,000,000,000,000 (10 Tb/s), correct it. It can only be a typing error, and the update stops at it.
+- **Before you update:** if `inventory.toml` has a `contracted_bps` above 10,000,000,000,000 (10 Tb/s), correct it. It can only be a typing error, and vakr refuses the file. `vakr self-update` then goes back to the previous release by itself. With `apt`, the services keep running the previous release until their next restart: correct the file at once, then run `sudo dpkg-reconfigure vakr`.
+- **After an update from 0.7.0 or earlier, look once at the services:** `systemctl is-active vakr-collector vakr-api`. The old release's self-update runs this update, and it can say `updated` while a service is down. If a service that you use says `failed`, `journalctl -u vakr-collector` says why. To start the services again, run `sudo systemctl reset-failed vakr-collector.service vakr-api.service`, then `sudo systemctl restart vakr.target`.
 - **After you update, three things look different.** The percentages of every circuit with a contracted rate change, those of the past included, because they are now measured against that rate. A code that was also another site's code or name is gone: the Sites page shows which sites have none. And if a site in `inventory.toml` states no `code`, the next `vakr inventory apply` clears the one that vakr had filled in from its name; `vakr inventory plan` lists each. To keep such a code, write it in the file.
 - **In a new `inventory.toml`, write `config_version = 3` at the top.** Without it, vakr reads the file in the oldest format, where a site's region also declares that region.
 - If you keep `inventory.toml` or `policies.toml` in version control, commit the files that the update rewrote. If a deployment tool puts the older files back, vakr still reads them.

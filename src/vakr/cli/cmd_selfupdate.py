@@ -32,6 +32,7 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.cli.cmd_tls import DIAGNOSIS_TIMEOUT, STRICT_HINT, TRUST_HINT, build_egress_settings
 from vakr.cli.common import SubParsers
+from vakr.cli.node_support import UNITS
 from vakr.cli.selfupdate_extras import health_hook, new_options_lines
 from vakr.cli.times import zone_of
 from vakr.cli.tls_strict import FALLBACK
@@ -48,6 +49,7 @@ from vakr.lifecycle.update.model import Hook, Layout, Outcome, Toolkit
 from vakr.lifecycle.update.policy import Request
 from vakr.lifecycle.update.process import apt_installer, run_command
 from vakr.lifecycle.update.releases import CHANNELS, ReleaseError
+from vakr.lifecycle.update.services import Services
 from vakr.lifecycle.update.sources import Project
 from vakr.lifecycle.update.updater import SelfUpdater
 from vakr.lifecycle.update.verify import Artifacts, ReleaseTrust
@@ -220,10 +222,11 @@ def _updater(
     # restarts vakr.target, and a second restart cost another gap in collection
     # (E.36 decision 6). A rollback still needs one, because it restores the
     # configuration and the database after the reinstalled package restarted.
+    settle = int(config.get("update.health_settle_seconds") or 0)
     hooks = (
         # Exit 3 means "not implemented yet" until the config upgrade command lands.
         Hook("config upgrade", (new_vakr, "config", "upgrade"), skip_codes=frozenset({3})),
-        health_hook(new_vakr, int(config.get("update.health_settle_seconds") or 0)),
+        health_hook(new_vakr, settle),
     )
     layout = Layout(
         cache_root=paths.cache_dir / "updates",
@@ -240,7 +243,8 @@ def _updater(
         zone=zone_of(config),  # backup names, as hirdir writes them (ADR-039)
     )
     emit = EventSink("vakr-update", echo_always=not unattended)
-    kit = Toolkit(layout, hooks, (restart,), INSTALLER(run_command), run_command, emit, UTC_NOW)
+    kit = Toolkit(layout, hooks, (restart,), INSTALLER(run_command), run_command, emit, UTC_NOW,
+                  Services(run_command, SYSTEMCTL, UNITS, settle))  # fmt: skip
     try:
         http = HttpsClient(build_egress_settings(paths, config))
     except EgressError:

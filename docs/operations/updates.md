@@ -20,13 +20,14 @@ The requirements behind this behavior are in the blueprint, sections [28.3 Self-
 4. **Verify.** It runs `ssh-keygen -Y verify` to check the signature on `SHA256SUMS` against the release signers in the installed package (`/opt/vakr/share/release-signers`, identity and namespace `vakr-release`). It then checks that the package's SHA-256 matches its line in `SHA256SUMS`. If either check fails, the update stops with nothing changed.
 5. **Back up.** It writes `/var/lib/vakr-update/backups/pre-update-<time>.tar.gz` (mode 0600), with the time in the master time zone and its offset, such as `20261112T210000-0500`. The archive holds `/etc/vakr`, which includes `secrets/` and the trusted-CA directory, plus a consistent snapshot of the metadata database, `/var/lib/vakr/metadata.db`. The five newest archives are kept. The telemetry database, `telemetry.db`, is not copied: at the MVP workload it grows to about 40 GB, too large to copy before every update. A rollback therefore keeps the telemetry collected so far, and releases never make a change to it that the previous release cannot read.
 6. **Prepare rollback.** It makes sure a verified package of the version that is running now is cached. If that package isn't cached, it downloads it by tag.
-7. **Install.** It runs `apt-get install -y --reinstall --allow-downgrades <package>` with `DEBIAN_FRONTEND=noninteractive`, so apt resolves dependencies. `--reinstall` matters only when you install the version that is already installed, to repair it: without it apt would report "already the newest version" and change nothing. The package's install script applies the configuration and database migrations, then runs `systemctl try-restart vakr.target`, which restarts only the services that were running. It is the update's only restart, so collection pauses once. The installed version's self-update runs the update, and versions before this change also restarted from a post-install hook, so an update started on one of them restarts twice ([Appendix E.36](../../tool-blueprint.md#e36-resilience-system-tests-mvp-acc-06-mvp-acc-07-m6) decision 6).
+7. **Install.** It runs `apt-get install -y --reinstall --allow-downgrades <package>` with `DEBIAN_FRONTEND=noninteractive`, so apt resolves dependencies. `--reinstall` matters only when you install the version that is already installed, to repair it: without it apt would report "already the newest version" and change nothing. The package's install script applies the configuration and database migrations, then runs `systemctl try-restart vakr.target`, which restarts only the services that were running. If vakr [refuses a configuration file](#when-a-configuration-file-is-refused), the script migrates and restarts nothing. It is the update's only restart, so collection pauses once. The installed version's self-update runs the update, and versions before this change also restarted from a post-install hook, so an update started on one of them restarts twice ([Appendix E.36](../../tool-blueprint.md#e36-resilience-system-tests-mvp-acc-06-mvp-acc-07-m6) decision 6).
 8. **Post-install hooks.** These run through the **new** binary, `/opt/vakr/venv/bin/vakr`:
    1. `config upgrade`, which migrates `config.toml`, its drop-ins, the [inventory file](inventory.md#the-file-and-new-releases), and `policies.toml`, or changes none of them. It leaves a file outside `/etc/vakr` as it is, because a rollback could not restore it; vakr still [reads the older file](inventory.md#the-file-and-new-releases). Exit status 3 means the command is not available yet; this is logged and skipped.
    2. `check health`. A CRITICAL result counts as a failure, except from a check of a host setting such as ICMP permission (`ping_group_range`): that counts as a warning, because rolling the release back cannot fix the host. Monitoring still sees it as CRITICAL.
-9. **Record.** It writes the outcome to `/var/lib/vakr-update/update-state.json`. On success it prunes the package cache to the installed version plus the two most recent older versions.
+9. **Check the services.** Each service that ran before the update must run again: active for 5 seconds in a row. One that is still down after `update.health_settle_seconds` is a failure. A service that was stopped before the update is not checked.
+10. **Record.** It writes the outcome to `/var/lib/vakr-update/update-state.json`. On success it prunes the package cache to the installed version plus the two most recent older versions.
 
-If the install or any hook fails, self-update rolls back automatically. See [Rollback](#rollback).
+If the install, a hook, or the service check fails, self-update rolls back automatically. See [Rollback](#rollback).
 
 The command ends with a short summary, and for an update it includes an excerpt of the release notes:
 
@@ -73,6 +74,42 @@ vakr self-update: available: 7.4.0 is available (installed 7.3.0)
 
 Automatic selection never downgrades. To go back a version, use `--version` or `--rollback`.
 
+### When a configuration file is refused
+
+A new release may refuse a value that the old one took. `config upgrade` then names the file, the line, and the key, with the key's old name if the release renamed it, and changes no file. What happens next depends on how you update:
+
+- **With `vakr self-update`,** the update fails and the previous release comes back by itself. Correct the file and run the update again.
+- **With `apt`,** the new release's files stay installed. `apt` reports success, and the last lines from the package say what to do:
+
+```text
+vakr: NOT FINISHED: vakr refused a configuration file:
+  /etc/vakr/inventory.toml:9: interface_annotations[0].down_mbps: must be from 0.01 to 10,000,000 Mb/s; its old name is contracted_bps
+  config upgrade refused, operator files unchanged: 1 problem(s)
+vakr: No database was migrated and no service was restarted, so a running one is
+vakr: still the previous release. COLLECTION STOPS at the next restart or reboot
+vakr: unless you correct the file first. Correct it now, then run:
+  sudo dpkg-reconfigure vakr
+```
+
+Collection goes on, but the processes of the previous release can't start again. Don't leave it like that: correct the file at once. `dpkg-reconfigure vakr` then runs the package's script again, which upgrades the configuration and the databases, and restarts the services. Until then `vakr check health` is WARNING.
+
+### An update without the service check
+
+The installed release runs the update. So the first update to a release that checks the services (step 9) runs without that check: its output has no `update.services.ok` line, and it can say `updated` while a service is down. After such an update, look once:
+
+```console
+$ systemctl is-active vakr-collector vakr-api
+active
+active
+```
+
+If a service that you use says `failed`, `journalctl -u vakr-collector` or `journalctl -u vakr-api` says why. Once the cause is gone, or if the journal says `Start request repeated too quickly`, start it again:
+
+```console
+$ sudo systemctl reset-failed vakr-collector.service vakr-api.service
+$ sudo systemctl restart vakr.target
+```
+
 ## Configuration
 
 Set these keys in `/etc/vakr/config.toml` or in a file under `/etc/vakr/conf.d/`.
@@ -82,7 +119,7 @@ Set these keys in `/etc/vakr/config.toml` or in a file under `/etc/vakr/conf.d/`
 | `update.repository` | `robert-patrick-texas/vakr` | GitHub `owner/name` that releases come from. |
 | `update.channel` | `prerelease` | `prerelease` accepts release candidates. `stable` accepts only final releases (neither marked pre-release on GitHub nor `-rc.N`). The default becomes `stable` at MVP acceptance (Appendix E.14). |
 | `update.hold_version` | empty | Pins the deployment. Automatic selection never goes past this version. Timer runs refuse anything newer, even with `--version`. An operator at the console may still install a newer release explicitly with `--version`. |
-| `update.health_settle_seconds` | `30` | After installing, keep re-running the health check for up to this many seconds while it reports CRITICAL, so services that are still restarting don't trigger a rollback. `0` checks once. |
+| `update.health_settle_seconds` | `30` | After installing, keep re-running the health check for up to this many seconds while it reports CRITICAL, so services that are still restarting don't trigger a rollback. The services that ran before the update may take as long again to run. `0` checks once. |
 | `network.https_proxy` | empty | HTTPS proxy, for example `http://proxy.corp.example:3128`. |
 | `network.no_proxy` | `[]` | Destinations reached without the proxy. |
 | `network.tls_strict_x509` | `true` | Enforce the strict X.509 profile. Set `false` only as a fallback for an inspection CA that can't be reissued; see [The strict X.509 profile](#the-strict-x509-profile). |
@@ -131,6 +168,7 @@ $ journalctl EVENT_ID=update.failed
 | `update.verify.ok`, `update.verify.failed` | Signature and checksum result. |
 | `update.backup.done`, `update.install.start` | Backup written; package install started. |
 | `update.hook.ok`, `update.hook.skipped` | Result of each post-install hook. |
+| `update.services.ok` | The services that ran before run again. |
 | `update.done`, `update.failed` | Final outcome. |
 | `update.rollback.start`, `update.rollback.done`, `update.rollback.incomplete` | Rollback progress. |
 | `update.rollback.unavailable` | No verified previous package could be cached, so a rollback could restore only configuration and data. |
@@ -293,11 +331,11 @@ $ sha256sum --check --ignore-missing SHA256SUMS
 
 ### Automatic
 
-If `apt-get` fails, or a post-install hook fails (including a CRITICAL `check health`), self-update rolls back:
+If `apt-get` fails, a post-install hook fails (including a CRITICAL `check health`), or a service that ran before does not run again, self-update rolls back:
 
 1. It reinstalls the cached, re-verified package of the previous version.
 2. It restores `/etc/vakr` and the metadata database from the pre-update backup. Databases are replaced atomically, and stale `-wal` and `-shm` files are removed.
-3. It runs `systemctl try-restart vakr.target`.
+3. It runs `systemctl try-restart vakr.target`, and checks that the services that ran before the update run again. The summary names one that does not.
 4. It records the failed version, so the timer doesn't retry it, and exits with status 1.
 
 If no previous package could be cached, the output says so (`update.rollback.unavailable`). That can happen on the very first update of a host that was installed by hand while offline. In that case only configuration and data are restored.
@@ -342,6 +380,9 @@ During the MVP, telemetry migrations are additive, so a rollback doesn't need a 
 | `GitHub API rate limit exhausted ... resets at HH:MM EST` (the master time zone) | Unauthenticated API calls are limited per source address, and every host behind one NAT shares that limit. Wait until the reset time, or use `--file`. |
 | `signature verification failed` | Treat this as possible tampering. Don't install by other means. Compare the release files with the GitHub release and report it. |
 | `release signers file missing` | The installed package is damaged. Reinstall the current version with `--file`. |
+| `not running after the update: vakr-collector.service (failed)` | The new release installed, but that service didn't run on it, so the previous release is back. `journalctl -u vakr-collector` says why. Report it if your configuration isn't the cause. |
+| `not running after the rollback: ...` | The previous release is installed, but that service doesn't run. Correct what `journalctl -u` names, then run `sudo systemctl restart vakr.target`. |
+| `Start request repeated too quickly` or `start-limit-hit`, in the journal | systemd allows five starts in ten minutes. Updates and rollbacks clear the count; restarts by hand add to it. Run `sudo systemctl reset-failed vakr-collector.service vakr-api.service`, then `sudo systemctl restart vakr.target`. |
 | `another update is already running` | Wait for the other run (the timer or another operator) to finish. |
 | `certificate verify failed ... issued by '...'` | See [Enterprise TLS inspection](#enterprise-tls-inspection). |
 | `refusing ...: this CA does not meet the strict X.509 profile` or `only the strict X.509 profile rejects it` | Get the CA reissued. If that isn't possible, see [The strict X.509 profile](#the-strict-x509-profile). |

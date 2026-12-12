@@ -14,6 +14,7 @@ justified and confined to the bundled runtime, the release signer identity
 Dependencies:
     pytest: Test runner.
     subprocess: ``sh -n`` syntax checks of the maintainer scripts.
+    vakr.cli.node_support: The units that self-update watches.
 
 Safety:
     Read-only; nothing is built or installed.
@@ -27,6 +28,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
+from vakr.cli.node_support import UNITS
 
 PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parent
@@ -163,6 +166,28 @@ def test_postinst_never_overwrites_operator_config() -> None:
     assert "systemctl try-restart vakr.target" in postinst
     assert "systemd-sysusers vakr.conf" in postinst
     assert "systemd-tmpfiles --create vakr.conf" in postinst
+
+
+def test_updates_clear_the_start_limit_of_every_unit_they_restart() -> None:
+    """SVC-009, E.14 decision 7: postinst and self-update name the units of vakr.target.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If a unit joins the target and either does not know it.
+    """
+    members = {
+        path.name
+        for path in (PKG / "systemd").glob("*.service")
+        if "\nPartOf=vakr.target\n" in path.read_text(encoding="utf-8")
+    }
+    postinst = (PKG / "scripts/deb/postinst").read_text(encoding="utf-8")
+    cleared = next(x for x in postinst.splitlines() if x.lstrip().startswith("systemctl reset-"))
+    assert members == set(UNITS) == {word for word in cleared.split() if word.startswith("vakr-")}
 
 
 def test_postrm_purge_keeps_telemetry_history() -> None:

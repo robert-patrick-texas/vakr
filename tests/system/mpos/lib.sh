@@ -106,12 +106,6 @@ all_active() {
     lines=$(status_of "$1") || return 1
     [ "$(grep -c . <<<"$lines")" -eq "$DEVICE_COUNT" ] && ! awk -F'\t' '$2 != "active"' <<<"$lines" | grep -q .
 }
-device_line() { status_of "$1" | awk -F'\t' -v n="$2" '$1 == n'; }
-own_label() {
-    # own_label NODE DEVICE: that node's own position's label for a device.
-    device_line "$1" "$2" | cut -f4 | tr ';' '\n' | sed -n "s/^$1=//p"
-}
-composite_label() { device_line "$1" "$2" | cut -f3; }
 poll_rows() {
     # poll_rows NODE: obs_poll rows of the node's own collector (its hostname).
     local own

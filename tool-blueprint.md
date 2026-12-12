@@ -3264,7 +3264,7 @@ Goal: during a network partition, each position keeps collecting from every devi
 
 | Test ID | Layer | Scenario | Required pass condition | Primary requirements |
 |---|---|---|---|---|
-| MPOS-T01 | System | Two nodes in separate network namespaces. Cut traffic between the nodes, and between west and half the simulated devices, for 30 minutes. | Each node keeps polling everything it can reach. West shows the cut-off devices as unreachable from west only, and the composite status reads "Reachable from east only". | MPOS-001, MPOS-002, MPOS-007 |
+| MPOS-T01 | System | Two nodes in separate network namespaces. Cut traffic between the nodes, and between west and half the simulated devices, for 10 minutes (the Architect, 2026-12-11; 30 minutes before). | Each node keeps polling everything it can reach. West shows the cut-off devices as unreachable from west only, and the composite status reads "Reachable from east only". | MPOS-001, MPOS-002, MPOS-007 |
 | MPOS-T02 | System | Restore connectivity. | Replication backfills in both directions, oldest first. Per-collector row counts match the source, with no duplicate observation UUIDs. | MPOS-004, MPOS-005 |
 | MPOS-T03 | System | Primary unreachable; an operator edits metadata on the peer. | The peer keeps polling with last-known inventory and refuses the edit, naming the primary. | MPOS-003 |
 | MPOS-T04 | System | 60 ms emulated inter-position RTT (netem). | Latency graphs show separate east and west series, with no merged statistics. | MPOS-008 |

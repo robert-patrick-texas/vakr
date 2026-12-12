@@ -7,7 +7,7 @@ containers need into ``OUT``:
   the simulator dataset (ADR-034). snmpsim picks the data file by
   community, so one responder on several addresses serves every device;
 - ``inventory.toml``: the same devices for both nodes, at addresses
-  ``PREFIX.11`` onwards, each naming its own credential;
+  ``PREFIX.40`` onwards, each naming its own credential;
 - ``credentials.toml``: the generated communities (mode 0600). They exist
   only in this file and in the data file names, never on a command line or
   in output;
@@ -38,9 +38,11 @@ from tests.simulators.snmp.simkit import fake_community
 from tests.simulators.snmp.snmprec import write_snmprec
 
 REPO = Path(__file__).resolve().parents[3]
-FIRST_HOST = 11
+FIRST_HOST = 40  # above the harness hosts (.2, .20, .30), so every device fits
 """Last octet of the first device address; .2 to .10 are the simulator and the nodes."""
-MAX_DEVICES = 200
+# The IOS XE dataset numbers at most 80 routers and 20 switches (the MVP reference fleet).
+MAX_DEVICES = 100
+MAX_SWITCHES = 20
 SIM_WHEELS = ("snmpsim", "pysmi")
 """Pure-Python wheels the simulator adds to the package's interpreter, which has pysnmp."""
 
@@ -105,7 +107,8 @@ def write_fleet(out: Path, devices: int, prefix: str, interval: str) -> None:
     """
     if not 1 <= devices <= MAX_DEVICES:
         raise ValueError(f"devices must be 1 to {MAX_DEVICES}")
-    fleet = reference_fleet(routers=devices - devices // 4, switches=devices // 4)
+    switches = min(devices // 4, MAX_SWITCHES)
+    fleet = reference_fleet(routers=devices - switches, switches=switches)
     data = out / "sim" / "data"
     data.mkdir(parents=True, exist_ok=True)
     creds: list[str] = []

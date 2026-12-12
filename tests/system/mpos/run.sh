@@ -18,10 +18,11 @@
 #
 # Environment:
 #   DEB                     an already-built package (default: build one)
-#   MPOS_QUICK              1: 30 s polls, 120 s partitions (default 0: 60 s, 1800 s)
-#   MPOS_PARTITION_SECONDS  MPOS-T01's partition (default 1800, quick 120)
+#   MPOS_QUICK              1: 30 s polls, a 120 s partition, 8 devices (default 0: 60 s,
+#                           600 s, 100 devices)
+#   MPOS_PARTITION_SECONDS  MPOS-T01's partition (default 600, quick 120)
 #   MPOS_HOLD_SECONDS       T01's composite and T03's windows (default 300, quick 120)
-#   MPOS_DEVICES            simulated devices, 2 to 200 (default 8)
+#   MPOS_DEVICES            simulated devices, 2 to 100 (default 100, quick 8)
 #   MPOS_FEATURES           comma list: roles, replication, promote (default none)
 #   MPOS_KEEP               1 keeps the containers and the run's image tag, for debugging
 set -uo pipefail
@@ -32,11 +33,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
 # shellcheck source=tests/system/mpos/lib.sh
 . tests/system/mpos/lib.sh
 
-if [ "${MPOS_QUICK:-0}" = 1 ]; then interval=30s; partition=120; window=120
-else interval=60s; partition=1800; window=300; fi
+# The full run cuts 100 devices for 10 minutes (the Architect, 2026-12-11): a larger backlog
+# than 8 devices cut for 30 minutes, in a third of the time.
+if [ "${MPOS_QUICK:-0}" = 1 ]; then interval=30s; partition=120; window=120; devices=8
+else interval=60s; partition=600; window=300; devices=100; fi
 partition=${MPOS_PARTITION_SECONDS:-$partition}
 window=${MPOS_HOLD_SECONDS:-$window}
-devices=${MPOS_DEVICES:-8}
+devices=${MPOS_DEVICES:-$devices}
 work=dist/mpos-test
 # This run's own tag: a build elsewhere that moves the shared tag must not take the
 # image this run's containers start from (a tag of its own per build, as package-test).

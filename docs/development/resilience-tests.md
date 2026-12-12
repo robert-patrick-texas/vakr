@@ -38,7 +38,7 @@ Each check prints `PASS` or `FAIL`, as the package tests do, the accounting prin
 | Name | Address | What runs |
 |---|---|---|
 | `vakr-acc06-net` | `172.29.86.0/24` | The device network. The two-position tests use `172.29.70.0/24` and `172.29.71.0/24`, so both harnesses can run at once. |
-| `vakr-acc06-sim` | `172.29.86.2` and one address per device from `172.29.86.11` | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
+| `vakr-acc06-sim` | `172.29.86.2` and one address per device from `172.29.86.40` | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
 | `vakr-acc06-node` | `172.29.86.20`, hostname `acc06` | The package, installed and set up as [the install guide](../operations/install.md) says, booted with systemd: `vakr-collector`, `vakr-api` |
 
 The fleet comes from the two-position harness's `tests/system/mpos/simdata.py` with `--interval 30s`, the shortest interval the product allows (E.18). The communities exist only in the credentials file (mode 0600 on the host, 0640 `root:vakr` on the node) and in the data file names, never on a command line or in output.

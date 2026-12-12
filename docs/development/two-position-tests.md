@@ -17,7 +17,7 @@ You need Docker with privileged containers (systemd as PID 1, nftables, and `tc`
 
 ```console
 $ make mpos-test MPOS_QUICK=1                        # about 7 minutes, plus the package build
-$ make mpos-test                                     # the full run: a 30-minute partition
+$ make mpos-test                                     # the full run: 100 devices, a 10-minute partition
 $ make mpos-test MPOS_QUICK=1 DEB=dist/vakr_<version>_amd64.deb   # skip the package build
 $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication     # the whole of M5
 $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote   # and MPOS-T05 (M6)
@@ -26,9 +26,9 @@ $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote   # and MP
 | Variable | Default | Quick (`MPOS_QUICK=1`) | Meaning |
 |---|---|---|---|
 | `DEB` | build one with `packaging/build-deb.sh dist/mpos-test` | | The package to test |
-| `MPOS_PARTITION_SECONDS` | 1800 | 120 | How long MPOS-T01 keeps the partition |
+| `MPOS_PARTITION_SECONDS` | 600 | 120 | How long MPOS-T01 keeps the partition |
 | `MPOS_HOLD_SECONDS` | 300 | 120 | MPOS-T01's composite window, MPOS-T02's backfill window, and MPOS-T03's outage |
-| `MPOS_DEVICES` | 8 | 8 | Simulated devices (2 to 200); west is cut from the first half |
+| `MPOS_DEVICES` | 100 | 8 | Simulated devices (2 to 100); west is cut from the first half. A quarter are switches, at most 20: 100 devices are the MVP reference fleet, 80 routers and 20 switches |
 | `MPOS_FEATURES` | none | none | `roles`, `replication`: turn on the checks that need M5 parts A and B; `promote` (with both) runs MPOS-T05 |
 | `MPOS_KEEP` | 0 | 0 | 1 keeps the containers afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<pid>`: remove it by name when done |
 
@@ -40,7 +40,7 @@ Each check prints `PASS`, `FAIL`, or `SKIP` with the reason, as the package test
 
 | Container | Networks and addresses | What runs |
 |---|---|---|
-| `vakr-mpos-sim` | device network, `172.29.71.2` and one address per device from `172.29.71.11` | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
+| `vakr-mpos-sim` | device network, `172.29.71.2` and one address per device from `172.29.71.40` | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
 | `vakr-mpos-east` | inter-position `172.29.70.20`, device `172.29.71.20` | the package, booted with systemd: `vakr-collector`, `vakr-api` |
 | `vakr-mpos-west` | inter-position `172.29.70.30`, device `172.29.71.30` | the same |
 
@@ -65,7 +65,7 @@ The tests run in this order after a warm-up in which both nodes must show every 
 | Test | Steps | Checks without features | Checks with `roles,replication` |
 |---|---|---|---|
 | MPOS-T04 | The delays above are on from the start. | Each node's own median RTT to a device: east under 15 ms, west 45 to 90 ms. Each node's latency history has one series per position, with no position or collector twice. | After one window, each node also shows the other's series beside its own, each with its own RTT. |
-| MPOS-T01 | Cut east from west, and west from half the devices, for `MPOS_PARTITION_SECONDS`. | East still shows every device Active. West shows the cut devices down from west, and the others Active. Both nodes kept polling. | After east-west heals (west's device cut kept for one window), west's composite for the cut devices reads "Reachable from east only". |
+| MPOS-T01 | Cut east from west, and west from half the devices, for `MPOS_PARTITION_SECONDS`. | East still shows every device Active. West shows the cut devices down from west, and the others Active. Both nodes kept polling. Each group of devices is one check, which names any device that fails. | Before the heal, each node's `vakr check health` is WARNING, with the replication lag past E.13's 5 minutes and short of its 30 (only for a cut of 300 to 1,500 s). After east-west heals (west's device cut kept for one window), west's composite for the cut devices reads "Reachable from east only". |
 | MPOS-T02 | Heal everything. | Neither node holds a duplicate observation UUID. | Each node holds at least every observation the other's collector had made when the backfill window began, family by family. Each node's observation pull record shows no error, no gap, and every partner collector within 300 s. Oldest-first order is the source log's seq order, asserted by `test_e13_budget_paces_a_backfill_oldest_first`: a packaged node's 50,000-observation pass drains a quick-mode backfill at once, so the harness checks the end state. |
 | MPOS-T03 | Cut east (the primary) from west (the peer) for `MPOS_HOLD_SECONDS`. | West kept polling with its last-known inventory. | West refuses an inventory edit with a message naming the primary. |
 
@@ -115,6 +115,11 @@ Decided with MPOS-T05 (2026-10-27):
 Decided by the owner (2026-12-03):
 
 12. **The nodes set their own ICMP range.** The collector's startup check needs the `vakr` group inside `net.ipv4.ping_group_range` (ICMP-012). Docker opens that range in each container it starts, but not when Docker itself runs in a user namespace, as it does nested in an unprivileged LXC container. There the nodes kept the kernel default, which admits no group, and `vakr-collector` stopped with exit 78 on both. Each node's `docker run` now passes `--sysctl "net.ipv4.ping_group_range=0 65535"`, one option (`ICMP_RANGE_OPT` in `packaging/container/testlib.sh`) shared with the package tests and the resilience tests.
+
+Decided by the Architect (2026-12-11):
+
+13. **The full run cuts 100 devices for 10 minutes,** not 8 devices for 30 (MPOS-T01 in the blueprint changed with it). The harness checks only end states after the cut, so the extra 20 minutes checked nothing more. The backlog grows with the fleet. 100 devices are the MVP reference fleet (2,180 interfaces), so a 10-minute cut builds about a third of E.13's 57,000 observations for 30 minutes of the MVP workload, about 19,000 from east to west. 8 devices (192 interfaces) cut for 30 minutes built about 5,000. Both drain in one 50,000-observation pass. What a 10-minute cut gives up: the 30-minute critical replication lag (E.13) is never reached, and slow problems, such as growing retry state across about 20 failed pulls instead of 60, have less time to show. The cut is long enough to check the 5-minute warning, which the 30-minute run never checked. The quick run keeps 8 devices.
+14. **Device addresses start at `.40`,** above the harness's own hosts (`.2`, `.20`, `.30`). From `.11`, a fleet of 10 or more gave device 10 east's address and device 20 west's; the resilience harness, with its node at `.20`, shares the fleet code.
 
 ## When it fails
 

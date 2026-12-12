@@ -49,6 +49,9 @@ def test_now_us_reads_the_clock_right_just_after_a_second_turns() -> None:
     ) as shell:
         assert shell.stdin is not None
         assert shell.stdout is not None
+        shell.stdin.write("\n")  # a slow start must not use up the 0.1 s: wait for an answer
+        shell.stdin.flush()
+        shell.stdout.readline()
         turn = int(time.time()) + 1
         time.sleep(max(0.0, turn - 0.02 - time.time()))
         while time.time() < turn + TENTH_US / 1e6:

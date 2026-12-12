@@ -14,7 +14,7 @@ Safety:
     SQL is built from ``Spec`` constants; IDs and names are bound values.
 
 Example:
-    >>> from vakr.adapters.sqlite.metadata.specs import TAG
+    >>> from vakr.adapters.sqlite.metadata.specs_catalog import TAG
     >>> SqliteReader(tx, TAG).get_by_name("wan")  # doctest: +SKIP
 """
 

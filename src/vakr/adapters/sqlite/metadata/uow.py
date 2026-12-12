@@ -19,7 +19,7 @@ Example:
 
 from types import TracebackType
 
-from vakr.adapters.sqlite.metadata import specs
+from vakr.adapters.sqlite.metadata import specs_catalog as catalog
 from vakr.adapters.sqlite.metadata.audit import SqliteAuditRepository
 from vakr.adapters.sqlite.metadata.dashboards import SqliteDashboardRepository
 from vakr.adapters.sqlite.metadata.interfaces import SqliteInterfaceRepository
@@ -82,14 +82,14 @@ class SqliteUnitOfWork:
         self._tx = SqliteTransaction(pool, gate)
         self.devices = SqliteDeviceRepository(self._tx, DEVICE)
         self.interfaces = SqliteInterfaceRepository(self._tx, INTERFACE)
-        self.sites: SqliteTable[Site, SiteId, NoFilter] = SqliteTable(self._tx, specs.SITE)
-        self.tags: SqliteTable[Tag, TagId, NoFilter] = SqliteTable(self._tx, specs.TAG)
-        self.groups: SqliteTable[Group, GroupId, NoFilter] = SqliteTable(self._tx, specs.GROUP)
+        self.sites: SqliteTable[Site, SiteId, NoFilter] = SqliteTable(self._tx, catalog.SITE)
+        self.tags: SqliteTable[Tag, TagId, NoFilter] = SqliteTable(self._tx, catalog.TAG)
+        self.groups: SqliteTable[Group, GroupId, NoFilter] = SqliteTable(self._tx, catalog.GROUP)
         self.policies: SqliteTable[CollectionPolicy, PolicyId, NoFilter] = SqliteTable(
-            self._tx, specs.POLICY
+            self._tx, catalog.POLICY
         )
         self.collectors: SqliteTable[Collector, CollectorId, NoFilter] = SqliteTable(
-            self._tx, specs.COLLECTOR
+            self._tx, catalog.COLLECTOR
         )
         self.audit = SqliteAuditRepository(self._tx)
         self.reviews = SqliteReviewRepository(self._tx)

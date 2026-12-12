@@ -1,7 +1,7 @@
 """``DeviceEditor``: create, change, and retire devices by hand, audited (27.4, META-008, META-009).
 
 - ``create`` stores a new API-managed device after the file's field rules
-  and checks (``fields``, ``checks``); tags and groups it names are created
+  and checks (``device_fields``, ``checks``); tags and groups it names are created
   API-managed when missing, and only referenced when they exist.
 - ``update`` merges a change over the stored device. A change based on an
   older ``version`` is a conflict (DB-003); a change to a file-managed
@@ -36,6 +36,7 @@ from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
+from vakr.inventory.edits.device_fields import DEVICE_KEYS, device_table, parse_device
 from vakr.inventory.edits.device_writes import (
     Author,
     checked,
@@ -44,13 +45,7 @@ from vakr.inventory.edits.device_writes import (
     store_change,
     store_retire,
 )
-from vakr.inventory.edits.fields import (
-    DEVICE_KEYS,
-    changed_field,
-    device_table,
-    only_keys,
-    parse_device,
-)
+from vakr.inventory.edits.fields import changed_field, only_keys
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import DeviceRecord, audit, stored_device
 from vakr.inventory.model import DeviceEntry

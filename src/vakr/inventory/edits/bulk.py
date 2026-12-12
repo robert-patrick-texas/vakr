@@ -22,7 +22,7 @@ from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.ownership import API_MANAGED
-from vakr.inventory.edits.fields import parse_annotation
+from vakr.inventory.edits.annotation_fields import parse_annotation
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.records import annotation_record
 from vakr.inventory.errors import InventoryError

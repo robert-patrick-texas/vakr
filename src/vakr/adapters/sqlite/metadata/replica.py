@@ -39,15 +39,19 @@ from vakr.adapters.sqlite.metadata.replica_replace import (
     restore_guards,
 )
 from vakr.adapters.sqlite.metadata.replica_rows import (
-    APPEND,
     MEMBERS,
     MIRROR,
-    UPSERT,
     cursor_part,
     hash_rows,
     key_of,
     remove_absent,
     write_row,
+)
+from vakr.adapters.sqlite.metadata.replica_set import (
+    MAX_PAGE_ROWS,
+    MAX_SNAPSHOT_ROWS,
+    TABLES,
+    verified,
 )
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.domain.errors import ValidationError
@@ -61,18 +65,6 @@ from vakr.ports.metadata.replica import (
     decode_cell,
     encode_cell,
 )
-
-TABLES: tuple[tuple[str, str], ...] = (
-    ("tag", UPSERT), ("device_group", UPSERT), ("site", UPSERT), ("site_tag", MEMBERS),
-    ("collector", UPSERT), ("collection_policy", UPSERT), ("device", UPSERT),
-    ("device_tag", MEMBERS), ("device_group_member", MEMBERS), ("interface", UPSERT),
-    ("interface_tag", MEMBERS), ("identity_history", APPEND), ("local_user", UPSERT),
-    ("dashboard", MIRROR), ("identity_review", UPSERT),
-)  # fmt: skip
-"""Replicated tables, parents first, and how each is applied."""
-MAX_PAGE_ROWS = 1000
-MAX_SNAPSHOT_ROWS = 500_000
-"""Bound of the whole replicated set; far above the 4,000-device design point (E.13)."""
 
 
 class SqliteMetadataReplica:
@@ -220,7 +212,7 @@ class SqliteMetadataReplica:
         Raises:
             ValidationError: Incomplete, other columns, or a digest mismatch.
         """
-        rows = self._verified(snapshot, digest)
+        rows = verified(snapshot, digest, lambda table: self._columns(table)[0])
         self._tx.begin_write()
         self._tx.execute("PRAGMA defer_foreign_keys = ON")  # parents and children land together
         guards = drop_guards(self._tx, self.tables()) if replace else []
@@ -240,32 +232,3 @@ class SqliteMetadataReplica:
             )
         restore_guards(self._tx, guards)
         return ApplyResult(written, removed, tuple(discarded[:MAX_DISCARDED]), len(discarded))
-
-    def _verified(self, snapshot: Mapping[str, tuple[ReplicaPage, ...]], digest: str) -> dict:
-        """Check completeness, columns, and the digest; return each table's rows.
-
-        Args:
-            snapshot: Pages by table.
-            digest: Advertised digest.
-
-        Returns:
-            dict: Encoded rows by table.
-
-        Raises:
-            ValidationError: On any mismatch.
-        """
-        check, rows = hashlib.sha256(), {}
-        for table in self.tables():
-            pages = snapshot.get(table)
-            if pages is None:
-                raise ValidationError(f"the snapshot has no {table} pages")
-            cols, _ = self._columns(table)
-            if any(p.columns != cols for p in pages):
-                raise ValidationError(f"the primary's {table} columns differ from this node's; "
-                                      "run the same vakr release on both nodes")  # fmt: skip
-            rows[table] = [r for p in pages for r in p.rows]
-            hash_rows(check, table, rows[table])
-        if check.hexdigest() != digest:
-            raise ValidationError("the pulled metadata does not match the primary's digest; "
-                                  "it changed during the pull and is pulled again")  # fmt: skip
-        return rows

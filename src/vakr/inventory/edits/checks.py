@@ -18,7 +18,7 @@ Safety:
     Pure. Messages name devices, owners, and credentials, never secrets.
 
 Example:
-    >>> from vakr.inventory.edits.fields import parse_device
+    >>> from vakr.inventory.edits.device_fields import parse_device
     >>> entry = parse_device({"name": "edge9", "address": "192.0.2.9"})
     >>> device_findings(entry, (), (), Checks(), None)[1][0].path
     'credential'

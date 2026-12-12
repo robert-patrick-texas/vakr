@@ -1,7 +1,7 @@
 """``SiteEditor``: add, change, retire, and restore sites by hand, audited (META-006, E.37).
 
 - ``create`` stores a new API-managed site after the ``[[sites]]`` field
-  rules (``fields.parse_site``); a name belongs to one site, retired or not.
+  rules (``site_fields.parse_site``); a name belongs to one site, retired or not.
 - ``update`` merges a change over the stored site. A change based on an
   older ``version`` is a conflict (DB-003); a change to a site
   ``inventory.toml`` manages is refused naming the file (META-008); a
@@ -36,9 +36,10 @@ from vakr.domain.ids import SiteId, new_id
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.edits.device_writes import Author
-from vakr.inventory.edits.fields import SITE_KEYS, only_keys, parse_site, site_table
+from vakr.inventory.edits.fields import only_keys
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit
+from vakr.inventory.edits.site_fields import SITE_KEYS, parse_site, site_table
 from vakr.inventory.edits.site_writes import (
     SITE_EDIT_KEYS,
     SiteRecord,

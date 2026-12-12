@@ -4,22 +4,22 @@ A ``Spec`` tells the generic repository in ``table.py`` everything about
 one record type: its table and columns, how a record becomes a row and a
 row becomes a record again, its list order and filter, the set-valued
 fields kept in membership tables (``Link``), the records it references,
-and the fields an update may not change. Catalog records (sites, tags,
-groups, policies, collectors) are defined here; devices and interfaces in
-``specs_inventory``.
+and the fields an update may not change. The records are defined beside it:
+sites, tags, groups, policies, and collectors in ``specs_catalog``, devices
+in ``specs_inventory``, interfaces in ``specs_interface``.
 
 Dependencies:
     sqlite3: Row type.
     vakr.adapters.sqlite.connection, metadata.paging: Encodings and orders.
-    vakr.domain: Records, IDs, ownership, and canonical JSON.
+    vakr.domain: IDs and ownership.
 
 Safety:
     Decoding builds frozen domain records, whose own checks reject a
     tampered row; the repository reports that as damaged storage.
 
 Example:
-    >>> TAG.table, POLICY.order.columns, SITE.links[0].table
-    ('tag', ('eval_order', 'name', 'id'), 'site_tag')
+    >>> BY_NAME.columns, REF_TABLES["group"]
+    (('name', 'id'), 'device_group')
 """
 
 import sqlite3
@@ -29,14 +29,11 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from vakr.adapters.sqlite.encoding import blob_to_uuid, optional_uuid
+from vakr.adapters.sqlite.encoding import optional_uuid
 from vakr.adapters.sqlite.metadata.paging import Clause, KeyOrder, Listing, Part
-from vakr.domain.catalog import Collector, Group, Tag
-from vakr.domain.control import CollectionPolicy
 from vakr.domain.enums import ManagedByKind
-from vakr.domain.ids import CollectorId, GroupId, PolicyId, SiteId, TagId
-from vakr.domain.inventory import RECORD_FIXED_FIELDS, ManagedBy, Site
-from vakr.domain.json_values import canonical_json, parse_json_object
+from vakr.domain.ids import SiteId, TagId
+from vakr.domain.inventory import RECORD_FIXED_FIELDS, ManagedBy
 
 type Links = Mapping[str, frozenset[UUID]]
 """A record's set-valued fields, by attribute name, as read from membership tables."""
@@ -220,53 +217,3 @@ def site_id_of(value: object) -> SiteId | None:
     """
     found = optional_uuid(value)
     return None if found is None else SiteId(found)
-
-
-_LABEL_COLUMNS = ("id", "name", "description", *OWNER_COLUMNS, "version")
-
-TAG = Spec(
-    "tag", "tag", _LABEL_COLUMNS,
-    encode=lambda t: (t.id.bytes, t.name, t.description, *owner_values(t.managed_by), t.version),
-    decode=lambda r, _: Tag(TagId(blob_to_uuid(r["id"])), r["name"], owner_of(r),
-                            r["description"], r["version"]),
-)  # fmt: skip
-
-GROUP = Spec(
-    "group", "device_group", _LABEL_COLUMNS,
-    encode=lambda g: (g.id.bytes, g.name, g.description, *owner_values(g.managed_by), g.version),
-    decode=lambda r, _: Group(GroupId(blob_to_uuid(r["id"])), r["name"], owner_of(r),
-                              r["description"], r["version"]),
-)  # fmt: skip
-
-COLLECTOR = Spec(
-    "collector", "collector", ("id", "name", "position", "enabled", *OWNER_COLUMNS, "version"),
-    encode=lambda c: (c.id.bytes, c.name, c.position, c.enabled, *owner_values(c.managed_by),
-                      c.version),
-    decode=lambda r, _: Collector(CollectorId(blob_to_uuid(r["id"])), r["name"], r["position"],
-                                  owner_of(r), bool(r["enabled"]), r["version"]),
-)  # fmt: skip
-
-POLICY = Spec(
-    "policy", "collection_policy",
-    ("id", "name", "eval_order", "scope", "rules", "enabled", *OWNER_COLUMNS, "version"),
-    encode=lambda p: (p.id.bytes, p.name, p.order, p.scope, canonical_json(p.rules).decode(),
-                      p.enabled, *owner_values(p.managed_by), p.version),
-    decode=lambda r, _: CollectionPolicy(
-        PolicyId(blob_to_uuid(r["id"])), r["name"], r["eval_order"], r["scope"],
-        parse_json_object(r["rules"].encode()), owner_of(r), bool(r["enabled"]), r["version"]),
-    order=KeyOrder(("eval_order", "name", "id"), (Part.INTEGER, Part.TEXT, Part.UUID)),
-)  # fmt: skip
-
-SITE = Spec(
-    "site", "site",
-    ("id", "name", "code", "region", "timezone", "description", *OWNER_COLUMNS, "version",
-     "retired"),
-    encode=lambda s: (s.id.bytes, s.name, s.code, s.region, s.timezone, s.description,
-                      *owner_values(s.managed_by), s.version, s.retired),
-    decode=lambda r, links: Site(
-        SiteId(blob_to_uuid(r["id"])), r["name"], r["code"], owner_of(r), r["region"],
-        r["timezone"], r["description"], tag_ids(links["tags"]), r["version"],
-        bool(r["retired"])),
-    links=(Link("tags", "site_tag", "site_id", "tag_id"),),
-    references=lambda s: [("tag", t) for t in s.tags],
-)  # fmt: skip

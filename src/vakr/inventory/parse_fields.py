@@ -24,6 +24,7 @@ Example:
 
 import ipaddress
 import re
+from collections.abc import Collection, Mapping
 from enum import StrEnum
 from uuid import UUID
 
@@ -40,6 +41,30 @@ MAX_COMMENT = 4_096
 
 _LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")  # the keyword tag rule (E.15)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+_FIELD = {"interval": "interval_s", "discovery_interval": "discovery_interval_s",
+          "high_priority": "interest", "public_dashboard_eligible": "public_dashboard"}  # fmt: skip
+"""Entry field of each key whose name differs; every other key names its field."""
+
+
+def given_fields(
+    table: object, keys: Collection[str] | None, allowed: Collection[str]
+) -> frozenset[str]:
+    """Name the entry fields a table wrote, for an import's change-only-what-is-given rule.
+
+    Args:
+        table: The table as loaded.
+        keys: Keys present (a CSV header); ``None`` uses the table's own keys.
+        allowed: Keys the table may hold.
+
+    Returns:
+        frozenset[str]: Entry field names, such as ``interval_s``.
+
+    Raises:
+        None
+    """
+    present = keys if keys is not None else (table if isinstance(table, Mapping) else ())
+    return frozenset(_FIELD.get(str(k), str(k)) for k in present if k in allowed)
 
 
 def name(r: TableReader, key: str, *, required: bool = False) -> str | None:

@@ -18,7 +18,7 @@ Safety:
     SQL is built from ``Spec`` constants; every value is bound.
 
 Example:
-    >>> from vakr.adapters.sqlite.metadata.specs import TAG
+    >>> from vakr.adapters.sqlite.metadata.specs_catalog import TAG
     >>> SqliteTable(tx, TAG).add(tag)  # doctest: +SKIP
 """
 

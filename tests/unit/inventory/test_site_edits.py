@@ -29,9 +29,9 @@ from vakr.domain.ids import CollectorId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
+from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change
 from vakr.inventory.edits.devices import DeviceEditor
-from vakr.inventory.edits.fields import device_table, parse_device
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.records import stored_device
 from vakr.inventory.edits.site_writes import SiteInUseError

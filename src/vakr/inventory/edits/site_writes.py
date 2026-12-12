@@ -30,9 +30,9 @@ from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.inventory.edits.device_writes import Author
-from vakr.inventory.edits.fields import SITE_KEYS
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.edits.records import audit
+from vakr.inventory.edits.site_fields import SITE_KEYS
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import SiteEntry
 from vakr.inventory.plan_model import diff

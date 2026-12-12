@@ -37,15 +37,14 @@ from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_tags
-from vakr.inventory.edits.bulk import TagOutcome, check_bulk, labels, require_api_managed
-from vakr.inventory.edits.fields import (
+from vakr.inventory.edits.annotation_fields import (
     ANNOTATION_KEYS,
     annotation_table,
-    changed_field,
     merge_annotation,
-    only_keys,
     parse_annotation,
 )
+from vakr.inventory.edits.bulk import TagOutcome, check_bulk, labels, require_api_managed
+from vakr.inventory.edits.fields import changed_field, only_keys
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import FROM_VAKR, AnnotationRecord, annotation_record, audit
 from vakr.inventory.plan_interfaces import wanted_annotation

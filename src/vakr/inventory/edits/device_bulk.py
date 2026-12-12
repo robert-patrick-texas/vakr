@@ -38,9 +38,9 @@ from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
 from vakr.inventory.edits.checks import device_findings
+from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change, store_retire
 from vakr.inventory.edits.devices import ChecksSource
-from vakr.inventory.edits.fields import device_table, parse_device
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.records import stored_device
 from vakr.inventory.errors import InventoryError, Issue

@@ -18,7 +18,7 @@ formats are validated alike. The cell rules (E.38):
   shows for classification; an import does not read it.
 
 Dependencies:
-    vakr.inventory.parse: The table parsers.
+    vakr.inventory.parse_devices, parse_annotations: The table parsers.
     vakr.inventory.csv_codec: Rows.
 
 Safety:
@@ -39,7 +39,8 @@ from vakr.domain.ownership import ManagedBy
 from vakr.inventory.csv_codec import CsvRows
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import AnnotationEntry, DeviceEntry
-from vakr.inventory.parse import parse_annotation, parse_device
+from vakr.inventory.parse_annotations import parse_annotation
+from vakr.inventory.parse_devices import parse_device
 
 
 class Cell(StrEnum):

@@ -1068,7 +1068,7 @@ export interface paths {
         };
         /**
          * Global search (12.1)
-         * @description Search devices, interfaces, sites, providers, circuits, tags, and groups.
+         * @description Search devices, interfaces, sites, carriers, circuits, tags, and groups.
          */
         get: operations["search_api_v1_search_get"];
         put?: never;
@@ -1180,7 +1180,7 @@ export interface paths {
         };
         /**
          * WAN circuits
-         * @description Return WAN circuits in name order (DASH-002); group by provider or site.
+         * @description Return WAN circuits in name order (DASH-002); group by carrier or site.
          */
         get: operations["wan_circuits_api_v1_wan_circuits_get"];
         put?: never;
@@ -1216,8 +1216,8 @@ export interface components {
             capacity_override_bps: number | null;
             /** Changes */
             changes: string[];
-            /** Circuit Id */
-            circuit_id: string | null;
+            /** Carrier Circuit Id */
+            carrier_circuit_id: string | null;
             /**
              * Classified
              * @description False: not yet classified (META-013).
@@ -1254,8 +1254,8 @@ export interface components {
             managed_by: components["schemas"]["ManagedByKind"];
             /** Managed By Source */
             managed_by_source: string;
-            /** Provider */
-            provider: string | null;
+            /** Carrier */
+            carrier: string | null;
             /** Sticky */
             sticky: boolean;
             /**
@@ -1280,8 +1280,8 @@ export interface components {
         AnnotationPatch: {
             /** Capacity Override Bps */
             capacity_override_bps?: number | null;
-            /** Circuit Id */
-            circuit_id?: string | null;
+            /** Carrier Circuit Id */
+            carrier_circuit_id?: string | null;
             /** Comment */
             comment?: string | null;
             /** Contracted Bps */
@@ -1292,8 +1292,8 @@ export interface components {
              */
             high_priority?: boolean | null;
             interest?: components["schemas"]["InterestClass"] | null;
-            /** Provider */
-            provider?: string | null;
+            /** Carrier */
+            carrier?: string | null;
             /** Sticky */
             sticky?: boolean | null;
             /**
@@ -1470,7 +1470,7 @@ export interface components {
          *         site: Site name, if filtered by site.
          *         tag: Tag name, if filtered by tag.
          *         group: Group name, if filtered by group.
-         *         provider: Provider, if filtered by provider.
+         *         carrier: Carrier, if filtered by carrier.
          *         wan_only: Only WAN circuits.
          *         interest: ``primary`` or ``secondary``, if filtered by interest.
          *         text: The whole filter in words, such as ``site Dallas DC1, WAN only``.
@@ -1480,8 +1480,8 @@ export interface components {
             group: string | null;
             /** Interest */
             interest: string | null;
-            /** Provider */
-            provider: string | null;
+            /** Carrier */
+            carrier: string | null;
             /** Site */
             site: string | null;
             /** Tag */
@@ -2227,7 +2227,7 @@ export interface components {
          * @description Quick-filter choices (12.2 widget 8, UI-009).
          *
          *     Attributes:
-         *         providers: Provider names on interfaces, in natural order.
+         *         carriers: Carrier names on interfaces, in natural order.
          *         sites: ``(site UUID, name)`` pairs.
          *         tags: ``(tag UUID, name)`` pairs.
          *         groups: ``(group UUID, name)`` pairs.
@@ -2239,8 +2239,8 @@ export interface components {
                 string,
                 string
             ][];
-            /** Providers */
-            providers: string[];
+            /** Carriers */
+            carriers: string[];
             /** Sites */
             sites: [
                 string,
@@ -2451,8 +2451,8 @@ export interface components {
             group_id?: string | null;
             /** Interest */
             interest?: ("primary" | "secondary") | null;
-            /** Provider */
-            provider?: string | null;
+            /** Carrier */
+            carrier?: string | null;
             /** Site Id */
             site_id?: string | null;
             /** Tag Id */
@@ -2603,8 +2603,8 @@ export interface components {
          *         interest: ``primary`` (high priority) or ``secondary``.
          *         sticky: Pinned to the top of lists.
          *         is_wan_circuit: Marked as a WAN circuit.
-         *         provider: Circuit provider.
-         *         circuit_id: Carrier circuit ID.
+         *         carrier: Circuit carrier.
+         *         carrier_circuit_id: Carrier circuit ID.
          *         contracted_bps: Contracted rate.
          *         capacity_override_bps: Operator capacity override.
          *         display_rank: Ordering hint, lower first.
@@ -2617,8 +2617,8 @@ export interface components {
             addresses: string[];
             /** Capacity Override Bps */
             capacity_override_bps: number | null;
-            /** Circuit Id */
-            circuit_id: string | null;
+            /** Carrier Circuit Id */
+            carrier_circuit_id: string | null;
             /** Comment */
             comment: string;
             /** Contracted Bps */
@@ -2664,8 +2664,8 @@ export interface components {
             mac: string | null;
             /** Managed By */
             managed_by: string;
-            /** Provider */
-            provider: string | null;
+            /** Carrier */
+            carrier: string | null;
             /** Sticky */
             sticky: boolean;
             /**
@@ -2686,16 +2686,16 @@ export interface components {
          *         alias: ``ifAlias``.
          *         description: ``ifDescr``.
          *         site: Site name (the interface's override, else the device's), if any.
-         *         provider: Circuit provider, if annotated.
-         *         circuit_id: Carrier circuit ID, if annotated.
+         *         carrier: Circuit carrier, if annotated.
+         *         carrier_circuit_id: Carrier circuit ID, if annotated.
          *         markers: ``sticky``, ``WAN``, ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
          */
         InterfaceRef: {
             /** Alias */
             alias: string;
-            /** Circuit Id */
-            circuit_id: string | null;
+            /** Carrier Circuit Id */
+            carrier_circuit_id: string | null;
             /** Description */
             description: string;
             /** Device */
@@ -2716,8 +2716,8 @@ export interface components {
             markers: string[];
             /** Name */
             name: string;
-            /** Provider */
-            provider: string | null;
+            /** Carrier */
+            carrier: string | null;
             /** Site */
             site: string | null;
         };
@@ -3152,7 +3152,7 @@ export interface components {
          *         devices: Device state summary with freshness.
          *         health: Metadata, telemetry, and per-collector health (spool fill included).
          *         high_priority: Primary-interest interfaces with current values.
-         *         wan: WAN circuits with provider, circuit, contracted rate, and state.
+         *         wan: WAN circuits with carrier, circuit, contracted rate, and state.
          *         top_utilization: Top utilization for the selected window.
          *         top_errors: Top errors for the selected window.
          *         events: Restart, rediscovery, identity-review, and telemetry-loss feeds.
@@ -3716,7 +3716,7 @@ export interface components {
          *
          *     Attributes:
          *         kind: What it is.
-         *         id: UUID text of the record; ``None`` for a provider (a name, not a record).
+         *         id: UUID text of the record; ``None`` for a carrier (a name, not a record).
          *         label: What to show, such as ``core1 Gi0/0/1``.
          *         detail: Context, such as the device's site.
          *         matched: Field that matched, such as ``if_alias`` or ``poll_address``.
@@ -3743,14 +3743,14 @@ export interface components {
          * @description What a search hit is (12.1).
          * @enum {string}
          */
-        SearchKind: "device" | "interface" | "site" | "provider" | "circuit" | "tag" | "group";
+        SearchKind: "device" | "interface" | "site" | "carrier" | "circuit" | "tag" | "group";
         /**
          * SearchView
          * @description Global search results, grouped by kind in a fixed order (12.1).
          *
          *     Attributes:
          *         text: The normalised search text.
-         *         hits: Hits, devices first, then interfaces, sites, providers, circuits, tags, groups.
+         *         hits: Hits, devices first, then interfaces, sites, carriers, circuits, tags, groups.
          *         totals: ``(kind, matches)`` per kind, before the per-kind cap.
          *         truncated: True when a kind had more matches than shown, or the
          *             inventory was larger than one index reads.
@@ -3895,10 +3895,10 @@ export interface components {
              */
             region?: string | null;
             /**
-             * Timezone
+             * Time Zone
              * @description IANA zone, such as America/Chicago.
              */
-            timezone?: string | null;
+            time_zone?: string | null;
         };
         /**
          * SiteOut
@@ -3909,7 +3909,7 @@ export interface components {
          *         name: Display name.
          *         code: Short code.
          *         region: Region label, free text.
-         *         timezone: IANA zone, information only; times are shown in the master time zone.
+         *         time_zone: IANA zone, information only; times are shown in the master time zone.
          *         description: Free text.
          *         retired: Removed by an admin; no device may name it (E.37).
          */
@@ -3929,8 +3929,8 @@ export interface components {
             region: string | null;
             /** Retired */
             retired: boolean;
-            /** Timezone */
-            timezone: string | null;
+            /** Time Zone */
+            time_zone: string | null;
         };
         /**
          * SitePage
@@ -3970,10 +3970,10 @@ export interface components {
              */
             retired?: boolean | null;
             /**
-             * Timezone
+             * Time Zone
              * @description IANA zone, such as America/Chicago.
              */
-            timezone?: string | null;
+            time_zone?: string | null;
             /**
              * Version
              * @description The version this change is based on (DB-003).
@@ -4021,8 +4021,8 @@ export interface components {
             region: string | null;
             /** Retired */
             retired: boolean;
-            /** Timezone */
-            timezone: string | null;
+            /** Time Zone */
+            time_zone: string | null;
             /** Version */
             version: number;
             /** Warnings */
@@ -5287,7 +5287,7 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                provider?: string | null;
+                carrier?: string | null;
                 admin_state?: components["schemas"]["AdminState"] | null;
                 bucket?: components["schemas"]["StatusBucket"][];
                 include_retired?: boolean;
@@ -6301,7 +6301,7 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                provider?: string | null;
+                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
@@ -6749,7 +6749,7 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                provider?: string | null;
+                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
@@ -8113,7 +8113,7 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                provider?: string | null;
+                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
@@ -8189,7 +8189,7 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                provider?: string | null;
+                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */
@@ -9038,7 +9038,7 @@ export interface operations {
                 tag?: string | null;
                 /** @description Group UUID. */
                 group?: string | null;
-                provider?: string | null;
+                carrier?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
                 /** @description primary = high priority. */

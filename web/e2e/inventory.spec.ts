@@ -135,20 +135,20 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await settled(page);
 	const facts = page.getByTestId('classification');
 	await expect(facts).toContainText('Not yet classified');
-	await page.getByLabel('Provider').fill('E2E Carrier');
+	await page.getByLabel('Carrier', { exact: true }).fill('E2E Carrier');
 	await page.getByLabel('Contracted rate (bit/s)').fill('10 Mb');
 	await expect(page.locator('#ann-contracted_bps-note')).toContainText('Whole bits per second');
 	await page.getByLabel('Contracted rate (bit/s)').fill('10000000');
 	await page.getByLabel('vakr tags').fill('e2e-uplink');
 	await page.getByRole('button', { name: 'Save annotation' }).click();
-	await expect(page.getByTestId('annotation-saved')).toContainText('provider: none -> E2E Carrier');
+	await expect(page.getByTestId('annotation-saved')).toContainText('carrier: none -> E2E Carrier');
 	await expect(facts).toContainText('e2e-uplink');
 	await expect(facts).toContainText('Classified');
 	await expect(facts.getByText('Yes', { exact: true })).toBeVisible();
 	// Put the seed back for the specs that follow.
 	const csrf = await adminCsrf(request);
 	const now = await (await request.get(`/api/v1/interfaces/${id}/annotation`)).json();
-	const back = { version: now.version, provider: null, contracted_bps: null, tags: [] };
+	const back = { version: now.version, carrier: null, contracted_bps: null, tags: [] };
 	const reset = await request.patch(`/api/v1/interfaces/${id}/annotation`, {
 		data: back,
 		headers: csrf
@@ -157,7 +157,7 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await page.goto(`/interfaces/${fixtures().interfaces['edge-b/Gi0/0/1']}`);
 	await settled(page);
 	await expect(page.getByTestId('managed-by-file')).toContainText('inventory.toml');
-	await expect(page.getByLabel('Provider')).toBeDisabled();
+	await expect(page.getByLabel('Carrier', { exact: true })).toBeDisabled();
 });
 
 test('META-013: bulk tagging works through the interfaces not yet classified', async ({

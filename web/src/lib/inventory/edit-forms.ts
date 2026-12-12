@@ -54,8 +54,8 @@ export interface AnnotationDraft {
 	interest: 'primary' | 'secondary';
 	sticky: boolean;
 	wan_circuit: boolean;
-	provider: string;
-	circuit_id: string;
+	carrier: string;
+	carrier_circuit_id: string;
 	contracted_bps: string;
 	capacity_override_bps: string;
 	tags: string;
@@ -175,8 +175,8 @@ export function annotationDraft(a: AnnotationOut): AnnotationDraft {
 		interest: a.interest,
 		sticky: a.sticky,
 		wan_circuit: a.wan_circuit,
-		provider: a.provider ?? '',
-		circuit_id: a.circuit_id ?? '',
+		carrier: a.carrier ?? '',
+		carrier_circuit_id: a.carrier_circuit_id ?? '',
 		contracted_bps: a.contracted_bps === null ? '' : String(a.contracted_bps),
 		capacity_override_bps: a.capacity_override_bps === null ? '' : String(a.capacity_override_bps),
 		tags: a.tags.join(', '),

@@ -1,8 +1,8 @@
 <!--
 @component
-Browse devices by site, tag, group, provider, and admin state (12.1 "Sites", UI-009).
+Browse devices by site, tag, group, carrier, and admin state (12.1 "Sites", UI-009).
 
-Each entry opens the device list (or, for providers, the interface list)
+Each entry opens the device list (or, for carriers, the interface list)
 filtered to it. Sites show their code, region, and time zone. Admins add
 sites and open each one to change, retire, or restore it (E.37); retired
 sites are listed only on request, marked "Retired" in words.
@@ -29,7 +29,7 @@ sites are listed only on request, marked "Retired" in words.
 
 <svelte:head><title>Sites · vakr</title></svelte:head>
 
-<h1>Sites, tags, groups, and providers</h1>
+<h1>Sites, tags, groups, and carriers</h1>
 
 <section aria-labelledby="sites-h">
 	<h2 id="sites-h">Sites</h2>
@@ -60,7 +60,7 @@ sites are listed only on request, marked "Retired" in words.
 								</th>
 								<td>{s.code}</td>
 								<td>{s.region ?? '—'}</td>
-								<td>{s.timezone ?? '—'}</td>
+								<td>{s.time_zone ?? '—'}</td>
 								<td>
 									<a href={devicesHref({ site: s.id })}>Devices</a> ·
 									<a href={interfacesHref({ site: s.id })}>Interfaces</a>
@@ -97,15 +97,15 @@ sites are listed only on request, marked "Retired" in words.
 			</PageStatus>
 		</section>
 	{/each}
-	<section class="card" aria-labelledby="prov-h">
-		<h2 id="prov-h">Providers</h2>
-		<PageStatus state={pageState(overview)} label="Providers">
+	<section class="card" aria-labelledby="carrier-h">
+		<h2 id="carrier-h">Carriers</h2>
+		<PageStatus state={pageState(overview)} label="Carriers">
 			{#snippet children(o)}
 				<ul>
-					{#each o.filters.providers as p (p)}
-						<li><a href={interfacesHref({ provider: p })}>{p}</a></li>
+					{#each o.filters.carriers as c (c)}
+						<li><a href={interfacesHref({ carrier: c })}>{c}</a></li>
 					{:else}
-						<li class="muted">No provider is named on any interface.</li>
+						<li class="muted">No carrier is named on any interface.</li>
 					{/each}
 				</ul>
 			{/snippet}

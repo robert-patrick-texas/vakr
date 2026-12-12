@@ -1,9 +1,9 @@
 <!--
 @component
-WAN circuits with provider, circuit ID, contracted rate, and current use (DASH-002, UI-008).
+WAN circuits with carrier, carrier circuit ID, contracted rate, and current use (DASH-002, UI-008).
 
 Circuits are in name order, paged by the API (500 per page by default),
-filterable by site, tag, group, and provider, and refreshed every 30 s.
+filterable by site, tag, group, and carrier, and refreshed every 30 s.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -28,7 +28,7 @@ filterable by site, tag, group, and provider, and refreshed every 30 s.
 			site: filters.site,
 			tag: filters.tag,
 			group: filters.group,
-			provider: filters.provider,
+			carrier: filters.carrier,
 			interest: filters.interest,
 			lifecycle: filters.lifecycle,
 			include_retired: filters.include_retired,
@@ -56,8 +56,8 @@ filterable by site, tag, group, and provider, and refreshed every 30 s.
 	ranking
 	onChange={(f) => {
 		trail.reset();
-		const { site, tag, group, provider, interest, lifecycle, include_retired, collector } = f;
-		const q = qs({ site, tag, group, provider, interest, lifecycle, include_retired, collector });
+		const { site, tag, group, carrier, interest, lifecycle, include_retired, collector } = f;
+		const q = qs({ site, tag, group, carrier, interest, lifecycle, include_retired, collector });
 		void goto(`/wan${q}`, {
 			replace: true,
 			reset: false

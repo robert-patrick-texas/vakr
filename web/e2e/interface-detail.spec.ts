@@ -84,12 +84,12 @@ test('WEB-T06: the range picks native or rollup data and the zone is the configu
 });
 
 test('WEB-T03: a link from a filtered list keeps the filters on the way back', async ({ page }) => {
-	await page.goto('/interfaces?provider=ACME');
+	await page.goto('/interfaces?carrier=ACME');
 	await settled(page);
 	await page.getByRole('link', { name: 'Gi0/0/1', exact: true }).first().click();
 	await expect(page).toHaveURL(/\/interfaces\/[0-9a-f-]+\?.*from=/);
 	await page.getByRole('link', { name: '← Back to the list' }).click();
-	await expect(page).toHaveURL(/\/interfaces\?provider=ACME$/);
+	await expect(page).toHaveURL(/\/interfaces\?carrier=ACME$/);
 });
 
 test('ADR-035 #9: the ECharts chunk loads only with the state timeline', async ({ page }) => {

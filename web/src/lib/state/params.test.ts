@@ -35,6 +35,16 @@ describe('12.3: device and interface filters from the URL', () => {
 		expect(f.admin_state).toBe('disabled');
 	});
 
+	it('reads the carrier, and no longer its old name (ADR-037)', () => {
+		for (const read of [readDeviceFilters, readInterfaceFilters]) {
+			const f = read(new URLSearchParams('carrier=Example ISP'));
+			expect(f.carrier).toBe('Example ISP');
+			expect(toQuery(f, f.sort ?? '')).toBe('carrier=Example+ISP');
+			const old = read(new URLSearchParams('provider=Example ISP'));
+			expect(toQuery(old, old.sort ?? '')).toBe('');
+		}
+	});
+
 	it('writes back only what differs from the defaults', () => {
 		const f = readDeviceFilters(new URLSearchParams('bucket=active&sort=name'));
 		expect(toQuery(f, 'status')).toBe('bucket=active&sort=name');

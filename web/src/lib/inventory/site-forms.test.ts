@@ -12,7 +12,7 @@ const RECORD: SiteRecordOut = {
 	name: 'dal1',
 	code: 'DAL1',
 	region: 'US-South',
-	timezone: null,
+	time_zone: null,
 	description: 'Dallas primary',
 	retired: false,
 	devices: 2,
@@ -32,13 +32,17 @@ describe('META-006: site bodies', () => {
 
 	it('changes only what the admin changed, null for an emptied field (DB-003)', () => {
 		const before = siteDraft(RECORD);
-		expect(before.timezone).toBe('');
+		expect(before.time_zone).toBe('');
 		expect(toSitePatch(before, before, 4)).toEqual({ version: 4 });
 		const now = { ...before, region: '', code: 'DFW1', description: ' Dallas primary ' };
 		expect(toSitePatch(now, before, 4)).toEqual({ version: 4, region: null, code: 'DFW1' });
 		expect(toSitePatch({ ...before, description: '' }, before, 4)).toEqual({
 			version: 4,
 			description: ''
+		});
+		expect(toSitePatch({ ...before, time_zone: 'Europe/Berlin' }, before, 4)).toEqual({
+			version: 4,
+			time_zone: 'Europe/Berlin'
 		});
 	});
 });

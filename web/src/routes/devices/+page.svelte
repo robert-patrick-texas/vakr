@@ -5,7 +5,7 @@ The device list (12.3, UI-005, UI-009, WEB-T01).
 Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
 change starts again at the first page. Browsing by site, tag, group,
-provider, or admin state is the same list with that filter (UI-009), named
+carrier, or admin state is the same list with that filter (UI-009), named
 at the top. The list refreshes every 30 s in place. Admins can select
 devices, on any page, and move them to a site or retire them at once (E.37).
 -->
@@ -60,7 +60,7 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 				const found = (list as { id: string; name: string }[]).find((x) => x.id === id);
 				return id ? `${name} ${found?.name ?? id}` : null;
 			})
-			.concat(filters.provider ? [`provider ${filters.provider}`] : [])
+			.concat(filters.carrier ? [`carrier ${filters.carrier}`] : [])
 			.concat(filters.admin_state ? [`admin state ${filters.admin_state}`] : [])
 			.filter((x): x is string => x !== null)
 	);

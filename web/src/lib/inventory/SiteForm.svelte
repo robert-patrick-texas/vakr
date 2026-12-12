@@ -20,14 +20,14 @@ Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record
 		name: 'Name',
 		code: 'Code',
 		region: 'Region',
-		timezone: 'Time zone',
+		time_zone: 'Time zone',
 		description: 'Description'
 	};
 	const NOTES: Record<Field, string> = {
 		name: 'Unique, retired sites included.',
 		code: 'Short code, such as DAL1. Blank: the name in capitals.',
 		region: 'Free text, such as US-South.',
-		timezone:
+		time_zone:
 			'IANA name, such as America/Chicago. Information only: times show in the master time zone.',
 		description: 'Up to 4,096 characters.'
 	};

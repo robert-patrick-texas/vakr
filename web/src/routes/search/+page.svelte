@@ -3,7 +3,7 @@
 Global search results (12.1, UI-017).
 
 Plain, case-insensitive substring search over devices (name, address,
-UUID), interfaces (name, alias, description), sites, providers, circuits,
+UUID), interfaces (name, alias, description), sites, carriers, circuits,
 tags, and groups. Each hit links to its page, so any interface's history
 is two interactions from the search box (UI-017).
 -->
@@ -26,7 +26,7 @@ is two interactions from the search box (UI-017).
 		device: 'Device',
 		interface: 'Interface',
 		site: 'Site',
-		provider: 'Provider',
+		carrier: 'Carrier',
 		circuit: 'Circuit',
 		tag: 'Tag',
 		group: 'Group'
@@ -44,7 +44,7 @@ is two interactions from the search box (UI-017).
 		if (hit.kind === 'site' && hit.id) return devicesHref({ site: hit.id });
 		if (hit.kind === 'tag' && hit.id) return devicesHref({ tag: hit.id });
 		if (hit.kind === 'group' && hit.id) return devicesHref({ group: hit.id });
-		if (hit.kind === 'provider') return interfacesHref({ provider: hit.label });
+		if (hit.kind === 'carrier') return interfacesHref({ carrier: hit.label });
 		return devicesHref({ search: hit.label });
 	}
 </script>
@@ -84,7 +84,7 @@ is two interactions from the search box (UI-017).
 	</PageStatus>
 {:else}
 	<p class="muted">
-		Type part of a device name or address, an interface name or description, a site, provider,
+		Type part of a device name or address, an interface name or description, a site, carrier,
 		circuit, tag, or group.
 	</p>
 {/if}

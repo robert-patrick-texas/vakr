@@ -69,14 +69,14 @@ A pinned interface that is retired keeps its row with its names and "Retired: no
 
 ## The widget format
 
-The API takes and returns widgets as JSON (widget schema 2); unknown fields are refused, so a typo never drops a filter silently:
+The API takes and returns widgets as JSON (widget schema 1); unknown fields are refused, so a typo never drops a filter silently:
 
 ```json
 [
   {"kind": "pinned_interfaces", "title": "Uplinks",
    "interfaces": ["<interface uuid>", "<interface uuid>"], "graphs": true},
-  {"kind": "interface_selection", "title": "Lumen at Dallas",
-   "criteria": {"site_id": "<site uuid>", "carrier": "Lumen", "wan_only": true}, "limit": 25},
+  {"kind": "interface_selection", "title": "Example ISP at Dallas",
+   "criteria": {"site_id": "<site uuid>", "carrier": "Example ISP", "wan_only": true}, "limit": 25},
   {"kind": "device_selection", "title": "Backbone", "criteria": {"group_id": "<group uuid>"}},
   {"kind": "ranking", "title": "Busiest WAN", "ranking": "utilization",
    "criteria": {"wan_only": true}, "window": "1h", "limit": 10}
@@ -85,7 +85,7 @@ The API takes and returns widgets as JSON (widget schema 2); unknown fields are 
 
 Interface criteria are `site_id`, `tag_id`, `group_id`, `carrier`, `wan_only`, and `interest` (`primary` or `secondary`); device criteria the first three. UUIDs come from `GET /api/v1/sites`, `/tags`, `/groups`, and the interface endpoints ([API](api.md#endpoints)). A UUID that does not exist is refused with the widget's field path, such as `widgets[1].criteria.site_id`.
 
-Stored dashboards keep the schema version that wrote them. A later release that changes the format upgrades older dashboards when it reads them, and the next save stores the new format. Widget schema 1 called the `carrier` filter `provider`; such a dashboard opens with its filter. A release older than the dashboard refuses to read it rather than guess, so going back to an older release can make newer dashboards unreadable until you update again.
+Stored dashboards keep the schema version that wrote them. A later release that changes the format upgrades older dashboards when it reads them; a release older than the dashboard refuses to read it rather than guess, so going back to an older release can make newer dashboards unreadable until you update again.
 
 ## Limits
 

@@ -8,6 +8,7 @@ import type { DashboardOut, WidgetIn } from '#lib/api/types.ts';
 import {
 	LIMITS,
 	emptyWidget,
+	filters,
 	fromDefinition,
 	move,
 	newDraft,
@@ -33,7 +34,7 @@ function stored(widgets: WidgetIn[]): DashboardOut {
 		description: '',
 		refresh_s: 60,
 		widgets,
-		widget_schema: 1,
+		widget_schema: 2,
 		managed_by: 'api',
 		visibility: 'private',
 		created_by: 'adam',
@@ -60,6 +61,10 @@ describe('problems (E.31 bounds before saving)', () => {
 		if (chosen.kind === 'interface_selection') chosen.criteria.site_id = SITE;
 		draft.widgets.push(chosen, emptyWidget('ranking'));
 		expect(problems(draft)).toEqual([]);
+	});
+	it('counts the carrier as a filter', () => {
+		expect(filters({ wan_only: false })).toBe(false);
+		expect(filters({ wan_only: false, carrier: 'Example ISP' })).toBe(true);
 	});
 	it('counts widgets and rankings against their limits', () => {
 		const draft = { ...newDraft(), name: 'NOC' };

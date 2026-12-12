@@ -1,6 +1,6 @@
 <!--
 @component
-WAN circuits with provider, circuit ID, contracted rate, and current use (DASH-002, UI-008).
+WAN circuits with carrier, carrier circuit ID, contracted rate, and current use (DASH-002, UI-008).
 
 Shared by the WAN page and its kiosk dashboard; on a kiosk display the
 device and interface names are plain text (UI-013). Every value is the
@@ -34,7 +34,7 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 		<thead>
 			<tr>
 				<th scope="col">Circuit</th>
-				<th scope="col">Provider</th>
+				<th scope="col">Carrier</th>
 				<th scope="col">Device and interface</th>
 				<th scope="col">Site</th>
 				<th scope="col" class="num">Contracted</th>
@@ -47,8 +47,8 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 		<tbody>
 			{#each rows as r (r.ref.interface_id)}
 				<tr>
-					<th scope="row">{r.ref.circuit_id ?? '—'}</th>
-					<td>{r.ref.provider ?? '—'}</td>
+					<th scope="row">{r.ref.carrier_circuit_id ?? '—'}</th>
+					<td>{r.ref.carrier ?? '—'}</td>
 					<td>
 						<Link href={deviceHref(r.ref.device_id)}>{r.ref.device}</Link>
 						<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>

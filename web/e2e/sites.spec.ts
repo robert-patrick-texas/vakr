@@ -64,11 +64,11 @@ test('META-006, DB-003: an admin adds and changes a site', async ({ page, reques
 	await page.getByLabel('Time zone').fill('Mars/Olympus');
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	await expect(page.getByRole('alert')).toContainText('correct the fields');
-	await expect(page.locator('#site-timezone-note')).toContainText('IANA');
+	await expect(page.locator('#site-time_zone-note')).toContainText('IANA');
 	await expect(page.getByLabel('Time zone')).toHaveAttribute('aria-invalid', 'true');
 	await page.getByLabel('Time zone').fill('Europe/Berlin');
 	await page.getByRole('button', { name: 'Save changes' }).click();
-	await expect(page.getByTestId('site-saved')).toContainText('timezone: none -> Europe/Berlin');
+	await expect(page.getByTestId('site-saved')).toContainText('time_zone: none -> Europe/Berlin');
 	// Someone else saves: the form, still on the old version, must not overwrite them (DB-003).
 	const id = new URL(page.url()).pathname.split('/')[2] ?? '';
 	const csrf = await adminCsrf(request);

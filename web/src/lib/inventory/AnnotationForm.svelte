@@ -2,7 +2,7 @@
 @component
 The interface annotation form (META-007, META-011, META-013; admins only).
 
-Interest, sticky, WAN circuit, provider, circuit ID, contracted rate,
+Interest, sticky, WAN circuit, carrier, carrier circuit ID, contracted rate,
 capacity override, vakr tags, and comment, with the rules of an
 `[[interface_annotations]]` entry. vakr tags are separate from the tags the
 description gives the interface, which are shown but not edited here. An
@@ -14,8 +14,8 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 -->
 <script module lang="ts">
 	const TEXTS = [
-		['provider', 'Provider', 'Carrier or ISP.'],
-		['circuit_id', 'Circuit ID', 'The carrier’s circuit ID.'],
+		['carrier', 'Carrier', 'The company that provides the circuit.'],
+		['carrier_circuit_id', 'Carrier circuit ID', 'As the carrier writes it.'],
 		['contracted_bps', 'Contracted rate (bit/s)', 'Whole bits per second; blank for none.'],
 		['capacity_override_bps', 'Capacity override (bit/s)', 'Used instead of ifSpeed.'],
 		['tags', 'vakr tags', 'Comma-separated; kept apart from description tags (META-013).']

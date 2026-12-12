@@ -67,7 +67,7 @@ export function devicesHref(params: Params = {}): string {
 /**
  * Link to the interface list with filters.
  *
- * @param params - Filters such as `provider`, `wan`.
+ * @param params - Filters such as `carrier`, `wan`.
  * @returns The path.
  */
 export function interfacesHref(params: Params = {}): string {

@@ -17,7 +17,7 @@
  */
 import type { SiteCreate, SitePatch, SiteRecordOut } from '#lib/api/types.ts';
 
-export const SITE_FIELDS = ['name', 'code', 'region', 'timezone', 'description'] as const;
+export const SITE_FIELDS = ['name', 'code', 'region', 'time_zone', 'description'] as const;
 export type SiteField = (typeof SITE_FIELDS)[number];
 /** The site form's inputs, all text. */
 export type SiteDraft = Record<SiteField, string>;
@@ -28,7 +28,7 @@ export type SiteDraft = Record<SiteField, string>;
  * @returns The draft.
  */
 export function emptySite(): SiteDraft {
-	return { name: '', code: '', region: '', timezone: '', description: '' };
+	return { name: '', code: '', region: '', time_zone: '', description: '' };
 }
 
 /**
@@ -42,7 +42,7 @@ export function siteDraft(r: SiteRecordOut): SiteDraft {
 		name: r.name,
 		code: r.code,
 		region: r.region ?? '',
-		timezone: r.timezone ?? '',
+		time_zone: r.time_zone ?? '',
 		description: r.description
 	};
 }

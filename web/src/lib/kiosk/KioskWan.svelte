@@ -2,7 +2,7 @@
 @component
 WAN circuits on a kiosk display (DASH-002, UI-008, UI-013).
 
-The first page of circuits with provider, circuit ID, contracted rate, and
+The first page of circuits with carrier, carrier circuit ID, contracted rate, and
 current use, from the same table as the WAN page. One request per refresh
 (DASH-T06).
 

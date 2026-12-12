@@ -45,8 +45,8 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dd>{i.interest === 'primary' ? 'High priority' : 'Other'}</dd>
 			<dt>Sticky / WAN circuit</dt>
 			<dd>{i.sticky ? 'sticky' : 'not sticky'} / {i.is_wan_circuit ? 'WAN circuit' : 'not WAN'}</dd>
-			<dt>Provider / circuit</dt>
-			<dd>{dash(i.provider)} / {dash(i.circuit_id)}</dd>
+			<dt>Carrier / circuit</dt>
+			<dd>{dash(i.carrier)} / {dash(i.carrier_circuit_id)}</dd>
 			<dt>Contracted rate</dt>
 			<dd>{bitRate(i.contracted_bps)}</dd>
 			<dt>ifSpeed / ifHighSpeed</dt>

@@ -4,7 +4,7 @@ The authenticated overview (12.2, UI-008).
 
 Device state summary, vakr's own health, high-priority interfaces, WAN
 circuits, top utilization and top errors for the chosen window, recent
-events, and quick filters by provider, site, tag, and group. It refreshes
+events, and quick filters by carrier, site, tag, and group. It refreshes
 every 30 s in place. Telemetry or collector trouble shows as a partial
 state; it never turns into devices being down (UI-014, UI-015).
 -->

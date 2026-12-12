@@ -76,8 +76,8 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	{#if r.ref.description && r.ref.description !== r.ref.name}<div class="muted small">
 			{r.ref.description}
 		</div>{/if}
-	{#if r.ref.provider || r.ref.circuit_id}<div class="small">
-			{[r.ref.provider, r.ref.circuit_id].filter(Boolean).join(' · ')}
+	{#if r.ref.carrier || r.ref.carrier_circuit_id}<div class="small">
+			{[r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(' · ')}
 		</div>{/if}
 {/snippet}
 {#snippet state(r: InterfaceListRow)}<ReadingText reading={r.current.state} compact />{/snippet}

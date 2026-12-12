@@ -1,6 +1,6 @@
 <!--
 @component
-A widget's filters in the dashboard editor: site, tag, group, and for interfaces also provider,
+A widget's filters in the dashboard editor: site, tag, group, and for interfaces also carrier,
 WAN only, and interest (UI-004, DASH-006).
 
 Choices come from the cached catalog (`filterOptions`); "Any" leaves a
@@ -64,12 +64,12 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 		</select>
 	{/each}
 	{#if interfaces}
-		<label for="{idPrefix}-provider">Provider</label>
+		<label for="{idPrefix}-carrier">Carrier</label>
 		<input
-			id="{idPrefix}-provider"
+			id="{idPrefix}-carrier"
 			maxlength="128"
-			value={iface.provider ?? ''}
-			oninput={(e) => setIface({ provider: e.currentTarget.value.trim() || null })}
+			value={iface.carrier ?? ''}
+			oninput={(e) => setIface({ carrier: e.currentTarget.value.trim() || null })}
 		/>
 		<label for="{idPrefix}-interest">Interest</label>
 		<select

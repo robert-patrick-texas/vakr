@@ -1,7 +1,7 @@
 <!--
 @component
 The device list's controls (12.3): search; status, freshness, site, tag, group, collector,
-provider, and admin-state filters; retired devices; page size; density.
+carrier, and admin-state filters; retired devices; page size; density.
 
 Every control is a labelled native form control, so it is reachable and
 operable by keyboard. A change calls `onChange` with the whole filter set;
@@ -108,11 +108,11 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 			</label>
 		{/each}
 		<label>
-			Provider
+			Carrier
 			<input
-				value={filters.provider ?? ''}
+				value={filters.carrier ?? ''}
 				maxlength="256"
-				onchange={(e) => set({ provider: e.currentTarget.value.trim() || null })}
+				onchange={(e) => set({ carrier: e.currentTarget.value.trim() || null })}
 			/>
 		</label>
 		<label>

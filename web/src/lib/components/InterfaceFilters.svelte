@@ -1,6 +1,6 @@
 <!--
 @component
-The interface list's controls (12.5): search; site, tag, group, provider, WAN, interest, and
+The interface list's controls (12.5): search; site, tag, group, carrier, WAN, interest, and
 lifecycle filters; retired interfaces; "not yet classified" (META-013, with `classify`); the
 position whose values are shown; page size.
 
@@ -45,7 +45,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 	{#if !ranking}
 		<div class="row">
 			<label>
-				Search name, alias, description, provider, circuit
+				Search name, alias, description, carrier, circuit
 				<input type="search" maxlength="256" bind:value={search} />
 			</label>
 			<button type="submit">Apply</button>
@@ -65,11 +65,11 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 			</label>
 		{/each}
 		<label>
-			Provider
+			Carrier
 			<input
-				value={filters.provider ?? ''}
+				value={filters.carrier ?? ''}
 				maxlength="256"
-				onchange={(e) => set({ provider: e.currentTarget.value.trim() || null })}
+				onchange={(e) => set({ carrier: e.currentTarget.value.trim() || null })}
 			/>
 		</label>
 		<label>

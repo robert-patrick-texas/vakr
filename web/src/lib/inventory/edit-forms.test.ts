@@ -42,6 +42,31 @@ const RECORD: DeviceRecordOut = {
 	warnings: []
 };
 
+const ANNOTATION: AnnotationOut = {
+	id: '0190a3c4-0000-7000-8000-00000000003a',
+	device_id: RECORD.id,
+	device: 'edge9',
+	if_name: 'Gi0/0/0',
+	lifecycle: 'active',
+	managed_by: 'api',
+	managed_by_source: 'api',
+	editable: true,
+	interest: 'secondary',
+	sticky: false,
+	wan_circuit: false,
+	carrier: null,
+	carrier_circuit_id: null,
+	contracted_bps: null,
+	capacity_override_bps: 1000000000,
+	comment: '',
+	tags: [],
+	description_tags: ['isp'],
+	classified: true,
+	version: 2,
+	updated_at: '2026-10-27T00:00:00Z',
+	changes: []
+};
+
 describe('27.4: device bodies', () => {
 	it('creates with only the fields filled in', () => {
 		const draft = { ...emptyDevice(), name: ' edge9 ', address: '192.0.2.9', tags: 'wan, ,edge' };
@@ -62,33 +87,8 @@ describe('27.4: device bodies', () => {
 });
 
 describe('META-011, META-013: annotation bodies', () => {
-	const stored: AnnotationOut = {
-		id: '0190a3c4-0000-7000-8000-00000000003a',
-		device_id: RECORD.id,
-		device: 'edge9',
-		if_name: 'Gi0/0/0',
-		lifecycle: 'active',
-		managed_by: 'api',
-		managed_by_source: 'api',
-		editable: true,
-		interest: 'secondary',
-		sticky: false,
-		wan_circuit: false,
-		provider: null,
-		circuit_id: null,
-		contracted_bps: null,
-		capacity_override_bps: 1000000000,
-		comment: '',
-		tags: [],
-		description_tags: ['isp'],
-		classified: true,
-		version: 2,
-		updated_at: '2026-10-27T00:00:00Z',
-		changes: []
-	};
-
 	it('sends the changed flags, rates as numbers, and vakr tags', () => {
-		const before = annotationDraft(stored);
+		const before = annotationDraft(ANNOTATION);
 		const now = { ...before, interest: 'primary' as const, wan_circuit: true, tags: 'uplink' };
 		now.contracted_bps = '100000000';
 		now.capacity_override_bps = '';
@@ -99,6 +99,17 @@ describe('META-011, META-013: annotation bodies', () => {
 			contracted_bps: 100000000,
 			capacity_override_bps: null,
 			tags: ['uplink']
+		});
+	});
+
+	it('sends the carrier and its circuit ID under their shared names, null when emptied', () => {
+		const before = annotationDraft({ ...ANNOTATION, carrier: 'Example ISP' });
+		expect(before).toMatchObject({ carrier: 'Example ISP', carrier_circuit_id: '' });
+		const now = { ...before, carrier: ' ', carrier_circuit_id: ' EX-1001 ' };
+		expect(toAnnotationPatch(now, before, 2)).toEqual({
+			version: 2,
+			carrier: null,
+			carrier_circuit_id: 'EX-1001'
 		});
 	});
 

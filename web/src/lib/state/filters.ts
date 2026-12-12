@@ -82,7 +82,7 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
-		provider: params.get('provider')?.slice(0, 256) || null,
+		carrier: params.get('carrier')?.slice(0, 256) || null,
 		admin_state: oneOf(params.get('admin_state'), ADMIN_STATES),
 		limit: pageSize(params)
 	};
@@ -102,7 +102,7 @@ export function readInterfaceFilters(params: Params): InterfaceQuery {
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
-		provider: params.get('provider')?.slice(0, 256) || null,
+		carrier: params.get('carrier')?.slice(0, 256) || null,
 		wan: wan === 'true' ? true : wan === 'false' ? false : undefined,
 		interest: oneOf(params.get('interest'), ['primary', 'secondary'] as const),
 		lifecycle: oneOf(params.get('lifecycle'), LIFECYCLES),

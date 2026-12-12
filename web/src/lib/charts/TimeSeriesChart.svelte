@@ -96,10 +96,4 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	}
 </script>
 
-<UPlotCanvas
-	{options}
-	{data}
-	label="{view.kind} graph of {view.subject}"
-	{readout}
-	lines={JSON.stringify(refs)}
-/>
+<UPlotCanvas {options} {data} label="{view.kind} graph of {view.subject}" {readout} />

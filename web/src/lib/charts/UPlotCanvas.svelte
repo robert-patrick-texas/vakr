@@ -5,8 +5,8 @@ The one place a uPlot chart is mounted, resized, updated, and destroyed (ADR-035
 Pages never import uPlot; they use `TimeSeriesChart` or `LatencyChart`,
 which build the options and data and pass them here. A refresh with the
 same series updates the data in place (`setData`), so the chart does not
-flash and the cursor stays (UI-013). uPlot keeps the options it was built
-with, so a change of `lines` builds the chart again. The canvas has a text alternative
+flash and the cursor stays (UI-013); `liveOptions` draws it with the
+current options. The canvas has a text alternative
 (`label`). A native range control under it moves the cursor point by
 point; its value text says the time and every value at that point, so
 keyboard and screen-reader users get the cursor time and values (12.6,
@@ -18,22 +18,21 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import { onMount } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import { liveOptions, type ChartOptions } from './uplot-options.ts';
 
 	interface Props {
-		/** Options without width; the canvas takes its container's width. */
-		options: Omit<uPlot.Options, 'width'>;
+		/** The canvas takes its container's width. */
+		options: ChartOptions;
 		data: uPlot.AlignedData;
 		/** Text alternative of the whole chart. */
 		label: string;
 		/** Words for the point at data index `i`. */
 		readout: (i: number) => string;
-		/** The reference lines that `options` draws, as text: a change builds the chart again. */
-		lines?: string;
 		/** Hide the cursor control (compact cards link to the full graph instead). */
 		compact?: boolean;
 	}
 
-	const { options, data, label, readout, lines = '', compact = false }: Props = $props();
+	const { options, data, label, readout, compact = false }: Props = $props();
 	let host: HTMLDivElement;
 	let plot: uPlot | null = null;
 	let index = $state(0);
@@ -43,13 +42,13 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	const valueText = $derived(touched && count > 0 ? readout(Math.min(index, count - 1)) : label);
 
 	/**
-	 * Identify what is drawn, so a refresh with the same layout only swaps data.
+	 * Identify the series layout, so a refresh with the same layout only swaps data.
 	 *
 	 * @param o - Options.
-	 * @returns The reference lines, and each series' label, dash pattern, and scale, joined.
+	 * @returns Labels, dash patterns, and scales joined.
 	 */
-	function layoutOf(o: Omit<uPlot.Options, 'width'>): string {
-		return JSON.stringify([lines, ...o.series.map((s) => [s.label, s.dash, s.scale])]);
+	function layoutOf(o: ChartOptions): string {
+		return JSON.stringify(o.series.map((s) => [s.label, s.dash, s.scale]));
 	}
 
 	/**
@@ -58,7 +57,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	function build(): void {
 		plot?.destroy();
 		const width = Math.max(host.clientWidth, 200);
-		plot = new uPlot({ ...options, width }, data, host);
+		plot = new uPlot({ ...liveOptions(() => options), width }, data, host);
 		signature = layoutOf(options);
 	}
 

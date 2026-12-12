@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, picture, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
 
@@ -27,17 +27,12 @@ test('12.6, E.41 #16: Show capacity draws a line for each direction', async ({ p
 	await openInterface(page, 'core1/Gi0/0/1');
 	const traffic = page.locator('[data-graph="traffic"]');
 	const box = traffic.getByRole('checkbox', { name: /^Show .*capacity/i });
-	const picture = () =>
-		traffic.locator('canvas').evaluate(async (c) => {
-			await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-			return (c as HTMLCanvasElement).toDataURL();
-		});
 	// Both pictures are taken after a redraw, so only the lines can tell them apart.
 	await box.check();
 	await box.uncheck();
-	const without = await picture();
+	const without = await picture(traffic);
 	await box.check();
-	expect(await picture()).not.toBe(without);
+	expect(await picture(traffic)).not.toBe(without);
 	await expect(traffic.locator('.refs')).toContainText('Inbound capacity 500 Mbit/s');
 	await expect(traffic.locator('.refs')).toContainText('Outbound capacity 50 Mbit/s');
 });

@@ -36,6 +36,9 @@ export const MARKER_LETTER: Record<Band['kind'], string> = {
 /** Dash patterns per position, so two collectors' lines differ without colour. */
 const POSITION_DASH: number[][] = [[], [2, 3], [10, 3, 2, 3]];
 
+/** A chart's options; the canvas gives the width. */
+export type ChartOptions = Omit<uPlot.Options, 'width'>;
+
 /** Colours read from the stylesheet's tokens (light or dark theme). */
 export interface Palette {
 	inbound: string;
@@ -47,6 +50,35 @@ export interface Palette {
 	band: string;
 	gap: string;
 	smoke: string;
+}
+
+/**
+ * Options that look the draw hooks and the scale ranges up at each draw.
+ *
+ * uPlot keeps the options it is built with, and a refresh only swaps the
+ * data. Without this, an open page would go on drawing the first answer's
+ * quality markers, capacity lines, and scale.
+ *
+ * @param current - Returns the options as they are now.
+ * @returns The options to build the chart with.
+ */
+export function liveOptions(current: () => ChartOptions): ChartOptions {
+	const built = current();
+	const scales = Object.entries(built.scales ?? {}).map(([key, scale]) => {
+		if (typeof scale.range !== 'function') return [key, scale] as const;
+		const range: uPlot.Range.Function = (...at) =>
+			(current().scales?.[key]?.range as uPlot.Range.Function)(...at);
+		return [key, { ...scale, range }] as const;
+	});
+	return {
+		...built,
+		scales: Object.fromEntries(scales),
+		hooks: {
+			...built.hooks,
+			drawClear: [(u) => current().hooks?.drawClear?.forEach((draw) => draw?.(u))],
+			draw: [(u) => current().hooks?.draw?.forEach((draw) => draw?.(u))]
+		}
+	};
 }
 
 /**

@@ -11,7 +11,7 @@
  *
  * @packageDocumentation
  */
-import { test as playwrightTest, expect, type Page } from '@playwright/test';
+import { test as playwrightTest, expect, type Locator, type Page } from '@playwright/test';
 import { FileServers, type Fixtures, type Server } from './servers.ts';
 
 export { expect };
@@ -155,4 +155,18 @@ export async function openAndRead(page: Page, address: string, endpoint: string)
 	});
 	await page.goto(address);
 	return (await answer).json();
+}
+
+/**
+ * What a graph's canvas shows, once it has drawn.
+ *
+ * @param graph - The graph's section, with one canvas in it.
+ * @returns The picture as a data URL, to compare with another one.
+ */
+export async function picture(graph: Locator): Promise<string> {
+	return graph.locator('canvas').evaluate(async (c) => {
+		// Not requestAnimationFrame: a test with a fake clock holds it back.
+		await Promise.resolve();
+		return (c as HTMLCanvasElement).toDataURL();
+	});
 }

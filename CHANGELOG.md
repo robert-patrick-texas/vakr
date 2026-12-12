@@ -34,6 +34,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 - A dashboard widget's carrier filter takes up to 255 characters, as long as an interface's carrier may be. Before, it stopped at 128 (DASH-006).
 - The peer copies two records that exchanged a unique name or code between two pulls, such as two devices that swapped names (MPOS-003). Before, the copy failed every minute until someone renamed one of them.
 - The box that shows the capacity on a traffic graph now draws the line. Before, ticking it changed nothing (UI-010).
+- A graph on an open page now draws the quality markers and the scale of each new answer. Before, a refresh moved the lines but kept the shaded stretches from when the page was opened (UI-010, UI-013).
 - `vakr config upgrade` shows the diff of a long file in seconds; a full-size inventory file would have taken minutes (E.26).
 - A `config_version` that the upgrade adds to a file now goes on its first line, so no comment is parted from the table below it. A file outside the configuration directory keeps its full path in the backup, where it cannot replace another file (CFGM-002).
 

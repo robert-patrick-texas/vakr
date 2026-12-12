@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
-import { expect, fixtures, openAndRead, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openAndRead, picture, settled, signIn, test } from './support.ts';
 
 const zoned = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'America/Chicago',
@@ -57,6 +57,32 @@ test('WEB-T04: missing and invalid-baseline intervals are gaps and markers, neve
 	const slider = traffic.getByRole('slider');
 	await slider.fill(String(gapAt));
 	await expect(slider).toHaveAttribute('aria-valuetext', /Inbound \(east\) no data \(gap\)/);
+});
+
+test('WEB-T04, UI-013: a refresh draws the quality markers of the new answer', async ({ page }) => {
+	await page.clock.install();
+	const id = fixtures().interfaces['core1/Gi0/0/1'];
+	const seen = await (
+		await page.request.get(`/api/v1/interfaces/${id}/history/traffic?range=6h`)
+	).json();
+	// The same samples each time; only the third answer has the markers.
+	const unmarked = seen.series.map((s: object) => ({ ...s, markers: [] }));
+	let answers = 0;
+	await page.route('**/history/traffic?**', (route) => {
+		answers += 1;
+		const series = answers < 3 ? unmarked : seen.series;
+		return route.fulfill({ json: { ...seen, series, notes: [`answer ${answers}`] } });
+	});
+	await page.goto(`/interfaces/${id}?range=6h`);
+	const traffic = page.locator('[data-graph="traffic"]');
+	await expect(traffic).toContainText('answer 1');
+	const pictures: string[] = [];
+	for (const n of [2, 3]) {
+		await page.clock.fastForward('01:01');
+		await expect(traffic).toContainText(`answer ${n}`);
+		pictures.push(await picture(traffic));
+	}
+	expect(pictures[1]).not.toBe(pictures[0]);
 });
 
 test('WEB-T06: the range picks native or rollup data and the zone is the configured one', async ({

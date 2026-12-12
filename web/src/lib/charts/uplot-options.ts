@@ -134,6 +134,7 @@ export function bandHook(bands: Band[], palette: Palette): (u: uPlot) => void {
 		const { top, height } = u.bbox;
 		ctx.save();
 		ctx.font = `${Math.round(11 * devicePixelRatio)}px ${getComputedStyle(u.root).fontFamily}`;
+		ctx.textAlign = 'left'; // a redraw finds the axes' alignment here
 		for (const band of bands) {
 			const x0 = u.valToPos(band.start, 'x', true);
 			const x1 = u.valToPos(band.end, 'x', true);
@@ -146,38 +147,6 @@ export function bandHook(bands: Band[], palette: Palette): (u: uPlot) => void {
 				x0 + 2 * devicePixelRatio,
 				top + 12 * devicePixelRatio
 			);
-		}
-		ctx.restore();
-	};
-}
-
-/**
- * Build the draw hook for reference lines: the capacity, or one for each direction.
- *
- * @param refs - Values in the display unit, with labels.
- * @param palette - Colours.
- * @returns A `draw` hook.
- */
-export function referenceHook(
-	refs: { value: number; label: string }[],
-	palette: Palette
-): (u: uPlot) => void {
-	return (u: uPlot) => {
-		const ctx = u.ctx;
-		const { left, width } = u.bbox;
-		ctx.save();
-		ctx.strokeStyle = palette.muted;
-		ctx.fillStyle = palette.muted;
-		ctx.setLineDash([2 * devicePixelRatio, 4 * devicePixelRatio]);
-		ctx.font = `${Math.round(11 * devicePixelRatio)}px ${getComputedStyle(u.root).fontFamily}`;
-		for (const ref of refs) {
-			const y = u.valToPos(ref.value, 'y', true);
-			if (!Number.isFinite(y)) continue;
-			ctx.beginPath();
-			ctx.moveTo(left, y);
-			ctx.lineTo(left + width, y);
-			ctx.stroke();
-			ctx.fillText(ref.label, left + 4 * devicePixelRatio, y - 3 * devicePixelRatio);
 		}
 		ctx.restore();
 	};

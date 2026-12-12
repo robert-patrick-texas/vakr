@@ -4,13 +4,14 @@ An interface's identity, circuit metadata, addressing, and current values (UI-00
 
 Identity is the persistent UUID; `ifIndex` is shown as the currently
 observed index only (it is never identity). Speeds, the capacity override,
-and the contracted rate are shown with their units; a missing value is a
+and the circuit's rates are shown with their units; a missing value is a
 dash with no zero implied.
 
 Example: `<InterfaceFacts detail={answer} />`
 -->
 <script lang="ts">
 	import type { InterfaceDetail } from '#lib/api/types.ts';
+	import { CIRCUIT_TYPES, circuitRates, megabits } from '#lib/format/circuits.ts';
 	import { bitRate } from '#lib/format/units.ts';
 	import CapacityText from './CapacityText.svelte';
 	import ReadingText from './ReadingText.svelte';
@@ -48,8 +49,14 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dd>{i.sticky ? 'sticky' : 'not sticky'} / {i.is_wan_circuit ? 'WAN circuit' : 'not WAN'}</dd>
 			<dt>Carrier / circuit</dt>
 			<dd>{dash(i.carrier)} / {dash(i.carrier_circuit_id)}</dd>
-			<dt>Contracted rate</dt>
-			<dd>{bitRate(i.contracted_bps)}</dd>
+			<dt>Enterprise circuit ID</dt>
+			<dd>{dash(i.enterprise_circuit_id)}</dd>
+			<dt>Circuit type</dt>
+			<dd>{i.circuit_type === null ? '—' : CIRCUIT_TYPES[i.circuit_type]}</dd>
+			<dt>Circuit rate</dt>
+			<dd>{circuitRates(i.down_mbps, i.up_mbps)}</dd>
+			<dt>Circuit port speed</dt>
+			<dd>{megabits(i.port_mbps)}</dd>
 			<dt>ifSpeed / ifHighSpeed</dt>
 			<dd>
 				{bitRate(i.if_speed)} / {i.if_high_speed === null ? '—' : bitRate(i.if_high_speed * 1e6)}

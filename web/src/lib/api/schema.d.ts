@@ -1227,8 +1227,15 @@ export interface components {
             classified: boolean;
             /** Comment */
             comment: string;
-            /** Contracted Bps */
-            contracted_bps: number | null;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id: string | null;
+            circuit_type: components["schemas"]["CircuitType"] | null;
+            /** Port Mbps */
+            port_mbps: number | null;
+            /** Down Mbps */
+            down_mbps: number | null;
+            /** Up Mbps */
+            up_mbps: number | null;
             /**
              * Description Tags
              * @description Tags from description keywords.
@@ -1286,8 +1293,15 @@ export interface components {
             carrier_circuit_id?: string | null;
             /** Comment */
             comment?: string | null;
-            /** Contracted Bps */
-            contracted_bps?: number | null;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id?: string | null;
+            circuit_type?: components["schemas"]["CircuitType"] | null;
+            /** Port Mbps */
+            port_mbps?: number | null;
+            /** Down Mbps */
+            down_mbps?: number | null;
+            /** Up Mbps */
+            up_mbps?: number | null;
             /**
              * High Priority
              * @description Alias: true is primary.
@@ -2602,7 +2616,11 @@ export interface components {
          *         is_wan_circuit: Marked as a WAN circuit.
          *         carrier: Circuit carrier.
          *         carrier_circuit_id: Carrier circuit ID.
-         *         contracted_bps: Contracted rate.
+         *         enterprise_circuit_id: The organization's own circuit ID.
+         *         circuit_type: What kind of circuit it is.
+         *         port_mbps: The circuit's port speed, Mb/s.
+         *         down_mbps: The circuit's rate into the interface, Mb/s.
+         *         up_mbps: The circuit's rate out of the interface, Mb/s.
          *         capacity_override_bps: Operator capacity override.
          *         display_rank: Ordering hint, lower first.
          *         comment: Operator comment.
@@ -2620,8 +2638,15 @@ export interface components {
             carrier_circuit_id: string | null;
             /** Comment */
             comment: string;
-            /** Contracted Bps */
-            contracted_bps: number | null;
+            /** Enterprise Circuit Id */
+            enterprise_circuit_id: string | null;
+            circuit_type: components["schemas"]["CircuitType"] | null;
+            /** Port Mbps */
+            port_mbps: number | null;
+            /** Down Mbps */
+            down_mbps: number | null;
+            /** Up Mbps */
+            up_mbps: number | null;
             /**
              * Created At
              * Format: date-time
@@ -4349,6 +4374,12 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /**
+         * CircuitType
+         * @description What kind of circuit an interface connects to (E.41).
+         * @enum {string}
+         */
+        CircuitType: "internet" | "mpls" | "point_to_point" | "dark_fiber" | "wavelength" | "voice" | "other";
     };
     responses: never;
     parameters: never;

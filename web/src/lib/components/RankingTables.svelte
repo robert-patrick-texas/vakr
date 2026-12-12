@@ -34,8 +34,8 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 		</strong>{/if}
 {/snippet}
 
-{#snippet capacity(bps: number, source: string)}
-	{bitRate(bps)} <span class="muted">({source})</span>
+{#snippet capacity(way: string, bps: number, source: string)}
+	<div class="capacity">{way} {bitRate(bps)} <span class="muted">({source})</span></div>
 {/snippet}
 
 {#snippet subject(ref: { interface_id: string; device: string; name: string })}
@@ -69,10 +69,10 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 						</td>
 						<td>
 							{#if r.in_capacity_bps === r.out_capacity_bps}
-								{@render capacity(r.in_capacity_bps, r.in_capacity_source)}
+								{@render capacity('', r.in_capacity_bps, r.in_capacity_source)}
 							{:else}
-								in {@render capacity(r.in_capacity_bps, r.in_capacity_source)}, out
-								{@render capacity(r.out_capacity_bps, r.out_capacity_source)}
+								{@render capacity('in', r.in_capacity_bps, r.in_capacity_source)}
+								{@render capacity('out', r.out_capacity_bps, r.out_capacity_source)}
 							{/if}
 						</td>
 						<td>{@render coverage(r.coverage)}</td>
@@ -122,6 +122,11 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 <style>
 	.partial {
 		font-weight: 600;
+	}
+	.capacity,
+	td:first-child,
+	.num .muted {
+		white-space: nowrap;
 	}
 	.small {
 		font-size: 0.85rem;

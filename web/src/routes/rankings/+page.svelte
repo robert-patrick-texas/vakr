@@ -137,7 +137,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 
 <style>
 	.wide {
-		grid-template-columns: repeat(auto-fill, minmax(34rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(34rem, 100%), 1fr));
 	}
 	.exports {
 		font-size: 0.85rem;

@@ -5,7 +5,8 @@ One value as the API words it, with why it is missing or old (invariant 1, TIME-
 A `Reading` carries display text, the machine value, a reason when the value
 is missing (`—`, never 0), and a stale flag. Missing and stale values are
 marked in text, not only in colour, and the reason is read out beside it. In
-dense tables (`compact`) the reason is a tooltip and screen-reader text.
+dense tables (`compact`) the reason is a tooltip and screen-reader text,
+and a value never breaks between its number and its unit.
 
 Example: `<ReadingText reading={row.loss} compact />`
 -->
@@ -22,11 +23,20 @@ Example: `<ReadingText reading={row.loss} compact />`
 	const why = $derived(missing && reading.reason ? reading.reason : null);
 </script>
 
-<span class="reading" class:missing class:stale={reading.stale} title={compact ? why : null}>
+<span
+	class="reading"
+	class:compact
+	class:missing
+	class:stale={reading.stale}
+	title={compact ? why : null}
+>
 	{reading.text}{#if why}<span class={compact ? 'sr-only' : 'why'}> ({why})</span>{/if}
 </span>
 
 <style>
+	.compact {
+		white-space: nowrap;
+	}
 	.missing,
 	.stale {
 		color: var(--fg-muted);

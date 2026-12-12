@@ -136,19 +136,26 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	const facts = page.getByTestId('classification');
 	await expect(facts).toContainText('Not yet classified');
 	await page.getByLabel('Carrier', { exact: true }).fill('E2E Carrier');
-	await page.getByLabel('Contracted rate (bit/s)').fill('10 Mb');
-	await expect(page.locator('#ann-contracted_bps-note')).toContainText('Whole bits per second');
-	await page.getByLabel('Contracted rate (bit/s)').fill('10000000');
+	await page.getByLabel('Circuit type').selectOption('Dark fiber');
+	await page.getByLabel('Enterprise circuit ID').fill('E2E-0042');
+	await page.getByLabel('Download rate, in').fill('10.555');
+	await expect(page.locator('#ann-down_mbps-note')).toContainText('two decimals at most');
+	await page.getByLabel('Download rate, in').fill('10.5');
+	await expect(page.locator('#ann-down_mbps-note')).toContainText('Traffic into this interface');
 	await page.getByLabel('vakr tags').fill('e2e-uplink');
 	await page.getByRole('button', { name: 'Save annotation' }).click();
-	await expect(page.getByTestId('annotation-saved')).toContainText('carrier: none -> E2E Carrier');
+	const saved = page.getByTestId('annotation-saved');
+	await expect(saved).toContainText('carrier: none -> E2E Carrier');
+	await expect(saved).toContainText('down_mbps: none -> 10.5');
+	await expect(page.getByLabel('Upload rate, out')).toHaveValue(''); // blank stays blank
 	await expect(facts).toContainText('e2e-uplink');
 	await expect(facts).toContainText('Classified');
 	await expect(facts.getByText('Yes', { exact: true })).toBeVisible();
 	// Put the seed back for the specs that follow.
 	const csrf = await adminCsrf(request);
 	const now = await (await request.get(`/api/v1/interfaces/${id}/annotation`)).json();
-	const back = { version: now.version, carrier: null, contracted_bps: null, tags: [] };
+	const blank = { carrier: null, circuit_type: null, enterprise_circuit_id: null, down_mbps: null };
+	const back = { version: now.version, ...blank, tags: [] };
 	const reset = await request.patch(`/api/v1/interfaces/${id}/annotation`, {
 		data: back,
 		headers: csrf

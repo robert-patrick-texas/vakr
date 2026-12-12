@@ -1,6 +1,6 @@
 /**
  * Accessibility of the manual inventory pages: axe on the device form (blank, with problems,
- * file-managed), the interface annotation form, the bulk-tag list, the site list and site form
+ * file-managed), the interface annotation form (with a refused rate too), the bulk-tag list, the site list and site form
  * (blank, in use, file-managed), and the device list with a selection, in both themes; and a
  * keyboard-only add (WEB-T08, WEB-T09, UI-011, 27.4, E.37).
  *
@@ -64,3 +64,28 @@ test('WEB-T08: the device form works from the keyboard alone', async ({ page }) 
 	await expect(page.getByRole('alert')).toBeFocused(); // the problems are read out first
 	await expect(page.locator('#dev-name-note')).toContainText('Problem:'); // words, not colour
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+	test(`WEB-T08, WEB-T09: a circuit's refused rate is said in words (${scheme} theme)`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		await signIn(page);
+		for (const width of [375, 1400]) {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}`);
+			await settled(page);
+			const down = page.getByLabel('Download rate, in');
+			await down.focus();
+			await page.keyboard.press('ControlOrMeta+a');
+			await page.keyboard.type('fast');
+			await expect(down).toHaveAttribute('aria-invalid', 'true');
+			await expect(page.locator('#ann-down_mbps-note')).toContainText('Problem:');
+			await page.keyboard.press('Tab');
+			await expect(page.getByLabel('Upload rate, out')).toBeFocused();
+			const form = new AxeBuilder({ page }).include('form[aria-label="Annotation"]');
+			const result = await form.withTags(TAGS).analyze();
+			expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+		}
+	});
+}

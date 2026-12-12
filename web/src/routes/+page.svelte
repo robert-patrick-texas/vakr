@@ -99,7 +99,7 @@ state; it never turns into devices being down (UI-014, UI-015).
 
 <style>
 	.wide {
-		grid-template-columns: repeat(auto-fill, minmax(32rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(32rem, 100%), 1fr));
 		margin-top: 0.5rem;
 	}
 </style>

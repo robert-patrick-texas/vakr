@@ -16,11 +16,11 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import type { GraphView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
+	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, markerBands } from './series.ts';
 	import {
 		bandHook,
 		readPalette,
-		referenceHook,
 		seriesStyle,
 		timeAxis,
 		zonedDate,
@@ -41,9 +41,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	const aligned = $derived(alignSeries(view.series, view.unit));
 	const positions = $derived([...new Set(view.series.map((s) => s.position))]);
 	const refs = $derived(
-		showReferences
-			? view.references.map((r) => ({ value: r.value / view.unit.divisor, label: r.label }))
-			: []
+		showReferences ? view.references.map((r) => ({ ...r, value: r.value / view.unit.divisor })) : []
 	);
 
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
@@ -98,4 +96,10 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	}
 </script>
 
-<UPlotCanvas {options} {data} label="{view.kind} graph of {view.subject}" {readout} />
+<UPlotCanvas
+	{options}
+	{data}
+	label="{view.kind} graph of {view.subject}"
+	{readout}
+	lines={JSON.stringify(refs)}
+/>

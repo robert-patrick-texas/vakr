@@ -72,7 +72,7 @@ Graphs follow blueprint 12.6:
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
 - **Latency.** One graph per collector position: every probe's round-trip time as a dot (the "smoke"), the median as a line that breaks where all probes were lost, and loss as bars against the right-hand axis. Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
-- **Capacity.** On traffic graphs, **Show capacity** draws the capacity line, or one line for each direction when they differ.
+- **Capacity.** On traffic graphs, the **Show … capacity** box draws the capacity line, or one line for each direction when they differ. Each line's label names its direction, its rate, and where the rate comes from.
 - **Exact values.** Under each graph a table gives the last, minimum, mean, and maximum of each series, and how many points were missing. The **Read values point by point** slider moves the cursor along the graph with the keyboard and reads out the time and every value.
 - **Downloads.** **CSV** and **JSON** download the same window from the API (at most 20,000 rows and 4 MiB).
 - **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment.
@@ -129,7 +129,23 @@ On **Devices**, an admin ticks devices (or **Select all on this page**); the sel
 
 ## Classifying interfaces
 
-On an interface's page, **Classification** shows the interest class, the sticky and WAN flags, the vakr tags and the tags its description gives it, and whether it is still **not yet classified**. Admins change the annotation in the form below it: interest (high priority is the primary class), sticky, WAN circuit, carrier, carrier circuit ID, contracted rate and capacity override (whole bits per second), vakr tags, and comment. Description tags are not edited here; they follow the description.
+On an interface's page, **Classification** shows the interest class, the sticky and WAN flags, the vakr tags and the tags its description gives it, and whether it is still **not yet classified**. Admins change the annotation in the form below it: interest (high priority is the primary class), sticky, WAN circuit, the circuit's fields, capacity override (whole bits per second), vakr tags, and comment. Description tags are not edited here; they follow the description.
+
+The circuit's fields describe the circuit on this interface:
+
+| Field | What to enter |
+|---|---|
+| Circuit type | Internet, MPLS, Point to point, Dark fiber, Wavelength, Voice, or Other |
+| Carrier | The company that provides the circuit |
+| Carrier circuit ID | The carrier's ID, as the carrier writes it |
+| Enterprise circuit ID | Your own ID for the circuit, at most 100 characters |
+| Download rate, in | The rate of traffic into this interface, in Mbit/s |
+| Upload rate, out | The rate of traffic out of this interface, in Mbit/s |
+| Circuit port speed | The speed of the circuit's port, in Mbit/s |
+
+- **One rate is enough** when the circuit is as fast one way as the other: it counts in both directions, and the blank field stays blank.
+- **Rates** are 0.01 to 10,000,000 Mbit/s, with two decimals at most.
+- **Utilization** in each direction is measured against the first of these that is set: the capacity override, the circuit's rate in that direction, the circuit port speed, then the speed the device reports. Every page names the one it used. Lists, WAN circuits, and rankings show two capacities, **in** and **out**, when they differ.
 
 To work through the interfaces nobody has classified, open **Interfaces**, tick **Only not yet classified**, select the rows (or **Select all on this page**), name the vakr tags to add or remove, and choose **Apply**. One change covers up to 500 interfaces and is all or nothing: if `inventory.toml` governs any of them, nothing changes and the page names them. Tagged interfaces leave the "not yet classified" list. The same filter is under **Show other interfaces** on each device's page.
 

@@ -16,6 +16,7 @@
  * @packageDocumentation
  */
 import type { AnnotationOut, AnnotationPatch } from '#lib/api/types.ts';
+import type { CircuitType } from '#lib/format/circuits.ts';
 import { names } from './edit-forms.ts';
 
 /** The annotation form's inputs. */
@@ -25,7 +26,11 @@ export interface AnnotationDraft {
 	wan_circuit: boolean;
 	carrier: string;
 	carrier_circuit_id: string;
-	contracted_bps: string;
+	enterprise_circuit_id: string;
+	circuit_type: CircuitType | '';
+	port_mbps: string;
+	down_mbps: string;
+	up_mbps: string;
 	capacity_override_bps: string;
 	tags: string;
 	comment: string;
@@ -44,8 +49,12 @@ export function annotationDraft(a: AnnotationOut): AnnotationDraft {
 		wan_circuit: a.wan_circuit,
 		carrier: a.carrier ?? '',
 		carrier_circuit_id: a.carrier_circuit_id ?? '',
-		contracted_bps: a.contracted_bps === null ? '' : String(a.contracted_bps),
-		capacity_override_bps: a.capacity_override_bps === null ? '' : String(a.capacity_override_bps),
+		enterprise_circuit_id: a.enterprise_circuit_id ?? '',
+		circuit_type: a.circuit_type ?? '',
+		port_mbps: String(a.port_mbps ?? ''),
+		down_mbps: String(a.down_mbps ?? ''),
+		up_mbps: String(a.up_mbps ?? ''),
+		capacity_override_bps: String(a.capacity_override_bps ?? ''),
 		tags: a.tags.join(', '),
 		comment: a.comment
 	};
@@ -60,6 +69,19 @@ export function annotationDraft(a: AnnotationOut): AnnotationDraft {
 export function rateProblem(text: string): string | null {
 	const t = text.trim();
 	return t === '' || /^[1-9]\d{0,18}$/.test(t) ? null : 'Whole bits per second, at least 1.';
+}
+
+/**
+ * Check a circuit's rate or port speed before sending it (E.41).
+ *
+ * @param text - Megabits per second, or blank.
+ * @returns Why it is not a rate, or `null`.
+ */
+export function mbpsProblem(text: string): string | null {
+	const t = text.trim();
+	const rate = Number(t);
+	const ok = /^\d*\.?\d{0,2}$/.test(t) && rate >= 0.01 && rate <= 10_000_000;
+	return t === '' || ok ? null : '0.01 to 10,000,000 Mbit/s, with two decimals at most.';
 }
 
 /**
@@ -80,7 +102,7 @@ export function toAnnotationPatch(
 		if (typeof v !== 'string' || key === 'interest') return v;
 		if (key === 'tags') return names(v);
 		if (key === 'comment') return v.trim();
-		if (key.endsWith('_bps')) return v.trim() === '' ? null : Number(v.trim());
+		if (key.endsWith('bps')) return v.trim() === '' ? null : Number(v.trim());
 		return v.trim() === '' ? null : v.trim();
 	};
 	const body: Record<string, unknown> = { version };

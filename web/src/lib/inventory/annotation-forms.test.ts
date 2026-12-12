@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AnnotationOut } from '#lib/api/types.ts';
-import { annotationDraft, rateProblem, toAnnotationPatch } from './annotation-forms.ts';
+import {
+	annotationDraft,
+	mbpsProblem,
+	rateProblem,
+	toAnnotationPatch
+} from './annotation-forms.ts';
 
 const ANNOTATION: AnnotationOut = {
 	id: '0190a3c4-0000-7000-8000-00000000003a',
@@ -21,7 +26,11 @@ const ANNOTATION: AnnotationOut = {
 	wan_circuit: false,
 	carrier: null,
 	carrier_circuit_id: null,
-	contracted_bps: null,
+	enterprise_circuit_id: null,
+	circuit_type: null,
+	port_mbps: null,
+	down_mbps: null,
+	up_mbps: null,
 	capacity_override_bps: 1000000000,
 	comment: '',
 	tags: [],
@@ -36,13 +45,13 @@ describe('META-011, META-013: annotation bodies', () => {
 	it('sends the changed flags, rates as numbers, and vakr tags', () => {
 		const before = annotationDraft(ANNOTATION);
 		const now = { ...before, interest: 'primary' as const, wan_circuit: true, tags: 'uplink' };
-		now.contracted_bps = '100000000';
+		now.port_mbps = '1000';
 		now.capacity_override_bps = '';
 		expect(toAnnotationPatch(now, before, 2)).toEqual({
 			version: 2,
 			interest: 'primary',
 			wan_circuit: true,
-			contracted_bps: 100000000,
+			port_mbps: 1000,
 			capacity_override_bps: null,
 			tags: ['uplink']
 		});
@@ -57,6 +66,32 @@ describe('META-011, META-013: annotation bodies', () => {
 			carrier: null,
 			carrier_circuit_id: 'EX-1001'
 		});
+	});
+});
+
+describe('META-007, E.41: a circuit’s rates', () => {
+	it('keeps a circuit’s two rates apart, and leaves a blank one blank (E.41 #12)', () => {
+		const before = annotationDraft({ ...ANNOTATION, down_mbps: 1.54, circuit_type: 'mpls' });
+		expect(before).toMatchObject({ down_mbps: '1.54', up_mbps: '', circuit_type: 'mpls' });
+		const now = { ...before, up_mbps: ' 0.5 ', circuit_type: '' as const };
+		expect(toAnnotationPatch(now, before, 2)).toEqual({
+			version: 2,
+			up_mbps: 0.5,
+			circuit_type: null
+		});
+		expect(toAnnotationPatch({ ...before, down_mbps: '' }, before, 2)).toEqual({
+			version: 2,
+			down_mbps: null
+		});
+	});
+
+	it('checks a circuit’s rates against the E.41 bounds, two decimals at most', () => {
+		for (const ok of ['', '0.01', '1.54', '100', '10000000', ' 50.5 ']) {
+			expect(mbpsProblem(ok), ok).toBeNull();
+		}
+		for (const bad of ['0', '0.001', '1.544', '10000000.01', '-5', '1,5', '1e3', '.', '10 Mb']) {
+			expect(mbpsProblem(bad), bad).not.toBeNull();
+		}
 	});
 
 	it('checks rates before sending', () => {

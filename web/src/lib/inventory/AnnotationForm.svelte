@@ -2,9 +2,10 @@
 @component
 The interface annotation form (META-007, META-011, META-013; admins only).
 
-Interest, sticky, WAN circuit, carrier, carrier circuit ID, contracted rate,
-capacity override, vakr tags, and comment, with the rules of an
-`[[interface_annotations]]` entry. vakr tags are separate from the tags the
+Interest, sticky, WAN circuit, the circuit's fields, capacity override, vakr
+tags, and comment, with the rules of an `[[interface_annotations]]` entry. A
+circuit's rates are as the interface sees them, download in and upload out,
+and the labels say so even where a problem stands in for the note (E.41 #12). vakr tags are separate from the tags the
 description gives the interface, which are shown but not edited here. An
 interface `inventory.toml` governs (claimed) is shown read-only, each field
 saying which file manages it. A change carries the version the form opened
@@ -13,13 +14,28 @@ saying which file manages it. A change carries the version the form opened
 Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 -->
 <script module lang="ts">
+	const ONE_RATE = 'One rate alone counts in both directions.';
 	const TEXTS = [
 		['carrier', 'Carrier', 'The company that provides the circuit.'],
 		['carrier_circuit_id', 'Carrier circuit ID', 'As the carrier writes it.'],
-		['contracted_bps', 'Contracted rate (bit/s)', 'Whole bits per second; blank for none.'],
-		['capacity_override_bps', 'Capacity override (bit/s)', 'Used instead of ifSpeed.'],
+		['enterprise_circuit_id', 'Enterprise circuit ID', 'Your own ID for the circuit.'],
+		['down_mbps', 'Download rate, in (Mbit/s)', `Traffic into this interface. ${ONE_RATE}`],
+		['up_mbps', 'Upload rate, out (Mbit/s)', `Traffic out of this interface. ${ONE_RATE}`],
+		['port_mbps', 'Circuit port speed (Mbit/s)', 'Counts in both directions when no rate is set.'],
+		[
+			'capacity_override_bps',
+			'Capacity override (bit/s)',
+			'Replaces every other speed, in both directions.'
+		],
 		['tags', 'vakr tags', 'Comma-separated; kept apart from description tags (META-013).']
 	] as const;
+	const MAX_LENGTHS: Record<string, number> = { tags: 4096, enterprise_circuit_id: 100 };
+	const INPUT_MODES: Record<string, 'numeric' | 'decimal'> = {
+		down_mbps: 'decimal',
+		up_mbps: 'decimal',
+		port_mbps: 'decimal',
+		capacity_override_bps: 'numeric'
+	};
 </script>
 
 <script lang="ts">
@@ -28,7 +44,13 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { AnnotationOut } from '#lib/api/types.ts';
-	import { annotationDraft, rateProblem, toAnnotationPatch } from './annotation-forms.ts';
+	import { CIRCUIT_TYPES } from '#lib/format/circuits.ts';
+	import {
+		annotationDraft,
+		mbpsProblem,
+		rateProblem,
+		toAnnotationPatch
+	} from './annotation-forms.ts';
 	import { refusalOf, type Refusal } from './edit-forms.ts';
 	import FormField from './FormField.svelte';
 
@@ -49,7 +71,9 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	const owner = a.editable ? null : a.managed_by_source;
 	const client = useQueryClient();
 	const local = $derived({
-		contracted_bps: rateProblem(draft.contracted_bps),
+		port_mbps: mbpsProblem(draft.port_mbps),
+		down_mbps: mbpsProblem(draft.down_mbps),
+		up_mbps: mbpsProblem(draft.up_mbps),
 		capacity_override_bps: rateProblem(draft.capacity_override_bps)
 	});
 
@@ -94,7 +118,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	aria-label="Annotation"
 	onsubmit={(e) => {
 		e.preventDefault();
-		if (!local.contracted_bps && !local.capacity_override_bps) save.mutate();
+		if (Object.values(local).every((p) => p === null)) save.mutate();
 	}}
 >
 	{#if owner}
@@ -127,12 +151,29 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 					/>
 				</FormField>
 			{/each}
+			<FormField
+				id="ann-circuit_type"
+				label="Circuit type"
+				note="What the carrier provides."
+				problem={problem('circuit_type')}
+			>
+				<select
+					id="ann-circuit_type"
+					aria-describedby="ann-circuit_type-note"
+					bind:value={draft.circuit_type}
+				>
+					<option value="">Not set</option>
+					{#each Object.entries(CIRCUIT_TYPES) as [value, text] (value)}
+						<option {value}>{text}</option>
+					{/each}
+				</select>
+			</FormField>
 			{#each TEXTS as [field, label, note] (field)}
 				<FormField id="ann-{field}" {label} {note} problem={problem(field)}>
 					<input
 						id="ann-{field}"
-						maxlength={field === 'tags' ? 4096 : 255}
-						inputmode={field.endsWith('_bps') ? 'numeric' : undefined}
+						maxlength={MAX_LENGTHS[field] ?? 255}
+						inputmode={INPUT_MODES[field]}
 						autocomplete="off"
 						aria-describedby="ann-{field}-note"
 						aria-invalid={problem(field) && !owner ? 'true' : undefined}
@@ -179,5 +220,11 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		gap: 0.6rem 0.8rem;
 		align-items: start;
 		margin-bottom: var(--gap);
+	}
+	/* A narrow screen has no room beside the labels: each stands over its field. */
+	@media (max-width: 40rem) {
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>

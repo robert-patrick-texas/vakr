@@ -56,11 +56,11 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 					<td>{r.ref.site ?? '—'}</td>
 					<td><CapacityText current={r.current} compact /></td>
 					<td class="num">
-						<ReadingText reading={r.current.in_rate} compact /> /
+						<ReadingText reading={r.current.in_rate} compact />&nbsp;/
 						<ReadingText reading={r.current.out_rate} compact />
 					</td>
 					<td class="num">
-						<ReadingText reading={r.current.in_util} compact /> /
+						<ReadingText reading={r.current.in_util} compact />&nbsp;/
 						<ReadingText reading={r.current.out_util} compact />
 					</td>
 					<td><ReadingText reading={r.current.state} compact /></td>

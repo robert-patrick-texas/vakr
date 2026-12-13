@@ -6,6 +6,10 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+### Changed
+
+- Developers: the browser tests' container draws the pages in DejaVu Sans, the wide font of CI's runner, so a layout that only a wide font breaks fails before a push too (UI-011, WEB-T01 to WEB-T11). The first `make web-e2e` after this change builds the image again.
+
 ## 0.8.0 - 2026-12-12
 
 Regions are now records that can be inside one another, and a circuit has its own download and upload rates, against which vakr measures utilization. Sites and circuits take the field names that hirdir uses, so some names change in files, CSV columns and the API. This release has breaking changes: read the Additional Notes before you update.

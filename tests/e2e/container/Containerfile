@@ -17,10 +17,11 @@ FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe6407
 
 FROM ubuntu:26.04
 # Node's binary needs libatomic. tzdata: the seeded install's display zone,
-# America/Chicago (TIME-003).
+# America/Chicago (TIME-003). fonts-dejavu-core: the wide font that CI's runner
+# draws the pages in, so a layout that only a wide font breaks fails here too.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates libatomic1 tzdata \
+        ca-certificates fonts-dejavu-core libatomic1 tzdata \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

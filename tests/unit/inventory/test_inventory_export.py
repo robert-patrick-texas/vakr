@@ -105,10 +105,7 @@ def test_file_export_is_an_inventory_toml_that_plans_as_no_changes() -> None:
     mixed = toml_doc(exported(store, "toml"))
     with store.factory() as uow:
         problems = validate(mixed, load_snapshot(uow, mixed), CHECKS).problems
-    assert [p.path for p in problems] == [
-        "devices[0].uuid",
-        "devices[0].address",
-    ]  # core9: CONF-008
+    assert [p.path for p in problems] == ["devices[0].uuid"]  # core9: CONF-008
 
 
 def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None:

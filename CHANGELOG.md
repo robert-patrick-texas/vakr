@@ -10,6 +10,10 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 - Developers: the browser tests' container draws the pages in DejaVu Sans, the wide font of CI's runner, so a layout that only a wide font breaks fails before a push too (UI-011, WEB-T01 to WEB-T11). The first `make web-e2e` after this change builds the image again.
 
+### Fixed
+
+- When `inventory.toml` lists a device, a site or a region that the web UI, the API or an import manages, vakr now says to remove the entry from the file (CONF-008). Before, it also offered to retire the record, which doesn't help: a retired record keeps its name, and the file was still refused. Such a device is reported once, not also by its address.
+
 ## 0.8.0 - 2026-12-12
 
 Regions are now records that can be inside one another, and a circuit has its own download and upload rates, against which vakr measures utilization. Sites and circuits take the field names that hirdir uses, so some names change in files, CSV columns and the API. This release has breaking changes: read the Additional Notes before you update.

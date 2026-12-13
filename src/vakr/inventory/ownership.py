@@ -30,8 +30,12 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 
-CONF008 = "remove the entry, or remove or retire the API-managed record first (CONF-008)"
-"""What an operator does about a file entry that collides with an API-managed record."""
+CONF008 = "remove the entry from the file, which can't take this record over (CONF-008)"
+"""What an operator does about a file entry for an API-managed record. Retiring the record
+doesn't help, because a retired one keeps its name."""
+
+CONF008_ADDRESS = "remove the entry from the file, or retire that device first (CONF-008)"
+"""The same for an entry with another device's address, which a retired device gives up."""
 
 NOT_WRITTEN = "if you wrote no such entry, put config_version = 3 at the top of the file"
 """A file without a version counts as an old one, whose region texts become entries (E.41)."""
@@ -142,6 +146,8 @@ def ownership_problems(inv: InventoryFile, snapshot: Snapshot, problems: list[Is
             problems.append(Issue(f"{d.at}.uuid", why))
         elif stored is not None:
             claimed[stored.device.id] = d.at
-        if (other := others.get(d.address.lower())) is not None:
-            problems.append(Issue(f"{d.at}.address", f"already polled as {other.device.managed_by} "
-                                  f"device {other.device.name!r}; {CONF008}"))  # fmt: skip
+        other = others.get(d.address.lower())
+        same, _ = locate_device(d, snapshot.device_named)  # this device is reported above
+        if other is not None and (same is None or other.id != same.id):
+            problems.append(Issue(f"{d.at}.address", f"already polled as {other.managed_by} "
+                                  f"device {other.device.name!r}; {CONF008_ADDRESS}"))  # fmt: skip

@@ -146,14 +146,14 @@ Every problem names the file and the place in it, and one run lists them all:
 inventory.toml: devices[1].address: 169.254.169.254 is denied by security.denied_target_addresses (169.254.169.254/32) (15.5)
 inventory.toml: devices[2].name: device name already used by devices[0]
 inventory.toml: devices[3].credential: no SNMP credential named 'netwrok-v2c' in the credentials file
-inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry, or remove or retire the API-managed record first (CONF-008)
+inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry from the file, which can't take this record over (CONF-008)
 ```
 
 `vakr config validate` also checks the installed `inventory.toml` when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
 
 ### Who owns a record
 
-Every device and site the file creates is marked `file:inventory.toml`. The web UI, the API, `vakr device`, and `vakr inventory import` cannot change those records; edit the file instead. Records created in the UI, with `vakr device`, or by `vakr inventory import` (`api:import`, see [bulk import and export](#bulk-import-and-export)) stay UI-managed, and the file cannot take them over: an entry with the same name, UUID, or address as a UI-managed device is an error, never a silent overwrite (CONF-008). Remove the entry from the file, or remove or retire the UI record first.
+Every device and site the file creates is marked `file:inventory.toml`. The web UI, the API, `vakr device`, and `vakr inventory import` cannot change those records; edit the file instead. Records created in the UI, with `vakr device`, or by `vakr inventory import` (`api:import`, see [bulk import and export](#bulk-import-and-export)) stay UI-managed, and the file cannot take them over: an entry with the same name, UUID, or address as a UI-managed device is an error, never a silent overwrite (CONF-008). Remove the entry from the file. The record stays as it is, and you go on managing it where you added it. Retiring the record doesn't help, because a retired device, site or region keeps its name. Only a device's address becomes free when you retire it.
 
 **Removing a device from the file disables it.** It stops being polled and keeps all of its history; nothing is deleted. Put it back and it is enabled again. `apply` refuses to run when the file does not exist, so a mistyped path cannot disable everything; to disable every file-managed device on purpose, apply an empty file.
 

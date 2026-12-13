@@ -13,6 +13,7 @@ Example:
 """
 
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ import pytest
 
 from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY, T0
 from vakr.config.records import MAX_FILE_BYTES
+from vakr.domain.enums import AdminState
 from vakr.domain.ids import DeviceId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED, Device, Site
 from vakr.domain.region_tree import RegionTree
@@ -292,6 +294,41 @@ credential = "network-v2c"
     assert any(line.startswith("inventory.toml: devices[0].name: device ") for line in lines)
     assert any("devices[1].address: already polled as api:api device 'edge1'" in x for x in lines)
     assert any(line.startswith("inventory.toml: devices[2].uuid: device ") for line in lines)
+
+
+def test_conf008_the_advice_clears_the_refusal() -> None:
+    """CONF-008: one line for each device, and it offers to retire a device only where that helps.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    entry = """
+[[devices]]
+name = "{}"
+address = "192.0.2.10"
+credential = "network-v2c"
+"""
+    api = _stored("edge1", "192.0.2.10")
+    retired = replace(api, device=replace(api.device, admin_state=AdminState.RETIRED))
+    same, other = entry.format("edge1"), entry.format("edge2")
+
+    for stored in (api, retired):  # a retired device keeps its name
+        (line,) = _lines(same, snapshot=Snapshot((), (stored,), ()))
+        assert line.startswith("inventory.toml: devices[0].name: device ")
+        assert "remove the entry" in line
+        assert "retire" not in line
+
+    (line,) = _lines(other, snapshot=Snapshot((), (api,), ()))
+    assert line.startswith("inventory.toml: devices[0].address: already polled as api:api")
+    assert "retire that device first" in line
+    assert _lines(other, snapshot=Snapshot((), (retired,), ())) == []
+    assert _lines("", snapshot=Snapshot((), (api,), ())) == []
 
 
 def test_files_are_bounded_and_optional(tmp_path: Path) -> None:

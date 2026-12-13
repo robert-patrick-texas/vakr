@@ -2,8 +2,8 @@
 @component
 The global interface list (12.5, UI-002, UI-006; WEB-T03).
 
-Sticky, WAN, and high-priority interfaces come first unless another sort is
-chosen. Filters, sort, and page size live in the URL, and links to an
+High priority interfaces come first, then Primary (E.42), unless another sort
+is chosen. Filters, sort, and page size live in the URL, and links to an
 interface keep them, so Back returns to the same filtered list. Pages are
 the API's (at most 500 rows, E.19); nothing loads every interface. Admins
 can select interfaces and add or remove vakr tags on them at once, with

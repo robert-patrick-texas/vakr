@@ -1,11 +1,11 @@
 """Interface-table rows and their order for the device screen (TUI-005, TUI-006, RATE-008..010).
 
-Order (E.29 decision 6): sticky interfaces first, because ``sticky`` means
-"pin to the top of the device's interface list"; then WAN circuits; then
-interest class ``primary`` (the high-priority annotation, META-011); then
-the operator's ``display_rank``; then the name in natural order
-(``Gi1/0/2`` before ``Gi1/0/10``); then the interface UUID, so the order is
-total. ``ifIndex`` never decides anything (invariant 6).
+Order (E.42 decision 4), by rank: High priority; Primary that is sticky or
+a WAN circuit, by a mark or by its description; other Primary; Other.
+Inside a rank, sticky interfaces come first, then WAN circuits; then the
+operator's ``display_rank``; then the name in natural order (``Gi1/0/2``
+before ``Gi1/0/10``); then the interface UUID, so the order is total.
+``ifIndex`` never decides anything (invariant 6).
 
 Utilization is shown only against a known capacity, one for each direction,
 and the row names each (RATE-008); without one it is "—" with the reason,
@@ -29,6 +29,7 @@ from dataclasses import replace
 from typing import NamedTuple
 
 from vakr.domain.enums import Freshness, IfAdminStatus, IfOperStatus, InterestClass
+from vakr.domain.interest import interest_rank
 from vakr.domain.interfaces import Interface
 from vakr.domain.quality import Quality
 from vakr.domain.state import CurrentInterfaceState
@@ -47,7 +48,7 @@ from vakr.query.labels import if_state_text, mark_stale, rate_gap_reason
 from vakr.query.text import age_text, bits_per_second, packets_per_second
 from vakr.query.views import DASH, Reading, missing
 
-type OrderKey = tuple[bool, bool, bool, tuple[int, int], tuple[tuple[str | int, ...], str], str]
+type OrderKey = tuple[int, bool, bool, tuple[int, int], tuple[tuple[str | int, ...], str], str]
 
 
 def display_name(interface: Interface) -> str:
@@ -66,7 +67,7 @@ def display_name(interface: Interface) -> str:
 
 
 def order_key(interface: Interface) -> OrderKey:
-    """Return the TUI-006 sort key: sticky, WAN, primary, rank, natural name, UUID.
+    """Return the TUI-006 sort key: rank of the tier, sticky, WAN, display rank, name, UUID.
 
     Args:
         interface: The interface.
@@ -77,16 +78,36 @@ def order_key(interface: Interface) -> OrderKey:
     Raises:
         None
     """
-    a = interface.annotation
+    a, said = interface.annotation, interface.from_description
+    sticky, wan = a.sticky or said.sticky, a.is_wan_circuit or said.is_wan_circuit
     rank = (0, a.display_rank) if a.display_rank is not None else (1, 0)
     return (
-        not a.sticky,
-        not a.is_wan_circuit,
-        a.interest is not InterestClass.PRIMARY,
+        interest_rank(interface.interest, pinned=sticky or wan),
+        not sticky,
+        not wan,
         rank,
         natural_key(display_name(interface)),
         str(interface.id),
     )
+
+
+def markers_of(interface: Interface) -> tuple[str, ...]:
+    """Return the labels of an interface in a list: its marks and its tier (E.42 #4).
+
+    Args:
+        interface: The interface.
+
+    Returns:
+        tuple[str, ...]: ``sticky`` and ``WAN`` as marked, then ``high`` or ``primary``;
+        Other has no label.
+
+    Raises:
+        None
+    """
+    a, tier = interface.annotation, interface.interest
+    flags = (("sticky", a.sticky), ("WAN", a.is_wan_circuit),
+             (tier.value, tier is not InterestClass.SECONDARY))  # fmt: skip
+    return tuple(name for name, on in flags if on)
 
 
 def _rate(value: float | None, unit: str, reason: str) -> Reading:
@@ -221,11 +242,8 @@ def interface_row(
     Raises:
         None
     """
-    a = interface.annotation
     cap, no_cap = capacity_of(interface), no_capacity_reason(interface)
     caps = (cap.inbound, cap.outbound) if cap else (None, None)
-    flags = (("sticky", a.sticky), ("WAN", a.is_wan_circuit))
-    flags += (("primary", a.interest is InterestClass.PRIMARY),)
     if state is None:
         m = _Measured(*([missing(f"no sample from {position}")] * len(_Measured._fields)))
     else:
@@ -239,7 +257,7 @@ def interface_row(
         interface_id=interface.id,
         name=display_name(interface),
         alias=interface.if_alias,
-        markers=tuple(name for name, on in flags if on),
+        markers=markers_of(interface),
         lifecycle=interface.lifecycle,
         in_capacity=capacity_reading(caps[0], no_cap),
         out_capacity=capacity_reading(caps[1], no_cap),

@@ -2,8 +2,8 @@
 
 ``InterfaceRef`` is how every M4 list names an interface: its UUID (never
 ``ifIndex``, invariant 6), its device, the names an operator searches by,
-its site and circuit metadata, and the ``sticky``/``WAN``/``primary``
-markers that order lists (E.29 #6, UI-017). Search hits carry the UUIDs a
+its site and circuit metadata, and the ``sticky``/``WAN``/``high``/``primary``
+markers that label them (E.42 #4, UI-017). Search hits carry the UUIDs a
 client needs to open the device or the interface's full history directly
 (UI-017: within two interactions of global search).
 
@@ -44,7 +44,7 @@ class InterfaceRef:
         carrier: Circuit carrier, if annotated.
         carrier_circuit_id: Carrier circuit ID, if annotated.
         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
-        markers: ``sticky``, ``WAN``, ``primary`` as they apply.
+        markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
     """
 

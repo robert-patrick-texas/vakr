@@ -1,6 +1,6 @@
 # Two-position system tests
 
-`make mpos-test` runs MPOS-T01 to MPOS-T05 (blueprint 27.5) against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
+`make mpos-test` runs MPOS-T01 to MPOS-T05 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
 
 Contents:
 
@@ -21,6 +21,7 @@ $ make mpos-test                                     # the full run: 100 devices
 $ make mpos-test MPOS_QUICK=1 DEB=dist/vakr_<version>_amd64.deb   # skip the package build
 $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication     # the whole of M5
 $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote   # and MPOS-T05 (M6)
+$ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication MPOS_OLD_DEB=dist/vakr_<old>_amd64.deb   # MPOS-T06 alone
 ```
 
 | Variable | Default | Quick (`MPOS_QUICK=1`) | Meaning |
@@ -30,6 +31,8 @@ $ make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote   # and MP
 | `MPOS_HOLD_SECONDS` | 300 | 120 | MPOS-T01's composite window, MPOS-T02's backfill window, and MPOS-T03's outage |
 | `MPOS_DEVICES` | 100 | 8 | Simulated devices (2 to 100); west is cut from the first half. A quarter are switches, at most 20: 100 devices are the MVP reference fleet, 80 routers and 20 switches |
 | `MPOS_FEATURES` | none | none | `roles`, `replication`: turn on the checks that need M5 parts A and B; `promote` (with both) runs MPOS-T05 |
+| `MPOS_OLD_DEB` | none | none | The package that both nodes start on. The run then is MPOS-T06 alone: `DEB` is the update |
+| `MPOS_UPDATE_FIRST` | `primary` | `primary` | With `MPOS_OLD_DEB`: which node updates first, `primary` or `peer` |
 | `MPOS_KEEP` | 0 | 0 | 1 keeps the containers afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<pid>`: remove it by name when done |
 
 The **Two positions** GitHub workflow (`.github/workflows/mpos.yml`) runs quick mode by hand only (Actions → Two positions → Run workflow), with an optional features list. It uploads the logs when it fails.
@@ -81,6 +84,15 @@ MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and 
 | Wait | Within one window, east's replicated-metadata digest equals west's (`probe.py digest`, run as `vakr`); the resync marker is gone; east's report lists replaced device rows, at least one audited edit, the fork point, and a backup; neither node reports two primaries any more; east shows every device Active |
 
 The command output of the promote, refusal, and demote steps is printed indented under the run, so a failing step shows what the command said.
+
+MPOS-T06, updating a pair (E.13 decision 6, E.42 decision 15), runs alone, when `MPOS_OLD_DEB` names the package that both nodes start on (`tests/system/mpos/update.sh`). Run it twice: the second time with `MPOS_UPDATE_FIRST=peer`.
+
+| Step | Check |
+|---|---|
+| On the old release, mark an interface High priority on east | West copies it: the two digests are equal |
+| Update one node | Its services run. West's metadata pull record says to run the same release on both nodes. The other node keeps its copy, both go on polling, and both show every device Active |
+| Update the other node | The digests are equal again. The mark is High priority on both |
+| Rediscover a device on east | Interfaces become Primary by their description, and west copies them |
 
 ## Checks that wait for M5 parts A and B
 

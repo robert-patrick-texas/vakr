@@ -54,7 +54,7 @@ def dashboard(name: str = "NOC core", **overrides: Any) -> Dashboard:
         PinnedInterfaces("Uplinks", (new_id(InterfaceId), new_id(InterfaceId)), graphs=False),
         InterfaceSelection("WAN at Dallas", InterfaceCriteria(site_id=new_id(SiteId),
                            region_id=new_id(RegionId), carrier="Lumen", wan_only=True,
-                           interest=InterestClass.PRIMARY), 40),
+                           interest=InterestClass.HIGH), 40),
         DeviceSelection("Core group", DeviceCriteria(group_id=new_id(GroupId),
                                                      tag_id=new_id(TagId))),
         RankingWidget("Busiest WAN", RankingKind.ERRORS, InterfaceCriteria(wan_only=True),

@@ -17,7 +17,7 @@ import pytest
 from tests.contract import contract_samples as s
 from vakr.domain.addressing import require_interface_addresses, require_mac, require_poll_address
 from vakr.domain.checks import require_float, require_name, require_unchanged
-from vakr.domain.enums import AddressFamily, IdentityDecisionSource, ManagedByKind
+from vakr.domain.enums import AddressFamily, IdentityDecisionSource, InterestClass, ManagedByKind
 from vakr.domain.errors import (
     ConflictError,
     DomainError,
@@ -183,6 +183,7 @@ def test_valid_addresses_are_accepted() -> None:
         {"if_speed": -1},
         {"addresses": ("10.0.0.1",) * 2},
         {"description_tags": [new_id(TagId)]},
+        {"from_description": InterestClass.PRIMARY},
         {"annotation": {}},
     ],
 )

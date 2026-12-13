@@ -5,9 +5,9 @@ current values, one position's latest samples (``CurrentStateQuery``); the
 position is the requested collector, else the local one, else the first
 (one position per view, MPOS-008). Order is total and stable (API-005):
 
-- ``priority`` (default): sticky, WAN, primary, display rank, then natural
-  interface name (E.29 #6), then natural device name, then UUID, so
-  high-priority interfaces come first (UI-017, DASH-001);
+- ``priority`` (default): rank of the tier, sticky, WAN, display rank (E.42
+  #4), then natural device name, then interface name, then UUID, so High
+  priority interfaces come first (UI-017, DASH-001);
 - ``name``: natural device name, then interface name, then UUID;
 - ``traffic`` / ``utilization``: the higher direction, largest first, with
   interfaces without a value last (missing is never zero).
@@ -155,20 +155,20 @@ class CatalogQueries:
     def high_priority(
         self, limit: int = OVERVIEW_ROWS, collector_id: CollectorId | None = None
     ) -> InterfaceListView:
-        """Return the primary-interest interfaces in priority order (DASH-001, UI-008, META-011).
+        """Return the High priority interfaces, in list order (DASH-001, UI-008, META-011).
 
         Args:
             limit: Rows, 1 to 500.
             collector_id: Position whose current values to show.
 
         Returns:
-            InterfaceListView: The first page of primary interfaces.
+            InterfaceListView: The first page of them.
 
         Raises:
             ValidationError: If ``limit`` is out of range.
             StorageError: If the metadata store cannot be read.
         """
-        scope = InterfaceScope(interest=InterestClass.PRIMARY)
+        scope = InterfaceScope(interest=InterestClass.HIGH)
         return self.interface_list(
             InterfaceListRequest(scope=scope, limit=limit, collector_id=collector_id)
         )

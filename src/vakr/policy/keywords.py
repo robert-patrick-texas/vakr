@@ -43,6 +43,8 @@ MAX_KEYWORDS = 256
 _SPLIT = re.compile(r"[\W_]+")
 _TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
 _ENTRY_KEYS = ("keyword", "tag", "interest", "wan_circuit", "sticky")
+KEYWORD_INTERESTS = (InterestClass.PRIMARY.value, InterestClass.SECONDARY.value)
+"""Tiers a keyword may give; only a person or the file gives High priority (E.42 #3)."""
 
 
 def tokenize(description: str) -> tuple[str, ...]:
@@ -68,7 +70,7 @@ class Keyword:
         text: The keyword as configured, such as ``ISP`` or ``re:CKT[0-9]+``.
         pattern: Compiled pattern, applied to one token at a time.
         tag: Tag added when it matches.
-        interest: Interest class it implies, or ``None``.
+        interest: Interest class it implies, never ``HIGH`` (E.42 #3), or ``None``.
         wan_circuit: Whether it marks the interface as a WAN circuit.
         sticky: Whether it makes the interface sticky.
     """
@@ -112,7 +114,7 @@ def _keyword(entry: object, path: str, issues: list[PolicyIssue]) -> Keyword | N
     reader = TableReader(entry, path, issues, _ENTRY_KEYS)
     text = reader.text("keyword", required=True)
     tag = reader.text("tag", required=True)
-    interest = reader.choice("interest", [c.value for c in InterestClass])
+    interest = reader.choice("interest", KEYWORD_INTERESTS)
     wan_circuit, sticky = reader.boolean("wan_circuit"), reader.boolean("sticky")
     pattern = None
     try:

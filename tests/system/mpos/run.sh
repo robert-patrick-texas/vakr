@@ -11,6 +11,7 @@
 #  3. Adds 30 ms netem each way between the nodes (60 ms RTT) and 60 ms on
 #     west's path to the devices, then runs MPOS-T04, T01, T02, T03, and T05
 #     (losing the primary: promote, two primaries, demote; MPOS_FEATURES=promote).
+#     With MPOS_OLD_DEB it runs MPOS-T06 instead: updating the pair, one node at a time.
 #
 # Checks that need M5 parts A (node roles, replication credential) or B
 # (observation replication) run only when MPOS_FEATURES names them, and print
@@ -24,6 +25,8 @@
 #   MPOS_HOLD_SECONDS       T01's composite and T03's windows (default 300, quick 120)
 #   MPOS_DEVICES            simulated devices, 2 to 100 (default 100, quick 8)
 #   MPOS_FEATURES           comma list: roles, replication, promote (default none)
+#   MPOS_OLD_DEB            the package both nodes start on; DEB is then the update (MPOS-T06)
+#   MPOS_UPDATE_FIRST       with MPOS_OLD_DEB: primary (default) or peer
 #   MPOS_KEEP               1 keeps the containers and the run's image tag, for debugging
 set -uo pipefail
 
@@ -65,6 +68,11 @@ if [ -z "$deb" ]; then
 fi
 [ -f "$deb" ] || { echo "mpos: no package at '${deb}'"; exit 2; }
 cp "$deb" "$work/vakr.deb"
+cp "${MPOS_OLD_DEB:-$deb}" "$work/node.deb" || exit 2  # what both nodes install first
+if [ -n "${MPOS_OLD_DEB:-}" ] && ! { has_feature roles && has_feature replication; }; then
+    echo "mpos: MPOS_OLD_DEB needs MPOS_FEATURES=roles,replication"
+    exit 2
+fi
 rm -rf dist/mpos-test/fleet
 uv run --quiet python -m tests.system.mpos.simdata "$work/fleet" \
     --devices "$devices" --prefix "$DEV_PREFIX" --interval "$interval" || exit 2
@@ -116,8 +124,8 @@ start_node() {
         "${mounts[@]}" "$image" >/dev/null &&
         docker network connect --ip "$dev" vakr-mpos-dev "$name" && wait_systemd "$node" &&
         on_sh "$node" "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
-            cp /work/vakr.deb /tmp/ && chmod 0644 /tmp/vakr.deb && \
-            apt-get -qq install -y --no-install-recommends nftables iproute2 /tmp/vakr.deb >/tmp/apt.log 2>&1" &&
+            cp /work/node.deb /tmp/ && chmod 0644 /tmp/node.deb && \
+            apt-get -qq install -y --no-install-recommends nftables iproute2 /tmp/node.deb >/tmp/apt.log 2>&1" &&
         on "$node" install -D -m 0644 "/work/$node-position.toml" /etc/vakr/conf.d/40-mpos-position.toml &&
         on "$node" install -m 0640 -o root -g vakr /work/fleet/credentials.toml \
             /etc/vakr/secrets/credentials.toml &&
@@ -154,6 +162,13 @@ done
 . tests/system/mpos/phases.sh
 # shellcheck source=tests/system/mpos/promote.sh
 . tests/system/mpos/promote.sh
+# shellcheck source=tests/system/mpos/update.sh
+. tests/system/mpos/update.sh
+if [ -n "${MPOS_OLD_DEB:-}" ]; then
+    mpos_t06
+    finish mpos-test
+    exit 0
+fi
 mpos_t04
 mpos_t01
 mpos_t02

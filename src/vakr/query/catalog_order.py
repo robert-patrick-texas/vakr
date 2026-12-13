@@ -1,4 +1,4 @@
-"""Requests, order, and current values of cross-device interface lists (12.5, E.29 #6, API-005).
+"""Requests, order, and current values of cross-device interface lists (12.5, E.42 #4, API-005).
 
 ``InterfaceListRequest`` bounds a list request: offset paging, 1 to 500
 rows, search text of at most 256 characters (SEC-019). ``ordered`` sorts
@@ -126,7 +126,7 @@ def list_rows(
 
 
 def _priority(index: CatalogIndex, iface: Interface) -> tuple:
-    """Sort key of the priority order: markers and rank, then device, name, UUID.
+    """Sort key of the priority order: tier, flags, display rank, then device, name, UUID.
 
     Args:
         index: The inventory.
@@ -139,7 +139,7 @@ def _priority(index: CatalogIndex, iface: Interface) -> tuple:
         None
     """
     device = index.devices.get(iface.device_id)
-    flags = order_key(iface)[:4]
+    flags = order_key(iface)[:4]  # rank of the tier, sticky, WAN, display rank
     return (
         *flags,
         natural_key(device.name if device else ""),

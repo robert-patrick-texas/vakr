@@ -11,7 +11,8 @@ For each decision of ``reconcile``:
   (E.6 ``NOT_DISCOVERED``), never deleting it.
 
 Every interface the agent reported is stored, whether or not policy will
-collect it (DISC-007), with its description-keyword tags (META-012).
+collect it (DISC-007), with what its description's keywords give: tags,
+tier, sticky, and WAN circuit (META-012, E.42).
 History is written for every change of identity state: creation, renumber,
 return, missing, a case opened for review, and an exact match whose
 descriptive evidence changed. An unchanged exact match is not re-recorded
@@ -23,7 +24,7 @@ Dependencies:
     vakr.discovery.reconcile.match, records: Decisions and records.
     vakr.inventory.catalog, reads: Tags and bounded lists.
     vakr.logic.lifecycle_model: The lifecycle record a change stores.
-    vakr.policy.classify: Description keyword tags.
+    vakr.policy.classify: Description keywords.
 
 Safety:
     Writes only inside the caller's unit of work; the caller commits.
@@ -41,6 +42,7 @@ from vakr.discovery.reconcile.match import reconcile
 from vakr.discovery.reconcile.model import DiscoveryWrite, Match, Reconciliation
 from vakr.discovery.reconcile.persist_reviews import write_reviews
 from vakr.discovery.reconcile.records import (
+    Described,
     history,
     new_interface,
     next_lifecycle,
@@ -48,7 +50,6 @@ from vakr.discovery.reconcile.records import (
     sanitized,
 )
 from vakr.domain.enums import ReconcileOutcome
-from vakr.domain.ids import TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_tags
@@ -127,10 +128,10 @@ def persist_discovery(
     return Persisted(rec, tuple(sorted((k, n) for k, n in changes.items() if n)))
 
 
-def _keyword_tags(
+def _described(
     uow: MetadataUnitOfWork, alias: str | None, keywords: KeywordSet
-) -> frozenset[TagId] | None:
-    """Resolve a description's keyword tags, creating missing tag records.
+) -> Described | None:
+    """Resolve what a description's keywords give, creating missing tag records.
 
     Args:
         uow: The open unit of work.
@@ -138,14 +139,16 @@ def _keyword_tags(
         keywords: Effective keywords.
 
     Returns:
-        frozenset[TagId] | None: The tags, or ``None`` when the description is unknown.
+        Described | None: The tags, tier, and flags, or ``None`` when the description is
+        unknown.
 
     Raises:
         DuplicateError: If another unit of work created a tag first.
     """
     if alias is None:
         return None
-    return ensure_tags(uow, classify(alias, keywords).tags, API_MANAGED, KEYWORD_TAG)
+    found = classify(alias, keywords)
+    return ensure_tags(uow, found.tags, API_MANAGED, KEYWORD_TAG), found.said
 
 
 def _write_match(
@@ -166,15 +169,15 @@ def _write_match(
         DuplicateError, ConflictError, StorageError: From the repositories.
     """
     row, now = match.row, write.now
-    tags = _keyword_tags(uow, row.if_alias, write.keywords)
+    described = _described(uow, row.if_alias, write.keywords)
     before = match.interface
     if before is None:
-        created = uow.interfaces.add(new_interface(write.device_id, row, tags or frozenset(), now))
+        created = uow.interfaces.add(new_interface(write.device_id, row, described, now))
         entry = history(created, ReconcileOutcome.NEW, now, None, row.if_index, match.evidence)
         uow.interfaces.append_identity_history(entry)
         return True
     current = before
-    refreshed = observed(before, row, tags, addresses_complete, now)
+    refreshed = observed(before, row, described, addresses_complete, now)
     if replace(refreshed, updated_at=before.updated_at) != before:
         current = uow.interfaces.update_observed(refreshed)
     _set_lifecycle(uow, current, next_lifecycle(before, row, now, write.stale_after), now)

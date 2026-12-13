@@ -4,7 +4,7 @@ The summary fits in a few lines so the interface table keeps most of a
 120x30 terminal: status, address, site, tags, and collector; ICMP probes,
 latency, and jitter; SNMP, ``sysUpTime``, last poll, and age; then quality
 warnings. A missing value is shown as "—" with its reason. Interfaces come
-in TUI-006 order: sticky, WAN circuits, and primary interfaces first.
+in TUI-006 order: High priority first, then Primary (E.42).
 
 Keys: ``Escape`` back to the list, ``r`` refresh, ``?`` help, ``q`` quit.
 
@@ -217,7 +217,7 @@ class DeviceScreen(Screen[None]):
         more = " (more exist; Appendix E.29 bound)" if v.interfaces_truncated else ""
         self.query_one("#device-footer", Static).update(
             f"{len(v.interfaces)} of {v.interfaces_total} interfaces{more} · "
-            "sticky, WAN, and primary first · — means not available, never zero"
+            "high priority first, then primary · — means not available, never zero"
         )
 
     def on_resize(self, event: Resize) -> None:

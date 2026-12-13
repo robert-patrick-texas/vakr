@@ -57,6 +57,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { AnnotationOut } from '#lib/api/types.ts';
 	import { CIRCUIT_TYPES } from '#lib/format/circuits.ts';
+	import { TIER_VALUES, TIERS } from '#lib/format/tiers.ts';
 	import { showSaved } from '#lib/query/records.ts';
 	import {
 		annotationDraft,
@@ -81,6 +82,10 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	const draft = $state({ ...before });
 	let refusal = $state<Refusal | null>(null);
 	let summary: HTMLElement | null = $state(null);
+	/** What "Not marked" comes to: the keyword's tier, else Other (E.42 decision 2). */
+	const unmarked = a.keyword_interest
+		? `Not marked: ${TIERS[a.keyword_interest]}, from its description.`
+		: 'Not marked: Other.';
 	const owner = a.editable ? null : a.managed_by_source;
 	const client = useQueryClient();
 	const local = $derived({
@@ -143,15 +148,10 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	<fieldset disabled={owner !== null}>
 		<legend class="sr-only">Annotation fields</legend>
 		<div class="grid">
-			<FormField
-				id="ann-interest"
-				label="Interest"
-				note="High priority is the primary class (META-011)."
-				problem={problem('interest')}
-			>
+			<FormField id="ann-interest" label="Interest" note={unmarked} problem={problem('interest')}>
 				<select id="ann-interest" aria-describedby="ann-interest-note" bind:value={draft.interest}>
-					<option value="primary">High priority (primary)</option>
-					<option value="secondary">Other (secondary)</option>
+					<option value="">Not marked</option>
+					{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
 				</select>
 			</FormField>
 			{#each [['sticky', 'Sticky', 'Keep monitoring when discovery stops seeing it.'], ['wan_circuit', 'WAN circuit', 'Lists it with the WAN circuits.']] as const as [field, label, note] (field)}

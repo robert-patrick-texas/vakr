@@ -37,7 +37,7 @@ from dataclasses import dataclass
 
 from vakr.collectors.snmp.plan import InterfacePlan, PollPlan
 from vakr.discovery.facts import DeviceContext, is_physical
-from vakr.domain.enums import CounterFamily, InterestClass, InterfaceLifecycle
+from vakr.domain.enums import CounterFamily, InterfaceLifecycle
 from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
@@ -116,7 +116,7 @@ def device_context(uow: MetadataUnitOfWork, device: Device) -> DeviceContext:
 
 
 def _annotations(interface: Interface, tags: tuple[str, ...]) -> tuple[Annotations, Circuit]:
-    """Map a stored annotation to policy annotations; defaults count as unset.
+    """Map a stored annotation to policy annotations; a flag that is off counts as unset.
 
     Args:
         interface: The interface.
@@ -130,8 +130,8 @@ def _annotations(interface: Interface, tags: tuple[str, ...]) -> tuple[Annotatio
     """
     a = interface.annotation
     annotations = Annotations(
-        interest=InterestClass.PRIMARY if a.interest is InterestClass.PRIMARY else None,
-        sticky=True if a.sticky else None, wan_circuit=True if a.is_wan_circuit else None,
+        interest=a.interest, sticky=True if a.sticky else None,
+        wan_circuit=True if a.is_wan_circuit else None,
         display_rank=a.display_rank, tags=tags,
     )  # fmt: skip
     return annotations, Circuit(a.carrier, a.carrier_circuit_id, a.enterprise_circuit_id,

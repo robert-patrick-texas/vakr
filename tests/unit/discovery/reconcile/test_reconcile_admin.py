@@ -20,8 +20,9 @@ from vakr.adapters.memory import memory_uow_factory
 from vakr.discovery.reconcile.admin import ReviewError, create_identity, map_review
 from vakr.discovery.reconcile.evidence import normalize, row_key, shown, strong_mac
 from vakr.discovery.reconcile.records import MAX_EVIDENCE, bounded
-from vakr.domain.enums import IdentityDecisionSource, ReconcileOutcome
+from vakr.domain.enums import IdentityDecisionSource, InterestClass, ReconcileOutcome
 from vakr.domain.ids import CollectorId, InterfaceId, ReviewId, new_id
+from vakr.domain.interest import FromDescription
 from vakr.domain.paging import PageRequest
 from vakr.domain.reviews import IdentityReview, ReviewState
 from vakr.inventory.reads import device_interfaces, open_reviews
@@ -158,6 +159,8 @@ def test_disc008_failed_tables_keep_known_values() -> None:
         tags = {t.name: t.id for n in ("wan", "uplink") if (t := uow.tags.get_by_name(n))}
     assert (stored.if_alias, stored.mac) == ("WAN uplink", "00:00:5e:00:53:01")
     assert stored.description_tags == {tags["wan"], tags["uplink"]}  # META-012, E.15
+    said = FromDescription(InterestClass.PRIMARY, is_wan_circuit=True)
+    assert stored.from_description == said  # E.42 #9: an unread description changes nothing
     assert stored.addresses == ("192.0.2.1/30",)
 
 

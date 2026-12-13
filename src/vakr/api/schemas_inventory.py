@@ -129,8 +129,10 @@ class AnnotationPatch(BaseModel):
 
     model_config = _STRICT
     version: int = Field(ge=1, description="The version this change is based on (DB-003).")
-    interest: InterestClass | None = None
-    high_priority: bool | None = Field(default=None, description="Alias: true is primary.")
+    interest: InterestClass | None = Field(default=None, description="The mark; null removes it.")
+    high_priority: bool | None = Field(
+        default=None, description="true marks High priority; false moves High to Primary."
+    )
     sticky: bool | None = None
     wan_circuit: bool | None = None
     carrier: Name | None = None
@@ -156,7 +158,9 @@ class AnnotationOut(BaseModel):
     managed_by: ManagedByKind
     managed_by_source: str
     editable: bool
-    interest: InterestClass
+    interest: InterestClass | None = Field(description="The mark; null: not marked.")
+    keyword_interest: InterestClass | None = Field(description="What a description keyword gives.")
+    effective_interest: InterestClass = Field(description="The tier that counts (E.42).")
     sticky: bool
     wan_circuit: bool
     carrier: str | None
@@ -250,13 +254,14 @@ def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
     """
     i, owner = record.interface, record.interface.managed_by
     a = i.annotation
-    classified = (a.interest is InterestClass.PRIMARY or a.sticky or a.is_wan_circuit
+    classified = (a.interest is not None or a.sticky or a.is_wan_circuit
                   or bool(record.tags) or bool(record.description_tags))  # fmt: skip
     return {
         "id": str(i.id), "device_id": str(i.device_id), "device": record.device,
         "if_name": i.if_name or i.if_descr, "lifecycle": i.lifecycle.value,
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
-        "editable": owner.kind is ManagedByKind.API, "interest": a.interest.value,
+        "editable": owner.kind is ManagedByKind.API, "interest": a.interest,
+        "keyword_interest": i.from_description.interest, "effective_interest": i.interest,
         "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "carrier": a.carrier,
         "carrier_circuit_id": a.carrier_circuit_id,
         "enterprise_circuit_id": a.enterprise_circuit_id, "circuit_type": a.circuit_type,

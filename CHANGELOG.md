@@ -6,8 +6,18 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+### New
+
+- **Interfaces have three tiers: High priority, Primary and Other** (META-011, Appendix E.42). Until now High priority and Primary were one thing.
+  - High priority interfaces show on the High-priority page, the overview and the kiosk, and in the device's Primary table. Primary ones show in that table alone. The rest are the device's Other interfaces.
+  - You can set an interface to High priority, Primary, Other, or Not marked: on its page in the web UI, through the API, with `vakr interface annotate --interest`, in `inventory.toml`, and in a CSV file.
+  - Everything that you marked before stays High priority. Move down to Primary what does not belong on the High-priority page.
+- **A keyword in an interface's description now puts it in the Primary table** (META-012). The packaged keywords are ISP, WAN and UPLINK. Until now a keyword only gave a tag. A mark always wins, and a keyword never gives High priority. See [the three tiers](docs/operations/policies.md#the-three-tiers).
+
 ### Changed
 
+- **Interface lists have a new order** (UI-006, TUI-006): High priority, then Primary that is sticky or a WAN circuit, then other Primary, then Other. Before, sticky interfaces and WAN circuits came first, whatever their tier. A sticky interface or a WAN circuit that is neither High priority nor Primary now stands first among the Other interfaces.
+- API: `interest` can be `high`. The filter `interest=primary` finds High priority interfaces too. An interface's annotation gives `interest` as its mark, which is `null` when it has none, and adds `keyword_interest` and `effective_interest`. In lists, the marker of a High priority interface is `high`, where it was `primary`.
 - The small interface graphs on a device's page and on dashboards (UI-016, TIME-003):
   - In, Out, and Errors follow the pointer and the slider, with the time under the slider. Before, they always showed the latest reading.
   - The numbers stand above the description, and the description is cut after two lines, so the graphs and the sliders line up across a row.
@@ -18,6 +28,14 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 - The browser's **Save image as** and **Copy image** work on a graph (UI-016). In Edge and Chrome both did nothing, because a transparent layer lay over the picture. The picture now also has a background, so its text is readable in any viewer.
 - When `inventory.toml` lists a device, a site or a region that the web UI, the API or an import manages, vakr now says to remove the entry from the file (CONF-008). Before, it also offered to retire the record, which doesn't help: a retired record keeps its name, and the file was still refused. Such a device is reported once, not also by its address.
+- The policies guide said that vakr reads descriptions again every hour. It reads them at each discovery, every 24 hours by default. To read them at once, run `vakr inventory rediscover DEVICE`.
+
+### Additional Notes
+
+- **In the first day after the update, interfaces move from Other to Primary:** those described as ISP, WAN or UPLINK that nobody marked. Each device's interfaces move at its next discovery. The High-priority page does not change. To keep an interface out of the Primary table, mark it Other.
+- **Don't import a CSV file that 0.8.0 or an older release exported, if it has an `interest` column.** There `primary` meant High priority, and `secondary` stood for every interface that nobody marked. Export again, or delete the column.
+- **`vakr config upgrade`, which self-update runs, changes `interest = "primary"` to `"high"` in the annotations of `inventory.toml`** (configuration migration 3 to 4). It leaves keywords and policy rules alone. A file that states no `config_version` counts as version 1, so vakr reads its `primary` as `high`. `interest = "secondary"` had no effect before. Now it marks the interface Other.
+- **Update both nodes of a pair.** Until both run this release, the peer keeps its last copy of the inventory and goes on polling.
 
 ## 0.8.0 - 2026-12-12
 

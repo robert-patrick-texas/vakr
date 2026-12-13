@@ -1,15 +1,17 @@
 r"""Display order of interfaces on device pages and in the TUI (LIFE-007).
 
 Operators open a device to look at its uplinks and WAN circuits, so those
-come first: sticky interfaces, then other ``primary`` interfaces, then the
-rest (META-011). Within each group a lower display rank comes first and
+come first, by rank: High priority, then Primary that is sticky or a WAN
+circuit, then other Primary, then the rest (META-011, E.42 #4). Within a
+rank sticky comes first, then WAN circuits, then a lower display rank, and
 unranked interfaces follow; ties use natural interface order, in which
 ``GigabitEthernet0/0/2`` sorts before ``GigabitEthernet0/0/10`` because the
 numbers compare as numbers, not text.
 
 Dependencies:
     re: Splits interface names into text and number runs.
-    vakr.policy.trace: The effective sticky and interest values.
+    vakr.domain.interest: The rank of a tier.
+    vakr.policy.trace: The effective sticky, WAN, and interest values.
 
 Safety:
     Pure; ordering never changes what is collected.
@@ -22,14 +24,14 @@ Example:
 import re
 from collections.abc import Iterable
 
-from vakr.domain.enums import InterestClass
+from vakr.domain.interest import interest_rank
 from vakr.policy.facts import InterfaceFacts
 from vakr.policy.trace import Decision
 
 _RUNS = re.compile(r"(\d+)")
 
 type NaturalKey = tuple[tuple[int, int, str], ...]
-type DisplayKey = tuple[int, int, int, NaturalKey, int, str]
+type DisplayKey = tuple[int, bool, bool, int, int, NaturalKey, int, str]
 
 
 def natural_key(name: str) -> NaturalKey:
@@ -60,16 +62,17 @@ def display_key(facts: InterfaceFacts, decision: Decision) -> DisplayKey:
         decision: Its effective policy decision.
 
     Returns:
-        DisplayKey: Sticky first, then primary, then display rank (unranked
-        last), then natural ``ifName`` order, then ``ifIndex``, then device.
+        DisplayKey: The rank of its tier, sticky, WAN circuit, then display rank
+        (unranked last), natural ``ifName`` order, ``ifIndex``, and device.
 
     Raises:
         None
     """
-    group = 0 if decision.sticky else 1 if decision.interest is InterestClass.PRIMARY else 2
     rank = facts.annotations.display_rank
     return (
-        group,
+        interest_rank(decision.interest, pinned=decision.sticky or decision.wan_circuit),
+        not decision.sticky,
+        not decision.wan_circuit,
         0 if rank is not None else 1,
         rank or 0,
         natural_key(facts.if_name or ""),

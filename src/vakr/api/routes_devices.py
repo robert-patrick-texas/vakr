@@ -11,7 +11,7 @@
 - ``GET /api/v1/device-lookup?key=``: the same screen for an exact display
   name, else a UUID, as ``vakr status DEVICE`` asks (E.29 #10, E.30 #15).
 - ``GET /api/v1/devices/{device_uuid}/interfaces``: the device's interfaces,
-  sticky, WAN, and high-priority first, paged, optionally of one interest
+  High priority first, then Primary, paged, optionally of one interest
   class (UI-006, UI-016, UI-017).
 - ``GET /api/v1/devices/{device_uuid}/history/reachability``: latency, loss,
   jitter, and the per-probe smoke, one series set per position, never
@@ -215,7 +215,7 @@ async def device_lookup(key: DeviceKey, _: Viewer, context: Context) -> JSONResp
     "/devices/{device_uuid}/interfaces",
     response_model=InterfaceListPage,
     responses=NOT_FOUND,
-    summary="A device's interfaces, primary interest first",
+    summary="A device's interfaces, High priority first",
 )
 async def device_interfaces(
     device_uuid: UUID,

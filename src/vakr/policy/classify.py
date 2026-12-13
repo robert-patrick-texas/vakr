@@ -19,6 +19,7 @@ and it outranks policy rules.
 Dependencies:
     vakr.policy.keywords: Tokenising and the effective keyword list.
     vakr.policy.facts: Interface annotations, for ``not_yet_classified``.
+    vakr.domain.interest: What discovery stores of a classification.
 
 Safety:
     Pure. Descriptions longer than ``MAX_INPUT_LENGTH`` are not classified,
@@ -33,6 +34,7 @@ Example:
 
 from dataclasses import dataclass
 
+from vakr.domain.interest import FromDescription
 from vakr.policy.facts import InterfaceFacts
 from vakr.policy.keywords import Keyword, KeywordSet, packaged_keywords, tokenize
 from vakr.policy.patterns import MAX_INPUT_LENGTH
@@ -111,6 +113,24 @@ class Classification:
             None
         """
         return next((h for h in self.hits if getattr(h.keyword, name)), None)
+
+    @property
+    def said(self) -> FromDescription:
+        """What the keywords say, as discovery stores it with the interface (E.42 #9).
+
+        Args:
+            None
+
+        Returns:
+            FromDescription: The tier and the two flags.
+
+        Raises:
+            None
+        """
+        hit = self.interest
+        return FromDescription(hit.keyword.interest if hit else None,
+                               sticky=self.flag("sticky") is not None,
+                               is_wan_circuit=self.flag("wan_circuit") is not None)  # fmt: skip
 
 
 def classify(description: str | None, keywords: KeywordSet) -> Classification:

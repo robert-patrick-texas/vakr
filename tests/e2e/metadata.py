@@ -38,11 +38,13 @@ from tests.e2e.fleet import (
 )
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import AdminState, InterestClass
+from vakr.domain.enums import AdminState
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.regions import Region
 from vakr.inventory.model import FILE_OWNER
+from vakr.policy.classify import classify
+from vakr.policy.keywords import packaged_keywords
 
 _ADMIN = {"disabled": AdminState.DISABLED, "retired": AdminState.RETIRED}
 ETHERNET = 6
@@ -124,8 +126,7 @@ def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     Raises:
         None
     """
-    interest = InterestClass.PRIMARY if spec.primary else InterestClass.SECONDARY
-    return InterfaceAnnotation(interest=interest, sticky=spec.sticky, is_wan_circuit=spec.wan,
+    return InterfaceAnnotation(interest=spec.tier, sticky=spec.sticky, is_wan_circuit=spec.wan,
                                carrier=spec.carrier, carrier_circuit_id=spec.circuit,
                                enterprise_circuit_id=spec.enterprise,
                                circuit_type=spec.circuit_type, down_bps=_bps(spec.down_mbps),
@@ -150,6 +151,7 @@ def _interface(device: Device, spec: IfaceSpec) -> Interface:
         device.id, spec.name, if_index=spec.if_index, if_descr=spec.name, if_alias=spec.alias,
         if_type=ETHERNET, if_high_speed=spec.speed_mbps, if_speed=None, mac=spec.mac,
         addresses=spec.addresses, annotation=_annotation(spec), managed_by=owner,
+        from_description=classify(spec.alias, packaged_keywords()).said,
     )  # fmt: skip
 
 

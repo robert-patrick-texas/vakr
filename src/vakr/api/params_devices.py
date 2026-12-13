@@ -4,7 +4,7 @@ The device list filters by bucket, retired devices, evidence freshness, and
 collector (12.3 requires status, freshness, and collector filters beside
 the groupings of ``device_scope``). A device's interface list filters by
 retired interfaces and interest class, so a device page can show its
-primary-interest interfaces in full and page through the others (UI-017).
+Primary interfaces in full and page through the others (UI-017).
 Each set is one FastAPI dependency, so the routes stay small.
 
 Dependencies:
@@ -26,7 +26,7 @@ from uuid import UUID
 
 from fastapi import Query
 
-from vakr.api.params import collector_id
+from vakr.api.params import Interest, collector_id
 from vakr.domain.enums import InterestClass, StatusBucket
 from vakr.domain.ids import CollectorId
 from vakr.query import FreshnessFilter
@@ -83,7 +83,7 @@ class DeviceInterfaceFilter:
 
     Attributes:
         include_retired: Also list retired interfaces.
-        interest: Only this interest class; ``None`` lists every class.
+        interest: Only this tier, ``PRIMARY`` with High priority; ``None`` lists every one.
         unclassified: Only interfaces not yet classified (META-013).
     """
 
@@ -94,14 +94,14 @@ class DeviceInterfaceFilter:
 
 def device_interface_filter(
     include_retired: bool = False,
-    interest: Annotated[InterestClass | None, Query(description="primary = high priority.")] = None,
+    interest: Interest = None,
     unclassified: Annotated[bool, Query(description="Only not yet classified (META-013).")] = False,
 ) -> DeviceInterfaceFilter:
     """Read the filters of a device's interface list.
 
     Args:
         include_retired: Also list retired interfaces.
-        interest: Only ``primary`` or only ``secondary`` interfaces.
+        interest: Only this tier; ``primary`` finds High priority too (E.42 #5).
         unclassified: Only interfaces nobody classified yet.
 
     Returns:

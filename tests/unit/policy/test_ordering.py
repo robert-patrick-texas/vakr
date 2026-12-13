@@ -1,4 +1,4 @@
-"""LIFE-007: sticky and primary interfaces first, then display rank, then natural order.
+"""LIFE-007, E.42 #4: the rank of the tier first, then sticky, WAN, display rank, natural order.
 
 Dependencies:
     vakr.policy.ordering: The display order under test.
@@ -8,6 +8,7 @@ Example:
 """
 
 from tests.unit.policy.policy_fixtures import defaults, edge, rules
+from vakr.domain.enums import InterestClass
 from vakr.policy.engine import decide
 from vakr.policy.facts import Annotations
 from vakr.policy.ordering import display_order, natural_key
@@ -34,7 +35,7 @@ def test_natural_order_compares_numbers_as_numbers() -> None:
 
 
 def test_device_page_order() -> None:
-    """LIFE-007: sticky, then primary, then rank (unranked last), then natural order.
+    """LIFE-007, E.42 #4: rank of the tier, then sticky, WAN, display rank, and natural order.
 
     Args:
         None
@@ -51,6 +52,7 @@ def test_device_page_order() -> None:
         edge("Vlan100", if_index=20),
         edge("GigabitEthernet0/0/10", "", if_index=12),
         edge("GigabitEthernet0/0/2", "", if_index=4),
+        edge("Vlan7", if_index=7, annotations=Annotations(interest=InterestClass.HIGH)),
         edge("Loopback0", if_index=30, annotations=Annotations(display_rank=1)),
         edge("GigabitEthernet0/0/0", if_index=1),  # ISP: primary
         edge("Port-channel1", if_index=40),  # UPLINK: primary
@@ -60,13 +62,14 @@ def test_device_page_order() -> None:
     ]
     ordered = display_order((f, decide(f, policy, defaults())) for f in interfaces)
     assert [facts.if_name for facts, _ in ordered] == [
-        "Tunnel10",  # sticky, ranked
-        "TenGigabitEthernet1/1/1",  # sticky, unranked
-        "GigabitEthernet0/0/1",  # primary (WAN keyword), ranked
-        "GigabitEthernet0/0/0",  # primary, unranked, natural order
-        "Port-channel1",
-        "Loopback0",  # secondary, ranked
-        "GigabitEthernet0/0/2",  # secondary, natural order: 2 before 10
+        "Vlan7",  # 1: High priority
+        "TenGigabitEthernet1/1/1",  # 2: Primary (UPLINK keyword), sticky by rule
+        "GigabitEthernet0/0/1",  # 2: Primary and WAN (WAN keyword), ranked
+        "GigabitEthernet0/0/0",  # 2: Primary and WAN (ISP keyword), unranked
+        "Port-channel1",  # 3: Primary (UPLINK keyword)
+        "Tunnel10",  # 4: Other, sticky
+        "Loopback0",  # 4: ranked
+        "GigabitEthernet0/0/2",  # 4: natural order: 2 before 10
         "GigabitEthernet0/0/10",
         "Vlan100",
     ]

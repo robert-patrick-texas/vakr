@@ -28,7 +28,7 @@ from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.dashboard_views import CriteriaView
 from vakr.query.overview import DeviceScope
 
-_INTEREST = {"primary": "high priority", "secondary": "normal priority"}
+_INTEREST = {"high": "high priority", "primary": "primary", "secondary": "other interfaces"}
 
 
 def interface_scope(criteria: InterfaceCriteria) -> InterfaceScope:

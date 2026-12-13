@@ -4,7 +4,7 @@
 API takes ``freshness`` (repeatable: ``fresh``, ``stale``, ``never``) and
 ``collector`` (a collector UUID: devices that position has evidence for),
 beside the bucket and grouping filters, and ``counts`` follow the filter.
-UI-017 shows a device's primary-interest interfaces in full and pages
+UI-017 shows a device's Primary interfaces, High priority among them, in full and pages
 through the others: ``interest`` filters a device's interface list.
 
 Dependencies:
@@ -13,6 +13,8 @@ Dependencies:
 Example:
     $ uv run pytest tests/unit/api/test_api_device_filters.py
 """
+
+from dataclasses import replace
 
 from tests.unit.api.api_testkit import ApiKit
 from vakr.domain.enums import InterestClass
@@ -117,7 +119,7 @@ def test_freshness_of_classifies_rows_and_requests_default_to_no_filter() -> Non
 
 
 def test_ui017_a_device_lists_its_interfaces_by_interest_in_priority_order() -> None:
-    """UI-017, UI-006: ``interest`` splits primary from other interfaces; sticky stays first.
+    """UI-017, E.42 #4, #5: ``primary`` finds High priority too; lists run by rank.
 
     Args:
         None
@@ -135,6 +137,9 @@ def test_ui017_a_device_lists_its_interfaces_by_interest_in_priority_order() -> 
     fleet.interface(core, "Gi2", if_index=2, annotation=InterfaceAnnotation(sticky=True))
     primary = InterfaceAnnotation(interest=InterestClass.PRIMARY)
     fleet.interface(core, "Te1", if_index=3, annotation=primary)
+    fleet.interface(core, "Te2", if_index=4, annotation=replace(primary, is_wan_circuit=True))
+    high = InterfaceAnnotation(interest=InterestClass.HIGH)
+    fleet.interface(core, "Te9", if_index=5, annotation=high)
     client = kit.socket_client(Role.OPERATOR)
     url = f"/api/v1/devices/{core.id}/interfaces"
 
@@ -152,7 +157,8 @@ def test_ui017_a_device_lists_its_interfaces_by_interest_in_priority_order() -> 
         """
         return [r["ref"]["name"] for r in client.get(url, params=params).json()["rows"]]
 
-    assert listed(interest="primary") == ["Te1"]
+    assert listed(interest="high") == ["Te9"]
+    assert listed(interest="primary") == ["Te9", "Te2", "Te1"]
     assert listed(interest="secondary") == ["Gi2", "Gi1"]
-    assert listed() == ["Gi2", "Te1", "Gi1"]
+    assert listed() == ["Te9", "Te2", "Te1", "Gi2", "Gi1"]
     assert client.get(url, params={"interest": "tertiary"}).status_code == 422

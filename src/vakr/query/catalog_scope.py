@@ -5,7 +5,7 @@ device, site (the interface's override, else its device's), region (that of
 the site, every region inside it included, META-014), tag (the
 interface's operator or description tags, or its device's tags), device
 group, carrier (case-insensitive exact name), WAN circuits only, interest
-class (``primary`` is the high-priority annotation, META-011),
+class (the tier that counts; ``primary`` finds High priority too, E.42),
 lifecycle, and "not yet classified" (META-013: no interest, sticky, or WAN
 annotation, no vakr tag, and no description-keyword tag). Retired
 interfaces and interfaces of retired devices are left
@@ -27,11 +27,12 @@ from dataclasses import dataclass
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
+from vakr.domain.interest import interest_found
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_views import InterfaceRef
-from vakr.query.interface_rows import display_name
+from vakr.query.interface_rows import display_name, markers_of
 
 type RefKey = tuple[tuple[tuple[str | int, ...], str], tuple[tuple[str | int, ...], str], str]
 
@@ -49,7 +50,7 @@ class InterfaceScope:
         carrier: Only circuits of this carrier (case-insensitive).
         enterprise_circuit_id: Only circuits with this ID, compared whole (case-insensitive).
         wan_only: Only WAN circuits.
-        interest: Only this interest class.
+        interest: Only this tier; ``PRIMARY`` finds ``HIGH`` too (E.42 #5).
         lifecycle: Only this lifecycle state; overrides ``include_retired``.
         include_retired: Include retired interfaces and retired devices.
         unclassified: Only interfaces not yet classified (META-013).
@@ -129,13 +130,12 @@ class InterfaceScope:
         Raises:
             None
         """
-        a = iface.annotation
         if self.lifecycle is not None:
             if iface.lifecycle is not self.lifecycle:
                 return False
         elif not self.include_retired and iface.lifecycle is InterfaceLifecycle.RETIRED:
             return False
-        if self.interest is not None and a.interest is not self.interest:
+        if not interest_found(self.interest, iface.interest):
             return False
         return self._annotation_ok(iface) and self._inventory_ok(index, iface, sites)
 
@@ -179,33 +179,16 @@ def classified(iface: Interface) -> bool:
         iface: The interface.
 
     Returns:
-        bool: True with a primary, sticky, or WAN annotation, a vakr tag, or a
-        tag from a description keyword (as of the latest discovery).
+        bool: True with a mark of any tier, Other included (E.42 #6), a sticky or
+        WAN annotation, a vakr tag, or a tag from a description keyword (as of the
+        latest discovery).
 
     Raises:
         None
     """
     a = iface.annotation
-    flags = (a.interest is InterestClass.PRIMARY, a.sticky, a.is_wan_circuit)
+    flags = (a.interest is not None, a.sticky, a.is_wan_circuit)
     return any(flags) or bool(iface.tags) or bool(iface.description_tags)
-
-
-def markers_of(iface: Interface) -> tuple[str, ...]:
-    """Return the list markers of an interface (E.29 #6).
-
-    Args:
-        iface: The interface.
-
-    Returns:
-        tuple[str, ...]: ``sticky``, ``WAN``, and ``primary`` as they apply.
-
-    Raises:
-        None
-    """
-    a = iface.annotation
-    flags = (("sticky", a.sticky), ("WAN", a.is_wan_circuit))
-    flags += (("primary", a.interest is InterestClass.PRIMARY),)
-    return tuple(name for name, on in flags if on)
 
 
 def interface_ref(index: CatalogIndex, iface: Interface) -> InterfaceRef:

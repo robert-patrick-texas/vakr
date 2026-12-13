@@ -3,8 +3,8 @@
 Interface rows as 12.5 lists them: indicators, names, state, rates, utilization, packets, errors,
 capacity, addresses, and age (UI-002, UI-006).
 
-The rows come in the API's order: sticky, WAN circuits, and high-priority
-interfaces first (UI-006), unless the user sorts by name, traffic, or
+The rows come in the API's order: High priority first, then Primary
+(UI-006, E.42), unless the user sorts by name, traffic, or
 utilization. Every value is the API's `Reading`: a missing rate says why
 ("first sample; a rate needs two"), never 0. Indicators are words, not
 only icons. `showDevice` adds the device column for the global list; `onSelect` adds a
@@ -14,6 +14,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 -->
 <script lang="ts">
 	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import { markerWord } from '#lib/format/tiers.ts';
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
 	import DataTable from './DataTable.svelte';
 	import CapacityText from './CapacityText.svelte';
@@ -49,12 +50,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		selected = [],
 		onSelect
 	}: Props = $props();
-
-	const MARKER_WORDS: Record<string, string> = {
-		sticky: 'Sticky',
-		WAN: 'WAN',
-		primary: 'High priority'
-	};
 </script>
 
 {#snippet pick(r: InterfaceListRow)}
@@ -66,7 +61,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	/>
 {/snippet}
 {#snippet indicators(r: InterfaceListRow)}
-	{#each r.ref.markers as m (m)}<span class="tag">{MARKER_WORDS[m] ?? m}</span>{/each}
+	{#each r.ref.markers as m (m)}<span class="tag">{markerWord(m)}</span>{/each}
 {/snippet}
 {#snippet device(r: InterfaceListRow)}<Link href={deviceHref(r.ref.device_id)}>
 		{r.ref.device}
@@ -118,7 +113,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 			header: 'Indicators',
 			cell: indicators,
 			sortKey: 'priority',
-			sortWords: 'sticky, WAN, and high priority first'
+			sortWords: 'High priority first, then Primary'
 		},
 		...(showDevice ? [{ id: 'device', header: 'Device', cell: device }] : []),
 		{

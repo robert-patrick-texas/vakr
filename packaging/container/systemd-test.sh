@@ -270,7 +270,7 @@ check "needrestart may restart vakr again, and self-update may start" \
 
 section "a mistake in a file at the current version, saved while the services run (CFGM-T15, UPD-T07)"
 collector=$(prop MainPID vakr-collector.service)
-printf 'config_version = 3\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\n
+printf 'config_version = 4\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\n
 [[interface_annotations]]\ndevice = "lab-rtr1"\nifname = "Gi0/0/0"\ndown_mbps = 20000000000\n' \
     >/etc/vakr/inventory.toml
 check "apt succeeds" apt_get install --reinstall "$DEB_N1"

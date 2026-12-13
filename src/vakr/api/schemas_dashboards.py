@@ -33,6 +33,7 @@ from vakr.domain import dashboards as d
 from vakr.domain.dashboard_codec import widgets_to_json
 from vakr.domain.dashboard_filters import MAX_CARRIER_LENGTH
 from vakr.domain.dashboards import Dashboard
+from vakr.domain.enums import InterestClass
 from vakr.query.jsonable import iso_utc
 
 Title = Annotated[str, Field(min_length=1, max_length=w.MAX_TITLE_LENGTH)]
@@ -49,7 +50,7 @@ class InterfaceCriteriaIn(BaseModel):
     group_id: UUID | None = None
     carrier: str | None = Field(default=None, min_length=1, max_length=MAX_CARRIER_LENGTH)
     wan_only: bool = False
-    interest: Literal["primary", "secondary"] | None = None
+    interest: InterestClass | None = None
 
 
 class DeviceCriteriaIn(BaseModel):

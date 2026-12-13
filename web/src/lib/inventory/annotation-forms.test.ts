@@ -21,7 +21,9 @@ const ANNOTATION: AnnotationOut = {
 	managed_by: 'api',
 	managed_by_source: 'api',
 	editable: true,
-	interest: 'secondary',
+	interest: null,
+	keyword_interest: 'primary',
+	effective_interest: 'primary',
 	sticky: false,
 	wan_circuit: false,
 	carrier: null,
@@ -54,6 +56,20 @@ describe('META-011, META-013: annotation bodies', () => {
 			port_mbps: 1000,
 			capacity_override_bps: null,
 			tags: ['uplink']
+		});
+	});
+
+	it('E.42: marks a tier, and removes the mark when it is set back to not marked', () => {
+		const none = annotationDraft(ANNOTATION);
+		expect(none.interest).toBe('');
+		expect(toAnnotationPatch({ ...none, interest: 'high' }, none, 2)).toEqual({
+			version: 2,
+			interest: 'high'
+		});
+		const high = annotationDraft({ ...ANNOTATION, interest: 'high' });
+		expect(toAnnotationPatch({ ...high, interest: '' }, high, 2)).toEqual({
+			version: 2,
+			interest: null
 		});
 	});
 

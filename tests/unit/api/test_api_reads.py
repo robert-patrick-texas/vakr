@@ -232,7 +232,7 @@ def test_views_detail_search_and_catalog_answer() -> None:
     kit = ApiKit.create()
     device = kit.fleet.device("core1")
     note = InterfaceAnnotation(is_wan_circuit=True, carrier="Example ISP",
-                               interest=InterestClass.PRIMARY)  # fmt: skip
+                               interest=InterestClass.HIGH)  # fmt: skip
     wan = kit.fleet.interface(device, "Gi0/0/0", if_type=ETHERNET, if_high_speed=1000,
                               annotation=note)  # fmt: skip
     kit.fleet.sample(wan, in_bps=5_000_000.0)

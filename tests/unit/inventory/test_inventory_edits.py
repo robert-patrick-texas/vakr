@@ -261,9 +261,9 @@ def test_meta011_annotations_merge_with_the_alias_and_keep_description_tags() ->
                                      "tags": ["uplink"]}, version=1, actor="alice")  # fmt: skip
     a = made.interface.annotation
     assert (a.interest, a.is_wan_circuit, a.carrier, a.down_bps) == (
-        InterestClass.PRIMARY, True, "Example Carrier", 10**8)  # fmt: skip
+        InterestClass.HIGH, True, "Example Carrier", 10**8)  # fmt: skip
     assert (made.tags, made.description_tags) == (("uplink",), ("isp",))
-    assert "interest: secondary -> primary" in made.changes
+    assert "interest: none -> high" in made.changes
     with pytest.raises(InventoryError) as caught:
         notes.annotate(iface.id, {"interest": "secondary", "high_priority": True,
                                   "down_mbps": 0}, version=2, actor="alice")  # fmt: skip

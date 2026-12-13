@@ -104,12 +104,14 @@ class InterfaceLifecycle(StrEnum):
 
 
 class InterestClass(StrEnum):
-    """How often operators look at an interface (META-011).
+    """The tier of an interface: how often operators look at it (META-011, E.42).
 
-    ``PRIMARY`` is the high-priority annotation: uplinks and primary-path
-    transit. ``SECONDARY`` is the default. Both are collected identically.
+    ``HIGH`` is High priority, for the few that everyone watches. ``PRIMARY``
+    is the uplinks and transit of a device. ``SECONDARY`` is Other, the
+    default. All three are collected identically.
     """
 
+    HIGH = "high"
     PRIMARY = "primary"
     SECONDARY = "secondary"
 

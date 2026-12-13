@@ -25,6 +25,7 @@ from vakr.domain.enums import (
 )
 from vakr.domain.errors import DuplicateError, NotFoundError, ValidationError
 from vakr.domain.ids import DeviceId, GroupId, SiteId, TagId, new_id
+from vakr.domain.interest import FromDescription
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.paging import PageRequest
@@ -77,6 +78,7 @@ class MetadataCrudContract:
             dev.id, "Gi0/0/0", if_alias="WAN-ISP_Carrier", if_type=6, mac="00:1a:2b:3c:4d:5e",
             if_speed=1_000_000_000, if_high_speed=1000, addresses=("10.0.0.1/30", "2001:db8::1/64"),
             comment="to ISP", tags=frozenset({tag.id}), description_tags=frozenset({tag.id}),
+            from_description=FromDescription(InterestClass.SECONDARY, True, True),
             annotation=InterfaceAnnotation(interest=InterestClass.PRIMARY, sticky=True,
                 is_wan_circuit=True, carrier="Carrier", carrier_circuit_id="C-1",
                 enterprise_circuit_id="ENT-1", circuit_type=CircuitType.MPLS, port_bps=10**9,
@@ -246,15 +248,19 @@ class MetadataCrudContract:
         """
         wan = s.tag()
         d1, d2 = s.device("d1"), s.device("d2")
-        primary = InterfaceAnnotation(interest=InterestClass.PRIMARY, is_wan_circuit=True)
-        i1 = s.interface(d1.id, "Gi2", annotation=primary)
-        i2 = s.interface(d1.id, "Gi1", description_tags=frozenset({wan.id}))
+        high = InterfaceAnnotation(interest=InterestClass.HIGH, is_wan_circuit=True)
+        i1 = s.interface(d1.id, "Gi2", annotation=high)
+        i2 = s.interface(d1.id, "Gi1", description_tags=frozenset({wan.id}),
+                         from_description=FromDescription(InterestClass.PRIMARY))  # fmt: skip
+        other = InterfaceAnnotation(interest=InterestClass.SECONDARY)  # a mark beats a keyword
+        i4 = s.interface(d2.id, "Gi2", annotation=other,
+                         from_description=FromDescription(InterestClass.PRIMARY))  # fmt: skip
         i3 = s.interface(d2.id, "Gi1", lifecycle=InterfaceLifecycle.RETIRED)
         with metadata_uow_factory() as uow:
             uow.tags.add(wan)
             for record in (d1, d2):
                 uow.devices.add(record)
-            for record in (i1, i2, i3):
+            for record in (i1, i2, i3, i4):
                 uow.interfaces.add(record)
             uow.commit()
         with metadata_uow_factory() as uow:
@@ -274,13 +280,17 @@ class MetadataCrudContract:
                 return [i.id for i in uow.interfaces.list_page(PageRequest(), where).items]
 
             assert ids(InterfaceFilter(device_id=d1.id)) == [i2.id, i1.id]
-            assert ids(InterfaceFilter(interest=InterestClass.PRIMARY)) == [i1.id]
+            assert ids(InterfaceFilter(interest=InterestClass.HIGH)) == [i1.id]
+            assert ids(InterfaceFilter(interest=InterestClass.PRIMARY)) == [i2.id, i1.id]
+            assert ids(InterfaceFilter(interest=InterestClass.SECONDARY)) == [i4.id]
             assert ids(InterfaceFilter(is_wan_circuit=True)) == [i1.id]
-            assert ids(InterfaceFilter(is_wan_circuit=False)) == [i2.id]
+            assert set(ids(InterfaceFilter(is_wan_circuit=False))) == {i2.id, i4.id}
             assert ids(InterfaceFilter(tag_id=wan.id)) == [i2.id]
             assert i3.id not in ids(None)
             assert ids(InterfaceFilter(lifecycle=InterfaceLifecycle.RETIRED)) == [i3.id]
-            expected = sorted((i1, i2, i3), key=lambda x: (str(x.device_id), x.if_name, str(x.id)))
+            expected = sorted(
+                (i1, i2, i3, i4), key=lambda x: (str(x.device_id), x.if_name, str(x.id))
+            )
             assert ids(InterfaceFilter(include_retired=True)) == [x.id for x in expected]
 
     def test_db001_policies_list_in_evaluation_order(

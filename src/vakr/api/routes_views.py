@@ -10,7 +10,7 @@
   deltas (DASH-004) over ``15m`` (default), ``1h``, ``6h``, or ``24h``, from
   one collector (MPOS-008), with coverage and the excluded interfaces and
   why (DASH-005).
-- ``GET /api/v1/high-priority``: primary-interest interfaces (DASH-001).
+- ``GET /api/v1/high-priority``: the High priority interfaces (DASH-001).
 - ``GET /api/v1/wan-circuits``: WAN circuits with carrier, circuit, and
   capacity, in name order; group by ``ref.carrier`` or ``ref.site``
   (DASH-002).
@@ -180,7 +180,7 @@ async def high_priority(
     limit: Limit = DEFAULT_LIMIT,
     cursor: Cursor = None,
 ) -> JSONResponse:
-    """Return primary-interest interfaces in priority order (DASH-001, META-011).
+    """Return the High priority interfaces in list order (DASH-001, META-011).
 
     Args:
         _: The caller.
@@ -195,7 +195,7 @@ async def high_priority(
     Raises:
         ValidationError: If a bound is broken (422).
     """
-    scope = InterfaceScope(interest=InterestClass.PRIMARY)
+    scope = InterfaceScope(interest=InterestClass.HIGH)
     request = InterfaceListRequest("", scope, InterfaceSort.PRIORITY, offset_of(cursor), limit,
                                    collector_id(collector))  # fmt: skip
     return await _list(context, request)

@@ -74,7 +74,7 @@ test('UI-008: rankings, high priority, and WAN circuits', async ({ page }) => {
 	).toContainText('Gi1/0/5');
 	await page.goto('/high-priority');
 	await settled(page);
-	await expect(page.locator('table tbody tr')).toHaveCount(2);
+	await expect(page.locator('table tbody tr')).toHaveCount(1);
 	await page.goto('/wan');
 	await settled(page);
 	await expect(page.locator('table tbody th')).toHaveText(['ACME-1001', 'GLX-2002', 'GLX-77']);

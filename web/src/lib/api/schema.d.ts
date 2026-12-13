@@ -359,7 +359,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A device's interfaces, primary interest first
+         * A device's interfaces, High priority first
          * @description Return one page of a device's interfaces.
          */
         get: operations["device_interfaces_api_v1_devices__device_uuid__interfaces_get"];
@@ -560,7 +560,7 @@ export interface paths {
         };
         /**
          * High-priority interfaces
-         * @description Return primary-interest interfaces in priority order (DASH-001, META-011).
+         * @description Return the High priority interfaces in list order (DASH-001, META-011).
          */
         get: operations["high_priority_api_v1_high_priority_get"];
         put?: never;
@@ -1299,6 +1299,8 @@ export interface components {
             down_mbps: number | null;
             /** Editable */
             editable: boolean;
+            /** @description The tier that counts (E.42). */
+            effective_interest: components["schemas"]["InterestClass"];
             /** Enterprise Circuit Id */
             enterprise_circuit_id: string | null;
             /**
@@ -1308,7 +1310,10 @@ export interface components {
             id: string;
             /** If Name */
             if_name: string;
-            interest: components["schemas"]["InterestClass"];
+            /** @description The mark; null: not marked. */
+            interest: components["schemas"]["InterestClass"] | null;
+            /** @description What a description keyword gives. */
+            keyword_interest: components["schemas"]["InterestClass"] | null;
             /** Lifecycle */
             lifecycle: string;
             managed_by: components["schemas"]["ManagedByKind"];
@@ -1361,9 +1366,10 @@ export interface components {
             enterprise_circuit_id?: string | null;
             /**
              * High Priority
-             * @description Alias: true is primary.
+             * @description true marks High priority; false moves High to Primary.
              */
             high_priority?: boolean | null;
+            /** @description The mark; null removes it. */
             interest?: components["schemas"]["InterestClass"] | null;
             /** Port Mbps */
             port_mbps?: number | null;
@@ -1555,7 +1561,7 @@ export interface components {
          *         group: Group name, if filtered by group.
          *         carrier: Carrier, if filtered by carrier.
          *         wan_only: Only WAN circuits.
-         *         interest: ``primary`` or ``secondary``, if filtered by interest.
+         *         interest: ``high``, ``primary``, or ``secondary``, if filtered by interest.
          *         text: The whole filter in words, such as ``site Dallas DC1, WAN only``.
          */
         CriteriaView: {
@@ -1821,7 +1827,7 @@ export interface components {
          *         row: The device's list row (status, reachability, SNMP, uptime, ...).
          *         facts: Labelled summary values in display order.
          *         warnings: Quality conditions on the newest evidence, in operator words.
-         *         interfaces: Interfaces in TUI-006 order (sticky, WAN, primary first).
+         *         interfaces: Interfaces in TUI-006 order (High priority first, E.42).
          *         interfaces_total: Interfaces of the device in inventory.
          *         interfaces_truncated: True when more interfaces exist than one view reads.
          *         generated_at: When the view was computed (UTC).
@@ -2531,13 +2537,14 @@ export interface components {
         };
         /**
          * InterestClass
-         * @description How often operators look at an interface (META-011).
+         * @description The tier of an interface: how often operators look at it (META-011, E.42).
          *
-         *     ``PRIMARY`` is the high-priority annotation: uplinks and primary-path
-         *     transit. ``SECONDARY`` is the default. Both are collected identically.
+         *     ``HIGH`` is High priority, for the few that everyone watches. ``PRIMARY``
+         *     is the uplinks and transit of a device. ``SECONDARY`` is Other, the
+         *     default. All three are collected identically.
          * @enum {string}
          */
-        InterestClass: "primary" | "secondary";
+        InterestClass: "high" | "primary" | "secondary";
         /**
          * InterfaceCriteriaIn
          * @description Which interfaces a selection or ranking covers; absent fields do not filter.
@@ -2547,8 +2554,7 @@ export interface components {
             carrier?: string | null;
             /** Group Id */
             group_id?: string | null;
-            /** Interest */
-            interest?: ("primary" | "secondary") | null;
+            interest?: components["schemas"]["InterestClass"] | null;
             /** Region Id */
             region_id?: string | null;
             /** Site Id */
@@ -2695,7 +2701,7 @@ export interface components {
          *         addresses: IP interface addresses.
          *         lifecycle: Lifecycle state (LIFE-001).
          *         managed_by: ``file`` or ``api`` (META-008).
-         *         interest: ``primary`` (high priority) or ``secondary``.
+         *         interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).
          *         sticky: Pinned to the top of lists.
          *         is_wan_circuit: Marked as a WAN circuit.
          *         carrier: Circuit carrier.
@@ -2758,8 +2764,7 @@ export interface components {
             if_speed: number | null;
             /** If Type */
             if_type: number | null;
-            /** Interest */
-            interest: string;
+            interest: components["schemas"]["InterestClass"];
             /** Is Wan Circuit */
             is_wan_circuit: boolean;
             /** Lifecycle */
@@ -2797,7 +2802,7 @@ export interface components {
          *         carrier: Circuit carrier, if annotated.
          *         carrier_circuit_id: Carrier circuit ID, if annotated.
          *         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
-         *         markers: ``sticky``, ``WAN``, ``primary`` as they apply.
+         *         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
          */
         InterfaceRef: {
@@ -2842,7 +2847,7 @@ export interface components {
          *         interface_id: Persistent interface UUID (never ``ifIndex``).
          *         name: ``ifName``, or ``ifDescr`` when the agent reports no name.
          *         alias: ``ifAlias``, the description configured on the device.
-         *         markers: ``sticky``, ``WAN``, ``primary`` flags that order the table.
+         *         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
          *         state: ``admin/oper`` text, such as ``up/down``.
          *         in_rate: Inbound bits per second.
@@ -3266,7 +3271,7 @@ export interface components {
          *     Attributes:
          *         devices: Device state summary with freshness.
          *         health: Metadata, telemetry, and per-collector health (spool fill included).
-         *         high_priority: Primary-interest interfaces with current values.
+         *         high_priority: High priority interfaces with current values.
          *         wan: WAN circuits with carrier, circuit, capacity, and state.
          *         top_utilization: Top utilization for the selected window.
          *         top_errors: Top errors for the selected window.
@@ -6212,7 +6217,7 @@ export interface operations {
                 /** @description `page.next_cursor` of the previous page. */
                 cursor?: string | null;
                 include_retired?: boolean;
-                /** @description primary = high priority. */
+                /** @description Only this tier; primary finds high too. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 /** @description Only not yet classified (META-013). */
                 unclassified?: boolean;
@@ -6613,7 +6618,7 @@ export interface operations {
                 group?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
-                /** @description primary = high priority. */
+                /** @description Only this tier; primary finds high too. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
@@ -7065,7 +7070,7 @@ export interface operations {
                 group?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
-                /** @description primary = high priority. */
+                /** @description Only this tier; primary finds high too. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
@@ -8433,7 +8438,7 @@ export interface operations {
                 group?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
-                /** @description primary = high priority. */
+                /** @description Only this tier; primary finds high too. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
@@ -8513,7 +8518,7 @@ export interface operations {
                 group?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
-                /** @description primary = high priority. */
+                /** @description Only this tier; primary finds high too. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;
@@ -9733,7 +9738,7 @@ export interface operations {
                 group?: string | null;
                 /** @description Only WAN circuits. */
                 wan?: boolean;
-                /** @description primary = high priority. */
+                /** @description Only this tier; primary finds high too. */
                 interest?: components["schemas"]["InterestClass"] | null;
                 lifecycle?: components["schemas"]["InterfaceLifecycle"] | null;
                 include_retired?: boolean;

@@ -36,13 +36,24 @@ test('WEB-T02: the device page shows system, reachability, SNMP, uptime, and fre
 	await expect(page.getByRole('heading', { name: 'Interfaces (30)' })).toBeVisible();
 });
 
-test('WEB-T03, UI-017: primary interfaces in full; others on demand, sticky and WAN first', async ({
+test('WEB-T03, UI-017, E.42: Primary in full, by rank; others on demand, WAN first', async ({
 	page
 }) => {
 	await page.goto(`/devices/${fixtures().devices['core1']}`);
 	await settled(page);
 	const tables = page.locator('table:has(caption:text("Primary interfaces"))');
-	await expect(tables.locator('tbody tr td:nth-child(2) a')).toHaveText(['Gi0/0/3', 'Gi0/0/4']);
+	await expect(tables.locator('tbody tr td:nth-child(2) a')).toHaveText([
+		'Gi0/0/3',
+		'Te1/0/1',
+		'Te1/0/2',
+		'Gi0/0/4'
+	]);
+	await expect(tables.locator('tbody tr td:nth-child(1)')).toHaveText([
+		'High priority',
+		/Sticky\s*Primary/,
+		/Sticky\s*Primary/,
+		'Primary'
+	]);
 	const otherRequests: string[] = [];
 	page.on('request', (r) => {
 		if (r.url().includes('interest=secondary')) otherRequests.push(r.url());
@@ -52,15 +63,10 @@ test('WEB-T03, UI-017: primary interfaces in full; others on demand, sticky and 
 	const other = page.locator(
 		'table:has(caption:text("Other interfaces")) tbody tr td:nth-child(2) a'
 	);
-	await expect(other.first()).toHaveText('Te1/0/1');
-	expect((await other.allTextContents()).slice(0, 4)).toEqual([
-		'Te1/0/1',
-		'Te1/0/2',
-		'Gi0/0/1',
-		'Gi0/0/2'
-	]);
+	await expect(other.first()).toHaveText('Gi0/0/1');
+	expect((await other.allTextContents()).slice(0, 3)).toEqual(['Gi0/0/1', 'Gi0/0/2', 'Gi1/0/1']);
 	expect(otherRequests.length).toBeGreaterThan(0);
-	await expect(page.getByText(/Page 1: 25 of 28 interfaces/)).toBeVisible();
+	await expect(page.getByText(/Page 1: 25 of 26 interfaces/)).toBeVisible();
 });
 
 test('WEB-T11, UI-016: graph cards in priority order, bounded pages, lazy bounded graphs', async ({
@@ -78,12 +84,12 @@ test('WEB-T11, UI-016: graph cards in priority order, bounded pages, lazy bounde
 	const cards = page.locator('article.graph-card');
 	await expect(cards).toHaveCount(12);
 	expect((await cards.locator('h3 a').allTextContents()).slice(0, 6)).toEqual([
+		'Gi0/0/3',
 		'Te1/0/1',
 		'Te1/0/2',
+		'Gi0/0/4',
 		'Gi0/0/1',
-		'Gi0/0/2',
-		'Gi0/0/3',
-		'Gi0/0/4'
+		'Gi0/0/2'
 	]);
 	expect(lists.some((q) => q.includes('limit=12'))).toBe(true);
 	expect(lists.every((q) => /limit=(12|500)\b/.test(q) || q.includes('interest='))).toBe(true);
@@ -95,7 +101,7 @@ test('WEB-T11, UI-016: graph cards in priority order, bounded pages, lazy bounde
 	expect(graphs.length).toBeLessThanOrEqual(12);
 	expect(graphs.every((q) => q.includes('max_points=120'))).toBe(true);
 	await page.getByRole('button', { name: 'Next' }).click();
-	await expect(cards.first().locator('h3 a')).not.toHaveText('Te1/0/1');
+	await expect(cards.first().locator('h3 a')).not.toHaveText('Gi0/0/3');
 	await expect(cards).toHaveCount(12);
 });
 

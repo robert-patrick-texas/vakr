@@ -41,7 +41,7 @@ class InterfaceCriteria:
         group_id: Interfaces of devices in this group.
         carrier: Circuits of this carrier (case-insensitive).
         wan_only: Only WAN circuits.
-        interest: Only this interest class (``primary`` is high priority).
+        interest: Only this tier; ``PRIMARY`` finds High priority too (E.42 #5).
     """
 
     site_id: SiteId | None = None

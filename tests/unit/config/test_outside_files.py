@@ -125,7 +125,7 @@ def test_cfgm_t12_a_person_can_ask_for_it(
     (root.config_dir / "config.toml").write_text("config_version = 2  # main\n")
     assert main(["config", "upgrade", "--include-outside"]) == 0
     assert "note: " + str(outside) not in capsys.readouterr().out
-    assert outside.read_text() == f"config_version = 3\n\n{NEW}"
+    assert outside.read_text() == f"config_version = 4\n\n{NEW}"
     (backup,) = (root.state_dir / "config-backups").iterdir()
     assert (backup / outside.relative_to("/")).read_text() == OLD
     assert (backup / "config.toml").read_text() == "config_version = 2  # main\n"
@@ -134,9 +134,9 @@ def test_cfgm_t12_a_person_can_ask_for_it(
 @pytest.mark.parametrize(
     ("name", "old", "new"),
     [
-        ("inventory.toml", OLD, f"config_version = 3\n\n{NEW}"),
-        ("policies.toml", RULES, "config_version = 3\n\n" + RULES.replace("provider", "carrier")),
-        ("config.toml", "config_version = 2\n", "config_version = 3\n"),
+        ("inventory.toml", OLD, f"config_version = 4\n\n{NEW}"),
+        ("policies.toml", RULES, "config_version = 4\n\n" + RULES.replace("provider", "carrier")),
+        ("config.toml", "config_version = 2\n", "config_version = 4\n"),
     ],
 )
 def test_cfgm_t12_a_link_stays_and_only_a_file_inside_is_rewritten(

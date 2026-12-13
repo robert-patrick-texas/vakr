@@ -78,7 +78,7 @@ def test_meta010_rows_become_entries_with_given_fields() -> None:
 
 
 def test_meta011_annotation_rows_and_high_priority_alias() -> None:
-    """META-007, META-011, META-013: annotation cells; ``high_priority`` aliases interest.
+    """META-007, META-011, META-013: annotation cells; ``high_priority`` sets interest.
 
     Args:
         None
@@ -95,7 +95,7 @@ def test_meta011_annotation_rows_and_high_priority_alias() -> None:
     )
     (note,) = parse_import(raw, "notes.csv", None, None).annotations
     assert (note.interest, note.wan_circuit, note.down_bps, note.display_rank) == (
-        InterestClass.PRIMARY, False, 100_500_000, 0)  # fmt: skip
+        InterestClass.HIGH, False, 100_500_000, 0)  # fmt: skip
     assert note.tags == ("isp", "transit")
     assert "interest" in note.given
     assert "alias" not in note.given  # export-only: never written
@@ -116,7 +116,7 @@ def test_every_cell_error_is_located_by_row_and_column() -> None:
     """
     raw = (b"device,ifname,interest,high_priority,sticky,down_mbps,capacity_override_bps,"
            b"display_rank,managed_by,uuid,tags\n"
-           b"e1,Gi1,primary,false,maybe,1E+11,12345678901234567890,-1,owner,not-a-uuid,bad tag\n"
+           b"e1,Gi1,primary,true,maybe,1E+11,12345678901234567890,-1,owner,not-a-uuid,bad tag\n"
            b",Gi2,,,,,,,,,\n")  # fmt: skip
     assert problems(raw, "notes.csv") == [
         "notes.csv: row 2, column sticky: expected true or false",

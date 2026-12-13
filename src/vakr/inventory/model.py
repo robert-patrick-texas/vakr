@@ -149,7 +149,8 @@ class AnnotationEntry:
         device: Device name.
         ifname: ``ifName`` of the interface, as the device reports it.
         tags: Tags added in vakr (META-013).
-        interest: Interest class; ``high_priority = true`` means ``primary``.
+        interest: The tier it is marked with, or ``None`` for not marked;
+            ``high_priority = true`` means ``high`` (E.42).
         wan_circuit: WAN-circuit flag.
         sticky: Sticky flag (LIFE-007).
         carrier: Carrier or ISP.
@@ -173,7 +174,7 @@ class AnnotationEntry:
     device: str
     ifname: str
     tags: tuple[str, ...] = ()
-    interest: InterestClass = InterestClass.SECONDARY
+    interest: InterestClass | None = None
     wan_circuit: bool = False
     sticky: bool = False
     carrier: str | None = None

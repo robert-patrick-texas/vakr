@@ -33,23 +33,25 @@ ANNOTATION_KEYS = frozenset({
 })  # fmt: skip
 
 
-def _interest(r: TableReader) -> InterestClass:
-    """Read ``interest`` and its alias ``high_priority`` (META-011), which must agree.
+def _interest(r: TableReader) -> InterestClass | None:
+    """Read ``interest`` and ``high_priority`` (META-011), which must agree (E.42 #7).
 
     Args:
         r: The table reader.
 
     Returns:
-        InterestClass: ``PRIMARY`` or ``SECONDARY``.
+        InterestClass | None: The mark, or ``None`` for not marked, which is also what
+        ``high_priority = false`` alone means: a file states the result, not a change.
 
     Raises:
         None
     """
     interest, high = fields.enum_value(r, "interest", InterestClass), r.boolean("high_priority")
-    implied = None if high is None else (InterestClass.PRIMARY if high else InterestClass.SECONDARY)
-    if interest is not None and implied is not None and interest is not implied:
+    if interest is None:
+        return InterestClass.HIGH if high else None
+    if high is not None and high is not (interest is InterestClass.HIGH):
         r.problem("high_priority", f"contradicts interest = {interest.value!r}")
-    return interest or implied or InterestClass.SECONDARY
+    return interest
 
 
 def parse_annotation(

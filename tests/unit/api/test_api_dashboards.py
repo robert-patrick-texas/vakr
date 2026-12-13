@@ -96,7 +96,7 @@ def test_ui004_an_admin_creates_reads_and_views_a_dashboard() -> None:
         1,
         "api",
         "private",
-        2,
+        3,
     )
     assert [w.kind for w in out.widgets] == ["pinned_interfaces", "interface_selection",
                                              "device_selection", "ranking"]  # fmt: skip

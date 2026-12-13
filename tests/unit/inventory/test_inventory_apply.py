@@ -253,7 +253,7 @@ def test_e19_claim_then_govern_then_release() -> None:
     claimed, changes = claim_interface(factory, doc(), "edge1.example.net", "gi0/0/0",
                                        "cli:netops", CLOCK)  # fmt: skip
     assert claimed.managed_by == FILE_OWNER
-    assert claimed.annotation.interest is InterestClass.PRIMARY
+    assert claimed.annotation.interest is InterestClass.HIGH
     assert claimed.annotation.carrier == "Example Carrier"
     assert "carrier: none -> Example Carrier" in changes
     with pytest.raises(ClaimError, match="already governed"):

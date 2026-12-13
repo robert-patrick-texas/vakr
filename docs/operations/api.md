@@ -179,7 +179,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/devices` | operator | The device list in Attention, Active, Offline order, with counts and health; `search`, `bucket` (repeatable), `freshness` (repeatable: `fresh`, `stale`, `never`), `collector` (devices that position has evidence for), `sort` (`status`, `name`, `site`, `age`), `include_retired`, and `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `admin_state` to browse by grouping; paged |
 | `GET /api/v1/devices/{device_uuid}` | operator | The device screen: facts, every position's verdict, warnings, the interface table |
 | `GET /api/v1/device-lookup?key=` | operator | The same device screen for an exact display name, else a device UUID, as `vakr status DEVICE` takes it; `key` is 1 to 1,024 characters; 404 `not_found` when nothing matches |
-| `GET /api/v1/devices/{device_uuid}/interfaces` | operator | The device's interfaces, sticky, WAN, and high-priority first; `search`, `sort`, `interest` (`primary` or `secondary`), `unclassified` (not yet classified, META-013), `collector`; paged |
+| `GET /api/v1/devices/{device_uuid}/interfaces` | operator | The device's interfaces, High priority first, then Primary; `search`, `sort`, `interest` (`high`; `primary`, which finds `high` too; or `secondary`), `unclassified` (not yet classified, META-013), `collector`; paged |
 | `GET /api/v1/devices/{device_uuid}/record` | operator | The device's editable record: the `[[devices]]` fields, `managed_by`, `managed_by_source`, `editable`, `version` |
 | `POST /api/v1/devices` | admin | Add a device (below): 201 with the record and any `warnings`; 422 naming each field |
 | `PATCH /api/v1/devices/{device_uuid}` | admin | `{"version": N, ...}` with the fields that change, `null` to clear one; 409 `managed_by_file` for a device the file manages, 409 `conflict` for a stale version |
@@ -187,7 +187,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `POST /api/v1/devices/move` | admin | `{"devices": [...], "site": "dal1"}` (`null` for no site): give 1 to 500 devices one site, all or nothing; answers `changed` and `unchanged` |
 | `POST /api/v1/devices/retire` | admin | `{"devices": [...]}`: retire 1 to 500 devices, all or nothing; answers `changed` and `unchanged` |
 | `GET /api/v1/devices/{device_uuid}/history/reachability` | operator | Latency, loss, jitter, and the per-probe smoke, one set per position (graph parameters below) |
-| `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `wan`, `interest`, `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
+| `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` (compared whole), `wan`, `interest` (as above), `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
 | `GET /api/v1/interfaces/{interface_uuid}` | operator | Identity and annotations (names, `ifIndex`, speeds, addresses, lifecycle, and the circuit: `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`) plus current values from one position |
 | `GET /api/v1/interfaces/{interface_uuid}/history/traffic` | operator | Inbound and outbound bit/s per position, with the capacity as one reference line, or one for each direction when they differ |
 | `GET /api/v1/interfaces/{interface_uuid}/history/packets` | operator | Packets per second |
@@ -196,8 +196,8 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/interfaces/{interface_uuid}/history/status` | operator | Admin and oper state as segments, last 7 days of the range |
 | `GET /api/v1/interfaces/{interface_uuid}/identity-history` | operator | Every identity decision, oldest first; paged |
 | `POST /api/v1/interfaces/{interface_uuid}/identity-resolution` | admin | Answers an identity review (below) |
-| `GET /api/v1/interfaces/{interface_uuid}/annotation` | operator | The annotation: interest, sticky, WAN, the circuit (as above), `capacity_override_bps`, comment, vakr `tags` apart from `description_tags`, `classified`, owner, `version` |
-| `PATCH /api/v1/interfaces/{interface_uuid}/annotation` | admin | `{"version": N, ...}` with the fields that change; `high_priority` is the alias of `interest` (META-011). Circuit rates are numbers in Mb/s with at most two decimals, such as `1.54`; `null` clears a field |
+| `GET /api/v1/interfaces/{interface_uuid}/annotation` | operator | The annotation: `interest` (the mark, or `null`), `keyword_interest` (what its description gives), `effective_interest` (the tier that counts), sticky, WAN, the circuit (as above), `capacity_override_bps`, comment, vakr `tags` apart from `description_tags`, `classified`, owner, `version` |
+| `PATCH /api/v1/interfaces/{interface_uuid}/annotation` | admin | `{"version": N, ...}` with the fields that change; `interest` is `high`, `primary`, `secondary`, or `null` for not marked; `high_priority` `true` means `high`, and `false` moves `high` to `primary` (META-011). Circuit rates are numbers in Mb/s with at most two decimals, such as `1.54`; `null` clears a field |
 | `POST /api/v1/interfaces/tags` | admin | `{"interfaces": [...], "add": [...], "remove": [...]}`: vakr tags on 1 to 500 interfaces, all or nothing; answers `changed` and `unchanged` |
 | `POST /api/v1/devices/{device_uuid}/rediscovery` | admin | A manual rediscovery (below): 202 with the queued operation and `Location`, or 200 with the one already queued or running; 409 `refused` with the reason |
 | `GET /api/v1/operations` | operator | Admin operations newest first; `device`, `state` (repeatable); paged |
@@ -214,7 +214,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/collectors/{collector_uuid}/health` | operator | One collector |
 | `GET /api/v1/rankings/utilization` | operator | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with the capacity in each direction (`in_capacity_bps`, `in_capacity_source`, `out_capacity_bps`, `out_capacity_source`), coverage and excluded interfaces |
 | `GET /api/v1/rankings/errors` | operator | Top N by valid error deltas, with errors per million packets when known |
-| `GET /api/v1/high-priority` | operator | Primary-interest interfaces in priority order; paged |
+| `GET /api/v1/high-priority` | operator | The High priority interfaces in list order; paged |
 | `GET /api/v1/wan-circuits` | operator | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
 | `GET /api/v1/search?q=` | operator | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
 | `GET /api/v1/exports/interfaces/{interface_uuid}/history/{kind}` | operator | The graph as a CSV or JSON file (`format`); same parameters as the graph |

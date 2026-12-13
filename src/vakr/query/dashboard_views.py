@@ -52,7 +52,7 @@ class CriteriaView:
         group: Group name, if filtered by group.
         carrier: Carrier, if filtered by carrier.
         wan_only: Only WAN circuits.
-        interest: ``primary`` or ``secondary``, if filtered by interest.
+        interest: ``high``, ``primary``, or ``secondary``, if filtered by interest.
         text: The whole filter in words, such as ``site Dallas DC1, WAN only``.
     """
 

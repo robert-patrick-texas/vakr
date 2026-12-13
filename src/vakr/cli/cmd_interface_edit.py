@@ -1,7 +1,7 @@
 """``vakr interface annotate`` and ``vakr interface tag``: classify interfaces in vakr (META-013).
 
 ``annotate DEVICE IFNAME`` sets an interface's annotation: interest
-(``--high-priority`` is the alias of ``--interest primary``, META-011),
+(``--high-priority`` is the same as ``--interest high``, META-011),
 sticky, WAN circuit, the circuit's carrier, IDs, type and rates (in Mb/s,
 E.41), capacity override, comment, and vakr tags. An option given as ``""`` clears its
 field. ``tag DEVICE IFNAME... --add T --remove T`` adds and removes vakr
@@ -65,8 +65,10 @@ def register_edits(actions: Any) -> None:
     note = actions.add_parser("annotate", help="set an interface's annotation (META-007)")
     note.add_argument("device", metavar="DEVICE", help="device name or UUID")
     note.add_argument("ifname", metavar="IFNAME", help="interface name, as the device reports it")
-    note.add_argument("--interest", choices=[c.value for c in InterestClass])
-    flags = (("high-priority", "the alias of --interest primary"), ("sticky", "keep monitoring"),
+    note.add_argument("--interest", choices=[*(c.value for c in InterestClass), ""], metavar="TIER",
+                      help=f"{', '.join(InterestClass)}; an empty text removes it")  # fmt: skip
+    flags = (("high-priority", "the same as --interest high; with --no-, High becomes primary"),
+             ("sticky", "keep monitoring"),
              ("wan-circuit", "a WAN circuit"))  # fmt: skip
     for flag, what in flags:
         note.add_argument(f"--{flag}", action=argparse.BooleanOptionalAction, help=what)

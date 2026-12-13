@@ -6,7 +6,8 @@ not the number (invariant 6). Fields therefore fall into two groups with
 different writers:
 
 - *observed* attributes come from SNMP discovery (``if_index``, names,
-  MAC, speeds, addresses, description-derived tags) and change only through
+  MAC, speeds, addresses, description-derived tags, and what the
+  description's keywords say) and change only through
   ``InterfaceRepository.update_observed``;
 - *owned* fields are the operator's (comment, tags, annotation) and change
   only through ``InterfaceRepository.update`` with an ownership check.
@@ -20,6 +21,7 @@ soft change that keeps every observation and history entry (META-009).
 Dependencies:
     dataclasses: Frozen, slotted records with ``__post_init__`` invariants.
     vakr.domain.checks, addressing, circuits, timestamps: Shared invariant checks.
+    vakr.domain.interest: The tier that counts (E.42).
 
 Safety:
     No field holds credentials. Descriptions are operator-visible text.
@@ -49,6 +51,7 @@ from vakr.domain.circuits import require_rate
 from vakr.domain.enums import CircuitType, InterestClass, InterfaceLifecycle
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId, SiteId, TagId
+from vakr.domain.interest import FromDescription, effective_interest
 from vakr.domain.ownership import ManagedBy, require_record
 from vakr.domain.timestamps import require_optional_utc, require_utc
 
@@ -65,6 +68,7 @@ INTERFACE_OBSERVED_FIELDS = (
     "if_high_speed",
     "addresses",
     "description_tags",
+    "from_description",
 )
 """Fields that discovery writes through ``update_observed``."""
 
@@ -91,10 +95,9 @@ INACTIVE_STATES = frozenset({InterfaceLifecycle.INACTIVE, InterfaceLifecycle.STA
 class InterfaceAnnotation:
     """Operator metadata about what an interface is for (META-007, META-011).
 
-    ``interest`` ``PRIMARY`` is the high-priority flag, not a second concept.
-
     Attributes:
-        interest: How often operators look at the interface.
+        interest: The tier a person or the file marked it with, or ``None`` when
+            not marked. ``Interface.interest`` is the tier that counts (E.42).
         sticky: Keep monitoring even when discovery stops seeing it.
         is_wan_circuit: The interface is a WAN circuit (``wan_circuit`` in files).
         carrier: ISP or carrier name.
@@ -111,7 +114,7 @@ class InterfaceAnnotation:
         display_rank: Ordering hint for lists; lower comes first.
     """
 
-    interest: InterestClass = InterestClass.SECONDARY
+    interest: InterestClass | None = None
     sticky: bool = False
     is_wan_circuit: bool = False
     carrier: str | None = None
@@ -138,7 +141,7 @@ class InterfaceAnnotation:
         Raises:
             ValidationError: If a field breaks its rule.
         """
-        require_enum(self.interest, InterestClass, "interest")
+        require_enum(self.interest, InterestClass, "interest", optional=True)
         require_bool(self.sticky, "sticky")
         require_bool(self.is_wan_circuit, "is_wan_circuit")
         require_name(self.carrier, "carrier", optional=True)
@@ -178,6 +181,7 @@ class Interface:
         tags: Tags added in vakr; never removed by a description change (META-013).
         description_tags: Tags derived from ``ifAlias`` keywords (META-012).
         annotation: Operator circuit and interest metadata.
+        from_description: What the keywords in ``ifAlias`` say (META-012).
         inactive_since: Start of the unbroken INACTIVE/STALE period (UTC); set
             exactly while ``lifecycle`` is INACTIVE or STALE (LIFE-003).
         version: Optimistic-concurrency version.
@@ -202,6 +206,7 @@ class Interface:
     tags: frozenset[TagId] = frozenset()
     description_tags: frozenset[TagId] = frozenset()
     annotation: InterfaceAnnotation = field(default_factory=InterfaceAnnotation)
+    from_description: FromDescription = field(default_factory=FromDescription)
     inactive_since: datetime | None = None
     version: int = 1
 
@@ -231,6 +236,7 @@ class Interface:
         require_uuid_set(self.tags, "tags")
         require_uuid_set(self.description_tags, "description_tags")
         require_instance(self.annotation, InterfaceAnnotation, "annotation")
+        require_instance(self.from_description, FromDescription, "from_description")
         require_utc(self.created_at, "created_at")
         require_utc(self.updated_at, "updated_at")
         require_order(self.created_at, self.updated_at, "updated_at")
@@ -241,3 +247,18 @@ class Interface:
                 field="inactive_since",
             )
         require_record(self.version, self.managed_by)
+
+    @property
+    def interest(self) -> InterestClass:
+        """The tier that counts: the mark, else the description's, else Other (E.42 #2).
+
+        Args:
+            None
+
+        Returns:
+            InterestClass: The tier.
+
+        Raises:
+            None
+        """
+        return effective_interest(self.annotation.interest, self.from_description)

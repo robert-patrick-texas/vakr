@@ -66,6 +66,8 @@ describe('12.3, UI-009: filters written back and read again', () => {
 	it('reads interface filters with WAN and interest', () => {
 		const f = readInterfaceFilters(new URLSearchParams('wan=true&interest=primary&sort=traffic'));
 		expect(f).toMatchObject({ wan: true, interest: 'primary', sort: 'traffic' });
+		const tier = (q: string) => readInterfaceFilters(new URLSearchParams(q)).interest;
+		expect([tier('interest=high'), tier('interest=low')]).toEqual(['high', null]);
 		expect(readInterfaceFilters(new URLSearchParams('wan=maybe')).wan).toBeUndefined();
 		const open = readInterfaceFilters(new URLSearchParams('unclassified=true'));
 		expect(open.unclassified).toBe(true); // META-013

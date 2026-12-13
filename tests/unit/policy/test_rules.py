@@ -147,8 +147,8 @@ def test_full_rule_with_settings_annotations_and_typed_fields() -> None:
         "adaptive_polling": True,
         "stale_after": 2592000.0,
     }
-    primary = ("interest", InterestClass.PRIMARY)
-    assert rule.annotations.items() == (primary, ("sticky", True), ("wan_circuit", True))
+    high = ("interest", InterestClass.HIGH)  # E.42 #7
+    assert rule.annotations.items() == (high, ("sticky", True), ("wan_circuit", True))
     physical, oper = rule.conditions[1:]
     assert [p.text for p in physical.patterns] == ["exact:true"]
     assert [p.text for p in oper.patterns] == ["exact:up", "exact:lower_layer_down"]
@@ -239,7 +239,7 @@ def test_annotation_alias_conflict_and_duplicates_are_reported() -> None:
         None
     """
     found = _problems(
-        {"name": "a", "annotations": {"interest": "primary", "high_priority": False}},
+        {"name": "a", "annotations": {"interest": "primary", "high_priority": True}},
         {"name": "b", "action": "include"},
         {"name": "b", "action": "exclude"},
     )
@@ -247,6 +247,9 @@ def test_annotation_alias_conflict_and_duplicates_are_reported() -> None:
     assert found[1] == "interface_policy.rules[2].name: duplicate rule name (also rule #2)"
     (low,) = rules({"name": "a", "annotations": {"high_priority": False}}).rules
     assert low.annotations.interest is InterestClass.SECONDARY
+    both = {"interest": "primary", "high_priority": False}  # Primary is not High priority: agrees
+    (agreed,) = rules({"name": "a", "annotations": both}).rules
+    assert agreed.annotations.interest is InterestClass.PRIMARY
 
 
 @pytest.mark.parametrize(

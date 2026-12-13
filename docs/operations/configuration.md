@@ -87,9 +87,9 @@ Useful commands: `vakr config show-effective --sources` prints every effective v
 |---|---|---|---|
 | `keyword` | str (pattern) | required | One word of letters and digits, matched case-insensitively against whole description tokens; prefix exact: to match case, or re: for a bounded regular expression that must match one whole token (POLICY-005). |
 | `tag` | str | required | Tag applied to interfaces whose description contains the keyword. |
-| `interest` | enum: primary \| secondary | optional | Interest class to assign (META-011). Omit it to leave interest to annotations and policy rules. |
-| `wan_circuit` | bool | default false | Mark matching interfaces as WAN circuits. |
-| `sticky` | bool | default false | Pin matching interfaces to the top of the device's interface list. |
+| `interest` | enum: primary \| secondary | optional | Tier to give: primary or secondary (META-011). Only a mark on the interface gives high. Omit it to give none. |
+| `wan_circuit` | bool | default false | List matching Primary interfaces with the WAN circuits, above other Primary ones. The WAN page shows only interfaces marked there. |
+| `sticky` | bool | default false | List matching interfaces first in their rank (Appendix E.42). |
 
 Packaged entries:
 

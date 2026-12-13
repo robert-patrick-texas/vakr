@@ -25,6 +25,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { errorsAt, ratesAt } from '#lib/charts/point.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
+	import { markerWord } from '#lib/format/tiers.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { CARD_POINTS, interfaceGraphQuery, type GraphParams } from '#lib/query/reads-history.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -99,9 +100,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 <article class="card graph-card" bind:this={card} data-interface={row.ref.name}>
 	<h3>
 		<Link href={interfaceHref(row.ref.interface_id, range)}>{row.ref.name}</Link>
-		{#each row.ref.markers as m (m)}<span class="tag">
-				{m === 'primary' ? 'High priority' : m}
-			</span>{/each}
+		{#each row.ref.markers as m (m)}<span class="tag">{markerWord(m)}</span>{/each}
 	</h3>
 	<p class="now" data-testid="figures">
 		<span>In <ReadingText reading={now.in} compact /></span>

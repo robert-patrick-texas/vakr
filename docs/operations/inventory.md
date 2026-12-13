@@ -9,7 +9,7 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 `/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has four kinds of table. Every key is optional except where noted.
 
 ```toml
-config_version = 3            # the format of this file; `vakr config upgrade` maintains it
+config_version = 4            # the format of this file; `vakr config upgrade` maintains it
 
 # Regions group sites. One may be inside another, at most 16 deep.
 [[regions]]
@@ -56,9 +56,9 @@ interval = "120s"
 [[interface_annotations]]
 device = "edge1.example.net"  # required: a [[devices]] entry in this file
 ifname = "Gi0/0/0"            # required: ifName as the device reports it
-high_priority = true          # same as interest = "primary"
+interest = "high"             # high | primary | secondary; leave it out for "not marked"
 wan_circuit = true
-sticky = true                 # list it first on device pages
+sticky = true                 # list it first in its group
 carrier = "Example Carrier"
 carrier_circuit_id = "CKT-0001"
 enterprise_circuit_id = "ENT-0001" # your own ID; both ends of a circuit may have the same one
@@ -104,6 +104,8 @@ When a release changes the format, you do not edit the file yourself:
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
 - **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It changes only the lines it must, so your comments, their places, and the order of the tables stay; a comment at the end of a line that it removes goes with the line. It shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
 - **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
+
+Version 4 made three tiers of interfaces ([the three tiers](policies.md#the-three-tiers)). In an older file, `primary` was the High priority mark, so `interest = "primary"` of an annotation becomes `interest = "high"`. State `config_version = 4` in a new file: without it, vakr reads `interest = "primary"` as `high`. `interest = "secondary"` had no effect before; now it marks the interface Other, and a keyword in its description no longer counts.
 
 Version 3 renamed three keys: a site's `timezone` is `time_zone`, and an annotation's `provider` and `circuit_id` are `carrier` and `carrier_circuit_id`. A file that states version 3 and still uses an old name is refused, and the message gives the new one.
 
@@ -176,7 +178,7 @@ Interfaces come from discovery, so they exist only after a device has been polle
 ```text
 $ sudo vakr interface claim edge1.example.net Gi0/0/0
 claimed edge1.example.net Gi0/0/0 (0190c2…) for inventory.toml
-  interest: secondary -> primary
+  interest: none -> high
   is_wan_circuit: False -> True
   carrier: none -> Example Carrier
 ```
@@ -252,7 +254,13 @@ $ sudo vakr interface tag edge1.example.net Gi0/0/4 Gi0/0/5 --add uplink --remov
 tagged 2 interface(s), 0 already so
 ```
 
-The annotation fields are the file's: `interest` (`--high-priority` is the same as `--interest primary`, META-011), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
+The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
+
+**The tier** is `interest`: `high`, `primary` or `secondary`, which the pages call High priority, Primary and Other ([the three tiers](policies.md#the-three-tiers)).
+
+- `--high-priority` is the same as `--interest high`. `--no-high-priority` moves a High priority interface to Primary and leaves any other as it is.
+- `--interest ""` removes the mark. Then the description's keyword decides, and without one the interface is Other.
+- In `inventory.toml`, leave `interest` out for "not marked". `high_priority = true` means `interest = "high"`, and `false` alone means not marked.
 
 **A circuit's rates** are in Mb/s, as the interface sees them: traffic downloads into an interface and uploads out of it. vakr measures inbound traffic against `down_mbps` and outbound against `up_mbps`.
 
@@ -263,7 +271,7 @@ The annotation fields are the file's: `interest` (`--high-priority` is the same 
 
 `contracted_bps`, in bit/s, was the only rate before. The update sets both rates from it, rounded to 0.01 Mb/s: 1544000 becomes 1.54. `vakr config upgrade` does the same in `inventory.toml`. A contracted rate above 10,000,000 Mb/s stops the upgrade of the file, because it can only be a typing error: correct it and run the command again.
 
-An interface is **not yet classified** when it has no primary, sticky, or WAN annotation, no vakr tag, and no description tag. The interface list and each device page filter for these, so you can work through them, select several, and tag them at once (up to 500 per change, all or nothing). An interface `inventory.toml` governs (claimed, above) is refused, naming the file.
+An interface is **not yet classified** when it is not marked with a tier, sticky, or as a WAN circuit, and has no vakr tag and no description tag. One marked Other is classified. The interface list and each device page filter for these, so you can work through them, select several, and tag them at once (up to 500 per change, all or nothing). An interface `inventory.toml` governs (claimed, above) is refused, naming the file.
 
 ## Interface identity after rediscovery
 
@@ -378,13 +386,14 @@ An annotation CSV:
 ```text
 device,ifname,interest,wan_circuit,carrier,carrier_circuit_id,down_mbps,up_mbps,tags
 edge1.example.net,Gi0/0/1,primary,true,Example Carrier,CKT-0002,100,20,isp;transit
-edge1.example.net,Gi0/0/2,secondary,false,,,,,
+edge1.example.net,Gi0/0/2,high,false,,,,,
 ```
 
 - Save the file as **CSV UTF-8**. The first row names the columns; the order and the case of the names do not matter, but an unknown or repeated column is refused. The old names `provider`, `circuit_id` and `contracted_bps` are refused too, and the message gives the new ones. `contracted_bps` was in bit/s; `down_mbps` and `up_mbps` are in Mb/s.
-- The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` (`true` or `false`) may stand in for `interest`.
+- The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` may stand in for `interest`: `true` means `high`, and `false` means not marked.
+- **Don't import a CSV with an `interest` column from a release without the three tiers** (its `inventory.toml` was version 3 or older). There `primary` meant High priority, and `secondary` stood for every interface that nobody marked. A CSV has no version, so vakr can't tell. Export again, or delete the `interest` column.
 - **A column you leave out keeps what is stored.** A CSV with only `name` and `comment` changes comments and nothing else (name the kind: `--kind devices`).
-- **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, `secondary`. Every device needs an address, so `address` cannot be empty.
+- **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, no mark. Every device needs an address, so `address` cannot be empty.
 - Separate tags and groups with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
 - A cell that starts with `'` followed by `=`, `+`, `-`, or `@` is read without the `'`. Exports add it so a spreadsheet does not run such a cell as a formula.
 

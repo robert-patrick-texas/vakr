@@ -288,7 +288,7 @@ def test_bad_facts_are_reported_with_paths(
         "[[interfaces]]\ndevice = { site = 'nyc01' }\n"
         "interface = { ifname = 'Gi0/0/0', oper_status = 'sideways',"
         " addresses = ['300.1.1.1/24'], ifindex = 0, mtu = 1500 }\n"
-        "annotations = { interest = 'primary', high_priority = false }\n"
+        "annotations = { interest = 'primary', high_priority = true }\n"
     )
     status, _out, err = _run(
         capsys, "policy", "explain", "--facts", str(facts), "--config-dir", str(tmp_path)
@@ -358,3 +358,41 @@ def test_policy_without_subcommand_is_a_usage_error(capsys: pytest.CaptureFixtur
     status, _out, err = _run(capsys, "policy")
     assert status == 2
     assert "explain" in err
+
+
+@pytest.mark.parametrize(
+    ("annotations", "interest"),
+    [
+        ("", "primary"),
+        ("high_priority = false", "primary"),  # "not High priority" is not a mark of Other
+        ("high_priority = true", "high"),
+        ("interest = 'secondary'", "secondary"),
+    ],
+)
+def test_e42_a_fact_marks_a_tier_as_the_inventory_file_does(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, annotations: str, interest: str
+) -> None:
+    """E.42 #2, #7: the mark, then the keyword; ``false`` alone leaves the interface not marked.
+
+    Args:
+        capsys: Pytest output capture.
+        tmp_path: Directory for the facts; its configuration is empty.
+        annotations: The fact's annotations.
+        interest: The tier that explain gives.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    facts = tmp_path / "facts.toml"
+    facts.write_text(
+        "[[interfaces]]\ndevice = { name = 'r1' }\n"
+        "interface = { ifindex = 1, ifname = 'Gi1', ifalias = 'WAN uplink' }\n"
+        f"annotations = {{ {annotations} }}\n"
+    )
+    argv = ["policy", "explain", "--facts", str(facts), "--config-dir", str(tmp_path), "--json"]
+    status, out, err = _run(capsys, *argv)
+    assert status == 0, err
+    assert json.loads(out)["explanations"][0]["decision"]["interest"] == interest

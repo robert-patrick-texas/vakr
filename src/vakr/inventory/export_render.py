@@ -30,7 +30,7 @@ from decimal import Decimal
 
 from vakr.config import project
 from vakr.domain.circuits import bps_to_mbps
-from vakr.domain.enums import AdminState, InterestClass
+from vakr.domain.enums import AdminState
 from vakr.domain.inventory import Site
 from vakr.domain.regions import Region
 from vakr.inventory.csv_codec import write_rows
@@ -186,7 +186,7 @@ def _annotation_pairs(stored: StoredInterface) -> list[tuple[str, object]]:
     i, a = stored.interface, stored.interface.annotation
     return [
         ("device", stored.device), ("ifname", i.if_name), ("uuid", str(i.id)),
-        ("interest", None if a.interest is InterestClass.SECONDARY else a.interest.value),
+        ("interest", a.interest.value if a.interest else None),
         ("wan_circuit", a.is_wan_circuit), ("sticky", a.sticky), ("carrier", a.carrier),
         ("carrier_circuit_id", a.carrier_circuit_id),
         ("enterprise_circuit_id", a.enterprise_circuit_id), ("circuit_type", a.circuit_type),
@@ -276,6 +276,5 @@ def export_csv(found: ExportSet, kind: str) -> str:
         header = [c for c in ANNOTATION_COLUMNS if c != "high_priority"]
         records = [dict(_annotation_pairs(i)) | {
             "managed_by": str(i.interface.managed_by), "alias": i.interface.if_alias,
-            "interest": i.interface.annotation.interest.value,
         } for i in found.interfaces]  # fmt: skip
     return write_rows(header, [[_cell(r.get(c)) for c in header] for r in records])

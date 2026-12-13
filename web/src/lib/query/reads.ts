@@ -77,7 +77,7 @@ export function deviceQuery(id: string) {
 }
 
 /**
- * One page of a device's interfaces, sticky, WAN, and high-priority first (UI-006, UI-017).
+ * One page of a device's interfaces, High priority first, then Primary (UI-006, UI-017).
  *
  * @param id - Device UUID.
  * @param query - Search, sort, page size, and cursor.
@@ -179,7 +179,7 @@ export function errorRankingQuery(query: RankingQuery) {
 }
 
 /**
- * One page of primary-interest interfaces (UI-008 high-priority panel).
+ * One page of High priority interfaces (UI-008 high-priority panel).
  *
  * @param cursor - Page cursor.
  * @param limit - Page size.

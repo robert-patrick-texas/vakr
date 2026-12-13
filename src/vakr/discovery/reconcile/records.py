@@ -37,6 +37,7 @@ from vakr.discovery.model import DiscoveredInterface
 from vakr.domain.control import IdentityHistoryEntry
 from vakr.domain.enums import IdentityDecisionSource, InterfaceLifecycle, ReconcileOutcome
 from vakr.domain.ids import DeviceId, IdentityHistoryId, InterfaceId, TagId, new_id
+from vakr.domain.interest import FromDescription
 from vakr.domain.interfaces import INACTIVE_STATES, Interface
 from vakr.domain.ownership import API_MANAGED
 from vakr.logic.lifecycle import apply_evidence, tick
@@ -46,6 +47,9 @@ from vakr.logic.lifecycle_model import (
     LifecycleRecord,
     LifecycleSource,
 )
+
+type Described = tuple[frozenset[TagId], FromDescription]
+"""What a description's keywords give: their tags, and the tier and flags (META-012, E.42)."""
 
 MAX_EVIDENCE = 16
 """Evidence items kept per history entry or review (E.26); the rest are summarised."""
@@ -125,7 +129,7 @@ def _mac(row: DiscoveredInterface, old: str | None) -> str | None:
 
 
 def observed(
-    stored: Interface, row: DiscoveredInterface, tags: frozenset[TagId] | None,
+    stored: Interface, row: DiscoveredInterface, described: Described | None,
     addresses_complete: bool, now: datetime,
 ) -> Interface:  # fmt: skip
     """Refresh a stored interface's observed fields from a row.
@@ -133,7 +137,8 @@ def observed(
     Args:
         stored: The matched identity.
         row: Its discovered row.
-        tags: Description-derived tags, or ``None`` when ``ifAlias`` is unknown.
+        described: What its description's keywords give, or ``None`` when
+            ``ifAlias`` is unknown; then the stored values stay.
         addresses_complete: Whether IP-MIB answered completely.
         now: Discovery time (UTC).
 
@@ -144,6 +149,7 @@ def observed(
     Raises:
         None
     """
+    tags, said = described or (stored.description_tags, stored.from_description)
     return replace(
         stored,
         if_index=row.if_index,
@@ -155,7 +161,8 @@ def observed(
         if_speed=_keep(row.if_speed, stored.if_speed),
         if_high_speed=_keep(row.if_high_speed, stored.if_high_speed),
         addresses=row.addresses if addresses_complete else stored.addresses,
-        description_tags=stored.description_tags if tags is None else tags,
+        description_tags=tags,
+        from_description=said,
         updated_at=max(now, stored.updated_at),
     )
 
@@ -176,14 +183,14 @@ def first_lifecycle(row: DiscoveredInterface) -> InterfaceLifecycle:
 
 
 def new_interface(
-    device_id: DeviceId, row: DiscoveredInterface, tags: frozenset[TagId], now: datetime
+    device_id: DeviceId, row: DiscoveredInterface, described: Described | None, now: datetime
 ) -> Interface:
     """Create a new, API-managed identity for a row (E.19: discovered interfaces start API-managed).
 
     Args:
         device_id: The device.
         row: The row.
-        tags: Description-derived tags.
+        described: What its description's keywords give, or ``None`` when ``ifAlias`` is unknown.
         now: Discovery time (UTC).
 
     Returns:
@@ -194,12 +201,13 @@ def new_interface(
         ValidationError: If the agent reported a value the domain rejects.
     """
     lifecycle = first_lifecycle(row)
+    tags, said = described or (frozenset(), FromDescription())
     return Interface(
         id=new_id(InterfaceId), device_id=device_id, if_index=row.if_index,
         if_name=row.if_name or "", if_descr=row.if_descr or "", if_alias=row.if_alias or "",
         lifecycle=lifecycle, managed_by=API_MANAGED, created_at=now, updated_at=now,
         if_type=row.if_type, mac=row.mac, if_speed=row.if_speed, if_high_speed=row.if_high_speed,
-        addresses=row.addresses, description_tags=tags,
+        addresses=row.addresses, description_tags=tags, from_description=said,
         inactive_since=now if lifecycle in INACTIVE_STATES else None,
     )  # fmt: skip
 

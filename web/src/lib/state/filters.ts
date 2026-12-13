@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import { TIER_VALUES } from '#lib/format/tiers.ts';
 import type { DeviceQuery, InterfaceQuery } from '#lib/query/reads.ts';
 
 /** The read side of URL parameters (SvelteKit's `page.url.searchParams` is read-only). */
@@ -109,7 +110,7 @@ export function readInterfaceFilters(params: Params): InterfaceQuery {
 		group: uuid(params, 'group'),
 		carrier: params.get('carrier')?.slice(0, MAX_TEXT) || null,
 		wan: wan === 'true' ? true : wan === 'false' ? false : undefined,
-		interest: oneOf(params.get('interest'), ['primary', 'secondary'] as const),
+		interest: oneOf(params.get('interest'), TIER_VALUES),
 		lifecycle: oneOf(params.get('lifecycle'), LIFECYCLES),
 		include_retired: params.get('include_retired') === 'true',
 		unclassified: params.get('unclassified') === 'true' ? true : undefined,

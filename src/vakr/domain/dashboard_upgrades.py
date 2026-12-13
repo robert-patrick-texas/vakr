@@ -53,7 +53,31 @@ def _carrier(widgets: list[Any]) -> list[Any]:
     return out
 
 
-UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {1: _carrier}
+def _high_priority(widgets: list[Any]) -> list[Any]:
+    """Schema 2 to 3: the interest ``primary``, which meant High priority, is ``high`` (E.42 #13).
+
+    Anything that is not the shape schema 2 wrote passes unchanged, as in schema 1.
+
+    Args:
+        widgets: Schema-2 widgets.
+
+    Returns:
+        list[Any]: The same widgets in schema 3.
+
+    Raises:
+        None
+    """
+    out = []
+    for widget in widgets:
+        criteria = widget.get("criteria") if isinstance(widget, dict) else None
+        if isinstance(criteria, dict) and criteria.get("interest") == "primary":
+            out.append({**widget, "criteria": {**criteria, "interest": "high"}})
+        else:
+            out.append(widget)
+    return out
+
+
+UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {1: _carrier, 2: _high_priority}
 """Upgrade steps, by the schema they upgrade from."""
 
 

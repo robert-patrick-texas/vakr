@@ -139,7 +139,7 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
         'address = "192.0.2.20"', 'site = "dal1"', 'credential = "network-v2c"',
         'interval = "2m"', 'reachability = "snmp_fallback"', "",
         "# file:inventory.toml", "[[interface_annotations]]", 'device = "edge1.example.net"',
-        'ifname = "Gi0/0/0"', 'uuid = "U"', 'interest = "primary"', "wan_circuit = true",
+        'ifname = "Gi0/0/0"', 'uuid = "U"', 'interest = "high"', "wan_circuit = true",
         'carrier = "Example Carrier"', 'carrier_circuit_id = "CKT-0001"',
         "down_mbps = 100", "up_mbps = 100", "",
     ])  # fmt: skip

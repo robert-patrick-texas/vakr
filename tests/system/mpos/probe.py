@@ -1,4 +1,4 @@
-"""Read what one node knows, inside its container (MPOS-T01, MPOS-T02, MPOS-T04, MPOS-T05).
+"""Read what one node knows, inside its container (MPOS-T01, T02, T04 to T06).
 
 The harness runs this with the package's own interpreter,
 ``/opt/vakr/venv/bin/python /mpos/probe.py WHAT``, so it needs nothing the
@@ -17,7 +17,9 @@ shell to compare:
   ``telemetry.db`` in one read transaction (MPOS-T02's counts and
   duplicate UUIDs);
 - ``digest``: the replicated metadata's digest, as the replication state
-  answers it (MPOS-T05's convergence), run as the ``vakr`` user.
+  answers it (MPOS-T05's convergence), run as the ``vakr`` user;
+- ``tiers``: per interest class, ``interest interfaces`` (MPOS-T06), and
+  ``port NAME``: the first interface of a device, by name.
 
 Dependencies:
     json, sqlite3, statistics, subprocess, uuid: Standard library.
@@ -25,8 +27,8 @@ Dependencies:
     vakr.adapters.sqlite.metadata: The replica's digest.
 
 Safety:
-    Read-only: the telemetry database is opened with ``mode=ro``, the
-    metadata store is only read, and the API calls are GETs. Nothing
+    Read-only: the databases are opened with ``mode=ro``, or only read
+    through the metadata store, and the API calls are GETs. Nothing
     printed carries a credential.
 
 Example:
@@ -49,6 +51,12 @@ SOCKET = "/run/vakr/api.sock"
 TELEMETRY = "/var/lib/vakr/telemetry.db"
 METADATA = "/var/lib/vakr/metadata.db"
 FAMILIES = ("obs_icmp", "obs_poll", "obs_snmp", "obs_iface")
+QUERIES = {
+    "tiers": "SELECT interest, count(*) FROM interface GROUP BY 1 ORDER BY 1",
+    "port": "SELECT min(i.if_name) FROM interface i JOIN device d ON d.id = i.device_id "
+            "WHERE d.name = ?",
+}  # fmt: skip
+"""What MPOS-T06 reads of ``metadata.db``: plain SQL, which both releases answer."""
 
 
 def status_rows() -> list[dict[str, Any]]:
@@ -186,11 +194,33 @@ def print_digest() -> int:
     return 0
 
 
+def print_metadata(query: str, *values: str) -> int:
+    """Print the rows of one query on ``metadata.db``, whatever release wrote it (MPOS-T06).
+
+    Args:
+        query: The query.
+        *values: Its bound values.
+
+    Returns:
+        int: 0.
+
+    Raises:
+        sqlite3.Error: If the database cannot be read.
+    """
+    db = sqlite3.connect(f"file:{METADATA}?mode=ro", uri=True)
+    try:
+        for row in db.execute(query, values):
+            print("\t".join(str(value) for value in row))
+    finally:
+        db.close()
+    return 0
+
+
 def main(argv: Sequence[str]) -> int:
     """Run one probe command.
 
     Args:
-        argv: ``status``, ``latency NAME``, ``rows``, or ``digest``.
+        argv: ``status``, ``latency NAME``, ``rows``, ``digest``, ``tiers``, or ``port NAME``.
 
     Returns:
         int: The command's status; 2 for a usage error.
@@ -207,7 +237,10 @@ def main(argv: Sequence[str]) -> int:
             return print_rows()
         case ["digest"]:
             return print_digest()
-    print("usage: probe.py status | latency NAME | rows | digest", file=sys.stderr)
+        case ["tiers" | "port" as what, *values]:
+            return print_metadata(QUERIES[what], *values)
+    print("usage: probe.py status | latency NAME | rows | digest | tiers | port NAME",
+          file=sys.stderr)  # fmt: skip
     return 2
 
 

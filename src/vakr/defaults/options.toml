@@ -28,7 +28,7 @@
 # purpose, like changelog headings (VER-003).
 
 [catalog]
-config_version = 3
+config_version = 4
 
 [[options]]
 key = "profile.name"
@@ -318,17 +318,17 @@ description = "Tag applied to interfaces whose description contains the keyword.
 [options.fields.interest]
 type = "enum"
 choices = ["primary", "secondary"]
-description = "Interest class to assign (META-011). Omit it to leave interest to annotations and policy rules."
+description = "Tier to give: primary or secondary (META-011). Only a mark on the interface gives high. Omit it to give none."
 
 [options.fields.wan_circuit]
 type = "bool"
 default = false
-description = "Mark matching interfaces as WAN circuits."
+description = "List matching Primary interfaces with the WAN circuits, above other Primary ones. The WAN page shows only interfaces marked there."
 
 [options.fields.sticky]
 type = "bool"
 default = false
-description = "Pin matching interfaces to the top of the device's interface list."
+description = "List matching interfaces first in their rank (Appendix E.42)."
 
 # Scheduler and polling defaults (milestone M3, blueprint 8.11 and Appendix E.25).
 # A device's own interval and strategy take precedence over the [polling] defaults.

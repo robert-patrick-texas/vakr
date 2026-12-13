@@ -145,7 +145,7 @@ def _annotations(table: object, path: str, issues: list[PolicyIssue]) -> Annotat
     """
     reader = TableReader(table, path, issues, _ANNOTATION_KEYS)
     return Annotations(
-        interest=read_interest(reader),
+        interest=read_interest(reader, not_high=None),
         sticky=reader.boolean("sticky"),
         wan_circuit=reader.boolean("wan_circuit"),
         display_rank=reader.integer("display_rank", -1_000_000, 1_000_000),

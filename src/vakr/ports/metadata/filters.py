@@ -60,7 +60,7 @@ class InterfaceFilter:
     Attributes:
         device_id: Only interfaces of this device.
         lifecycle: Only interfaces in this state; overrides ``include_retired``.
-        interest: Only interfaces of this interest class.
+        interest: Only interfaces of this tier; ``PRIMARY`` finds ``HIGH`` too (E.42).
         tag_id: Only interfaces with this tag, operator-added or description-derived.
         is_wan_circuit: Only WAN circuits (``True``) or only non-WAN (``False``).
         include_retired: Include ``RETIRED`` interfaces when ``lifecycle`` is ``None``.

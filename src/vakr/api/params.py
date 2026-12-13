@@ -53,6 +53,9 @@ Search = Annotated[
 Region = Annotated[
     UUID | None, Query(description="Region UUID; every region inside it counts too.")
 ]
+Interest = Annotated[
+    InterestClass | None, Query(description="Only this tier; primary finds high too.")
+]
 Collector = Annotated[UUID | None, Query(description="Show this collector's (position's) values.")]
 DEFAULT_LIMIT = DEFAULT_PAGE_LIMIT
 
@@ -180,7 +183,7 @@ def interface_scope(
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
     circuit: Circuit = NO_CIRCUIT_FILTER,
     wan: Annotated[bool, Query(description="Only WAN circuits.")] = False,
-    interest: Annotated[InterestClass | None, Query(description="primary = high priority.")] = None,
+    interest: Interest = None,
     lifecycle: InterfaceLifecycle | None = None,
     include_retired: bool = False,
 ) -> InterfaceScope:
@@ -192,7 +195,7 @@ def interface_scope(
         group: Only interfaces of devices in this group.
         circuit: Only circuits of this carrier, and with this enterprise circuit ID.
         wan: Only WAN circuits.
-        interest: Only this interest class.
+        interest: Only this tier; ``primary`` finds High priority too (E.42 #5).
         lifecycle: Only this lifecycle state.
         include_retired: Include retired interfaces and devices.
 

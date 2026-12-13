@@ -78,7 +78,7 @@ def test_web_t01_device_list_order_and_hidden_retired(served: tuple[Install, Any
 
 
 def test_web_t02_t03_t11_core1_interfaces_priority_first(served: tuple[Install, Any]) -> None:
-    """WEB-T02, WEB-T03, WEB-T11, UI-006, UI-017: 30 interfaces, sticky and WAN first.
+    """WEB-T02, WEB-T03, WEB-T11, UI-006, UI-017: 30 interfaces, by rank (E.42 #4).
 
     Args:
         served: The install and client.
@@ -94,7 +94,7 @@ def test_web_t02_t03_t11_core1_interfaces_priority_first(served: tuple[Install, 
     detail = client.get(f"/api/v1/devices/{core1}").json()
     assert detail["interfaces_total"] == 30
     names = [i["name"] for i in detail["interfaces"]]
-    assert names[:6] == ["Te1/0/1", "Te1/0/2", "Gi0/0/1", "Gi0/0/2", "Gi0/0/3", "Gi0/0/4"]
+    assert names[:6] == ["Gi0/0/3", "Te1/0/1", "Te1/0/2", "Gi0/0/4", "Gi0/0/1", "Gi0/0/2"]
     page = client.get(f"/api/v1/devices/{core1}/interfaces", params={"limit": 12}).json()
     assert len(page["rows"]) == 12
     assert page["page"]["next_cursor"] is not None

@@ -7,6 +7,7 @@ position whose values are shown; page size.
 Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 -->
 <script lang="ts">
+	import { TIER_VALUES, TIERS } from '#lib/format/tiers.ts';
 	import type { InterfaceQuery } from '#lib/query/reads.ts';
 	import { PAGE_SIZES, type FilterOptions } from '#lib/state/filters.ts';
 
@@ -108,8 +109,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 					set({ interest: (e.currentTarget.value || null) as InterfaceQuery['interest'] })}
 			>
 				<option value="">Any</option>
-				<option value="primary">High priority</option>
-				<option value="secondary">Other</option>
+				{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
 			</select>
 		</label>
 		<label>

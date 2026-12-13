@@ -1,6 +1,6 @@
 <!--
 @component
-High-priority interfaces: every primary-interest interface in priority order (UI-008, META-011).
+High-priority interfaces: every interface marked High priority (UI-008, META-011, E.42).
 
 Paged by the API, refreshed every 30 s, with current values from the local
 collector unless another position is chosen.
@@ -33,7 +33,7 @@ collector unless another position is chosen.
 <PageStatus
 	state={shown}
 	label="High-priority interfaces"
-	emptyText="No interface is marked high priority (interest = primary)."
+	emptyText="No interface is marked High priority."
 >
 	{#snippet children(d)}
 		<InterfaceTable

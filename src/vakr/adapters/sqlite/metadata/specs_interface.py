@@ -2,7 +2,10 @@
 
 One row per logical interface; its UUID, not ``ifIndex``, is the identity
 (invariant 6). ``inactive_since`` (schema 7) holds the start of the stale
-clock, so no other column's change can restart it (LIFE-003). Both tag
+clock, so no other column's change can restart it (LIFE-003).
+``interest_mark`` and the ``keyword_`` columns (schema 12) are what decides
+the tier, and ``interest`` is the tier that counts, worked out at each
+write, so the filter reads one column (E.42). Both tag
 sets live in ``interface_tag``, told apart by ``kind``, because a
 description change may replace description-derived tags but must never
 remove an operator's (META-013). The filter hides retired interfaces
@@ -43,6 +46,7 @@ from vakr.adapters.sqlite.metadata.specs import (
 )
 from vakr.domain.enums import CircuitType, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.domain.interest import FromDescription, interest_found
 from vakr.domain.interfaces import INTERFACE_FIXED_FIELDS, Interface, InterfaceAnnotation
 from vakr.domain.json_values import canonical_json
 from vakr.ports.metadata.filters import InterfaceFilter
@@ -50,7 +54,8 @@ from vakr.ports.metadata.filters import InterfaceFilter
 _INTERFACE_COLUMNS = (
     "id", "device_id", "if_index", "if_name", "if_descr", "if_alias", "if_type", "mac",
     "if_speed", "if_high_speed", "addresses", "lifecycle", "inactive_since", "comment",
-    "interest", "sticky", "is_wan_circuit", "carrier", "carrier_circuit_id",
+    "interest", "interest_mark", "keyword_interest", "keyword_sticky", "keyword_wan_circuit",
+    "sticky", "is_wan_circuit", "carrier", "carrier_circuit_id",
     "enterprise_circuit_id", "circuit_type", "port_bps", "down_bps", "up_bps",
     "capacity_override_bps", "site_override", "public_dashboard", "display_rank", *OWNER_COLUMNS,
     "created_at", "updated_at", "version",
@@ -69,11 +74,12 @@ def _encode_interface(i: Interface) -> tuple[object, ...]:
     Raises:
         None
     """
-    a = i.annotation
+    a, said = i.annotation, i.from_description
     return (
         i.id.bytes, i.device_id.bytes, i.if_index, i.if_name, i.if_descr, i.if_alias, i.if_type,
         i.mac, i.if_speed, i.if_high_speed, canonical_json(list(i.addresses)).decode(),
-        i.lifecycle.value, _optional_time(i.inactive_since), i.comment, a.interest.value,
+        i.lifecycle.value, _optional_time(i.inactive_since), i.comment, i.interest.value,
+        a.interest, said.interest, said.sticky, said.is_wan_circuit,
         a.sticky, a.is_wan_circuit, a.carrier, a.carrier_circuit_id,
         a.enterprise_circuit_id, a.circuit_type, a.port_bps, a.down_bps, a.up_bps,
         a.capacity_override_bps, optional_blob(a.site_override), a.public_dashboard,
@@ -97,7 +103,7 @@ def _decode_interface(r: sqlite3.Row, links: Links) -> Interface:
         StorageError: If an ID or timestamp column is not valid.
     """
     annotation = InterfaceAnnotation(
-        interest=InterestClass(r["interest"]), sticky=bool(r["sticky"]),
+        interest=_optional_interest(r["interest_mark"]), sticky=bool(r["sticky"]),
         is_wan_circuit=bool(r["is_wan_circuit"]), carrier=r["carrier"],
         carrier_circuit_id=r["carrier_circuit_id"],
         enterprise_circuit_id=r["enterprise_circuit_id"],
@@ -117,8 +123,26 @@ def _decode_interface(r: sqlite3.Row, links: Links) -> Interface:
         addresses=tuple(_strings(r["addresses"])), comment=r["comment"],
         tags=tag_ids(links["tags"]), description_tags=tag_ids(links["description_tags"]),
         annotation=annotation, version=r["version"],
+        from_description=FromDescription(
+            _optional_interest(r["keyword_interest"]), bool(r["keyword_sticky"]),
+            bool(r["keyword_wan_circuit"])),
         inactive_since=None if r["inactive_since"] is None else decode_time(r["inactive_since"]),
     )  # fmt: skip
+
+
+def _optional_interest(value: str | None) -> InterestClass | None:
+    """Decode an optional tier; SQL ``NULL`` stays ``None``.
+
+    Args:
+        value: The stored text, or ``None``.
+
+    Returns:
+        InterestClass | None: The tier, or ``None``.
+
+    Raises:
+        ValueError: If the text is no tier.
+    """
+    return None if value is None else InterestClass(value)
 
 
 def _optional_time(value: datetime | None) -> int | None:
@@ -193,7 +217,9 @@ def interface_where(where: InterfaceFilter | None) -> Clause:
     if w.device_id is not None:
         parts.append(Clause("device_id = ?", (w.device_id.bytes,)))
     if w.interest is not None:
-        parts.append(Clause("interest = ?", (w.interest.value,)))
+        # `interest` holds the tier that counts; Primary finds High priority too (E.42 #5).
+        found = [c.value for c in InterestClass if interest_found(w.interest, c)]
+        parts.append(Clause(f"interest IN ({', '.join('?' * len(found))})", tuple(found)))
     if w.tag_id is not None:
         member = "id IN (SELECT interface_id FROM interface_tag WHERE tag_id = ?)"
         parts.append(Clause(member, (w.tag_id.bytes,)))

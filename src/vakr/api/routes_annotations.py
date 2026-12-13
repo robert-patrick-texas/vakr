@@ -5,7 +5,7 @@
   still "not yet classified", the owner, and the version.
 - ``PATCH /api/v1/interfaces/{uuid}/annotation`` (admin): change them; the
   body carries the ``version`` it is based on (DB-003). ``high_priority``
-  is accepted as the alias of ``interest = "primary"`` (META-011).
+  sets ``interest``: true is ``high`` (META-011, E.42).
 - ``POST /api/v1/interfaces/tags`` (admin): add and remove vakr tags on up
   to 500 interfaces at once, all or nothing: the web UI's bulk
   select-and-tag (META-013).

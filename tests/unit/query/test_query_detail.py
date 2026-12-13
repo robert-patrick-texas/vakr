@@ -7,6 +7,8 @@ Example:
     $ uv run pytest tests/unit/query/test_query_detail.py
 """
 
+from dataclasses import replace
+
 import pytest
 
 from tests.unit.query.query_testkit import Fleet
@@ -19,6 +21,7 @@ from vakr.domain.enums import (
     InterestClass,
     SnmpState,
 )
+from vakr.domain.interest import FromDescription
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.quality import Quality
 from vakr.logic.capacity import IF_SPEED_MAX
@@ -59,8 +62,8 @@ def by_name(view: DeviceDetailView) -> dict[str, InterfaceRow]:
     return {i.name: i for i in view.interfaces}
 
 
-def test_interfaces_are_ordered_sticky_wan_primary_rank_then_natural_name() -> None:
-    """TUI-T02, TUI-006, E.29 decision 6.
+def test_interfaces_are_ordered_by_rank_then_display_rank_and_natural_name() -> None:
+    """TUI-T02, TUI-006, LIFE-T03, E.42 #4: sticky and WAN lead their rank, not the list.
 
     Args:
         None
@@ -79,12 +82,25 @@ def test_interfaces_are_ordered_sticky_wan_primary_rank_then_natural_name() -> N
     fleet.interface(d, "Gi0/0/0", annotation=InterfaceAnnotation(is_wan_circuit=True))
     fleet.interface(d, "Gi1/0/9", annotation=InterfaceAnnotation(sticky=True))
     fleet.interface(d, "Gi1/0/5", annotation=InterfaceAnnotation(display_rank=1))
+    primary = InterfaceAnnotation(interest=InterestClass.PRIMARY)
+    fleet.interface(d, "Te1/1/9", annotation=InterfaceAnnotation(interest=InterestClass.HIGH))
+    fleet.interface(d, "Te1/1/3", annotation=replace(primary, is_wan_circuit=True))
+    fleet.interface(d, "Te1/1/4", annotation=replace(primary, sticky=True))
+    said = FromDescription(InterestClass.PRIMARY, is_wan_circuit=True)
+    fleet.interface(d, "Te1/1/2", from_description=said)
     fleet.poll(d)
     view = detail(fleet)
     order = [i.name for i in view.interfaces]
-    assert order == ["Gi1/0/9", "Gi0/0/0", "Te1/1/1", "Gi1/0/5", "Gi1/0/2", "Gi1/0/10"]
-    assert [i.markers for i in view.interfaces][:3] == [("sticky",), ("WAN",), ("primary",)]
-    assert view.interfaces_total == 6
+    assert order == [
+        "Te1/1/9",  # 1: High priority
+        "Te1/1/4", "Te1/1/2", "Te1/1/3",  # 2: Primary; sticky, then WAN by description or mark
+        "Te1/1/1",  # 3: Primary
+        "Gi1/0/9", "Gi0/0/0", "Gi1/0/5", "Gi1/0/2", "Gi1/0/10",  # 4: Other; sticky, WAN, the rest
+    ]  # fmt: skip
+    assert [i.markers for i in view.interfaces][:7] == [
+        ("high",), ("sticky", "primary"), ("primary",), ("WAN", "primary"), ("primary",),
+        ("sticky",), ("WAN",)]  # fmt: skip
+    assert view.interfaces_total == 10
     assert not view.interfaces_truncated
 
 

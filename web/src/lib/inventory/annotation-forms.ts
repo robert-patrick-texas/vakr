@@ -17,11 +17,13 @@
  */
 import type { AnnotationOut, AnnotationPatch } from '#lib/api/types.ts';
 import type { CircuitType } from '#lib/format/circuits.ts';
+import type { Tier } from '#lib/format/tiers.ts';
 import { names } from './bodies.ts';
 
 /** The annotation form's inputs. */
 export interface AnnotationDraft {
-	interest: 'primary' | 'secondary';
+	/** The mark; blank is not marked (E.42). */
+	interest: Tier | '';
 	sticky: boolean;
 	wan_circuit: boolean;
 	carrier: string;
@@ -44,7 +46,7 @@ export interface AnnotationDraft {
  */
 export function annotationDraft(a: AnnotationOut): AnnotationDraft {
 	return {
-		interest: a.interest,
+		interest: a.interest ?? '',
 		sticky: a.sticky,
 		wan_circuit: a.wan_circuit,
 		carrier: a.carrier ?? '',
@@ -99,7 +101,7 @@ export function toAnnotationPatch(
 ): AnnotationPatch {
 	const value = (key: keyof AnnotationDraft, draft: AnnotationDraft): unknown => {
 		const v = draft[key];
-		if (typeof v !== 'string' || key === 'interest') return v;
+		if (typeof v !== 'string') return v;
 		if (key === 'tags') return names(v);
 		if (key === 'comment') return v.trim();
 		if (key.endsWith('bps')) return v.trim() === '' ? null : Number(v.trim());

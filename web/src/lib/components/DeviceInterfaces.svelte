@@ -1,14 +1,14 @@
 <!--
 @component
-A device's interfaces: primary interfaces in full, other interfaces on demand, or graph cards
+A device's interfaces: Primary interfaces in full, other interfaces on demand, or graph cards
 (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11).
 
-- Table view: the primary-interest interfaces (META-011) are listed in
-  full; the other interfaces load only when asked for, in pages of 25,
-  searchable, sticky and WAN circuits first, optionally only those not
-  yet classified (META-013).
-- Graph view: one compact traffic card per interface, in priority order
-  (sticky, WAN, high priority, then the rest), `CARDS_PER_PAGE` cards per
+- Table view: the Primary interfaces, High priority ones first among them
+  (META-011, E.42), are listed in full; the other interfaces load only
+  when asked for, in pages of 25, searchable, sticky and WAN circuits
+  first, optionally only those not yet classified (META-013).
+- Graph view: one compact traffic card per interface, in the same order
+  (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
   page, each loading its graph only when it scrolls into view.
 
 Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="table" />`
@@ -67,7 +67,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	<PageStatus
 		state={pageState(primary, { isEmpty })}
 		label="Primary interfaces"
-		emptyText="This device has no primary-interest interfaces."
+		emptyText="This device has no Primary interfaces."
 	>
 		{#snippet children(d)}
 			<InterfaceTable caption="Primary interfaces" hideCaption rows={d.rows} />

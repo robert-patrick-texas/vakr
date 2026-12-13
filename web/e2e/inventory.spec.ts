@@ -169,6 +169,30 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await expect(page.getByLabel('Carrier', { exact: true })).toBeDisabled();
 });
 
+test('META-011, E.42: an admin marks a tier, and a mark beats the description', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto(`/interfaces/${fixtures().interfaces['dist1/Te0/0/6']}`);
+	await settled(page);
+	const tier = page.getByTestId('classification').locator('dd').first();
+	await expect(tier).toHaveText('Primary (from its description)');
+	await expect(page.locator('#ann-interest-note')).toContainText(
+		'Not marked: Primary, from its description.'
+	);
+	const steps = [
+		['High priority', 'High priority (marked)'],
+		['Other', 'Other (marked)'],
+		['Not marked', 'Primary (from its description)']
+	] as const;
+	for (const [choice, said] of steps) {
+		await page.getByLabel('Interest').selectOption(choice);
+		await page.getByRole('button', { name: 'Save annotation' }).click();
+		await expect(tier).toHaveText(said);
+		await expect(page.getByLabel('Interest').locator('option:checked')).toHaveText(choice);
+	}
+});
+
 test('META-013: bulk tagging works through the interfaces not yet classified', async ({
 	page,
 	request

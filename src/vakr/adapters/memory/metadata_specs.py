@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID
 
 from vakr.domain.enums import AdminState, InterfaceLifecycle
+from vakr.domain.interest import interest_found
 from vakr.domain.interfaces import INTERFACE_FIXED_FIELDS, Interface
 from vakr.domain.inventory import DEVICE_FIXED_FIELDS, RECORD_FIXED_FIELDS, Device, Site
 from vakr.domain.paging import CursorKey
@@ -145,7 +146,7 @@ def _interface_matches(interface: Interface, where: InterfaceFilter | None) -> b
     wan = interface.annotation.is_wan_circuit
     return (
         (w.device_id is None or interface.device_id == w.device_id)
-        and (w.interest is None or interface.annotation.interest is w.interest)
+        and interest_found(w.interest, interface.interest)
         and (w.tag_id is None or w.tag_id in tags)
         and (w.is_wan_circuit is None or wan is w.is_wan_circuit)
     )

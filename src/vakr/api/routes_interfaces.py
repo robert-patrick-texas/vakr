@@ -2,7 +2,7 @@
 
 - ``GET /api/v1/interfaces``: every interface across devices, filterable by
   site, region, tag, group, carrier, WAN, interest, and lifecycle, sorted by
-  priority (sticky, WAN, high priority first), name, traffic, or
+  priority (the tiers of E.42, High priority first), name, traffic, or
   utilization, paged (API-005, UI-017).
 - ``GET /api/v1/interfaces/{interface_uuid}``: identity, annotations, and
   current values from one position.

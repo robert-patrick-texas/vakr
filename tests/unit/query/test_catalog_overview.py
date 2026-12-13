@@ -1,6 +1,6 @@
 """Global interface list, search, WAN/high-priority views, and the overview (12.1, 12.2, 12.5).
 
-Requirement and test IDs: UI-017 and DASH-001 (primary interfaces first),
+Requirement and test IDs: UI-017 and DASH-001 (High priority first),
 API-005 and API-T02 (stable paging, totals, no duplicates), SEC-019 (no
 patterns, bounded text), 12.1 search kinds, DASH-002 and UI-008 (WAN with
 carrier, circuit, capacity), UI-009 (browse by site, tag, group,
@@ -32,11 +32,11 @@ from vakr.query.catalog_order import InterfaceListRequest, InterfaceSort
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.overview import DeviceScope
 
-PRIMARY = InterfaceAnnotation(interest=InterestClass.PRIMARY)
+HIGH = InterfaceAnnotation(interest=InterestClass.HIGH)
 
 
 def _fleet() -> Fleet:
-    """Build two devices at two sites, with primary, WAN, and ordinary interfaces.
+    """Build two devices at two sites, with High priority, WAN, and ordinary interfaces.
 
     Args:
         None
@@ -53,7 +53,7 @@ def _fleet() -> Fleet:
     core = fleet.device("core1", site_id=dal.id)
     for n in (10, 2, 1):
         fleet.interface(core, f"Gi0/0/{n}", if_type=6, if_high_speed=1000)
-    fleet.interface(edge, "Gi0/0/3", if_type=6, if_high_speed=1000, annotation=PRIMARY)
+    fleet.interface(edge, "Gi0/0/3", if_type=6, if_high_speed=1000, annotation=HIGH)
     wan = InterfaceAnnotation(
         is_wan_circuit=True,
         carrier="ACME",
@@ -68,8 +68,8 @@ def _fleet() -> Fleet:
     return fleet
 
 
-def test_ui017_primary_and_wan_first_then_natural_names() -> None:
-    """UI-017, DASH-001, E.29 #6: WAN and primary interfaces lead; then natural order.
+def test_ui017_high_priority_first_then_natural_names() -> None:
+    """UI-017, DASH-001, E.42 #4: High priority leads; a WAN mark leads the Other interfaces.
 
     Args:
         None
@@ -83,16 +83,16 @@ def test_ui017_primary_and_wan_first_then_natural_names() -> None:
     view = catalog(_fleet()).interface_list()
     names = [(r.ref.device, r.ref.name) for r in view.rows]
     assert names == [
-        ("core1", "Gi0/1/0"),
         ("edge1", "Gi0/0/3"),
+        ("core1", "Gi0/1/0"),
         ("core1", "Gi0/0/1"),
         ("core1", "Gi0/0/2"),
         ("core1", "Gi0/0/10"),
     ]
-    assert view.rows[0].ref.markers == ("WAN",)
+    assert [r.ref.markers for r in view.rows[:3]] == [("high",), ("WAN",), ()]
     assert (view.total, view.next_offset, view.position) == (5, None, "east")
-    primary = catalog(_fleet()).high_priority()
-    assert [r.ref.name for r in primary.rows] == ["Gi0/0/3"]
+    high = catalog(_fleet()).high_priority()
+    assert [r.ref.name for r in high.rows] == ["Gi0/0/3"]
 
 
 def test_api005_paging_is_stable_and_bounded() -> None:

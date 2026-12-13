@@ -169,7 +169,7 @@ def test_meta013_interface_annotate_and_tag(root: Path, capsys: pytest.CaptureFi
                      "100", "--up-mbps", "1.54", "--circuit-type", "internet",
                      "--enterprise-circuit-id", "ENT-0001", "--tags", "uplink")  # fmt: skip
     assert code == 0, text
-    assert "interest: primary" in text
+    assert "\n  interest: high\n" in text
     assert "down_mbps: 100\n" in text
     assert "up_mbps: 1.54\n" in text
     assert "enterprise_circuit_id: ENT-0001" in text

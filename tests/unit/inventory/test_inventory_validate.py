@@ -21,7 +21,7 @@ import pytest
 
 from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY, T0
 from vakr.config.records import MAX_FILE_BYTES
-from vakr.domain.enums import AdminState
+from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.ids import DeviceId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED, Device, Site
 from vakr.domain.region_tree import RegionTree
@@ -79,7 +79,7 @@ def test_sample_is_valid_and_canonical() -> None:
         120,
         "snmp_fallback",
     )
-    assert inv.annotations[0].interest.value == "primary"  # high_priority alias (META-011)
+    assert inv.annotations[0].interest is InterestClass.HIGH  # from high_priority (META-011)
     assert inv.sites[0].code == "DAL1"
 
 

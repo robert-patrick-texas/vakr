@@ -2,7 +2,8 @@
 
 Widgets are stored as a JSON array beside the ``widget_schema`` version
 that wrote them, and the API takes the same shape in request bodies, so
-one decoder checks both. Schema 2 (schema 1 called ``carrier`` ``provider``):
+one decoder checks both. Schema 3 (schema 1 called ``carrier`` ``provider``;
+in schema 2 ``interest`` ``primary`` meant ``high``):
 
 - ``{"kind": "pinned_interfaces", "title", "interfaces": [uuid, ...], "graphs"}``
 - ``{"kind": "interface_selection", "title", "criteria": {...}, "limit"}``
@@ -122,7 +123,7 @@ def _interface_criteria(value: Json, where: str) -> InterfaceCriteria:
     obj = _object({} if value is None else value, where, _INTERFACE_KEYS)
     interest = obj.get("interest")
     if interest is not None and interest not in {c.value for c in InterestClass}:
-        raise ValidationError(f"{where}.interest must be primary or secondary", field=where)
+        raise ValidationError(f"{where}.interest must be high, primary, or secondary", field=where)
     return InterfaceCriteria(
         **_ids(obj, where),
         carrier=obj.get("carrier"),

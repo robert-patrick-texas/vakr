@@ -29,7 +29,7 @@ from datetime import datetime
 from uuid import UUID
 
 from vakr.api.paging import PageInfo
-from vakr.domain.enums import CircuitType
+from vakr.domain.enums import CircuitType, InterestClass
 from vakr.query import DeviceListView
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.views import CollectorHealthView, Reading
@@ -213,7 +213,7 @@ class InterfaceOut:
         addresses: IP interface addresses.
         lifecycle: Lifecycle state (LIFE-001).
         managed_by: ``file`` or ``api`` (META-008).
-        interest: ``primary`` (high priority) or ``secondary``.
+        interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).
         sticky: Pinned to the top of lists.
         is_wan_circuit: Marked as a WAN circuit.
         carrier: Circuit carrier.
@@ -243,7 +243,7 @@ class InterfaceOut:
     addresses: tuple[str, ...]
     lifecycle: str
     managed_by: str
-    interest: str
+    interest: InterestClass
     sticky: bool
     is_wan_circuit: bool
     carrier: str | None

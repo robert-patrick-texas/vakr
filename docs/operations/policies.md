@@ -3,7 +3,7 @@
 vakr decides three things for every interface it discovers:
 
 - **Is it graphed?** Performance collection is on (monitored) or off (suppressed). A suppressed interface stays in the inventory, keeps its history, and is still rediscovered. Only collection stops ([DISC-007](../../tool-blueprint.md#83-discovery-requirements)).
-- **How closely do you look at it?** Interest is `primary` (uplinks, ISP and WAN circuits, the interfaces you open a device page for) or `secondary` (everything else, the default). Primary interfaces, and those marked `sticky`, are listed first ([META-011](../../tool-blueprint.md#82-metadata-sites-interface-annotations-and-ownership), [LIFE-007](../../tool-blueprint.md#85-interface-lifecycle-requirements)). Both classes are collected and kept in exactly the same way.
+- **How closely do you look at it?** Each interface is in one of [three tiers](#the-three-tiers): High priority, Primary or Other. High priority is listed first, then Primary. All three are collected and kept in the same way.
 - **Which settings apply?** Poll interval, SNMP timeout, and the other settings in [Settings and their limits](#settings-and-their-limits).
 
 Two inputs drive those decisions:
@@ -12,6 +12,25 @@ Two inputs drive those decisions:
 2. **Policy rules** in `/etc/vakr/policies.toml`. These suppress noise (loopbacks, SVIs, user ports) and tune settings for groups, tags, sites, devices, or single interfaces ([POLICY-001..007](../../tool-blueprint.md#84-collection-policy-requirements)).
 
 `vakr policy explain` shows, for any interface, every rule considered and which source decided each value. Use it whenever an interface is, or isn't, graphed and you want to know why.
+
+## The three tiers
+
+| Tier | `interest` | What puts an interface there | Where it shows |
+|---|---|---|---|
+| High priority | `high` | a mark | the High-priority page, the overview, the kiosk, and the device's Primary table |
+| Primary | `primary` | a mark, or a keyword in its description | the device's Primary table |
+| Other | `secondary` | a mark, a keyword, or neither | the device's Other interfaces |
+
+A **mark** is what you set on one interface: in the web UI, through the API, with `vakr interface annotate`, or in `inventory.toml`. A mark wins over a keyword. To keep an interface described as `WAN` out of the Primary table, mark it Other. To let its description decide again, set it to **Not marked**. A keyword never gives High priority.
+
+Every list has one order:
+
+1. High priority;
+2. Primary that is sticky or a WAN circuit, by a mark or by its description;
+3. every other Primary;
+4. Other.
+
+Inside each group, sticky interfaces come first, then WAN circuits, then the rest by `display_rank` and name. A filter for Primary finds High priority interfaces too. The rules are in Appendix [E.42](../../tool-blueprint.md#e42-three-tiers-of-interfaces-meta-007-meta-011-meta-012-meta-013) of the blueprint.
 
 ## Classification from descriptions
 
@@ -30,7 +49,7 @@ vakr splits a description into **tokens** wherever a character is not a letter o
 | `Uplinks to core` | `Uplinks` `to` `core` | none: `Uplinks` is not `UPLINK` |
 | `user port`, or an empty description | | none |
 
-Once discovery is running (milestone M3), descriptions are re-read every `discovery.alias_refresh_interval` (1 hour by default), so an edited description on the device reaches vakr within the hour without a full rediscovery ([DISC-011](../../tool-blueprint.md#83-discovery-requirements)). Tags that come from descriptions follow the description: remove `WAN` from it and the `wan` tag goes away.
+vakr reads the descriptions at each discovery of the device, every 24 hours by default (`snmp.rediscovery_interval`). To read an edited description at once, run `vakr inventory rediscover DEVICE`. The tags and the tier that come from a description follow it: remove `WAN` from it, and the `wan` tag goes away.
 
 ### The packaged keywords
 
@@ -64,9 +83,9 @@ Each keyword has:
 |---|---|---|
 | `keyword` | yes | One word of letters and digits, matched ignoring case. `exact:DIA` matches the token `DIA` but not `dia`. `re:` is a regular expression that must match one whole token, under the [pattern limits](#pattern-syntax-and-limits). |
 | `tag` | yes | Tag added to matching interfaces: 1 to 64 letters, digits, `.`, `_`, `:`, or `-`. |
-| `interest` | no | `primary` or `secondary`. Leave it out to let annotations and rules decide. |
-| `wan_circuit` | no | `true` marks matching interfaces as WAN circuits. |
-| `sticky` | no | `true` pins matching interfaces to the top of the device page. |
+| `interest` | no | The tier it gives: `primary` or `secondary`, never `high`. Leave it out to give none. |
+| `wan_circuit` | no | `true` lists a matching Primary interface with the WAN circuits, above other Primary ones. The WAN page shows only interfaces that you mark as WAN circuits. |
+| `sticky` | no | `true` lists matching interfaces first in their group. |
 
 To use **only** your own keywords, turn the packaged ones off:
 
@@ -77,18 +96,18 @@ use_default_keywords = false
 
 A keyword that contains other characters, such as `WAN-ISP` or `UP*`, could never match a token, so validation rejects it. Use two keywords, or a `re:` keyword.
 
-When several keywords match and disagree on interest, the **later keyword in the list wins**. Your keywords come after the packaged ones, so a `BACKUP` keyword with `interest = "secondary"` turns `WAN backup via LTE` into a secondary interface even though `WAN` also matched. `wan_circuit` and `sticky` are set when any matching keyword sets them.
+When several keywords match and disagree on interest, the **later keyword in the list wins**. Your keywords come after the packaged ones, so a `BACKUP` keyword with `interest = "secondary"` puts `WAN backup via LTE` in Other even though `WAN` also matched. `wan_circuit` and `sticky` are set when any matching keyword sets them.
 
 ### Interfaces without a keyword
 
-Many interfaces have no keyword: user ports, SVIs, blank descriptions. Tags and annotations you add in vakr are stored separately from description tags, and a later description change never removes them ([META-013](../../tool-blueprint.md#82-metadata-sites-interface-annotations-and-ownership)). An interface counts as **not yet classified** when it has no vakr annotation (no explicit interest, sticky, or WAN-circuit value and no vakr tag) and no keyword match. `vakr policy explain` reports it as `not yet classified: yes`. The device pages and the interface list offer the same filter (the stored description tags stand in for the keyword match), so you can work through the rest or fix the descriptions on the devices instead. Bulk tagging in the web UI, `vakr interface tag`, and `vakr interface annotate` are described in [inventory](inventory.md#classifying-interfaces-in-vakr-annotations-and-tags).
+Many interfaces have no keyword: user ports, SVIs, blank descriptions. Tags and annotations you add in vakr are stored separately from description tags, and a later description change never removes them ([META-013](../../tool-blueprint.md#82-metadata-sites-interface-annotations-and-ownership)). An interface counts as **not yet classified** when it has no vakr annotation (no mark of any tier, Other included, no sticky or WAN-circuit value, and no vakr tag) and no keyword match. `vakr policy explain` reports it as `not yet classified: yes`. The device pages and the interface list offer the same filter (the stored description tags stand in for the keyword match), so you can work through the rest or fix the descriptions on the devices instead. Bulk tagging in the web UI, `vakr interface tag`, and `vakr interface annotate` are described in [inventory](inventory.md#classifying-interfaces-in-vakr-annotations-and-tags).
 
 ## Writing rules
 
 Rules live in `/etc/vakr/policies.toml` as `[[interface_policy.rules]]` entries. The same table can appear in `config.toml` later; the format is identical.
 
 ```toml
-config_version = 3                    # the format of this file; see below
+config_version = 4                    # the format of this file; see below
 
 [[interface_policy.rules]]
 name = "access-user-ports"            # unique; shown in explain output
@@ -150,7 +169,7 @@ The form used in the blueprint's example, `exclude_ifname_patterns = ["Vlan*"]`,
 ### Actions
 
 - `action = "include"` or `"exclude"` turns performance collection on or off. Interfaces are monitored by default.
-- `annotations` sets `interest` (`"primary"` or `"secondary"`; `high_priority = true` means `primary`), `sticky`, and `wan_circuit`. Description keywords and your vakr annotations outrank these; see [Precedence](#precedence).
+- `annotations` sets `interest` (`"high"`, `"primary"` or `"secondary"`; `high_priority = true` means `high`), `sticky`, and `wan_circuit`. **Only `vakr policy explain` uses them: a rule changes no tier on the pages.** To change a tier there, use a keyword or a mark. Description keywords and your vakr annotations outrank these; see [Precedence](#precedence).
 - `settings` changes collection settings, within the limits below.
 
 ### Settings and their limits
@@ -190,7 +209,7 @@ These three follow the classification order of [META-012](../../tool-blueprint.m
 3. the highest-precedence matching rule, then
 4. the default: `secondary`, not sticky, not a WAN circuit.
 
-So an interface described `ISP: ...` is primary even if a rule says `secondary`. To demote it, annotate it in vakr, or change the description.
+So an interface described `ISP: ...` is Primary even if a rule says `secondary`. To move it to Other, mark it in vakr, or change the description. The pages use 1, 2 and 4: they don't read the rules.
 
 ## Pattern syntax and limits
 

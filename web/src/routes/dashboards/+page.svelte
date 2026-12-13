@@ -34,7 +34,7 @@ dashboards (UI-007) come in a later release; the page says so.
 	</a>
 	<a class="card tile" href="/high-priority">
 		<h2>High-priority interfaces</h2>
-		<p>Every primary-interest interface with current values.</p>
+		<p>Every High priority interface with current values.</p>
 	</a>
 	<a class="card tile" href="/wan">
 		<h2>WAN circuits</h2>

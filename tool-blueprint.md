@@ -143,7 +143,7 @@ These decisions do not block initial implementation because defaults are specifi
 | Topic | Decision |
 |---|---|
 | MVP scale | 100 Cisco IOS XE devices, split 80% routers / 20% switches; about 10 active interfaces per router and 40 per switch (about 1,600 active interfaces). |
-| Interface classes | Each device has (a) interfaces of interest — uplinks and primary-path transit, viewed often — and (b) secondary interfaces, viewed occasionally for one-off questions (META-011). |
+| Interface classes | Each device has (a) a few High priority interfaces that everyone watches, (b) Primary interfaces — uplinks and primary-path transit, viewed often — and (c) other interfaces, viewed occasionally for one-off questions (META-011, Appendix E.42). |
 | SNMP | SNMPv2c is required for MVP. SNMPv3 stays in the design and is implemented after MVP. |
 | Collection positions | One position is required; two (east and west, 55–70 ms RTT apart) are preferred, to show that collection continues for every reachable part of the network during a partition (section 27.5). |
 | Retention | 30 days native plus 15-minute rollups through day 400, in the MVP. |
@@ -593,7 +593,7 @@ Responsibilities shall remain separated even if exact file names change.
 | Site | Immutable UUID, name, optional unique code, optional region, time zone and description, tags, retired state (E.37, E.41). Provides explicit site browsing without becoming a CMDB. |
 | Device | Immutable UUID, display name, poll address, address family/preference, site, enabled/admin state, intervals, credential reference, comments, tags/groups, management source. |
 | Interface | Immutable UUID, device UUID, current observed `ifIndex`, discovered attributes, lifecycle, monitoring state, comments, tags, display priority, management source. |
-| InterfaceCircuitMetadata | Interface UUID, `is_wan_circuit`, the shared circuit fields (E.41: carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates), capacity override, site override, high-priority flag, sticky flag, public-dashboard eligibility. |
+| InterfaceCircuitMetadata | Interface UUID, `is_wan_circuit`, the shared circuit fields (E.41: carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates), capacity override, site override, tier mark (E.42), sticky flag, public-dashboard eligibility. |
 | Tag | UUID, name, description. |
 | Group | UUID, name, type, membership rules or explicit members. |
 | CollectionPolicy | UUID, name, order, scope, match rules, include/exclude actions, intervals, timeout/retry/adaptive settings. |
@@ -698,13 +698,13 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | META-004 | Interfaces shall support free-form operator comments. |
 | META-005 | Devices and interfaces shall support tags and groups for navigation, dashboards, policy selection, and filtering. |
 | META-006 | Devices shall optionally belong to a first-class Site record, and a site optionally to a Region (META-014). Interfaces may override site association only when operationally necessary. |
-| META-007 | Interfaces shall support explicit high-priority, WAN-circuit, sticky, and capacity-override metadata, and the circuit fields that hirdir and sunstone share: carrier, the carrier's circuit ID, the enterprise's circuit ID, circuit type, port speed, and download and upload rates, as the interface sees them (ADR-037, Appendix E.41). |
+| META-007 | Interfaces shall support an explicit tier (META-011), WAN-circuit, sticky, and capacity-override metadata, and the circuit fields that hirdir and sunstone share: carrier, the carrier's circuit ID, the enterprise's circuit ID, circuit type, port speed, and download and upload rates, as the interface sees them (ADR-037, Appendix E.41). |
 | META-008 | Each configurable record shall identify whether it is file-managed or API-managed. UI/API writes shall reject changes to file-managed fields with a clear explanation. |
 | META-009 | Deleting an inventory record shall be a soft lifecycle operation by default; historical telemetry and identity history shall remain available. |
 | META-010 | Bulk import/export shall support validated CSV and TOML for device inventory and interface annotations, using stable UUIDs where supplied and deterministic dry-run output. |
-| META-011 | Every interface shall have an interest class: `primary` (interfaces of interest such as uplinks and primary-path transit, viewed often) or `secondary` (default; viewed occasionally for one-off questions). `primary` is the same flag as the high-priority annotation, not a second concept; `high_priority = true` is accepted as an alias. Both classes are collected and retained identically. |
-| META-012 | Interface descriptions (`ifAlias`) are the first source of classification, because NetOps already put labels such as ISP, WAN, and Uplink in them. vakr shall extract keyword tags from descriptions using a configurable keyword list (defaults in Appendix E.15). Matching is case-insensitive and on whole tokens: a description is split on every non-alphanumeric character, so `WAN-ISP_Carrier` matches `WAN` and `ISP` but `SWANSEA` matches nothing. A `re:` keyword uses the bounded regex rules of POLICY-005. Each keyword maps to a tag and may also set interest `primary`, `wan_circuit`, or `sticky`. (In configuration and annotation files the key is `wan_circuit`, as in section 11.3; `is_wan_circuit` is the name of the domain field in section 7.1.) Description-derived tags are labeled as such and follow the description when it changes. Precedence is: explicit vakr annotation, then description keyword, then policy rule, then the default (`secondary`). The explain output (POLICY-004) shows which source applied. |
-| META-013 | Interfaces whose descriptions carry no keyword shall be classifiable in vakr itself: bulk select-and-tag in the web UI, CSV/TOML import, and `vakr interface tag`. Tags added in vakr are stored apart from description-derived tags, and a later description change never removes them. Device pages and the interface list offer a "not yet classified" filter (no annotation and no keyword match), so NetOps can work through the remainder or decide to update device descriptions instead. |
+| META-011 | Every interface shall be in one of three tiers, its interest class: `high` (High priority, for the few that everyone watches), `primary` (uplinks and primary-path transit, viewed often) or `secondary` (Other, the default; viewed occasionally for one-off questions). Each High priority interface shall also show as Primary. Only a person or the inventory file gives High priority; `high_priority = true` is accepted for `high`. All tiers are collected and retained identically. The rules are in Appendix E.42. |
+| META-012 | Interface descriptions (`ifAlias`) are the first source of classification, because NetOps already put labels such as ISP, WAN, and Uplink in them. vakr shall extract keyword tags from descriptions using a configurable keyword list (defaults in Appendix E.15). Matching is case-insensitive and on whole tokens: a description is split on every non-alphanumeric character, so `WAN-ISP_Carrier` matches `WAN` and `ISP` but `SWANSEA` matches nothing. A `re:` keyword uses the bounded regex rules of POLICY-005. Each keyword maps to a tag and may also set interest `primary` or `secondary` (never `high`), `wan_circuit`, or `sticky`. (In configuration and annotation files the key is `wan_circuit`, as in section 11.3; `is_wan_circuit` is the name of the domain field in section 7.1.) Description-derived tags are labeled as such and follow the description when it changes. Precedence is: explicit vakr annotation, then description keyword, then policy rule, then the default (`secondary`). The explain output (POLICY-004) shows which source applied. |
+| META-013 | Interfaces whose descriptions carry no keyword shall be classifiable in vakr itself: bulk select-and-tag in the web UI, CSV/TOML import, and `vakr interface tag`. Tags added in vakr are stored apart from description-derived tags, and a later description change never removes them. Device pages and the interface list offer a "not yet classified" filter (no annotation, a mark of Other included, and no keyword match), so NetOps can work through the remainder or decide to update device descriptions instead. |
 | META-014 | Regions shall be records. A region may be inside another region, never inside itself, within the depth in Appendix E.41. Lists of sites, devices, interfaces and WAN circuits, rankings, and dashboards shall filter by region, and a region includes every region inside it. A region that still holds a site or a region in use shall not be retired. |
 | META-015 | A site code shall be optional and unique among all sites without regard to case. vakr never fills in a blank code. A site's name shall be unique inside its region. A reference that matches two records shall be refused, and the message shall name both. |
 
@@ -746,7 +746,7 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | LIFE-004 | Stale interfaces may stop minute-level state polling but remain eligible for periodic discovery and history. |
 | LIFE-005 | Returning interfaces shall be reconciled against prior identities before a new UUID is created. |
 | LIFE-006 | Lifecycle transitions shall be recorded with reason, effective time, actor/source, and prior state. |
-| LIFE-007 | A sticky interface shall appear before non-sticky interfaces on device pages and TUI details; ties use configurable display rank then natural interface order. |
+| LIFE-007 | Inside its rank of the list order (Appendix E.42, decision 4), a sticky interface shall appear before non-sticky interfaces on device pages and TUI details; ties use configurable display rank then natural interface order. |
 
 ### 8.6 ICMP collection and reachability requirements
 
@@ -955,7 +955,7 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | UI-003 | Device detail shall show recent ICMP and SNMP results, uptime, reachability, system information, interfaces, comments, collector, and last poll. |
 | UI-004 | Dashboards shall pin interfaces across devices and use tags/groups for simplified views. |
 | UI-005 | Default device list shall use Attention -> Active -> Offline/Retired ordering with severity/freshness indicators and sorting/filter controls. |
-| UI-006 | Device interfaces shall show sticky/high-priority/WAN circuit interfaces first, then remaining interfaces. |
+| UI-006 | Device interfaces shall show High priority interfaces first, then Primary, then the remaining interfaces, in the order of Appendix E.42, decision 4. |
 | UI-007 | Anonymous public dashboards shall require explicit admin publication and shall reveal only approved display labels, metrics, and time-series data. |
 | UI-008 | Authenticated default dashboards shall include high-priority interfaces, top utilization, top errors, carrier view, WAN view, and site view. |
 | UI-009 | Device status shall be browsable by device, site, tag, group, carrier, and lifecycle/admin state. |
@@ -965,8 +965,8 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | UI-013 | Public and NOC dashboards shall support kiosk mode and configurable auto-refresh without full-page flashing. |
 | UI-014 | Every page shall have useful loading, empty, stale, partial, permission-denied, and backend-unavailable states. |
 | UI-015 | The UI shall not imply certainty when data is stale, partial, unknown, or from an unhealthy collector. |
-| UI-016 | After the device summary, the device page shall offer an interface-graph view with one compact traffic/error graph card per monitored interface, ordered sticky/high-priority/WAN first and lazy-loaded/paginated so large devices remain responsive. |
-| UI-017 | Device pages shall render primary-interest interfaces (META-011) in full above the fold. Secondary interfaces shall appear in a searchable, paginated "Other interfaces" section that loads on demand, and any interface's full history shall be reachable within two interactions from global search. |
+| UI-016 | After the device summary, the device page shall offer an interface-graph view with one compact traffic/error graph card per monitored interface, ordered as UI-006 says and lazy-loaded/paginated so large devices remain responsive. |
+| UI-017 | Device pages shall render Primary interfaces, High priority ones among them (META-011), in full above the fold. Other interfaces shall appear in a searchable, paginated "Other interfaces" section that loads on demand, and any interface's full history shall be reachable within two interactions from global search. |
 
 ### 8.19 TUI requirements
 
@@ -977,7 +977,7 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | TUI-003 | The list shall support search, filter, sort, paging/virtual scrolling, refresh, and clear text/icon states in addition to color. |
 | TUI-004 | Selecting a device shall show basic system information, reachability/SNMP state, uptime, last poll, collector, tags/site, and a table of interfaces and current metrics. |
 | TUI-005 | Interface table columns shall include name, description/alias, admin/oper state, in/out rate, utilization where available, packet rate, errors, speed/capacity, and observation age. |
-| TUI-006 | Sticky/high-priority/WAN circuit interfaces shall appear first. |
+| TUI-006 | Interfaces shall appear in the order of UI-006. |
 | TUI-007 | TUI data access shall use application/query services or the versioned local API; it shall never issue ad hoc SQL. |
 | TUI-008 | The TUI shall remain usable in a 120x30 terminal and degrade gracefully in narrower terminals. |
 | TUI-009 | The TUI shall expose collector/database/spool health and clearly identify stale/unknown data. |
@@ -987,7 +987,7 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 
 | ID | Requirement |
 |---|---|
-| DASH-001 | A high-priority interface dashboard shall show interfaces with the explicit high-priority flag, current state, utilization, and a compact recent graph. |
+| DASH-001 | A high-priority interface dashboard shall show interfaces marked High priority (META-011), current state, utilization, and a compact recent graph. |
 | DASH-002 | A WAN circuit dashboard shall show interfaces marked `is_wan_circuit`, grouped/filterable by site and carrier. |
 | DASH-003 | Top utilization shall default to a 15-minute window and rank by the higher of inbound/outbound p95 utilization over that window; users may select supported windows. |
 | DASH-004 | Top errors shall rank by valid input plus output error deltas over the selected window and show raw delta and error-per-million-packets when packet data permits. |
@@ -1730,7 +1730,7 @@ Content:
 
 - reachability graph;
 - an interface table, sticky interfaces first;
-- a table/graph view toggle; the graph view renders a compact traffic/error graph for each monitored interface after the summary, with sticky/high-priority/WAN interfaces first and lazy loading/pagination for large devices;
+- a table/graph view toggle; the graph view renders a compact traffic/error graph for each monitored interface after the summary, in the order of UI-006, with lazy loading/pagination for large devices;
 - recent state/restart events;
 - discovery/identity review information;
 - per-collector comparison when more than one collector has data.
@@ -1739,7 +1739,7 @@ Content:
 
 Interface list columns:
 
-- sticky/high-priority/WAN indicators;
+- sticky/WAN/tier indicators;
 - name, alias, and description;
 - admin/oper state;
 - lifecycle/monitoring state;
@@ -1868,7 +1868,7 @@ Keys:
 
 ### 13.3 Device screen
 
-Show a compact summary followed by an interface table. Sticky/high-priority/WAN interfaces appear first. The interface table supports horizontal/column selection when terminal width is limited. Selecting an interface opens details and a compact Unicode sparkline/history summary; full interactive graphs remain a web feature.
+Show a compact summary followed by an interface table in the order of TUI-006. The interface table supports horizontal/column selection when terminal width is limited. Selecting an interface opens details and a compact Unicode sparkline/history summary; full interactive graphs remain a web feature.
 
 ### 13.4 Failure behavior
 
@@ -2510,7 +2510,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | IFID-T10 | Regression | Versioned device corpus | Physical/logical interface fixture corpus produces approved stable outcomes | IFID-009 |
 | LIFE-T01 | Unit | Active -> inactive -> stale | Thresholds and polling eligibility transition correctly | LIFE-001, LIFE-003, LIFE-004 |
 | LIFE-T02 | Integration | Retire and history | Retired interface leaves default polling but all history remains queryable | LIFE-002, RET-007 |
-| LIFE-T03 | UI/TUI | Sticky ordering | Sticky/high-priority/WAN ordering is consistent across web, API read model, and TUI | LIFE-007, UI-006, TUI-006 |
+| LIFE-T03 | UI/TUI | Interface ordering | The order of E.42, decision 4, is consistent across web, API read model, and TUI | LIFE-007, UI-006, TUI-006 |
 
 ### 19.6 Scheduler, queue, spool, and ingestion tests
 
@@ -2900,7 +2900,7 @@ A component is not complete until every applicable checkbox is satisfied.
 - [ ] Authenticated navigation and global search are implemented.
 - [ ] Device list default ordering and filters match specification.
 - [ ] Device detail shows all required evidence and freshness.
-- [ ] Sticky/high-priority/WAN interfaces appear first.
+- [ ] High priority interfaces appear first, then Primary.
 - [ ] Device detail offers a lazy-loaded/paginated compact graph card for every monitored interface after the summary.
 - [ ] Traffic, packet, error, state, and latency/loss graphs are accurate.
 - [ ] Gaps, resets, discontinuities, partial results, and collector outages are visible.
@@ -2932,7 +2932,7 @@ A component is not complete until every applicable checkbox is satisfied.
 - [ ] Default device order and state semantics match web.
 - [ ] Search, filter, sort, paging, refresh, and help work.
 - [ ] Device summary and interface metrics are complete.
-- [ ] Sticky/high-priority/WAN ordering works.
+- [ ] Interface ordering works (E.42).
 - [ ] Health screen covers collector, DB, and spool.
 - [ ] Stale/unavailable data is explicit.
 - [ ] 120x30 layout is usable and narrower layout degrades gracefully.
@@ -3192,7 +3192,7 @@ The MVP is the first release that NetOps runs in production alongside MRTG and S
 | Devices | 100 Cisco IOS XE devices on recent releases: 80 routers, 20 switches |
 | Active (up/up) interfaces | About 10 per router and 40 per switch, so about 1,600 |
 | Discovered interfaces | More than the active count (unused switch ports, SVIs, tunnels, subinterfaces). All are inventoried (DISC-007) and status-checked per policy; counters are collected only for up/up interfaces. |
-| Interest classes | Primary (uplinks, primary-path transit) and secondary (META-011) |
+| Interest classes | High priority, Primary (uplinks, primary-path transit) and Other (META-011) |
 | SNMP | v2c |
 | Polling | 60 s default for ICMP and interfaces; rediscovery every 24 h |
 | Positions | One required; two preferred (east and west, 55–70 ms RTT apart) |
@@ -3280,6 +3280,7 @@ Goal: during a network partition, each position keeps collecting from every devi
 | MPOS-T03 | System | Primary unreachable; an operator edits metadata on the peer. | The peer keeps polling with last-known inventory and refuses the edit, naming the primary. | MPOS-003 |
 | MPOS-T04 | System | 60 ms emulated inter-position RTT (netem). | Latency graphs show separate east and west series, with no merged statistics. | MPOS-008 |
 | MPOS-T05 | System | The primary is lost: promote the peer (`vakr node promote`), edit metadata on both nodes, restore connectivity, then demote the old primary (`vakr node demote`). Added 2026-10-27 (ADR-024 decisions 23 to 30, E.39). | Promotion is refused while the primary answers. After healing, both nodes report two primaries as CRITICAL node health while every device keeps its state. After demotion, the old primary's replicated metadata equals the new primary's, and its partition edits are reported and backed up. | MPOS-003, MPOS-006 |
+| MPOS-T06 | System | Two nodes on the previous release are updated one at a time: the primary first in one run, the peer first in another (`MPOS_OLD_DEB`, `MPOS_UPDATE_FIRST`). Added 2026-12-13 (E.42, decision 15). | Between the two updates the peer copies nothing and says why, keeps its last copy, and both nodes go on polling. After the second update the copies agree, and each stored value has its new form on both. | MPOS-003, E.13 decision 6 |
 
 ### 27.6 MVP acceptance criteria
 
@@ -4231,7 +4232,7 @@ A MAC is strong only when it is a six-octet unicast address, not all zeros or on
 1. Section 11.3 shows `[[sites]]`, `[[devices]]`, and `[[interface_annotations]]` inside `config.toml`, while 11.1 lists `/etc/vakr/inventory.toml`. Inventory lives only in `inventory.toml`; `config.toml` rejects these tables as unknown keys. Section 11.3 now shows them in an `inventory.toml` example.
 2. Section 11.3's enterprise example allows only RFC 1918 targets. The packaged default allows any unicast address until a site narrows it (owner agreed 2026-10-20), because management addresses differ by site; operators narrow it with `security.allowed_target_cidrs`.
 3. IFID-005 asks for every decision in history and 9.8 for a scored pipeline; until ADR-015, history omits steady-state exact matches and scores (above), and IFID-006's margin is met by requiring that no runner-up exists.
-4. A stored annotation cannot say "explicitly secondary" (the domain's `InterfaceAnnotation` has no unset state), so a file's `interest = "secondary"` or `sticky = false` cannot override a description keyword. Revisit with the M4 query layer.
+4. A stored annotation cannot say "explicitly secondary" (the domain's `InterfaceAnnotation` has no unset state), so a file's `interest = "secondary"` or `sticky = false` cannot override a description keyword. Closed for `interest` by E.42, decision 2; `sticky` and `wan_circuit` stay so.
 5. `vakr config validate` checks the inventory file of the installed configuration directory (or `inventory.file`), not one named by `--config-dir`, because cross-option rules receive only the effective configuration; `vakr inventory validate --config-dir` covers other directories. It checks the file, credential names, and guardrails, but no region, no site, and no storage conflict, which `vakr inventory validate` adds (E.41, "Policies and the peer").
 
 ### E.27 Collector service (SVC-001 to SVC-009, 6.2, 16.3, 16.4, M3)
@@ -4372,7 +4373,7 @@ Decisions taken with the M3 status views:
 3. **Recent restart (row 9).** A restart is "detected" when the newest SNMP observation has `RESET_DETECTED`, or when `sysUpTime` is shorter than the restart window and an SNMP observation within the window has `RESET_DETECTED` (one bounded history read, only for such devices).
 4. **Collector condition (row 3).** The collector's latest health report gives its state. A report older than the E.3 threshold at `polling.default_interval` makes it `UNAVAILABLE`. A collector that has never reported counts as healthy for E.2, because evidence freshness still applies, and the header says "no health report yet". `COLLECTOR_DEGRADED` on the newest poll or its evidence makes the condition `DEGRADED` for that device. The collector should write a health report at least once per poll interval; a slower cadence would show its devices as "Unknown — collector unavailable".
 5. **Telemetry unavailable.** When the telemetry store is missing or raises `StorageError`, rows 1–2 still apply from inventory, and every other device is "Unknown — telemetry unavailable" (row 3, amber), never Down.
-6. **Interface order (TUI-006).** Sticky first (the `sticky` keyword means "pin to the top"), then WAN circuits, then interest class `primary` (the high-priority annotation, META-011), then `display_rank` (lower first, unset last), then natural name, then interface UUID. TUI-006 lists sticky, high-priority, and WAN together; this order makes all three come before ordinary interfaces and fixes their order among themselves.
+6. **Interface order (TUI-006).** Replaced by E.42, decision 4. Until then it was sticky, WAN circuits, interest class `primary`, `display_rank` (lower first, unset last), natural name, and interface UUID; the last three are the same now.
 7. **Utilization denominator (RATE-008).** Before ADR-037 part 1 the contracted rate was never the denominator. Now a circuit's rate is, for each direction: E.41 decision 13.
 8. **`vakr status` exit codes** follow Nagios: 0 nothing listed needs attention; 1 something listed is in Attention; 3 unknown (no data yet, a database that cannot be read, telemetry unavailable, an empty inventory, or no such device). 2 is argparse's usage error; Nagios CRITICAL (2) is not used, so red and amber are both 1.
 9. **Narrow terminals (TUI-008, 13.4).** Columns have priorities. Priority 0 always shows: on the device list, state, name, and age; on the interface table, name, admin/oper state, in/out rate, and age. Other columns are added in priority order while they fit the terminal, sized to their content up to a per-column cap, and shown in their natural order.
@@ -4501,7 +4502,7 @@ Decisions taken with the M4 web UI:
 4. **ECharts uses.** One: the interface state timeline (12.5). uPlot draws value series on a time axis and has no series type for spans of discrete states (a Gantt-like row per variable); its timeline demo is not part of the package. ECharts' `custom` series draws it, imported through `echarts/core` with only the custom chart, the grid, and the canvas renderer, and loaded with `import()` as its own chunk. The ECharts tooltip is not used, because its HTML carries inline styles; the segment table gives every value. Every other graph is uPlot: traffic, packets, errors, utilization, the cards, and latency with smoke, median, and loss.
 5. **TanStack Virtual is not used.** ADR-035 #7 allows it where a page renders a long, already bounded list. Every list here is an API page of at most 500 rows, which renders without it, and virtualizing would hide rows from screen readers and in-page search (12.8). The package is not a dependency; a later list that needs it can add it.
 6. **API additions for 12.3 and UI-017.** 12.3 requires collector and freshness filters on the device list, and UI-017 a device page that lists primary-interest interfaces in full and pages through the others. API v1 lacked both, so `GET /api/v1/devices` gained `freshness` (`fresh`, `stale`, `never`; repeatable) and `collector` (devices that position has evidence for), and `GET /api/v1/devices/{uuid}/interfaces` gained `interest`. The OpenAPI document and the generated types were regenerated.
-7. **Contradiction recorded: UI-006 and UI-017 on the device page.** UI-006 puts sticky, high-priority, and WAN interfaces first; UI-017 renders the primary-interest interfaces (META-011, the interest class) in full above the fold and the others on demand. The choice: the upper section is exactly the primary-interest interfaces; sticky and WAN circuits of secondary interest lead the "Other interfaces" section and the graph cards, which keep the full priority order. Nothing is listed twice.
+7. **Contradiction recorded: UI-006 and UI-017 on the device page.** UI-006 put sticky, high-priority, and WAN interfaces first; UI-017 renders the primary-interest interfaces (META-011) in full above the fold and the others on demand. The choice: the upper section is exactly the Primary interfaces, High priority ones among them; sticky and WAN circuits of the Other tier lead the "Other interfaces" section. The graph cards show every interface in one order. Nothing is listed twice. The ranks of E.42, decision 4, give the same result, so the two no longer disagree.
 8. **Kiosk tokens and dashboards.** E.30 #6 expected kiosk-token creation with the web UI, but the M4 web task leaves dashboards (UI-004), public dashboards (UI-007), and kiosk tokens out. **Contradiction recorded; choice:** they arrive with kiosk dashboards (UI-013); E.30 #6 now says so. Kiosk tokens and kiosk mode arrived on 2026-10-21 (decision 14); your own dashboards (UI-004) and public dashboards (UI-007, deferred) are still to come.
 9. **Toolchain versions.** Node 26 is a Current release, not LTS, on 2026-10-21, so the pin is the 24 LTS line: 24.22.1 since 2026-10-21's release preparation (24.22.0 before, while 24.22.1 had no Docker image), in `web/.node-version`, the package builder (by digest), and on the release host. Node 26 became LTS on 2026-10-28, and the pin moved to 26.13.1 on 2026-11-26 and to 26.14.0 on 2026-12-03, in the same places. TypeScript 7.0 is out, but SvelteKit 3.1 (peer `^6.0.0`; 3.4 stops with `typescript_compiler_api_missing`), svelte-check, and typescript-eslint support only up to 6.x, so TypeScript stays at 6.0.3; `openapi-typescript` declares TypeScript 5 as its peer and runs with 6 through an npm `overrides` entry. `tools/check-updates` reports both.
 10. **Units in tables and graphs.** Graph axes, summaries, and exports use the API's SI units (`Mbit/s`, 12.6). Table cells show the API's `Reading.text`, which uses the TUI's shorter `Mb/s`, so the web UI and the TUI say the same thing; 12.6's unit rule is about graphs.
@@ -4513,7 +4514,7 @@ Decisions taken with the M4 web UI:
 16. **Manual rediscovery in the web UI (DISC-003, 2026-10-21).** The device page shows admins a "Rediscover now" button with the device's newest operation: queued, running, or how it ended (the counts of E.32, or the reason). Operators never see it, and the API refuses them anyway. While the operation is active the button is disabled and the page polls it every 2 s; when it ends, the device's data is refreshed. The Admin page lists the newest 25 operations.
 17. **Custom dashboards (UI-004, DASH-006, DASH-007, DASH-010; 2026-10-21).** Admins define dashboards; everyone signed in, kiosk displays included, views them.
     * **The record.** A metadata record (migration `0005_dashboards`, metadata schema 5, `DashboardRepository`, contract `tests/contract/contract_dashboards.py`): UUID, unique name, description, `refresh_s`, an ordered list of widgets, `managed_by` (META-008), `visibility`, `widget_schema`, created and updated by and at, and `version` for optimistic concurrency (DB-003: a change based on an older version is 409, never a silent overwrite). Dashboards are presentation, not inventory, so DELETE removes the row (no archive); the audit record keeps the name. Edits never move the collection change counter, so the collector never reloads its inventory for one.
-    * **Widgets (schema 2).** `pinned_interfaces` (UI-004: up to 50 interfaces across devices, in the admin's order, optionally with graph cards), `interface_selection` (site, region, tag, group, carrier, WAN, or interest filters; at least one), `device_selection` (site, region, tag, or group; status order), and `ranking` (top utilization or top errors within the same filters; the ranking queries already accept that scope, so it costs what the rankings page costs). Widgets name inventory by UUID only, so a rename never breaks a dashboard. A `region_id` covers every region inside it (META-014). A write that names an interface, site, region, tag, or group that does not exist is 422 with the widget's field path. A pinned interface that is later retired, or that a restore no longer holds, keeps its place with "retired" or "no longer exists" and no values; it never disappears silently and never fails the dashboard.
+    * **Widgets (schema 3; E.41 and E.42 say what each step changed).** `pinned_interfaces` (UI-004: up to 50 interfaces across devices, in the admin's order, optionally with graph cards), `interface_selection` (site, region, tag, group, carrier, WAN, or interest filters; at least one), `device_selection` (site, region, tag, or group; status order), and `ranking` (top utilization or top errors within the same filters; the ranking queries already accept that scope, so it costs what the rankings page costs). Widgets name inventory by UUID only, so a rename never breaks a dashboard. A `region_id` covers every region inside it (META-014). A write that names an interface, site, region, tag, or group that does not exist is 422 with the widget's field path. A pinned interface that is later retired, or that a restore no longer holds, keeps its place with "retired" or "no longer exists" and no values; it never disappears silently and never fails the dashboard.
     * **Schema upgrades (DASH-007).** Widgets are stored as JSON beside the schema that wrote them. `vakr.domain.dashboard_upgrades.UPGRADES[n]` turns schema-*n* JSON into *n + 1*; reading older JSON applies the steps and the next write stores the current schema. JSON from a newer schema than the release knows is refused as unusable, not guessed at.
     * **One request per refresh (DASH-T06).** `GET /api/v1/dashboards/{uuid}/view` resolves every widget server-side with the services the built-in pages use, for one position (MPOS-008), within the bounds above; the page adds only its lazy graph cards. The page refreshes at the dashboard's `refresh_s`.
     * **Kiosk.** `/kiosk/dashboard/{uuid}` shows a custom dashboard chrome-less, with decision 14's freshness, stale, and signed-out behaviour; rotations accept `dashboard:{uuid}` entries (decision 15's bounds unchanged) and read a custom dashboard's `/view` ahead like a built-in one's reads. A deleted dashboard, or an entry that is not `dashboard:` plus a UUID, takes the whole screen. The kiosk chooser lists custom dashboards.
@@ -4717,7 +4718,7 @@ Added with manual device entry and interface classification in vakr (27.4 "Inven
 |---|---|
 | Device fields | the `[[devices]]` keys but `uuid`: `name`, `address`, `site` (an existing site), `credential` (a name, never a secret), `tags`, `groups`, `comment`, `admin_state` (`enabled`, `maintenance`, `disabled`), `interval`, `discovery_interval`, `reachability`, `address_family` |
 | Site fields | the `[[sites]]` keys but `uuid`: `name` (unique, retired sites included), `code` (optional, META-015), `region` (a reference to a region, E.41), `time_zone` (an IANA name), `description` (at most 4,096 characters through the API, the E.26 comment bound); and `retired`, which the file does not have (`true` retires, `false` restores) |
-| Annotation fields | `interest` (`high_priority` is the alias, META-011), `sticky`, `wan_circuit`, the circuit fields of E.41 (`carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`), `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
+| Annotation fields | `interest` (or `high_priority`, META-011; E.42, decision 7), `sticky`, `wan_circuit`, the circuit fields of E.41 (`carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`), `capacity_override_bps`, `comment`, `tags` (vakr tags, META-013); `display_rank`, `public_dashboard_eligible`, and `site_override` are kept as stored |
 | Field bounds | E.26's: names and carrier/circuit 255 characters on one line, comments 4,096, at most 256 tags or groups per record under the E.15 tag rule, intervals within E.18's policy limits, rates at least 1 bit/s |
 | Interfaces per bulk tag change | 1 to 500 (the largest list page, E.19), distinct; all or nothing in one unit of work |
 | Devices per bulk move or bulk retirement | 1 to 500, distinct, retired devices allowed; all or nothing in one unit of work (decision 15) |
@@ -4730,7 +4731,7 @@ Added with manual device entry and interface classification in vakr (27.4 "Inven
 | Audit actions | `device.create`, `device.update`, `device.retire`, `site.create`, `site.update`, `site.retire`, `interface.annotate`, `interface.tag` (one per changed interface); a bulk move writes one `device.update`, and a bulk retirement one `device.retire`, per changed device; each with the actor (username, `local:<account>`, `cli:<login>`) and the request ID; comments and site descriptions are never echoed; summaries at most 1,000 characters |
 | Collector pickup | the metadata change counter, read every 5 s (E.27); a new device is discovered within 60 s (DISC-001) |
 | Credential names | read from the protected provider at each device write, strict mode, as `vakr inventory validate` reads them; the target guardrails come from the configuration read at `vakr-api` start |
-| "Not yet classified" (META-013) | interest `secondary`, not sticky, not a WAN circuit, no vakr tag, and no description tag (as of the latest discovery); `unclassified=true` on `GET /api/v1/interfaces` and `GET /api/v1/devices/{uuid}/interfaces` |
+| "Not yet classified" (META-013) | not marked with a tier (E.42, decision 6), not sticky, not a WAN circuit, no vakr tag, and no description tag (as of the latest discovery); `unclassified=true` on `GET /api/v1/interfaces` and `GET /api/v1/devices/{uuid}/interfaces` |
 
 Decisions taken with manual entry (2026-10-27):
 
@@ -4775,9 +4776,9 @@ Added with M6 (META-010, META-013, META-008, CONF-008, CFG-010, CFG-011, SEC-018
 - The first row names the columns. Names are trimmed and compared without case; the order is free. An unknown, repeated, or unnamed column is refused. Every other row has as many cells as the header; a row whose cells are all empty is skipped.
 - What a file holds: `ifname` in the header means interface annotations, else `address` means devices, else `--kind devices|annotations` must say.
 - Rows are numbered as a spreadsheet shows them, the header being row 1, and every problem in one run is reported as `FILE: row N, column C: reason`, in row order.
-- Device columns: `name` (required), `uuid`, `managed_by`, `address`, `site`, `credential`, `admin_state`, `interval`, `discovery_interval`, `reachability`, `address_family`, `tags`, `groups`, `comment`. Annotation columns: `device` and `ifname` (required), `uuid` (the interface's), `managed_by`, `alias`, `interest`, `high_priority` (META-011's alias, import only), `wan_circuit`, `sticky`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `display_rank`, `public_dashboard_eligible`, `tags`, `comment`. Values mean what the `inventory.toml` keys of the same name mean, and go through the same parser, so both formats are validated alike.
+- Device columns: `name` (required), `uuid`, `managed_by`, `address`, `site`, `credential`, `admin_state`, `interval`, `discovery_interval`, `reachability`, `address_family`, `tags`, `groups`, `comment`. Annotation columns: `device` and `ifname` (required), `uuid` (the interface's), `managed_by`, `alias`, `interest`, `high_priority` (`true` is `high`, `false` not marked; import only), `wan_circuit`, `sticky`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `display_rank`, `public_dashboard_eligible`, `tags`, `comment`. Values mean what the `inventory.toml` keys of the same name mean, and go through the same parser, so both formats are validated alike.
 - Cells are trimmed. Lists are `;`-separated (`edge;wan`), which no tag or group name can contain. Booleans are `true` or `false` in any case. Whole numbers are plain digits; scientific notation, as a spreadsheet may show 100 Gb/s, is refused with a hint to format the column as text. Durations and enums are written as in TOML.
-- **Absent versus empty.** A column left out of the header keeps every stored value (a created record gets the default). An empty cell sets the default: no site, credential, carrier, or carrier circuit ID; no tags or groups; the inherited interval and reachability; `false`; `secondary`; `enabled`. `name`, `device`, and `ifname` cannot be empty, and neither can `address`, which a created device needs. A TOML import follows the same rule with keys: a key left out keeps the stored value. TOML has no empty value for a name, so clearing a site, credential, carrier, or circuit ID takes an empty CSV cell or the web UI.
+- **Absent versus empty.** A column left out of the header keeps every stored value (a created record gets the default). An empty cell sets the default: no site, credential, carrier, or carrier circuit ID; no tags or groups; the inherited interval and reachability; `false`; no mark of a tier; `enabled`. `name`, `device`, and `ifname` cannot be empty, and neither can `address`, which a created device needs. A TOML import follows the same rule with keys: a key left out keeps the stored value. TOML has no empty value for a name, so clearing a site, credential, carrier, or circuit ID takes an empty CSV cell or the web UI.
 - **Formula guard.** An export prefixes `'` to a cell that starts with `=`, `+`, `-`, `@`, a tab, or a carriage return, or with `'` followed by one of those or by `'` (E.30 decision 10), because interface descriptions come from devices. An import removes one leading `'` in exactly those cases, so every value survives an export and re-import.
 - **Export-only columns.** `managed_by` states the owner the export saw; on import a non-empty value must equal the stored owner, and a row that creates a record may state only an API owner. `alias` is the interface description (`ifAlias`), shown to help classify interfaces; an import never reads it.
 
@@ -4948,3 +4949,66 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 17. **`contracted_bps` becomes both rates.** The migration rounds it half up to 0.01 Mb/s. A T1's 1,544,000 becomes 1.54. A rate too small to show becomes 0.01. One above the bound becomes the bound in storage; in a file, `vakr config upgrade` refuses it and names the key, because it can only be a typing error. The file migration scales the old key before it makes two of it: a file with no version counts as version 1, and one that already says `down_mbps` must keep its number. Both rates are set, so a later change of one leaves the other as it was; clear the other to have one rate for both directions. `capacity_override_bps` still holds an exact rate where one is needed.
 
 **Bounds that differ from the shared format.** netops-contract allows 200 characters for a site's or a region's name and for a carrier's name and circuit ID, 40 for a site's code, and 0 for a rate. vakr keeps its 255, so no stored value is refused, and 0.01, because a circuit of rate 0 has no utilization. A bundle's values all fit, but for a rate of 0, which part 2 reads as blank.
+
+### E.42 Three tiers of interfaces (META-007, META-011, META-012, META-013)
+
+Every interface is in one of three tiers: High priority, Primary or Other. Until now High priority and Primary were one thing with two names. Decisions dated 2026-12-13 are the Architect's; the others were taken with these rules. Collection does not change: every tier is polled and kept alike.
+
+| Tier | `interest` | What puts an interface there | Where it shows |
+|---|---|---|---|
+| High priority | `high` | a mark | the High-priority page, the overview, the kiosk, and the device's Primary table |
+| Primary | `primary` | a mark, or a keyword in its description | the device's Primary table |
+| Other | `secondary` | a mark, a keyword, or neither | the device's Other interfaces |
+
+A **mark** is what a person or `inventory.toml` sets on one interface. A **keyword** is a word of the E.15 list in the interface's description.
+
+| Setting or bound | Value |
+|---|---|
+| `interest` of a keyword | `primary` or `secondary`; `high` is refused |
+| Columns of an interface | `interest_mark` (empty: not marked), `keyword_interest` (empty: no keyword gives a tier), `keyword_sticky`, `keyword_wan_circuit`, and `interest`, the tier that counts |
+| Time until a keyword counts | the device's next discovery: within its rediscovery interval (24 h by default), or at once with `vakr inventory rediscover DEVICE` |
+| Metadata migration | 0012 |
+| `config_version` of the release | 4, for every operator file |
+| `widget_schema` | 3 |
+
+**The tier of an interface.**
+
+1. **Each High priority interface is also Primary** (2026-12-13). It shows in the device's Primary table too. An interface marked Primary shows in that table, and not on the High-priority page, the overview's High-priority list or the kiosk's.
+2. **The mark counts first, then the keyword, else the interface is Other** (2026-12-13). A mark of Other therefore wins over a keyword. That needs "not marked" as a state of its own, which storage did not have. For `interest` this closes the gap in E.26, decision 4. `sticky` and `wan_circuit` still have no "explicitly not".
+3. **A keyword never gives High priority** (2026-12-13). So the High-priority page holds only what a person or the file put there.
+4. **One order in every list, by rank** (2026-12-13). It replaces E.29, decision 6, and holds for the web UI, the API and the TUI (LIFE-T03).
+
+    | Rank | Interfaces |
+    |---|---|
+    | 1 | High priority |
+    | 2 | Primary, and sticky or a WAN circuit |
+    | 3 | every other Primary |
+    | 4 | Other |
+
+    An interface counts as sticky or as a WAN circuit here when it is marked so, or when a keyword in its description says so. Inside a rank, sticky comes first, then WAN circuits, then `display_rank`, name and UUID. So a sticky interface in Other leads the Other interfaces, and no longer the whole list. Sticky and WAN above High priority, as E.29 had it, was rejected: only a person or the file gives High priority, so nothing that vakr finds by itself stands above it.
+5. **A filter finds what the pages show.** `interest=high` finds High priority. `interest=primary` finds High priority and Primary, as the device's Primary table does. `interest=secondary` finds Other. This holds for the API, the lists, the rankings and the dashboards.
+6. **"Not yet classified" means no mark.** An interface marked Other is classified, and leaves that list (META-013). The other conditions of E.37 stay.
+
+**Names.**
+
+7. **`high_priority = true` means `interest = "high"`.** `false` means "not High priority". In a change through the API or `vakr interface annotate`, it moves a High priority interface to Primary and leaves any other as it is. In `inventory.toml` and in an import, which state the result and not a change, `false` alone means not marked. `true` beside any `interest` but `high`, `null` included, and `false` beside `high`, are refused.
+8. **The mark and the tier that counts are separate in an answer.** An interface's annotation gives `interest` (the mark, `null` when not marked), `keyword_interest` and `effective_interest`. A `PATCH` with `"interest": null` removes the mark, and so does `--interest ""`. Every other answer gives the tier that counts as `interest`. The interface's page says where its tier comes from: the mark, the description, or neither.
+
+**Keywords.**
+
+9. **The collector stores what the keywords say at each discovery,** beside the description tags: the tier, sticky, and WAN circuit. They follow the description as the tags do. When the device does not return the description, the stored values stay. After a person decides an identity review, the tags, the tier and the flags of that interface are right from the next discovery on. A changed keyword list counts from the next discovery. So the tier and the tags come from the same discovery, and both nodes show the same.
+
+**The update.**
+
+10. **Today's marks stay High priority** (2026-12-13). The migration makes a stored `primary` into `high`, so no page loses a row. People then move down to Primary what does not belong on the High-priority page. A stored `secondary` becomes "not marked", because storage could not tell a mark of Other from no mark. No `version` of a record moves.
+11. **In the files, only annotations change.** Migration 3 to 4 turns `interest = "primary"` into `"high"` in `[[interface_annotations]]`. It leaves the keywords alone, because a keyword's `primary` now means Primary, and the policy rules too (see the gaps). A line `interest = "secondary"`, which had no effect before, is now a mark of Other, and the next `vakr inventory apply` sets it. **A file with no `config_version` counts as version 1, so its `primary` is read as `high`.** A new file must state version 4 to use Primary.
+12. **An old CSV export must not be imported again.** A CSV has no version, so nothing converts it. An old export says `primary` for each marked interface, and `secondary` for each one that nobody marked. Importing it would move the first down to Primary and mark the others Other, and then no keyword counts for them. The dry run lists each change. The release notes say to export again. A new export leaves the cell empty for "not marked", and an empty cell means that in an import.
+13. **A dashboard that filters on High priority keeps its rows.** The step from widget schema 2 to 3 turns `interest` `primary` into `high`. A filter on `secondary` loses the interfaces that decision 14 moves.
+14. **The first discovery after the update moves interfaces.** Those described as ISP, WAN or UPLINK, and not marked, go from Other to Primary, device by device, within a day at the default interval. The High-priority page, and the High-priority lists of the overview and the kiosk, do not change. The release notes say so.
+15. **An older peer never reads `high`.** Two nodes exchange metadata only on the same schema version (E.13, decision 6). Between the two updates the peer keeps its last copy and goes on polling. The two-position test updates the primary first in one run, and the peer first in another.
+
+**Gaps.**
+
+- **A policy rule sets no tier on the pages** (2026-12-13). META-012 puts rules after keywords, but only `vakr policy explain` uses a rule's `interest`, so its answer can differ from the page. In a rule, `high_priority = true` now means `high`, `false` means `secondary` as before, and an `interest = "primary"` line stays as it is.
+- **A keyword's `wan_circuit` and `sticky` count for the order alone.** An interface described as "WAN uplink" goes to Primary, at rank 2. It is not on the WAN page, and has no WAN label, until a person marks it as a WAN circuit. META-012 promises more. That needs a mark of "not a WAN circuit", or nobody could take such an interface off the WAN page.
+- **Descriptions are not read again every hour.** DISC-011 asks for that, and it is not built. An edited description counts at the next discovery.

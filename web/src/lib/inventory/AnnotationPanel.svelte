@@ -3,7 +3,7 @@
 An interface's classification on its page: what it is for, its vakr tags and description tags,
 and, for admins, the annotation form (META-007, META-011, META-013).
 
-Everyone sees the interest class, the flags, both kinds of tag, who
+Everyone sees the tier and where it comes from (E.42), the flags, both kinds of tag, who
 manages the annotation, and whether the interface is still "not yet
 classified" (said in words). Admins also get the form; after a save it
 opens again on the saved version, and the outcome stays on the page. The
@@ -17,6 +17,7 @@ Example: `<AnnotationPanel interfaceId={id} />`
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { AnnotationOut } from '#lib/api/types.ts';
+	import { tierSource } from '#lib/format/tiers.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -60,7 +61,7 @@ Example: `<AnnotationPanel interfaceId={id} />`
 		{#snippet children(a)}
 			<dl class="facts" data-testid="classification">
 				<dt>Interest</dt>
-				<dd>{a.interest === 'primary' ? 'High priority (primary)' : 'Other (secondary)'}</dd>
+				<dd>{tierSource(a)}</dd>
 				<dt>Flags</dt>
 				<dd>
 					{[a.sticky && 'Sticky', a.wan_circuit && 'WAN circuit'].filter(Boolean).join(', ') ||

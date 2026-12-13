@@ -51,7 +51,7 @@ def interface_out(iface: Interface) -> InterfaceOut:
         if_descr=iface.if_descr, if_alias=iface.if_alias, if_type=iface.if_type, mac=iface.mac,
         if_speed=iface.if_speed, if_high_speed=iface.if_high_speed, addresses=iface.addresses,
         lifecycle=iface.lifecycle.value, managed_by=iface.managed_by.kind.value,
-        interest=a.interest.value, sticky=a.sticky, is_wan_circuit=a.is_wan_circuit,
+        interest=iface.interest, sticky=a.sticky, is_wan_circuit=a.is_wan_circuit,
         carrier=a.carrier, carrier_circuit_id=a.carrier_circuit_id,
         enterprise_circuit_id=a.enterprise_circuit_id, circuit_type=a.circuit_type,
         port_mbps=mbps_number(a.port_bps), down_mbps=mbps_number(a.down_bps),

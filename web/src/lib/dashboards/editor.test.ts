@@ -34,7 +34,7 @@ function stored(widgets: WidgetIn[]): DashboardOut {
 		description: '',
 		refresh_s: 60,
 		widgets,
-		widget_schema: 2,
+		widget_schema: 3,
 		managed_by: 'api',
 		visibility: 'private',
 		created_by: 'adam',

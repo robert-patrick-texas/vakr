@@ -217,7 +217,7 @@ def parse_settings(
 
 
 def parse_annotations(value: object, path: str, issues: list[PolicyIssue]) -> AnnotationAction:
-    """Parse a rule's ``annotations`` table; ``high_priority`` aliases interest (META-011).
+    """Parse a rule's ``annotations`` table; ``high_priority`` stands for interest (META-011).
 
     Args:
         value: The table as loaded.
@@ -239,11 +239,15 @@ def parse_annotations(value: object, path: str, issues: list[PolicyIssue]) -> An
     )
 
 
-def read_interest(reader: TableReader) -> InterestClass | None:
-    """Read ``interest``, accepting ``high_priority`` as its alias (META-011).
+def read_interest(
+    reader: TableReader, not_high: InterestClass | None = InterestClass.SECONDARY
+) -> InterestClass | None:
+    """Read ``interest`` and ``high_priority``: true is ``high``, false is not (META-011, E.42 #7).
 
     Args:
         reader: Reader over a table that may hold either key.
+        not_high: What ``high_priority = false`` alone gives: ``SECONDARY`` in a rule,
+            which must set something; ``None``, not marked, in a fact.
 
     Returns:
         InterestClass | None: The interest class, or ``None`` when unset.
@@ -253,8 +257,10 @@ def read_interest(reader: TableReader) -> InterestClass | None:
     """
     interest = reader.choice("interest", [c.value for c in InterestClass])
     alias = reader.boolean("high_priority")
-    implied = None if alias is None else ("primary" if alias else "secondary")
-    if interest is not None and implied is not None and interest != implied:
-        reader.problem("high_priority", f'contradicts interest = "{interest}"')
-    chosen = interest or implied
-    return None if chosen is None else InterestClass(chosen)
+    if interest is not None:
+        if alias is not None and alias is not (interest == InterestClass.HIGH):
+            reader.problem("high_priority", f'contradicts interest = "{interest}"')
+        return InterestClass(interest)
+    if alias is None:
+        return None
+    return InterestClass.HIGH if alias else not_high

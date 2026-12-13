@@ -9,9 +9,10 @@ Playwright suite can name what it expects:
   (``access2`` sorts before ``access10``: natural order), ``lab-sw`` is
   disabled, and ``old-rtr`` is retired (hidden unless asked for);
 - ``core1`` has 30 interfaces (UI-006, UI-016, UI-017, WEB-T03, WEB-T11):
-  two sticky (``Te1/0/1``, ``Te1/0/2``), two WAN circuits (``Gi0/0/1``
-  ACME with unequal rates, ``Gi0/0/2`` Globex with equal ones), two primary-interest (``Gi0/0/3``,
-  ``Gi0/0/4``), and 24 ordinary ``Gi1/0/1`` to ``Gi1/0/24``;
+  two sticky (``Te1/0/1``, ``Te1/0/2``; Primary by their description, E.42), two WAN
+  circuits (``Gi0/0/1`` ACME with unequal rates, ``Gi0/0/2`` Globex with equal ones), one
+  High priority (``Gi0/0/3``) and one Primary (``Gi0/0/4``), and 24
+  ordinary ``Gi1/0/1`` to ``Gi1/0/24``;
 - ``edge-a``'s WAN circuit has one rate alone, which counts in both directions (E.41 #12);
 - ``dist1`` carries an open identity review for ``ifIndex`` 5.
 
@@ -19,7 +20,7 @@ Addresses are documentation ranges (RFC 5737); names are invented.
 
 Dependencies:
     dataclasses: The plan records.
-    vakr.domain.enums: The circuit types.
+    vakr.domain.enums: The circuit types and tiers.
 
 Example:
     >>> [d.name for d in DEVICES if d.behavior == "down"]
@@ -28,7 +29,7 @@ Example:
 
 from dataclasses import dataclass, field
 
-from vakr.domain.enums import CircuitType
+from vakr.domain.enums import CircuitType, InterestClass
 
 OK, DOWN, LOSS, STALE, DISABLED, RETIRED = "ok", "down", "loss", "stale", "disabled", "retired"
 POLLED = frozenset({OK, DOWN, LOSS})
@@ -45,7 +46,7 @@ class IfaceSpec:
         alias: ``ifAlias``.
         sticky: Pinned to the top (``sticky``).
         wan: A WAN circuit.
-        primary: Primary interest (high priority, META-011).
+        tier: The mark (META-011), or ``None``. A keyword in ``alias`` counts too (E.42).
         carrier: Carrier.
         circuit: Circuit ID.
         enterprise: Enterprise circuit ID.
@@ -64,7 +65,7 @@ class IfaceSpec:
     alias: str = ""
     sticky: bool = False
     wan: bool = False
-    primary: bool = False
+    tier: InterestClass | None = None
     carrier: str | None = None
     circuit: str | None = None
     enterprise: str | None = None
@@ -135,7 +136,8 @@ def _core1_interfaces() -> tuple[IfaceSpec, ...]:
         None
 
     Returns:
-        tuple[IfaceSpec, ...]: Sticky, WAN, primary, then 24 ordinary ports.
+        tuple[IfaceSpec, ...]: WAN, High priority, Primary, two sticky uplinks (Primary by
+        their description), then 24 ordinary ports.
 
     Raises:
         None
@@ -147,8 +149,8 @@ def _core1_interfaces() -> tuple[IfaceSpec, ...]:
                   addresses=("192.0.2.1/30",)),
         IfaceSpec("Gi0/0/2", 2, "Globex MPLS", wan=True, carrier="Globex", circuit="GLX-2002",
                   down_mbps=200, up_mbps=200, history_h=24, addresses=("198.51.100.1/30",)),
-        IfaceSpec("Gi0/0/3", 3, "server farm", primary=True),
-        IfaceSpec("Gi0/0/4", 4, "storage", primary=True),
+        IfaceSpec("Gi0/0/3", 3, "server farm", tier=InterestClass.HIGH),
+        IfaceSpec("Gi0/0/4", 4, "storage", tier=InterestClass.PRIMARY),
         IfaceSpec("Te1/0/1", 101, "core uplink A", sticky=True, speed_mbps=10000),
         IfaceSpec("Te1/0/2", 102, "core uplink B", sticky=True, speed_mbps=10000),
     )  # fmt: skip

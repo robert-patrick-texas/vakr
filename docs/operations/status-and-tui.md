@@ -76,7 +76,7 @@ vakr status [DEVICE] [--json] [--bucket attention|active|offline ...] [--search 
             [--local]
 ```
 
-Without `DEVICE`, it prints a summary line (counts per bucket), a health line (databases and each collector's latest report), the `data:` line, and the device table. With `DEVICE`, which is the exact display name or the device UUID, it prints the device's summary, its quality warnings, its interface table in sticky, WAN, and primary order, and the reason for every "—".
+Without `DEVICE`, it prints a summary line (counts per bucket), a health line (databases and each collector's latest report), the `data:` line, and the device table. With `DEVICE`, which is the exact display name or the device UUID, it prints the device's summary, its quality warnings, its interface table (High priority first, then Primary), and the reason for every "—".
 
 `--search` matches part of the name, poll address, site, tags, collector, or status label, ignoring case: `--search down` finds the red devices. `--bucket` can be repeated. A page holds 100 devices by default and 500 at most.
 
@@ -131,7 +131,7 @@ Before it opens, the TUI checks that `vakr-api` answers on the socket, and it ex
 
 The header shows the release and where the data comes from (`data: vakr-api socket`, or why the databases are read directly), the current time in the master time zone (`time.timezone`, America/New_York by default) with the zone named, the health of the databases and collectors, how long the last read took, and the refresh interval. The line under the table shows the bucket counts, the filter, the sort, and the page.
 
-The device screen shows a compact summary first: status, poll address, site with its region, tags, and collector; ICMP probes, latency, and jitter; SNMP and `sysUpTime`; the last poll and the data's age; and any quality warnings. With two collectors, each position's own verdict is listed as well. Below the summary is the interface table: name, flags, alias, admin/oper state, in/out rate, utilization, packet rates, errors since the previous sample, capacity and its source, and sample age. Sticky interfaces come first, then WAN circuits, then primary (high-priority) interfaces, then the rest in natural name order.
+The device screen shows a compact summary first: status, poll address, site with its region, tags, and collector; ICMP probes, latency, and jitter; SNMP and `sysUpTime`; the last poll and the data's age; and any quality warnings. With two collectors, each position's own verdict is listed as well. Below the summary is the interface table: name, flags, alias, admin/oper state, in/out rate, utilization, packet rates, errors since the previous sample, capacity and its source, and sample age. High priority interfaces come first, then Primary ones, sticky and WAN circuits before the others, then the rest ([the three tiers](policies.md#the-three-tiers)). The flags column says `high` or `primary`.
 
 The TUI is fully usable in a 120×30 terminal. In a narrower one, the least important columns are dropped first. The device list always keeps the state, name, and age columns, and the interface table always keeps the name, admin/oper state, rates, and age. Anything a hidden column holds is on the device screen and in `vakr status DEVICE`.
 

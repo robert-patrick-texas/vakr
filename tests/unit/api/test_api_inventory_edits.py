@@ -222,7 +222,7 @@ def test_meta013_annotate_tag_and_find_the_unclassified() -> None:
     changed = admin.patch(url, json={"version": 1, "high_priority": True, "carrier": "Example",
                                      "carrier_circuit_id": "CKT-1"}, headers=csrf)  # fmt: skip
     assert changed.status_code == 200, changed.text
-    assert (changed.json()["interest"], changed.json()["classified"]) == ("primary", True)
+    assert (changed.json()["interest"], changed.json()["classified"]) == ("high", True)
     old = admin.patch(url, json={"version": 2, "provider": "Example"}, headers=csrf)
     assert (old.status_code, fields_of(old)) == (422, ["body.provider"])  # E.41: no old names
     assert "provider is now carrier" in old.text

@@ -32,7 +32,7 @@ class InterfaceRow:
         interface_id: Persistent interface UUID (never ``ifIndex``).
         name: ``ifName``, or ``ifDescr`` when the agent reports no name.
         alias: ``ifAlias``, the description configured on the device.
-        markers: ``sticky``, ``WAN``, ``primary`` flags that order the table.
+        markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
         state: ``admin/oper`` text, such as ``up/down``.
         in_rate: Inbound bits per second.
@@ -93,7 +93,7 @@ class DeviceDetailView:
         row: The device's list row (status, reachability, SNMP, uptime, ...).
         facts: Labelled summary values in display order.
         warnings: Quality conditions on the newest evidence, in operator words.
-        interfaces: Interfaces in TUI-006 order (sticky, WAN, primary first).
+        interfaces: Interfaces in TUI-006 order (High priority first, E.42).
         interfaces_total: Interfaces of the device in inventory.
         interfaces_truncated: True when more interfaces exist than one view reads.
         generated_at: When the view was computed (UTC).

@@ -62,7 +62,7 @@ def test_mig002_a_contracted_rate_becomes_both_rates(tmp_path: Path) -> None:
 
     applied = metadata_migrations(db).migrate()
 
-    assert applied[-1].name == "circuit_fields"
+    assert next(m.name for m in applied) == "circuit_fields"  # later schemas follow it
     upgraded = SqliteMetadataStore(db)
     with sqlite_uow_factory(upgraded)() as uow:
         assert uow.interfaces.get(plain.id) == plain

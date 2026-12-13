@@ -1,7 +1,7 @@
 """``AnnotationEditor``: annotate an interface and tag many at once, audited (META-007, META-013).
 
 - ``annotate`` merges a change over an interface's owned fields: interest
-  (``high_priority`` is its alias, META-011), sticky, WAN circuit,
+  (``high_priority`` sets it too, META-011), sticky, WAN circuit,
   the circuit's fields (E.41), capacity override, comment, and
   vakr tags. The file's ``[[interface_annotations]]`` rules apply. A
   change based on an older ``version`` is a conflict (DB-003); an

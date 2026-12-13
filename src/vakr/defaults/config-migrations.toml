@@ -57,7 +57,6 @@ operations = [
     { op = "map_values", key = "time.timezone", map = { "" = "America/New_York" } },
 ]
 
-# One release ships one version, so extend this migration until it is released.
 # Each rename here is also in vakr.domain.renamed_keys, for the message that
 # refuses an old name.
 [[migrations]]
@@ -80,4 +79,15 @@ operations = [
     { op = "rename", from = "interface_policy.rules[].exclude_provider_patterns", to = "interface_policy.rules[].exclude_carrier_patterns" },
     { op = "rename", from = "interface_policy.rules[].include_circuit_id_patterns", to = "interface_policy.rules[].include_carrier_circuit_id_patterns" },
     { op = "rename", from = "interface_policy.rules[].exclude_circuit_id_patterns", to = "interface_policy.rules[].exclude_carrier_circuit_id_patterns" },
+]
+
+# One release ships one version, so extend this migration until it is released.
+# Until version 4, `primary` was the High priority mark. A keyword's and a policy rule's
+# `interest` keep their word: there it means the new Primary (E.42 decision 11).
+[[migrations]]
+from = 3
+to = 4
+description = "Three tiers of interfaces: an interface annotation's interest = \"primary\" becomes \"high\", so today's marks stay High priority (META-011)"
+operations = [
+    { op = "map_values", key = "interface_annotations[].interest", map = { primary = "high" } },
 ]

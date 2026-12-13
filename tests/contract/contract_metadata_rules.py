@@ -18,7 +18,7 @@ from dataclasses import replace
 import pytest
 
 from tests.contract import contract_samples as s
-from vakr.domain.enums import AdminState, InterfaceLifecycle
+from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
 from vakr.domain.errors import (
     ConflictError,
     DuplicateError,
@@ -27,6 +27,7 @@ from vakr.domain.errors import (
     ValidationError,
 )
 from vakr.domain.ids import InterfaceId, SiteId, new_id
+from vakr.domain.interest import FromDescription
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import API_MANAGED, Device, ManagedBy
 from vakr.domain.paging import PageRequest
@@ -268,14 +269,18 @@ class MetadataRulesContract:
         with metadata_uow_factory() as uow:
             uow.tags.add(wan)
             seen = uow.interfaces.update_observed(
-                replace(iface, if_index=42, if_alias="WAN", description_tags=frozenset({wan.id}))
-            )
+                replace(iface, if_index=42, if_alias="WAN", description_tags=frozenset({wan.id}),
+                        from_description=FromDescription(InterestClass.PRIMARY))
+            )  # fmt: skip
             assert seen.version == 2
             assert seen.if_index == 42
             with pytest.raises(OwnershipError):
                 uow.interfaces.update(replace(seen, comment="x"), writer=API_MANAGED)
             with pytest.raises(ValidationError):
                 uow.interfaces.update(replace(seen, if_index=1), writer=s.FILE_OWNER)
+            unsaid = replace(seen, from_description=FromDescription())
+            with pytest.raises(ValidationError):  # only discovery says what a keyword gives (E.42)
+                uow.interfaces.update(unsaid, writer=s.FILE_OWNER)
             with pytest.raises(ValidationError):
                 uow.interfaces.update_observed(replace(seen, comment="x"))
             with pytest.raises(ValidationError):

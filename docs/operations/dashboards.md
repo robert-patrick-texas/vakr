@@ -41,7 +41,7 @@ An interface's page has **Pin to dashboard** for admins. Choose a dashboard and 
 | Widget | Shows | Settings |
 |---|---|---|
 | Pinned interfaces | Interfaces you choose, across devices, in your order: state, rates, utilization, errors, age, and optionally a 24-hour graph card for each | Find interfaces with the search box (name, alias, description, device) and **Pin** them; order them with the arrows; **Show a graph card per interface** |
-| Interfaces | Every interface matching filters, high-priority, WAN, and sticky first | Region, site, tag, group, carrier, interest (high or normal priority), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
+| Interfaces | Every interface matching filters, High priority first, then Primary | Region, site, tag, group, carrier, interest (High priority, Primary, or Other; Primary shows High priority too), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
 | Devices | Every device matching filters, Attention first, with Attention/Active/Offline counts | Region, site, tag, group; at least one; rows shown |
 | Ranking | Top utilization (p95) or top errors among the interfaces matching filters, exactly as the rankings page computes it | Ranking, window (15m, 1h, 6h, 24h), rows (1 to 25), filters (none means every interface) |
 
@@ -69,7 +69,7 @@ A pinned interface that is retired keeps its row with its names and "Retired: no
 
 ## The widget format
 
-The API takes and returns widgets as JSON (widget schema 2); unknown fields are refused, so a typo never drops a filter silently:
+The API takes and returns widgets as JSON (widget schema 3); unknown fields are refused, so a typo never drops a filter silently:
 
 ```json
 [
@@ -83,7 +83,7 @@ The API takes and returns widgets as JSON (widget schema 2); unknown fields are 
 ]
 ```
 
-Interface criteria are `site_id`, `region_id`, `tag_id`, `group_id`, `carrier`, `wan_only`, and `interest` (`primary` or `secondary`); device criteria the first four. A `region_id` covers every region inside that region, too. With `site_id` as well, both must match. UUIDs come from `GET /api/v1/sites`, `/regions`, `/tags`, `/groups`, and the interface endpoints ([API](api.md#endpoints)). A UUID that does not exist is refused with the widget's field path, such as `widgets[1].criteria.site_id`.
+Interface criteria are `site_id`, `region_id`, `tag_id`, `group_id`, `carrier`, `wan_only`, and `interest` (`high`, `primary`, which finds `high` too, or `secondary`); device criteria the first four. A `region_id` covers every region inside that region, too. With `site_id` as well, both must match. UUIDs come from `GET /api/v1/sites`, `/regions`, `/tags`, `/groups`, and the interface endpoints ([API](api.md#endpoints)). A UUID that does not exist is refused with the widget's field path, such as `widgets[1].criteria.site_id`.
 
 Stored dashboards keep the schema version that wrote them. A later release that changes the format upgrades older dashboards when it reads them, and the next save stores the new format. Widget schema 1 called the `carrier` filter `provider`; such a dashboard opens with its filter. A release older than the dashboard refuses to read it rather than guess, so going back to an older release can make newer dashboards unreadable until you update again.
 

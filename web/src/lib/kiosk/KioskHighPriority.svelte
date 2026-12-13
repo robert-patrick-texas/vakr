@@ -50,7 +50,7 @@ Example: `<KioskHighPriority settings={{ refreshMs: null, window: '15m' }} />`
 <PageStatus
 	state={shown}
 	label="High-priority interfaces"
-	emptyText="No interface is marked high priority (interest = primary)."
+	emptyText="No interface is marked High priority."
 >
 	{#snippet children(d)}
 		<InterfaceTable caption="High-priority interfaces" hideCaption rows={d.rows} showDevice />

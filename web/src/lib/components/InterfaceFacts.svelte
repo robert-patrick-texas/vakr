@@ -12,6 +12,7 @@ Example: `<InterfaceFacts detail={answer} />`
 <script lang="ts">
 	import type { InterfaceDetail } from '#lib/api/types.ts';
 	import { CIRCUIT_TYPES, circuitRates, megabits } from '#lib/format/circuits.ts';
+	import { TIERS } from '#lib/format/tiers.ts';
 	import { bitRate } from '#lib/format/units.ts';
 	import CapacityText from './CapacityText.svelte';
 	import ReadingText from './ReadingText.svelte';
@@ -44,7 +45,7 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dt>Lifecycle</dt>
 			<dd>{i.lifecycle}</dd>
 			<dt>Interest</dt>
-			<dd>{i.interest === 'primary' ? 'High priority' : 'Other'}</dd>
+			<dd>{TIERS[i.interest]}</dd>
 			<dt>Sticky / WAN circuit</dt>
 			<dd>{i.sticky ? 'sticky' : 'not sticky'} / {i.is_wan_circuit ? 'WAN circuit' : 'not WAN'}</dd>
 			<dt>Carrier / circuit</dt>

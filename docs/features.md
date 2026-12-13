@@ -123,6 +123,8 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
   - global search, so any interface's history is two steps from the search box.
 - **SmokePing-style latency graphs.** Each graph plots every probe's round-trip time as a dot (the "smoke"), the median as a line, and loss as bars, with one graph per collector position.
 - **Traffic graphs** of utilization, packets, and errors, with an optional capacity line, or one for each direction when they differ.
+- **Small graphs side by side,** one for each interface of a device. Point at one to read its traffic and errors at that time.
+- **Pictures of a graph** through the browser's own Save image as and Copy image.
 - **Ranges from 1 hour to 400 days**, or any custom range, in the master time zone. The page states the resolution and any point cap.
 - **One master time zone.** Every page, the TUI, and the command line show every time in one zone, `time.timezone` (America/New_York by default), with the zone named, the same for everyone. Backup and download file names use it too; storage, the API, and exports stay in UTC.
 - **Exact values.** A table under each graph gives the last, minimum, mean, and maximum of each series, and how many points are missing.

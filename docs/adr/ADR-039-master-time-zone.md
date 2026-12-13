@@ -53,7 +53,8 @@ Every time shown to a person is in the master time zone, on the 24-hour clock, w
 zone named:
 
 - **Web UI.** A single time carries the zone's short name, such as
-  `2026-12-10 14:03:22 EST`. A graph says "Times in America/New_York" once. A custom graph
+  `2026-12-10 14:03:22 EST`. A graph says "Times in America/New_York" once. A group of small
+  interface graphs says it once above them (the Architect, 2026-12-13). A custom graph
   range is typed in the master time zone, named beside the fields.
 - **TUI and command-line text.** A time reads `2026-12-10 14:03:22 EST`. Table headings no
   longer say "(UTC)".

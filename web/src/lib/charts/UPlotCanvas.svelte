@@ -12,12 +12,17 @@ point; its value text says the time and every value at that point, so
 keyboard and screen-reader users get the cursor time and values (12.6,
 12.8). Mouse users can hover as usual.
 
+A compact chart has no legend. Its owner shows the values itself: `onpoint`
+says which moment the cursor is on, and null once the pointer or the slider
+leaves. The line under the slider then names that moment (`moment`).
+
 Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout={fmt} />`
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import { openPictureMenu, paintBackground } from './picture-menu.ts';
 	import { liveOptions, type ChartOptions } from './uplot-options.ts';
 
 	interface Props {
@@ -28,13 +33,27 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		label: string;
 		/** Words for the point at data index `i`. */
 		readout: (i: number) => string;
-		/** Hide the cursor control (compact cards link to the full graph instead). */
+		/** A card's chart: the slider has the whole width, with its words under it. */
 		compact?: boolean;
+		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
+		onpoint?: ((at: number | null) => void) | undefined;
+		/** The cursor's moment in words, shown in place of the slider's. */
+		moment?: string | null;
 	}
 
-	const { options, data, label, readout, compact = false }: Props = $props();
+	const {
+		options,
+		data,
+		label,
+		readout,
+		compact = false,
+		onpoint,
+		moment = null
+	}: Props = $props();
+	const HINT = 'Read values point by point';
 	let host: HTMLDivElement;
 	let plot: uPlot | null = null;
+	let listening = new AbortController();
 	let index = $state(0);
 	let touched = $state(false);
 	let signature = '';
@@ -52,13 +71,37 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	}
 
 	/**
+	 * Take the chart away, with what listens to it.
+	 */
+	function destroy(): void {
+		listening.abort();
+		listening = new AbortController();
+		plot?.destroy();
+		plot = null;
+	}
+
+	/**
 	 * Create (or recreate) the chart at the container's width.
 	 */
 	function build(): void {
-		plot?.destroy();
+		destroy();
 		const width = Math.max(host.clientWidth, 200);
-		plot = new uPlot({ ...liveOptions(() => options), width }, data, host);
+		const live = liveOptions(() => options);
+		const drawClear = [paintBackground, ...(live.hooks?.drawClear ?? [])];
+		const hooks = { ...live.hooks, drawClear, setCursor: [report] };
+		plot = new uPlot({ ...live, hooks, width }, data, host);
+		openPictureMenu(plot.over, listening.signal);
 		signature = layoutOf(options);
+	}
+
+	/**
+	 * Tell the owner which moment the cursor is on.
+	 *
+	 * @param u - The chart.
+	 */
+	function report(u: uPlot): void {
+		const i = u.cursor.idx;
+		onpoint?.(i === null || i === undefined ? null : (u.data[0][i] ?? null));
 	}
 
 	onMount(() => {
@@ -71,8 +114,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		resize.observe(host);
 		return () => {
 			resize.disconnect();
-			plot?.destroy();
-			plot = null;
+			destroy();
 		};
 	});
 
@@ -91,19 +133,28 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		if (!plot || x === undefined) return;
 		plot.setCursor({ left: plot.valToPos(x, 'x'), top: plot.bbox.height / devicePixelRatio / 2 });
 	}
+
+	/**
+	 * Take a card's cursor away once the slider is left, so the card shows the latest reading.
+	 */
+	function leave(): void {
+		if (compact) plot?.setCursor({ left: -10, top: -10 });
+	}
 </script>
 
 <div class="canvas" role="img" aria-label={label} bind:this={host}></div>
-{#if !compact && count > 0}
-	<label class="cursor muted">
-		<span>Read values point by point</span>
+{#if count > 0}
+	<label class="cursor muted" class:compact>
+		<span data-testid="moment">{moment ?? HINT}</span>
 		<input
 			type="range"
+			aria-label={HINT}
 			min="0"
 			max={count - 1}
 			step="1"
 			bind:value={index}
 			oninput={move}
+			onblur={leave}
 			aria-valuetext={valueText}
 		/>
 	</label>
@@ -127,5 +178,16 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	.cursor input {
 		flex: 1;
 		max-width: 30rem;
+	}
+	/* The slider over its words: the words change with the cursor, and the slider never moves. */
+	.compact {
+		flex-direction: column-reverse;
+		align-items: stretch;
+		gap: 0;
+		font-size: 0.75rem;
+	}
+	.compact input {
+		max-width: none;
+		margin-inline: 0;
 	}
 </style>

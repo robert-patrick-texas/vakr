@@ -113,7 +113,7 @@ This serves the production build with the production Content-Security-Policy, so
 | 5.4 | Use the graph's point slider. | It is read as a slider. Each step announces a time and a value in words ("12:05, 3.2 ms" or similar), not a bare number. A gap is announced as missing, never as 0. |
 | 5.5 | Find the range buttons. | They are a group named "Graph range". The chosen range is announced as pressed. Choosing another announces "Range 24h" (or the range chosen) once. |
 | 5.6 | Open the custom range. | The button reports expanded and collapsed. The from and to fields have labels. An invalid range is announced as an alert, and focus stays in the form. Applying it announces "Custom range applied". |
-| 5.7 | Switch the interfaces between **Table** and **Graphs**. | The current view is announced. In Graphs, each card has a heading naming the interface. At most 12 cards are shown, and the page control is announced. |
+| 5.7 | Switch the interfaces between **Table** and **Graphs**. | The current view is announced. In Graphs, each card has a heading naming the interface. At most 12 cards are shown, and the page control is announced. The slider of a card reads the time, inbound, and outbound at each point. |
 | 5.8 | As an admin, press **Rediscover now**. | "Rediscovery requested" is announced. Progress (queued, running) is reachable as text without being announced every 2 s. When it ends, the outcome is announced once ("Succeeded: 24 interfaces, 1 new, …", or "Failed: " and the reason). |
 | 5.9 | As an operator, look for **Rediscover now**. | It is not there. |
 | 5.10 | Ask for a rediscovery the device refuses (as an admin, on a disabled device if the fleet has one). | The reason is announced as an alert. |

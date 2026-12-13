@@ -19,7 +19,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	import type { GraphParams } from '#lib/query/reads-history.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
-	import InterfaceGraphCard from './InterfaceGraphCard.svelte';
+	import GraphCards from './GraphCards.svelte';
 	import InterfaceTable from './InterfaceTable.svelte';
 	import PageStatus from './PageStatus.svelte';
 	import Pager from './Pager.svelte';
@@ -122,11 +122,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 {:else}
 	<PageStatus state={pageState(cardPage, { isEmpty })} label="Interface graphs">
 		{#snippet children(d)}
-			<div class="cards">
-				{#each d.rows as row (row.ref.interface_id)}
-					<InterfaceGraphCard {row} {range} />
-				{/each}
-			</div>
+			<GraphCards rows={d.rows} {range} />
 			<Pager
 				page={d.page}
 				shown={d.rows.length}
@@ -139,11 +135,3 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		{/snippet}
 	</PageStatus>
 {/if}
-
-<style>
-	.cards {
-		display: grid;
-		gap: var(--gap);
-		grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-	}
-</style>

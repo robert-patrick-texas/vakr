@@ -7,7 +7,8 @@ what a chart alone cannot: the resolution of every series (native samples
 or rollup buckets), the display zone, the marker stretches in words, a
 table of minimum, mean, maximum, and last value, and the bounded export
 links. `compact` draws a small card chart for the device's interface graph
-view (UI-016) with the same gap rules.
+view (UI-016) with the same gap rules; `onpoint` tells the card which moment
+the cursor is on, because a card has no legend.
 
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
@@ -33,9 +34,12 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		compact?: boolean;
 		/** Draw the capacity lines, extending the scale to them (12.6). */
 		showReferences?: boolean;
+		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
+		onpoint?: (at: number | null) => void;
 	}
 
-	const { view, height = 260, compact = false, showReferences = false }: Props = $props();
+	const { view, height = 260, compact = false, showReferences = false, onpoint }: Props = $props();
+	let at = $state<number | null>(null);
 	const palette: Palette = readPalette(document.documentElement);
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const aligned = $derived(alignSeries(view.series, view.unit));
@@ -94,6 +98,24 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		});
 		return `${formatInstant(new Date(x * 1000), zone)}: ${values.join(', ')}`;
 	}
+
+	/**
+	 * Note the cursor's moment, and pass it on.
+	 *
+	 * @param moment - Unix seconds, or null.
+	 */
+	function point(moment: number | null): void {
+		at = moment;
+		onpoint?.(moment);
+	}
 </script>
 
-<UPlotCanvas {options} {data} label="{view.kind} graph of {view.subject}" {readout} />
+<UPlotCanvas
+	{options}
+	{data}
+	label="{view.kind} graph of {view.subject}"
+	{readout}
+	{compact}
+	onpoint={compact ? point : undefined}
+	moment={at === null ? null : formatInstant(new Date(at * 1000), zone)}
+/>

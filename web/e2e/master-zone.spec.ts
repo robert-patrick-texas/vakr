@@ -42,9 +42,8 @@ test('TIME-T09: graphs, the state timeline, graph cards and the overview use one
 	const timeline = page.locator('section[aria-labelledby="timeline-h"]');
 	await expect(timeline.getByTestId('zone')).toHaveText('Times in America/Chicago');
 	await page.goto(`/devices/${fixtures().devices['core1']}?view=graphs`);
-	const card = page.locator('article.graph-card').first();
-	await card.scrollIntoViewIfNeeded();
-	await expect(card.getByTestId('zone')).toHaveText('Times in America/Chicago');
+	const cards = page.locator('section[aria-labelledby="ifaces-h"]');
+	await expect(cards.getByTestId('zone')).toHaveText('Times in America/Chicago');
 	await page.goto('/');
 	await settled(page);
 	const events = page.locator('section[aria-labelledby="events-h"] li');

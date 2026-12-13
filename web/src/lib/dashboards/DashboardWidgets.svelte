@@ -15,7 +15,7 @@ Example: `<DashboardWidgets view={answer} />`
 <script lang="ts">
 	import type { DashboardView, InterfaceListRow, WidgetView } from '#lib/api/types.ts';
 	import DeviceTable from '#lib/components/DeviceTable.svelte';
-	import InterfaceGraphCard from '#lib/components/InterfaceGraphCard.svelte';
+	import GraphCards from '#lib/components/GraphCards.svelte';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import RankingTables from '#lib/components/RankingTables.svelte';
 	import { completenessNotes } from '#lib/state/page-state.ts';
@@ -66,11 +66,7 @@ Example: `<DashboardWidgets view={answer} />`
 		{#if w.kind === 'pinned_interfaces'}
 			<PinnedTable title={w.title} entries={w.entries} />
 			{#if (cards[n] ?? []).length > 0}
-				<div class="cards">
-					{#each cards[n] ?? [] as row (row.ref.interface_id)}
-						<InterfaceGraphCard {row} range={RANGE} />
-					{/each}
-				</div>
+				<GraphCards rows={cards[n] ?? []} range={RANGE} />
 			{/if}
 		{:else if w.kind === 'interface_selection'}
 			<p class="muted">Interfaces: {w.criteria.text}.</p>
@@ -114,11 +110,5 @@ Example: `<DashboardWidgets view={answer} />`
 <style>
 	.widget {
 		margin-bottom: var(--gap);
-	}
-	.cards {
-		display: grid;
-		gap: var(--gap);
-		grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-		margin-top: var(--gap);
 	}
 </style>

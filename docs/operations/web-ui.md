@@ -32,7 +32,7 @@ The bar at the top has every section, a search box, your name and role, the rele
 |---|---|---|
 | Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events, and quick filters by carrier, region, site, tag, and group. |
 | Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Filter by status, freshness, region, site, tag, group, collector, carrier, and admin state; sort by state, name, site, or age; choose the page size and compact rows. The filters stay in the address, so you can bookmark or share a view. |
-| A device | `/devices/<uuid>` | The header (state, address, site, tags, admin state, collector and last poll, each position's own verdict), every fact vakr has (ICMP, latency, jitter, SNMP, `sysUpTime` with its disclaimer, intervals, comment), the reachability graph, the interfaces, and open identity reviews. **Table** lists the high-priority interfaces in full and the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**); **Graphs** shows a small traffic graph per interface, 12 per page. |
+| A device | `/devices/<uuid>` | The header (state, address, site, tags, admin state, collector and last poll, each position's own verdict), every fact vakr has (ICMP, latency, jitter, SNMP, `sysUpTime` with its disclaimer, intervals, comment), the reachability graph, the interfaces, and open identity reviews. **Table** lists the high-priority interfaces in full and the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**); **Graphs** shows a [small traffic graph](#small-interface-graphs) per interface, 12 per page. |
 | Add a device | `/devices/new` | The device form (admins): name, poll address, site, SNMP credential name, tags, groups, admin state, intervals, reachability, address family, and comment. See [adding and changing devices](#adding-and-changing-devices). |
 | Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). |
 | Interfaces | `/interfaces` | Every interface, sticky, WAN, and high-priority first, with state, lifecycle, rates, utilization, packets, errors, capacity, addresses, and age. Filter by region, site, tag, group, carrier, WAN, interest, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
@@ -69,7 +69,7 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
 Graphs follow blueprint 12.6:
 
 - **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the master time zone. The range stays in the address.
-- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named under each graph, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
+- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named under each graph, or once above a group of small graphs, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
 - **Resolution.** Under each graph: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
@@ -78,6 +78,15 @@ Graphs follow blueprint 12.6:
 - **Exact values.** Under each graph a table gives the last, minimum, mean, and maximum of each series, and how many points were missing. The **Read values point by point** slider moves the cursor along the graph with the keyboard and reads out the time and every value.
 - **Downloads.** **CSV** and **JSON** download the same window from the API (at most 20,000 rows and 4 MiB).
 - **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment.
+- **Pictures.** Right-click a graph and choose your browser's **Save image as** or **Copy image**. The picture holds the drawing alone, not the interface's name, the time range, or the legend. Edge's **Visual Search** sends the picture to Microsoft.
+
+### Small interface graphs
+
+A device's page (**Graphs**) and a dashboard show one small graph for each interface.
+
+- **The numbers.** In, Out, and Errors are the latest reading. Point at the graph, or move its slider, to read them at another time; the time shows under the slider. Move away to see the latest reading again.
+- **Errors.** The latest reading counts errors since the last sample: **Errors 2/0** is 2 in and 0 out. At another time the graph gives errors per second: **Errors/s 0.033/0**.
+- **The description** is cut after two lines. Rest the pointer on it for the whole text, or open the interface.
 
 ## Keyboard and screen readers
 
@@ -177,4 +186,4 @@ Public dashboards, policy explanations, and live updates (server-sent events) co
 | `https://vakr.example.net/` answers `{"code":"not_found",...}` | The web files are missing. `journalctl -u vakr-api` names the directory in an `api.web_unavailable` line; reinstall the package. |
 | The page is blank | Use a current browser with JavaScript on. The page loads only files from vakr's own address; a proxy that rewrites pages or adds scripts will be blocked by the page's Content-Security-Policy. |
 | Everything shows Unknown | Read the **Partial** note: telemetry unavailable or a silent collector. `vakr check health` and the Collectors/Health page say which. |
-| Times look an hour off | Every page shows times in the master time zone, never in your browser's zone, and names it beside each time or under each graph. Set `time.timezone` in `/etc/vakr/config.toml` ([configuration](configuration.md)). |
+| Times look an hour off | Every page shows times in the master time zone, never in your browser's zone, and names it beside each time, or with each graph or group of graphs. Set `time.timezone` in `/etc/vakr/config.toml` ([configuration](configuration.md)). |

@@ -8,10 +8,15 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### Changed
 
+- The small interface graphs on a device's page and on dashboards (UI-016, TIME-003):
+  - In, Out, and Errors follow the pointer and the slider, with the time under the slider. Before, they always showed the latest reading.
+  - The numbers stand above the description, and the description is cut after two lines, so the graphs and the sliders line up across a row.
+  - The time zone is named once above the graphs, not in each box.
 - Developers: the browser tests' container draws the pages in DejaVu Sans, the wide font of CI's runner, so a layout that only a wide font breaks fails before a push too (UI-011, WEB-T01 to WEB-T11). The first `make web-e2e` after this change builds the image again.
 
 ### Fixed
 
+- The browser's **Save image as** and **Copy image** work on a graph (UI-016). In Edge and Chrome both did nothing, because a transparent layer lay over the picture. The picture now also has a background, so its text is readable in any viewer.
 - When `inventory.toml` lists a device, a site or a region that the web UI, the API or an import manages, vakr now says to remove the entry from the file (CONF-008). Before, it also offered to retire the record, which doesn't help: a retired record keeps its name, and the file was still refused. Such a device is reported once, not also by its address.
 
 ## 0.8.0 - 2026-12-12

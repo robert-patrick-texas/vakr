@@ -2,7 +2,7 @@
  "about": "One row per concept that two or more projects use or would exchange. The state at the reviewed commits; a project updates its cells when it changes a field. Paths under lab-evidence/ are in the data-sharing review of 2026-12-11, which is kept outside this repository. Cells are [field path, status]. Status: I implemented (test or lab), T implemented, untested, D documented only, P planned, V derived, U unverified. A missing cell is absent. canonical names fields of contract/netops-exchange.schema.json as Entity.field; an empty list means the concept stays project-specific. Tags: alias, homonym, lossy, unit, identity, constraint, gap, local.",
  "reviewed": {
   "hirdir": "release-0.9.20 @ 8445eec",
-  "vakr": "main @ e72b2de",
+  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789",
   "sunstone": "main @ 1e437de",
   "karvi": "main @ 5b7a1c6",
   "lldp-runner": "main @ 7f74a82"
@@ -61,8 +61,8 @@
     "I"
    ],
    "vakr": [
-    "`hid` on device (ADR-037 decision 1)",
-    "P"
+    "`hid` on device, beside its own `id` (ADR-037 decision 1)",
+    "I"
    ],
    "sunstone": [
     "`hid` on device (SI-01)",
@@ -77,7 +77,8 @@
     "hirdir@8445eec:docs/integrations.md:52-80",
     "lab-evidence/hirdir/04-api-replace.json",
     "vakr@e72b2de:docs/adr/ADR-037-inventory-from-hirdir.md:41-57",
-    "sunstone@1e437de:docs/DECISIONS.md:128-146"
+    "sunstone@1e437de:docs/DECISIONS.md:128-146",
+    "vakr@0734789:src/vakr/domain/inventory.py:172"
    ]
   },
   {
@@ -91,8 +92,8 @@
     "I"
    ],
    "vakr": [
-    "`managed_by_source` names the source, not its key; `source:hirdir` planned",
-    "P"
+    "`hid` is the key in hirdir; `managed_by_source` is `source:hirdir`",
+    "I"
    ],
    "mapping": "hirdir already stores vakr's device id as a registration's external_id (P-248). The contract carries the same pairs as external_ids, set only by a confirmed match.",
    "tags": [
@@ -102,7 +103,8 @@
     "hirdir@8445eec:src/hirdir/db/models.py:866-902",
     "hirdir@8445eec:tests/api/test_what_a_tool_reports.py:55",
     "vakr@e72b2de:docs/adr/ADR-037-inventory-from-hirdir.md:121-122",
-    "karvi@5b7a1c6:inventory/model.go:32-37"
+    "karvi@5b7a1c6:inventory/model.go:32-37",
+    "vakr@0734789:src/vakr/domain/source.py:31"
    ]
   },
   {
@@ -121,17 +123,18 @@
     "I"
    ],
    "vakr": [
-    "takes what is pending or registered, disables what is removed (ADR-037 decision 4)",
-    "P"
+    "polls what is `pending`, `registered` or `not_reported`, disables what is `removed`, and confirms each with its `id` in its report",
+    "I"
    ],
-   "mapping": "hirdir's bundle for vakr holds only the devices registered with vakr, the removed ones included, each with its status. Without it, vakr would take in all of hirdir's inventory. The box that makes a registration pending is hirdir's P-341, planned.",
+   "mapping": "hirdir's bundle for vakr holds only the devices registered with vakr, the removed ones included, each with its status. Without it, vakr would take in all of hirdir's inventory. The box that makes a registration pending is hirdir's P-341, built in 0.9.20.",
    "tags": [
     "gap"
    ],
    "evidence": [
     "hirdir@8445eec:src/hirdir/domain/systems.py:31-32",
     "hirdir@8445eec:src/hirdir/db/models.py:866-902",
-    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:165-168"
+    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:165-168",
+    "vakr@0734789:src/vakr/inventory/source/report.py:127"
    ]
   },
   {
@@ -145,7 +148,7 @@
     "V"
    ],
    "vakr": [
-    "`device.name` (unique, exact, case-sensitive; retired names stay taken)",
+    "`device.name` (unique, exact, case-sensitive; a device that ended gives its name up when hirdir gives it to another)",
     "I"
    ],
    "sunstone": [
@@ -169,7 +172,8 @@
     "hirdir@8445eec:src/hirdir/domain/items.py:294-296",
     "vakr@e72b2de:src/vakr/inventory/edits/checks.py:78-81",
     "lab-evidence/vakr/10-api-duplicate-name-and-address.txt",
-    "sunstone@1e437de:backend/src/sunstone/model.py:644-648"
+    "sunstone@1e437de:backend/src/sunstone/model.py:644-648",
+    "vakr@0734789:src/vakr/inventory/source/want_devices.py:88"
    ]
   },
   {
@@ -183,8 +187,8 @@
     "I"
    ],
    "vakr": [
-    "`hostname` (ADR-037 decision 2)",
-    "P"
+    "`hostname`, from hirdir alone",
+    "I"
    ],
    "sunstone": [
     "`hostname` (SI-02)",
@@ -207,7 +211,8 @@
     "hirdir@8445eec:src/hirdir/db/models.py:525",
     "lab-evidence/hirdir/04-preview-hostname-only-two-items.json",
     "lldp-runner@7f74a82:src/lldp_runner/state.py:242-248",
-    "hirdir@8445eec:src/hirdir/io/entities.py:2249-2279"
+    "hirdir@8445eec:src/hirdir/io/entities.py:2249-2279",
+    "vakr@0734789:src/vakr/domain/source.py:71"
    ]
   },
   {
@@ -221,8 +226,8 @@
     "I"
    ],
    "vakr": [
-    "`fqdn` (ADR-037)",
-    "P"
+    "`fqdn`, from hirdir alone; the address to poll where none is primary",
+    "I"
    ],
    "sunstone": [
     "`fqdn` (SI-02)",
@@ -246,7 +251,8 @@
     "hirdir@8445eec:src/hirdir/domain/items.py:434-436",
     "karvi@5b7a1c6:executionplan/target.go:86-88",
     "lldp-runner@7f74a82:src/lldp_runner/outputs.py:420",
-    "hirdir@8445eec:src/hirdir/domain/items.py:50"
+    "hirdir@8445eec:src/hirdir/domain/items.py:50",
+    "vakr@0734789:src/vakr/domain/source.py:72"
    ]
   },
   {
@@ -551,7 +557,7 @@
     "I"
    ],
    "vakr": [
-    "`device.admin_state` (`enabled`, `maintenance`, `disabled`, `retired`)",
+    "`device.admin_state` (`enabled`, `maintenance`, `disabled`, `retired`): the stricter of `own_admin_state` and `source_admin_state`",
     "I"
    ],
    "sunstone": [
@@ -566,7 +572,8 @@
    "evidence": [
     "hirdir@8445eec:docs/integrations.md:316-322",
     "vakr@e72b2de:src/vakr/api/schemas_inventory.py:100",
-    "sunstone@1e437de:docs/DECISIONS.md:248-249"
+    "sunstone@1e437de:docs/DECISIONS.md:248-249",
+    "vakr@0734789:src/vakr/domain/inventory.py:141"
    ]
   },
   {
@@ -583,7 +590,7 @@
     "I"
    ],
    "vakr": [
-    "`site.retired` (bool); `admin_state: retired`; interface `lifecycle`",
+    "`site.retired`, `region.retired` (bool); `admin_state: retired`; interface `lifecycle`",
     "I"
    ],
    "sunstone": [
@@ -617,7 +624,7 @@
     "I"
    ],
    "vakr": [
-    "no serial: same device id; a MAC change note in identity history",
+    "from hirdir: the same device `id`, with the new `hid`; without hirdir: a MAC change note in identity history",
     "I"
    ],
    "karvi": [
@@ -628,7 +635,7 @@
     "graph key changes with the serial",
     "I"
    ],
-   "mapping": "The contract keeps the node's continuity: the new record lists the old HIDs in replaces. Today hirdir leaves the vakr registration on the old item (P-332 planned).",
+   "mapping": "The contract keeps the node's continuity: the new record lists the old HIDs in replaces. hirdir moves the vakr registration to the new item (P-332, built in 0.9.20).",
    "tags": [
     "identity",
     "gap"
@@ -636,7 +643,8 @@
    "evidence": [
     "lab-evidence/hirdir/04-preview-tool-row-by-external-id-after-replacement.json",
     "lab-evidence/vakr/49-api-identity-history-after-replacement.json",
-    "lab-evidence/lldp-runner/14-graph-keys-by-run.txt"
+    "lab-evidence/lldp-runner/14-graph-keys-by-run.txt",
+    "vakr@0734789:src/vakr/inventory/source/want_devices.py:132"
    ]
   },
   {
@@ -652,8 +660,8 @@
     "I"
    ],
    "vakr": [
-    "`operator_hid`, `operator` (ADR-037)",
-    "P"
+    "`operator_hid`, `operator`, from hirdir alone",
+    "I"
    ],
    "sunstone": [
     "`operator_hid`, `operator` (SI-07)",
@@ -666,7 +674,8 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:333-352",
     "vakr@e72b2de:docs/adr/ADR-037-inventory-from-hirdir.md:71",
-    "sunstone@1e437de:docs/DECISIONS.md:217-223"
+    "sunstone@1e437de:docs/DECISIONS.md:217-223",
+    "vakr@0734789:src/vakr/domain/source.py:73"
    ]
   },
   {
@@ -685,7 +694,7 @@
     "I"
    ],
    "vakr": [
-    "`groups` (untyped collections); `form` planned (ADR-038)",
+    "`groups` (untyped collections); `form` (`single`, `stack`, `cluster`, `cluster_member`), from hirdir alone",
     "I"
    ],
    "sunstone": [
@@ -704,7 +713,8 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:613-664",
     "vakr@e72b2de:src/vakr/adapters/sqlite/metadata/sql/0001_initial.sql:106-118",
-    "karvi@5b7a1c6:inventory/model.go:76-77"
+    "karvi@5b7a1c6:inventory/model.go:76-77",
+    "vakr@0734789:src/vakr/domain/source.py:75"
    ]
   },
   {
@@ -812,7 +822,7 @@
     "I"
    ],
    "vakr": [
-    "`site.id` (UUIDv7); `hid` planned",
+    "`site.id` (UUIDv7); `hid`",
     "I"
    ],
    "sunstone": [
@@ -826,7 +836,8 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/records.py:507",
     "vakr@e72b2de:src/vakr/api/schemas_sites.py:107",
-    "lab-evidence/sunstone/02-api-topology-before.json"
+    "lab-evidence/sunstone/02-api-topology-before.json",
+    "vakr@0734789:src/vakr/domain/inventory.py:102"
    ]
   },
   {
@@ -840,7 +851,7 @@
     "I"
    ],
    "vakr": [
-    "`site.code` (optional on input; a blank code is stored as the name in capitals; not unique)",
+    "`site.code` (optional; unique without regard to case; a blank one stays blank)",
     "I"
    ],
    "sunstone": [
@@ -851,7 +862,7 @@
     "CSV `site`, a free label; a code only where the operator writes one",
     "I"
    ],
-   "mapping": "One name, three rules. The contract requires a code and makes it unique without case. hirdir sites with no code cannot be shared until they get one; vakr must refuse a second site with the same code. vakr fills a blank code with the site name in capitals, so its adapter must not send that as a real code. Decided 2026-12-12 (D-13): codes are unique without case, and a blank one stays blank; hirdir shares only sites that have a code.",
+   "mapping": "One name, three rules. The contract requires a code and makes it unique without case. hirdir sites with no code cannot be shared until they get one; vakr refuses a second site with the same code since 0.8.0, and fills no blank one. Decided 2026-12-12 (D-13): codes are unique without case, and a blank one stays blank; hirdir shares only sites that have a code.",
    "tags": [
     "constraint"
    ],
@@ -860,7 +871,8 @@
     "vakr@e72b2de:src/vakr/adapters/sqlite/metadata/sql/0001_initial.sql:43-53",
     "sunstone@1e437de:backend/src/sunstone/model.py:639-654",
     "vakr@e72b2de:src/vakr/inventory/parse.py:107",
-    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:84"
+    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:84",
+    "vakr@0734789:src/vakr/domain/inventory.py:72"
    ]
   },
   {
@@ -874,21 +886,22 @@
     "I"
    ],
    "vakr": [
-    "`site.name` (unique; the key the inventory file uses)",
+    "`site.name` (unique in its region; a file may name a site by its code or path too)",
     "I"
    ],
    "sunstone": [
     "`sites[].name` (not unique)",
     "I"
    ],
-   "mapping": "Direct, with a trap: vakr's file names sites by name, so two hirdir sites of one name in two regions collide in vakr. A vakr adapter names a site by its code.",
+   "mapping": "Direct. vakr takes two sites of one name in two regions since 0.8.0.",
    "tags": [
     "homonym",
     "constraint"
    ],
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:393-394",
-    "vakr@e72b2de:src/vakr/inventory/parse.py:81-107"
+    "vakr@e72b2de:src/vakr/inventory/parse.py:81-107",
+    "vakr@0734789:src/vakr/domain/inventory.py:72"
    ]
   },
   {
@@ -905,21 +918,22 @@
     "I"
    ],
    "vakr": [
-    "`site.region` (free text)",
+    "`site.region_id`: a region has `id`, `hid`, `name`, `code` and `parent_id`",
     "I"
    ],
    "sunstone": [
     "`regions[]` {`name`, `parent`}; `sites[].region` (a name)",
     "I"
    ],
-   "mapping": "vakr's free text takes the region's name: lossy (no hierarchy).",
+   "mapping": "Direct, with the hierarchy, since vakr 0.8.0.",
    "tags": [
     "lossy"
    ],
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:355-370",
     "vakr@e72b2de:src/vakr/domain/inventory.py:91",
-    "sunstone@1e437de:backend/src/sunstone/model.py:147-151"
+    "sunstone@1e437de:backend/src/sunstone/model.py:147-151",
+    "vakr@0734789:src/vakr/domain/region_tree.py:58"
    ]
   },
   {
@@ -991,7 +1005,7 @@
     "P"
    ],
    "vakr": [
-    "`site.timezone` (IANA)",
+    "`site.time_zone` (IANA; information only)",
     "I"
    ],
    "sunstone": [
@@ -1006,7 +1020,8 @@
     "lab-evidence/hirdir/01a-import-sites-with-time_zone-refused.json",
     "vakr@e72b2de:src/vakr/api/schemas_sites.py:111",
     "sunstone@1e437de:backend/src/sunstone/model.py:142-144",
-    "sunstone@1e437de:frontend/src/lib/time.svelte.ts:1-30"
+    "sunstone@1e437de:frontend/src/lib/time.svelte.ts:1-30",
+    "vakr@0734789:src/vakr/domain/inventory.py:97"
    ]
   },
   {
@@ -1145,8 +1160,8 @@
     "P"
    ],
    "vakr": [
-    "`NameKey`: trim and casefold; no expansion",
-    "V"
+    "`interface_key`: the rule and the table of `interface-names.json`, without its proposed forms",
+    "I"
    ],
    "sunstone": [
     "`port_key`: fold to IOS short form from 8 types",
@@ -1156,7 +1171,7 @@
     "fold to Cisco short form",
     "I"
    ],
-   "mapping": "Three rules in code and one planned: vakr trims and folds case and expands nothing; sunstone's discovery (8 types) and lldp-runner (10 types, case-sensitive) shorten to the IOS form; hirdir's P-331 expands to the full form but is not built. sunstone's live state uses none of them: it compares exact text. Live state misses a link written GigabitEthernet0/0/1 when the monitor reports Gi0/0/1 (sunstone lab 07). One rule and one vector file for all (interface-names.json).",
+   "mapping": "vakr and hirdir (P-331, built in 0.9.20) follow the one rule, and expand to the full form; sunstone's discovery (8 types) and lldp-runner (10 types, case-sensitive) shorten to the IOS form. sunstone's live state uses none of them: it compares exact text. Live state misses a link written GigabitEthernet0/0/1 when the monitor reports Gi0/0/1 (sunstone lab 07). One rule and one vector file for all (interface-names.json).",
    "tags": [
     "lossy",
     "gap"
@@ -1165,7 +1180,8 @@
     "hirdir@8445eec:docs/integrations.md:254-303",
     "vakr@e72b2de:src/vakr/discovery/reconcile/evidence.py:55-86",
     "lab-evidence/sunstone/07-probe-names-ports-live.json",
-    "lldp-runner@7f74a82:src/lldp_runner/collectors/interfaces.py:62-108"
+    "lldp-runner@7f74a82:src/lldp_runner/collectors/interfaces.py:62-108",
+    "vakr@0734789:src/vakr/inventory/interface_names.py:64"
    ]
   },
   {
@@ -1331,7 +1347,7 @@
     "none: a circuit is a link's block, named by its enterprise CID at the A side, else the carrier's CID at the A side",
     "V"
    ],
-   "mapping": "Only hirdir has circuit records. vakr and sunstone need one to share a circuit; until then a producer adapter builds the record from the annotations or the link. In vakr a circuit's two ends are two unrelated annotation rows (lab 25).",
+   "mapping": "Only hirdir has circuit records. In vakr the interfaces at the two ends carry the same key. A circuit typed in vakr, and one in sunstone, has none: a producer adapter builds the record from the annotations or the link.",
    "tags": [
     "identity",
     "gap"
@@ -1339,7 +1355,12 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:268",
     "lab-evidence/vakr/25-api-wan-circuits.json",
-    "sunstone@1e437de:backend/src/sunstone/model.py:1616-1631"
+    "sunstone@1e437de:backend/src/sunstone/model.py:1616-1631",
+    "vakr@0734789:src/vakr/domain/interfaces.py:117"
+   ],
+   "vakr": [
+    "`circuit_hid` on each interface where the circuit lands",
+    "I"
    ]
   },
   {
@@ -1356,7 +1377,7 @@
     "`links[].enterprise_cid` {`a`, `z`} (one value per side; not unique)",
     "I"
    ],
-   "mapping": "sunstone's two sides collapse to one (the owner's answer of 2026-11-26): lossy where a and z differ. vakr has nowhere to keep it: its file refuses the key, and its search finds the text only in ifAlias (lab 27).",
+   "mapping": "sunstone's two sides collapse to one (the owner's answer of 2026-11-26): lossy where a and z differ. vakr keeps it since 0.8.0.",
    "tags": [
     "alias",
     "lossy",
@@ -1365,7 +1386,12 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:270",
     "lab-evidence/vakr/27-api-search-enterprise-circuit-id.json",
-    "lab-evidence/sunstone/02d-circuit-before.json"
+    "lab-evidence/sunstone/02d-circuit-before.json",
+    "vakr@0734789:src/vakr/domain/interfaces.py:127"
+   ],
+   "vakr": [
+    "`enterprise_circuit_id` on the interface",
+    "I"
    ]
   },
   {
@@ -1380,21 +1406,22 @@
     "I"
    ],
    "vakr": [
-    "`provider` (free text)",
+    "`carrier`, `carrier_hid`",
     "I"
    ],
    "sunstone": [
     "`circuit.provider`; on-call `carriers[].provider`",
     "I"
    ],
-   "mapping": "Alias: provider becomes carrier (ADR-037, SI-03).",
+   "mapping": "Alias in sunstone: provider becomes carrier (SI-03). vakr renamed its own in 0.8.0.",
    "tags": [
     "alias"
    ],
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:293",
     "vakr@e72b2de:src/vakr/api/schemas.py:244",
-    "sunstone@1e437de:backend/src/sunstone/oncall.py:175-180"
+    "sunstone@1e437de:backend/src/sunstone/oncall.py:175-180",
+    "vakr@0734789:src/vakr/domain/interfaces.py:119"
    ]
   },
   {
@@ -1410,14 +1437,14 @@
     "I"
    ],
    "vakr": [
-    "`circuit_id` (free text, as typed)",
+    "`carrier_circuit_id` (free text, as typed)",
     "I"
    ],
    "sunstone": [
     "`circuit.circuit_id` {`a`, `z`}",
     "I"
    ],
-   "mapping": "Same word, other meaning: vakr's and sunstone's circuit_id is the carrier's ID, not a circuit key. A side-specific ID goes to carriers[] with its side (P-338).",
+   "mapping": "Same word, other meaning: sunstone's circuit_id is the carrier's ID, not a circuit key. A side-specific ID goes to carriers[] with its side (P-338).",
    "tags": [
     "homonym",
     "alias"
@@ -1426,7 +1453,8 @@
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:294",
     "lab-evidence/hirdir/01b-import-circuits-with-carrier_circuit_id-refused.json",
     "vakr@e72b2de:src/vakr/api/schemas.py:245",
-    "lab-evidence/sunstone/02d-circuit-before.json"
+    "lab-evidence/sunstone/02d-circuit-before.json",
+    "vakr@0734789:src/vakr/domain/decides.py:49"
    ]
   },
   {
@@ -1442,15 +1470,11 @@
     "`circuit_carriers` {`vendor`, `role`, `circuit_number`, `priority`}; `side` planned (P-338)",
     "I"
    ],
-   "vakr": [
-    "`carriers` (ADR-037)",
-    "P"
-   ],
    "sunstone": [
     "`carriers[]` (SI-03)",
     "P"
    ],
-   "mapping": "Direct once built.",
+   "mapping": "vakr takes the primary carrier alone, in `carrier` (decided 2026-12-12). Direct in sunstone once built.",
    "tags": [
     "gap"
    ],
@@ -1469,8 +1493,8 @@
     "I"
    ],
    "vakr": [
-    "`circuit_type` (ADR-037)",
-    "P"
+    "`circuit_type`; a type from hirdir is kept as it is written there",
+    "I"
    ],
    "sunstone": [
     "`circuit.type` (`carrier`, `cross-connect`)",
@@ -1484,7 +1508,8 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:994",
     "sunstone@1e437de:backend/src/sunstone/model.py:251-266",
-    "hirdir@8445eec:src/hirdir/domain/choices.py:27-39"
+    "hirdir@8445eec:src/hirdir/domain/choices.py:27-39",
+    "vakr@0734789:src/vakr/domain/interfaces.py:107"
    ]
   },
   {
@@ -1500,14 +1525,14 @@
     "I"
    ],
    "vakr": [
-    "`contracted_bps` (one value, bit/s; a reference line, never the denominator)",
+    "`port_mbps`, `down_mbps`, `up_mbps`, as the interface sees them; stored in bit/s",
     "I"
    ],
    "sunstone": [
     "`links[].speed_mbps` (integer)",
     "I"
    ],
-   "mapping": "Unit and shape: vakr's one contracted_bps becomes down_mbps = up_mbps = value / 10^6, lossy for asymmetric circuits. ADR-037 says the rates set utilization; vakr's E.29 decision 7 says no setting yet makes the contracted rate the denominator, so today it is never used; the code has the switch (`contracted_is_denominator`), and only tests set it. Decided 2026-12-12 (D-06): vakr measures utilization against these rates, in each direction; a circuit whose two rates differ must give its side.",
+   "mapping": "Unit: vakr stores bit/s and shows Mb/s. Its one contracted_bps became down_mbps and up_mbps in 0.8.0. Decided 2026-12-12 (D-06): vakr measures utilization against these rates, in each direction; a circuit whose two rates differ must give its side.",
    "tags": [
     "unit",
     "lossy"
@@ -1518,7 +1543,9 @@
     "lab-evidence/vakr/42-api-interface-wan-current.json",
     "sunstone@1e437de:backend/src/sunstone/model.py:300",
     "vakr@e72b2de:src/vakr/logic/capacity.py:168",
-    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:139-143"
+    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:139-143",
+    "vakr@0734789:src/vakr/domain/circuits.py:38",
+    "vakr@0734789:src/vakr/query/interface_capacity.py:77"
    ]
   },
   {
@@ -1542,8 +1569,8 @@
     "I"
    ],
    "vakr": [
-    "`side` (ADR-037); today each end is an unrelated interface annotation",
-    "P"
+    "no side of its own: the circuit is written on the interface of each end, with the rates turned for the Z side",
+    "I"
    ],
    "sunstone": [
     "link ends `a` and `b` {`device`, `interface`}",
@@ -1557,7 +1584,8 @@
     "hirdir@8445eec:src/hirdir/db/models.py:1004-1011",
     "hirdir@8445eec:src/hirdir/db/models.py:1079-1096",
     "lab-evidence/hirdir/02-api-circuit.json",
-    "lab-evidence/sunstone/02c-link-circuit-before.json"
+    "lab-evidence/sunstone/02c-link-circuit-before.json",
+    "vakr@0734789:src/vakr/inventory/source/landings.py:155"
    ]
   },
   {
@@ -1781,14 +1809,14 @@
     "InterfaceObservation.capacity_basis"
    ],
    "vakr": [
-    "`in_bps`, `out_bps` stored; `in_util`, `out_util` worked out from the override or ifHighSpeed",
+    "`in_bps`, `out_bps` stored; `in_util`, `out_util` worked out in each direction from the override, the circuit's rate, its port speed, or the reported speed",
     "V"
    ],
    "sunstone": [
     "`in_pct`, `out_pct` of the link's speed",
     "I"
    ],
-   "mapping": "Alias (SI-08 renames vakr's util to pct). The percentages differ in their denominator, so the contract sends the capacity of each direction, and where it came from, beside them. vakr will measure against the circuit's rate in each direction (decision D-06; ADR-037).",
+   "mapping": "Alias (SI-08 renames vakr's util to pct). The percentages differ in their denominator, so the contract sends the capacity of each direction, and where it came from, beside them. vakr measures against the circuit's rate in each direction since 0.8.0 (D-06).",
    "tags": [
     "alias",
     "unit"
@@ -1797,7 +1825,8 @@
     "vakr@e72b2de:src/vakr/query/interface_capacity.py:54-78",
     "lab-evidence/vakr/42-api-interface-wan-current.json",
     "sunstone@1e437de:backend/src/sunstone/live.py:58-67",
-    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:139-143"
+    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:139-143",
+    "vakr@0734789:src/vakr/query/interface_capacity.py:77"
    ]
   },
   {
@@ -1902,7 +1931,7 @@
     "I"
    ],
    "vakr": [
-    "`managed_by_kind`, `managed_by_source` (`file:inventory.toml`, `api:api`, `api:import`)",
+    "`managed_by_kind`, `managed_by_source` (`file:inventory.toml`, `api:api`, `api:import`, `file:source:hirdir`)",
     "I"
    ],
    "sunstone": [
@@ -1926,7 +1955,8 @@
     "vakr@e72b2de:src/vakr/domain/ownership.py:29-108",
     "sunstone@1e437de:backend/src/sunstone/live.py:85",
     "karvi@5b7a1c6:inventory/model.go:32-37",
-    "lldp-runner@7f74a82:src/lldp_runner/claims.py:45-52"
+    "lldp-runner@7f74a82:src/lldp_runner/claims.py:45-52",
+    "vakr@0734789:src/vakr/domain/source.py:31"
    ]
   },
   {

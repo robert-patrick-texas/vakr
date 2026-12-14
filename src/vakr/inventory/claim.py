@@ -27,7 +27,7 @@ from vakr.domain.interfaces import Interface
 from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, AnnotationEntry, InventoryFile
 from vakr.inventory.ownership import match_device
-from vakr.inventory.plan_interfaces import interface_diff, resolve
+from vakr.inventory.plan_interfaces import circuit_conflicts, interface_diff, resolve, type_problem
 from vakr.inventory.plan_model import Waiting
 from vakr.inventory.snapshot import load_snapshot
 from vakr.inventory.writes import annotate
@@ -98,6 +98,11 @@ def claim_interface(
             raise ClaimError(f"already governed by {inv.source}; `vakr inventory apply` updates it")
         if before.managed_by.kind is FILE_OWNER.kind:
             raise ClaimError(f"owned by {before.managed_by}, another file; it cannot be claimed")
+        if why := type_problem(entry, target.interface.annotation):
+            raise ClaimError(f"circuit_type: {why}")
+        if decided := circuit_conflicts(entry, target):
+            raise ClaimError(f"hirdir decides the circuit of {device} {before.if_name}: take "
+                             f"{', '.join(decided)} out of the entry, then claim")  # fmt: skip
         now = max(clock.now_utc(), before.updated_at)
         changes = interface_diff(entry, target)
         moved = uow.interfaces.transfer_owner(

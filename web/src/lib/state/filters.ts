@@ -88,6 +88,8 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 		tag: uuid(params, 'tag'),
 		group: uuid(params, 'group'),
 		carrier: params.get('carrier')?.slice(0, MAX_TEXT) || null,
+		operator: params.get('operator')?.slice(0, MAX_TEXT) || null,
+		hid: uuid(params, 'hid'),
 		admin_state: oneOf(params.get('admin_state'), ADMIN_STATES),
 		limit: pageSize(params)
 	};

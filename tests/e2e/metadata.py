@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from tests.contract import contract_samples as samples
 from tests.contract.contract_metadata_identity import review
@@ -38,10 +39,11 @@ from tests.e2e.fleet import (
 )
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import AdminState
+from vakr.domain.enums import AdminState, DeviceForm
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.regions import Region
+from vakr.domain.source import FromSource
 from vakr.inventory.model import FILE_OWNER
 from vakr.policy.classify import classify
 from vakr.policy.keywords import packaged_keywords
@@ -97,6 +99,17 @@ class Seeded:
             "groups": self.labels.get("groups", {}),
             "reviews": list(self.reviews),
         }
+
+
+HIRDIR_DEVICE = "dist1"
+"""The device with a key in hirdir, as it stands before a person confirms the match (E.43)."""
+IN_HIRDIR: dict[str, Any] = {
+    "hid": UUID("0193a8e2-6c1f-7a10-8b2c-3d4e5f001001"),
+    "from_source": FromSource("dist1", "dist1.example.net",
+                              UUID("0193a8e2-6c1f-7a10-8b2c-3d4e5f000030"), "Example Ops",
+                              DeviceForm.SINGLE),
+}  # fmt: skip
+"""What hirdir says of it (META-016). ``devices.spec.ts`` opens it by this key."""
 
 
 def _bps(mbps: int | None) -> int | None:
@@ -224,11 +237,12 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]]) -> Non
         site = labels["sites"][spec.site].id if spec.site else None
         device = uow.devices.add(samples.device(
             spec.name, poll_address=spec.address, site_id=site,
-            admin_state=_ADMIN.get(spec.behavior, AdminState.ENABLED),
+            own_admin_state=_ADMIN.get(spec.behavior, AdminState.ENABLED),
             tags=frozenset(labels["tags"][t].id for t in spec.tags),
             groups=frozenset(labels["groups"][g].id for g in spec.groups),
             comment=f"e2e fixture: {spec.behavior}",
             managed_by=FILE_OWNER if spec.name in FILE_MANAGED else API_MANAGED,
+            **(IN_HIRDIR if spec.name == HIRDIR_DEVICE else {}),
         ))  # fmt: skip
         seeded.devices[spec.name] = device
         seeded.specs[spec.name] = spec

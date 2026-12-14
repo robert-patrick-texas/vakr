@@ -28,6 +28,7 @@ Example:
 from collections.abc import Iterable
 from dataclasses import dataclass
 from string import ascii_lowercase, ascii_uppercase
+from uuid import UUID
 
 from vakr.domain.checks import require_bool, require_name, require_text, require_uuid
 from vakr.domain.errors import ValidationError
@@ -132,6 +133,7 @@ class Region:
         version: Optimistic-concurrency version.
         retired: Removed by an admin: the soft delete (META-009). It keeps its
             name; no site or region in use may be inside it.
+        hid: The key of the same region in hirdir, if it is known (META-016).
     """
 
     id: RegionId
@@ -142,6 +144,7 @@ class Region:
     description: str = ""
     version: int = 1
     retired: bool = False
+    hid: UUID | None = None
 
     def __post_init__(self) -> None:
         """Validate the region.
@@ -163,4 +166,5 @@ class Region:
             raise ValidationError("a region must not be inside itself", field="parent_id")
         require_text(self.description, "description")
         require_bool(self.retired, "retired")
+        require_uuid(self.hid, "hid", optional=True)
         require_record(self.version, self.managed_by)

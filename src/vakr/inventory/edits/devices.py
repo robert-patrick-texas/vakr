@@ -37,6 +37,7 @@ from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
+from vakr.inventory.decided import changed_labels
 from vakr.inventory.edits.device_fields import DEVICE_KEYS, device_table, parse_device
 from vakr.inventory.edits.device_writes import (
     Author,
@@ -51,7 +52,7 @@ from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import DeviceRecord, audit, stored_device, stored_places
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.places import load_site_names
-from vakr.inventory.plan import device_diff
+from vakr.inventory.plan import device_diff, device_pairs
 from vakr.inventory.plan_model import diff
 from vakr.inventory.validate import Checks
 from vakr.ports.clock import Clock
@@ -189,8 +190,9 @@ class DeviceEditor:
             entry = parse_device(device_table(stored) | only_keys(changes, DEVICE_KEYS))
             entry = replace(entry, site=sites.same(entry.site))
             details = device_diff(entry, stored)
+            labels = changed_labels(device.managed_by, device_pairs(entry, stored))
             require_api_owner("device", device.name, device.managed_by,
-                              [changed_field(d) for d in details])  # fmt: skip
+                              [changed_field(f) for f in labels])  # fmt: skip
             if not details:
                 return DeviceRecord(stored)
             warnings = checked(uow, entry, device.id, self._checks(), places)
@@ -225,7 +227,8 @@ class DeviceEditor:
             sites = load_site_names(uow)
             if device.admin_state is AdminState.RETIRED:
                 return DeviceRecord(stored_device(uow, device, sites))
-            require_api_owner("device", device.name, device.managed_by, ["admin_state"])
+            state = "retired" if device.managed_by.is_source else "admin_state"
+            require_api_owner("device", device.name, device.managed_by, [state])
             record = store_retire(uow, device, author, sites=sites, version=version)
             uow.commit()
         return record

@@ -1,13 +1,14 @@
 <!--
 @component
 The device list's controls (12.3): search; status, freshness, region, site, tag, group, collector,
-carrier, and admin-state filters; retired devices; page size; density.
+carrier, operator, and admin-state filters; retired devices; page size; density. Operators come
+from hirdir, so their filter shows only where a device has one (META-016).
 
 Every control is a labelled native form control, so it is reachable and
 operable by keyboard. A change calls `onChange` with the whole filter set;
 the page writes it to the URL, so the view can be bookmarked.
 
-Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
+Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply} />`
 -->
 <script lang="ts">
 	import type { DeviceQuery } from '#lib/query/reads.ts';
@@ -17,14 +18,20 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 		filters: DeviceQuery;
 		options: FilterOptions;
 		compact: boolean;
+		/** The operators that run devices; hirdir gives them. */
+		operators: string[];
 		onChange: (next: DeviceQuery, compact: boolean) => void;
 	}
 
-	const { filters, options, compact, onChange }: Props = $props();
+	const { filters, options, compact, operators, onChange }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let search = $state(filters.search ?? '');
 	// The address follows a moment later: Enter in a box changes that field, then submits the form.
 	let chosen = $derived(filters);
+	// A label from an old address may be nobody's now, or differ in capitals; it stays a choice.
+	const choices = $derived([
+		...new Set([...operators, ...(filters.operator ? [filters.operator] : [])])
+	]);
 	const buckets = [
 		['attention', 'Attention'],
 		['active', 'Active'],
@@ -118,6 +125,18 @@ Example: `<DeviceFilters filters={f} options={o} onChange={apply} />`
 				onchange={(e) => set({ carrier: e.currentTarget.value.trim() || null })}
 			/>
 		</label>
+		{#if choices.length > 0}
+			<label>
+				Operator
+				<select
+					value={filters.operator ?? ''}
+					onchange={(e) => set({ operator: e.currentTarget.value || null })}
+				>
+					<option value="">Any</option>
+					{#each choices as name (name)}<option value={name}>{name}</option>{/each}
+				</select>
+			</label>
+		{/if}
 		<label>
 			Admin state
 			<select

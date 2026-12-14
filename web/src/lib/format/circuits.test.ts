@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { circuitRates, megabits } from './circuits.ts';
+import { circuitRates, circuitType, megabits } from './circuits.ts';
 
 describe('META-007, E.41 #12: a circuit’s rates as the interface sees them', () => {
 	it('names the direction of each rate when they differ', () => {
@@ -25,5 +25,14 @@ describe('META-007, E.41 #12: a circuit’s rates as the interface sees them', (
 
 	it('is a dash without a rate, never zero', () => {
 		expect(circuitRates(null, null)).toBe('—');
+	});
+});
+
+describe('E.43 #27: a circuit’s type', () => {
+	it('reads as words, and a type that only hirdir has as hirdir writes it', () => {
+		expect(circuitType('point_to_point')).toBe('Point to point');
+		expect(circuitType('Satellite')).toBe('Satellite');
+		expect(circuitType('toString')).toBe('toString');
+		expect(circuitType(null)).toBe('—');
 	});
 });

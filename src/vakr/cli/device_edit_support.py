@@ -98,7 +98,11 @@ def device_lines(record: DeviceRecord) -> list[str]:
              ("discovery_interval", d.discovery_interval_s and f"{d.discovery_interval_s}s"),
              ("reachability", d.reachability), ("address_family", d.address_family),
              ("comment", d.comment))  # fmt: skip
-    owner = owner_text(d.managed_by)
+    said, owner = d.from_source, owner_text(d.managed_by)
+    if d.hid is not None:  # only hirdir fills these, so they show only with its key (META-016)
+        pairs += (("own_admin_state", d.own_admin_state), ("source_admin_state", said.admin_state),
+                  ("hid", d.hid), ("hostname", said.hostname), ("fqdn", said.fqdn),
+                  ("operator", said.operator), ("form", said.form))  # fmt: skip
     head = f"{d.name} ({d.id}): {d.admin_state.value}, {owner}, version {d.version}"
     return [head, *(f"  {k}: {v or '-'}" for k, v in pairs), *outcome(record.changes, record)]
 
@@ -126,6 +130,8 @@ def annotation_lines(record: AnnotationRecord) -> list[str]:
              ("capacity_override_bps", a.capacity_override_bps), ("tags", ", ".join(record.tags)),
              ("description_tags", ", ".join(record.description_tags)),
              ("comment", i.comment))  # fmt: skip
+    if a.circuit_hid is not None:
+        pairs += (("circuit_hid", a.circuit_hid), ("carrier_hid", a.carrier_hid))
     head = (f"{record.device} {i.if_name or i.if_descr} ({i.id}): {owner_text(i.managed_by)}, "
             f"version {i.version}")  # fmt: skip
     return [head, *(f"  {k}: {'-' if v in (None, '') else v}" for k, v in pairs),
@@ -163,7 +169,8 @@ def print_record(args: argparse.Namespace, record: DeviceRecord | AnnotationReco
         None
     """
     if getattr(args, "json", False):
-        from vakr.api.schemas_inventory import annotation_json, device_json
+        from vakr.api.schemas_annotations import annotation_json
+        from vakr.api.schemas_inventory import device_json
 
         data = device_json(record) if isinstance(record, DeviceRecord) else annotation_json(record)
         print(json.dumps(data, indent=2, sort_keys=True))

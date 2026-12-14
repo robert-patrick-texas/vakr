@@ -29,7 +29,7 @@ from datetime import datetime
 from uuid import UUID
 
 from vakr.api.paging import PageInfo
-from vakr.domain.enums import CircuitType, InterestClass
+from vakr.domain.enums import InterestClass
 from vakr.query import DeviceListView
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.views import CollectorHealthView, Reading
@@ -216,7 +216,9 @@ class InterfaceOut:
         interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).
         sticky: Pinned to the top of lists.
         is_wan_circuit: Marked as a WAN circuit.
+        circuit_hid: The circuit's key in hirdir, if any (META-016).
         carrier: Circuit carrier.
+        carrier_hid: The carrier's key in hirdir, if any.
         carrier_circuit_id: Carrier circuit ID.
         enterprise_circuit_id: The enterprise's own circuit ID.
         circuit_type: What kind of circuit it is.
@@ -246,10 +248,12 @@ class InterfaceOut:
     interest: InterestClass
     sticky: bool
     is_wan_circuit: bool
+    circuit_hid: UUID | None
     carrier: str | None
+    carrier_hid: UUID | None
     carrier_circuit_id: str | None
     enterprise_circuit_id: str | None
-    circuit_type: CircuitType | None
+    circuit_type: str | None
     port_mbps: float | None
     down_mbps: float | None
     up_mbps: float | None

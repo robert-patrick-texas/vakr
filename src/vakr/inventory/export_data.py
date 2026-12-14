@@ -38,6 +38,7 @@ from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
 from vakr.inventory.catalog import group_names, tag_names
+from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES
 from vakr.inventory.parse_fields import MAX_NAME
 from vakr.inventory.places import RegionNames, SiteNames
@@ -79,6 +80,8 @@ class ExportSet:
 def keeps(owner: str, managed_by: ManagedBy) -> bool:
     """Tell whether a record's owner passes the ``--owner`` filter.
 
+    What hirdir manages is in neither ``file`` nor ``api``: ``inventory.toml`` can't hold it.
+
     Args:
         owner: ``all``, ``file``, or ``api``.
         managed_by: The record's owner.
@@ -89,7 +92,8 @@ def keeps(owner: str, managed_by: ManagedBy) -> bool:
     Raises:
         None
     """
-    return owner in ("all", managed_by.kind.value)
+    wanted = {"file": managed_by == FILE_OWNER, "api": managed_by.kind is ManagedByKind.API}
+    return wanted.get(owner, True)
 
 
 def _listed(i: Interface, unannotated: bool) -> bool:

@@ -81,7 +81,7 @@ def make_target(
     """
     device = Device(
         device_id(i), f"rtr{i:03d}", f"198.51.100.{i % 250 + 1}", ManagedBy(ManagedByKind.API),
-        START, START, admin_state=admin,
+        START, START, own_admin_state=admin,
     )  # fmt: skip
     return PollTarget(device, interval_s, interval_s, strategy)
 

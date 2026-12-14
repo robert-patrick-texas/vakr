@@ -14,8 +14,16 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - Everything that you marked before stays High priority. Move down to Primary what does not belong on the High-priority page.
 - **A keyword in an interface's description now puts it in the Primary table** (META-012). The packaged keywords are ISP, WAN and UPLINK. Until now a keyword only gave a tag. A mark always wins, and a keyword never gives High priority. See [the three tiers](docs/operations/policies.md#the-three-tiers).
 
+- **The first part of taking the inventory from [hirdir](https://github.com/robert-patrick-texas/hirdir)** (ADR-037, Appendix E.43; META-016, META-020, META-021). vakr can store what hirdir says of a record, and knows which fields hirdir decides. The pull that fills these fields comes later, so nothing changes in this release for a vakr that works alone.
+  - API: a device, a site and a region have `hid`, their key in hirdir, and a circuit has `circuit_hid` and `carrier_hid`. A device's record adds `hostname`, `fqdn`, `operator` and `form`.
+  - API: `GET /api/v1/devices?hid=` and `device-lookup?key=` find a device by its `hid`. Lists and rankings filter by `operator` and `circuit_hid`. In the web UI, `/devices?hid=` opens the device.
+  - API: a record has `closed_fields`, the fields that hirdir decides.
+
 ### Changed
 
+- API: a device's `admin_state` is the state that counts. The new `own_admin_state` is the one that you set in vakr, and `source_admin_state` is hirdir's (META-021). Without hirdir, the first two are always the same.
+- API: `circuit_type` in an answer can be a type that is not in vakr's list, because a team can add types in hirdir. A type sent to vakr still comes from vakr's list.
+- Metadata migration 0013 adds these fields, empty, and makes each device's state vakr's own (MIG-002).
 - **An interface's short and long names now mean the same interface** (META-024, Appendix E.43). Where the device reports `Gi0/0/1`, you can write `GigabitEthernet0/0/1` in `inventory.toml`, in an import, and in `vakr interface claim`, `annotate` and `tag`. The Ethernet types, Port-channel, Loopback, Vlan, Tunnel and Null have two forms. Before, only capitals could differ, and such an entry waited as "not discovered yet". vakr still shows the name that the device reports. **Check your `inventory.toml` before the update:** a file that lists one interface in two forms is now refused, as one that lists it twice always was. See [the inventory guide](docs/operations/inventory.md#interface-annotations-and-vakr-interface-claim).
 - **Interface lists have a new order** (UI-006, TUI-006): High priority, then Primary that is sticky or a WAN circuit, then other Primary, then Other. Before, sticky interfaces and WAN circuits came first, whatever their tier. A sticky interface or a WAN circuit that is neither High priority nor Primary now stands first among the Other interfaces.
 - API: `interest` can be `high`. The filter `interest=primary` finds High priority interfaces too. An interface's annotation gives `interest` as its mark, which is `null` when it has none, and adds `keyword_interest` and `effective_interest`. In lists, the marker of a High priority interface is `high`, where it was `primary`.

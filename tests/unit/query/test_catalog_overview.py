@@ -259,7 +259,7 @@ def test_ui009_browse_devices_by_group() -> None:
         None
     """
     fleet = _fleet()
-    fleet.device("lab", admin_state=AdminState.DISABLED, poll_address="192.0.2.99")
+    fleet.device("lab", own_admin_state=AdminState.DISABLED, poll_address="192.0.2.99")
     service = overview(fleet)
     with fleet.uow() as uow:
         dal = samples.site_named(uow, "Dallas DC1")

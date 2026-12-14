@@ -37,17 +37,11 @@ from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_tags
-from vakr.inventory.edits.annotation_fields import (
-    ANNOTATION_KEYS,
-    annotation_table,
-    merge_annotation,
-    parse_annotation,
-)
+from vakr.inventory.edits.annotation_fields import ANNOTATION_KEYS, edited
 from vakr.inventory.edits.bulk import TagOutcome, check_bulk, labels, require_api_managed
 from vakr.inventory.edits.fields import changed_field, only_keys
-from vakr.inventory.edits.ownership import require_api_owner
+from vakr.inventory.edits.ownership import require_api_owner, require_open_circuit
 from vakr.inventory.edits.records import FROM_VAKR, AnnotationRecord, annotation_record, audit
-from vakr.inventory.plan_interfaces import wanted_annotation
 from vakr.inventory.plan_model import diff
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
@@ -131,10 +125,7 @@ class AnnotationEditor:
         with self._metadata() as uow:
             iface = _found(uow, interface_id)
             before = annotation_record(uow, iface)
-            table = merge_annotation(annotation_table(iface, before.tags),
-                                     only_keys(changes, ANNOTATION_KEYS))  # fmt: skip
-            entry = parse_annotation(table)
-            want = replace(wanted_annotation(entry), site_override=iface.annotation.site_override)
+            entry, want = edited(iface, before.tags, only_keys(changes, ANNOTATION_KEYS))
             have = iface.annotation
             details = diff([*((f.name, getattr(have, f.name), getattr(want, f.name))
                               for f in fields(have)),
@@ -143,6 +134,7 @@ class AnnotationEditor:
             name = f"{before.device} {iface.if_name or iface.if_descr}"
             require_api_owner("interface", name, iface.managed_by,
                               [changed_field(d) for d in details])  # fmt: skip
+            require_open_circuit(name, have, details)
             if not details:
                 return before
             at = max(self._clock.now_utc(), iface.updated_at)

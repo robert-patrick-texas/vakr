@@ -180,9 +180,9 @@ def test_targets_follow_overrides_admin_state_and_limits() -> None:
     defaults = PollDefaults(60, ReachabilityStrategy.ICMP_GATED)
     devices = [
         _device(1),
-        _device(2, admin_state=AdminState.DISABLED),
-        _device(3, admin_state=AdminState.RETIRED),
-        _device(4, admin_state=AdminState.MAINTENANCE, poll_interval_s=300),
+        _device(2, own_admin_state=AdminState.DISABLED),
+        _device(3, own_admin_state=AdminState.RETIRED),
+        _device(4, own_admin_state=AdminState.MAINTENANCE, poll_interval_s=300),
         _device(5, poll_interval_s=5, reachability=ReachabilityStrategy.SNMP_ONLY),
     ]
     targets = targets_from_devices(devices, defaults)

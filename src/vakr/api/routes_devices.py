@@ -80,7 +80,7 @@ NOT_FOUND: Responses = {404: {"model": ErrorEnvelope, "description": "no such de
 DeviceKey = Annotated[
     str,
     Query(min_length=1, max_length=MAX_DEVICE_KEY_LENGTH,
-          description="Exact display name, else device UUID (vakr status DEVICE)."),
+          description="Exact display name, else device UUID, else `hid`."),
 ]  # fmt: skip
 
 
@@ -132,7 +132,7 @@ async def devices(
     Args:
         _: The caller (operator or admin).
         context: The services.
-        scope: Site, region, tag, group, carrier, or admin-state filter, if any.
+        scope: Place, tag, group, circuit, operator, admin-state, or ``hid`` filter, if any.
         filters: Bucket, retired, freshness, and collector filters.
         search: Substring of name, address, site, or tag.
         sort: ``status`` (7.7), ``name``, ``site``, or ``age``.
@@ -186,16 +186,16 @@ async def device(device_uuid: UUID, _: Viewer, context: Context) -> JSONResponse
     "/device-lookup",
     response_model=DeviceDetailView,
     responses=NOT_FOUND,
-    summary="Device screen by exact name or UUID",
+    summary="Device screen by exact name, UUID, or key in hirdir",
 )
 async def device_lookup(key: DeviceKey, _: Viewer, context: Context) -> JSONResponse:
-    """Return the device screen of the device named ``key``, else with that UUID.
+    """Return the device screen of the device named ``key``, else with that UUID or ``hid``.
 
     The local status views take a name or a UUID; the lookup is the
     in-process one, so both data paths find the same device (E.29 #10).
 
     Args:
-        key: Display name (compared exactly) or device UUID.
+        key: Display name (compared exactly), device UUID, or key in hirdir (META-016).
         _: The caller.
         context: The services.
 

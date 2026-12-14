@@ -31,7 +31,13 @@ from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
-from vakr.adapters.sqlite.encoding import blob_to_uuid, decode_time, encode_time, optional_blob
+from vakr.adapters.sqlite.encoding import (
+    blob_to_uuid,
+    decode_time,
+    encode_time,
+    optional_blob,
+    optional_uuid,
+)
 from vakr.adapters.sqlite.metadata.paging import Clause, KeyOrder, Part, every
 from vakr.adapters.sqlite.metadata.specs import (
     OWNER_COLUMNS,
@@ -44,7 +50,7 @@ from vakr.adapters.sqlite.metadata.specs import (
     site_id_of,
     tag_ids,
 )
-from vakr.domain.enums import CircuitType, InterestClass, InterfaceLifecycle
+from vakr.domain.enums import InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.interest import FromDescription, interest_found
 from vakr.domain.interfaces import INTERFACE_FIXED_FIELDS, Interface, InterfaceAnnotation
@@ -58,7 +64,7 @@ _INTERFACE_COLUMNS = (
     "sticky", "is_wan_circuit", "carrier", "carrier_circuit_id",
     "enterprise_circuit_id", "circuit_type", "port_bps", "down_bps", "up_bps",
     "capacity_override_bps", "site_override", "public_dashboard", "display_rank", *OWNER_COLUMNS,
-    "created_at", "updated_at", "version",
+    "created_at", "updated_at", "version", "circuit_hid", "carrier_hid",
 )  # fmt: skip
 
 
@@ -85,6 +91,7 @@ def _encode_interface(i: Interface) -> tuple[object, ...]:
         a.capacity_override_bps, optional_blob(a.site_override), a.public_dashboard,
         a.display_rank, *owner_values(i.managed_by),
         encode_time(i.created_at), encode_time(i.updated_at), i.version,
+        optional_blob(a.circuit_hid), optional_blob(a.carrier_hid),
     )  # fmt: skip
 
 
@@ -107,11 +114,12 @@ def _decode_interface(r: sqlite3.Row, links: Links) -> Interface:
         is_wan_circuit=bool(r["is_wan_circuit"]), carrier=r["carrier"],
         carrier_circuit_id=r["carrier_circuit_id"],
         enterprise_circuit_id=r["enterprise_circuit_id"],
-        circuit_type=None if r["circuit_type"] is None else CircuitType(r["circuit_type"]),
+        circuit_type=r["circuit_type"],
         port_bps=r["port_bps"], down_bps=r["down_bps"], up_bps=r["up_bps"],
         capacity_override_bps=r["capacity_override_bps"],
         site_override=site_id_of(r["site_override"]),
         public_dashboard=bool(r["public_dashboard"]), display_rank=r["display_rank"],
+        circuit_hid=optional_uuid(r["circuit_hid"]), carrier_hid=optional_uuid(r["carrier_hid"]),
     )  # fmt: skip
     return Interface(
         id=InterfaceId(blob_to_uuid(r["id"])), device_id=DeviceId(blob_to_uuid(r["device_id"])),

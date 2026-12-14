@@ -89,7 +89,7 @@ def test_disc003_refusal_and_requester_names() -> None:
     snmp = s.device(credential_ref="lab")
     gated = ReachabilityStrategy.ICMP_GATED
     assert refusal(snmp, gated) is None
-    assert refusal(replace(snmp, admin_state=AdminState.MAINTENANCE), gated) is None
+    assert refusal(replace(snmp, own_admin_state=AdminState.MAINTENANCE), gated) is None
     assert "icmp_only" in (refusal(snmp, ReachabilityStrategy.ICMP_ONLY) or "")
     assert refusal(replace(snmp, reachability=ReachabilityStrategy.SNMP_FALLBACK),
                    ReachabilityStrategy.ICMP_ONLY) is None  # fmt: skip

@@ -14,11 +14,14 @@ Example:
 """
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
-from vakr.adapters.sqlite.metadata import metadata_family
+from tests.unit.adapters.sqlite.sqlite_testkit import migrated_store
+from vakr.adapters.sqlite.metadata import metadata_family, sqlite_uow_factory
 from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
+from vakr.ports.metadata import MetadataUnitOfWork
 
 OLD_NAMES = {"time_zone": "timezone", "carrier": "provider", "carrier_circuit_id": "circuit_id"}
 """Columns that migration 0009 renamed: the name now, and the name before it (E.41)."""
@@ -68,3 +71,30 @@ def copy_rows(source: Path, target: Path, *tables: str) -> None:
             conn.execute(f"INSERT INTO main.{table} ({', '.join(then)}) "  # noqa: S608
                          f"SELECT {read} FROM src.{table}")  # fmt: skip
         conn.commit()
+
+
+def filled_before(
+    db: Path, migration: str, fill: Callable[[MetadataUnitOfWork], object], *tables: str
+) -> None:
+    """Create a database at the schema before a migration, with records in it.
+
+    Args:
+        db: The file to create; a current database goes beside it.
+        migration: The migration's name.
+        fill: Adds the records through the current adapter.
+        *tables: The tables to carry over, parents first.
+
+    Returns:
+        None
+
+    Raises:
+        DomainError: If the records cannot be stored.
+    """
+    current = db.with_name("current.db")
+    store = migrated_store(current)
+    with sqlite_uow_factory(store)() as uow:
+        fill(uow)
+        uow.commit()
+    store.close()
+    database_before(db, migration)
+    copy_rows(current, db, *tables)

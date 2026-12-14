@@ -24,6 +24,9 @@ from dataclasses import dataclass
 from vakr.domain.checks import require_enum, require_instance, require_int, require_name
 from vakr.domain.enums import ManagedByKind
 
+SOURCE_PREFIX = "source:"
+"""How the name of an owner starts when it is an inventory source (E.43)."""
+
 
 @dataclass(frozen=True, slots=True)
 class ManagedBy:
@@ -69,6 +72,39 @@ class ManagedBy:
             ValidationError: If ``path`` is not a valid name.
         """
         return cls(ManagedByKind.FILE, path)
+
+    @property
+    def is_source(self) -> bool:
+        """Whether this is an inventory source, such as hirdir, and not a file (META-020).
+
+        A source decides some fields of a record and leaves the rest to an admin;
+        ``inventory.toml`` decides them all.
+
+        Args:
+            None
+
+        Returns:
+            bool: ``True`` for an owner such as ``source:hirdir``.
+
+        Raises:
+            None
+        """
+        return self.kind is ManagedByKind.FILE and self.source.startswith(SOURCE_PREFIX)
+
+    @property
+    def label(self) -> str:
+        """The owner as a person knows it.
+
+        Args:
+            None
+
+        Returns:
+            str: Such as ``hirdir`` or ``inventory.toml``.
+
+        Raises:
+            None
+        """
+        return self.source.removeprefix(SOURCE_PREFIX)
 
     def permits(self, writer: ManagedBy) -> bool:
         """Tell whether ``writer`` may change a record this source owns.

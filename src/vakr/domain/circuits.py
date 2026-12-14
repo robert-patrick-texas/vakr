@@ -32,6 +32,9 @@ _STEP_BPS = 10_000  # 0.01 Mb/s: the smallest rate, and the step between two
 MAX_ENTERPRISE_CIRCUIT_ID = 100
 """Longest circuit ID of the enterprise's own, in characters; hirdir's bound (E.41)."""
 
+MAX_CIRCUIT_TYPE = 50
+"""Longest type of a circuit, in characters: hirdir's list can be edited (E.43 #27)."""
+
 RATE_FIELDS = {"port_mbps": "port_bps", "down_mbps": "down_bps", "up_mbps": "up_bps"}
 """Each rate as files, the API and commands name it, and the stored field that holds it."""
 

@@ -21,6 +21,7 @@ Example:
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from uuid import UUID
 
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.query.detail_views import InterfaceRow
@@ -46,6 +47,7 @@ class InterfaceRef:
         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
+        circuit_hid: The circuit's key in hirdir, if any (META-016).
     """
 
     interface_id: InterfaceId
@@ -61,6 +63,7 @@ class InterfaceRef:
     enterprise_circuit_id: str | None
     markers: tuple[str, ...]
     lifecycle: str
+    circuit_hid: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)

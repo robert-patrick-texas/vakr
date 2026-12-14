@@ -47,6 +47,7 @@ from vakr.inventory.validate import Checks
 LABEL_KEY = {
     "interval_s": "interval", "discovery_interval_s": "discovery_interval",
     "is_wan_circuit": "wan_circuit", "public_dashboard": "public_dashboard_eligible",
+    "retired": "admin_state",
 } | {field: key for key, field in RATE_FIELDS.items()}  # fmt: skip
 """The file key (CSV column) of each diff label whose name differs."""
 
@@ -165,7 +166,7 @@ def file_conflict(what: str, record_id: UUID, owner: ManagedBy, fix: str) -> str
     Raises:
         None
     """
-    return f"{what} {record_id} is {owner}; {fix} in {owner.source}, not by import (CONF-008)"
+    return f"{what} {record_id} is {owner}; {fix} in {owner.label}, not by import (CONF-008)"
 
 
 def owner_problem(

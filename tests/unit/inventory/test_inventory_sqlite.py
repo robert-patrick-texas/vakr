@@ -18,15 +18,14 @@ import tomllib
 from pathlib import Path
 
 from tests.contract import contract_samples as s
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
 from tests.unit.inventory.inventory_fixtures import DAY, SAMPLE_INVENTORY, T0, discovery, row
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
     SqliteMetadataStore,
-    metadata_family,
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
 from vakr.domain.enums import ReconcileOutcome
 from vakr.domain.ids import CollectorId, new_id
 from vakr.domain.paging import PageRequest
@@ -117,15 +116,8 @@ def test_mig002_schema_1_upgrades_with_data(tmp_path: Path) -> None:
         None
     """
     db = tmp_path / METADATA_FILE
-    full = metadata_family()
-    old = SchemaFamily(full.name, full.application_id, full.migrations[:1])
-    SqliteMigrationManager(db, old).migrate()
-    store = SqliteMetadataStore(db, family=old)
     device = s.device()
-    with sqlite_uow_factory(store)() as uow:
-        uow.devices.add(device)
-        uow.commit()
-    store.close()
+    filled_before(db, "identity_review", lambda uow: uow.devices.add(device), "device")
     applied = metadata_migrations(db).migrate()
     assert [(a.version, a.name) for a in applied][:2] == [(2, "identity_review"), (3, "local_auth")]
     upgraded = SqliteMetadataStore(db)

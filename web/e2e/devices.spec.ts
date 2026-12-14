@@ -95,3 +95,23 @@ test('12.8: a sortable header states its order and announces a change', async ({
 	await expect(page.getByTestId('announcer')).toHaveText('Sorted by Name, A to Z');
 	expect((await names(page)).slice(0, 3)).toEqual(['access2', 'access10', 'branch3']);
 });
+
+test('META-016: the address that hirdir links to opens the device with that key', async ({
+	page
+}) => {
+	await page.goto('/devices?hid=0193A8E2-6c1f-7a10-8b2c-3d4e5f001001');
+	await expect(page).toHaveURL(new RegExp(`/devices/${fixtures().devices['dist1']}$`));
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('dist1');
+	await expect(page.getByText('Example Ops')).toBeVisible();
+	await page.goto('/devices?hid=0193a8e2-6c1f-7a10-8b2c-3d4e5f009999');
+	await expect(page.getByText('No device matches these filters.')).toBeVisible();
+	await expect(page.getByTestId('browsing')).toContainText('hirdir key 0193a8e2');
+});
+
+test('META-016: the list filters by the operator that runs a device', async ({ page }) => {
+	await page.goto('/devices');
+	await settled(page);
+	await page.getByLabel('Operator').selectOption('Example Ops');
+	await expect(page.getByTestId('browsing')).toContainText('operator Example Ops');
+	expect(await names(page)).toEqual(['dist1']);
+});

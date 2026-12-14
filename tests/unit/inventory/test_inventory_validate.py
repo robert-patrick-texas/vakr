@@ -315,7 +315,7 @@ address = "192.0.2.10"
 credential = "network-v2c"
 """
     api = _stored("edge1", "192.0.2.10")
-    retired = replace(api, device=replace(api.device, admin_state=AdminState.RETIRED))
+    retired = replace(api, device=replace(api.device, own_admin_state=AdminState.RETIRED))
     same, other = entry.format("edge1"), entry.format("edge2")
 
     for stored in (api, retired):  # a retired device keeps its name

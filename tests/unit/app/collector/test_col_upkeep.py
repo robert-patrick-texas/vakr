@@ -103,7 +103,7 @@ def test_build_targets_skips_disabled_and_applies_the_test_override() -> None:
     Raises:
         None
     """
-    devices = [make_device(1), make_device(2, admin_state=AdminState.DISABLED)]
+    devices = [make_device(1), make_device(2, own_admin_state=AdminState.DISABLED)]
     assert [t.effective_interval_s for t in build_targets(devices, PollDefaults(), None)] == [60]
     fast = build_targets(devices, PollDefaults(), 2)
     assert [(t.configured_interval_s, t.effective_interval_s) for t in fast] == [(2, 2)]

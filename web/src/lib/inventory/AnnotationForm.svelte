@@ -179,6 +179,9 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 					{#each Object.entries(CIRCUIT_TYPES) as [value, text] (value)}
 						<option {value}>{text}</option>
 					{/each}
+					{#if a.circuit_type && !Object.hasOwn(CIRCUIT_TYPES, a.circuit_type)}
+						<option value={a.circuit_type}>{a.circuit_type}</option>
+					{/if}
 				</select>
 			</FormField>
 			{#each TEXTS as [field, label, note] (field)}

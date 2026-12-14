@@ -20,7 +20,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from tests.unit.api.api_testkit import ApiKit
-from vakr.api.schemas_inventory import AnnotationOut, DeviceRecordOut, TagChangeOut
+from vakr.api.schemas_annotations import AnnotationOut, TagChangeOut
+from vakr.api.schemas_inventory import DeviceRecordOut
 from vakr.config.node import NodeSettings
 from vakr.domain.paging import PageRequest
 from vakr.domain.users import Role

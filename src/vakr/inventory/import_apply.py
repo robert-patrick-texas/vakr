@@ -54,7 +54,7 @@ FROM_IMPORT = "Created by vakr inventory import."
 
 _DEVICE_ATTR = {
     "name": "name", "address": "poll_address", "address_family": "address_family",
-    "site": "site_id", "admin_state": "admin_state", "interval_s": "poll_interval_s",
+    "site": "site_id", "admin_state": "own_admin_state", "interval_s": "poll_interval_s",
     "discovery_interval_s": "discovery_interval_s", "reachability": "reachability",
     "credential": "credential_ref", "comment": "comment", "tags": "tags", "groups": "groups",
 }  # fmt: skip

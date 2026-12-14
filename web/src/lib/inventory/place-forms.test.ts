@@ -13,7 +13,13 @@ const CENTRAL = {
 	name: 'Central',
 	path: 'Americas > Central'
 };
-const OWNER = { managed_by: 'api' as const, managed_by_source: 'api', editable: true };
+const OWNER = {
+	managed_by: 'api' as const,
+	managed_by_source: 'api',
+	editable: true,
+	closed_fields: [],
+	hid: null
+};
 const SITE: SiteRecordOut = {
 	id: '0190a3c4-0000-7000-8000-00000000003a',
 	name: 'dal1',

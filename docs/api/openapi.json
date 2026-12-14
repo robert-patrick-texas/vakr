@@ -57,6 +57,18 @@
             ],
             "title": "Carrier Circuit Id"
           },
+          "carrier_hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Hid"
+          },
           "changes": {
             "items": {
               "type": "string"
@@ -64,20 +76,43 @@
             "title": "Changes",
             "type": "array"
           },
-          "circuit_type": {
+          "circuit_hid": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CircuitType"
+                "format": "uuid",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The circuit's key in hirdir (META-016).",
+            "title": "Circuit Hid"
+          },
+          "circuit_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A type of vakr's list, or hirdir's own text.",
+            "title": "Circuit Type"
           },
           "classified": {
             "description": "False: not yet classified (META-013).",
             "title": "Classified",
             "type": "boolean"
+          },
+          "closed_fields": {
+            "description": "Fields that hirdir decides (META-020).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed Fields",
+            "type": "array"
           },
           "comment": {
             "title": "Comment",
@@ -232,12 +267,15 @@
           "managed_by",
           "managed_by_source",
           "editable",
+          "closed_fields",
           "interest",
           "keyword_interest",
           "effective_interest",
           "sticky",
           "wan_circuit",
+          "circuit_hid",
           "carrier",
+          "carrier_hid",
           "carrier_circuit_id",
           "enterprise_circuit_id",
           "circuit_type",
@@ -1489,6 +1527,17 @@
         "title": "DeviceDetailView",
         "type": "object"
       },
+      "DeviceForm": {
+        "description": "What a device is made of, as an inventory source says it (META-016, E.43).",
+        "enum": [
+          "single",
+          "stack",
+          "cluster",
+          "cluster_member"
+        ],
+        "title": "DeviceForm",
+        "type": "string"
+      },
       "DeviceListPage": {
         "description": "The device list view plus paging facts (API-005).\n\nAttributes:\n    page: Paging facts; ``next_cursor`` continues the same order.",
         "properties": {
@@ -1510,6 +1559,13 @@
           "offset": {
             "title": "Offset",
             "type": "integer"
+          },
+          "operators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Operators",
+            "type": "array"
           },
           "page": {
             "$ref": "#/components/schemas/PageInfo"
@@ -1539,6 +1595,7 @@
           "truncated",
           "generated_at",
           "health",
+          "operators",
           "page"
         ],
         "title": "DeviceListPage",
@@ -1781,14 +1838,8 @@
             ]
           },
           "admin_state": {
-            "enum": [
-              "enabled",
-              "maintenance",
-              "disabled",
-              "retired"
-            ],
-            "title": "Admin State",
-            "type": "string"
+            "$ref": "#/components/schemas/AdminState",
+            "description": "The state that counts: the stricter of the two."
           },
           "changes": {
             "description": "What this write changed; empty for a read.",
@@ -1796,6 +1847,14 @@
               "type": "string"
             },
             "title": "Changes",
+            "type": "array"
+          },
+          "closed_fields": {
+            "description": "Fields that hirdir decides (META-020).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed Fields",
             "type": "array"
           },
           "comment": {
@@ -1834,12 +1893,58 @@
             "title": "Editable",
             "type": "boolean"
           },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fqdn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fqdn"
+          },
           "groups": {
             "items": {
               "type": "string"
             },
             "title": "Groups",
             "type": "array"
+          },
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's key in hirdir (META-016).",
+            "title": "Hid"
+          },
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From hirdir, as are `fqdn`, `operator` and `form`.",
+            "title": "Hostname"
           },
           "id": {
             "format": "uuid",
@@ -1868,6 +1973,34 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The label of the operator that runs it.",
+            "title": "Operator"
+          },
+          "operator_hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Hid"
+          },
+          "own_admin_state": {
+            "$ref": "#/components/schemas/AdminState",
+            "description": "vakr's own state, which an edit sets."
           },
           "reachability": {
             "anyOf": [
@@ -1901,6 +2034,17 @@
               }
             ],
             "title": "Site Id"
+          },
+          "source_admin_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hirdir's; null: it gives none."
           },
           "tags": {
             "items": {
@@ -1938,12 +2082,21 @@
           "groups",
           "comment",
           "admin_state",
+          "own_admin_state",
+          "source_admin_state",
+          "hid",
+          "hostname",
+          "fqdn",
+          "operator_hid",
+          "operator",
+          "form",
           "interval",
           "discovery_interval",
           "reachability",
           "managed_by",
           "managed_by_source",
           "editable",
+          "closed_fields",
           "created_at",
           "updated_at",
           "version",
@@ -1954,7 +2107,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.",
         "properties": {
           "address": {
             "title": "Address",
@@ -1976,6 +2129,18 @@
           },
           "freshness": {
             "$ref": "#/components/schemas/Reading"
+          },
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hid"
           },
           "icmp": {
             "$ref": "#/components/schemas/Reading"
@@ -2010,6 +2175,17 @@
               }
             ],
             "title": "Observed At"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
           },
           "positions": {
             "default": [],
@@ -3211,7 +3387,7 @@
         "type": "object"
       },
       "InterfaceOut": {
-        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    carrier: Circuit carrier.\n    carrier_circuit_id: Carrier circuit ID.\n    enterprise_circuit_id: The enterprise's own circuit ID.\n    circuit_type: What kind of circuit it is.\n    port_mbps: The circuit's port speed in Mb/s.\n    down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.\n    up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
+        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    circuit_hid: The circuit's key in hirdir, if any (META-016).\n    carrier: Circuit carrier.\n    carrier_hid: The carrier's key in hirdir, if any.\n    carrier_circuit_id: Carrier circuit ID.\n    enterprise_circuit_id: The enterprise's own circuit ID.\n    circuit_type: What kind of circuit it is.\n    port_mbps: The circuit's port speed in Mb/s.\n    down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.\n    up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
         "properties": {
           "addresses": {
             "items": {
@@ -3253,15 +3429,40 @@
             ],
             "title": "Carrier Circuit Id"
           },
-          "circuit_type": {
+          "carrier_hid": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CircuitType"
+                "format": "uuid",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Carrier Hid"
+          },
+          "circuit_hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit Hid"
+          },
+          "circuit_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit Type"
           },
           "comment": {
             "title": "Comment",
@@ -3446,7 +3647,9 @@
           "interest",
           "sticky",
           "is_wan_circuit",
+          "circuit_hid",
           "carrier",
+          "carrier_hid",
           "carrier_circuit_id",
           "enterprise_circuit_id",
           "circuit_type",
@@ -3463,7 +3666,7 @@
         "type": "object"
       },
       "InterfaceRef": {
-        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any;\n        other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.",
+        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any;\n        other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    circuit_hid: The circuit's key in hirdir, if any (META-016).",
         "properties": {
           "alias": {
             "title": "Alias",
@@ -3490,6 +3693,18 @@
               }
             ],
             "title": "Carrier Circuit Id"
+          },
+          "circuit_hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit Hid"
           },
           "description": {
             "title": "Description",
@@ -5082,6 +5297,14 @@
       "RegionOut": {
         "description": "A region (META-014).",
         "properties": {
+          "closed_fields": {
+            "description": "Fields that hirdir decides (META-020).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed Fields",
+            "type": "array"
+          },
           "code": {
             "anyOf": [
               {
@@ -5101,6 +5324,19 @@
             "description": "False when a file manages it (META-008).",
             "title": "Editable",
             "type": "boolean"
+          },
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its key in hirdir (META-016).",
+            "title": "Hid"
           },
           "id": {
             "format": "uuid",
@@ -5167,7 +5403,9 @@
           "regions",
           "managed_by",
           "managed_by_source",
+          "hid",
           "editable",
+          "closed_fields",
           "version"
         ],
         "title": "RegionOut",
@@ -5286,6 +5524,14 @@
             "title": "Changes",
             "type": "array"
           },
+          "closed_fields": {
+            "description": "Fields that hirdir decides (META-020).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed Fields",
+            "type": "array"
+          },
           "code": {
             "anyOf": [
               {
@@ -5305,6 +5551,19 @@
             "description": "False when a file manages it (META-008).",
             "title": "Editable",
             "type": "boolean"
+          },
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its key in hirdir (META-016).",
+            "title": "Hid"
           },
           "id": {
             "format": "uuid",
@@ -5378,7 +5637,9 @@
           "regions",
           "managed_by",
           "managed_by_source",
+          "hid",
           "editable",
+          "closed_fields",
           "version",
           "changes",
           "warnings"
@@ -6005,7 +6266,7 @@
         "type": "object"
       },
       "SiteOut": {
-        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code; ``None`` for a site that still needs one (META-015).\n    region: The region it is directly in, if any: link by ``id``, group and\n        show by ``path`` (META-014).\n    time_zone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).",
+        "description": "A site in the list (META-006).\n\nAttributes:\n    id: Site UUID.\n    name: Display name.\n    code: Short code; ``None`` for a site that still needs one (META-015).\n    region: The region it is directly in, if any: link by ``id``, group and\n        show by ``path`` (META-014).\n    time_zone: IANA zone, information only; times are shown in the master time zone.\n    description: Free text.\n    retired: Removed by an admin; no device may name it (E.37).\n    hid: The site's key in hirdir, if any (META-016).",
         "properties": {
           "code": {
             "anyOf": [
@@ -6021,6 +6282,18 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hid"
           },
           "id": {
             "format": "uuid",
@@ -6064,7 +6337,8 @@
           "region",
           "time_zone",
           "description",
-          "retired"
+          "retired",
+          "hid"
         ],
         "title": "SiteOut",
         "type": "object"
@@ -6197,6 +6471,14 @@
             "title": "Changes",
             "type": "array"
           },
+          "closed_fields": {
+            "description": "Fields that hirdir decides (META-020).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Closed Fields",
+            "type": "array"
+          },
           "code": {
             "anyOf": [
               {
@@ -6221,6 +6503,19 @@
             "description": "False when a file manages it (META-008).",
             "title": "Editable",
             "type": "boolean"
+          },
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its key in hirdir (META-016).",
+            "title": "Hid"
           },
           "id": {
             "format": "uuid",
@@ -6288,7 +6583,9 @@
           "devices",
           "managed_by",
           "managed_by_source",
+          "hid",
           "editable",
+          "closed_fields",
           "version",
           "changes",
           "warnings"
@@ -7997,16 +8294,16 @@
     },
     "/api/v1/device-lookup": {
       "get": {
-        "description": "Return the device screen of the device named ``key``, else with that UUID.\n\nThe local status views take a name or a UUID; the lookup is the\nin-process one, so both data paths find the same device (E.29 #10).",
+        "description": "Return the device screen of the device named ``key``, else with that UUID or ``hid``.\n\nThe local status views take a name or a UUID; the lookup is the\nin-process one, so both data paths find the same device (E.29 #10).",
         "operationId": "device_lookup_api_v1_device_lookup_get",
         "parameters": [
           {
-            "description": "Exact display name, else device UUID (vakr status DEVICE).",
+            "description": "Exact display name, else device UUID, else `hid`.",
             "in": "query",
             "name": "key",
             "required": true,
             "schema": {
-              "description": "Exact display name, else device UUID (vakr status DEVICE).",
+              "description": "Exact display name, else device UUID, else `hid`.",
               "maxLength": 1024,
               "minLength": 1,
               "title": "Key",
@@ -8076,7 +8373,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Device screen by exact name or UUID",
+        "summary": "Device screen by exact name, UUID, or key in hirdir",
         "tags": [
           "devices"
         ]
@@ -8197,6 +8494,25 @@
             }
           },
           {
+            "description": "The device's key in hirdir.",
+            "in": "query",
+            "name": "hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's key in hirdir.",
+              "title": "Hid"
+            }
+          },
+          {
             "description": "Site UUID.",
             "in": "query",
             "name": "site",
@@ -8235,6 +8551,25 @@
             }
           },
           {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
             "in": "query",
             "name": "carrier",
             "required": false,
@@ -8268,6 +8603,25 @@
               ],
               "description": "The enterprise's own circuit ID, compared whole.",
               "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
             }
           },
           {
@@ -10115,6 +10469,25 @@
             }
           },
           {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
             "in": "query",
             "name": "carrier",
             "required": false,
@@ -10148,6 +10521,25 @@
               ],
               "description": "The enterprise's own circuit ID, compared whole.",
               "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
             }
           }
         ],
@@ -10957,6 +11349,25 @@
             }
           },
           {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
             "in": "query",
             "name": "carrier",
             "required": false,
@@ -10990,6 +11401,25 @@
               ],
               "description": "The enterprise's own circuit ID, compared whole.",
               "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
             }
           }
         ],
@@ -13350,6 +13780,25 @@
             }
           },
           {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
             "in": "query",
             "name": "carrier",
             "required": false,
@@ -13383,6 +13832,25 @@
               ],
               "description": "The enterprise's own circuit ID, compared whole.",
               "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
             }
           }
         ],
@@ -13626,6 +14094,25 @@
             }
           },
           {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
             "in": "query",
             "name": "carrier",
             "required": false,
@@ -13659,6 +14146,25 @@
               ],
               "description": "The enterprise's own circuit ID, compared whole.",
               "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
             }
           }
         ],
@@ -15488,6 +15994,25 @@
             }
           },
           {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
             "in": "query",
             "name": "carrier",
             "required": false,
@@ -15521,6 +16046,25 @@
               ],
               "description": "The enterprise's own circuit ID, compared whole.",
               "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
             }
           }
         ],

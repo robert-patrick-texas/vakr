@@ -116,6 +116,7 @@ class CircuitFilter(NamedTuple):
 
     carrier: str | None
     enterprise_circuit_id: str | None
+    circuit_hid: UUID | None = None
 
 
 NO_CIRCUIT_FILTER = CircuitFilter(None, None)
@@ -128,12 +129,14 @@ def circuit_filter(
         Query(max_length=MAX_ENTERPRISE_CIRCUIT_ID,
               description="The enterprise's own circuit ID, compared whole."),
     ] = None,
+    circuit_hid: Annotated[UUID | None, Query(description="The circuit's key in hirdir.")] = None,
 ) -> CircuitFilter:  # fmt: skip
     """Read the circuit filters.
 
     Args:
         carrier: Only circuits of this carrier.
         enterprise_circuit_id: Only circuits with this ID.
+        circuit_hid: Only the circuit with this key (META-016).
 
     Returns:
         CircuitFilter: The filters; empty text does not filter.
@@ -141,40 +144,49 @@ def circuit_filter(
     Raises:
         None
     """
-    return CircuitFilter(carrier or None, enterprise_circuit_id or None)
+    return CircuitFilter(carrier or None, enterprise_circuit_id or None, circuit_hid)
 
 
 type Circuit = Annotated[CircuitFilter, Depends(circuit_filter)]
+type Operator = Annotated[
+    str | None,
+    Query(max_length=SEARCH_TEXT_MAX, description="An operator's label in hirdir, whole."),
+]
 
 
 class Place(NamedTuple):
-    """The ``site`` and ``region`` parameters; with both, a match is in both (META-014).
+    """The ``site``, ``region`` and ``operator`` parameters; a match meets each given one.
 
     Attributes:
         site_id: Only this site.
         region_id: Only this region and the regions inside it.
+        operator: Only devices that this operator runs (META-016).
     """
 
     site_id: SiteId | None
     region_id: RegionId | None
+    operator: str | None = None
 
 
 def place(
-    site: Annotated[UUID | None, Query(description="Site UUID.")] = None, region: Region = None
-) -> Place:
-    """Build the place filter from query parameters (UI-009, META-014).
+    site: Annotated[UUID | None, Query(description="Site UUID.")] = None, region: Region = None,
+    operator: Operator = None,
+) -> Place:  # fmt: skip
+    """Build the filter by place and operator from query parameters (UI-009, META-014).
 
     Args:
         site: Only what is at this site.
         region: Only what is in this region or in a region inside it.
+        operator: Only what this operator runs.
 
     Returns:
-        Place: The typed IDs.
+        Place: The typed filter.
 
     Raises:
         None
     """
-    return Place(SiteId(site) if site else None, RegionId(region) if region else None)
+    return Place(SiteId(site) if site else None, RegionId(region) if region else None,
+                 operator or None)  # fmt: skip
 
 
 def interface_scope(
@@ -190,10 +202,10 @@ def interface_scope(
     """Build an interface scope from query parameters (12.5, UI-009).
 
     Args:
-        place: Only interfaces at this site or in this region.
+        place: Only interfaces at this site, in this region, of this operator.
         tag: Only interfaces with this tag, or on a device with it.
         group: Only interfaces of devices in this group.
-        circuit: Only circuits of this carrier, and with this enterprise circuit ID.
+        circuit: Only circuits of this carrier, and with this ID or key.
         wan: Only WAN circuits.
         interest: Only this tier; ``primary`` finds High priority too (E.42 #5).
         lifecycle: Only this lifecycle state.
@@ -216,6 +228,8 @@ def interface_scope(
         interest=interest,
         lifecycle=lifecycle,
         include_retired=include_retired,
+        circuit_hid=circuit.circuit_hid,
+        operator=place.operator,
     )
 
 
@@ -244,16 +258,18 @@ def device_scope(
     group: Annotated[UUID | None, Query(description="Group UUID.")] = None,
     circuit: Circuit = NO_CIRCUIT_FILTER,
     admin_state: AdminState | None = None,
+    hid: Annotated[UUID | None, Query(description="The device's key in hirdir.")] = None,
 ) -> DeviceScope | None:
     """Build a device scope (UI-009), or ``None`` when no filter is given.
 
     Args:
-        place: Only devices at this site or in this region.
+        place: Only devices at this site, in this region, of this operator.
         tag: Only devices with this tag.
         group: Only devices in this group.
         circuit: Only devices with an interface of this carrier, and with this enterprise
             circuit ID; with both, the same interface has both.
         admin_state: Only devices in this admin state.
+        hid: Only the device with this key (META-016).
 
     Returns:
         DeviceScope | None: The scope, or ``None`` for the plain device list.
@@ -261,7 +277,7 @@ def device_scope(
     Raises:
         None
     """
-    if not (any(place) or tag or group or any(circuit) or admin_state):
+    if not (any(place) or tag or group or any(circuit) or admin_state or hid):
         return None
     return DeviceScope(
         site_id=place.site_id,
@@ -271,4 +287,7 @@ def device_scope(
         carrier=circuit.carrier,
         enterprise_circuit_id=circuit.enterprise_circuit_id,
         admin_state=admin_state,
+        hid=hid,
+        operator=place.operator,
+        circuit_hid=circuit.circuit_hid,
     )

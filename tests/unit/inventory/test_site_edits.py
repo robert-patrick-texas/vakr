@@ -184,7 +184,7 @@ def test_e37_a_site_with_devices_is_not_removed() -> None:
     """
     fleet = Fleet()
     site = fleet.site("dal1", "DAL1")
-    old = fleet.device("old-rtr", site_id=site.id, admin_state=AdminState.RETIRED)
+    old = fleet.device("old-rtr", site_id=site.id, own_admin_state=AdminState.RETIRED)
     sites = SiteEditor(fleet.uow, fleet.clock)
     read = sites.get(site.id)
     assert read is not None
@@ -342,7 +342,7 @@ def test_e37_a_disabled_file_device_holds_its_site() -> None:
     sites = SiteEditor(fleet.uow, fleet.clock)
     made = sites.create({"name": "dal1"}, actor="alice")
     left = fleet.device("left", poll_address="192.0.2.50", site_id=made.site.id,
-                        managed_by=FILE_OWNER, admin_state=AdminState.DISABLED)  # fmt: skip
+                        managed_by=FILE_OWNER, own_admin_state=AdminState.DISABLED)  # fmt: skip
     with pytest.raises(SiteInUseError, match=r"in inventory\.toml for a device it manages$"):
         sites.retire(made.site.id, version=None, actor="alice")
     with pytest.raises(FileManagedError):

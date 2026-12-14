@@ -123,8 +123,8 @@ def test_disc_t03_the_answer_is_immediate_and_follows_the_operation() -> None:
 @pytest.mark.parametrize(
     ("overrides", "says"),
     [
-        ({"admin_state": AdminState.DISABLED}, "is disabled"),
-        ({"admin_state": AdminState.RETIRED}, "is retired"),
+        ({"own_admin_state": AdminState.DISABLED}, "is disabled"),
+        ({"own_admin_state": AdminState.RETIRED}, "is retired"),
         ({}, "no SNMP credential"),
         ({"reachability": ReachabilityStrategy.ICMP_ONLY}, "icmp_only"),
     ],

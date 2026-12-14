@@ -67,7 +67,7 @@ def _disabled(f: Fleet) -> None:
     Raises:
         None
     """
-    f.poll(f.device("d", admin_state=AdminState.DISABLED))
+    f.poll(f.device("d", own_admin_state=AdminState.DISABLED))
 
 
 def _maintenance(f: Fleet) -> None:
@@ -82,7 +82,7 @@ def _maintenance(f: Fleet) -> None:
     Raises:
         None
     """
-    f.poll(f.device("d", admin_state=AdminState.MAINTENANCE), icmp=IcmpState.UNREACHABLE)
+    f.poll(f.device("d", own_admin_state=AdminState.MAINTENANCE), icmp=IcmpState.UNREACHABLE)
 
 
 def _stale(f: Fleet) -> None:
@@ -366,7 +366,7 @@ def test_retired_devices_are_hidden_unless_asked_for() -> None:
         None
     """
     fleet = Fleet()
-    fleet.device("gone", admin_state=AdminState.RETIRED)
+    fleet.device("gone", own_admin_state=AdminState.RETIRED)
     assert fleet.queries().device_list().total == 0
     assert row_of(fleet, "gone", include_retired=True).status.label == "Retired"
 
@@ -448,7 +448,7 @@ def test_no_telemetry_database_keeps_inventory_and_says_why() -> None:
     """
     fleet = Fleet()
     fleet.device("up")
-    fleet.device("off", admin_state=AdminState.DISABLED)
+    fleet.device("off", own_admin_state=AdminState.DISABLED)
     view = fleet.queries(telemetry=False).device_list()
     labels = {r.name: r.status.label for r in view.rows}
     assert labels == {"up": "Unknown — telemetry unavailable", "off": "Disabled"}
@@ -506,7 +506,7 @@ def test_no_collector_registered_still_honours_admin_state() -> None:
     """
     fleet = Fleet(())
     fleet.device("new")
-    fleet.device("off", admin_state=AdminState.DISABLED)
+    fleet.device("off", own_admin_state=AdminState.DISABLED)
     rows = {r.name: r for r in fleet.queries().device_list().rows}
     assert rows["new"].status.label == "Unknown — no fresh observation"
     assert rows["off"].status.label == "Disabled"

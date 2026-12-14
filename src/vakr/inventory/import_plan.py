@@ -34,8 +34,10 @@ Example:
 from collections.abc import Collection
 from uuid import UUID
 
-from vakr.domain.enums import ManagedByKind
+from vakr.domain.inventory import Device
+from vakr.domain.source import stricter
 from vakr.inventory.csv_codec import locate
+from vakr.inventory.decided import changed_labels, closed
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.import_checks import (
     LABEL_KEY,
@@ -46,7 +48,7 @@ from vakr.inventory.import_checks import (
     patch,
 )
 from vakr.inventory.import_interfaces import annotation_changes
-from vakr.inventory.model import IMPORT_OWNER, InventoryFile
+from vakr.inventory.model import IMPORT_OWNER, DeviceEntry, InventoryFile
 from vakr.inventory.ownership import locate_device
 from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan import device_pairs, region_changes, site_changes
@@ -74,9 +76,10 @@ def _places(scope: Scope) -> tuple[list[Change], int]:
     for change in (*regions, *sites):
         entry = change.entry
         stored = spots[entry.at].stored if entry else None
-        if entry and stored and stored.managed_by.kind is ManagedByKind.FILE:
+        fields = [d.split(":", 1)[0].removesuffix(" changed") for d in change.details]
+        if entry and stored and (shut := closed(change.kind, stored.managed_by, fields)):
             why = file_conflict(change.kind, stored.id, stored.managed_by, "change it")
-            scope.problem(f"{entry.at}.{change.details[0].split(':', 1)[0]}", why)
+            scope.problem(f"{entry.at}.{shut[0]}", why)
     return [*regions, *sites], same_regions + same_sites
 
 
@@ -111,14 +114,36 @@ def _devices(scope: Scope) -> tuple[list[Change], int]:
                 f"{d.at}.{'uuid' if d.uuid else 'name'}", f"names the same device as {other}"
             )
         elif changed := patch(device_pairs(scope.placed.worded(d, stored), stored), d.given):
-            if stored.managed_by.kind is ManagedByKind.FILE:
+            owner = stored.managed_by
+            if shut := closed("device", owner, changed_labels(owner, changed)):
                 why = file_conflict("device", stored.id, stored.managed_by, "change it")
-                scope.problem(f"{d.at}.{LABEL_KEY.get(changed[0][0], changed[0][0])}", why)
+                scope.problem(f"{d.at}.{LABEL_KEY.get(shut[0], shut[0])}", why)
             else:
                 changes.append(Change(Action.UPDATE, "device", d.name, stored.id, diff(changed), d))
+                still_stopped(scope, d, stored.device)
         else:
             same += 1
     return changes, same
+
+
+def still_stopped(scope: Scope, d: DeviceEntry, device: Device) -> None:
+    """Advise when a row sets a state that hirdir's stricter one outweighs (META-021).
+
+    Args:
+        scope: The import.
+        d: The row.
+        device: The stored device.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    counts = stricter(d.admin_state, device.from_source.admin_state)
+    if "admin_state" in d.given and counts is not d.admin_state:
+        why = f"saved, but the device stays {counts.value}, as hirdir says"
+        scope.warnings.append(Issue(f"{d.at}.admin_state", why))
 
 
 def plan_import(

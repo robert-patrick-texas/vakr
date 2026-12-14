@@ -11,7 +11,7 @@ Example: `<InterfaceFacts detail={answer} />`
 -->
 <script lang="ts">
 	import type { InterfaceDetail } from '#lib/api/types.ts';
-	import { CIRCUIT_TYPES, circuitRates, megabits } from '#lib/format/circuits.ts';
+	import { circuitType, circuitRates, megabits } from '#lib/format/circuits.ts';
 	import { TIERS } from '#lib/format/tiers.ts';
 	import { bitRate } from '#lib/format/units.ts';
 	import CapacityText from './CapacityText.svelte';
@@ -53,7 +53,7 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dt>Enterprise circuit ID</dt>
 			<dd>{dash(i.enterprise_circuit_id)}</dd>
 			<dt>Circuit type</dt>
-			<dd>{i.circuit_type === null ? '—' : CIRCUIT_TYPES[i.circuit_type]}</dd>
+			<dd>{circuitType(i.circuit_type)}</dd>
 			<dt>Circuit rate</dt>
 			<dd>{circuitRates(i.down_mbps, i.up_mbps)}</dd>
 			<dt>Circuit port speed</dt>

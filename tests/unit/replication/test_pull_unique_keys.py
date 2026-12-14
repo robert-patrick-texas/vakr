@@ -463,3 +463,70 @@ def test_mpos003_a_copy_that_is_rolled_back_logs_no_change(
         ("replication.own_record_changed",
          "site of this node's own gives way to the primary's: code 'UP' is now no code"),
     ]  # fmt: skip
+
+
+def test_mpos003_a_key_in_hirdir_that_moved_reaches_the_peer(nodes) -> None:
+    """MPOS-003, META-016: a key goes from a device that ended to another, in one pull.
+
+    The device with the lower ID is written first. It takes the key while the
+    peer's copy of the other still has it and is still in use.
+
+    Args:
+        nodes: The stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    record, hid = folder / "pull.json", uuid7()
+    with pf() as uow:
+        low, high = sorted(uow.devices.list_page(PageRequest()).items, key=lambda d: d.id)
+    raw_write(folder / "east.db", "UPDATE device SET hid = ?, version = version + 1 WHERE id = ?",
+              (hid.bytes, high.id.bytes))  # fmt: skip
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "applied"
+    for sql, key in (("admin_state = 'retired', own_admin_state = 'retired'", high.id),
+                     (f"hid = x'{hid.hex}'", low.id)):  # fmt: skip
+        raw_write(folder / "east.db", f"UPDATE device SET {sql}, version = version + 1 "  # noqa: S608
+                                      "WHERE id = ?", (key.bytes,))  # fmt: skip
+
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "applied", record.read_text()
+
+    assert puller(FakePrimary(pf), qf, record).pull_once() == "unchanged"
+    query = "SELECT * FROM device ORDER BY id"
+    assert raw_rows(folder / "west.db", query) == raw_rows(folder / "east.db", query)
+    with qf() as uow:
+        found = uow.devices.get_by_hid(hid)
+    assert found is not None
+    assert found.id == low.id
+
+
+def test_mpos003_a_key_of_the_peers_own_gives_way(nodes) -> None:
+    """MPOS-003, META-016: a node that was the primary once keeps its device, without the key.
+
+    Args:
+        nodes: The stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, folder = nodes
+    hid = uuid7()
+    own = samples.device("own", poll_address="own.example.net", hid=hid)
+    with qf() as uow:
+        uow.devices.add(own)
+        uow.commit()
+    raw_write(folder / "east.db", "UPDATE device SET hid = ? WHERE name = 'a'", (hid.bytes,))
+
+    assert puller(FakePrimary(pf), qf, folder / "pull.json").pull_once() == "applied"
+
+    with qf() as uow:
+        found, kept = uow.devices.get_by_hid(hid), uow.devices.get(own.id)
+    assert found is not None
+    assert found.name == "a"
+    assert kept == replace(own, hid=None)

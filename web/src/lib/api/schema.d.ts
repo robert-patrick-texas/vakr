@@ -224,8 +224,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Device screen by exact name or UUID
-         * @description Return the device screen of the device named ``key``, else with that UUID.
+         * Device screen by exact name, UUID, or key in hirdir
+         * @description Return the device screen of the device named ``key``, else with that UUID or ``hid``.
          *
          *     The local status views take a name or a UUID; the lookup is the
          *     in-process one, so both data paths find the same device (E.29 #10).
@@ -1270,14 +1270,30 @@ export interface components {
             carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
+            /** Carrier Hid */
+            carrier_hid: string | null;
             /** Changes */
             changes: string[];
-            circuit_type: components["schemas"]["CircuitType"] | null;
+            /**
+             * Circuit Hid
+             * @description The circuit's key in hirdir (META-016).
+             */
+            circuit_hid: string | null;
+            /**
+             * Circuit Type
+             * @description A type of vakr's list, or hirdir's own text.
+             */
+            circuit_type: string | null;
             /**
              * Classified
              * @description False: not yet classified (META-013).
              */
             classified: boolean;
+            /**
+             * Closed Fields
+             * @description Fields that hirdir decides (META-020).
+             */
+            closed_fields: string[];
             /** Comment */
             comment: string;
             /**
@@ -1862,6 +1878,12 @@ export interface components {
             warnings: string[];
         };
         /**
+         * DeviceForm
+         * @description What a device is made of, as an inventory source says it (META-016, E.43).
+         * @enum {string}
+         */
+        DeviceForm: "single" | "stack" | "cluster" | "cluster_member";
+        /**
          * DeviceListPage
          * @description The device list view plus paging facts (API-005).
          *
@@ -1880,6 +1902,8 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /** Operators */
+            operators: string[];
             page: components["schemas"]["PageInfo"];
             /** Rows */
             rows: components["schemas"]["DeviceRow"][];
@@ -1954,16 +1978,18 @@ export interface components {
             /** Address */
             address: string;
             address_family: components["schemas"]["AddressFamily"] | null;
-            /**
-             * Admin State
-             * @enum {string}
-             */
-            admin_state: "enabled" | "maintenance" | "disabled" | "retired";
+            /** @description The state that counts: the stricter of the two. */
+            admin_state: components["schemas"]["AdminState"];
             /**
              * Changes
              * @description What this write changed; empty for a read.
              */
             changes: string[];
+            /**
+             * Closed Fields
+             * @description Fields that hirdir decides (META-020).
+             */
+            closed_fields: string[];
             /** Comment */
             comment: string;
             /**
@@ -1980,8 +2006,21 @@ export interface components {
              * @description False when a file manages it (META-008).
              */
             editable: boolean;
+            form: components["schemas"]["DeviceForm"] | null;
+            /** Fqdn */
+            fqdn: string | null;
             /** Groups */
             groups: string[];
+            /**
+             * Hid
+             * @description The device's key in hirdir (META-016).
+             */
+            hid: string | null;
+            /**
+             * Hostname
+             * @description From hirdir, as are `fqdn`, `operator` and `form`.
+             */
+            hostname: string | null;
             /**
              * Id
              * Format: uuid
@@ -1997,11 +2036,22 @@ export interface components {
             managed_by_source: string;
             /** Name */
             name: string;
+            /**
+             * Operator
+             * @description The label of the operator that runs it.
+             */
+            operator: string | null;
+            /** Operator Hid */
+            operator_hid: string | null;
+            /** @description vakr's own state, which an edit sets. */
+            own_admin_state: components["schemas"]["AdminState"];
             reachability: components["schemas"]["ReachabilityStrategy"] | null;
             /** Site */
             site: string | null;
             /** Site Id */
             site_id: string | null;
+            /** @description hirdir's; null: it gives none. */
+            source_admin_state: components["schemas"]["AdminState"] | null;
             /** Tags */
             tags: string[];
             /**
@@ -2040,6 +2090,8 @@ export interface components {
          *         interfaces: Active / total interfaces in inventory.
          *         interval: Effective poll interval.
          *         positions: Every position's own verdict, in natural position order.
+         *         hid: The device's key in hirdir, if any (META-016).
+         *         operator: The label of the operator that runs it, from hirdir, if any.
          */
         DeviceRow: {
             /** Address */
@@ -2053,6 +2105,8 @@ export interface components {
              */
             device_id: string;
             freshness: components["schemas"]["Reading"];
+            /** Hid */
+            hid?: string | null;
             icmp: components["schemas"]["Reading"];
             interfaces: components["schemas"]["Reading"];
             interval: components["schemas"]["Reading"];
@@ -2063,6 +2117,8 @@ export interface components {
             name: string;
             /** Observed At */
             observed_at: string | null;
+            /** Operator */
+            operator?: string | null;
             /**
              * Positions
              * @default []
@@ -2704,7 +2760,9 @@ export interface components {
          *         interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).
          *         sticky: Pinned to the top of lists.
          *         is_wan_circuit: Marked as a WAN circuit.
+         *         circuit_hid: The circuit's key in hirdir, if any (META-016).
          *         carrier: Circuit carrier.
+         *         carrier_hid: The carrier's key in hirdir, if any.
          *         carrier_circuit_id: Carrier circuit ID.
          *         enterprise_circuit_id: The enterprise's own circuit ID.
          *         circuit_type: What kind of circuit it is.
@@ -2726,7 +2784,12 @@ export interface components {
             carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
-            circuit_type: components["schemas"]["CircuitType"] | null;
+            /** Carrier Hid */
+            carrier_hid: string | null;
+            /** Circuit Hid */
+            circuit_hid: string | null;
+            /** Circuit Type */
+            circuit_type: string | null;
             /** Comment */
             comment: string;
             /**
@@ -2804,6 +2867,7 @@ export interface components {
          *         enterprise_circuit_id: The enterprise's own circuit ID, if annotated.
          *         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
+         *         circuit_hid: The circuit's key in hirdir, if any (META-016).
          */
         InterfaceRef: {
             /** Alias */
@@ -2812,6 +2876,8 @@ export interface components {
             carrier: string | null;
             /** Carrier Circuit Id */
             carrier_circuit_id: string | null;
+            /** Circuit Hid */
+            circuit_hid?: string | null;
             /** Description */
             description: string;
             /** Device */
@@ -3711,6 +3777,11 @@ export interface components {
          * @description A region (META-014).
          */
         RegionOut: {
+            /**
+             * Closed Fields
+             * @description Fields that hirdir decides (META-020).
+             */
+            closed_fields: string[];
             /** Code */
             code: string | null;
             /** Description */
@@ -3720,6 +3791,11 @@ export interface components {
              * @description False when a file manages it (META-008).
              */
             editable: boolean;
+            /**
+             * Hid
+             * @description Its key in hirdir (META-016).
+             */
+            hid: string | null;
             /**
              * Id
              * Format: uuid
@@ -3804,6 +3880,11 @@ export interface components {
              * @description What this write changed; empty for a read.
              */
             changes: string[];
+            /**
+             * Closed Fields
+             * @description Fields that hirdir decides (META-020).
+             */
+            closed_fields: string[];
             /** Code */
             code: string | null;
             /** Description */
@@ -3813,6 +3894,11 @@ export interface components {
              * @description False when a file manages it (META-008).
              */
             editable: boolean;
+            /**
+             * Hid
+             * @description Its key in hirdir (META-016).
+             */
+            hid: string | null;
             /**
              * Id
              * Format: uuid
@@ -4220,12 +4306,15 @@ export interface components {
          *         time_zone: IANA zone, information only; times are shown in the master time zone.
          *         description: Free text.
          *         retired: Removed by an admin; no device may name it (E.37).
+         *         hid: The site's key in hirdir, if any (META-016).
          */
         SiteOut: {
             /** Code */
             code: string | null;
             /** Description */
             description: string;
+            /** Hid */
+            hid: string | null;
             /**
              * Id
              * Format: uuid
@@ -4297,6 +4386,11 @@ export interface components {
              * @description What this write changed; empty for a read.
              */
             changes: string[];
+            /**
+             * Closed Fields
+             * @description Fields that hirdir decides (META-020).
+             */
+            closed_fields: string[];
             /** Code */
             code: string | null;
             /** Description */
@@ -4311,6 +4405,11 @@ export interface components {
              * @description False when a file manages it (META-008).
              */
             editable: boolean;
+            /**
+             * Hid
+             * @description Its key in hirdir (META-016).
+             */
+            hid: string | null;
             /**
              * Id
              * Format: uuid
@@ -5519,7 +5618,7 @@ export interface operations {
     device_lookup_api_v1_device_lookup_get: {
         parameters: {
             query: {
-                /** @description Exact display name, else device UUID (vakr status DEVICE). */
+                /** @description Exact display name, else device UUID, else `hid`. */
                 key: string;
             };
             header?: never;
@@ -5599,13 +5698,19 @@ export interface operations {
                 /** @description Group UUID. */
                 group?: string | null;
                 admin_state?: components["schemas"]["AdminState"] | null;
+                /** @description The device's key in hirdir. */
+                hid?: string | null;
                 /** @description Site UUID. */
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
                 region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
                 bucket?: components["schemas"]["StatusBucket"][];
                 include_retired?: boolean;
                 freshness?: components["schemas"]["FreshnessFilter"][];
@@ -6626,9 +6731,13 @@ export interface operations {
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
                 region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
             };
             header?: never;
             path: {
@@ -7078,9 +7187,13 @@ export interface operations {
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
                 region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
             };
             header?: never;
             path?: never;
@@ -8446,9 +8559,13 @@ export interface operations {
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
                 region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
             };
             header?: never;
             path?: never;
@@ -8526,9 +8643,13 @@ export interface operations {
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
                 region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
             };
             header?: never;
             path?: never;
@@ -9746,9 +9867,13 @@ export interface operations {
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
                 region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
                 carrier?: string | null;
                 /** @description The enterprise's own circuit ID, compared whole. */
                 enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
             };
             header?: never;
             path?: never;

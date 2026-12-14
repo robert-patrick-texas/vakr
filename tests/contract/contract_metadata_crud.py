@@ -48,7 +48,7 @@ def _rich_device(site_id: SiteId, tag_id: TagId, group_id: GroupId) -> Device:
     """
     return s.device(
         "edge-ams", poll_address="edge-ams.example.net", address_family=AddressFamily.IPV6,
-        site_id=site_id, admin_state=AdminState.MAINTENANCE, poll_interval_s=30,
+        site_id=site_id, own_admin_state=AdminState.MAINTENANCE, poll_interval_s=30,
         discovery_interval_s=86_400, reachability=ReachabilityStrategy.SNMP_FALLBACK,
         credential_ref="snmp-core", comment="line 1\nline 2", tags=frozenset({tag_id}),
         groups=frozenset({group_id}),
@@ -201,8 +201,8 @@ class MetadataCrudContract:
         """
         site, tag, group = s.site(), s.tag(), s.group()
         a = s.device("a", site_id=site.id, tags=frozenset({tag.id}))
-        b = s.device("b", groups=frozenset({group.id}), admin_state=AdminState.DISABLED)
-        c = s.device("c", admin_state=AdminState.RETIRED)
+        b = s.device("b", groups=frozenset({group.id}), own_admin_state=AdminState.DISABLED)
+        c = s.device("c", own_admin_state=AdminState.RETIRED)
         with metadata_uow_factory() as uow:
             uow.sites.add(site)
             uow.tags.add(tag)

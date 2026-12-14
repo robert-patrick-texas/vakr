@@ -16,7 +16,6 @@
  * @packageDocumentation
  */
 import type { AnnotationOut, AnnotationPatch } from '#lib/api/types.ts';
-import type { CircuitType } from '#lib/format/circuits.ts';
 import type { Tier } from '#lib/format/tiers.ts';
 import { names } from './bodies.ts';
 
@@ -29,7 +28,8 @@ export interface AnnotationDraft {
 	carrier: string;
 	carrier_circuit_id: string;
 	enterprise_circuit_id: string;
-	circuit_type: CircuitType | '';
+	/** One of vakr's types, hirdir's own text, or blank. */
+	circuit_type: string;
 	port_mbps: string;
 	down_mbps: string;
 	up_mbps: string;

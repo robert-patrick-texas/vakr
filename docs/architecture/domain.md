@@ -12,7 +12,9 @@ This page covers the entities, the observation contract, the envelope encoding, 
 | `ids` | Typed UUID identifiers, `new_id`, `parse_id` |
 | `errors` | `DomainError`, `ValidationError`, `NotFoundError`, `ConflictError`, `DuplicateError`, `OwnershipError` |
 | `timestamps` | The UTC rule and the integer-microsecond encoding |
-| `ownership` | `ManagedBy` (file or API) |
+| `ownership` | `ManagedBy` (a file, an inventory source, or the API) |
+| `source` | `FromSource`: what only an inventory source, such as hirdir, says of a device; `stricter`: the state that counts (META-016, META-021, E.43) |
+| `decides` | `permitted`: who may change which field of a record that a source manages (META-020, E.43) |
 | `inventory` | `Site`, `Device`; re-exports `ManagedBy`, `Tag`, `Group`, `Collector` |
 | `catalog` | `Tag`, `Group`, `Collector` |
 | `regions`, `region_tree` | `Region`; every region as one tree: paths, inner regions, and the checks of a change (META-014, E.41) |
@@ -43,7 +45,7 @@ All records are frozen, slotted dataclasses that check their invariants in `__po
 
 | Entity | Purpose | Natural key |
 |---|---|---|
-| `Device` | Polled device: poll address (canonical IP literal or RFC 1123 host name), preferred family, site, `AdminState`, per-device intervals and `ReachabilityStrategy`, credential **reference name**, comment, tags, groups | `name` |
+| `Device` | Polled device: poll address (canonical IP literal or RFC 1123 host name), preferred family, site, vakr's own `AdminState` (`admin_state` is the one that counts, E.43), per-device intervals and `ReachabilityStrategy`, credential **reference name**, comment, tags, groups | `name` |
 | `Interface` | Logical interface with persistent identity (see below) | none; list by device |
 | `InterfaceAnnotation` | The mark of a tier (`HIGH`, `PRIMARY`, `SECONDARY`, or none; `Interface.interest` is the tier that counts, E.42), sticky, `is_wan_circuit`, the circuit (carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates), capacity override, site override, public-dashboard eligibility, display rank | n/a |
 | `Site` | Where devices are, for navigation and policy scoping (META-006, META-015) | region and exact `name`; `code`, where it has one, without regard to case |
@@ -61,6 +63,8 @@ The blueprint names the WAN-circuit field `is_wan_circuit` in the domain and `wa
 Every editable record carries an integer `version`, starting at 1, for optimistic concurrency (DB-003). A write names the version it read. A repository refuses a stale write with `ConflictError` and never silently overwrites.
 
 Every editable record also carries `managed_by` (META-008, blueprint [11.2](../../tool-blueprint.md#112-file-versus-api-ownership)). `ManagedBy.permits(writer)` is true only when the writer is the same file, or when the record and the writer are both API-managed. A UI or API edit of a file-managed record raises `OwnershipError`, and so does a file reload that would overwrite an API-managed record.
+
+An inventory source, such as hirdir, decides some fields and not whole records (META-020, [E.43](../../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2)). Its owner is `file:source:hirdir`. `vakr.domain.decides.permitted` holds the rule for every kind of record, and both metadata adapters ask it at each write. The key of a record in hirdir (`hid`) can be written by the source alone. On an interface, the source writes the circuit and nothing else, whoever owns the interface.
 
 ### Interface field groups
 

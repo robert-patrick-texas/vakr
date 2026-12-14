@@ -33,6 +33,15 @@ class AdminState(StrEnum):
     RETIRED = "retired"
 
 
+class DeviceForm(StrEnum):
+    """What a device is made of, as an inventory source says it (META-016, E.43)."""
+
+    SINGLE = "single"
+    STACK = "stack"
+    CLUSTER = "cluster"
+    CLUSTER_MEMBER = "cluster_member"
+
+
 class IcmpState(StrEnum):
     """Reachability derived from one five-probe ICMP group (Appendix E.1)."""
 

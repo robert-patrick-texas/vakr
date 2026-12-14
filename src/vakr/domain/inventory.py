@@ -29,14 +29,16 @@ Example:
     (<AdminState.ENABLED: 'enabled'>, 1)
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from uuid import UUID
 
 from vakr.domain.addressing import require_poll_address
 from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.checks import (
     require_bool,
     require_enum,
+    require_instance,
     require_int,
     require_name,
     require_order,
@@ -47,6 +49,7 @@ from vakr.domain.checks import (
 from vakr.domain.enums import AddressFamily, AdminState, ReachabilityStrategy
 from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.ownership import API_MANAGED, RECORD_FIXED_FIELDS, ManagedBy, require_record
+from vakr.domain.source import FromSource, stricter
 from vakr.domain.timestamps import require_utc
 
 __all__ = [
@@ -83,6 +86,7 @@ class Site:
         version: Optimistic-concurrency version.
         retired: Removed by an admin: the soft delete (META-009, E.37). It keeps
             its name; no device may name it.
+        hid: The key of the same site in hirdir, if it is known (META-016).
     """
 
     id: SiteId
@@ -95,6 +99,7 @@ class Site:
     tags: frozenset[TagId] = frozenset()
     version: int = 1
     retired: bool = False
+    hid: UUID | None = None
 
     def __post_init__(self) -> None:
         """Validate the site.
@@ -116,6 +121,7 @@ class Site:
         require_text(self.description, "description")
         require_uuid_set(self.tags, "tags")
         require_bool(self.retired, "retired")
+        require_uuid(self.hid, "hid", optional=True)
         require_record(self.version, self.managed_by)
 
 
@@ -132,7 +138,8 @@ class Device:
         updated_at: When the record last changed (UTC).
         address_family: Preferred family when a name resolves to both.
         site_id: Site the device belongs to, if any.
-        admin_state: Operator-set scheduling state (7.5).
+        own_admin_state: The scheduling state an admin or a file set in vakr (7.5).
+            ``admin_state`` is the one that counts (META-021).
         poll_interval_s: Per-device poll interval override, in seconds.
         discovery_interval_s: Per-device rediscovery interval override, in seconds.
         reachability: Per-device ICMP/SNMP gating override.
@@ -141,6 +148,8 @@ class Device:
         tags: Operator tags.
         groups: Explicit group memberships.
         version: Optimistic-concurrency version.
+        hid: The key of the same device in hirdir, if it is known (META-016).
+        from_source: What only an inventory source fills; empty without one.
     """
 
     id: DeviceId
@@ -151,7 +160,7 @@ class Device:
     updated_at: datetime
     address_family: AddressFamily | None = None
     site_id: SiteId | None = None
-    admin_state: AdminState = AdminState.ENABLED
+    own_admin_state: AdminState = AdminState.ENABLED
     poll_interval_s: int | None = None
     discovery_interval_s: int | None = None
     reachability: ReachabilityStrategy | None = None
@@ -160,6 +169,8 @@ class Device:
     tags: frozenset[TagId] = frozenset()
     groups: frozenset[GroupId] = frozenset()
     version: int = 1
+    hid: UUID | None = None
+    from_source: FromSource = field(default_factory=FromSource)
 
     def __post_init__(self) -> None:
         """Validate the device.
@@ -178,7 +189,7 @@ class Device:
         require_enum(self.address_family, AddressFamily, "address_family", optional=True)
         require_poll_address(self.poll_address, self.address_family)
         require_uuid(self.site_id, "site_id", optional=True)
-        require_enum(self.admin_state, AdminState, "admin_state")
+        require_enum(self.own_admin_state, AdminState, "admin_state")
         require_int(self.poll_interval_s, "poll_interval_s", minimum=1, optional=True)
         require_int(self.discovery_interval_s, "discovery_interval_s", minimum=1, optional=True)
         require_enum(self.reachability, ReachabilityStrategy, "reachability", optional=True)
@@ -189,4 +200,21 @@ class Device:
         require_utc(self.created_at, "created_at")
         require_utc(self.updated_at, "updated_at")
         require_order(self.created_at, self.updated_at, "updated_at")
+        require_uuid(self.hid, "hid", optional=True)
+        require_instance(self.from_source, FromSource, "from_source")
         require_record(self.version, self.managed_by)
+
+    @property
+    def admin_state(self) -> AdminState:
+        """The state that counts: the stricter of vakr's own and the source's (META-021).
+
+        Args:
+            None
+
+        Returns:
+            AdminState: The state.
+
+        Raises:
+            None
+        """
+        return stricter(self.own_admin_state, self.from_source.admin_state)

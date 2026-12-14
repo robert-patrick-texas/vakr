@@ -47,6 +47,7 @@ from vakr.inventory.interface_names import interface_key
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.ownership import ownership_problems
 from vakr.inventory.placing import Placed, place
+from vakr.inventory.plan_interfaces import circuit_problems, type_problem
 from vakr.inventory.snapshot import Snapshot
 
 
@@ -202,19 +203,24 @@ def file_problems(inv: InventoryFile) -> list[Issue]:
 
 
 def name_warnings(inv: InventoryFile) -> list[Issue]:
-    """List the names with ``>`` in a file, where storage is not read (E.41 #6).
+    """List what only storage can judge in a file: names with ``>``, and unknown circuit types.
+
+    ``vakr inventory apply`` takes either one only where it is stored already (E.41 #6, E.43 #27).
 
     Args:
         inv: The parsed file.
 
     Returns:
-        list[Issue]: One warning for each, at its name.
+        list[Issue]: One warning for each, at its field.
 
     Raises:
         None
     """
     return [Issue(f"{e.at}.name", f"{why}; `vakr inventory apply` refuses it unless it is stored")
-            for e in (*inv.regions, *inv.sites) if (why := name_problem(e.name))]  # fmt: skip
+            for e in (*inv.regions, *inv.sites) if (why := name_problem(e.name))
+            ] + [Issue(f"{a.at}.circuit_type", f"{why}; `vakr inventory apply` refuses another "
+                       "type unless it is stored")
+                 for a in inv.annotations if (why := type_problem(a, None))]  # fmt: skip
 
 
 def validate_alone(inv: InventoryFile, checks: Checks) -> Findings:
@@ -276,7 +282,7 @@ def validate(
     unique_problems(inv, problems)
     problems += _targets(inv, checks)
     ownership_problems(inv, snapshot, problems)
-    problems += placed.problems
+    problems += placed.problems + tuple(circuit_problems(inv, snapshot))
     credential_problems, warnings = _credentials(inv, checks)
     return Findings(tuple(problems + credential_problems + _annotated(inv)),
                     (*placed.warnings, *warnings))  # fmt: skip

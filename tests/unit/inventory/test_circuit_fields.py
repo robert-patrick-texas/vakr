@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import pytest
 
-from tests.unit.inventory.bulk_fixtures import Seeded, apply_raw, seeded, toml_doc
+from tests.unit.inventory.bulk_fixtures import Seeded, apply_raw, plan_of, seeded, toml_doc
 from vakr.domain.enums import CircuitType
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED
@@ -121,11 +121,11 @@ def test_cfg014_every_way_in_refuses_the_same_values(key: str, value: str, why: 
         None
     """
     rate = key.endswith("_mbps")
-    with pytest.raises(InventoryError, match=why):
-        toml_doc(f"{ROW}{key} = {value if rate else repr(value)}\n")
-    with pytest.raises(InventoryError, match=why):
-        parse_import(f"device,ifname,{key}\ncore9,Te1/0/1,{value}\n".encode(), "n.csv", None, None)
     store, editor = with_editor()
+    for name, text in (("n.toml", f"{ROW}{key} = {value if rate else repr(value)}\n"),
+                       ("n.csv", f"device,ifname,{key}\ncore9,Te1/0/1,{value}\n")):  # fmt: skip
+        with pytest.raises(InventoryError, match=why):
+            plan_of(store.factory, text.encode(), name)
     with pytest.raises(InventoryError, match=why) as caught:
         editor.annotate(port_of(store).id, {key: float(value) if rate else value}, version=1,
                         actor="alice")  # fmt: skip

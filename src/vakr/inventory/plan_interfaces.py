@@ -27,8 +27,10 @@ Example:
 from dataclasses import fields
 from uuid import UUID
 
-from vakr.domain.enums import InterfaceLifecycle
+from vakr.domain.enums import CircuitType, InterfaceLifecycle
 from vakr.domain.interfaces import InterfaceAnnotation
+from vakr.inventory.decided import CIRCUIT_EDITS, closed_circuit, keep_circuit
+from vakr.inventory.errors import Issue
 from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, AnnotationEntry, InventoryFile
 from vakr.inventory.ownership import match_device
@@ -78,11 +80,91 @@ def interface_pairs(
     Raises:
         None
     """
-    want = wanted_annotation(entry) if entry else InterfaceAnnotation()
     have = stored.interface.annotation
+    want = keep_circuit(wanted_annotation(entry) if entry else InterfaceAnnotation(), have)
     pairs = [(f.name, getattr(have, f.name), getattr(want, f.name)) for f in fields(have)]
     tags, comment = (entry.tags, entry.comment) if entry else ((), "")
     return [*pairs, ("tags", stored.tags, tags), ("comment", stored.interface.comment, comment)]
+
+
+def circuit_conflicts(entry: AnnotationEntry, stored: StoredInterface) -> tuple[str, ...]:
+    """List what an entry says of a circuit and hirdir says otherwise (META-020, E.43).
+
+    Args:
+        entry: The annotation of a file or an import.
+        stored: The interface it names.
+
+    Returns:
+        tuple[str, ...]: The keys as a file writes them; empty without hirdir's circuit.
+
+    Raises:
+        None
+    """
+    have, want = stored.interface.annotation, wanted_annotation(entry)
+    given = {ENTRY_LABEL.get(f, f) for f in entry.given}
+    return tuple(key for key in closed_circuit(have) if (field := CIRCUIT_EDITS[key]) in given
+                 and getattr(have, field) != getattr(want, field))  # fmt: skip
+
+
+def stored_annotation(target: StoredInterface | object) -> InterfaceAnnotation | None:
+    """Return the annotation of the interface that an entry resolved to.
+
+    Args:
+        target: The interface, or why the entry waits.
+
+    Returns:
+        InterfaceAnnotation | None: ``None`` for an entry that waits.
+
+    Raises:
+        None
+    """
+    return target.interface.annotation if isinstance(target, StoredInterface) else None
+
+
+def type_problem(entry: AnnotationEntry, have: InterfaceAnnotation | None) -> str | None:
+    """Refuse a circuit type that a person can't pick, unless it is stored already (E.43 #27).
+
+    hirdir may have given the stored one. An export writes it, so the same line in a file,
+    an import or an edit is no change.
+
+    Args:
+        entry: The annotation.
+        have: What is stored, or ``None`` when the interface is not known.
+
+    Returns:
+        str | None: The reason, or ``None`` when the type may stand.
+
+    Raises:
+        None
+    """
+    types = [t.value for t in CircuitType]
+    if entry.circuit_type in (None, *types, have.circuit_type if have else None):
+        return None
+    return f"expected one of: {', '.join(types)}"
+
+
+def circuit_problems(inv: InventoryFile, snapshot: Snapshot) -> list[Issue]:
+    """Refuse what a file can't say of a circuit: an unknown type, or other than hirdir does.
+
+    Args:
+        inv: The file.
+        snapshot: Stored records.
+
+    Returns:
+        list[Issue]: One problem for each such line.
+
+    Raises:
+        None
+    """
+    declared = {d.name for d in inv.devices}  # another check names the others
+    found = [(a, resolve(a, inv, snapshot)) for a in inv.annotations if a.device in declared]
+    typed = [Issue(f"{a.at}.circuit_type", why) for a, target in found
+             if (why := type_problem(a, stored_annotation(target)))]  # fmt: skip
+    why = "take this line out of the file, or change the circuit in hirdir (CONF-008)"
+    return typed + [Issue(f"{a.at}.{key}", f"hirdir decides the circuit of {a.device} {a.ifname}: "
+                                           f"{why}")
+                    for a, target in found if isinstance(target, StoredInterface)
+                    for key in circuit_conflicts(a, target)]  # fmt: skip
 
 
 def interface_diff(entry: AnnotationEntry | None, stored: StoredInterface) -> tuple[str, ...]:

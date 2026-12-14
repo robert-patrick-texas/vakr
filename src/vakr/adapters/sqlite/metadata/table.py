@@ -31,6 +31,7 @@ from vakr.adapters.sqlite.errors import ErrorContext
 from vakr.adapters.sqlite.metadata.reader import SqliteReader
 from vakr.adapters.sqlite.metadata.specs import REF_TABLES, Link
 from vakr.domain.checks import require_unchanged
+from vakr.domain.decides import permitted
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import (
     ConflictError,
@@ -119,7 +120,7 @@ class SqliteTable[E, I: UUID, F](SqliteReader[E, I, F]):
             NotFoundError: As documented on ``update``.
         """
         entity = self._spec.entity
-        if writer is not None and not stored.managed_by.permits(writer):
+        if writer is not None and not permitted(stored, record, writer):
             raise OwnershipError(
                 entity, stored.id, owner=str(stored.managed_by), writer=str(writer)
             )
@@ -234,7 +235,24 @@ def _link_statements(link: Link) -> tuple[str, str]:
 
 
 class SqliteDeviceRepository(SqliteTable[Device, DeviceId, DeviceFilter]):
-    """Devices, with admin-state changes."""
+    """Devices, with the lookup by a key in hirdir and admin-state changes."""
+
+    def get_by_hid(self, hid: UUID) -> Device | None:
+        """Find a device by its key in hirdir (META-016).
+
+        Args:
+            hid: The key.
+
+        Returns:
+            Device | None: The device in use with it, else a retired one, else ``None``.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        # A retired device may have had the key before: the one in use comes first.
+        order = "ORDER BY admin_state = 'retired', id LIMIT 1"
+        found = self._decode(self._tx.query(f"{self._select} WHERE hid = ? {order}", (hid.bytes,)))
+        return found[0] if found else None
 
     def set_admin_state(
         self, device_id: DeviceId, state: AdminState, *, expected_version: int, writer: ManagedBy,
@@ -259,5 +277,5 @@ class SqliteDeviceRepository(SqliteTable[Device, DeviceId, DeviceFilter]):
         """
         self._tx.begin_write()
         stored = self._stored(device_id)
-        changed = replace(stored, admin_state=state, updated_at=at, version=expected_version)
+        changed = replace(stored, own_admin_state=state, updated_at=at, version=expected_version)
         return self._replace(stored, changed, writer, DEVICE_FIXED_FIELDS)

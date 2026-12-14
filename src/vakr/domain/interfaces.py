@@ -34,6 +34,7 @@ Example:
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from uuid import UUID
 
 from vakr.domain.addressing import require_interface_addresses, require_mac
 from vakr.domain.checks import (
@@ -48,7 +49,7 @@ from vakr.domain.checks import (
     require_uuid_set,
 )
 from vakr.domain.circuits import require_rate
-from vakr.domain.enums import CircuitType, InterestClass, InterfaceLifecycle
+from vakr.domain.enums import InterestClass, InterfaceLifecycle
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId, SiteId, TagId
 from vakr.domain.interest import FromDescription, effective_interest
@@ -103,7 +104,8 @@ class InterfaceAnnotation:
         carrier: ISP or carrier name.
         carrier_circuit_id: Carrier circuit ID.
         enterprise_circuit_id: The enterprise's own circuit ID; both ends may share one.
-        circuit_type: What kind of circuit it is.
+        circuit_type: What kind of circuit it is. A person picks a ``CircuitType``;
+            a source may give another text (E.43).
         port_bps: The circuit's port speed, bits per second.
         down_bps: Download rate, for inbound traffic, bits per second.
         up_bps: Upload rate, for outbound traffic, bits per second. A blank rate
@@ -112,6 +114,9 @@ class InterfaceAnnotation:
         site_override: Site for this interface when it differs from the device's.
         public_dashboard: Eligible for public dashboards (invariant 12).
         display_rank: Ordering hint for lists; lower comes first.
+        circuit_hid: The circuit's key in hirdir. Set only while hirdir decides the
+            circuit's fields (META-016, META-020).
+        carrier_hid: The carrier's key in hirdir.
     """
 
     interest: InterestClass | None = None
@@ -120,7 +125,7 @@ class InterfaceAnnotation:
     carrier: str | None = None
     carrier_circuit_id: str | None = None
     enterprise_circuit_id: str | None = None
-    circuit_type: CircuitType | None = None
+    circuit_type: str | None = None
     port_bps: int | None = None
     down_bps: int | None = None
     up_bps: int | None = None
@@ -128,6 +133,8 @@ class InterfaceAnnotation:
     site_override: SiteId | None = None
     public_dashboard: bool = False
     display_rank: int | None = None
+    circuit_hid: UUID | None = None
+    carrier_hid: UUID | None = None
 
     def __post_init__(self) -> None:
         """Validate the annotation.
@@ -147,7 +154,7 @@ class InterfaceAnnotation:
         require_name(self.carrier, "carrier", optional=True)
         require_name(self.carrier_circuit_id, "carrier_circuit_id", optional=True)
         require_name(self.enterprise_circuit_id, "enterprise_circuit_id", optional=True)
-        require_enum(self.circuit_type, CircuitType, "circuit_type", optional=True)
+        require_name(self.circuit_type, "circuit_type", optional=True)
         require_rate(self.port_bps, "port_bps")
         require_rate(self.down_bps, "down_bps")
         require_rate(self.up_bps, "up_bps")
@@ -155,6 +162,10 @@ class InterfaceAnnotation:
         require_uuid(self.site_override, "site_override", optional=True)
         require_bool(self.public_dashboard, "public_dashboard")
         require_int(self.display_rank, "display_rank", minimum=0, optional=True)
+        require_uuid(self.circuit_hid, "circuit_hid", optional=True)
+        require_uuid(self.carrier_hid, "carrier_hid", optional=True)
+        if self.carrier_hid is not None and self.circuit_hid is None:
+            raise ValidationError("a carrier's key needs its circuit's", field="carrier_hid")
 
 
 @dataclass(frozen=True, slots=True)

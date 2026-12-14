@@ -81,6 +81,7 @@ loc_exclude = [
     "packaging/build-constraints.txt",
     "docs/api/openapi.json",
     "docs/performance/*.json",
+    "contract/netops/*",  # another project's files, word for word (E.43)
 ]
 
 # Rows of the versions table, in order. The previous release's published

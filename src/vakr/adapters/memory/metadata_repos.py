@@ -28,6 +28,7 @@ from uuid import UUID
 from vakr.adapters.memory.metadata_specs import TableSpec
 from vakr.adapters.memory.metadata_store import Transaction, require_unique
 from vakr.domain.checks import require_unchanged
+from vakr.domain.decides import permitted
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import (
     ConflictError,
@@ -184,7 +185,7 @@ class MemoryTable[E, I: UUID, F]:
             NotFoundError: As documented on ``update``.
         """
         table = self._spec.table
-        if writer is not None and not stored.managed_by.permits(writer):
+        if writer is not None and not permitted(stored, record, writer):
             raise OwnershipError(table, stored.id, owner=str(stored.managed_by), writer=str(writer))
         if record.version != stored.version:
             raise ConflictError(table, stored.id, expected_version=record.version,
@@ -215,7 +216,23 @@ class MemoryTable[E, I: UUID, F]:
 
 
 class MemoryDeviceRepository(MemoryTable[Device, DeviceId, DeviceFilter]):
-    """Devices, with admin-state changes."""
+    """Devices, with the lookup by a key in hirdir and admin-state changes."""
+
+    def get_by_hid(self, hid: UUID) -> Device | None:
+        """Find a device by its key in hirdir (META-016).
+
+        Args:
+            hid: The key.
+
+        Returns:
+            Device | None: The device in use with it, else a retired one, else ``None``.
+
+        Raises:
+            None
+        """
+        found: list[Device] = [d for d in self._tx.records("device") if d.hid == hid]
+        found.sort(key=lambda d: (d.admin_state is AdminState.RETIRED, d.id))
+        return found[0] if found else None
 
     def set_admin_state(
         self, device_id: DeviceId, state: AdminState, *, expected_version: int, writer: ManagedBy,
@@ -237,5 +254,5 @@ class MemoryDeviceRepository(MemoryTable[Device, DeviceId, DeviceFilter]):
             NotFoundError, OwnershipError, ConflictError: As the port documents.
         """
         stored = self._stored(device_id)
-        changed = replace(stored, admin_state=state, updated_at=at, version=expected_version)
+        changed = replace(stored, own_admin_state=state, updated_at=at, version=expected_version)
         return self._replace(stored, changed, writer, DEVICE_FIXED_FIELDS)

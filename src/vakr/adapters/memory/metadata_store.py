@@ -35,7 +35,9 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from vakr.domain.enums import AdminState
 from vakr.domain.errors import ConflictError, DuplicateError
+from vakr.domain.inventory import Device
 from vakr.domain.regions import fold_case
 
 TABLES = (
@@ -59,13 +61,30 @@ class UniqueKey:
     value: Callable[[Any], Hashable]
 
 
+def _device_hid(device: Device) -> UUID | None:
+    """Return a device's key in hirdir, which no other device in use may have (META-016).
+
+    Args:
+        device: The device.
+
+    Returns:
+        UUID | None: The key; ``None`` for a retired device.
+
+    Raises:
+        None
+    """
+    return None if device.admin_state is AdminState.RETIRED else device.hid
+
+
 _NAME = (UniqueKey("name", lambda r: r.name),)
+_HID = UniqueKey("hid", lambda r: None if r.retired else r.hid)
 UNIQUE = {
-    "device": _NAME, "tag": _NAME, "group": _NAME, "policy": _NAME, "collector": _NAME,
+    "device": (*_NAME, UniqueKey("hid", _device_hid)), "tag": _NAME, "group": _NAME,
+    "policy": _NAME, "collector": _NAME,
     "user": (UniqueKey("username", lambda r: r.username),), "dashboard": _NAME,
-    "region": (UniqueKey("name", lambda r: (r.parent_id, fold_case(r.name))),),
+    "region": (UniqueKey("name", lambda r: (r.parent_id, fold_case(r.name))), _HID),
     "site": (UniqueKey("name", lambda s: (s.region_id, s.name)),
-             UniqueKey("code", lambda s: s.code and fold_case(s.code))),
+             UniqueKey("code", lambda s: s.code and fold_case(s.code)), _HID),
 }  # fmt: skip
 """Natural keys by table: a name is unique in a region's parent and in a site's region (E.41)."""
 UNVERSIONED = frozenset({"session", "kiosk_token", "login_failure", "replication_token"})

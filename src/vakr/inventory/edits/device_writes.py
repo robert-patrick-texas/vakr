@@ -84,7 +84,7 @@ def record_of(
     """
     return replace(
         base, name=entry.name, poll_address=entry.address, address_family=entry.address_family,
-        site_id=sites.read(entry.site), admin_state=entry.admin_state,
+        site_id=sites.read(entry.site), own_admin_state=entry.admin_state,
         poll_interval_s=entry.interval_s, discovery_interval_s=entry.discovery_interval_s,
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(uow, entry.tags, API_MANAGED, FROM_VAKR),
@@ -166,7 +166,26 @@ def store_change(
         require_open_site(uow, new)
     audit(uow, new.updated_at, author.actor, "device.update", ("device", new.id),
           f"{device.name}: {'; '.join(details)}", author.request_id)  # fmt: skip
-    return DeviceRecord(stored_device(uow, new, sites), details, warnings)
+    return DeviceRecord(stored_device(uow, new, sites), details, (*warnings, *_held(device, new)))
+
+
+def _held(was: Device, now: Device) -> tuple[Issue, ...]:
+    """Say that a saved state has no effect yet, because hirdir's is stricter (META-021).
+
+    Args:
+        was: The device before the edit.
+        now: The device after it.
+
+    Returns:
+        tuple[Issue, ...]: One note at ``admin_state``, or none.
+
+    Raises:
+        None
+    """
+    if now.own_admin_state in (was.own_admin_state, now.admin_state):
+        return ()
+    why = f"saved, but the device stays {now.admin_state.value}, as hirdir says"
+    return (Issue("admin_state", why),)
 
 
 def store_retire(uow: MetadataUnitOfWork, device: Device, author: Author, *,

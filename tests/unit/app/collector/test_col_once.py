@@ -175,7 +175,7 @@ def test_once_refuses_unknown_and_disabled_devices(
     """
     paths = make_root(tmp_path, 161)
     monkeypatch.setenv("VAKR_ROOT", str(paths.root))
-    off = make_device(5, admin_state=AdminState.DISABLED)
+    off = make_device(5, own_admin_state=AdminState.DISABLED)
     monkeypatch.setattr(inventory_seam, "INVENTORY_FACTORY", lambda _ctx: LabInventory([off]))
     assert main(["collector", "once", "nosuch"]) == 78
     assert "no device 'nosuch'" in capsys.readouterr().err

@@ -19,7 +19,13 @@ function region(name: string, parent: RegionOut | null = null, retired = false):
 	const path = parent ? `${parent.path} > ${name}` : name;
 	const up = parent && { id: parent.id, name: parent.name, path: parent.path };
 	const counts = { sites: 0, regions: 0, version: 1 };
-	const owner = { managed_by: 'api' as const, managed_by_source: 'api', editable: true };
+	const owner = {
+		managed_by: 'api' as const,
+		managed_by_source: 'api',
+		editable: true,
+		closed_fields: [],
+		hid: null
+	};
 	return {
 		id: path,
 		name,
@@ -43,7 +49,7 @@ function region(name: string, parent: RegionOut | null = null, retired = false):
  */
 function site(name: string, at: RegionOut | null = null, retired = false): SiteOut {
 	const ref = at && { id: at.id, name: at.name, path: at.path };
-	const rest = { code: null, time_zone: null, description: '', retired };
+	const rest = { code: null, time_zone: null, description: '', retired, hid: null };
 	return { id: `${at?.path ?? ''}/${name}`, name, region: ref, ...rest };
 }
 

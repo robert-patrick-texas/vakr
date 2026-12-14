@@ -159,7 +159,7 @@ def _device_pairs(stored: StoredDevice) -> list[tuple[str, object]]:
         None
     """
     d = stored.device
-    state = None if d.admin_state is AdminState.ENABLED else d.admin_state.value
+    state = None if d.own_admin_state is AdminState.ENABLED else d.own_admin_state.value
     return [
         ("name", d.name), ("uuid", str(d.id)), ("address", d.poll_address), ("site", stored.site),
         ("credential", d.credential_ref), ("admin_state", state),
@@ -270,8 +270,9 @@ def export_csv(found: ExportSet, kind: str) -> str:
     """
     if kind == DEVICES:
         header = list(DEVICE_COLUMNS)
-        records = [(dict(_device_pairs(d)) | {"managed_by": str(d.managed_by),
-                    "admin_state": d.device.admin_state.value}) for d in found.devices]  # fmt: skip
+        records = [dict(_device_pairs(d)) | {"managed_by": str(d.managed_by),
+                                             "admin_state": d.device.own_admin_state.value}
+                   for d in found.devices]  # fmt: skip
     else:
         header = [c for c in ANNOTATION_COLUMNS if c != "high_priority"]
         records = [dict(_annotation_pairs(i)) | {

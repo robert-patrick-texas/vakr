@@ -127,7 +127,7 @@ def test_meta014_a_region_record_has_its_owner_and_version(
         "id": str(ids["Americas"]), "name": "Americas", "code": "AM", "path": "Americas",
         "parent": None, "description": "Both continents", "retired": False, "sites": 0,
         "regions": 1, "managed_by": "api", "managed_by_source": "api", "editable": True,
-        "version": 1, "changes": [], "warnings": [],
+        "closed_fields": [], "hid": None, "version": 1, "changes": [], "warnings": [],
     }  # fmt: skip
     for listed in walk(client, REGIONS):
         record = client.get(f"{REGIONS}/{listed['id']}").json()

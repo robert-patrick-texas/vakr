@@ -34,6 +34,7 @@ Example:
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from uuid import UUID
 
 from vakr.domain.enums import AdminState
 from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
@@ -44,9 +45,9 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
-from vakr.query.catalog_scope import InterfaceScope
+from vakr.query.catalog_scope import InterfaceScope, operated_by
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
-from vakr.query.listing import DeviceListRequest, bucket_counts, matches, ordered
+from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
 from vakr.query.overview_events import events
 from vakr.query.overview_parts import filter_options, summary
 from vakr.query.overview_views import OverviewView
@@ -73,6 +74,9 @@ class DeviceScope:
         enterprise_circuit_id: Only devices with an interface of this circuit, compared
             whole (case-insensitive); with a carrier, the same interface has both.
         admin_state: Only devices in this admin state.
+        hid: Only the device with this key in hirdir (META-016).
+        operator: Only devices that this operator runs (case-insensitive).
+        circuit_hid: Only devices with an interface of this circuit in hirdir.
     """
 
     site_id: SiteId | None = None
@@ -82,6 +86,9 @@ class DeviceScope:
     carrier: str | None = None
     admin_state: AdminState | None = None
     enterprise_circuit_id: str | None = None
+    hid: UUID | None = None
+    operator: str | None = None
+    circuit_hid: UUID | None = None
 
     def circuits(self) -> InterfaceScope | None:
         """Return the filter that one of a device's interfaces must pass.
@@ -95,10 +102,12 @@ class DeviceScope:
         Raises:
             None
         """
-        if not (self.carrier or self.enterprise_circuit_id):
+        if not (self.carrier or self.enterprise_circuit_id or self.circuit_hid):
             return None
         return InterfaceScope(
-            carrier=self.carrier, enterprise_circuit_id=self.enterprise_circuit_id
+            carrier=self.carrier,
+            enterprise_circuit_id=self.enterprise_circuit_id,
+            circuit_hid=self.circuit_hid,
         )
 
     def matches(self, device: Device, sites: frozenset[SiteId] | None) -> bool:
@@ -119,6 +128,8 @@ class DeviceScope:
             and (self.tag_id is None or self.tag_id in device.tags)
             and (self.group_id is None or self.group_id in device.groups)
             and (self.admin_state is None or device.admin_state is self.admin_state)
+            and (self.hid is None or device.hid == self.hid)
+            and operated_by(device, self.operator)
         )
 
 
@@ -195,16 +206,8 @@ class OverviewQueries(StatusQueries):
             inv = read_inventory(uow, self._settings, include_retired=include_retired, count=True)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings)
         rows = [self._row(d, inv, snap, now)[0] for d in inv.devices]
-        view = DeviceListView(
-            (),
-            len(rows),
-            0,
-            1,
-            bucket_counts(rows),
-            inv.truncated,
-            now,
-            self._health(inv, snap, now),
-        )
+        view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
+                              self._health(inv, snap, now), operators(inv.devices))  # fmt: skip
         return _Judged(rows, view, inv, snap)
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:
@@ -258,7 +261,8 @@ class OverviewQueries(StatusQueries):
             StorageError: If the metadata store cannot be read.
         """
         request = request or DeviceListRequest()
-        include = request.include_retired or scope.admin_state is AdminState.RETIRED
+        ended = request.include_retired or scope.admin_state is AdminState.RETIRED
+        include = ended or scope.hid is not None
         judged = self._judge(include_retired=include)
         index = self._index.get()
         wanted = scope.circuits()
@@ -274,6 +278,8 @@ class OverviewQueries(StatusQueries):
             and scope.matches(devices[r.device_id], sites)
             and (wanted is None or r.device_id in on_circuit)
         ]
+        if scope.hid is not None and not ended:  # a key may have been a retired device's before
+            chosen = [r for r in chosen if r.admin_state is not AdminState.RETIRED] or chosen
         listed = ordered(chosen, request.sort)
         page = listed[request.offset : request.offset + request.limit]
         return replace(

@@ -63,6 +63,39 @@ def park_changed(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
             tx.execute(sql, (key,))
 
 
+def park_hids(tx: SqliteTransaction, table: str, cols: tuple[str, ...],
+              rows: Sequence[tuple[object, ...]]) -> None:  # fmt: skip
+    """Take a key in hirdir off each row that is about to lose it (META-016, E.43).
+
+    The key is unique among the records in use. When a device is replaced, or
+    one ends and another takes its key, the primary's rows move the key, and the
+    first row written could meet the old holder. A record that only this node
+    holds gives its key up too: the primary says whose it is.
+
+    Args:
+        tx: The writing transaction.
+        table: ``region``, ``site`` or ``device``; any other table has no such key.
+        cols: Its columns.
+        rows: The snapshot's decoded rows, which are written next.
+
+    Returns:
+        None
+
+    Raises:
+        StorageError: If a read or write fails.
+    """
+    if "hid" not in cols:
+        return
+    state = "admin_state" if table == "device" else "retired"
+    key_at, hid_at, state_at = (cols.index(c) for c in ("id", "hid", state))
+    said = {row[key_at]: (row[hid_at], row[state_at]) for row in rows}
+    taken = {hid for hid, _ in said.values()}
+    found = tx.query(f"SELECT id, hid, {state} AS state FROM {table} WHERE hid IS NOT NULL")  # noqa: S608
+    for r in found:
+        if r["hid"] in taken and said.get(r["id"]) != (r["hid"], r["state"]):
+            tx.execute(f"UPDATE {table} SET hid = NULL WHERE id = ?", (r["id"],))  # noqa: S608
+
+
 def rehome_sites(tx: SqliteTransaction) -> list[str]:
     """Take a site of the peer's own out of a region that the copy removed (MPOS-003).
 

@@ -24,11 +24,13 @@ Example:
 """
 
 from dataclasses import dataclass
+from uuid import UUID
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.interest import interest_found
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
+from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_views import InterfaceRef
@@ -54,6 +56,8 @@ class InterfaceScope:
         lifecycle: Only this lifecycle state; overrides ``include_retired``.
         include_retired: Include retired interfaces and retired devices.
         unclassified: Only interfaces not yet classified (META-013).
+        circuit_hid: Only the circuit with this key in hirdir (META-016).
+        operator: Only interfaces of devices that this operator runs (case-insensitive).
     """
 
     device_id: DeviceId | None = None
@@ -68,6 +72,8 @@ class InterfaceScope:
     include_retired: bool = False
     unclassified: bool = False
     enterprise_circuit_id: str | None = None
+    circuit_hid: UUID | None = None
+    operator: str | None = None
 
     def select(self, index: CatalogIndex) -> list[Interface]:
         """List the interfaces in scope.
@@ -104,6 +110,8 @@ class InterfaceScope:
         if device is None or (self.device_id is not None and device.id != self.device_id):
             return False
         if not self.include_retired and device.admin_state is AdminState.RETIRED:
+            return False
+        if not operated_by(device, self.operator):
             return False
         if sites is not None:
             site = index.site_of(iface)
@@ -157,7 +165,7 @@ class InterfaceScope:
         return self.circuit_ok(a)
 
     def circuit_ok(self, a: InterfaceAnnotation) -> bool:
-        """Apply the carrier and enterprise circuit ID filters.
+        """Apply the filters by carrier, enterprise circuit ID, and key in hirdir.
 
         Args:
             a: An interface's annotation.
@@ -168,8 +176,27 @@ class InterfaceScope:
         Raises:
             None
         """
+        if self.circuit_hid is not None and a.circuit_hid != self.circuit_hid:
+            return False
         pairs = ((self.carrier, a.carrier), (self.enterprise_circuit_id, a.enterprise_circuit_id))
         return all(not want or (have or "").casefold() == want.casefold() for want, have in pairs)
+
+
+def operated_by(device: Device, operator: str | None) -> bool:
+    """Tell whether an operator runs a device (META-016).
+
+    Args:
+        device: The device.
+        operator: The operator's label, or ``None`` for any and none.
+
+    Returns:
+        bool: True when it matches, without regard to case.
+
+    Raises:
+        None
+    """
+    said = device.from_source.operator or ""
+    return not operator or said.casefold() == operator.casefold()
 
 
 def classified(iface: Interface) -> bool:
@@ -213,7 +240,7 @@ def interface_ref(index: CatalogIndex, iface: Interface) -> InterfaceRef:
         display_name(iface), iface.if_alias, iface.if_descr, site.name if site else None,
         region.path if region else None, a.carrier, a.carrier_circuit_id,
         a.enterprise_circuit_id, markers_of(iface),
-        iface.lifecycle.value,
+        iface.lifecycle.value, a.circuit_hid,
     )  # fmt: skip
 
 

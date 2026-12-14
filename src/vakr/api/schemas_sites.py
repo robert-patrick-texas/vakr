@@ -32,9 +32,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
-from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes
+from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes, text_of
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.region_tree import RegionRef
+from vakr.inventory.decided import open_to_an_admin
 from vakr.inventory.edits.device_bulk import MAX_BULK_DEVICES, BulkOutcome
 from vakr.inventory.edits.site_writes import SiteRecord
 from vakr.query import to_jsonable
@@ -57,6 +58,7 @@ class SiteOut:
         time_zone: IANA zone, information only; times are shown in the master time zone.
         description: Free text.
         retired: Removed by an admin; no device may name it (E.37).
+        hid: The site's key in hirdir, if any (META-016).
     """
 
     id: UUID
@@ -66,6 +68,7 @@ class SiteOut:
     time_zone: str | None
     description: str
     retired: bool
+    hid: UUID | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +123,9 @@ class SiteRecordOut(BaseModel):
     devices: int = Field(description="Devices that name this site, retired ones included.")
     managed_by: ManagedByKind
     managed_by_source: str = Field(description="The managing file, or `api`.")
+    hid: UUID | None = Field(description="Its key in hirdir (META-016).")
     editable: bool = Field(description="False when a file manages it (META-008).")
+    closed_fields: list[str] = Field(description="Fields that hirdir decides (META-020).")
     version: int
     changes: list[str] = Field(description="What this write changed; empty for a read.")
     warnings: list[FieldNote]
@@ -161,11 +166,13 @@ def site_json(record: SiteRecord) -> dict[str, Any]:
         None
     """
     s, owner = record.site, record.site.managed_by
+    editable, shut = open_to_an_admin("site", owner)
     return {
         "id": str(s.id), "name": s.name, "code": s.code, "region": to_jsonable(record.region),
         "time_zone": s.time_zone, "description": s.description, "retired": s.retired,
         "devices": record.devices, "managed_by": owner.kind.value,
-        "managed_by_source": owner.source, "editable": owner.kind is ManagedByKind.API,
+        "managed_by_source": owner.source, "editable": editable, "closed_fields": shut,
+        "hid": text_of(s.hid),
         "version": s.version, "changes": list(record.changes), "warnings": notes(record.warnings),
     }  # fmt: skip
 

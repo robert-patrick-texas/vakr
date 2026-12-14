@@ -12,10 +12,10 @@
  *
  * @packageDocumentation
  */
-import type { AnnotationOut } from '#lib/api/types.ts';
+import type { AnnotationPatch } from '#lib/api/types.ts';
 
-/** A circuit's type as the API names it. */
-export type CircuitType = NonNullable<AnnotationOut['circuit_type']>;
+/** A circuit's type that a person can pick in vakr. */
+export type CircuitType = NonNullable<AnnotationPatch['circuit_type']>;
 
 /** Every circuit type (E.41) as a person reads it. */
 export const CIRCUIT_TYPES: Record<CircuitType, string> = {
@@ -27,6 +27,18 @@ export const CIRCUIT_TYPES: Record<CircuitType, string> = {
 	voice: 'Voice',
 	other: 'Other'
 };
+
+/**
+ * Say what type a circuit is. hirdir's list can be edited, so a type that is not vakr's own
+ * is shown as hirdir writes it (E.43, decision 27).
+ *
+ * @param type - The type, or `null` when not set.
+ * @returns Such as `Point to point`, or `—`.
+ */
+export function circuitType(type: string | null): string {
+	if (type === null) return '—';
+	return Object.hasOwn(CIRCUIT_TYPES, type) ? CIRCUIT_TYPES[type as CircuitType] : type;
+}
 
 /**
  * Format a rate that a person typed, with every digit of it.

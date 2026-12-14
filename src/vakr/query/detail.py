@@ -49,11 +49,11 @@ SYSTEM_FACTS_GAP = "not kept in inventory yet; `vakr snmp discover DEVICE` shows
 
 
 def find_device(uow: MetadataUnitOfWork, key: str) -> Device | None:
-    """Find a device by exact name, else by UUID.
+    """Find a device by exact name, else by UUID, else by its key in hirdir (META-016).
 
     Args:
         uow: An open unit of work.
-        key: Display name or device UUID.
+        key: Display name, device UUID, or ``hid``.
 
     Returns:
         Device | None: The device, retired or not; ``None`` when nothing matches.
@@ -64,9 +64,10 @@ def find_device(uow: MetadataUnitOfWork, key: str) -> Device | None:
     if (device := uow.devices.get_by_name(key)) is not None:
         return device
     try:
-        return uow.devices.get(DeviceId(UUID(key)))
+        wanted = UUID(key)
     except ValueError:
         return None
+    return uow.devices.get(DeviceId(wanted)) or uow.devices.get_by_hid(wanted)
 
 
 def read_detail_inventory(
@@ -183,6 +184,42 @@ def _snmp_facts(j: Judgement) -> list[tuple[str, Reading]]:
     return [("SNMP requests", Reading(text, o.response_count))]
 
 
+def _state(device: Device) -> Reading:
+    """Show the state that counts, and say so when hirdir decides it (META-021).
+
+    Args:
+        device: The device record.
+
+    Returns:
+        Reading: Such as ``disabled (hirdir decides)``.
+
+    Raises:
+        None
+    """
+    state = device.admin_state
+    stopped = state is not device.own_admin_state
+    return Reading(f"{state.value} (hirdir decides)" if stopped else state.value, state.value)
+
+
+def _source_facts(device: Device) -> tuple[tuple[str, Reading], ...]:
+    """Return what only hirdir says of a device (META-016); nothing without a key there.
+
+    Args:
+        device: The device record.
+
+    Returns:
+        tuple: The host name, the FQDN and the operator.
+
+    Raises:
+        None
+    """
+    said = device.from_source
+    if device.hid is None:
+        return ()
+    pairs = (("Host name", said.hostname), ("FQDN", said.fqdn), ("Operator", said.operator))
+    return tuple((label, Reading(v, v) if v else missing("not in hirdir")) for label, v in pairs)
+
+
 def facts(device: Device, row: DeviceRow, j: Judgement) -> tuple[tuple[str, Reading], ...]:
     """Return the device summary in display order (12.4).
 
@@ -207,7 +244,8 @@ def facts(device: Device, row: DeviceRow, j: Judgement) -> tuple[tuple[str, Read
     return (
         ("Status", Reading(f"{row.status.icon} {row.status.label}", row.status.label)),
         ("Poll address", Reading(device.poll_address + family, device.poll_address)),
-        ("Admin state", Reading(device.admin_state.value, device.admin_state.value)),
+        ("Admin state", _state(device)),
+        *_source_facts(device),
         ("Site", row.site),
         ("Region", row.region),
         ("Tags", tags),

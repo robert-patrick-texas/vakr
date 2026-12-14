@@ -1,7 +1,8 @@
-"""What the field kit collects names no region, site, carrier, or circuit: FIELD-005.
+"""What the field kit collects names no region, site, carrier, circuit, or operator: FIELD-005.
 
 The kit maps device names and addresses to pseudonyms. It knows nothing of a
-region or a circuit, so no command that it runs may print one. The commands
+region, a circuit or what hirdir says of a device (META-016), so no command
+that it runs may print one. The commands
 come from the kit's own configuration, and run here on a node whose records
 carry a marker in each such field.
 
@@ -15,10 +16,12 @@ Example:
 import contextlib
 import tomllib
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
 from tests.contract import contract_samples as s
+from tests.unit.adapters.sqlite.sqlite_testkit import raw_write
 from tests.unit.test_cmd_acceptance import seed
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.cli.main import main
@@ -30,7 +33,9 @@ KIT = tomllib.loads(
 )["fieldkit"]
 COMMANDS = [*KIT["app"]["commands"],
             [*KIT["acceptance"]["command"], "--window", "2h", "--limit", "1000"]]  # fmt: skip
-MARKERS = ("MARK-REGION", "MARK-SITE", "MARK-CODE", "MARK-CARRIER", "MARK-CKT", "MARK-ENT")
+HID = "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001"
+MARKERS = ("MARK-REGION", "MARK-SITE", "MARK-CODE", "MARK-CARRIER", "MARK-CKT", "MARK-ENT",
+           "MARK-HOST", "MARK-FQDN", "MARK-OPERATOR", HID)  # fmt: skip
 
 
 @pytest.fixture
@@ -64,6 +69,9 @@ def node(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         uow.interfaces.add(s.interface(device.id, "Gi9/9", annotation=note))
         uow.commit()
     store.close()
+    raw_write(state / METADATA_FILE, "UPDATE device SET hid = ?, hostname = 'MARK-HOST', "
+              "fqdn = 'MARK-FQDN', operator = 'MARK-OPERATOR' WHERE id = ?",
+              (UUID(HID).bytes, device.id.bytes))  # fmt: skip
     etc = tmp_path / "etc/vakr"
     etc.mkdir(parents=True)
     (etc / "inventory.toml").write_text(

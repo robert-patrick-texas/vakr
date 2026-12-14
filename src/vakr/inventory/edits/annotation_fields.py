@@ -15,14 +15,16 @@ Example:
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from vakr.domain.circuits import RATE_FIELDS, bps_to_mbps
 from vakr.domain.enums import InterestClass
-from vakr.domain.interfaces import Interface
+from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.inventory.edits.fields import parse_one
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import AnnotationEntry
+from vakr.inventory.plan_interfaces import type_problem, wanted_annotation
 
 ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier",
                    "carrier_circuit_id", "enterprise_circuit_id", "circuit_type", *RATE_FIELDS,
@@ -103,3 +105,32 @@ def merge_annotation(stored: Mapping[str, Any], changes: Mapping[str, Any]) -> d
             merged["interest"] = (InterestClass.HIGH if high else InterestClass.PRIMARY).value
         del merged["high_priority"]
     return merged
+
+
+def edited(
+    iface: Interface, tags: tuple[str, ...], changes: Mapping[str, Any]
+) -> tuple[AnnotationEntry, InterfaceAnnotation]:
+    """Lay a change over a stored interface, as an entry and as the annotation to store.
+
+    What an edit can't set stays as it is stored: the site override, and the keys
+    of a circuit in hirdir.
+
+    Args:
+        iface: The stored interface.
+        tags: Its vakr tag names.
+        changes: ``ANNOTATION_KEYS`` that change; ``None`` clears a field.
+
+    Returns:
+        tuple[AnnotationEntry, InterfaceAnnotation]: The checked entry and the annotation.
+
+    Raises:
+        InventoryError: Listing every problem by field.
+    """
+    have = iface.annotation
+    entry = parse_annotation(merge_annotation(annotation_table(iface, tags), changes))
+    if why := type_problem(entry, have):
+        raise InventoryError("annotation", [Issue("circuit_type", why)])
+    return entry, replace(
+        wanted_annotation(entry), site_override=have.site_override,
+        circuit_hid=have.circuit_hid, carrier_hid=have.carrier_hid,
+    )  # fmt: skip

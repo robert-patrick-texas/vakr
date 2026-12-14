@@ -1,4 +1,4 @@
-"""Shapes of the manual inventory endpoints: device records, annotations, and tag changes (27.4).
+"""Shapes of the manual inventory endpoints: device records, and what other bodies share (27.4).
 
 Bodies use the keys of ``inventory.toml`` (``address``, ``interval =
 "60s"``, ``wan_circuit``), so the file, the CLI, and the API describe a
@@ -27,17 +27,16 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID, MAX_MBPS, MIN_MBPS, mbps_number
 from vakr.domain.enums import (
     AddressFamily,
-    CircuitType,
-    InterestClass,
+    AdminState,
+    DeviceForm,
     ManagedByKind,
     ReachabilityStrategy,
 )
 from vakr.domain.references import MAX_REFERENCE
-from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
-from vakr.inventory.edits.records import AnnotationRecord, DeviceRecord
+from vakr.inventory.decided import open_to_an_admin
+from vakr.inventory.edits.records import DeviceRecord
 from vakr.inventory.errors import Issue
 from vakr.inventory.parse_fields import MAX_COMMENT, MAX_NAME
 from vakr.policy.reader import MAX_LIST_LENGTH
@@ -47,14 +46,10 @@ _STRICT = ConfigDict(extra="forbid")
 Name = Annotated[str, Field(min_length=1, max_length=MAX_NAME)]
 Reference = Annotated[str, Field(min_length=1, max_length=MAX_REFERENCE)]
 """Names a region or a site: its name, code, path, or UUID (E.41)."""
-EnterpriseCircuitId = Annotated[str, Field(min_length=1, max_length=MAX_ENTERPRISE_CIRCUIT_ID)]
 Labels = Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]],
                    Field(max_length=MAX_LIST_LENGTH)]  # fmt: skip
 Duration = Annotated[str, Field(min_length=1, max_length=32, description="Such as 60s, 5m, 1h.")]
 Comment = Annotated[str, Field(max_length=MAX_COMMENT)]
-Mbps = Annotated[float, Field(ge=float(MIN_MBPS), le=float(MAX_MBPS), strict=True,
-                             description="Mb/s, with at most two decimals.")]  # fmt: skip
-Rate = Annotated[int, Field(ge=1, le=2**63 - 1, description="Bits per second.")]
 Settable = Literal["enabled", "maintenance", "disabled"]
 """Admin states an edit sets; ``DELETE`` retires (META-009)."""
 
@@ -110,90 +105,27 @@ class DeviceRecordOut(BaseModel):
     tags: list[str]
     groups: list[str]
     comment: str
-    admin_state: Literal["enabled", "maintenance", "disabled", "retired"]
+    admin_state: AdminState = Field(description="The state that counts: the stricter of the two.")
+    own_admin_state: AdminState = Field(description="vakr's own state, which an edit sets.")
+    source_admin_state: AdminState | None = Field(description="hirdir's; null: it gives none.")
+    hid: UUID | None = Field(description="The device's key in hirdir (META-016).")
+    hostname: str | None = Field(description="From hirdir, as are `fqdn`, `operator` and `form`.")
+    fqdn: str | None
+    operator_hid: UUID | None
+    operator: str | None = Field(description="The label of the operator that runs it.")
+    form: DeviceForm | None
     interval: str | None
     discovery_interval: str | None
     reachability: ReachabilityStrategy | None
     managed_by: ManagedByKind
     managed_by_source: str = Field(description="The managing file, or `api`.")
     editable: bool = Field(description="False when a file manages it (META-008).")
+    closed_fields: list[str] = Field(description="Fields that hirdir decides (META-020).")
     created_at: datetime
     updated_at: datetime
     version: int
     changes: list[str] = Field(description="What this write changed; empty for a read.")
     warnings: list[FieldNote]
-
-
-class AnnotationPatch(BaseModel):
-    """Body of ``PATCH /api/v1/interfaces/{uuid}/annotation``."""
-
-    model_config = _STRICT
-    version: int = Field(ge=1, description="The version this change is based on (DB-003).")
-    interest: InterestClass | None = Field(default=None, description="The mark; null removes it.")
-    high_priority: bool | None = Field(
-        default=None, description="true marks High priority; false moves High to Primary."
-    )
-    sticky: bool | None = None
-    wan_circuit: bool | None = None
-    carrier: Name | None = None
-    carrier_circuit_id: Name | None = None
-    enterprise_circuit_id: EnterpriseCircuitId | None = None
-    circuit_type: CircuitType | None = None
-    port_mbps: Mbps | None = None
-    down_mbps: Mbps | None = None
-    up_mbps: Mbps | None = None
-    capacity_override_bps: Rate | None = None
-    comment: Comment | None = None
-    tags: Labels | None = Field(default=None, description="vakr tags; replaces the set.")
-
-
-class AnnotationOut(BaseModel):
-    """An interface's owned fields (META-007, META-011, META-013)."""
-
-    id: UUID
-    device_id: UUID
-    device: str
-    if_name: str
-    lifecycle: str
-    managed_by: ManagedByKind
-    managed_by_source: str
-    editable: bool
-    interest: InterestClass | None = Field(description="The mark; null: not marked.")
-    keyword_interest: InterestClass | None = Field(description="What a description keyword gives.")
-    effective_interest: InterestClass = Field(description="The tier that counts (E.42).")
-    sticky: bool
-    wan_circuit: bool
-    carrier: str | None
-    carrier_circuit_id: str | None
-    enterprise_circuit_id: str | None
-    circuit_type: CircuitType | None
-    port_mbps: float | None = Field(description="The circuit's port speed, in Mb/s.")
-    down_mbps: float | None = Field(description="Download rate (inbound), in Mb/s.")
-    up_mbps: float | None = Field(description="Upload rate (outbound), in Mb/s.")
-    capacity_override_bps: int | None
-    comment: str
-    tags: list[str] = Field(description="Tags added in vakr.")
-    description_tags: list[str] = Field(description="Tags from description keywords.")
-    classified: bool = Field(description="False: not yet classified (META-013).")
-    version: int
-    updated_at: datetime
-    changes: list[str]
-
-
-class TagChange(BaseModel):
-    """Body of ``POST /api/v1/interfaces/tags``: add and remove vakr tags on many interfaces."""
-
-    model_config = _STRICT
-    interfaces: list[UUID] = Field(min_length=1, max_length=MAX_BULK_INTERFACES)
-    add: Labels = Field(default_factory=list)
-    remove: Labels = Field(default_factory=list)
-
-
-class TagChangeOut(BaseModel):
-    """What a tag change did."""
-
-    changed: list[UUID]
-    unchanged: list[UUID]
 
 
 def notes(issues: tuple[Issue, ...]) -> list[dict[str, str]]:
@@ -211,6 +143,21 @@ def notes(issues: tuple[Issue, ...]) -> list[dict[str, str]]:
     return [{"field": f"body.{i.path}", "message": i.reason} for i in issues]
 
 
+def text_of(key: UUID | None) -> str | None:
+    """Return an optional key as JSON text.
+
+    Args:
+        key: The key, if any.
+
+    Returns:
+        str | None: Its text.
+
+    Raises:
+        None
+    """
+    return None if key is None else str(key)
+
+
 def device_json(record: DeviceRecord) -> dict[str, Any]:
     """Return a device record as the ``DeviceRecordOut`` JSON object.
 
@@ -224,6 +171,7 @@ def device_json(record: DeviceRecord) -> dict[str, Any]:
         None
     """
     d, owner = record.stored.device, record.stored.device.managed_by
+    said, (editable, shut) = d.from_source, open_to_an_admin("device", owner)
     seconds = (d.poll_interval_s, d.discovery_interval_s)
     interval, discovery = (None if s is None else f"{s}s" for s in seconds)
     return {
@@ -231,44 +179,13 @@ def device_json(record: DeviceRecord) -> dict[str, Any]:
         "address_family": d.address_family, "site": record.stored.site,
         "site_id": str(d.site_id) if d.site_id else None, "credential": d.credential_ref,
         "tags": list(record.stored.tags), "groups": list(record.stored.groups),
-        "comment": d.comment, "admin_state": d.admin_state.value, "interval": interval,
+        "comment": d.comment, "admin_state": d.admin_state, "own_admin_state": d.own_admin_state,
+        "source_admin_state": said.admin_state, "hid": text_of(d.hid), "hostname": said.hostname,
+        "fqdn": said.fqdn, "operator_hid": text_of(said.operator_hid), "operator": said.operator,
+        "form": said.form, "interval": interval,
         "discovery_interval": discovery, "reachability": d.reachability,
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
-        "editable": owner.kind is ManagedByKind.API, "created_at": iso_utc(d.created_at),
+        "editable": editable, "closed_fields": shut, "created_at": iso_utc(d.created_at),
         "updated_at": iso_utc(d.updated_at), "version": d.version,
         "changes": list(record.changes), "warnings": notes(record.warnings),
-    }  # fmt: skip
-
-
-def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
-    """Return an annotation record as the ``AnnotationOut`` JSON object.
-
-    Args:
-        record: The record.
-
-    Returns:
-        dict[str, Any]: Times in UTC ``Z`` (TIME-004).
-
-    Raises:
-        None
-    """
-    i, owner = record.interface, record.interface.managed_by
-    a = i.annotation
-    classified = (a.interest is not None or a.sticky or a.is_wan_circuit
-                  or bool(record.tags) or bool(record.description_tags))  # fmt: skip
-    return {
-        "id": str(i.id), "device_id": str(i.device_id), "device": record.device,
-        "if_name": i.if_name or i.if_descr, "lifecycle": i.lifecycle.value,
-        "managed_by": owner.kind.value, "managed_by_source": owner.source,
-        "editable": owner.kind is ManagedByKind.API, "interest": a.interest,
-        "keyword_interest": i.from_description.interest, "effective_interest": i.interest,
-        "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "carrier": a.carrier,
-        "carrier_circuit_id": a.carrier_circuit_id,
-        "enterprise_circuit_id": a.enterprise_circuit_id, "circuit_type": a.circuit_type,
-        "port_mbps": mbps_number(a.port_bps), "down_mbps": mbps_number(a.down_bps),
-        "up_mbps": mbps_number(a.up_bps),
-        "capacity_override_bps": a.capacity_override_bps, "comment": i.comment,
-        "tags": list(record.tags), "description_tags": list(record.description_tags),
-        "classified": classified, "version": i.version, "updated_at": iso_utc(i.updated_at),
-        "changes": list(record.changes),
     }  # fmt: skip

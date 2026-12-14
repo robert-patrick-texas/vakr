@@ -32,10 +32,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
-from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes
+from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes, text_of
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.region_tree import RegionRef
 from vakr.domain.regions import MAX_REGION_CODE
+from vakr.inventory.decided import open_to_an_admin
 from vakr.inventory.edits.region_writes import RegionRecord
 from vakr.query import to_jsonable
 
@@ -83,7 +84,9 @@ class RegionOut(BaseModel):
     regions: int = Field(description="Regions in use directly in it.")
     managed_by: ManagedByKind
     managed_by_source: str = Field(description="The managing file, or `api`.")
+    hid: UUID | None = Field(description="Its key in hirdir (META-016).")
     editable: bool = Field(description="False when a file manages it (META-008).")
+    closed_fields: list[str] = Field(description="Fields that hirdir decides (META-020).")
     version: int
 
 
@@ -114,12 +117,13 @@ def region_out(record: RegionRecord) -> dict[str, Any]:
         None
     """
     r, owner = record.region, record.region.managed_by
+    editable, shut = open_to_an_admin("region", owner)
     return {
         "id": str(r.id), "name": r.name, "code": r.code, "path": record.path,
         "parent": to_jsonable(record.parent), "description": r.description,
         "retired": r.retired, "sites": record.sites, "regions": record.regions,
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
-        "editable": owner.kind is ManagedByKind.API, "version": r.version,
+        "editable": editable, "closed_fields": shut, "hid": text_of(r.hid), "version": r.version,
     }  # fmt: skip
 
 

@@ -41,6 +41,7 @@ from vakr.domain.checks import require_int
 from vakr.domain.enums import StatusBucket
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId
+from vakr.domain.inventory import Device
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.logic.natural import natural_key
 from vakr.query.views import BucketCounts, DeviceRow
@@ -271,3 +272,19 @@ def bucket_counts(rows: Iterable[DeviceRow]) -> BucketCounts:
     return BucketCounts(
         tally[StatusBucket.ATTENTION], tally[StatusBucket.ACTIVE], tally[StatusBucket.OFFLINE]
     )
+
+
+def operators(devices: Iterable[Device]) -> tuple[str, ...]:
+    """List the operators that run some devices, as the filter's choices (META-016).
+
+    Args:
+        devices: The devices.
+
+    Returns:
+        tuple[str, ...]: Each label once, in natural order.
+
+    Raises:
+        None
+    """
+    found = {label for d in devices if (label := d.from_source.operator)}
+    return tuple(sorted(found, key=natural_key))

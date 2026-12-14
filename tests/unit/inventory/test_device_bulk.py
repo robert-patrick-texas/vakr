@@ -101,7 +101,9 @@ def test_e37_a_bulk_move_gives_many_devices_one_site() -> None:
     dal, aus = fleet.site("dal1", "DAL1"), fleet.site("aus1", "AUS1")
     a = fleet.device("a", poll_address="192.0.2.1", site_id=dal.id, credential_ref="network-v2c")
     b = fleet.device("b", poll_address="192.0.2.2", credential_ref="network-v2c")
-    c = fleet.device("c", poll_address="192.0.2.3", site_id=aus.id, admin_state=AdminState.RETIRED)
+    c = fleet.device(
+        "c", poll_address="192.0.2.3", site_id=aus.id, own_admin_state=AdminState.RETIRED
+    )
     bulk = DeviceBulkEditor(fleet.uow, fleet.clock, lambda: CHECKS)
     done = bulk.move([a.id, b.id, c.id], "aus1", actor="alice", request_id="r1")
     assert (done.changed, done.unchanged) == ((a.id, b.id), (c.id,))
@@ -169,7 +171,7 @@ def test_meta009_a_bulk_retirement_retires_many() -> None:
     """
     fleet = Fleet()
     a = fleet.device("a", poll_address="192.0.2.1")
-    b = fleet.device("b", poll_address="192.0.2.2", admin_state=AdminState.RETIRED)
+    b = fleet.device("b", poll_address="192.0.2.2", own_admin_state=AdminState.RETIRED)
     filed = fleet.device("filed", poll_address="192.0.2.3", managed_by=FILE_OWNER)
     bulk = DeviceBulkEditor(fleet.uow, fleet.clock, lambda: CHECKS)
     with pytest.raises(FileManagedError):

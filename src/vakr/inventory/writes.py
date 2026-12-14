@@ -29,6 +29,7 @@ from vakr.domain.ids import InterfaceId, SiteId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Site
 from vakr.inventory.catalog import ensure_tags
+from vakr.inventory.decided import keep_circuit
 from vakr.inventory.model import (
     FILE_OWNER,
     AnnotationEntry,
@@ -77,10 +78,11 @@ def annotate(
         DomainError: From the repository.
     """
     stored = found(uow.interfaces.get(key), "interface", key)
+    want = wanted_annotation(entry) if entry else InterfaceAnnotation()
     changed = replace(
         stored, comment=entry.comment if entry else "",
         tags=ensure_tags(uow, entry.tags if entry else (), FILE_OWNER, FROM_FILE),
-        annotation=wanted_annotation(entry) if entry else InterfaceAnnotation(),
+        annotation=keep_circuit(want, stored.annotation),
         updated_at=max(now, stored.updated_at),
     )  # fmt: skip
     return uow.interfaces.update(changed, writer=FILE_OWNER)

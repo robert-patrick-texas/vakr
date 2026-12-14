@@ -2426,7 +2426,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | CFG-013 | Unit | Site codes and references | A repeated code is refused without regard to case; a blank code stays blank; two sites of one name in two regions are told apart by code or path, and the bare name is refused naming both paths | META-015 |
 | CFG-014 | Unit | Circuit fields | Rates keep two decimals, and a third decimal is refused, in every way a circuit can be changed; a blank rate stays blank in storage and in every answer | META-007 |
 | CFG-015 | Integration | Migration to regions and codes | Region texts become records with the same IDs on both nodes, repeated codes are cleared, and devices keep their sites | META-014, META-015, MIG-002 |
-| CFG-016 | Unit | Reading a bundle | Every valid example of the shared format is read and every invalid one is refused. A bundle that is cut off, too large, of mode `changes`, or for another audience is refused whole. An unknown field is ignored, and its name alone is logged | META-017 |
+| CFG-016 | Unit | Reading a bundle | Every valid example of the shared format is read. Every invalid one is refused, but for those whose mistake is an unknown field or word (E.43 #3) or is in a record that vakr passes over; the test lists each with its reason. A bundle that is cut off, too large, of mode `changes`, or for another audience is refused whole. An unknown field is ignored, and its name alone is logged | META-017 |
 | CFG-017 | Unit | Interface names | Every test vector of the shared format holds in files, imports, claims and the source; the forms marked as proposed are left out | META-024 |
 | CFG-018 | Integration | What hirdir says, and what vakr does | Each row of the first table of E.43 gives its result. A replaced `hid` keeps the device's `id` and history. A second apply of the same bundle changes nothing | META-016, META-018, META-009 |
 | CFG-019 | Integration | The first match | A match that is not unique is named and not proposed; nothing is joined before a person confirms it; a confirmed device keeps its `id`, history, credential and tags, with no gap in its polls; an unmatched one is still polled | META-019 |
@@ -4807,7 +4807,7 @@ Decisions taken with the import and export (2026-10-27):
 1. **An import is a bulk API write, not another file source.** Three shapes were weighed. (a) A CSV as a second file-managed source (`file:devices.csv`) would give every source its own disable-on-removal scope, its own claims, and cross-source conflicts, and a device moving between files would change owner. (b) Converting a CSV into `inventory.toml` entries would have vakr rewrite an operator's version-controlled file, losing comments and layout, and every annotation would still wait for its own claim: about 1,600 for the MVP fleet. (c) A bulk write of API-managed records matches where the blueprint puts imports: 27.4 lists CSV/TOML import under manual entry, META-013 beside the web UI's bulk tagging and `vakr interface tag`, API-011 among admin operations, and SEC-018 audits imports apart from inventory changes. vakr does (c). `inventory.toml` stays the only file source, and its rules (E.26) are unchanged. **For the owner to confirm.**
 2. **Ownership is never ambiguous and never moves.** An import creates records owned `api:import` (sites, devices, and the tags and groups it names), which the web UI and API edit like any API-managed record. It changes API-managed records whatever their channel, and only the fields a row gives. It never changes a record `inventory.toml` owns: a row that would is a conflict naming the record, the owner, and the fix (CONF-008), and a row that matches such a record exactly is unchanged. An import never changes `managed_by`, never claims or releases an interface, and the file path never takes over an imported record (E.26's CONF-008 checks apply to `api:import` as to any API owner).
 3. **A change set, not a state.** Nothing a file leaves out is disabled, retired, released, or touched. Removing records stays a deliberate act (META-009).
-4. **Matching.** Sites and devices match by `uuid` when given, else by name, as in `inventory.toml`; a `uuid` no stored record has creates the record with that UUID (META-001), so a rename with a `uuid` keeps the identity and its history. Interfaces match by `uuid`, which must belong to the named device and keeps naming the interface after a rename (the name is then only a label), else by `ifname`, exactly and then without case. Two rows naming the same record, a name that belongs to another record's UUID, or an address another device that is not retired already polls, are conflicts.
+4. **Matching.** Sites and devices match by `uuid` when given, else by name, as in `inventory.toml`; a `uuid` no stored record has creates the record with that UUID (META-001), so a rename with a `uuid` keeps the identity and its history. Interfaces match by `uuid`, which must belong to the named device and keeps naming the interface after a rename (the name is then only a label), else by `ifname`, exactly and then in the form of E.43, decision 24. Two rows naming the same record, a name that belongs to another record's UUID, or an address another device that is not retired already polls, are conflicts.
 5. **Waiting rows.** An annotation whose interface is not discovered, whose name two interfaces share (an identity review is open), or whose device the same import creates, waits and is listed with the reason, as in the file plan. Running the import again later applies it.
 6. **All or nothing.** Every problem is listed, and any one refuses the whole import; nothing is written (DB-002). The plan is computed and applied in one unit of work, so a concurrent edit fails the apply instead of being overwritten (DB-003). A peer refuses `--apply`, naming the primary (MPOS-003); the dry run works there.
 7. **Deterministic.** Changes are listed sites, devices, then interfaces, each by name, so the same file and storage give byte-identical output and row order does not matter; waiting rows are in file order. Applying the same file twice changes nothing the second time and writes no audit event (CFG-011).
@@ -5068,10 +5068,13 @@ hirdir writes its records as one JSON file, a **bundle**, in the format of [neto
 | A tombstone says `replaced`, and the new device is not in the bundle | Disables it, and the plan says that the new one is not registered |
 | A device that had ended is in the bundle again | Takes it up again, with its history |
 | Nothing about a device, site or region that vakr has | Changes nothing. The plan lists a device |
-| A device with no site, or with no address | Keeps vakr's site or address, and the plan lists it. A new device with no address is not added |
+| A device with no site, or with neither a primary address nor an FQDN | Keeps vakr's site or address, and the plan lists it. A new device with no address is not added. The FQDN is the address only where no address is marked primary |
+| A device that has no registration for vakr | Changes nothing, and the plan lists it |
+| A record whose own status is `retired` | The same as a tombstone `retired` |
 | A tombstone for a site or a region | Retires it. While something in use is in it, it stays, and the plan lists it |
 | A tombstone for a circuit, or a circuit that moved to another interface | Clears the circuit's fields on the interface that it left |
 | A rate of 0 | Reads it as blank (E.41) |
+| A rate above vakr's bound of 10,000,000 Mb/s | The circuit waits, and the plan says why |
 
 **Who decides each field, for a record from hirdir.**
 
@@ -5098,7 +5101,7 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 1. **vakr reads a bundle, and not hirdir's API** (2026-12-12). vakr keeps its own copy of the format, its examples and its interface names in `contract/netops/`, from netops-contract's commit `7ad9423`. A build never fetches them.
 2. **A bad bundle is refused whole.** That is one that was cut off, is too large, breaks the format, or names a record that it doesn't hold. It is also one for another audience, from another producer, of another major version, or whose `mode` is not `full`: hirdir writes only full ones. A bundle older than the last one applied is refused too, because it would undo changes. The inventory stays as it is and polling goes on. The pull and `vakr check health` say why.
 3. **What vakr doesn't know, it leaves alone.** It ignores an unknown field and logs the name, never the value: at most 20 names, each cut at 64 characters. An unknown status or reason changes nothing, and the plan lists the record.
-4. **`null` clears a value; a field left out keeps it.** `null` means that hirdir has no value. A field left out says nothing. A device's site and address are the exception, in the table above.
+4. **`null` clears a value; a field left out keeps it.** `null` means that hirdir has no value. A field left out says nothing. There are three exceptions. A device's site and address are in the table above. A device's state left out means that hirdir has none, so an old stop ends (decision 21). And the format has no `null` for a site's time zone, so a zone that was removed in hirdir stays in vakr.
 5. **The token goes to one host.** vakr follows a redirect only on the same host, over HTTPS. The token is never in a message, a log, or the kept files.
 
 **Keys.**
@@ -5126,14 +5129,14 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 
 **Fields and states.**
 
-20. **The owner `source:hirdir` covers fields, not whole records.** The table above lists them. A refusal is 409 `managed_by_file`, as for `inventory.toml`, but its message names hirdir. A page leaves out the controls that vakr would refuse, and links to the record in hirdir instead.
+20. **The owner `source:hirdir` covers fields, not whole records.** The table above lists them. A refusal is 409 `managed_by_file`, as for `inventory.toml`, but its message names hirdir. A record's answer lists the fields in `closed_fields`. On an interface, hirdir decides the circuit alone, whoever manages the interface. A line of `inventory.toml` or an import that says otherwise of that circuit is refused, by its key. A page leaves out the controls that vakr would refuse, and links to the record in hirdir instead.
 21. **Both hirdir and vakr can stop a device, and neither undoes the other's stop** (2026-12-13). A device stores `own_admin_state` and `source_admin_state`. `admin_state` is the stricter of the two: `retired`, then `disabled`, `maintenance` and `enabled`. The migration makes each device's present state vakr's own. An admin can change vakr's own state at any time. If hirdir's is stricter, the answer says that hirdir still stops the device. Where hirdir gives no state, vakr's own counts alone. Maintenance still polls (E.2).
-22. **Operators.** Device lists filter by operator, and rankings group by it.
+22. **Operators.** Lists of devices, interfaces and WAN circuits, and both rankings, filter by operator, as they do by region (E.41). Dashboards don't yet.
 23. **Links.** vakr builds a link from `inventory.source.address` and hirdir's page for that kind of record. One template with `{hid}` can't do it: hirdir has a different page for an item, a stack, a site, a region and a circuit.
 
 **Circuits.**
 
-24. **A circuit lands on a device's interface by name,** compared by the one rule in `interface-names.json`. Files, imports and claims use the same rule from now on, and the stored name stays as the device reports it. vakr leaves out the forms that the file marks as proposed, as hirdir does. A name that fits no interface, or two, waits.
+24. **A circuit lands on a device's interface by name,** compared by the one rule in `interface-names.json`. Files, imports and claims use the same rule from now on, and the stored name stays as the device reports it. vakr leaves out the forms that the file marks as proposed, as hirdir does. A name that fits no interface, or two, waits. Two entries of one file or import that mean the same interface are refused, also in two forms, such as `Gi0/0/1` and `GigabitEthernet0/0/1`.
 25. **The rates are turned to the interface's side** (E.41, decision 12). On the Z side the two rates are swapped, and a blank rate becomes the port's speed.
 26. **An interface with a circuit from hirdir is a WAN circuit.** hirdir's circuits are carrier services, so each one belongs on the WAN page. When the circuit leaves the interface, the mark goes with it.
 27. **A circuit's type is kept as hirdir writes it,** up to 50 characters. A team can edit hirdir's list of types, so a fixed list in vakr would refuse a whole circuit. A type typed in vakr still comes from the list in E.41.
@@ -5148,10 +5151,11 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 
 **Leaving hirdir.**
 
-33. **`vakr inventory adopt` gives the records back to vakr,** once `[inventory.source]` is taken out of the configuration. Admins can then change every field. Each device keeps the state it had, so nothing starts or stops. The `hid`s stay, so that a later return needs no first match. Until `adopt` runs, hirdir's fields stay closed, and the refusal names the command.
+33. **`vakr inventory adopt` gives the records back to vakr,** once `[inventory.source]` is taken out of the configuration. Admins can then change every field. Each device keeps the state it had, so nothing starts or stops. The `hid`s of regions, sites and devices stay, so that a later return needs no first match. A circuit's keys go, because they say that hirdir decides its fields; a return finds the same values and asks nothing (decision 28). Until `adopt` runs, hirdir's fields stay closed, and the refusal names the command.
 
 **Gaps.**
 
 - **The plan and the first match are on the command line alone.** The web UI shows whose a record is and links to it. It does not show the plan.
+- **The shared rule takes `eth0` and `Ethernet0` for one name.** A platform that has both ports can't have both in one `inventory.toml`, and two circuits on them both wait. Elsewhere each is still found by its exact name. vakr's first platform, IOS XE, has no `eth0`.
 - **What other tools read from vakr comes later** (2026-12-13): the integration reader, `sort=id` and the events feed (ADR-037, decision 5) are in the second release of part 2.
 - **hirdir's Integrations page says that hirdir's state sets vakr's.** Decision 21 replaces that, so the page needs a correction in hirdir.

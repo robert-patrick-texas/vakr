@@ -18,6 +18,7 @@ from tests.contract.contract_metadata_lifecycle import MetadataLifecycleContract
 from tests.contract.contract_metadata_operations import OperationsContract
 from tests.contract.contract_metadata_regions import MetadataRegionsContract
 from tests.contract.contract_metadata_rules import MetadataRulesContract
+from tests.contract.contract_metadata_source import MetadataSourceContract
 from tests.contract.contract_ranking_projection import RankingProjectionContract
 from tests.contract.contract_rollup_source import RollupSourceContract
 from tests.contract.contract_telemetry_history import TelemetryHistoryContract
@@ -32,6 +33,10 @@ class TestMemoryMetadataCrud(MetadataCrudContract):
 
 class TestMemoryMetadataRules(MetadataRulesContract):
     """DB-002, DB-003, META-008/009, IFID-005, SEC-018 on the in-memory metadata store."""
+
+
+class TestMemoryMetadataSource(MetadataSourceContract):
+    """META-016, META-020, META-021, CFG-020: a source, on the in-memory metadata store."""
 
 
 class TestMemoryMetadataRegions(MetadataRegionsContract):

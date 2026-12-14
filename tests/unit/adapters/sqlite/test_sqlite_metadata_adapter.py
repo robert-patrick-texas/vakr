@@ -215,7 +215,7 @@ def test_rows_are_never_deleted_and_history_is_append_only(db: Path) -> None:
 @pytest.mark.parametrize(
     "damage",
     [
-        "UPDATE device SET admin_state = 'bogus'",
+        "UPDATE device SET address_family = 'bogus'",
         "UPDATE device SET created_at = -99999999999999999",  # before year 1
     ],
 )

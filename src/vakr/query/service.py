@@ -52,7 +52,7 @@ from vakr.query.evidence import (
 from vakr.query.interface_rows import interface_row, order_key
 from vakr.query.interface_status import down_statuses
 from vakr.query.labels import quality_words
-from vakr.query.listing import DeviceListRequest, bucket_counts, matches, ordered
+from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
 from vakr.query.text import age_text, percent
@@ -132,6 +132,7 @@ class StatusQueries:
             truncated=inv.truncated,
             generated_at=now,
             health=self._health(inv, snap, now),
+            operators=operators(inv.devices),
         )
 
     def device_detail(self, key: str) -> DeviceDetailView | None:

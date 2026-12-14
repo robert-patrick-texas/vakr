@@ -18,7 +18,9 @@ from tests.contract.contract_metadata_crud import MetadataCrudContract
 from tests.contract.contract_metadata_identity import MetadataIdentityContract
 from tests.contract.contract_metadata_lifecycle import MetadataLifecycleContract
 from tests.contract.contract_metadata_operations import OperationsContract
+from tests.contract.contract_metadata_regions import MetadataRegionsContract
 from tests.contract.contract_metadata_rules import MetadataRulesContract
+from tests.contract.contract_metadata_source import MetadataSourceContract
 
 
 class TestSqliteMetadataCrud(MetadataCrudContract):
@@ -27,6 +29,10 @@ class TestSqliteMetadataCrud(MetadataCrudContract):
 
 class TestSqliteMetadataRules(MetadataRulesContract):
     """DB-002, DB-003, DB-008 (reader beside writer), META-008/009, IFID-005, SEC-018 on SQLite."""
+
+
+class TestSqliteMetadataSource(MetadataSourceContract):
+    """META-016, META-020, META-021, CFG-020: an inventory source, on SQLite."""
 
 
 class TestSqliteMetadataIdentity(MetadataIdentityContract):
@@ -51,3 +57,7 @@ class TestSqliteDashboards(DashboardsContract):
 
 class TestSqliteOperations(OperationsContract):
     """API-011, DISC-T03, API-T06: admin operations on a SQLite metadata file."""
+
+
+class TestSqliteMetadataRegions(MetadataRegionsContract):
+    """META-014, E.41: regions on SQLite."""

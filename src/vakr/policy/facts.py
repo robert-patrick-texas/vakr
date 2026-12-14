@@ -31,7 +31,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from vakr.domain.enums import CircuitType, IfAdminStatus, IfOperStatus, InterestClass
+from vakr.domain.enums import IfAdminStatus, IfOperStatus, InterestClass
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +89,7 @@ class Circuit:
     carrier: str | None = None
     carrier_circuit_id: str | None = None
     enterprise_circuit_id: str | None = None
-    circuit_type: CircuitType | None = None
+    circuit_type: str | None = None
     port_bps: int | None = None
     down_bps: int | None = None
     up_bps: int | None = None

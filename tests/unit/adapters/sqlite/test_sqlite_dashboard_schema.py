@@ -23,16 +23,16 @@ import pytest
 from tests.contract import contract_auth_samples as a
 from tests.contract import contract_samples as s
 from tests.contract.contract_dashboards import dashboard
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
 from tests.unit.adapters.sqlite.sqlite_testkit import manager, migrated_store, raw_rows, raw_write
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
     SqliteMetadataStore,
-    metadata_family,
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
 from vakr.domain.errors import StorageError
+from vakr.ports.metadata import MetadataUnitOfWork
 
 
 def test_mig002_a_database_before_dashboards_upgrades_with_data(tmp_path: Path) -> None:
@@ -48,18 +48,24 @@ def test_mig002_a_database_before_dashboards_upgrades_with_data(tmp_path: Path) 
         None
     """
     db = tmp_path / METADATA_FILE
-    full = metadata_family()
-    cut = next(i for i, m in enumerate(full.migrations) if m.name == "dashboards")
-    before = list(full.migrations[:cut])  # every migration after it builds on it
-    old = SchemaFamily(full.name, full.application_id, tuple(before))
-    SqliteMigrationManager(db, old).migrate()
-    store = SqliteMetadataStore(db, family=old)
     device, user = s.device(), a.user()
-    with sqlite_uow_factory(store)() as uow:
+
+    def fill(uow: MetadataUnitOfWork) -> None:
+        """Store one device and one account.
+
+        Args:
+            uow: The open unit of work.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
         uow.devices.add(device)
         uow.users.add(user)
-        uow.commit()
-    store.close()
+
+    filled_before(db, "dashboards", fill, "device", "local_user")
     applied = metadata_migrations(db).migrate()
     assert next(m.name for m in applied) == "dashboards"  # later schemas follow it
     upgraded = SqliteMetadataStore(db)

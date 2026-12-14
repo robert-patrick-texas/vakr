@@ -139,7 +139,7 @@ def device_pairs(entry: DeviceEntry, stored: StoredDevice) -> list[tuple[str, ob
         ("name", d.name, entry.name), ("address", d.poll_address, entry.address),
         ("site", stored.site, entry.site), ("credential", d.credential_ref, entry.credential),
         ("tags", stored.tags, entry.tags), ("groups", stored.groups, entry.groups),
-        ("admin_state", d.admin_state.value, entry.admin_state.value),
+        ("admin_state", d.own_admin_state.value, entry.admin_state.value),
         ("interval_s", d.poll_interval_s, entry.interval_s),
         ("discovery_interval_s", d.discovery_interval_s, entry.discovery_interval_s),
         ("reachability", d.reachability, entry.reachability),

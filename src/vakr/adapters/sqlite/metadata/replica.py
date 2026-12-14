@@ -64,6 +64,7 @@ from vakr.adapters.sqlite.metadata.replica_unique import (
     leaving_regions,
     make_way,
     park_changed,
+    park_hids,
     rehome_sites,
     write_rows,
 )
@@ -248,6 +249,7 @@ class SqliteMetadataReplica:
                 if table == "site":  # a region of the peer's own is gone by now
                     notes += make_way(self._tx, cols, decoded)
                 park_changed(self._tx, table, cols, UNIQUE_TEXTS[table], decoded)
+                park_hids(self._tx, table, cols, decoded)
             written[table] = write_rows(self._tx, table, mode, cols, keys, decoded)
         notes += rehome_sites(self._tx)
         restore_guards(self._tx, guards)

@@ -18,15 +18,14 @@ import pytest
 
 from tests.contract import contract_auth_samples as a
 from tests.contract import contract_samples as s
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
 from tests.unit.adapters.sqlite.sqlite_testkit import migrated_store, raw_rows, raw_write
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
     SqliteMetadataStore,
-    metadata_family,
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
 from vakr.domain.errors import StorageError
 from vakr.domain.paging import PageRequest
 
@@ -44,15 +43,8 @@ def test_mig002_schema_2_upgrades_to_local_auth_with_data(tmp_path: Path) -> Non
         None
     """
     db = tmp_path / METADATA_FILE
-    full = metadata_family()
-    old = SchemaFamily(full.name, full.application_id, full.migrations[:2])
-    SqliteMigrationManager(db, old).migrate()
-    store = SqliteMetadataStore(db, family=old)
     device = s.device()
-    with sqlite_uow_factory(store)() as uow:
-        uow.devices.add(device)
-        uow.commit()
-    store.close()
+    filled_before(db, "local_auth", lambda uow: uow.devices.add(device), "device")
     applied = metadata_migrations(db).migrate()
     assert [(m.version, m.name) for m in applied][:1] == [(3, "local_auth")]
     upgraded = SqliteMetadataStore(db)

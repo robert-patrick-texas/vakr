@@ -34,7 +34,6 @@ from uuid import UUID
 from vakr.domain.enums import (
     AddressFamily,
     AdminState,
-    CircuitType,
     InterestClass,
     ManagedByKind,
     ReachabilityStrategy,
@@ -180,7 +179,7 @@ class AnnotationEntry:
     carrier: str | None = None
     carrier_circuit_id: str | None = None
     enterprise_circuit_id: str | None = None
-    circuit_type: CircuitType | None = None
+    circuit_type: str | None = None
     port_bps: int | None = None
     down_bps: int | None = None
     up_bps: int | None = None

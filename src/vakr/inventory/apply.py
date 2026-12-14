@@ -105,7 +105,7 @@ def _device_record(run: _Run, entry: DeviceEntry, base: Device) -> Device:
     """
     return replace(
         base, name=entry.name, poll_address=entry.address, address_family=entry.address_family,
-        site_id=run.placed.device_sites[entry.at], admin_state=entry.admin_state,
+        site_id=run.placed.device_sites[entry.at], own_admin_state=entry.admin_state,
         poll_interval_s=entry.interval_s, discovery_interval_s=entry.discovery_interval_s,
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(run.uow, entry.tags, FILE_OWNER, FROM_FILE),

@@ -94,7 +94,7 @@ def build(*, rollups: bool, unexplained: bool = True) -> Fleet:
         140: SlotPlan(snmp=SnmpState.TIMEOUT, sampled=NOTHING),
         150: SlotPlan(snmp=SnmpState.ERROR, sampled=NOTHING),
         160: SlotPlan(PollExecution.PARTIAL, sampled=NOTHING)}))  # fmt: skip
-    off = f.device("i-disabled", admin_state=AdminState.DISABLED,
+    off = f.device("i-disabled", own_admin_state=AdminState.DISABLED,
                    updated_at=T0 + timedelta(hours=3))  # fmt: skip
     f.run(off, T0, 180)
     grown = f.device("j-new-iface")

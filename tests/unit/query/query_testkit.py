@@ -311,7 +311,7 @@ def mixed_fleet() -> Fleet:
     fleet.poll(
         fleet.device("core", poll_address="198.51.100.1"), icmp=IcmpState.UNREACHABLE, snmp=None
     )
-    fleet.device("lab", admin_state=AdminState.DISABLED, poll_address="192.0.2.99")
+    fleet.device("lab", own_admin_state=AdminState.DISABLED, poll_address="192.0.2.99")
     fleet.poll(fleet.device("edge", poll_address="192.0.2.5"), icmp=IcmpState.IMPAIRED)
     fleet.poll(fleet.device("old", poll_address="192.0.2.6"), ago=900)
     return fleet

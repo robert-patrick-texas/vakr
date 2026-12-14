@@ -30,6 +30,7 @@ from collections.abc import Sequence
 from vakr.domain.enums import AdminState
 from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
+from vakr.domain.source import stricter
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import DeviceEntry, InventoryFile
@@ -72,7 +73,8 @@ def _conflicts(entry: DeviceEntry, devices: Sequence[Device], self_id: DeviceId 
         None
     """
     problems = []
-    active = entry.admin_state is not AdminState.RETIRED
+    said = next((d.from_source.admin_state for d in devices if d.id == self_id), None)
+    active = stricter(entry.admin_state, said) is not AdminState.RETIRED
     for other in devices:
         if other.id == self_id:
             continue

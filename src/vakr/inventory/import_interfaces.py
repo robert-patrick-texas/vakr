@@ -33,7 +33,14 @@ from vakr.inventory.import_checks import (
     patch,
 )
 from vakr.inventory.model import AnnotationEntry
-from vakr.inventory.plan_interfaces import ENTRY_LABEL, interface_pairs, named
+from vakr.inventory.plan_interfaces import (
+    ENTRY_LABEL,
+    circuit_conflicts,
+    interface_pairs,
+    named,
+    stored_annotation,
+    type_problem,
+)
 from vakr.inventory.plan_model import Action, Change, Waiting, diff
 from vakr.inventory.snapshot import StoredDevice, StoredInterface
 
@@ -88,6 +95,9 @@ def annotation_changes(scope: Scope) -> tuple[list[Change], tuple[Waiting, ...],
     changes, waiting, same, seen = [], [], 0, {}
     for a in scope.imp.annotations:
         target = _target(scope, a)
+        if why := type_problem(a, stored_annotation(target)):
+            scope.problem(f"{a.at}.circuit_type", why)
+            continue
         if not isinstance(target, StoredInterface):
             waiting.extend([target] if target is not None else [])
             continue
@@ -98,6 +108,9 @@ def annotation_changes(scope: Scope) -> tuple[list[Change], tuple[Waiting, ...],
             )
         elif why := owner_problem(a, iface.managed_by, "interface"):
             scope.problem(f"{a.at}.managed_by", why)
+        elif decided := circuit_conflicts(a, target):
+            why = f"hirdir decides the circuit of {a.device} {iface.if_name}: change it there"
+            scope.problem(f"{a.at}.{decided[0]}", f"{why} (CONF-008)")
         elif changed := patch(interface_pairs(a, target), {ENTRY_LABEL.get(f, f) for f in a.given}):
             if iface.managed_by.kind is ManagedByKind.FILE:
                 why = file_conflict(

@@ -71,7 +71,7 @@ def device_table(stored: StoredDevice) -> dict[str, Any]:
     return {
         "name": d.name, "address": d.poll_address, "site": stored.site,
         "credential": d.credential_ref, "tags": list(stored.tags), "groups": list(stored.groups),
-        "comment": d.comment, "admin_state": d.admin_state.value,
+        "comment": d.comment, "admin_state": d.own_admin_state.value,
         "interval": _duration(d.poll_interval_s),
         "discovery_interval": _duration(d.discovery_interval_s),
         "reachability": d.reachability.value if d.reachability else None,

@@ -76,7 +76,7 @@ export function deviceDraft(r: DeviceRecordOut): DeviceDraft {
 		credential: r.credential ?? '',
 		tags: r.tags.join(', '),
 		groups: r.groups.join(', '),
-		admin_state: r.admin_state,
+		admin_state: r.own_admin_state, // an edit sets vakr's own; hirdir may be stricter (E.43)
 		interval: r.interval ?? '',
 		discovery_interval: r.discovery_interval ?? '',
 		reachability: r.reachability ?? '',

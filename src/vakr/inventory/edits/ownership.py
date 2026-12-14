@@ -25,7 +25,11 @@ from collections.abc import Sequence
 
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import OwnershipError
+from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.ownership import API_MANAGED, ManagedBy
+from vakr.domain.source import HIRDIR
+from vakr.inventory.decided import closed, closed_circuit
+from vakr.inventory.edits.fields import changed_field
 
 
 class FileManagedError(OwnershipError):
@@ -33,7 +37,7 @@ class FileManagedError(OwnershipError):
 
     Attributes:
         fields: The fields the edit would have changed, as the edit names them.
-        source: The managing file, such as ``inventory.toml``.
+        source: The managing file or source, such as ``inventory.toml`` or ``hirdir``.
     """
 
     def __init__(self, entity: str, name: str, owner: ManagedBy, fields: Sequence[str]) -> None:
@@ -53,17 +57,24 @@ class FileManagedError(OwnershipError):
         """
         super().__init__(entity, name, owner=str(owner), writer=str(API_MANAGED))
         self.fields = tuple(fields)
-        self.source = owner.source
+        self.source = owner.label
+        if owner.is_source:
+            what = "its circuit" if entity == "interface" else "what this would change"
+            self.args = (f"{entity} {name}: {self.source} decides {what}, so change it there "
+                         "(META-020)",)  # fmt: skip
+            return
         where = "its [[interface_annotations]] entry" if entity == "interface" else "it"
         self.args = (f"{entity} {name} is managed by {owner.source}: change {where} there and "
                      "run `vakr inventory apply` (META-008)",)  # fmt: skip
 
 
 def require_api_owner(entity: str, name: str, owner: ManagedBy, fields: Sequence[str]) -> None:
-    """Refuse when a record is not API-managed and the edit would change something.
+    """Refuse when the edit would change a field that the record's owner decides.
+
+    A file decides every field, and a source those of E.43 (META-020).
 
     Args:
-        entity: ``device`` or ``interface``.
+        entity: ``region``, ``site``, ``device`` or ``interface``.
         name: The record as operators name it.
         owner: The record's owner.
         fields: The fields the edit would change; empty changes nothing.
@@ -72,10 +83,28 @@ def require_api_owner(entity: str, name: str, owner: ManagedBy, fields: Sequence
         None
 
     Raises:
-        FileManagedError: If a file manages the record and ``fields`` is not empty.
+        FileManagedError: If a file or a source decides one of them.
     """
-    if fields and owner.kind is not ManagedByKind.API:
-        raise FileManagedError(entity, name, owner, fields)
+    if refused := closed(entity, owner, fields):
+        raise FileManagedError(entity, name, owner, refused)
+
+
+def require_open_circuit(name: str, have: InterfaceAnnotation, details: Sequence[str]) -> None:
+    """Refuse an edit that would change a circuit that hirdir decides (META-020, E.43).
+
+    Args:
+        name: The interface as operators name it.
+        have: Its stored annotation.
+        details: The change lines of the edit.
+
+    Returns:
+        None
+
+    Raises:
+        FileManagedError: Naming each field of the circuit that would change.
+    """
+    if refused := closed_circuit(have, [changed_field(d) for d in details]):
+        raise FileManagedError("interface", name, HIRDIR, refused)
 
 
 def owner_text(owner: ManagedBy) -> str:
@@ -90,4 +119,4 @@ def owner_text(owner: ManagedBy) -> str:
     Raises:
         None
     """
-    return "API-managed" if owner.kind is ManagedByKind.API else f"managed by {owner.source}"
+    return "API-managed" if owner.kind is ManagedByKind.API else f"managed by {owner.label}"

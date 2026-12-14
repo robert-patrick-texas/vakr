@@ -25,29 +25,34 @@ from vakr.adapters.sqlite.encoding import (
     decode_time,
     encode_time,
     optional_blob,
+    optional_uuid,
 )
 from vakr.adapters.sqlite.metadata.paging import Clause, every
 from vakr.adapters.sqlite.metadata.specs import (
+    BY_OWN_NAME,
     OWNER_COLUMNS,
     Link,
     Links,
     Ref,
     Spec,
+    UniqueKey,
     enum_value,
     owner_of,
     owner_values,
     site_id_of,
     tag_ids,
 )
-from vakr.domain.enums import AddressFamily, AdminState, ReachabilityStrategy
+from vakr.domain.enums import AddressFamily, AdminState, DeviceForm, ReachabilityStrategy
 from vakr.domain.ids import DeviceId, GroupId
 from vakr.domain.inventory import DEVICE_FIXED_FIELDS, Device
+from vakr.domain.source import FromSource
 from vakr.ports.metadata.filters import DeviceFilter
 
 _DEVICE_COLUMNS = (
     "id", "name", "poll_address", "address_family", "site_id", "admin_state", "poll_interval_s",
     "discovery_interval_s", "reachability", "credential_ref", "comment", *OWNER_COLUMNS,
-    "created_at", "updated_at", "version",
+    "created_at", "updated_at", "version", "hid", "hostname", "fqdn", "operator_hid", "operator",
+    "form", "own_admin_state", "source_admin_state",
 )  # fmt: skip
 
 
@@ -63,11 +68,14 @@ def _encode_device(d: Device) -> tuple[object, ...]:
     Raises:
         None
     """
+    said = d.from_source
     return (
         d.id.bytes, d.name, d.poll_address, enum_value(d.address_family), optional_blob(d.site_id),
         d.admin_state.value, d.poll_interval_s, d.discovery_interval_s, enum_value(d.reachability),
         d.credential_ref, d.comment, *owner_values(d.managed_by), encode_time(d.created_at),
-        encode_time(d.updated_at), d.version,
+        encode_time(d.updated_at), d.version, optional_blob(d.hid), said.hostname, said.fqdn,
+        optional_blob(said.operator_hid), said.operator, enum_value(said.form),
+        d.own_admin_state.value, enum_value(said.admin_state),
     )  # fmt: skip
 
 
@@ -86,17 +94,38 @@ def _decode_device(r: sqlite3.Row, links: Links) -> Device:
         StorageError: If an ID or timestamp column is not valid.
     """
     family, reach = r["address_family"], r["reachability"]
+    form, state = r["form"], r["source_admin_state"]
     return Device(
         id=DeviceId(blob_to_uuid(r["id"])), name=r["name"], poll_address=r["poll_address"],
         managed_by=owner_of(r), created_at=decode_time(r["created_at"]),
         updated_at=decode_time(r["updated_at"]),
         address_family=None if family is None else AddressFamily(family),
-        site_id=site_id_of(r["site_id"]), admin_state=AdminState(r["admin_state"]),
+        site_id=site_id_of(r["site_id"]), own_admin_state=AdminState(r["own_admin_state"]),
         poll_interval_s=r["poll_interval_s"], discovery_interval_s=r["discovery_interval_s"],
         reachability=None if reach is None else ReachabilityStrategy(reach),
         credential_ref=r["credential_ref"], comment=r["comment"], tags=tag_ids(links["tags"]),
         groups=frozenset(map(GroupId, links["groups"])), version=r["version"],
+        hid=optional_uuid(r["hid"]),
+        from_source=FromSource(
+            r["hostname"], r["fqdn"], optional_uuid(r["operator_hid"]), r["operator"],
+            None if form is None else DeviceForm(form),
+            None if state is None else AdminState(state)),
     )  # fmt: skip
+
+
+def _hid_in_use(d: Device) -> tuple[bytes] | None:
+    """Return a device's key in hirdir, which no other device in use may have (META-016).
+
+    Args:
+        d: The device.
+
+    Returns:
+        tuple[bytes] | None: The key; ``None`` without one, and for a retired device.
+
+    Raises:
+        None
+    """
+    return (d.hid.bytes,) if d.hid and d.admin_state is not AdminState.RETIRED else None
 
 
 def _device_refs(d: Device) -> Iterable[Ref]:
@@ -149,4 +178,5 @@ DEVICE = Spec(
     links=(Link("tags", "device_tag", "device_id", "tag_id"),
            Link("groups", "device_group_member", "device_id", "group_id")),
     references=_device_refs, where=device_where, fixed=DEVICE_FIXED_FIELDS,
+    unique=(BY_OWN_NAME, UniqueKey("hid", "hid = ? AND admin_state <> 'retired'", _hid_in_use)),
 )  # fmt: skip

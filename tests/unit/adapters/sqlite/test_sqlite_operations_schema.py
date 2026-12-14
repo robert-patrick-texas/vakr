@@ -20,15 +20,14 @@ import pytest
 from tests.contract import contract_samples as s
 from tests.contract.contract_metadata_operations import operation
 from tests.contract.contract_samples import T0
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
 from tests.unit.adapters.sqlite.sqlite_testkit import migrated_store, raw_write
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
     SqliteMetadataStore,
-    metadata_family,
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
 from vakr.domain.errors import StorageError
 from vakr.domain.paging import PageRequest
 
@@ -46,15 +45,8 @@ def test_mig002_schema_3_upgrades_to_operations_with_data(tmp_path: Path) -> Non
         None
     """
     db = tmp_path / METADATA_FILE
-    full = metadata_family()
-    old = SchemaFamily(full.name, full.application_id, full.migrations[:3])
-    SqliteMigrationManager(db, old).migrate()
-    store = SqliteMetadataStore(db, family=old)
     device = s.device()
-    with sqlite_uow_factory(store)() as uow:
-        uow.devices.add(device)
-        uow.commit()
-    store.close()
+    filled_before(db, "operations", lambda uow: uow.devices.add(device), "device")
     applied = metadata_migrations(db).migrate()
     assert [(m.version, m.name) for m in applied][:1] == [(4, "operations")]
     upgraded = SqliteMetadataStore(db)

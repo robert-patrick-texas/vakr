@@ -19,8 +19,8 @@ Example:
 
 from collections.abc import Collection
 
-from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID, RATE_FIELDS
-from vakr.domain.enums import CircuitType, InterestClass
+from vakr.domain.circuits import MAX_CIRCUIT_TYPE, MAX_ENTERPRISE_CIRCUIT_ID, RATE_FIELDS
+from vakr.domain.enums import InterestClass
 from vakr.inventory import parse_fields as fields
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import AnnotationEntry
@@ -83,7 +83,7 @@ def parse_annotation(
         carrier_circuit_id=fields.name(r, "carrier_circuit_id"),
         enterprise_circuit_id=fields.name(r, "enterprise_circuit_id",
                                           limit=MAX_ENTERPRISE_CIRCUIT_ID),
-        circuit_type=fields.enum_value(r, "circuit_type", CircuitType),
+        circuit_type=fields.name(r, "circuit_type", limit=MAX_CIRCUIT_TYPE),
         port_bps=r.mbps("port_mbps"), down_bps=r.mbps("down_mbps"), up_bps=r.mbps("up_mbps"),
         capacity_override_bps=r.integer("capacity_override_bps", 1),
         public_dashboard=bool(r.boolean("public_dashboard_eligible")),

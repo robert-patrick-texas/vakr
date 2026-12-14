@@ -27,6 +27,7 @@ Example:
 
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from vakr.domain.enums import AdminState, StatusBucket, StatusColor
 from vakr.domain.ids import CollectorId, DeviceId
@@ -133,6 +134,8 @@ class DeviceRow:
         interfaces: Active / total interfaces in inventory.
         interval: Effective poll interval.
         positions: Every position's own verdict, in natural position order.
+        hid: The device's key in hirdir, if any (META-016).
+        operator: The label of the operator that runs it, from hirdir, if any.
     """
 
     device_id: DeviceId
@@ -156,6 +159,8 @@ class DeviceRow:
     interfaces: Reading
     interval: Reading
     positions: tuple[PositionView, ...] = ()
+    hid: UUID | None = None
+    operator: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +243,7 @@ class DeviceListView:
         truncated: True when more devices exist than one list reads (E.29).
         generated_at: When the view was computed (UTC).
         health: Storage and collector health.
+        operators: Labels of the operators that run the devices read, for the filter.
     """
 
     rows: tuple[DeviceRow, ...]
@@ -248,3 +254,4 @@ class DeviceListView:
     truncated: bool
     generated_at: datetime
     health: HealthView
+    operators: tuple[str, ...]

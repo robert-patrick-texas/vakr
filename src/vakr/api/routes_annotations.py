@@ -38,7 +38,7 @@ from vakr.api.edit_calls import edit_call
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
 from vakr.api.principals import Admin, Viewer
 from vakr.api.routes_identity import principal_actor
-from vakr.api.schemas_inventory import (
+from vakr.api.schemas_annotations import (
     AnnotationOut,
     AnnotationPatch,
     TagChange,

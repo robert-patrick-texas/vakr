@@ -290,4 +290,6 @@ def device_row(
         interfaces=interfaces,
         interval=Reading(interval_text(j.interval_s), j.interval_s),
         positions=tuple(p for s in seen if (p := _position_view(s)) is not None),
+        hid=device.hid,
+        operator=device.from_source.operator,
     )

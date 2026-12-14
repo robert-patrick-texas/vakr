@@ -9,7 +9,7 @@ behaviour every backend must reproduce, and the contract suites check:
   reused ID or natural key and ``NotFoundError`` for a missing referenced
   site, tag, group, or device;
 - ``update`` raises, in this order, ``NotFoundError`` (no such record),
-  ``OwnershipError`` (``stored.managed_by.permits(writer)`` is false),
+  ``OwnershipError`` (``vakr.domain.decides.permitted`` is false),
   ``ConflictError`` (``record.version != stored.version``), and
   ``ValidationError`` (a fixed field changed); on success it stores the
   record with ``version = stored.version + 1`` and returns what it stored;
@@ -39,6 +39,7 @@ Example:
 
 from datetime import datetime
 from typing import Protocol
+from uuid import UUID
 
 from vakr.domain.control import AuditEvent, CollectionPolicy, IdentityHistoryEntry
 from vakr.domain.enums import AdminState, InterfaceLifecycle
@@ -52,6 +53,20 @@ from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilt
 
 class DeviceRepository(NamedRepository[Device, DeviceId, DeviceFilter], Protocol):
     """Devices. Fixed fields: ``id``, ``managed_by``, ``created_at``."""
+
+    def get_by_hid(self, hid: UUID) -> Device | None:
+        """Find a device by its key in hirdir (META-016).
+
+        Args:
+            hid: The key.
+
+        Returns:
+            Device | None: The device in use with it, else a retired one, else ``None``.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        ...
 
     def set_admin_state(
         self,

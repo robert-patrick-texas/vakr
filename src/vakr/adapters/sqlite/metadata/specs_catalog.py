@@ -106,33 +106,42 @@ def _region(row: sqlite3.Row, column: str) -> RegionId | None:
     return None if key is None else RegionId(key)
 
 
+BY_HID = UniqueKey(
+    "hid", "hid = ? AND retired = 0", lambda r: (r.hid.bytes,) if r.hid and not r.retired else None
+)
+"""A record's key in hirdir, unique among the records of a table that are in use (META-016)."""
+
 REGION = Spec(
     "region", "region",
-    ("id", "name", "code", "parent_id", "description", *OWNER_COLUMNS, "version", "retired"),
+    ("id", "name", "code", "parent_id", "description", *OWNER_COLUMNS, "version", "retired",
+     "hid"),
     encode=lambda g: (g.id.bytes, g.name, g.code, _blob(g.parent_id), g.description,
-                      *owner_values(g.managed_by), g.version, g.retired),
+                      *owner_values(g.managed_by), g.version, g.retired, _blob(g.hid)),
     decode=lambda r, _: Region(
         RegionId(blob_to_uuid(r["id"])), r["name"], owner_of(r), r["code"],
-        _region(r, "parent_id"), r["description"], r["version"], bool(r["retired"])),
+        _region(r, "parent_id"), r["description"], r["version"], bool(r["retired"]),
+        optional_uuid(r["hid"])),
     references=lambda g: [("region", g.parent_id)] if g.parent_id else [],
     unique=(UniqueKey("name", "coalesce(parent_id, x'') = ? AND name = ? COLLATE NOCASE",
-                      lambda g: (_blob(g.parent_id) or b"", g.name)),),
+                      lambda g: (_blob(g.parent_id) or b"", g.name)),
+            BY_HID),
 )  # fmt: skip
 
 SITE = Spec(
     "site", "site",
     ("id", "name", "code", "region_id", "time_zone", "description", *OWNER_COLUMNS, "version",
-     "retired"),
+     "retired", "hid"),
     encode=lambda s: (s.id.bytes, s.name, s.code, _blob(s.region_id), s.time_zone, s.description,
-                      *owner_values(s.managed_by), s.version, s.retired),
+                      *owner_values(s.managed_by), s.version, s.retired, _blob(s.hid)),
     decode=lambda r, links: Site(
         SiteId(blob_to_uuid(r["id"])), r["name"], r["code"], owner_of(r), _region(r, "region_id"),
         r["time_zone"], r["description"], tag_ids(links["tags"]), r["version"],
-        bool(r["retired"])),
+        bool(r["retired"]), optional_uuid(r["hid"])),
     links=(Link("tags", "site_tag", "site_id", "tag_id"),),
     references=lambda s: [*([("region", s.region_id)] if s.region_id else []),
                           *(("tag", t) for t in s.tags)],
     unique=(UniqueKey("name", "coalesce(region_id, x'') = ? AND name = ?",
                       lambda s: (_blob(s.region_id) or b"", s.name)),
-            UniqueKey("code", "code = ? COLLATE NOCASE", lambda s: s.code and (s.code,))),
+            UniqueKey("code", "code = ? COLLATE NOCASE", lambda s: s.code and (s.code,)),
+            BY_HID),
 )  # fmt: skip

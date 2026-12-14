@@ -6,7 +6,8 @@ Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
 change starts again at the first page. Browsing by region, site, tag, group,
 carrier, or admin state is the same list with that filter (UI-009), named
-at the top. The list refreshes every 30 s in place. Admins can select
+at the top. `/devices?hid=`, the address that hirdir links to, opens the
+device with that key (META-016). The list refreshes every 30 s in place. Admins can select
 devices, on any page, and move them to a site or retire them at once (E.37).
 -->
 <script lang="ts">
@@ -49,6 +50,12 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 			partial: (d) => [...healthNotes(d.health), ...completenessNotes(d, 'device list')]
 		})
 	);
+	$effect(() => {
+		// A key names one device, so its page is the answer; without one the list says so.
+		const found = filters.hid && !query.isPlaceholderData ? query.data?.rows : undefined;
+		const [only, another] = found ?? [];
+		if (only && !another) void goto(`/devices/${only.device_id}`, { replace: true });
+	});
 	const browsing = $derived(
 		[
 			['region', options.value.regions],
@@ -63,6 +70,8 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 				return id ? `${name} ${found?.name ?? id}` : null;
 			})
 			.concat(filters.carrier ? [`carrier ${filters.carrier}`] : [])
+			.concat(filters.operator ? [`operator ${filters.operator}`] : [])
+			.concat(filters.hid ? [`hirdir key ${filters.hid}`] : [])
 			.concat(filters.admin_state ? [`admin state ${filters.admin_state}`] : [])
 			.filter((x): x is string => x !== null)
 	);
@@ -108,7 +117,13 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 	</p>
 {/if}
 <AddressNotice read={{ ...filters, density: compact ? 'compact' : null }} />
-<DeviceFilters {filters} options={options.value} {compact} onChange={apply} />
+<DeviceFilters
+	{filters}
+	options={options.value}
+	{compact}
+	operators={query.data?.operators ?? []}
+	onChange={apply}
+/>
 <PageStatus state={shown} label="Devices" emptyText="No device matches these filters.">
 	{#snippet children(d)}
 		<p class="row counts" aria-label="Matching devices by bucket">

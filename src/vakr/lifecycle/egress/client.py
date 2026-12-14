@@ -1,7 +1,7 @@
-"""The shared outbound HTTPS client: bounded GETs, streaming downloads, redirects.
+"""The shared outbound HTTPS client: bounded requests, streaming downloads, redirects.
 
-Release checks, release downloads, and (later) peer replication all go
-through this one client so proxies, trusted CAs, timeouts, and size limits
+Release checks, release downloads, peer replication, and the exchange with an
+inventory source all go through this one client so proxies, trusted CAs, timeouts, and size limits
 are configured once (EGRESS-001). GitHub release assets redirect from
 ``github.com`` to a ``*.githubusercontent.com`` host, so redirects are
 followed, but only to other HTTPS URLs and only a bounded number of times.
@@ -139,7 +139,7 @@ class _VerifiedConnection(http.client.HTTPSConnection):
 
 
 class HttpsClient:
-    """Bounded HTTPS GET and download over the shared egress settings.
+    """Bounded HTTPS requests and downloads over the shared egress settings.
 
     Instances hold no connection state between calls and are safe to reuse
     sequentially; they are not designed for concurrent use from threads.
@@ -174,17 +174,39 @@ class HttpsClient:
             EgressError: On connection, TLS, redirect, or protocol failures.
             ResponseTooLargeError: When the body exceeds ``max_body_bytes``.
         """
-        reply, conn, final = self._open(url, headers or {})
+        return self.send("GET", url, headers or {})
+
+    def send(
+        self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None
+    ) -> Response:
+        """Send one request, and read the answer into memory.
+
+        Args:
+            method: ``GET`` or ``POST``. A redirect of a POST is never followed, so what it
+                sends stays with one host.
+            url: HTTPS URL.
+            headers: Extra request headers.
+            body: What a POST sends.
+
+        Returns:
+            Response: The answer of any status.
+
+        Raises:
+            EgressError: On connection, TLS, redirect, or protocol failures.
+            ResponseTooLargeError: When the answer exceeds ``max_body_bytes``.
+        """
+        reply, conn, final = self._open(url, headers, method, body)
         limit = self.settings.max_body_bytes
         try:
-            body = read_whole(reply, limit + 1, self.settings.total_timeout, final)
+            found = read_whole(reply, limit + 1, self.settings.total_timeout, final)
         except (OSError, http.client.HTTPException) as exc:
             raise EgressError("http", f"{final}: {exc}") from exc
         finally:
             conn.close()
-        if len(body) > limit:
+        if len(found) > limit:
             raise ResponseTooLargeError(final, limit)
-        return Response(final, reply.status, _lower_headers(reply), body)
+        names = {name.lower(): value for name, value in reply.getheaders()}
+        return Response(final, reply.status, names, found)
 
     def download(
         self, url: str, dest: Path, max_bytes: int, headers: Mapping[str, str] | None = None
@@ -221,13 +243,15 @@ class HttpsClient:
         return written
 
     def _open(
-        self, url: str, headers: Mapping[str, str]
+        self, url: str, headers: Mapping[str, str], method: str = "GET", body: bytes | None = None
     ) -> tuple[http.client.HTTPResponse, _VerifiedConnection, str]:
-        """Send GET requests along the redirect chain until a final response.
+        """Send a request, a GET along the redirect chain, until a final response.
 
         Args:
             url: Starting HTTPS URL.
             headers: Extra request headers.
+            method: ``GET`` or ``POST``.
+            body: What a POST sends.
 
         Returns:
             tuple: The unread final response, its open connection, and the
@@ -236,7 +260,8 @@ class HttpsClient:
         Raises:
             EgressError: For non-HTTPS URLs, too many redirects, or I/O errors.
         """
-        for _ in range(self.settings.max_redirects + 1):
+        follow = self.settings.max_redirects if method == "GET" else 0
+        for _ in range(follow + 1):
             parts = urlsplit(url)
             if parts.scheme != "https" or not parts.hostname:
                 raise EgressError("http", f"refusing non-HTTPS URL {url!r}")
@@ -245,11 +270,11 @@ class HttpsClient:
             target += f"?{parts.query}" if parts.query else ""
             sent = {"User-Agent": self.settings.user_agent, **headers}
             try:
-                conn.request("GET", target, headers=sent)
+                conn.request(method, target, body, sent)
                 reply = conn.getresponse()
             except (OSError, http.client.HTTPException) as exc:
                 conn.close()
-                raise EgressError("http", f"GET {url}: {exc}") from exc
+                raise EgressError("http", f"{method} {url}: {exc}") from exc
             except ValueError:  # its text would show the header, which may hold a token
                 conn.close()
                 raise EgressError("http", "the address or a header has a character that HTTP "
@@ -258,23 +283,8 @@ class HttpsClient:
             if reply.status not in REDIRECT_STATUSES or not location:
                 return reply, conn, url
             conn.close()
-            if not self.settings.max_redirects:
+            if not follow:
                 raise EgressError("http", f"HTTP {reply.status}: the server names another address, "
                                           "and vakr doesn't follow it")  # fmt: skip
             url = urljoin(url, location)
         raise EgressError("http", f"too many redirects (>{self.settings.max_redirects})")
-
-
-def _lower_headers(reply: http.client.HTTPResponse) -> dict[str, str]:
-    """Return response headers keyed by lower-cased name.
-
-    Args:
-        reply: Response whose headers to copy.
-
-    Returns:
-        dict[str, str]: Header map; repeated headers keep the last value.
-
-    Raises:
-        None
-    """
-    return {name.lower(): value for name, value in reply.getheaders()}

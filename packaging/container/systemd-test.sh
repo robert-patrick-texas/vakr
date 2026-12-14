@@ -263,11 +263,37 @@ echo '127.0.0.1 hirdir.example.net' >>/etc/hosts
 cp -a /etc/vakr/secrets/credentials.toml /tmp/credentials.keep 2>/dev/null || true
 printf '\n[secrets]\nhirdir = "not-a-real-token"\n' >>/etc/vakr/secrets/credentials.toml
 chown root:vakr /etc/vakr/secrets/credentials.toml && chmod 0640 /etc/vakr/secrets/credentials.toml
+# More starts follow than systemd allows in 10 s; the timer asks for one an hour.
+allow_start() { systemctl reset-failed vakr-inventory.service; }
+allow_start
+bundle registered # so that the report has a row
+check "the unit takes the device up again" systemctl start vakr-inventory.service
+check "and it is polled" grep -q '"state": "enabled"' <<<"$(inventory_list)"
 sed -i -e 's#^bundle = .*#bundle = "https://hirdir.example.net:9/x"\ntoken = "hirdir"#' \
+    -e '$a address = "https://hirdir.example.net:9"\nreport_token = "hirdir"' \
     /etc/vakr/conf.d/50-hirdir.toml
 check "the unit fails when hirdir does not answer" bash -c '! systemctl start vakr-inventory.service'
 check "it reads the token, finds the name and tries the connection" \
-    grep -qi 'refused' <<<"$(journalctl -u vakr-inventory.service -n 20 --no-pager)"
+    grep -qi 'the pull failed: .*refused' <<<"$(journalctl -u vakr-inventory.service -n 20 --no-pager)"
+check "so does the report, which reads both databases first (META-023)" \
+    grep -qi 'the report failed: .*refused' \
+    <<<"$(journalctl -u vakr-inventory.service -n 20 --no-pager)"
+check "the health check knows the reason of that run" \
+    grep -q 'the last pull from hirdir failed' <<<"$(vakr check health 2>&1)"
+sed -i 's#^bundle = .*#bundle = "/srv/hirdir/bundle.json"#' /etc/vakr/conf.d/50-hirdir.toml
+sed -i '/^report_token/d' /etc/vakr/conf.d/50-hirdir.toml
+allow_start
+check "the next run is well" systemctl start vakr-inventory.service
+chown -R root:root /var/lib/vakr/inventory
+check "a run that can't write its record fails" bash -c '! systemctl start vakr-inventory.service'
+check "and says so in the journal" \
+    grep -q "this node can't keep the bundle" \
+    <<<"$(journalctl -u vakr-inventory.service -n 8 --no-pager)"
+check "the health check finds that out from systemd" \
+    grep -q 'could not write down why' <<<"$(vakr check health 2>&1)"
+chown -R vakr:vakr /var/lib/vakr/inventory
+check "the report by hand shows the device" \
+    grep -q '^  hirdir-rtr: ' <<<"$(vakr inventory report --dry-run 2>&1)"
 if [ -e /tmp/credentials.keep ]; then
     mv /tmp/credentials.keep /etc/vakr/secrets/credentials.toml
 else

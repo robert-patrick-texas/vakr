@@ -290,6 +290,53 @@ def test_client_redirects_limits_and_downloads(
         small.get(f"{base}/blob?sig=1")
 
 
+def test_a_post_is_sent_once_to_one_host(
+    root: InstallPaths, pki: Pki, https_server: HttpsServer
+) -> None:
+    """EGRESS-001: a POST has its body and its headers, and follows no redirect.
+
+    Args:
+        root: Relocated installation.
+        pki: Test certificates.
+        https_server: Local HTTPS server.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert main(["tls", "trust-ca", str(pki.ca.cert_path), "--yes"]) == 0
+    got: list[tuple[str, str, bytes]] = []
+
+    def answer(method: str, path: str, body: bytes, _: object) -> Route:
+        """Note a request, and send a second one elsewhere.
+
+        Args:
+            method: ``POST``.
+            path: The path.
+            body: What was sent.
+            _: The headers.
+
+        Returns:
+            Route: A redirect for ``/moved``, else a short answer.
+
+        Raises:
+            None
+        """
+        got.append((method, path, body))
+        away = {"Location": f"{https_server.base}/elsewhere"}
+        return Route(307, headers=away) if path == "/moved" else Route(202, b"taken")
+
+    https_server.answers.append(answer)
+    client = HttpsClient(_settings(root))
+    said = client.send("POST", f"{https_server.base}/in?a=1", {"Authorization": "x"}, b"rows")
+    assert (said.status, said.body, https_server.tokens) == (202, b"taken", ["x"])
+    with pytest.raises(EgressError, match="HTTP 307: the server names another address"):
+        client.send("POST", f"{https_server.base}/moved", {}, b"rows")
+    assert got == [("POST", "/in?a=1", b"rows"), ("POST", "/moved", b"rows")]
+
+
 def test_diagnose_reports_dns_tcp_and_url_failures(root: InstallPaths) -> None:
     """Each early step reports its own failure.
 

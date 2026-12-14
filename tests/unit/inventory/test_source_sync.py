@@ -273,7 +273,13 @@ def test_cfg022_a_promotion_and_a_return_need_a_person_again(
     """
     state, settings = auto / "var/lib/vakr", (auto / "etc/vakr/config.toml").read_text()
     assert run(capsys, "sync", "--unattended")[0] == 0
-    for at, code in (("2020-01-01T00:00:00Z", 0), ("2999-01-01T00:00:00Z", 1), ("soon", 1)):
+    for at, code in (
+        ("2020-01-01T00:00:00Z", 0),
+        ("2999-01-01T00:00:00Z", 1),
+        ("soon", 1),
+        ("2020-01-01T00:00:00Z", 0),
+        ("2020-01-01T00:00:00", 1),
+    ):  # no zone
         append_change(state / ROLE_FILE, {"action": "promote", "at": at})
         assert run(capsys, "sync", "--unattended")[0] == code
     assert "since this node became the primary" in (read_record(state).held or "")
@@ -407,7 +413,16 @@ def test_e43_the_record_takes_only_moments_and_texts(tmp_path: Path) -> None:
     """
     (tmp_path / kept.FOLDER).mkdir()
     record = tmp_path / kept.FOLDER / kept.RECORD_FILE
-    record.write_text(json.dumps({"held": 7, "planned_from": "soon", "applied_at": "2026-12-13"}))
+    record.write_text(json.dumps({
+        "held": 7, "planned_from": "soon", "applied_at": "2026-12-13", "reported_at": 5,
+        "report_error": [], "refused": "two", "refused_first": ["r1: no", 2, *"abcdef"],
+    }))  # fmt: skip
     found = read_record(tmp_path)
     assert (found.held, found.planned_from, found.applied_at) == (None, None, None)
+    assert (found.reported_at, found.report_error, found.refused) == (None, None, 0)
+    assert found.refused_first == ("r1: no", "a", "b", "c", "d")
     assert keep_record(tmp_path, held="x" * 900).held == "x" * 500
+    assert keep_record(tmp_path, report_error="x" * 900).report_error == "x" * 500
+    record.write_text(json.dumps({"refused": -3, "waiting": -1, "run": 5}))
+    found = read_record(tmp_path)
+    assert (found.refused, found.waiting, found.run) == (0, 0, None)

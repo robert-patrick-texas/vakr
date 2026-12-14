@@ -1,11 +1,9 @@
 """``vakr inventory validate|plan|apply|list``: the file-managed inventory (META-008, META-010).
 
-``vakr inventory pull``, ``sync``, ``match`` and ``adopt`` (hirdir's inventory, E.43)
-live in ``vakr.cli.inventory_pull``, ``inventory_sync`` and ``inventory_match``.
-``vakr inventory rediscover`` and ``operations`` (manual rediscovery,
-DISC-003) live in ``vakr.cli.inventory_ops``, and ``import`` and ``export``
-(CSV and TOML bulk inventory, E.38) in ``vakr.cli.inventory_bulk``; both
-are registered here.
+``vakr inventory pull``, ``sync``, ``report``, ``match`` and ``adopt`` (hirdir's
+inventory, E.43) live in ``vakr.cli.inventory_pull`` and the modules beside it,
+``rediscover`` and ``operations`` (DISC-003) in ``inventory_ops``, and ``import`` and
+``export`` (E.38) in ``inventory_bulk``. All are registered here.
 
 NetOps keeps devices, sites, and interface annotations in
 ``/etc/vakr/inventory.toml``. ``validate`` checks the file and its relation
@@ -44,6 +42,7 @@ from vakr.cli.inventory_bulk import register_bulk
 from vakr.cli.inventory_match import register_match
 from vakr.cli.inventory_ops import register_operations
 from vakr.cli.inventory_pull import register_source
+from vakr.cli.inventory_report import register_report
 from vakr.cli.inventory_source import Part, with_source
 from vakr.cli.inventory_support import (
     EXIT_INVALID,
@@ -119,7 +118,8 @@ def register(subparsers: SubParsers) -> None:
     listing.add_argument("--json", action="store_true", help="print JSON instead of text")
     listing.add_argument("--all", action="store_true", help="include retired devices")
     listing.set_defaults(func=run_list)
-    for add in (register_source, register_sync, register_match, register_operations, register_bulk):
+    for add in (register_source, register_sync, register_report, register_match,
+                register_operations, register_bulk):  # fmt: skip
         add(actions)
 
 

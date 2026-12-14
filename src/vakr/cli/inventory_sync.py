@@ -1,18 +1,16 @@
 """``vakr inventory sync``: what ``vakr-inventory.timer`` runs every hour (META-022, E.43).
 
-It pulls hirdir's bundle and, where ``inventory.source.apply`` is ``auto``, applies
-it. It never applies ``inventory.toml``, which a person may be in the middle of
-writing. Three things leave a plan to a person: nobody has applied a plan on this
-node yet, or since it became the primary; the plan would stop many devices at
-once (E.43 #14); or the apply failed. The node remembers why, and ``vakr check
-health`` warns until an apply works. A setting that is wrong counts as a failed pull.
+It pulls hirdir's bundle, applies it where ``inventory.source.apply`` is ``auto``, and
+then reports what vakr sees (META-023), also when the pull or the apply failed. It never
+applies ``inventory.toml``, which a person may be writing. The node remembers why a plan
+was left to a person (E.43 #14) or a step failed, and ``vakr check health`` warns.
 
-Exit status: 0 done, or nothing to do; 1 the pull or the apply failed, or the
-plan waits for a person; 4 the metadata database is unavailable.
+Exit status: 0 done, or nothing to do; 1 the pull, the apply or the report failed, or
+the plan waits for a person; 4 the metadata database is unavailable.
 
 Dependencies:
-    vakr.cli.inventory_pull: The pull.
-    vakr.inventory.source.apply_kept, brake, kept: The writer, its brake, and the record.
+    vakr.cli.inventory_pull, inventory_report: The pull, and the report.
+    vakr.inventory.source.apply_kept, brake, pull: The writer, its brake, and the record.
     vakr.replication.role_record: When this node became the primary.
 
 Safety:
@@ -24,6 +22,7 @@ Example:
 """
 
 import argparse
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -31,28 +30,29 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_pull import configured_source, pull_now, pulled_text
+from vakr.cli.inventory_report import report_now, say
 from vakr.cli.inventory_source import kept_source, time_text
 from vakr.cli.inventory_support import (
     EXIT_INVALID,
     EXIT_OK,
-    StorageUnavailableError,
+    EXPECTED,
     guarded,
     local_actor,
+    reason_of,
     require_store,
+    tell,
 )
 from vakr.cli.node_guard import peer_refusal
 from vakr.config.loader import EffectiveConfig, load_effective_config
-from vakr.domain.errors import DomainError
 from vakr.inventory.source.apply_kept import apply_kept
 from vakr.inventory.source.brake import HeldError, brake
 from vakr.inventory.source.kept import read_record
-from vakr.inventory.source.pull import PullError, failed, hold
+from vakr.inventory.source.pull import PullError, explained, failed, hold
 from vakr.inventory.source.render import source_lines
 from vakr.inventory.source.settings import SourceSettings, source_settings
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 from vakr.replication.role_record import ROLE_FILE, promotion
-from vakr.service.units import INVENTORY_SERVICE
 
 TIMER = "timer:vakr-inventory"
 """Who applied, for audit, when no person ran the command (SEC-018)."""
@@ -71,7 +71,7 @@ def register_sync(actions: SubParsers) -> None:
     Raises:
         None
     """
-    text = 'pull hirdir\'s bundle, and apply it where inventory.source.apply = "auto"'
+    text = "pull hirdir's bundle, apply it if the settings say so, and report what vakr sees"
     parser = actions.add_parser("sync", help=text)
     parser.add_argument("--unattended", action="store_true",
                         help="timer mode: do nothing on a peer, or without a source")  # fmt: skip
@@ -80,7 +80,7 @@ def register_sync(actions: SubParsers) -> None:
 
 @guarded
 def run_sync(args: argparse.Namespace) -> int:
-    """Pull, then apply if the timer may.
+    """Pull, then apply if the timer may, then report.
 
     Args:
         args: Parsed arguments.
@@ -91,16 +91,62 @@ def run_sync(args: argparse.Namespace) -> int:
     Raises:
         ValueError, DomainError, StorageUnavailableError: Translated by ``guarded``.
     """
-    state_dir = InstallPaths.from_environment().state_dir
+    state_dir, status = InstallPaths.from_environment().state_dir, EXIT_INVALID
+    try:
+        status = _sync(args, state_dir)
+        return status
+    finally:
+        if args.unattended and status != EXIT_OK:
+            explained(state_dir, os.environ.get("INVOCATION_ID"))  # from systemd
+
+
+def _sync(args: argparse.Namespace, state_dir: Path) -> int:
+    """Do the work of ``run_sync``.
+
+    Args:
+        args: Parsed arguments.
+        state_dir: The state directory.
+
+    Returns:
+        int: Exit status.
+
+    Raises:
+        Exception: If a setting is wrong, or on an error in vakr.
+    """
     if (found := _settings(args, state_dir)) is None:
         return EXIT_OK
-    config, settings = found
+    try:
+        status = _pull_and_apply(args, state_dir, *found)
+    except EXPECTED as exc:
+        status = tell(exc)  # before the report, which may take long
+    except Exception:
+        _report(args, state_dir)  # what vakr sees doesn't depend on the bundle
+        raise
+    return max(status, _report(args, state_dir))
+
+
+def _pull_and_apply(args: argparse.Namespace, state_dir: Path, config: EffectiveConfig,
+                    settings: SourceSettings) -> int:  # fmt: skip
+    """Pull, then apply if the timer may.
+
+    Args:
+        args: Parsed arguments.
+        state_dir: The state directory.
+        config: The effective configuration.
+        settings: The source's settings.
+
+    Returns:
+        int: Exit status.
+
+    Raises:
+        Exception: If one failed; the node remembers why.
+    """
     try:
         print(pulled_text(pull_now(config, settings), config))
     except PullError as exc:
         raise ValueError(f"the pull failed: {exc}; the inventory stays as it is") from None
     except Exception as exc:
-        failed(state_dir, SystemClock(), _crash(exc))
+        failed(state_dir, SystemClock(), reason_of(exc))
         raise
     # A pull can take minutes. This node may be a peer by now, or a person may have set `review`.
     if (found := _settings(args, state_dir)) is None:
@@ -111,6 +157,30 @@ def run_sync(args: argparse.Namespace) -> int:
         print("a person applies the changes: vakr inventory plan")
         return EXIT_OK
     return _apply(config, settings, TIMER if args.unattended else local_actor())
+
+
+def _report(args: argparse.Namespace, state_dir: Path) -> int:
+    """Report to hirdir what vakr sees, if that is set up.
+
+    Args:
+        args: Parsed arguments.
+        state_dir: The state directory.
+
+    Returns:
+        int: Exit status. An expected failure is printed and remembered, and not raised, so
+        that it doesn't hide what came before.
+
+    Raises:
+        Exception: On an error in vakr itself; the node remembers that too.
+    """
+    try:
+        if (found := _settings(args, state_dir)) is None or not found[1].report_token:
+            return EXIT_OK
+        done = report_now(*found)
+    except EXPECTED as exc:
+        print("vakr: the report failed:", file=sys.stderr)
+        return tell(exc)
+    return say(done)
 
 
 def _settings(args: argparse.Namespace, state_dir: Path
@@ -143,24 +213,6 @@ def _settings(args: argparse.Namespace, state_dir: Path
         raise
 
 
-def _crash(exc: Exception) -> str:
-    """Word a failure for the record.
-
-    Args:
-        exc: The failure.
-
-    Returns:
-        str: Its message where a person can act on it; else the kind of error, because the
-        journal has the rest.
-
-    Raises:
-        None
-    """
-    if isinstance(exc, (DomainError, ValueError, StorageUnavailableError)):
-        return str(exc)
-    return f"an error in vakr ({type(exc).__name__}); see `journalctl -u {INVENTORY_SERVICE}`"
-
-
 def _apply(config: EffectiveConfig, settings: SourceSettings, actor: str) -> int:
     """Apply the bundle that was just pulled, or leave it to a person.
 
@@ -183,7 +235,7 @@ def _apply(config: EffectiveConfig, settings: SourceSettings, actor: str) -> int
         except HeldError as exc:
             why = str(exc)
         except Exception as exc:
-            hold(state_dir, f"the apply failed: {_crash(exc)}")
+            hold(state_dir, f"the apply failed: {reason_of(exc)}")
             raise
         else:
             print("\n".join(lines))

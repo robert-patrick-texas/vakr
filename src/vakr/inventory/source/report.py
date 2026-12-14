@@ -1,0 +1,209 @@
+"""What vakr tells hirdir of the devices that it watches (META-023, blueprint E.43 #30, #31).
+
+hirdir takes the report as two files: one of items, and one of device groups
+for the stacks and clusters. Each row names a device by both keys, and says what
+vakr sees of it, if a position has a fresh reading. A row without a status only
+says that vakr still watches the device. Missing data is never sent as down.
+
+Dependencies:
+    vakr.query.positions: What vakr sees of each device.
+    vakr.inventory.source.records: The bundle, which says what hirdir asked for.
+
+Safety:
+    Pure. A device that hirdir doesn't give vakr any more has no row: a row would
+    register it there again.
+
+Example:
+    >>> Row("edge1", "0193a8e2", "0199c1d4").record
+    {'hid': '0193a8e2', 'external_id': '0199c1d4'}
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from vakr.domain.enums import DeviceForm
+from vakr.inventory.source.kept import stamp
+from vakr.inventory.source.records import Bundle, SourceDevice
+from vakr.inventory.source.status import RETIRED, WATCHED
+from vakr.logic.status import CompositeRule, CompositeStatus
+from vakr.query.positions import Sight
+
+ONLINE, DEGRADED, UNREACHABLE = "online", "degraded", "unreachable"
+ITEMS, GROUPS = "items", "device_groups"
+"""hirdir's names for the two kinds of file."""
+_GROUP_FORMS = frozenset({DeviceForm.STACK, DeviceForm.CLUSTER})
+_BY_ROW = {5: DEGRADED, 6: DEGRADED, 7: ONLINE, 8: ONLINE, 9: ONLINE, 10: ONLINE}
+"""hirdir's word for each row of E.2 that has a device answer."""
+
+
+@dataclass(frozen=True, slots=True)
+class Row:
+    """One device in a report.
+
+    Attributes:
+        name: Its name in vakr, for messages. It is not sent.
+        hid: Its key in hirdir.
+        id: Its key in vakr, hirdir's ``external_id``.
+        status: hirdir's word for what vakr sees, if a reading is fresh.
+        observed_at: When vakr saw it.
+    """
+
+    name: str
+    hid: str
+    id: str
+    status: str | None = None
+    observed_at: datetime | None = None
+
+    @property
+    def record(self) -> dict[str, str]:
+        """The row as hirdir's import takes it.
+
+        Args:
+            None
+
+        Returns:
+            dict[str, str]: By hirdir's column. What vakr doesn't know is left out.
+
+        Raises:
+            None
+        """
+        said = {"hid": self.hid, "external_id": self.id}
+        if self.status is not None and self.observed_at is not None:
+            said |= {"observed_status": self.status, "observed_at": stamp(self.observed_at)}
+        return said
+
+
+@dataclass(frozen=True, slots=True)
+class ReportFile:
+    """One file of a report.
+
+    Attributes:
+        entity: ``items`` or ``device_groups``.
+        rows: Its rows, at least one.
+    """
+
+    entity: str
+    rows: tuple[Row, ...]
+
+    @property
+    def envelope(self) -> dict[str, Any]:
+        """The file as JSON objects, in the envelope of hirdir's imports.
+
+        Args:
+            None
+
+        Returns:
+            dict[str, Any]: The file.
+
+        Raises:
+            None
+        """
+        return {"schema": "hirdir/1", "entity": self.entity, "mode": "update",
+                "records": [row.record for row in self.rows]}  # fmt: skip
+
+
+def observed_status(found: CompositeStatus) -> str | None:
+    """Say in hirdir's words what vakr sees of a device (the third table of E.43).
+
+    Args:
+        found: The status of every position, merged.
+
+    Returns:
+        str | None: ``online``, ``degraded`` or ``unreachable``; ``None`` when no position has
+        a fresh reading, or while the device is stopped or in maintenance.
+
+    Raises:
+        None
+    """
+    if found.rule is CompositeRule.ALL_DOWN:
+        return UNREACHABLE
+    if found.rule is CompositeRule.PARTITION:
+        return DEGRADED
+    return _BY_ROW.get(found.status.row or 0)
+
+
+def report_files(bundle: Bundle, audience: str, sights: Iterable[Sight]) -> tuple[ReportFile, ...]:
+    """Write the files of a report.
+
+    Args:
+        bundle: The last bundle, which says which devices hirdir gives vakr.
+        audience: The short name that vakr has in hirdir.
+        sights: What vakr sees of each device that is not retired.
+
+    Returns:
+        tuple[ReportFile, ...]: The files that have a row. hirdir refuses an empty one.
+
+    Raises:
+        None
+    """
+    joined = [s for s in sights if s.device.hid is not None]
+    by_hid = {str(s.device.hid): s for s in joined}
+    by_id = {str(s.device.id): s for s in joined}
+    given = [one for one in bundle.devices if _watched(one, audience)]
+    live = {one.id for one in given}
+    rows: dict[str, list[Row]] = {ITEMS: [], GROUPS: []}
+    for one in given:
+        if (sight := by_hid.get(one.id)) is not None:
+            status = observed_status(sight.found)
+            row = Row(sight.device.name, one.id, str(sight.device.id), status, sight.observed_at)
+        elif (sight := by_id.get(_known_as(one, audience))) and str(sight.device.hid) not in live:
+            # New hardware for a device of vakr's, which no apply has taken yet (E.43 #31).
+            row = Row(sight.device.name, one.id, str(sight.device.id))
+        else:
+            continue
+        rows[_file_of(one, sight)].append(row)
+    return tuple(ReportFile(entity, tuple(found)) for entity, found in rows.items() if found)
+
+
+def _watched(one: SourceDevice, audience: str) -> bool:
+    """Tell whether hirdir still asks vakr to watch a device.
+
+    Args:
+        one: The device in hirdir.
+        audience: The short name that vakr has there.
+
+    Returns:
+        bool: ``False`` where vakr's box was cleared, where the device is retired there, and
+        where vakr doesn't know the word for its registration (E.43 #3).
+
+    Raises:
+        None
+    """
+    asked = one.registration(audience)
+    return asked is not None and asked.status in WATCHED and one.record_status != RETIRED
+
+
+def _known_as(one: SourceDevice, audience: str) -> str:
+    """Return vakr's ID in hirdir's registration.
+
+    Args:
+        one: The device in hirdir.
+        audience: The short name that vakr has there.
+
+    Returns:
+        str: The ID in small letters; empty when hirdir has none.
+
+    Raises:
+        None
+    """
+    asked = one.registration(audience)
+    return (asked.id if asked and asked.id else "").lower()
+
+
+def _file_of(one: SourceDevice, sight: Sight) -> str:
+    """Choose the file that a device goes in.
+
+    Args:
+        one: The device in hirdir.
+        sight: The device in vakr, whose form counts where the bundle gives none that vakr knows.
+
+    Returns:
+        str: ``device_groups`` for a stack or a cluster, else ``items``.
+
+    Raises:
+        None
+    """
+    form = DeviceForm(one.form) if one.form in DeviceForm else sight.device.from_source.form
+    return GROUPS if form in _GROUP_FORMS else ITEMS

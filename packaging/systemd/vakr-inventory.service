@@ -1,7 +1,8 @@
 # The hourly run of vakr with hirdir as its inventory source (META-022, Appendix
 # E.43), started only by vakr-inventory.timer. `vakr inventory sync` pulls
-# hirdir's bundle and, where inventory.source.apply is "auto", applies it. On a
-# peer, or without [inventory.source], it does nothing and succeeds.
+# hirdir's bundle and, where inventory.source.apply is "auto", applies it. With
+# inventory.source.report_token it then tells hirdir what vakr sees (META-023).
+# On a peer, or without [inventory.source], it does nothing and succeeds.
 #
 # When it fails, the inventory stays as it was and polling goes on. `vakr check
 # health` says why, and so does `journalctl -u vakr-inventory.service`.
@@ -18,8 +19,9 @@ ExecStart=/opt/vakr/venv/bin/vakr inventory sync --unattended
 User=vakr
 Group=vakr
 SyslogIdentifier=vakr-inventory
-# Three tries of 5 minutes, two waits of a minute, and the apply (E.43).
-TimeoutStartSec=30min
+# Three tries of 5 minutes, two waits of a minute, the apply, and 10 minutes for
+# each of the two files of the report (E.43).
+TimeoutStartSec=45min
 Nice=10
 MemoryMax=1G
 TasksMax=64

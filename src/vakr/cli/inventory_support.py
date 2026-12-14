@@ -37,6 +37,7 @@ from vakr.inventory.snapshot import EMPTY, load_snapshot
 from vakr.inventory.validate import Checks, Findings, validate
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import MigrationError
+from vakr.service.units import INVENTORY_SERVICE
 
 EXIT_OK, EXIT_INVALID, EXIT_USAGE, EXIT_STORAGE = 0, 1, 2, 4
 
@@ -45,6 +46,49 @@ type Handler = Callable[[argparse.Namespace], int]
 
 class StorageUnavailableError(Exception):
     """The metadata database cannot be used; exit status 4."""
+
+
+EXPECTED = (InventoryError, StorageUnavailableError, ConfigError, ValueError, DomainError)
+"""Failures that are a message and an exit status, and no error in vakr itself."""
+
+
+def reason_of(exc: Exception) -> str:
+    """Word a failure of the hourly run for the record that the health check reads.
+
+    Args:
+        exc: The failure.
+
+    Returns:
+        str: Its message where a person can act on it; else the kind of error, because the
+        journal has the rest.
+
+    Raises:
+        None
+    """
+    if isinstance(exc, (DomainError, ValueError, StorageUnavailableError)):
+        return str(exc)
+    return f"an error in vakr ({type(exc).__name__}); see `journalctl -u {INVENTORY_SERVICE}`"
+
+
+def tell(exc: Exception) -> int:
+    """Print an expected failure, and choose the exit status.
+
+    Args:
+        exc: One of ``EXPECTED``.
+
+    Returns:
+        int: Exit status.
+
+    Raises:
+        None
+    """
+    if isinstance(exc, InventoryError):
+        print("\n".join([*exc.lines, f"{exc.source}: invalid"]), file=sys.stderr)
+        return EXIT_INVALID
+    lost = "metadata database unavailable: " if isinstance(exc, StorageUnavailableError) else ""
+    print(f"vakr: {lost}{exc}", file=sys.stderr)
+    stored = isinstance(exc, (StorageUnavailableError, MigrationError, StorageError))
+    return EXIT_STORAGE if stored else EXIT_INVALID
 
 
 def local_actor() -> str:
@@ -164,15 +208,8 @@ def guarded(run: Handler) -> Handler:
             return EXIT_STORAGE
         try:
             return run(args)
-        except InventoryError as exc:
-            print("\n".join([*exc.lines, f"{exc.source}: invalid"]), file=sys.stderr)
-            return EXIT_INVALID
-        except StorageUnavailableError as exc:
-            print(f"vakr: metadata database unavailable: {exc}", file=sys.stderr)
-            return EXIT_STORAGE
-        except (ConfigError, ValueError, DomainError) as exc:
-            print(f"vakr: {exc}", file=sys.stderr)
-            return EXIT_STORAGE if isinstance(exc, (MigrationError, StorageError)) else EXIT_INVALID
+        except EXPECTED as exc:
+            return tell(exc)
 
     return handler
 

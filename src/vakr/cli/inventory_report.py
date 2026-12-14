@@ -1,0 +1,233 @@
+"""``vakr inventory report``: tell hirdir what vakr sees of its devices (META-023, E.43 #30 to #32).
+
+``vakr inventory sync``, which the timer runs every hour, sends the same report. Run
+by hand it proves that the token and the address work; ``--dry-run`` shows what
+vakr would say, and sends nothing. The node remembers how the last report went, for
+``vakr check health``.
+
+Dependencies:
+    vakr.inventory.source.report, exchange, send: The rows, and how hirdir takes them.
+    vakr.cli.status_stores: What vakr sees, from both databases.
+
+Safety:
+    Runs as the ``vakr`` user, as the timer does. The token is never printed.
+
+Example:
+    $ sudo vakr inventory report --dry-run
+"""
+
+import argparse
+import logging
+import sys
+from dataclasses import replace
+
+from vakr.cli.cmd_tls import build_egress_settings
+from vakr.cli.common import SubParsers
+from vakr.cli.inventory_pull import configured_source
+from vakr.cli.inventory_source import time_text
+from vakr.cli.inventory_support import (
+    EXIT_INVALID,
+    EXIT_OK,
+    StorageUnavailableError,
+    emit,
+    guarded,
+    reason_of,
+)
+from vakr.cli.node_guard import refused_on_peer
+from vakr.cli.status_stores import NoDataYetError, open_status
+from vakr.config.loader import EffectiveConfig, load_effective_config
+from vakr.credentials.errors import CredentialError
+from vakr.credentials.provider import FileCredentialProvider
+from vakr.domain.errors import StorageError
+from vakr.inventory.source.exchange import Exchange, ReportError
+from vakr.inventory.source.kept import keep_record, stamp
+from vakr.inventory.source.pull import PullError, last_bundle
+from vakr.inventory.source.report import ReportFile, report_files
+from vakr.inventory.source.report_text import report_dict, report_lines, row_lines
+from vakr.inventory.source.send import Delivered, send_report
+from vakr.inventory.source.settings import SourceSettings
+from vakr.lifecycle.egress.errors import EgressError
+from vakr.paths import InstallPaths
+from vakr.ports.clock import SystemClock
+from vakr.ports.migrations import MigrationError
+
+_LOG = logging.getLogger(__name__)
+
+
+def register_report(actions: SubParsers) -> None:
+    """Add ``report`` to ``vakr inventory``.
+
+    Args:
+        actions: The subcommands of ``inventory``.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    parser = actions.add_parser("report", help="tell hirdir what vakr sees of its devices")
+    parser.add_argument("--dry-run", action="store_true", help="show the report; send nothing")
+    parser.add_argument("--json", action="store_true", help="print JSON instead of text")
+    parser.set_defaults(func=run_report)
+
+
+@guarded
+@refused_on_peer
+def run_report(args: argparse.Namespace) -> int:
+    """Send the report, or show it.
+
+    Args:
+        args: Parsed arguments.
+
+    Returns:
+        int: Exit status: 0 when hirdir took every file, also where it refused a row.
+
+    Raises:
+        ValueError: Without a source or a token for the report, or when a setting is wrong.
+        StorageUnavailableError, StorageError: If a database can't be read.
+    """
+    config = load_effective_config(InstallPaths.from_environment().config_dir)
+    settings = configured_source(config)
+    if args.dry_run:
+        try:
+            files, unread = _files(config, settings)
+        except ReportError as exc:
+            raise ValueError(str(exc)) from None
+        data = {"sent": False, "unread": unread, "files": [file.envelope for file in files]}
+        emit(args, row_lines(files, unread, lambda at: time_text(at, config)), data)
+        return EXIT_OK
+    if not settings.report_token:
+        raise ValueError("no report to hirdir is set up; name its token in "
+                         "inventory.source.report_token")  # fmt: skip
+    done = report_now(config, settings)
+    if args.json:
+        emit(args, [], report_dict(done))
+    return say(done, quiet=args.json)
+
+
+def report_now(config: EffectiveConfig, settings: SourceSettings) -> Delivered:
+    """Send the report with the token and the HTTPS settings of this node, and remember it.
+
+    Args:
+        config: The effective configuration.
+        settings: The source's settings, with a token for the report.
+
+    Returns:
+        Delivered: What hirdir took, and why it did not take the rest.
+
+    Raises:
+        Exception: If a database can't be read, or on an error in vakr; the node remembers why.
+    """
+    try:
+        done = _send(config, settings)
+    except ReportError as exc:
+        done = Delivered(error=str(exc))
+    except Exception as exc:
+        _keep(report_error=reason_of(exc))
+        raise
+    good = {} if done.error else {"reported_at": stamp(SystemClock().now_utc()),
+                                  "reported": done.rows}  # fmt: skip
+    _keep(report_error=done.error, refused=done.refused, refused_first=done.first, **good)
+    return done
+
+
+def say(done: Delivered, *, quiet: bool = False) -> int:
+    """Print how a report went.
+
+    Args:
+        done: The report.
+        quiet: Print the failure alone.
+
+    Returns:
+        int: Exit status.
+
+    Raises:
+        None
+    """
+    if not quiet and (done.taken or done.error is None):
+        print("\n".join(report_lines(done)))
+    if done.error is None:
+        return EXIT_OK
+    print(f"vakr: the report failed: {done.error}", file=sys.stderr)
+    return EXIT_INVALID
+
+
+def _send(config: EffectiveConfig, settings: SourceSettings) -> Delivered:
+    """Write the files and send them.
+
+    Args:
+        config: The effective configuration.
+        settings: The source's settings.
+
+    Returns:
+        Delivered: How it went.
+
+    Raises:
+        ReportError: If nothing can be sent.
+        StorageUnavailableError, StorageError: If a database can't be read.
+    """
+    paths = InstallPaths.from_environment()
+    files, unread = _files(config, settings)
+    if not files:
+        return Delivered()
+    try:
+        token = FileCredentialProvider(paths.secrets_dir).secret(settings.report_token)
+        egress = build_egress_settings(paths, config)
+    except (CredentialError, EgressError) as exc:
+        raise ReportError(str(exc)) from None
+    done = send_report(Exchange(settings.address, token, egress), files, settings.audience)
+    return replace(done, unread=unread)
+
+
+def _files(config: EffectiveConfig, settings: SourceSettings
+           ) -> tuple[tuple[ReportFile, ...], str | None]:  # fmt: skip
+    """Write the files of the report from the kept bundle and what vakr sees now.
+
+    Args:
+        config: The effective configuration.
+        settings: The source's settings.
+
+    Returns:
+        tuple: The files that have a row; and why vakr can't read what it saw, if so.
+
+    Raises:
+        ReportError: Without a bundle that can be used.
+        TooManyDevicesError: If vakr can't speak for all of its devices.
+        StorageUnavailableError, StorageError: If a database can't be read.
+    """
+    paths = InstallPaths.from_environment()
+    try:
+        bundle = last_bundle(settings, paths.state_dir, SystemClock())
+    except PullError as exc:
+        raise ReportError(str(exc)) from None
+    if bundle is None:
+        raise ReportError("no bundle yet, so vakr can't tell which devices hirdir asks about; "
+                          "run `vakr inventory pull`")  # fmt: skip
+    try:
+        stores = open_status(paths, "vakr inventory report", config)
+    except (NoDataYetError, MigrationError, StorageError) as exc:
+        raise StorageUnavailableError(str(exc)) from None
+    try:
+        seen = stores.queries.sights()
+        return report_files(bundle, settings.audience, seen.devices), seen.problem
+    finally:
+        stores.close()
+
+
+def _keep(**changes: str | int | tuple[str, ...] | None) -> None:
+    """Put how the report went in the record.
+
+    Args:
+        **changes: The fields and their new values.
+
+    Returns:
+        None. A record that can't be written is logged: the report is sent already.
+
+    Raises:
+        None
+    """
+    try:
+        keep_record(InstallPaths.from_environment().state_dir, **changes)
+    except OSError as exc:
+        _LOG.warning("the record of the report can't be written: %s", exc)

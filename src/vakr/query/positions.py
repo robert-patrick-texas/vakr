@@ -1,0 +1,170 @@
+"""Judge one device at every position, and merge what they say (E.2, MPOS-007).
+
+A list row, the device page and the report to an inventory source all need the
+same answer: what each collector makes of a device, and the one status that
+follows. Telemetry that can't be read is named as the reason for an unknown
+status, and never makes a device look down (13.4).
+
+Dependencies:
+    vakr.query.evidence: The judgement of one collector, and the merge.
+    vakr.query.snapshot: The current state that was read.
+
+Safety:
+    Pure: callers pass ``now``.
+
+Example:
+    >>> every_position.__name__
+    'every_position'
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+
+from vakr.domain.catalog import Collector
+from vakr.domain.errors import DomainError
+from vakr.domain.inventory import Device
+from vakr.logic.status import CompositeStatus, PositionStatus
+from vakr.query.device_rows import Seen, in_position_order
+from vakr.query.evidence import (
+    Judgement,
+    collector_state,
+    combine,
+    judge,
+    telemetry_unavailable,
+)
+from vakr.query.settings import QuerySettings
+from vakr.query.snapshot import TelemetrySnapshot
+
+SETTLES = timedelta(minutes=2)
+"""How long a change of a device takes to reach every collector (E.43 #31): a peer reads the
+inventory every minute, a collector looks every 5 s, and a poll may be under way."""
+_NO_READING = frozenset({1, 2, 3})
+"""Rows of E.2 that say nothing of what a position saw: stopped, in maintenance, unknown."""
+
+
+@dataclass(frozen=True, slots=True)
+class Sight:
+    """What vakr sees of one device.
+
+    Attributes:
+        device: The device.
+        found: The status of every position, merged.
+        observed_at: When the newest reading that counted was made; ``None`` without one.
+    """
+
+    device: Device
+    found: CompositeStatus
+    observed_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class Sights:
+    """What vakr sees of every device.
+
+    Attributes:
+        devices: Each device that is not retired.
+        problem: Why vakr can't read what it saw, so that no device has a reading.
+    """
+
+    devices: tuple[Sight, ...]
+    problem: str | None = None
+
+
+class TooManyDevicesError(DomainError):
+    """vakr holds more devices than one list reads, so it can't speak for all of them."""
+
+
+def settled(snap: TelemetrySnapshot, devices: Sequence[Device]) -> TelemetrySnapshot:
+    """Leave out each reading that may be of what a device was before its last change.
+
+    A device keeps its ID when it gets new hardware or another address. What was seen of the
+    old one says nothing of the new one.
+
+    Args:
+        snap: The current state.
+        devices: The devices as they are now.
+
+    Returns:
+        TelemetrySnapshot: The same, with the readings that are newer than the change.
+
+    Raises:
+        None
+    """
+    since = {device.id: device.updated_at + SETTLES for device in devices}
+    fresh = {key: state for key, state in snap.states.items()
+             if key[1] in since and state.observed_at >= since[key[1]]}  # fmt: skip
+    return replace(snap, states=fresh)
+
+
+def newest(seen: Sequence[Seen]) -> datetime | None:
+    """Find the newest reading that says something of the device (E.43).
+
+    Args:
+        seen: Every position's judgement.
+
+    Returns:
+        datetime | None: Its time; ``None`` when no position has a fresh one.
+
+    Raises:
+        None
+    """
+    return max((x.judgement.state.observed_at for x in seen if x.judgement.state is not None
+                and x.judgement.status.row not in _NO_READING), default=None)  # fmt: skip
+
+
+def every_position(
+    device: Device,
+    collectors: Sequence[Collector],
+    snap: TelemetrySnapshot,
+    settings: QuerySettings,
+    now: datetime,
+) -> tuple[list[Seen], CompositeStatus]:
+    """Judge a device at every position.
+
+    Args:
+        device: The device.
+        collectors: The positions.
+        snap: Their current state, or why it can't be read.
+        settings: Defaults for strategy, interval, and thresholds.
+        now: Reference time (UTC).
+
+    Returns:
+        tuple: Every position's judgement in position order, at least one; and the merged status.
+
+    Raises:
+        None
+    """
+    seen = []
+    for c in collectors:
+        key = (c.id, device.id)
+        reported = collector_state(snap.health.get(c.id), now, settings.default_interval_s)
+        j = judge(device, snap.states.get(key), reported, snap.resets.get(key), settings, now)
+        seen.append(Seen(c, _relabel(j, snap)))
+    fallback = _relabel(judge(device, None, None, None, settings, now), snap)
+    seen = in_position_order(seen or [Seen(None, fallback)])
+    positions = [
+        PositionStatus(x.collector.position, x.judgement.status) for x in seen if x.collector
+    ]
+    found = combine(positions, fallback.status)
+    if not snap.available:
+        found = replace(found, status=telemetry_unavailable(found.status))
+    return seen, found
+
+
+def _relabel(j: Judgement, snap: TelemetrySnapshot) -> Judgement:
+    """Name storage trouble in a judgement's status when telemetry is unreadable.
+
+    Args:
+        j: A judgement.
+        snap: The telemetry snapshot.
+
+    Returns:
+        Judgement: Unchanged when telemetry was read.
+
+    Raises:
+        None
+    """
+    if snap.available:
+        return j
+    return replace(j, status=telemetry_unavailable(j.status))

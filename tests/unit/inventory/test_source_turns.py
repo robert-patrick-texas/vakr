@@ -10,6 +10,7 @@ Example:
     $ uv run pytest tests/unit/inventory/test_source_turns.py
 """
 
+import fcntl
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -17,14 +18,20 @@ from typing import Any
 import pytest
 
 from tests.unit.inventory.source_cli_kit import configure, run
+from tests.unit.inventory.source_small import device, doc
+from tests.unit.inventory.source_worlds import NOW, pulled
 from tests.unit.inventory.test_source_sync import AUTO, Terminal, auto, says, states
+from vakr.adapters.memory import memory_uow_factory
 from vakr.cli import inventory_sync
 from vakr.cli.main import main
 from vakr.health import source_check
 from vakr.health.model import Status
 from vakr.health.source_check import check_source, timer_problem
+from vakr.inventory.source import apply_kept, files
 from vakr.inventory.source.kept import read_record
+from vakr.inventory.source.terms import Terms
 from vakr.lifecycle.update.units import Unit
+from vakr.ports.clock import ManualClock
 from vakr.service.units import INVENTORY_SERVICE, INVENTORY_TIMER
 
 __all__ = ["auto"]
@@ -235,6 +242,7 @@ def test_e43_a_wrong_setting_and_a_crash_are_not_silent(
     """
     state, good = auto / "var/lib/vakr", (auto / "etc/vakr/config.toml").read_text()
     configure(auto, good.replace('["192.0.2.0/24"]', "[]"))
+    assert check_source().summary.startswith("nothing is pulled from hirdir: inventory.source.app")
     assert run(capsys, "sync", "--unattended")[0] == 1
     assert "list the networks" in (read_record(state).error or "")
     found = check_source()
@@ -385,3 +393,66 @@ def test_e43_the_health_check_shows_a_timer_that_is_off(
     found = check_source()
     assert (found.status, "enable --now vakr-inventory.timer" in found.summary) == (
         Status.WARNING, True)  # fmt: skip
+
+
+def test_e43_one_apply_at_a_time_until_it_is_remembered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.43 #14: the lock is held while the plan is written, and while the node notes it.
+
+    Args:
+        tmp_path: A state directory.
+        monkeypatch: Looks at the lock at both moments.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    held = []
+
+    def look(step: Callable[..., Any]) -> Callable[..., Any]:
+        """Wrap a step, and try to take the lock as another command would.
+
+        Args:
+            step: The step.
+
+        Returns:
+            Callable[..., Any]: The step, which notes whether the lock was held.
+
+        Raises:
+            None
+        """
+
+        def wrapped(*args: Any) -> Any:
+            """Try the lock, then do the step.
+
+            Args:
+                *args: The step's.
+
+            Returns:
+                Any: The step's.
+
+            Raises:
+                None
+            """
+            with (tmp_path / files.FOLDER / files.APPLY_LOCK_FILE).open("ab") as other:
+                try:
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    held.append(False)
+                except BlockingIOError:
+                    held.append(True)
+            return step(*args)
+
+        return wrapped
+
+    for name in ("apply_bundle", "applied"):
+        monkeypatch.setattr(apply_kept, name, look(getattr(apply_kept, name)))
+    bundle, clock = pulled(doc(devices=[device(1, "r1", "192.0.2.1")])), ManualClock(NOW)
+    asked = (memory_uow_factory(), bundle, Terms(), "cli:netops", clock, lambda _: None)
+    apply_kept.apply_kept(tmp_path, *asked)
+    assert held == [True, True]
+    (tmp_path / "file").write_text("")
+    with pytest.raises(ValueError, match="this node can't remember an apply"):
+        apply_kept.apply_kept(tmp_path / "file", *asked)

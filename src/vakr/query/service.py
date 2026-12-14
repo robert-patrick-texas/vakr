@@ -24,11 +24,9 @@ Example:
 """
 
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import datetime
 
 from vakr.domain.inventory import Device
-from vakr.logic.status import PositionStatus
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
@@ -41,18 +39,20 @@ from vakr.query.detail import (
     read_interface_states,
 )
 from vakr.query.detail_views import DeviceDetailView
-from vakr.query.device_rows import Seen, device_row, in_position_order, shown
-from vakr.query.evidence import (
-    Judgement,
-    collector_state,
-    combine,
-    judge,
-    telemetry_unavailable,
-)
+from vakr.query.device_rows import Seen, device_row, shown
+from vakr.query.evidence import collector_state
 from vakr.query.interface_rows import interface_row, order_key
 from vakr.query.interface_status import down_statuses
 from vakr.query.labels import quality_words
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
+from vakr.query.positions import (
+    Sight,
+    Sights,
+    TooManyDevicesError,
+    every_position,
+    newest,
+    settled,
+)
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
 from vakr.query.text import age_text, percent
@@ -185,6 +185,34 @@ class StatusQueries:
             notes=(UPTIME_NOTE, MISSING_NOTE),
         )
 
+    def sights(self) -> Sights:
+        """Say what vakr sees of every device that is not retired (META-023).
+
+        Args:
+            None
+
+        Returns:
+            Sights: Each device, the merged status, and when it was seen. A reading from
+            before the device's last change doesn't count.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+            TooManyDevicesError: If it holds more devices than one list reads: a report that
+                leaves some out would say that they are gone.
+        """
+        now, limit = self._clock.now_utc(), self._settings.limits.max_devices
+        with self._metadata() as uow:
+            inv = read_inventory(uow, self._settings)
+        if inv.truncated:
+            why = f"vakr holds more than {limit} devices, and a report can't have them all"
+            raise TooManyDevicesError(f"{why}; retire those that vakr need not watch")
+        snap = settled(read_telemetry(self._telemetry, inv.collectors, now, self._settings),
+                       inv.devices)  # fmt: skip
+        judged = ((d, *every_position(d, inv.collectors, snap, self._settings, now))
+                  for d in inv.devices)  # fmt: skip
+        devices = tuple(Sight(device, found, newest(seen)) for device, seen, found in judged)
+        return Sights(devices, None if snap.available else snap.detail)
+
     def _row(
         self, device: Device, inv: Inventory, snap: TelemetrySnapshot, now: datetime
     ) -> tuple[DeviceRow, list[Seen]]:
@@ -202,40 +230,8 @@ class StatusQueries:
         Raises:
             None
         """
-        s = self._settings
-        seen = []
-        for c in inv.collectors:
-            key = (c.id, device.id)
-            reported = collector_state(snap.health.get(c.id), now, s.default_interval_s)
-            j = judge(device, snap.states.get(key), reported, snap.resets.get(key), s, now)
-            seen.append(Seen(c, self._relabel(j, snap)))
-        fallback = self._relabel(judge(device, None, None, None, s, now), snap)
-        seen = in_position_order(seen or [Seen(None, fallback)])
-        positions = [
-            PositionStatus(x.collector.position, x.judgement.status) for x in seen if x.collector
-        ]
-        status = combine(positions, fallback.status).status
-        if not snap.available:
-            status = telemetry_unavailable(status)
-        return device_row(device, inv, seen, status, now), seen
-
-    @staticmethod
-    def _relabel(j: Judgement, snap: TelemetrySnapshot) -> Judgement:
-        """Name storage trouble in a judgement's status when telemetry is unreadable.
-
-        Args:
-            j: A judgement.
-            snap: The telemetry snapshot.
-
-        Returns:
-            Judgement: Unchanged when telemetry was read.
-
-        Raises:
-            None
-        """
-        if snap.available:
-            return j
-        return replace(j, status=telemetry_unavailable(j.status))
+        seen, found = every_position(device, inv.collectors, snap, self._settings, now)
+        return device_row(device, inv, seen, found.status, now), seen
 
     def _health(self, inv: Inventory, snap: TelemetrySnapshot, now: datetime) -> HealthView:
         """Summarise storage and collector health for the header (13.2, TUI-009).

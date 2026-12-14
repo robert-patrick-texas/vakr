@@ -308,6 +308,11 @@ class Route:
     headers: dict[str, str] = field(default_factory=dict)
 
 
+type Answer = Callable[[str, str, bytes, Mapping[str, str]], Route]
+"""Makes the response to a request: its method, its path with the query, its body and its
+headers."""
+
+
 @dataclass
 class HttpsServer:
     """A running local HTTPS server.
@@ -318,6 +323,7 @@ class HttpsServer:
         routes: Path (with query) to canned response; tests edit it.
         requests: Paths requested, in order.
         tokens: The ``Authorization`` header of each request that has one, in order.
+        answers: At most one ``Answer``, for every path that ``routes`` doesn't have.
     """
 
     base: str
@@ -325,10 +331,11 @@ class HttpsServer:
     routes: dict[str, Route]
     requests: list[str]
     tokens: list[str]
+    answers: list[Answer] = field(default_factory=list)
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
-    """Serves canned routes from the server's ``routes`` dict."""
+    """Serves canned routes from the server's ``routes``, else what its ``answers`` make."""
 
     def _respond(self, send_body: bool) -> None:
         """Send the canned response for ``self.path``.
@@ -345,7 +352,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         server: Any = self.server
         server.requests.append(self.path)
         server.tokens += filter(None, [self.headers.get("Authorization")])
-        route = server.routes.get(self.path, Route(404, b"not found"))
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        route = server.routes.get(self.path) or (
+            server.answers[0](self.command, self.path, body, self.headers) if server.answers
+            else Route(404, b"not found"))  # fmt: skip
         self.send_response(route.status)
         for name, value in route.headers.items():
             self.send_header(name, value)
@@ -356,6 +366,20 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         """Handle GET.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._respond(True)
+
+    def do_POST(self) -> None:
+        """Handle POST.
 
         Args:
             None
@@ -431,7 +455,7 @@ def start_https_server(cert: Cert) -> tuple[HttpsServer, Callable[[], None]]:
     context.load_cert_chain(cert.cert_path, cert.key_path)
     server: Any = _QuietServer(("127.0.0.1", 0), _Handler)
     server.socket = context.wrap_socket(server.socket, server_side=True)
-    server.routes, server.requests, server.tokens = {}, [], []
+    server.routes, server.requests, server.tokens, server.answers = {}, [], [], []
     port = server.server_address[1]
     threading.Thread(target=server.serve_forever, args=(STOP_POLL_S,), daemon=True).start()
 
@@ -451,7 +475,8 @@ def start_https_server(cert: Cert) -> tuple[HttpsServer, Callable[[], None]]:
         server.server_close()
 
     base = f"https://127.0.0.1:{port}"
-    return HttpsServer(base, port, server.routes, server.requests, server.tokens), stop
+    return HttpsServer(base, port, server.routes, server.requests, server.tokens,
+                       server.answers), stop  # fmt: skip
 
 
 @pytest.fixture

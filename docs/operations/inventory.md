@@ -192,14 +192,15 @@ If hirdir uses a certificate of your own CA, trust that CA with `sudo vakr tls t
 
 **If vakr holds devices already,** read [Joining a vakr that runs already](#joining-a-vakr-that-runs-already) before the first apply.
 
-**Use it.** Three commands, on the primary. A peer refuses them and names its primary.
+**Use it.** These commands run on the primary. A peer refuses them and names its primary.
 
 | Command | What it does | Changes the inventory? |
 |---|---|---|
 | `vakr inventory pull` | Gets the bundle, checks it, and keeps it in `/var/lib/vakr/inventory/` | No |
 | `vakr inventory plan` | Shows what the kept bundle would change, after the plan of `inventory.toml` | No |
 | `vakr inventory apply` | Applies `inventory.toml`, then the bundle, each in a transaction of its own. It asks first when the bundle would stop many devices | Yes |
-| `vakr inventory sync` | What the [timer](#every-hour-by-itself) runs: the pull, and where you allow it, the apply of the bundle | Only with `apply = "auto"` |
+| `vakr inventory report` | [Tells hirdir](#telling-hirdir-what-vakr-sees) what vakr sees of its devices | No |
+| `vakr inventory sync` | What the [timer](#every-hour-by-itself) runs: the pull, where you allow it the apply of the bundle, and the report | Only with `apply = "auto"` |
 
 ```text
 $ sudo vakr inventory pull
@@ -263,7 +264,54 @@ auto_stop_percent = 10    # from 1 to 100
 - **It needs a list of networks.** vakr sends SNMP credentials to each address that hirdir names. So `vakr config validate` refuses `auto` until `security.allowed_target_cidrs` lists the networks that vakr may poll.
 - **It never applies `inventory.toml`.** That stays with you.
 
-When the timer applied nothing, `vakr check health` warns and says why. It also warns when the timer is off although `apply` is `auto`. Read `vakr inventory plan`, then run `vakr inventory apply`. If the timer brought a newer bundle since your last `plan`, `apply` says so.
+When the timer applied nothing, `vakr check health` warns and says why. It also warns when the timer is off although `apply` is `auto` or a report is set up. Read `vakr inventory plan`, then run `vakr inventory apply`. If the timer brought a newer bundle since your last `plan`, `apply` says so.
+
+### Telling hirdir what vakr sees
+
+vakr can report to hirdir, so that a device's page there shows whether vakr reaches it, and when it last did. The report also confirms to hirdir that vakr watches the device. It is off until you set it up.
+
+1. In hirdir, make a token for an account that has the Inventory role. The account that reads the bundle has only View-only, so use a second one.
+2. Put the token in `[secrets]` of [`credentials.toml`](credentials.md), and name it in `/etc/vakr/config.toml`. The report goes to `address`:
+
+```toml
+[inventory.source]
+address = "https://hirdir.example.net"
+report_token = "hirdir-report"    # its name in [secrets], never the token itself
+```
+
+3. Look at the report, then send it:
+
+```text
+$ sudo vakr inventory report --dry-run
+the report would have 3 device(s); nothing was sent
+  exa-rtr-01: online, seen 2026-12-14 07:00:12 EST
+  exa-rtr-02: unreachable, seen 2026-12-14 07:00:09 EST
+  exa-sw-01: no status
+$ sudo vakr inventory report
+reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status
+```
+
+4. Turn on [the timer](#every-hour-by-itself), which sends the report every hour.
+
+| vakr sees | hirdir shows |
+|---|---|
+| The device answers. SNMP may fail, or the device may have restarted | online |
+| Only some positions reach it, packets are lost or slow, or it answers SNMP but no ping | degraded |
+| No position reaches it, and the readings are fresh | unreachable |
+| No fresh reading, or the device is stopped or in maintenance | what it showed before, with its time |
+
+**Missing data is never reported as down.** When vakr has no fresh reading, it says only that it still watches the device. The same holds for the first two minutes after a change of the device in vakr, such as a new address or new hardware: what vakr saw before was the old one.
+
+**Which devices are in it.** Every device that the last bundle gives vakr and that vakr has. A device whose box you cleared in hirdir is not in it.
+
+**When hirdir does not take a device,** the others are still taken. The command names it with hirdir's reason, and `vakr check health` warns until it is put right. While hirdir refuses a device, it marks no other one as no longer reported.
+
+| The reason | What to do |
+|---|---|
+| The record is retired in hirdir | Run `vakr inventory pull` and `apply`: vakr then retires it too |
+| Another item is registered under this ID | The device was replaced in hirdir. Run `vakr inventory pull` and `apply` |
+| hirdir has no such record | Run `vakr inventory pull`. If hirdir took no device at all, `address` names another hirdir than `bundle` |
+| hirdir knows the device under another ID | Correct vakr's ID on the device's page in hirdir |
 
 ### Joining a vakr that runs already
 
@@ -319,6 +367,8 @@ If you set hirdir up again later, no match is needed: the next plan shows each r
 **A change is refused?** The message names hirdir, and the record's page there if `address` is set.
 
 **When a pull fails,** the last good bundle and the inventory stay as they are, and polling goes on. The command says why, and so does `vakr check health`, until a pull works. vakr refuses a bundle that is cut off, damaged, written for another system, or older than the one applied last. It also refuses one that is more than 5 minutes in the future: then compare the clocks of hirdir and of the node. It follows no redirect, so that the token stays with one host.
+
+**When a report fails,** hirdir keeps what it had, with its time, and the next report has everything again. `vakr inventory report` and `vakr check health` say why. After a failed pull, the report is still sent, for the devices of the last good bundle.
 
 **On a pair,** each node has settings and a kept bundle of its own, but only the primary pulls and applies. The peer gets the result with the rest of the [metadata](two-positions.md). After a promotion, pull again on the new primary.
 

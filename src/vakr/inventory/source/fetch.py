@@ -73,13 +73,9 @@ def fetch(settings: SourceSettings, token: Secret | None, egress: EgressSettings
         return _read(Path(settings.bundle))
     if token is None or egress is None:
         raise FetchError("an https:// bundle needs inventory.source.token")
-    secret = token.reveal()
-    if not secret or not secret.isascii() or not secret.isprintable() or " " in secret:
-        raise FetchError("the token for hirdir in [secrets] of credentials.toml has a character "
-                         "that no token has, such as a space or a line break")  # fmt: skip
+    headers = signed(token)
     client = HttpsClient(replace(egress, timeout=TIMEOUT_S, total_timeout=TOTAL_S, max_redirects=0,
                                  max_body_bytes=MAX_BUNDLE_BYTES))  # fmt: skip
-    headers = {"Authorization": f"Bearer {secret}", "Accept": "application/json"}
     for left in reversed(range(TRIES)):
         try:
             answer = client.get(settings.bundle, headers)
@@ -93,6 +89,25 @@ def fetch(settings: SourceSettings, token: Secret | None, egress: EgressSettings
     if answer.status == BUSY:
         raise FetchError(f"hirdir is busy (503), also after {TRIES} tries; try again later")
     raise FetchError(_WHY.get(answer.status, f"hirdir answered {answer.status}"))
+
+
+def signed(token: Secret) -> dict[str, str]:
+    """Return the headers of a request to hirdir.
+
+    Args:
+        token: hirdir's token.
+
+    Returns:
+        dict[str, str]: The token, and that the answer is to be JSON.
+
+    Raises:
+        FetchError: If the text can't be a token. The message doesn't show it.
+    """
+    secret = token.reveal()
+    if not secret or not secret.isascii() or not secret.isprintable() or " " in secret:
+        raise FetchError("the token for hirdir in [secrets] of credentials.toml has a character "
+                         "that no token has, such as a space or a line break")  # fmt: skip
+    return {"Authorization": f"Bearer {secret}", "Accept": "application/json"}
 
 
 def wait_of(headers: Mapping[str, str]) -> float:

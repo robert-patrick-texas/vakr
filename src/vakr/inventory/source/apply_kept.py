@@ -20,7 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from vakr.inventory.source.apply import apply_bundle
-from vakr.inventory.source.kept import applying, read_record
+from vakr.inventory.source.files import applying
+from vakr.inventory.source.kept import read_record
 from vakr.inventory.source.plan_model import SourcePlan
 from vakr.inventory.source.pull import applied, not_older
 from vakr.inventory.source.records import Bundle

@@ -1,0 +1,1406 @@
+{
+ "components": {
+  "schemas": {
+   "AboutHelp": {
+    "additionalProperties": false,
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "organization": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "organization",
+     "email",
+     "phone",
+     "url"
+    ],
+    "type": "object"
+   },
+   "DeviceGroupPatch": {
+    "properties": {
+     "observed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "observed_status": {
+      "anyOf": [
+       {
+        "enum": [
+         "online",
+         "degraded",
+         "unreachable",
+         "present"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "ImportJobOut": {
+    "additionalProperties": false,
+    "properties": {
+     "applied": {
+      "type": "integer"
+     },
+     "applied_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "applied_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "applied_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "complete": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "created": {
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "created_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "entity": {
+      "type": "string"
+     },
+     "failure": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "file_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hid": {
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "create",
+       "upsert",
+       "update"
+      ],
+      "type": "string"
+     },
+     "not_reported": {
+      "type": "integer"
+     },
+     "not_reported_first": {
+      "items": {
+       "$ref": "#/components/schemas/RecordLabel"
+      },
+      "type": "array"
+     },
+     "not_reported_held": {
+      "anyOf": [
+       {
+        "enum": [
+         "rejected",
+         "skipped",
+         "stale",
+         "none_found"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rejected": {
+      "type": "integer"
+     },
+     "row_count": {
+      "type": "integer"
+     },
+     "rows_done": {
+      "type": "integer"
+     },
+     "rows_previewed": {
+      "type": "integer"
+     },
+     "skip_rejected": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "source": {
+      "enum": [
+       "file",
+       "bulk"
+      ],
+      "type": "string"
+     },
+     "stale": {
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "previewing",
+       "previewed",
+       "queued",
+       "applying",
+       "applied",
+       "stopped",
+       "failed"
+      ],
+      "type": "string"
+     },
+     "system": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SystemRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "system_hid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "unchanged": {
+      "type": "integer"
+     },
+     "unmatched": {
+      "type": "integer"
+     },
+     "unmatched_first": {
+      "items": {
+       "$ref": "#/components/schemas/UnmatchedRow"
+      },
+      "type": "array"
+     },
+     "updated": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hid",
+     "source",
+     "entity",
+     "mode",
+     "file_name",
+     "file_sha256",
+     "status",
+     "row_count",
+     "rows_previewed",
+     "created",
+     "updated",
+     "unchanged",
+     "unmatched",
+     "unmatched_first",
+     "rejected",
+     "rows_done",
+     "applied",
+     "stale",
+     "skip_rejected",
+     "system_hid",
+     "system",
+     "complete",
+     "not_reported",
+     "not_reported_held",
+     "not_reported_first",
+     "failure",
+     "applied_at",
+     "applied_by",
+     "applied_by_name",
+     "created_at",
+     "created_by",
+     "created_by_name"
+    ],
+    "type": "object"
+   },
+   "ImportPreview": {
+    "additionalProperties": false,
+    "properties": {
+     "job": {
+      "$ref": "#/components/schemas/ImportJobOut"
+     },
+     "not_reported_first": {
+      "items": {
+       "$ref": "#/components/schemas/RecordLabel"
+      },
+      "type": "array"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/ImportRowOut"
+      },
+      "type": "array"
+     },
+     "unmatched_first": {
+      "items": {
+       "$ref": "#/components/schemas/UnmatchedRow"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "job",
+     "rows",
+     "not_reported_first",
+     "unmatched_first"
+    ],
+    "type": "object"
+   },
+   "ImportRowOut": {
+    "additionalProperties": false,
+    "properties": {
+     "applied_outcome": {
+      "anyOf": [
+       {
+        "enum": [
+         "create",
+         "update",
+         "unchanged",
+         "unmatched",
+         "stale",
+         "rejected"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "applied_reasons": {
+      "items": {
+       "$ref": "#/components/schemas/RowReason"
+      },
+      "type": "array"
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/RowChange"
+      },
+      "type": "array"
+     },
+     "key": {
+      "type": "string"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "outcome": {
+      "enum": [
+       "create",
+       "update",
+       "unchanged",
+       "unmatched",
+       "rejected"
+      ],
+      "type": "string"
+     },
+     "reasons": {
+      "items": {
+       "$ref": "#/components/schemas/RowReason"
+      },
+      "type": "array"
+     },
+     "record_hid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "row": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "row",
+     "outcome",
+     "record_hid",
+     "key",
+     "changes",
+     "reasons",
+     "notes",
+     "applied_outcome",
+     "applied_reasons"
+    ],
+    "type": "object"
+   },
+   "ItemPatch": {
+    "properties": {
+     "observed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "observed_status": {
+      "anyOf": [
+       {
+        "enum": [
+         "online",
+         "degraded",
+         "unreachable",
+         "present"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "Page_ImportRowOut_": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ImportRowOut"
+      },
+      "type": "array"
+     },
+     "limit": {
+      "type": "integer"
+     },
+     "offset": {
+      "type": "integer"
+     },
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "type": "object"
+   },
+   "Problem": {
+    "additionalProperties": false,
+    "properties": {
+     "busy": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProblemBusy"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deleted": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProblemDeleted"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "depends_on": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ProblemRecord"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "detail": {
+      "default": "",
+      "type": "string"
+     },
+     "errors": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ProblemField"
+      },
+      "type": "array"
+     },
+     "existing": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProblemRecord"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "help": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AboutHelp"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "type": {
+      "default": "about:blank",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "status"
+    ],
+    "type": "object"
+   },
+   "ProblemBusy": {
+    "additionalProperties": false,
+    "properties": {
+     "because": {
+      "items": {
+       "enum": [
+        "response_ms",
+        "cpu_percent"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "health": {
+      "enum": [
+       "very_slow",
+       "busy"
+      ],
+      "type": "string"
+     },
+     "refusing": {
+      "enum": [
+       "long",
+       "reads"
+      ],
+      "type": "string"
+     },
+     "retry_after": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "health",
+     "because",
+     "refusing",
+     "retry_after"
+    ],
+    "type": "object"
+   },
+   "ProblemDeleted": {
+    "additionalProperties": false,
+    "properties": {
+     "actor_hid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "actor_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "at",
+     "actor_hid",
+     "actor_name",
+     "reason"
+    ],
+    "type": "object"
+   },
+   "ProblemField": {
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "message"
+    ],
+    "type": "object"
+   },
+   "ProblemRecord": {
+    "additionalProperties": false,
+    "properties": {
+     "hid": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string"
+     },
+     "record_type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hid",
+     "record_type",
+     "label"
+    ],
+    "type": "object"
+   },
+   "RecordLabel": {
+    "additionalProperties": false,
+    "properties": {
+     "hid": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hid",
+     "label"
+    ],
+    "type": "object"
+   },
+   "RegistrationCreate": {
+    "properties": {
+     "external_id": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "RowChange": {
+    "additionalProperties": false,
+    "properties": {
+     "as_in_file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "field": {
+      "type": "string"
+     },
+     "new": {},
+     "old": {}
+    },
+    "required": [
+     "field",
+     "old",
+     "new"
+    ],
+    "type": "object"
+   },
+   "RowReason": {
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "message"
+    ],
+    "type": "object"
+   },
+   "SystemRef": {
+    "additionalProperties": false,
+    "properties": {
+     "hid": {
+      "type": "string"
+     },
+     "identifies": {
+      "enum": [
+       "node",
+       "hardware"
+      ],
+      "type": "string"
+     },
+     "integration": {
+      "enum": [
+       "general",
+       "linked",
+       "registered"
+      ],
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "short_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "hid",
+     "name",
+     "short_name",
+     "kind",
+     "integration",
+     "identifies"
+    ],
+    "type": "object"
+   },
+   "UnmatchedRow": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "row": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "row",
+     "key",
+     "note"
+    ],
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "type": "object"
+     },
+     "input": {},
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array"
+     },
+     "msg": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "type": "object"
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/imports/preview": {
+   "post": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "entity",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "countries",
+          "states",
+          "tags",
+          "vendors",
+          "catalog_entries",
+          "contacts",
+          "vendor_contacts",
+          "operators",
+          "regions",
+          "sites",
+          "locations",
+          "contact_assignments",
+          "owners",
+          "owner_members",
+          "networks",
+          "external_systems",
+          "agreements",
+          "contracts",
+          "contract_contacts",
+          "purchase_requests",
+          "purchase_lines",
+          "items",
+          "device_groups",
+          "device_group_members",
+          "item_replacements",
+          "addresses",
+          "contract_coverage",
+          "registrations",
+          "capacity_lines",
+          "circuit_groups",
+          "circuits",
+          "circuit_carriers",
+          "circuit_costs",
+          "circuit_contacts",
+          "circuit_devices",
+          "external_ids"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "mode",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "create",
+          "upsert",
+          "update"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "file_name",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 255,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "system",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "complete",
+      "required": false,
+      "schema": {
+       "default": false,
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": false,
+        "properties": {
+         "entity": {
+          "enum": [
+           "countries",
+           "states",
+           "tags",
+           "vendors",
+           "catalog_entries",
+           "contacts",
+           "vendor_contacts",
+           "operators",
+           "regions",
+           "sites",
+           "locations",
+           "contact_assignments",
+           "owners",
+           "owner_members",
+           "networks",
+           "external_systems",
+           "agreements",
+           "contracts",
+           "contract_contacts",
+           "purchase_requests",
+           "purchase_lines",
+           "items",
+           "device_groups",
+           "device_group_members",
+           "item_replacements",
+           "addresses",
+           "contract_coverage",
+           "registrations",
+           "capacity_lines",
+           "circuit_groups",
+           "circuits",
+           "circuit_carriers",
+           "circuit_costs",
+           "circuit_contacts",
+           "circuit_devices",
+           "external_ids"
+          ],
+          "type": "string"
+         },
+         "mode": {
+          "default": "upsert",
+          "enum": [
+           "create",
+           "upsert",
+           "update"
+          ],
+          "type": "string"
+         },
+         "records": {
+          "items": {
+           "additionalProperties": true,
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "schema": {
+          "const": "hirdir/1",
+          "type": "string"
+         }
+        },
+        "required": [
+         "schema",
+         "entity",
+         "records"
+        ],
+        "type": "object"
+       }
+      },
+      "text/csv": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportPreview"
+        }
+       }
+      }
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/imports/{hid}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "hid",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportJobOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/imports/{hid}/apply": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "hid",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "skip_rejected",
+      "required": false,
+      "schema": {
+       "default": false,
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportJobOut"
+        }
+       }
+      }
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/imports/{hid}/rows": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "hid",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "outcome",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "create",
+          "update",
+          "unchanged",
+          "unmatched",
+          "rejected"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "applied_outcome",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "create",
+          "update",
+          "unchanged",
+          "unmatched",
+          "stale",
+          "rejected"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 1000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_ImportRowOut_"
+        }
+       }
+      }
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "x-source": "Cut from contract/openapi.json of hirdir 0.9.23 (https://github.com/robert-patrick-texas/hirdir, Apache-2.0): the import routes without their texts, and the fields of a row that vakr sends."
+}

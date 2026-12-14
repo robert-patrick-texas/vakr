@@ -2,7 +2,7 @@
 
 Without ``kind`` there is no source, and vakr works alone (META-017). A
 setting that contradicts another is refused by ``vakr config validate``.
-Whether the token is in the credentials file is for the pull to say: a
+Whether a token is in the credentials file is for the pull and the report to say: a
 missing token must not stop the collector, which never reads a bundle.
 
 Dependencies:
@@ -10,7 +10,7 @@ Dependencies:
     vakr.inventory.settings: The credential names and the guardrails.
 
 Safety:
-    Holds the name of a token, never the token (SEC-001).
+    Holds the name of each token, never the token (SEC-001).
 
 Example:
     >>> from vakr.config.loader import EffectiveConfig
@@ -47,6 +47,8 @@ class SourceSettings:
         default_credential: The SNMP credential of a new device, if one is set.
         auto: The timer applies a plan without a person (META-022).
         stop_percent: The share of hirdir's devices that may stop without a person.
+        address: hirdir's own ``https://`` address, where the report goes.
+        report_token: The name of the token for the report; empty for no report (META-023).
     """
 
     bundle: str
@@ -55,6 +57,8 @@ class SourceSettings:
     default_credential: str | None = None
     auto: bool = False
     stop_percent: int = DEFAULT_STOP_PERCENT
+    address: str = ""
+    report_token: str = ""
 
     @property
     def over_https(self) -> bool:
@@ -87,12 +91,13 @@ def source_settings(config: EffectiveConfig) -> SourceSettings | None:
     if not config.get(f"{PREFIX}.kind"):
         return None
     text = {name: str(config.get(f"{PREFIX}.{name}") or "")
-            for name in ("bundle", "audience", "token", "default_credential")}  # fmt: skip
+            for name in ("bundle", "audience", "token", "default_credential",
+                         "report_token")}  # fmt: skip
     return SourceSettings(text["bundle"], text["audience"] or "vakr", text["token"],
                           text["default_credential"] or None,
                           config.get(f"{PREFIX}.apply") == "auto",
                           int(config.get(f"{PREFIX}.auto_stop_percent") or DEFAULT_STOP_PERCENT),
-                          )  # fmt: skip
+                          str(config.get(ADDRESS_KEY) or ""), text["report_token"])  # fmt: skip
 
 
 def source_terms(
@@ -136,8 +141,11 @@ def source_problems(config: EffectiveConfig) -> list[str]:
     elif found.over_https and not found.token:
         problems.append(f"{PREFIX}.token: name the token for {PRODUCER}; it goes in [secrets] of "
                         "credentials.toml")  # fmt: skip
-    if (address := str(config.get(ADDRESS_KEY) or "")) and (why := _address_problem(address)):
+    if found.address and (why := _address_problem(found.address)):
         problems.append(f"{ADDRESS_KEY}: {why}")
+    elif found.report_token and not found.address:
+        problems.append(f"{ADDRESS_KEY}: say where the report goes, or take "
+                        f"{PREFIX}.report_token out")  # fmt: skip
     if found.auto and not config.get(ALLOWED_KEY):
         problems.append(f'{PREFIX}.apply: "auto" sends SNMP credentials to each address that '
                         f"{PRODUCER} names, so list the networks that vakr may poll in "

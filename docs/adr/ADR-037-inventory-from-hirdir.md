@@ -268,7 +268,8 @@ hirdir is the source of truth, and vakr follows.
 | stale or never polled, or `admin_state` `maintenance` or `disabled` | not given: the row only confirms the registration, and hirdir's value stays |
 
 A device with no fresh reading still has its row, so that `complete` does not mark it
-as no longer reported. Missing data is never sent as down.
+as no longer reported. Missing data is never sent as down. A device that hirdir gives vakr
+no longer has no row, because a row would register it there again (added 2026-12-14).
 
 ### 5. Access for other tools
 

@@ -222,6 +222,7 @@ def test_mpos_a_peer_refuses(root: Path, capsys: pytest.CaptureFixture[str]) -> 
         ({"bundle": "/x", "default_credential": "none-such"}, "no SNMP credential named"),
         ({"bundle": "/x", "address": "http://hirdir.example.net"}, "address: must be an https://"),
         ({"bundle": "/x", "address": "/items"}, "address: must be an https:// address with a host"),
+        ({"bundle": "/x", "report_token": "t"}, "address: say where the report goes"),
         ({"bundle": "/x", "address": "https://h.example.net/?x"}, "address: must end before a ?"),
         ({"bundle": "/x", "address": "https://me:MARK@h.example.net"}, "must not hold a user or"),
         ({"bundle": "/x", "address": "https://h.example.net/#x"}, "address: must end before a ?"),

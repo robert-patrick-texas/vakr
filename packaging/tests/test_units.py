@@ -22,6 +22,8 @@ Example:
 import re
 from pathlib import Path
 
+from vakr.inventory.source import exchange, fetch
+
 PKG = Path(__file__).resolve().parents[1]
 
 
@@ -202,6 +204,10 @@ def test_inventory_timer_is_hourly_off_and_outside_the_target() -> None:
                        ("ReadWritePaths", "/var/lib/vakr"), ("CapabilityBoundingSet", ""),
                        ("ProtectHome", "read-only"), ("PrivateTmp", "yes")):  # fmt: skip
         assert settings[key] == value, key
+    longest = fetch.TRIES * fetch.TOTAL_S + (fetch.TRIES - 1) * fetch.MAX_WAIT_S \
+        + 2 * exchange.FILE_S  # fmt: skip
+    minutes = int(settings["TimeoutStartSec"].removesuffix("min"))
+    assert longest + 300 < minutes * 60 < 3600  # time for the apply, and over before the next run
     assert "Install" not in service
     assert "PartOf" not in dict(service["Unit"])
     prerm = (PKG / "scripts/deb/prerm").read_text(encoding="utf-8")

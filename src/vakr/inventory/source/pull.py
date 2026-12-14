@@ -143,6 +143,30 @@ def hold(state_dir: Path, why: str | None) -> None:
         _LOG.warning("the reason why nothing was applied can't be kept: %s", _why(exc))
 
 
+def explained(state_dir: Path, run: str | None) -> None:
+    """Put in the record that it holds the reason why an hourly run failed.
+
+    Where the record can't be written, the health check sees that it doesn't know that run,
+    and sends a person to the journal.
+
+    Args:
+        state_dir: The state directory.
+        run: systemd's ID of the run; ``None`` where systemd didn't start it.
+
+    Returns:
+        None. A record that can't be written is logged.
+
+    Raises:
+        None
+    """
+    if run is None:
+        return
+    try:
+        keep_record(state_dir, run=run)
+    except OSError as exc:
+        _LOG.warning("the record of the hourly run can't be written: %s", _why(exc))
+
+
 def planned(state_dir: Path, bundle: Bundle) -> None:
     """Put in the record which bundle a person planned, for the apply that follows.
 

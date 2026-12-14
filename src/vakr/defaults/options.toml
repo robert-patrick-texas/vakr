@@ -660,7 +660,15 @@ type = "str"
 default = ""
 since = "0.8.0"
 reload = "restart"
-description = "hirdir's own https:// address, for example https://hirdir.example.net. The web UI and each refused edit then link to the record in hirdir. Empty: no links. vakr-api reads this option when it starts."
+description = "hirdir's own https:// address, for example https://hirdir.example.net. The web UI and each refused edit then link to the record in hirdir, and the report goes there. Empty: neither. vakr-api reads this option when it starts."
+
+[[options]]
+key = "inventory.source.report_token"
+type = "str"
+default = ""
+since = "0.8.0"
+reload = "live"
+description = "For the report to hirdir of what vakr sees of each device (META-023): the name of hirdir's token in [secrets] of credentials.toml, never the token itself. Its account in hirdir needs the Inventory role. vakr inventory sync, which vakr-inventory.timer runs every hour, sends the report, and so does vakr inventory report. It needs inventory.source.address. Empty: no report."
 
 [[options]]
 key = "inventory.source.default_credential"

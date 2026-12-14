@@ -426,6 +426,26 @@ def test_e43_unknown_words_change_nothing() -> None:
         "hirdir ended it for a reason that vakr doesn't know, so nothing changes"}  # fmt: skip
 
 
+def test_e43_a_replaced_device_that_vakr_cannot_read_goes_on_under_its_heir() -> None:
+    """E.43 #3: the plan doesn't say that nothing changes of a device that does change.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world = World()
+    world.apply(doc(devices=[device(1, "r1", "192.0.2.1")]))
+    plan = world.plan(doc(devices=[device(1, "r1", "192.0.2.1", record_status="draft"),
+                                   device(2, "r1-new", "192.0.2.2", replaces=[1])]))  # fmt: skip
+    assert steps(plan) == ["update device r1-new"]
+    assert not [note for note in plan.notes if "nothing changes" in note.text]
+
+
 def test_e43_a_draft_site_is_taken_and_a_draft_device_is_not() -> None:
     """E.43 #3: a device may be at a draft site already; a draft device is not in service.
 

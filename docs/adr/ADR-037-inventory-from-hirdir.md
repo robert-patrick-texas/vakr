@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed 2026-11-26, revised 2026-12-12. Each choice that the Architect has made since is marked with its date. The Architect set the direction: hirdir, vakr and sunstone move toward common keys for a device, a site and an operator, and share circuit IDs in all their forms, with the same fields holding the same content in each project. The other details below are proposals for the Architect to review. **When:** in two parts (decision 8), the first before vakr's production install, so that production starts on the shared names and no production data is migrated for them (the Architect, 2026-11-26: "a, renames before the production install") |
+| Status | Proposed 2026-11-26, revised 2026-12-12 and 2026-12-13. Agreed tentatively on 2026-12-13: the Architect expects adjustments once hirdir and vakr work together. Each choice that the Architect has made since is marked with its date. The Architect set the direction: hirdir, vakr and sunstone move toward common keys for a device, a site and an operator, and share circuit IDs in all their forms, with the same fields holding the same content in each project. The other details below are proposals for the Architect to review. **When:** in two parts (decision 8), the first before vakr's production install, so that production starts on the shared names and no production data is migrated for them (the Architect, 2026-11-26: "a, renames before the production install") |
 | Date | 2026-11-26 |
 | Decides | Which keys vakr carries from hirdir; which of vakr's fields take hirdir's names; how regions and sites nest; how a WAN circuit is described; how vakr takes its inventory from hirdir and reports back to it; who decides what, alone and with hirdir; what other tools read vakr with |
 | Requirements | Blueprint 1.2 (source of configuration truth), 2.4, 3.2, 3.3, 7.1, 8.2 (META-001, META-006 to META-010), 8.17 (API-003), 11.2, 14, 15.1, 22, Appendix E.26, E.30, E.37, E.38; SEC-008, API-T08 |
-| Related | hirdir's [Integrations](https://github.com/robert-patrick-texas/hirdir/blob/main/docs/integrations.md) page and its P-329 to P-339; sunstone's SI-01 to SI-10; [ADR-038](ADR-038-observed-hardware-and-object-sets.md) |
+| Related | hirdir's [Integrations](https://github.com/robert-patrick-texas/hirdir/blob/main/docs/integrations.md) page and its P-329 to P-341 and P-346 to P-352; sunstone's SI-01 to SI-10; [ADR-038](ADR-038-observed-hardware-and-object-sets.md) |
 
 ## Context
 
@@ -85,7 +85,7 @@ model, files and API. vakr's own fields keep their names: `address`, `credential
 | Device | `site` (by name) | `site_hid`: the site of its location in hirdir. A hand-written file may still name the site |
 | Device | (none) | `hostname`, `fqdn` from hirdir, shown beside `name`, which is hirdir's name in force |
 | Device | (none) | `operator_hid` and `operator` (the operator's label). Device lists filter by them, and rankings group by them |
-| Device, site, circuit | (none) | a link to the record in hirdir, from a template in the configuration that holds `{hid}` |
+| Region, site, device, circuit | (none) | a link to the record in hirdir, built from hirdir's address in the configuration and its page for that kind of record. One template with `{hid}` can't do it: hirdir has a different page for each kind (corrected 2026-12-13) |
 
 vakr holds no owners, contacts or people. A page that needs them links to hirdir.
 
@@ -122,14 +122,17 @@ An interface's circuit annotation becomes hirdir's block of circuit fields:
 |---|---|---|
 | `circuit_hid` | the circuit's HID in hirdir | (none) |
 | `enterprise_circuit_id` | the enterprise's own ID, one value for the whole circuit | (none) |
-| `circuit_type` | from hirdir's list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other` | (none) |
+| `circuit_type` | from hirdir's list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other`. A team can edit that list, so vakr keeps another type as hirdir writes it | (none) |
 | `carrier`, `carrier_hid` | the primary carrier: a vendor's name and HID | `provider` |
 | `carrier_circuit_id` | the ID the primary carrier gives the circuit, as the carrier writes it | `circuit_id` |
-| `carriers` | the other carriers, each with `carrier`, `carrier_hid`, `role`, `side` and `carrier_circuit_id` | (none) |
 | `port_mbps`, `down_mbps`, `up_mbps` | the port's speed, and the download and upload rates the circuit is limited to, in Mbps, as the interface sees them. One rate alone applies in both directions. With none, the port's speed counts | `contracted_bps` |
 
 `is_wan_circuit` stays. `capacity_override_bps` stays, as vakr's own override of the rate
 it computes utilization against.
+
+**The primary carrier alone** (the Architect, 2026-12-12; hirdir P-347). A circuit may be
+made of segments, each with a carrier of its own. hirdir keeps those, and sends only the
+primary carrier, which answers for the circuit. So vakr has no list of the others.
 
 **Which rate each direction uses** (the Architect, 2026-12-12). Traffic is downloaded into
 an interface and uploaded out of it. So inbound traffic is compared with `down_mbps`, and
@@ -159,10 +162,13 @@ so it depends on the format and not on the version of hirdir's API.
 **Configuration.** `[inventory.source]` names `kind = "hirdir"`, where the bundle is (a
 file, or an HTTPS address), and `apply = "review"` (the default) or `"auto"`. For an HTTPS
 address it also names a credential reference, for a token of a hirdir service account
-with View-only.
+with View-only. A further setting names the SNMP credential that a new device gets, because
+hirdir never sends one (the Architect, 2026-12-13). Without it, vakr only pings the new
+device, and the plan names it. Appendix E.43 of the blueprint lists every setting and bound.
 
 **What vakr polls is decided in hirdir.** It is the records registered in hirdir with
-vakr's external system, as `pending` (asked for) or `registered` (confirmed). A person
+vakr's external system, as `pending` (asked for), `registered` (confirmed) or
+`not_reported` (missing from vakr's last report, which the next one puts right). A person
 asks by ticking vakr's box on the item's or the stack's page in hirdir (hirdir P-341). A
 registration that is `removed` disables the device. Nothing is deleted (META-009).
 
@@ -178,11 +184,15 @@ in each record's `registrations`, and names vakr as the bundle's `audience`.
 - its primary management address, or its FQDN;
 - its model (ADR-038);
 - its operator;
+- its form, such as a stack, which says in which file the report names it;
 - the circuits it is connected to, with the interface and side of each.
 
 **What the pull writes.**
-- It writes a file with the source's name, managed by that source:
+- It keeps the bundle on the node, and the records are managed by the source:
   `managed_by_kind = "file"`, `managed_by_source = "source:hirdir"`.
+- The source owns a fixed list of fields of each record, and not the whole record
+  (corrected 2026-12-13). A device from hirdir refuses a new name, and still takes a new
+  credential. Appendix E.43 has the list.
 - `vakr inventory plan` shows what would change, and `apply` applies it, as for any
   inventory file.
 - Pages show these records as managed in hirdir, with the link from decision 2, and
@@ -202,7 +212,8 @@ hirdir is the source of truth, and vakr follows.
 | Remove a device | An admin retires it, alone or in bulk | A person ends the registration in hirdir, and the next pull disables the device. vakr refuses to retire it |
 | Give a device its site | An admin sets it, for one device or in bulk | The site of its location in hirdir decides, and the next pull moves it. vakr refuses to move it |
 | Add, change or retire a region or a site | An admin does it in vakr | Done in hirdir. vakr refuses |
-| Credential, polling intervals, interest, maintenance | An admin sets them in vakr | The same: these are vakr's own |
+| Disable a device, or put it in maintenance | An admin does it in vakr | Either side can, and neither undoes the other's stop: the stricter of the two states counts (the Architect, 2026-12-13) |
+| Credential, polling intervals, interest | An admin sets them in vakr | The same: these are vakr's own |
 
 - **The web UI** leaves out each control that vakr would refuse, and links to the record
   in hirdir in its place.
@@ -215,7 +226,9 @@ hirdir is the source of truth, and vakr follows.
 1. A person registers vakr's devices in hirdir, in bulk from a file or with the box. They
    come in the bundle as `pending`.
 2. `vakr inventory plan` proposes a match for each device and site, by host name, FQDN,
-   address and site code. A match that is not unique is named, and not proposed.
+   address and site code, and for each region by its path or its name (added 2026-12-13:
+   a region's name is unique in its parent, so a second one of that name would be refused).
+   A match that is not unique is named, and not proposed.
 3. A person confirms the matches, one at a time or as a list. vakr stores each `hid`, and
    its next report tells hirdir vakr's `id`. No later pull works a match out again.
 4. A device or a site with no match stays in vakr, and the device is still polled. An
@@ -232,8 +245,11 @@ hirdir is the source of truth, and vakr follows.
 **Annotations from the source.**
 - An interface annotation from the source takes effect without the per-interface
   `vakr interface claim` of E.26, which was meant for hand-written files.
-- An annotation that an operator set through the API is a conflict. The plan names it
-  and does not overwrite it, as §22 says.
+- A circuit that a person typed in vakr passes to hirdir without a question where both say
+  the same, and a field that is blank in vakr is filled. Where a value differs, it is a
+  conflict, as §22 says: the plan shows both and overwrites nothing until a person confirms
+  (the way over was added 2026-12-13: when production joins, every circuit on record is one).
+- A circuit that hirdir does not have stays as it was typed, and the plan lists it.
 
 **`vakr inventory report`** sends hirdir what vakr sees:
 - It writes two JSON files under the shared names: one of items, and one of device
@@ -249,7 +265,7 @@ hirdir is the source of truth, and vakr follows.
 | reachable from every position | `online` |
 | reachable from some positions only, or with loss or latency over its threshold | `degraded` |
 | unreachable from every position, with fresh readings | `unreachable` |
-| stale or never polled, or `admin_state` `maintenance` | not given: the row only confirms the registration, and hirdir's value stays |
+| stale or never polled, or `admin_state` `maintenance` or `disabled` | not given: the row only confirms the registration, and hirdir's value stays |
 
 A device with no fresh reading still has its row, so that `complete` does not mark it
 as no longer reported. Missing data is never sent as down.
@@ -286,20 +302,23 @@ are checked against the names in vakr's SNMP simulator data (the Architect, 2026
 
 ### 8. Built in two parts
 
-The Architect, 2026-12-12. The pull needs parts of hirdir 0.9.20 that are designed and
-not built, and vakr's production install does not wait for them:
+The Architect, 2026-12-12. The pull needs parts of hirdir 0.9.20 that were designed and
+not built at that time, and vakr's production install did not wait for them:
 
 1. **Before the production install,** with no need of hirdir: the renamed fields, site
    codes, regions, and the circuit fields with their rates, typed by hand. Production
    then starts on the shared names and the final meaning of utilization. The blueprint's
    Appendix E.41 holds the bounds and the rules.
 2. **After hirdir 0.9.20:** the bundle, the pull, joining, the report, decisions 5 and 6,
-   and every field that only hirdir can fill: `hid`, `circuit_hid`, `carrier_hid`, the
-   other `carriers`, `hostname`, `fqdn`, the operator, and the link to hirdir (moved from
+   and every field that only hirdir can fill: `hid`, `circuit_hid`, `carrier_hid`,
+   `hostname`, `fqdn`, the operator, and the link to hirdir (moved from
    part 1 by the Architect, 2026-12-12: until the pull they would be empty). It needs from
    hirdir the bundle, the box (P-341), the interface of a circuit's device (P-330), a
    site's time zone (P-339), and the handover of a registration when a device is replaced
-   (P-332).
+   (P-332). hirdir 0.9.20 came out on 2026-12-12 with all of them. The blueprint's Appendix
+   E.43 holds the bounds and the rules. This part comes in two releases (the Architect,
+   2026-12-13): the link with hirdir first, both ways, and then decision 5, which only
+   other tools need.
 
 ## Alternatives
 
@@ -360,8 +379,9 @@ API writes to them. Those two halves meet with little new machinery.
 - **Registration-driven polling needs discipline in hirdir.** When a running vakr joins,
   its devices are registered in bulk, and a person confirms each first match (decision
   4). An unmatched device stays and is still polled, so nothing is lost at the start.
-- **The second part waits for hirdir 0.9.20.** Until then vakr's inventory is typed by
-  hand in production, and joins later by the steps of decision 4.
+- **A mistake in hirdir could stop the polling of many devices.** A person applies each
+  plan unless `apply` is `auto`, and `auto` waits for a person where a plan would stop more
+  than a set share of the devices (Appendix E.43).
 
 ## Security impact
 
@@ -370,15 +390,19 @@ API writes to them. Those two halves meet with little new machinery.
 - The pull's account in hirdir, for a bundle read over HTTPS, is View-only. The report's
   account has the Inventory role, but its imports are in the mode `update` and so create
   nothing.
-- Outbound HTTPS follows ADR-032, through the proxy and trusted CAs.
+- Outbound HTTPS follows ADR-032, through the proxy and trusted CAs. A token is never sent
+  to another host on a redirect.
+- vakr sends the default SNMP credential to each address that hirdir names. So `auto` with a
+  default credential needs a list of allowed networks (§15.5).
 - The integration reader opens a read-only door into vakr that does not exist today. It
   is a separate role with its own tokens, which can be revoked.
 
 ## Performance impact
 
-A pull reads one file, off the collection path. vakr refuses a bundle over a size limit,
-which Appendix E gets with the build. A report is two imports a run, at the discovery
-interval or slower, and is not on the collection path either.
+A pull reads one file, off the collection path. vakr refuses a bundle over a size limit
+(Appendix E.43). A report is two imports a run, once an hour, and is not on the collection
+path either. An hourly report keeps the status that hirdir shows at most about an hour old;
+the discovery interval, named here before, is a day.
 
 ## Compatibility and migration impact
 
@@ -436,7 +460,8 @@ interval or slower, and is not on the collection path either.
 
 ## Rollback and revisit criteria
 
-- With `[inventory.source]` removed, the generated file can be adopted as a hand-written
-  one (`vakr inventory adopt`), and vakr works alone again.
+- With `[inventory.source]` removed, `vakr inventory adopt` gives the records back to vakr:
+  an admin can change every field again, and vakr works alone. The HIDs stay, so a later
+  return needs no first match.
 - Revisit if hirdir 1.0.0 changes its import contract, or if sunstone needs a field vakr
   does not have.

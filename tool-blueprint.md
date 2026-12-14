@@ -707,6 +707,15 @@ Within a bucket, sort by severity, then most recent state change, then natural d
 | META-013 | Interfaces whose descriptions carry no keyword shall be classifiable in vakr itself: bulk select-and-tag in the web UI, CSV/TOML import, and `vakr interface tag`. Tags added in vakr are stored apart from description-derived tags, and a later description change never removes them. Device pages and the interface list offer a "not yet classified" filter (no annotation, a mark of Other included, and no keyword match), so NetOps can work through the remainder or decide to update device descriptions instead. |
 | META-014 | Regions shall be records. A region may be inside another region, never inside itself, within the depth in Appendix E.41. Lists of sites, devices, interfaces and WAN circuits, rankings, and dashboards shall filter by region, and a region includes every region inside it. A region that still holds a site or a region in use shall not be retired. |
 | META-015 | A site code shall be optional and unique among all sites without regard to case. vakr never fills in a blank code. A site's name shall be unique inside its region. A reference that matches two records shall be refused, and the message shall name both. |
+| META-016 | Regions, sites and devices shall store `hid`, the key of their record in hirdir, beside vakr's own `id`, and references to hirdir's other records shall be stored as `<name>_hid`. A `hid` shall be unique among records of its kind that are not retired. The API shall send both keys and find a device by either one (ADR-037, Appendix E.43). |
+| META-017 | With an inventory source configured, vakr shall take its regions, sites, devices and circuits from a bundle in the shared exchange format, from a file or over HTTPS. A bundle that is incomplete, invalid, too large, older than the one last applied, or written for another reader shall change nothing. Without a source, vakr shall work alone, and nothing shall change (Appendix E.43). |
+| META-018 | `vakr inventory plan` shall show every change that a source would make, and every record that waits, with the reason. `vakr inventory apply` shall make the changes in one transaction. A record that waits shall not hold back the others. |
+| META-019 | The first match of a vakr record with a source's record shall be proposed only where it is unique on both sides, and stored only after a person confirms it. A record with no match shall stay in vakr, and its device shall still be polled. |
+| META-020 | A source shall own the fields listed in Appendix E.43 of each record that it manages, and a change to one of them shall be refused with the source's name and a link to its record. The other fields shall stay open to an admin. With a source configured, no other channel shall add a device, a site or a region. |
+| META-021 | Both vakr and a source shall be able to disable a device or put it in maintenance, and neither shall undo the other's state. The stricter state counts. |
+| META-022 | Applying a source's plan without a person shall be off by default. Where it is on, a plan that would stop more devices than the share in Appendix E.43 shall wait for a person. |
+| META-023 | vakr shall report to hirdir the devices that it watches and what it sees of them. A device with no fresh reading shall be reported without a status, never as down. |
+| META-024 | Files, imports, claims and sources shall compare interface names by the one rule of the shared format. The stored name shall stay as the device reports it. |
 
 ### 8.3 Discovery requirements
 
@@ -2417,6 +2426,15 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | CFG-013 | Unit | Site codes and references | A repeated code is refused without regard to case; a blank code stays blank; two sites of one name in two regions are told apart by code or path, and the bare name is refused naming both paths | META-015 |
 | CFG-014 | Unit | Circuit fields | Rates keep two decimals, and a third decimal is refused, in every way a circuit can be changed; a blank rate stays blank in storage and in every answer | META-007 |
 | CFG-015 | Integration | Migration to regions and codes | Region texts become records with the same IDs on both nodes, repeated codes are cleared, and devices keep their sites | META-014, META-015, MIG-002 |
+| CFG-016 | Unit | Reading a bundle | Every valid example of the shared format is read and every invalid one is refused. A bundle that is cut off, too large, of mode `changes`, or for another audience is refused whole. An unknown field is ignored, and its name alone is logged | META-017 |
+| CFG-017 | Unit | Interface names | Every test vector of the shared format holds in files, imports, claims and the source; the forms marked as proposed are left out | META-024 |
+| CFG-018 | Integration | What hirdir says, and what vakr does | Each row of the first table of E.43 gives its result. A replaced `hid` keeps the device's `id` and history. A second apply of the same bundle changes nothing | META-016, META-018, META-009 |
+| CFG-019 | Integration | The first match | A match that is not unique is named and not proposed; nothing is joined before a person confirms it; a confirmed device keeps its `id`, history, credential and tags, with no gap in its polls; an unmatched one is still polled | META-019 |
+| CFG-020 | Contract | Who decides | Each field of the second table of E.43 is refused or allowed as it says, in the API, the command line and the web UI, with a source and without one; the stricter of two states counts, whichever side set it | META-020, META-021 |
+| CFG-021 | Integration | A bundle over HTTPS | A wrong token, a busy hirdir and a redirect to another host each leave the inventory as it was, with the reason. The other host gets no token, and no message, log or file holds one | META-017, SEC-003 |
+| CFG-022 | Integration | Applying without a person | `auto` does nothing before a first plan was applied by hand; a plan over the share waits, and the health check warns; `auto` with a default credential and no allowed networks is refused | META-022, SEC-015 |
+| CFG-023 | Contract | The report | Each row of the third table of E.43 gives its status, a device with no fresh reading has a row with none, a stack goes in the file of device groups, and the rows fit hirdir's OpenAPI document | META-023 |
+| CFG-024 | Integration | Leaving a source | `vakr inventory adopt` opens every field, keeps each device's state and each `hid`, and leaves no gap in the polls | META-020 |
 | CRED-001 | Security | Credential file permissions | Unsafe owner/mode is rejected in strict production mode and clearly warned in development mode | SEC-002, SEC-016 |
 | CRED-002 | Security | Redaction corpus | Secrets do not appear in repr, logs, exceptions, API, diagnostics, audit, or support bundle under forced failures | SEC-003, SEC-020 |
 | AUTH-001 | Unit | Role authorization matrix | Admin/operator/anonymous decisions match every protected use case | SEC-005, SEC-006, UI-007 |
@@ -3662,7 +3680,7 @@ Statuses: `Not started`, `In progress`, `Implemented`, `Verified`, `Deferred-app
 | ADR-034 | SNMP library (PySNMP v1arch asyncio), adapter guards, and simulators ([ADR-034](docs/adr/ADR-034-snmp-library-and-simulator.md)) | Proposed; implemented in milestone M3, awaiting owner review |
 | ADR-035 | Web presentation layer: static SvelteKit app, uPlot default charts, lazy ECharts for specialty charts, TanStack for server data and tables ([ADR-035](docs/adr/ADR-035-web-presentation-stack.md)) | Accepted 2026-10-21 (owner) |
 | ADR-036 | Dependency currency: the newest release of everything with no minimum age; a recorded exception only after a failed vakr test, revisited at the dependency's next release; the release gate runs when the release starts ([ADR-036](docs/adr/ADR-036-dependency-currency.md)) | Accepted 2026-10-27 (owner's direction); details for owner review |
-| ADR-037 | Inventory from hirdir: hirdir's HID as the key of a site, a device, an operator and a circuit; shared fields under hirdir's names; regions as records, with devices rolled up to sites and locations left in hirdir; a circuit's IDs and rates as hirdir and sunstone hold them; inventory pulled from hirdir and what vakr sees reported back; who decides what, alone and with hirdir; an integration reader ([ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md)) | Proposed 2026-11-26 (the owner's direction; details for review); revised 2026-12-12; to be built in two parts, the first before the production install (the Architect, 2026-12-12) |
+| ADR-037 | Inventory from hirdir: hirdir's HID as the key of a site, a device, an operator and a circuit; shared fields under hirdir's names; regions as records, with devices rolled up to sites and locations left in hirdir; a circuit's IDs and rates as hirdir and sunstone hold them; inventory pulled from hirdir and what vakr sees reported back; who decides what, alone and with hirdir; an integration reader ([ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md)) | Proposed 2026-11-26 (the owner's direction; details for review); revised 2026-12-12 and 2026-12-13; agreed tentatively 2026-12-13; built in two parts: the first is done (Appendix E.41), and Appendix E.43 holds the rules of the second |
 | ADR-038 | Observed hardware (ENTITY-MIB serial numbers and models), a copy of hirdir's catalog, a device's form (stack, cluster), and object sets matched by model and form ([ADR-038](docs/adr/ADR-038-observed-hardware-and-object-sets.md)) | Proposed 2026-11-26 (the owner's direction; details for review); after the 14-day parallel run (owner, 2026-11-26) |
 | ADR-039 | One master time zone for the whole application, as in hirdir and sunstone: `time.timezone`, `America/New_York` by default; every shown time and every file name in it, named; storage, the API, and machine output in UTC ([ADR-039](docs/adr/ADR-039-master-time-zone.md)) | Accepted 2026-12-10 (the Architect's decision) |
 
@@ -5012,3 +5030,128 @@ A **mark** is what a person or `inventory.toml` sets on one interface. A **keywo
 - **A policy rule sets no tier on the pages** (2026-12-13). META-012 puts rules after keywords, but only `vakr policy explain` uses a rule's `interest`, so its answer can differ from the page. In a rule, `high_priority = true` now means `high`, `false` means `secondary` as before, and an `interest = "primary"` line stays as it is.
 - **A keyword's `wan_circuit` and `sticky` count for the order alone.** An interface described as "WAN uplink" goes to Primary, at rank 2. It is not on the WAN page, and has no WAN label, until a person marks it as a WAN circuit. META-012 promises more. That needs a mark of "not a WAN circuit", or nobody could take such an interface off the WAN page.
 - **Descriptions are not read again every hour.** DISC-011 asks for that, and it is not built. An edited description counts at the next discovery.
+
+### E.43 Inventory from hirdir (ADR-037, part 2)
+
+vakr takes its regions, sites, devices and circuits from hirdir, and tells hirdir what it sees (META-016 to META-024). This is the second part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md). Without `[inventory.source]`, nothing changes: vakr works alone, as before. Decisions dated 2026-12-12 and 2026-12-13 are the Architect's; the others were taken with these rules, and the Architect agreed to them tentatively on 2026-12-13, with adjustments expected once the two systems work together. The rules came before the code, and [traceability](docs/traceability.md) says what is built.
+
+hirdir writes its records as one JSON file, a **bundle**, in the format of [netops-contract](https://github.com/robert-patrick-texas/netops-contract). A **tombstone** in it says that a record ended, and why. A **registration** says that vakr was asked to watch a device: a person ticks vakr's box on the device's page in hirdir.
+
+| Setting or bound | Value |
+|---|---|
+| `inventory.source.kind` | empty (the default: no source), or `hirdir` |
+| `inventory.source.bundle` | where the bundle is: an absolute path, or an `https://` address |
+| `inventory.source.audience` | `vakr`: the short name that vakr has in hirdir |
+| `inventory.source.token` | for an `https://` bundle: the name of the token in `[secrets]` of `credentials.toml`. Its account in hirdir is View-only |
+| `inventory.source.address` | hirdir's own `https://` address, for the links and the report. Empty: neither |
+| `inventory.source.report_token` | the name of the token for the report. Its account in hirdir has the Inventory role. Empty: no report |
+| `inventory.source.default_credential` | the SNMP credential that a new device gets (2026-12-13). Empty: vakr only pings the new device, and the plan names it |
+| `inventory.source.apply` | `review` (the default): a person applies each plan. `auto`: the timer applies it |
+| `inventory.source.auto_stop_percent` | 10, from 1 to 100: the brake of decision 14 |
+| `vakr-inventory.timer` | every hour, spread over 5 minutes; off until an admin enables it. It runs `vakr inventory sync`: pull, apply where `auto` is set, report |
+| Size of a bundle | 32 MiB. The largest inventory inside the bounds comes to about 28 MB, worked out from the format's examples |
+| Records in a bundle | 1,000 regions, 1,000 sites, 5,000 devices and 20,000 circuits, the bounds of E.26 and E.41. The size alone bounds the rest |
+| Fetching a bundle | 30 s for each read, and 5 minutes in all. When hirdir is busy (`503`), vakr tries twice more, after the wait that hirdir names, at most 60 s |
+| Waiting for hirdir to work a report | 10 minutes for each of the two files |
+| Kept on the node | `/var/lib/vakr/inventory/`: the last good bundle, and the results of the last pull, apply and report |
+| Metadata migration | 0013 |
+| `config_version` of the release | 4, as E.42 has it: part 2 only adds keys |
+
+**What hirdir says, and what vakr does.**
+
+| The bundle says | vakr does |
+|---|---|
+| A device is `pending`, `registered` or `not_reported` | Adds it, or goes on. The next report confirms it to hirdir |
+| A device is `removed`, or a tombstone says `not_shared` | Disables it, and keeps its history |
+| A tombstone says `retired`, `deleted` or `merged` (it is now a unit of a stack) | Retires it, and keeps its history |
+| A tombstone says `replaced`, and the new device is in the bundle | Gives the device the new `hid`. Its `id`, its graphs and vakr's own fields stay |
+| A tombstone says `replaced`, and the new device is not in the bundle | Disables it, and the plan says that the new one is not registered |
+| A device that had ended is in the bundle again | Takes it up again, with its history |
+| Nothing about a device, site or region that vakr has | Changes nothing. The plan lists a device |
+| A device with no site, or with no address | Keeps vakr's site or address, and the plan lists it. A new device with no address is not added |
+| A tombstone for a site or a region | Retires it. While something in use is in it, it stays, and the plan lists it |
+| A tombstone for a circuit, or a circuit that moved to another interface | Clears the circuit's fields on the interface that it left |
+| A rate of 0 | Reads it as blank (E.41) |
+
+**Who decides each field, for a record from hirdir.**
+
+| Record | hirdir decides; vakr refuses a change | vakr's own; an admin can change it |
+|---|---|---|
+| Region | name, code, parent, retired | description |
+| Site | name, code, region, time zone, retired | description |
+| Device | name, host name, FQDN, address, site, operator, form, hirdir's state, retired | credential, tags, groups, comment, vakr's state, polling and discovery intervals, reachability, address family |
+| Interface with a circuit from hirdir | the circuit's fields, and that it is a WAN circuit | tier, sticky, tags, comment, capacity override, display rank |
+
+**What vakr reports for each status** (E.2).
+
+| vakr sees | `observed_status` |
+|---|---|
+| OK, restarted, partial data, or SNMP failing while the device answers a ping | `online` |
+| Reachable from some positions only; packet loss or latency; or SNMP answers and a ping does not | `degraded` |
+| Down from every position that has a fresh reading | `unreachable` |
+| Unknown, never polled, disabled, or in maintenance | not given. The row only confirms the registration |
+
+Only positions with a fresh reading count, as in E.2. `observed_at` is the time of the newest reading that counted.
+
+**Reading a bundle.**
+
+1. **vakr reads a bundle, and not hirdir's API** (2026-12-12). vakr keeps its own copy of the format, its examples and its interface names in `contract/netops/`, from netops-contract's commit `7ad9423`. A build never fetches them.
+2. **A bad bundle is refused whole.** That is one that was cut off, is too large, breaks the format, or names a record that it doesn't hold. It is also one for another audience, from another producer, of another major version, or whose `mode` is not `full`: hirdir writes only full ones. A bundle older than the last one applied is refused too, because it would undo changes. The inventory stays as it is and polling goes on. The pull and `vakr check health` say why.
+3. **What vakr doesn't know, it leaves alone.** It ignores an unknown field and logs the name, never the value: at most 20 names, each cut at 64 characters. An unknown status or reason changes nothing, and the plan lists the record.
+4. **`null` clears a value; a field left out keeps it.** `null` means that hirdir has no value. A field left out says nothing. A device's site and address are the exception, in the table above.
+5. **The token goes to one host.** vakr follows a redirect only on the same host, over HTTPS. The token is never in a message, a log, or the kept files.
+
+**Keys.**
+
+6. **`hid` is a key beside vakr's `id`** (2026-12-12). Regions, sites and devices store `hid`. A device stores `operator_hid`, and an interface `circuit_hid` and `carrier_hid`. A `hid` is unique among records of its kind that are not retired. Once it is stored, no later pull matches that record by name again.
+7. **A new device takes the `id` that hirdir has for it,** where hirdir has one and vakr has no such device. So a vakr that was built again gets its old IDs back. Otherwise hirdir would refuse its report, because hirdir knows each device by its first ID.
+
+**The first match.**
+
+8. **What is compared.** For a region: its path, else its name. For a site: its code, else its name. For a device: vakr's `id` in hirdir's registration, else its names and its address. The names are `name`, `sysName`, the host name and the FQDN. Capitals don't count. vakr's retired records are compared too.
+9. **Only a match that is unique on both sides is proposed.** Where one record fits two, the plan names them all and proposes none.
+10. **A person confirms each match** (2026-12-12). `vakr inventory match` lists the proposals, what agrees and what differs. It confirms one, or every one with `--all`, which leaves out a match whose site or address differs. `vakr inventory match HID DEVICE` pairs two that were not proposed, and `--new HID` says that vakr doesn't have the device yet. A confirmed record belongs to hirdir from then on. Its `id`, graphs, credential and tags stay.
+11. **What waits for a person holds nothing else back.** A device with an open proposal is not added a second time. A device at a site with an open proposal waits for the site. vakr goes on polling its own devices all the while.
+12. **A device with no match stays in vakr** (2026-12-12). It is still polled, and an admin can change or retire it there. The plan lists every one.
+
+**The plan.**
+
+13. **`vakr inventory plan` and `apply` take `inventory.toml` first, then the bundle,** each in a transaction of its own. A problem in one doesn't hold the other back. Inside the bundle's part, a record that can't be applied waits and is listed with the reason, and the rest is applied. With a source, a missing `inventory.toml` is no error unless vakr holds records of that file.
+14. **`auto` has a brake.** A plan that would disable or retire more than one device, and more than `auto_stop_percent` of hirdir's devices that vakr polls, waits for a person. `vakr check health` then warns. By hand, `apply` asks first at the same share, and `--yes` answers. `auto` starts to work on a node only after a person has applied a plan there, so also after a promotion.
+15. **`auto` needs a list of allowed networks.** vakr sends the default credential to each address that hirdir names, and SNMPv2c sends it in clear text. So `vakr config validate` refuses `auto` with a default credential while `security.allowed_target_cidrs` is empty. An address outside the guardrails (15.5) is never applied, in either mode.
+16. **With a source, nothing else adds a device, a site or a region** (2026-12-12). This holds for the web UI, the API, the command line, an import and `inventory.toml`. The message says to tick vakr's box in hirdir. Records that vakr has already can still be changed, until they belong to hirdir.
+17. **Two hirdir devices of one name, or of one address, both wait** (2026-12-12). The plan names both. vakr requires its device names to be unique, and hirdir does not.
+18. **A device that ended gives up its name** when hirdir gives that name to another device. The end of its ID is put behind its name, and the plan shows it. Otherwise no replacement could have the name of the device before it.
+19. **Only the primary does this.** A peer refuses each of these commands and names its primary, and the timer does nothing there. The peer gets the result with the metadata (E.13).
+
+**Fields and states.**
+
+20. **The owner `source:hirdir` covers fields, not whole records.** The table above lists them. A refusal is 409 `managed_by_file`, as for `inventory.toml`, but its message names hirdir. A page leaves out the controls that vakr would refuse, and links to the record in hirdir instead.
+21. **Both hirdir and vakr can stop a device, and neither undoes the other's stop** (2026-12-13). A device stores `own_admin_state` and `source_admin_state`. `admin_state` is the stricter of the two: `retired`, then `disabled`, `maintenance` and `enabled`. The migration makes each device's present state vakr's own. An admin can change vakr's own state at any time. If hirdir's is stricter, the answer says that hirdir still stops the device. Where hirdir gives no state, vakr's own counts alone. Maintenance still polls (E.2).
+22. **Operators.** Device lists filter by operator, and rankings group by it.
+23. **Links.** vakr builds a link from `inventory.source.address` and hirdir's page for that kind of record. One template with `{hid}` can't do it: hirdir has a different page for an item, a stack, a site, a region and a circuit.
+
+**Circuits.**
+
+24. **A circuit lands on a device's interface by name,** compared by the one rule in `interface-names.json`. Files, imports and claims use the same rule from now on, and the stored name stays as the device reports it. vakr leaves out the forms that the file marks as proposed, as hirdir does. A name that fits no interface, or two, waits.
+25. **The rates are turned to the interface's side** (E.41, decision 12). On the Z side the two rates are swapped, and a blank rate becomes the port's speed.
+26. **An interface with a circuit from hirdir is a WAN circuit.** hirdir's circuits are carrier services, so each one belongs on the WAN page. When the circuit leaves the interface, the mark goes with it.
+27. **A circuit's type is kept as hirdir writes it,** up to 50 characters. A team can edit hirdir's list of types, so a fixed list in vakr would refuse a whole circuit. A type typed in vakr still comes from the list in E.41.
+28. **A circuit typed by hand passes to hirdir without a question where both agree.** A field that is blank in vakr is filled. Where a value differs, the plan shows both, and a person confirms with `vakr inventory match`. Until then vakr keeps what was typed. A typed circuit that hirdir doesn't have stays, and the plan lists it.
+29. **Two circuits on one interface both wait,** and so does a circuit with a device and no interface. The plan says what to correct in hirdir.
+
+**The report.**
+
+30. **Two files, sent as two imports:** one of items, and one of device groups, for stacks and clusters. hirdir takes a stack only in the second file. So vakr stores each device's `form` now, although only ADR-038 will show it. Each import has `system` set to the audience, the mode `update`, and `complete`. A file with no rows is not sent, because hirdir refuses it.
+31. **Every device with a `hid` has a row,** but for one that is retired or `removed`. The row gives `hid`, vakr's `id`, and the status and its time, where the table above gives one. Missing data is never sent as down.
+32. **A row that hirdir refuses doesn't stop the others.** `vakr check health` gives the number of refused rows and names the first five. Until they are put right, hirdir marks no device as no longer reported.
+
+**Leaving hirdir.**
+
+33. **`vakr inventory adopt` gives the records back to vakr,** once `[inventory.source]` is taken out of the configuration. Admins can then change every field. Each device keeps the state it had, so nothing starts or stops. The `hid`s stay, so that a later return needs no first match. Until `adopt` runs, hirdir's fields stay closed, and the refusal names the command.
+
+**Gaps.**
+
+- **The plan and the first match are on the command line alone.** The web UI shows whose a record is and links to it. It does not show the plan.
+- **What other tools read from vakr comes later** (2026-12-13): the integration reader, `sort=id` and the events feed (ADR-037, decision 5) are in the second release of part 2.
+- **hirdir's Integrations page says that hirdir's state sets vakr's.** Decision 21 replaces that, so the page needs a correction in hirdir.

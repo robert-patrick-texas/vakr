@@ -9,4 +9,9 @@ useDefault = true
 [allowlist]
 description = "Values that are never secrets"
 # Interface names: "access switch: ``GigabitEthernet0/0/0``" reads as an access key.
-regexes = ['''^[A-Za-z-]*Ethernet[0-9]+(?:[/.:][0-9]+)*$''']
+# So does `"key": "hundredgige1/0/49"` in interface-names.json, the table of the long forms
+# that are compared (META-024); both copies of it have these.
+regexes = [
+    '''^[A-Za-z-]*Ethernet[0-9]+(?:[/.:][0-9]+)*$''',
+    '''^[a-z]+(?:ethernet|gige)[0-9]+(?:[/.:][0-9]+)*$''',
+]

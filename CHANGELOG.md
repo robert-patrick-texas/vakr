@@ -4,21 +4,13 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.9.0 - 2026-12-14
+
+vakr can now take its regions, sites, devices and circuits from hirdir, follow it every hour, and tell it which devices it reaches. Interfaces have three tiers: High priority, Primary and Other. This release has breaking changes: read the Additional Notes before you update.
 
 ### New
 
-- **Interfaces have three tiers: High priority, Primary and Other** (META-011, Appendix E.42). Until now High priority and Primary were one thing.
-  - High priority interfaces show on the High-priority page, the overview and the kiosk, and in the device's Primary table. Primary ones show in that table alone. The rest are the device's Other interfaces.
-  - You can set an interface to High priority, Primary, Other, or Not marked: on its page in the web UI, through the API, with `vakr interface annotate --interest`, in `inventory.toml`, and in a CSV file.
-  - Everything that you marked before stays High priority. Move down to Primary what does not belong on the High-priority page.
-- **A keyword in an interface's description now puts it in the Primary table** (META-012). The packaged keywords are ISP, WAN and UPLINK. Until now a keyword only gave a tag. A mark always wins, and a keyword never gives High priority. See [the three tiers](docs/operations/policies.md#the-three-tiers).
-
-- **The first part of taking the inventory from [hirdir](https://github.com/robert-patrick-texas/hirdir)** (ADR-037, Appendix E.43; META-016, META-020, META-021). vakr can store what hirdir says of a record, and knows which fields hirdir decides. Nothing changes for a vakr that works alone.
-  - API: a device, a site and a region have `hid`, their key in hirdir, and a circuit has `circuit_hid` and `carrier_hid`. A device's record adds `hostname`, `fqdn`, `operator` and `form`.
-  - API: `GET /api/v1/devices?hid=` and `device-lookup?key=` find a device by its `hid`. Lists and rankings filter by `operator` and `circuit_hid`. In the web UI, `/devices?hid=` opens the device.
-  - API: a record has `closed_fields`, the fields that hirdir decides.
-- **vakr can take its regions, sites, devices and circuits from hirdir** (ADR-037, Appendix E.43; META-017, META-018). Set `[inventory.source]`, then run `vakr inventory pull`, look at `vakr inventory plan`, and run `vakr inventory apply`. [The guide](docs/operations/inventory.md#taking-the-inventory-from-hirdir) has the steps.
+- **vakr can take its regions, sites, devices and circuits from [hirdir](https://github.com/robert-patrick-texas/hirdir)** (ADR-037, Appendix E.43; META-017, META-018). Set `[inventory.source]`, then run `vakr inventory pull`, look at `vakr inventory plan`, and run `vakr inventory apply`. [The guide](docs/operations/inventory.md#taking-the-inventory-from-hirdir) has the steps.
   - The bundle comes over HTTPS, with a token of a View-only account, or from a file. A bad, old or foreign bundle changes nothing.
   - A record that can't be applied waits and is listed with the reason.
   - Health check `inventory_source`: warns when the last pull failed, and says why.
@@ -41,20 +33,30 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - The hourly timer sends the report. `vakr inventory report` sends it now, and `--dry-run` only shows it.
   - A device with no fresh reading is reported without a status, never as down. So is one that just got a new address or new hardware, until vakr has polled it.
   - Health check `inventory_source`: warns when a report failed, and names the devices that hirdir did not take.
+- **Interfaces have three tiers: High priority, Primary and Other** (META-011, Appendix E.42). Until now High priority and Primary were one thing.
+  - High priority interfaces show on the High-priority page, the overview and the kiosk, and in the device's Primary table. Primary ones show in that table alone. The rest are the device's Other interfaces.
+  - You can set an interface to High priority, Primary, Other, or Not marked: on its page in the web UI, through the API, with `vakr interface annotate --interest`, in `inventory.toml`, and in a CSV file.
+  - Everything that you marked before stays High priority. Move down to Primary what does not belong on the High-priority page.
+- **A keyword in an interface's description now puts it in the Primary table** (META-012). The packaged keywords are ISP, WAN and UPLINK. Until now a keyword only gave a tag. A mark always wins, and a keyword never gives High priority. See [the three tiers](docs/operations/policies.md#the-three-tiers).
+- API: the fields of a record from hirdir (Appendix E.43; META-016, META-021). A vakr that works alone leaves them empty.
+  - A device, a site and a region have `hid`, their key in hirdir, and a circuit has `circuit_hid` and `carrier_hid`. A device's record adds `hostname`, `fqdn`, `operator` and `form`.
+  - `GET /api/v1/devices?hid=` and `device-lookup?key=` find a device by its `hid`. Lists and rankings filter by `operator` and `circuit_hid`. In the web UI, `/devices?hid=` opens the device.
+  - A record has `closed_fields`, the fields that hirdir decides.
 - Developers: `make hirdir-test` runs a pair of vakr nodes against hirdir's own package ([system test with hirdir](docs/development/hirdir-tests.md)).
 
 ### Changed
 
 - API: a device's `admin_state` is the state that counts. The new `own_admin_state` is the one that you set in vakr, and `source_admin_state` is hirdir's (META-021). Without hirdir, the first two are always the same.
 - API: `circuit_type` in an answer can be a type that is not in vakr's list, because a team can add types in hirdir. A type sent to vakr still comes from vakr's list.
-- Metadata migration 0013 adds these fields, empty, and makes each device's state vakr's own (MIG-002).
-- **An interface's short and long names now mean the same interface** (META-024, Appendix E.43). Where the device reports `Gi0/0/1`, you can write `GigabitEthernet0/0/1` in `inventory.toml`, in an import, and in `vakr interface claim`, `annotate` and `tag`. The Ethernet types, Port-channel, Loopback, Vlan, Tunnel and Null have two forms. Before, only capitals could differ, and such an entry waited as "not discovered yet". vakr still shows the name that the device reports. **Check your `inventory.toml` before the update:** a file that lists one interface in two forms is now refused, as one that lists it twice always was. See [the inventory guide](docs/operations/inventory.md#interface-annotations-and-vakr-interface-claim).
+- **An interface's short and long names now mean the same interface** (META-024, Appendix E.43). Where the device reports `Gi0/0/1`, you can write `GigabitEthernet0/0/1` in `inventory.toml`, in an import, and in `vakr interface claim`, `annotate` and `tag`. The Ethernet types, Port-channel, Loopback, Vlan, Tunnel and Null have two forms. Before, only capitals could differ, and such an entry waited as "not discovered yet". vakr still shows the name that the device reports. A file that lists one interface in two forms is now refused, as one that lists it twice always was. See [the inventory guide](docs/operations/inventory.md#interface-annotations-and-vakr-interface-claim).
 - **Interface lists have a new order** (UI-006, TUI-006): High priority, then Primary that is sticky or a WAN circuit, then other Primary, then Other. Before, sticky interfaces and WAN circuits came first, whatever their tier. A sticky interface or a WAN circuit that is neither High priority nor Primary now stands first among the Other interfaces.
 - API: `interest` can be `high`. The filter `interest=primary` finds High priority interfaces too. An interface's annotation gives `interest` as its mark, which is `null` when it has none, and adds `keyword_interest` and `effective_interest`. In lists, the marker of a High priority interface is `high`, where it was `primary`.
 - The small interface graphs on a device's page and on dashboards (UI-016, TIME-003):
   - In, Out, and Errors follow the pointer and the slider, with the time under the slider. Before, they always showed the latest reading.
   - The numbers stand above the description, and the description is cut after two lines, so the graphs and the sliders line up across a row.
   - The time zone is named once above the graphs, not in each box.
+- Runtime: fastapi 0.168.1 (0.168.0), uvicorn 0.57.0 (0.56.0), platformdirs 4.15.0 (4.14.10), and linkify-it-py 2.2.1 (2.2.0). The web UI built into the package: SvelteKit 3.5.3 (3.5.2) and Svelte 5.61.0 (5.60.2) (TOOLS-002).
+- Developers: typescript-eslint 8.76.0 (8.75.0), eslint-plugin-jsdoc 65.8.2 (65.8.0), Prettier 3.10.3 (3.10.2), jsdom 31.3.0 (31.2.0), Vite 8.4.3 (8.4.2), and hypothesis 6.173.3 (6.173.2) (TOOLS-002).
 - Developers: the browser tests' container draws the pages in DejaVu Sans, the wide font of CI's runner, so a layout that only a wide font breaks fails before a push too (UI-011, WEB-T01 to WEB-T11). The first `make web-e2e` after this change builds the image again.
 
 ### Fixed
@@ -65,10 +67,15 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### Additional Notes
 
+- **Before you update, look through your `inventory.toml`** for an interface that is listed twice, once by its short name and once by its long one, such as `Gi0/0/1` and `GigabitEthernet0/0/1`. Remove one of the two entries. 0.8.0 took such a file, and this release refuses it. `vakr self-update` then fails and puts the previous release back by itself.
+- The update changes the configuration to `config_version` 4 and `metadata.db` to schema 13 (metadata migrations 0012 and 0013, MIG-002). It leaves `telemetry.db` as it is. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with 0.9.23. Without `[inventory.source]`, vakr works alone as before.
 - **In the first day after the update, interfaces move from Other to Primary:** those described as ISP, WAN or UPLINK that nobody marked. Each device's interfaces move at its next discovery. The High-priority page does not change. To keep an interface out of the Primary table, mark it Other.
 - **Don't import a CSV file that 0.8.0 or an older release exported, if it has an `interest` column.** There `primary` meant High priority, and `secondary` stood for every interface that nobody marked. Export again, or delete the column.
 - **`vakr config upgrade`, which self-update runs, changes `interest = "primary"` to `"high"` in the annotations of `inventory.toml`** (configuration migration 3 to 4). It leaves keywords and policy rules alone. A file that states no `config_version` counts as version 1, so vakr reads its `primary` as `high`. `interest = "secondary"` had no effect before. Now it marks the interface Other.
-- **Update both nodes of a pair.** Until both run this release, the peer keeps its last copy of the inventory and goes on polling.
+- Scripts that call the API: `interest=primary` now finds both upper tiers, and a High priority interface is `high` where it was `primary`. A saved dashboard that filters on High priority keeps its interfaces.
+- **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, keeps its last copy of the inventory, and goes on polling (MPOS-003).
+- **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-14). TypeScript 7.0 has no JavaScript API until 7.1, which is only a release candidate. typescript-eslint 8.76.0 refuses it (lint), SvelteKit 3.5.3 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.8.0 - 2026-12-12
 

@@ -278,6 +278,6 @@ def test_the_floor_release_comes_from_the_changelog() -> None:
     """
     entry = f"- {FLOOR_LOGIC_ENTRY} (E.14).\n"
     assert floor_release([f"Unreleased\n{entry}", "0.2.1 - 2026-10-20\nfixes\n"]) is None
-    sections = [f"1.1.0 - 2027-01-02\n{entry}", f"1.0.0 - 2027-01-01\n{entry}", "0.9.0 - x\n"]
+    sections = [f"1.1.0 - 2027-01-02\n{entry}", f"1.0.0 - 2027-01-01\n{entry}", "0.0.9 - x\n"]
     assert floor_release(sections) == (1, 0, 0)
     assert OLDEST_UPGRADE_SOURCE < (1, 0, 0)  # so additive migrations still need the marker

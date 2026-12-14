@@ -8,7 +8,8 @@ confirmation. One change covers at most 500 devices and is all or
 nothing: when `inventory.toml` manages any selected device, or any device
 fails its checks, nothing changes and the refusal names the devices. A
 selection lasts across pages until it is applied or cleared. Retired sites
-are not offered. Requests carry the CSRF token and are never retried.
+are not offered, and a device from hirdir can't be selected (META-020): the
+page gives only the rows that can. Requests carry the CSRF token and are never retried.
 
 Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} onClear={clear} />`
 -->
@@ -27,7 +28,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 	const NO_SITE = 'none';
 
 	interface Props {
-		/** The rows on this page. */
+		/** The rows on this page that can be selected. */
 		rows: DeviceRow[];
 		/** Selected device UUIDs, from any page. */
 		selected: string[];
@@ -160,7 +161,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 	</form>
 	<p id="bulk-devices-note" class="muted note">
 		At most {MAX} devices per change, all or nothing. Retiring stops polling and keeps history. Devices
-		that inventory.toml manages change only in the file.
+		that inventory.toml manages change only in the file, and devices from hirdir only there.
 	</p>
 	<p role="status" data-testid="bulk-devices-status">
 		{selected.length} selected.{#if outcome}

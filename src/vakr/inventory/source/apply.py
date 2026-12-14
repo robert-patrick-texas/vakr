@@ -3,6 +3,7 @@
 The plan holds each record as it should be stored, so this only writes. Two
 records may exchange a name, a code or a key in one plan, and a unique index
 applies to each write. So a key that another record takes is put aside first.
+A check, such as the brake (``brake``), may refuse the plan before it is written.
 
 Dependencies:
     vakr.inventory.source.planner, stored: The plan and what it was worked out from.
@@ -15,7 +16,7 @@ Example:
     >>> plan = apply_bundle(factory, bundle, Terms(), "cli:netops", clock)  # doctest: +SKIP
 """
 
-from collections.abc import Hashable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any
@@ -38,7 +39,8 @@ _STORES = {"region": "regions", "site": "sites", "device": "devices", "interface
 
 
 def apply_bundle(factory: MetadataUnitOfWorkFactory, bundle: Bundle, terms: Terms, actor: str,
-                 clock: Clock) -> SourcePlan:  # fmt: skip
+                 clock: Clock, check: Callable[[SourcePlan], None] = lambda _: None
+                 ) -> SourcePlan:  # fmt: skip
     """Plan a bundle against storage, and write the plan.
 
     Args:
@@ -47,17 +49,20 @@ def apply_bundle(factory: MetadataUnitOfWorkFactory, bundle: Bundle, terms: Term
         terms: What the configuration says.
         actor: Who applies, such as ``cli:netops``.
         clock: Time source.
+        check: Looks at the plan before anything is written, and raises to refuse it.
 
     Returns:
         SourcePlan: What was written, and what waits.
 
     Raises:
+        Exception: What ``check`` raises; nothing is written.
         DomainError: If storage refuses a write, such as a record that somebody changed
             meanwhile; nothing is written.
     """
     now = clock.now_utc()
     with factory() as uow:
         plan = make_source_plan(bundle, load_stored(uow), terms, now)
+        check(plan)
         if plan.changes:
             _write(uow, plan, actor, now)
             uow.commit()

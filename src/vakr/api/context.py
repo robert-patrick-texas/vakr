@@ -37,6 +37,7 @@ from vakr.api.errors import ApiError
 from vakr.api.settings import ApiSettings
 from vakr.auth import AuthServices
 from vakr.config.node import NodeSettings
+from vakr.inventory.upstream import Upstream
 from vakr.inventory.validate import Checks
 from vakr.metrics.service import MetricsService
 from vakr.operations import OperationService
@@ -151,6 +152,7 @@ class ApiContext:
         inventory_checks: Credential names and target guardrails for manual device
             edits, read at each edit (``checks_for``); tests and schema builds get none.
         promotion: Reads this node's newest promotion for the partner (E.39), or ``None``.
+        upstream: The inventory source that adds the records, or ``None`` (E.43 #16).
     """
 
     auth: AuthServices
@@ -172,6 +174,7 @@ class ApiContext:
     observations: ObservationSource | None = None
     inventory_checks: Callable[[], Checks] = field(default=lambda: NO_CHECKS)
     promotion: Callable[[], dict[str, str | None] | None] = lambda: None
+    upstream: Upstream | None = None
 
 
 def get_context(request: Request) -> ApiContext:

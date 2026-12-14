@@ -11,7 +11,7 @@ Example: `<SiteForm record={null} onSaved={show} />` (add) or `<SiteForm {record
 	const FIELDS = [
 		['name', 'Name', 'Unique in its region, retired sites included.'],
 		['code', 'Code', 'Optional, such as DAL1. Unique; capitals don’t count.'],
-		['region', 'Region', 'The region it is in. Admins add regions on the Sites page.'],
+		['region', 'Region', 'The region it is in. The Sites page lists them.'],
 		[
 			'time_zone',
 			'Time zone',

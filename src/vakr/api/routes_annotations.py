@@ -69,7 +69,7 @@ def _editor(context: ApiContext) -> AnnotationEditor:
     Raises:
         None
     """
-    return AnnotationEditor(context.metadata, context.clock)
+    return AnnotationEditor(context.metadata, context.clock, context.upstream)
 
 
 @router.get("/interfaces/{interface_uuid}/annotation", response_model=AnnotationOut,

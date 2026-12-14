@@ -8,6 +8,8 @@ Operators are told who can add devices; the API refuses them anyway.
 <script lang="ts">
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
+	import AddedThere from '#lib/inventory/AddedThere.svelte';
+	import { inventorySource } from '#lib/inventory/source.ts';
 	import DeviceForm from '#lib/inventory/DeviceForm.svelte';
 	import SavedNotice from '#lib/inventory/SavedNotice.svelte';
 
@@ -21,6 +23,8 @@ Operators are told who can add devices; the API refuses them anyway.
 {#if added}
 	<SavedNotice record={added} created={true} />
 	<p><button type="button" onclick={() => (added = null)}>Add another device</button></p>
+{:else if isAdmin() && inventorySource()}
+	<AddedThere places={false} />
 {:else if isAdmin()}
 	<p class="muted">
 		Devices you add here are managed in vakr, not in <code>inventory.toml</code>. Collectors

@@ -82,7 +82,7 @@ def _editor(context: ApiContext) -> RegionEditor:
     Raises:
         None
     """
-    return RegionEditor(context.metadata, context.clock)
+    return RegionEditor(context.metadata, context.clock, context.upstream)
 
 
 def regions_page(context: ApiContext, page: PageRequest) -> dict[str, Any]:

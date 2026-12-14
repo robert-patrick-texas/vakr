@@ -292,4 +292,6 @@ def device_row(
         positions=tuple(p for s in seen if (p := _position_view(s)) is not None),
         hid=device.hid,
         operator=device.from_source.operator,
+        source=device.managed_by.label if device.managed_by.is_source else None,
+        form=device.from_source.form,
     )

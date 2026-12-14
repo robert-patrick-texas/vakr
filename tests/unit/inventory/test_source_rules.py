@@ -166,6 +166,31 @@ def test_cfg018_a_tombstone_that_retires_is_never_made_milder() -> None:
     assert world.device("r1").admin_state is AdminState.RETIRED
 
 
+def test_cfg018_the_device_before_a_retired_one_is_retired_too() -> None:
+    """CFG-018: vakr has two of a line, and the newer one's own tombstone ends it.
+
+    The box of the hardware after both is cleared. That says nothing of the older one: what
+    took its place ended for good, as it would without that hardware in the bundle.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    tombs = [tomb("device", 1, "replaced", 2), tomb("device", 2, "retired")]
+    heir = device(3, "c", "192.0.2.3", replaces=(2, 1), status="removed")
+    for rows in ([heir], []):
+        world = World()
+        world.apply(doc(devices=[device(1, "a", "192.0.2.1"), device(2, "b", "192.0.2.2")]))
+        world.apply(doc(devices=rows, tombstones=tombs))
+        states = {name: world.device(name).admin_state for name in ("a", "b")}
+        assert states == dict.fromkeys(("a", "b"), AdminState.RETIRED)
+
+
 def test_cfg018_the_last_hardware_decides_how_a_device_ends() -> None:
     """CFG-018, rows 2 and 10: R2 is retired and R3 was cleared, so R1 is disabled.
 

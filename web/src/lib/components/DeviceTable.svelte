@@ -7,7 +7,8 @@ Attention, then Active, then Offline/Retired, then severity and natural
 name (7.7). Sortable headers ask the API for its other orders (name, site,
 age). Values from stale evidence say "(stale)" in text; a missing value
 says why. `onSelect` adds a labelled checkbox per row for bulk moves and
-retirements (E.37).
+retirements (E.37); a device from hirdir has none, because vakr may do neither
+with it (META-020).
 
 Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 -->
@@ -44,12 +45,14 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 </script>
 
 {#snippet pick(r: DeviceRow)}
-	<input
-		type="checkbox"
-		aria-label="Select {r.name}"
-		checked={selected.includes(r.device_id)}
-		onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
-	/>
+	{#if !r.source}
+		<input
+			type="checkbox"
+			aria-label="Select {r.name}"
+			checked={selected.includes(r.device_id)}
+			onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet status(r: DeviceRow)}

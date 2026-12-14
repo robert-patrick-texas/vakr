@@ -25,6 +25,7 @@ from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.inventory import Device
 from vakr.domain.source import HIRDIR, FromSource
 from vakr.domain.users import Role
+from vakr.inventory.upstream import Upstream
 from vakr.inventory.validate import Checks
 
 HID, OPERATOR, CIRCUIT, CARRIER = uuid7(), uuid7(), uuid7(), uuid7()
@@ -64,6 +65,7 @@ def served() -> Served:
     """
     kit = ApiKit.create()
     kit.context.inventory_checks = lambda: Checks(frozenset({"network-v2c"}))
+    kit.context.upstream = Upstream("https://hirdir.example.net")
     fleet = kit.fleet
     region = fleet.add("regions", samples.region("Americas", managed_by=HIRDIR, hid=uuid7()))
     site = fleet.add("sites", samples.site("Alpha", code="exa", region_id=region.id,
@@ -224,8 +226,80 @@ def test_cfg020_a_refusal_names_hirdir_and_each_field(served: Served) -> None:
     answer = served.client.patch(url, json={"version": 1, "name": "x", "comment": "y"})
     body = answer.json()
     assert (answer.status_code, body["code"]) == (409, "managed_by_file")
-    why = ("hirdir decides what this would change, so change it there (META-020). If vakr doesn't "
-           "follow hirdir any more, run `vakr inventory adopt` first")  # fmt: skip
+    why = ("hirdir decides what this would change, so change it there, at "
+           f"https://hirdir.example.net/groups/{HID} (META-020)")  # fmt: skip
     assert body["message"] == f"device edge1: {why}"
     assert [(f["field"], f["message"]) for f in body["fields"]] == [
         ("body.name", "managed by hirdir")]  # fmt: skip
+
+
+def test_cfg020_the_session_says_who_adds_records_and_where_their_pages_are(served: Served) -> None:
+    """META-020, E.43 #16, #23: one answer, from which the web UI leaves out and links.
+
+    Args:
+        served: The API.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    source = served.client.get("/api/v1/auth/session").json()["inventory_source"]
+    assert source["name"] == "hirdir"
+    row = next(r for r in served.client.get("/api/v1/devices").json()["rows"] if r["hid"])
+    assert (row["source"], row["form"]) == ("hirdir", "stack")
+    page = source["pages"][row["form"]] + row["hid"]
+    assert page == f"https://hirdir.example.net/groups/{HID}"
+    mine = next(r for r in served.client.get("/api/v1/devices").json()["rows"] if not r["hid"])
+    assert (mine["source"], mine["form"]) == (None, None)
+    wall = {"Authorization": f"Bearer {served.kit.kiosk_token()}"}
+    kiosk = served.kit.client().get("/api/v1/auth/session", headers=wall).json()
+    assert (kiosk["kind"], kiosk["inventory_source"]) == ("kiosk", None)
+    served.kit.context.upstream = None
+    assert served.client.get("/api/v1/auth/session").json()["inventory_source"] is None
+
+
+def test_cfg020_nothing_is_added_beside_hirdir(served: Served) -> None:
+    """E.43 #16: 409 ``refused``, with what to do in hirdir.
+
+    Args:
+        served: The API.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    for path, body in (("devices", {"name": "r9", "address": "192.0.2.99"}),
+                       ("sites", {"name": "fra1"}), ("regions", {"name": "EMEA"})):  # fmt: skip
+        answer = served.client.post(f"/api/v1/{path}", json=body)
+        assert (answer.status_code, answer.json()["code"]) == (409, "refused")
+        assert answer.json()["message"].startswith(f"hirdir adds the {path}")
+        assert "tick vakr's box on" in answer.json()["message"]
+
+
+def test_cfg020_every_refusal_links_to_hirdir(served: Served) -> None:
+    """META-020, E.43 #20, #23: a retirement, a move, and a change of the circuit too.
+
+    Args:
+        served: The API.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    device, port = f"/api/v1/devices/{served.theirs.id}", f"/api/v1/interfaces/{served.port}"
+    chosen = {"devices": [str(served.theirs.id)]}
+    for method, path, body, page in (
+        ("DELETE", device, None, f"groups/{HID}"),
+        ("POST", "/api/v1/devices/move", {**chosen, "site": None}, f"groups/{HID}"),
+        ("POST", "/api/v1/devices/retire", chosen, f"groups/{HID}"),
+        ("PATCH", f"{port}/annotation", {"version": 1, "carrier": "x"}, f"circuits/{CIRCUIT}"),
+    ):
+        answer = served.client.request(method, path, json=body)
+        assert answer.status_code == 409, path
+        assert f"there, at https://hirdir.example.net/{page} " in answer.json()["message"], path

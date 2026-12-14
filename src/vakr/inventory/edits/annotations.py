@@ -43,6 +43,7 @@ from vakr.inventory.edits.fields import changed_field, only_keys
 from vakr.inventory.edits.ownership import require_api_owner, require_open_circuit
 from vakr.inventory.edits.records import FROM_VAKR, AnnotationRecord, annotation_record, audit
 from vakr.inventory.plan_model import diff
+from vakr.inventory.upstream import Upstream
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -69,12 +70,14 @@ def _found(uow: MetadataUnitOfWork, interface_id: InterfaceId) -> Interface:
 class AnnotationEditor:
     """Manual interface annotation writes and the record reads they need."""
 
-    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock) -> None:
+    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock,
+                 upstream: Upstream | None = None) -> None:  # fmt: skip
         """Bind the editor.
 
         Args:
             metadata: Opens metadata units of work.
             clock: Time source for ``updated_at`` and the audit events.
+            upstream: The inventory source, if there is one (E.43).
 
         Returns:
             None
@@ -84,6 +87,7 @@ class AnnotationEditor:
         """
         self._metadata = metadata
         self._clock = clock
+        self._upstream = upstream
 
     def get(self, interface_id: InterfaceId) -> AnnotationRecord | None:
         """Return an interface's owned fields.
@@ -132,9 +136,9 @@ class AnnotationEditor:
                             ("tags", before.tags, entry.tags),
                             ("comment", iface.comment, entry.comment)])  # fmt: skip
             name = f"{before.device} {iface.if_name or iface.if_descr}"
-            require_api_owner("interface", name, iface.managed_by,
-                              [changed_field(d) for d in details])  # fmt: skip
-            require_open_circuit(name, have, details)
+            changed = [changed_field(d) for d in details]
+            require_api_owner("interface", iface, changed, self._upstream, name)
+            require_open_circuit(name, iface, details, self._upstream)
             if not details:
                 return before
             at = max(self._clock.now_utc(), iface.updated_at)

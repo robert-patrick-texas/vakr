@@ -1,7 +1,7 @@
 """``vakr inventory validate|plan|apply|list``: the file-managed inventory (META-008, META-010).
 
-``vakr inventory pull``, ``match`` and ``adopt`` (hirdir's inventory, E.43) live in
-``vakr.cli.inventory_pull`` and ``inventory_match``.
+``vakr inventory pull``, ``sync``, ``match`` and ``adopt`` (hirdir's inventory, E.43)
+live in ``vakr.cli.inventory_pull``, ``inventory_sync`` and ``inventory_match``.
 ``vakr inventory rediscover`` and ``operations`` (manual rediscovery,
 DISC-003) live in ``vakr.cli.inventory_ops``, and ``import`` and ``export``
 (CSV and TOML bulk inventory, E.38) in ``vakr.cli.inventory_bulk``; both
@@ -57,6 +57,7 @@ from vakr.cli.inventory_support import (
     open_store,
     require_store,
 )
+from vakr.cli.inventory_sync import register_sync
 from vakr.cli.node_guard import refused_on_peer
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.errors import InventoryError, render_issues
@@ -111,11 +112,14 @@ def register(subparsers: SubParsers) -> None:
         action = actions.add_parser(name, parents=[common], help=text)
         action.add_argument("--json", action="store_true", help="print JSON instead of text")
         action.set_defaults(func=func)
+        if name == "apply":
+            action.add_argument("--yes", action="store_true",
+                                help="don't ask before many of hirdir's devices stop")  # fmt: skip
     listing = actions.add_parser("list", help="list stored devices and who manages them")
     listing.add_argument("--json", action="store_true", help="print JSON instead of text")
     listing.add_argument("--all", action="store_true", help="include retired devices")
     listing.set_defaults(func=run_list)
-    for add in (register_source, register_match, register_operations, register_bulk):
+    for add in (register_source, register_sync, register_match, register_operations, register_bulk):
         add(actions)
 
 

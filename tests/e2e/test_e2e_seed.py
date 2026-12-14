@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from tests.e2e.fleet import EXPECTED_ORDER
+from tests.e2e.joined import ADDRESS
 from tests.e2e.seed import ADMIN_USER, DISPLAY_ZONE, OPERATOR_USER, Install, build_install
 from tests.e2e.telemetry import GAP_MINUTES, LOSS_OFFSETS, OPER_DOWN_MINUTES
 from tests.unit.api.api_testkit import peer_client
@@ -224,3 +225,34 @@ def test_live_collector_writes_one_poll_a_minute(served: tuple[Install, Any]) ->
     assert collector.last_poll == install.anchor + timedelta(minutes=2)
     rows = client.get("/api/v1/devices", params={"limit": 50}).json()["rows"]
     assert {r["name"]: r["status"]["label"] for r in rows}["branch3"] == "Down"
+
+
+def test_meta020_the_hirdir_scenario_is_read_from_the_configuration(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """META-020, E.43 #23: a real API process knows the source, and who manages which device.
+
+    Args:
+        tmp_path_factory: Temporary directories.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    passwords = {ADMIN_USER: new_password(), OPERATOR_USER: new_password()}
+    hashing = Passwords(cheap_hasher())
+    install = build_install(tmp_path_factory.mktemp("e2e"), 18998, "hirdir", passwords, hashing)
+    parts = build_parts(install.paths, passwords=hashing)
+    try:
+        client = peer_client(create_app(parts.context), Role.ADMIN)
+        source = client.get("/api/v1/auth/session").json()["inventory_source"]
+        assert source["pages"]["circuit"] == f"{ADDRESS}/circuits/"
+        rows = client.get("/api/v1/devices").json()["rows"]
+        assert {r["name"] for r in rows if r["source"]} == {"core1", "access2"}
+        assert client.post("/api/v1/sites", json={"name": "x"}).status_code == 409
+    finally:
+        parts.close()
+        if install.collector is not None:
+            install.collector.close()

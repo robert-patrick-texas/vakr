@@ -626,8 +626,8 @@ type = "enum"
 choices = ["", "hirdir"]
 default = ""
 since = "0.8.0"
-reload = "live"
-description = "Where vakr takes its inventory from (META-017, Appendix E.43). Empty: vakr works alone, and admins keep the inventory. hirdir: regions, sites, devices and circuits come from the bundle that hirdir writes for vakr. Pull it with vakr inventory pull, look at vakr inventory plan, and apply it with vakr inventory apply."
+reload = "restart"
+description = "Where vakr takes its inventory from (META-017, Appendix E.43). Empty: vakr works alone, and admins keep the inventory. hirdir: regions, sites, devices and circuits come from the bundle that hirdir writes for vakr, and nothing else adds one. Pull it with vakr inventory pull, look at vakr inventory plan, and apply it with vakr inventory apply. The commands read this option each time they run; vakr-api reads it when it starts."
 
 [[options]]
 key = "inventory.source.bundle"
@@ -635,7 +635,7 @@ type = "str"
 default = ""
 since = "0.8.0"
 reload = "live"
-description = "Where the bundle is: an absolute path that the vakr user can read, or an https:// address, for example https://hirdir.example.net/api/v1/exports/netops?audience=vakr. A redirect is not followed."
+description = "Where the bundle is: an absolute path that the vakr user can read and that is not under /tmp or /var/tmp, which the timer does not see; or an https:// address, for example https://hirdir.example.net/api/v1/exports/netops?audience=vakr. A redirect is not followed."
 
 [[options]]
 key = "inventory.source.audience"
@@ -655,12 +655,39 @@ reload = "live"
 description = "For an https:// bundle: the name of hirdir's token in [secrets] of credentials.toml, never the token itself. Its account in hirdir needs View-only."
 
 [[options]]
+key = "inventory.source.address"
+type = "str"
+default = ""
+since = "0.8.0"
+reload = "restart"
+description = "hirdir's own https:// address, for example https://hirdir.example.net. The web UI and each refused edit then link to the record in hirdir. Empty: no links. vakr-api reads this option when it starts."
+
+[[options]]
 key = "inventory.source.default_credential"
 type = "str"
 default = ""
 since = "0.8.0"
 reload = "live"
 description = "Name of the SNMP credential that a new device from hirdir gets. hirdir never sends one. Empty: vakr only pings a new device until an admin names a credential, and the plan says so."
+
+[[options]]
+key = "inventory.source.apply"
+type = "enum"
+choices = ["review", "auto"]
+default = "review"
+since = "0.8.0"
+reload = "live"
+description = "Who applies a plan of hirdir's changes (META-022, Appendix E.43). review: a person runs vakr inventory apply. auto: vakr inventory sync, which vakr-inventory.timer runs every hour, applies it too, once a person has applied a plan on this node. auto needs a list in security.allowed_target_cidrs."
+
+[[options]]
+key = "inventory.source.auto_stop_percent"
+type = "int"
+min = 1
+max = 100
+default = 10
+since = "0.8.0"
+reload = "live"
+description = "A plan that would stop more than one device, and more than this share of hirdir's devices that vakr polls, waits for a person. With auto, vakr check health then warns. By hand, vakr inventory apply asks first. 100 never waits."
 
 [[options]]
 key = "security.allowed_target_cidrs"

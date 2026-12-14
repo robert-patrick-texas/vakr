@@ -11,7 +11,9 @@ message beside its input:
   naming the managing file and ``vakr inventory apply``, fields
   ``body.<field>`` for each field the change would have touched;
 - ``SiteInUseError`` (E.37): 409 ``refused``, the message saying how many
-  devices still name the site.
+  devices still name the site;
+- ``AddedElsewhereError`` (E.43 #16): 409 ``refused``, the message saying to
+  tick vakr's box in hirdir.
 
 Every other failure (404, a stale version's 409 ``conflict``, storage) goes
 to the shared handlers unchanged.
@@ -37,6 +39,7 @@ from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.region_writes import RegionInUseError
 from vakr.inventory.edits.site_writes import SiteInUseError
 from vakr.inventory.errors import InventoryError, Issue
+from vakr.inventory.upstream import AddedElsewhereError
 
 __all__ = ["Issue", "edit_call", "problems"]
 
@@ -81,5 +84,5 @@ async def edit_call[T](function: Callable[..., T], *args: object, **kwargs: obje
         why = f"managed by {exc.source}"
         fields = [FieldProblem(f"body.{f}", why) for f in exc.fields]
         raise ApiError(409, "managed_by_file", str(exc), fields=fields) from None
-    except (SiteInUseError, RegionInUseError) as exc:
+    except (SiteInUseError, RegionInUseError, AddedElsewhereError) as exc:
         raise ApiError(409, "refused", str(exc)) from None

@@ -50,6 +50,7 @@ from vakr.inventory.placing import Placed
 from vakr.inventory.plan import device_diff
 from vakr.inventory.reads import all_devices
 from vakr.inventory.snapshot import StoredDevice
+from vakr.inventory.upstream import Upstream, way_out
 from vakr.inventory.validate import Checks
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
@@ -74,12 +75,14 @@ class BulkOutcome:
     unchanged: tuple[DeviceId, ...]
 
 
-def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId]) -> list[Device]:
+def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId], upstream: Upstream | None
+           ) -> list[Device]:  # fmt: skip
     """Check the selection's bounds and read every device it names.
 
     Args:
         uow: The open unit of work.
         device_ids: The selection.
+        upstream: The inventory source, if there is one.
 
     Returns:
         list[Device]: The devices, in request order.
@@ -104,7 +107,8 @@ def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId]) -> list[Devi
         first = owned[0][1]
         name = first.name + (f" and {len(owned) - 1} more" if len(owned) > 1 else "")
         raise FileManagedError("device", name, first.managed_by,
-                               [f"devices[{n}]" for n, _ in owned])  # fmt: skip
+                               [f"devices[{n}]" for n, _ in owned],
+                               way_out(upstream, first))  # fmt: skip
     return found
 
 
@@ -167,14 +171,15 @@ def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, check
 class DeviceBulkEditor:
     """Moves and retirements of many devices in one unit of work."""
 
-    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock, checks: ChecksSource
-                 ) -> None:  # fmt: skip
+    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock, checks: ChecksSource,
+                 upstream: Upstream | None = None) -> None:  # fmt: skip
         """Bind the editor.
 
         Args:
             metadata: Opens metadata units of work.
             clock: Time source for ``updated_at`` and the audit events.
             checks: Returns credential names and target guardrails when called.
+            upstream: The inventory source, if there is one (E.43).
 
         Returns:
             None
@@ -185,6 +190,7 @@ class DeviceBulkEditor:
         self._metadata = metadata
         self._clock = clock
         self._checks = checks
+        self._upstream = upstream
 
     def move(self, device_ids: Sequence[DeviceId], site: str | None, *, actor: str,
              request_id: str | None = None) -> BulkOutcome:  # fmt: skip
@@ -207,7 +213,7 @@ class DeviceBulkEditor:
         """
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            found = _found(uow, device_ids)
+            found = _found(uow, device_ids, self._upstream)
             places = stored_places(uow)
             sites = places.site_names
             _require_site(sites, site)
@@ -236,7 +242,7 @@ class DeviceBulkEditor:
         """
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            found = _found(uow, device_ids)
+            found = _found(uow, device_ids, self._upstream)
             changed = [d.id for d in found if d.admin_state is not AdminState.RETIRED]
             sites = load_site_names(uow)
             for device in found:

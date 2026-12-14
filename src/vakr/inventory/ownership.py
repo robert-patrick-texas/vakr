@@ -5,10 +5,12 @@ device in the file keeps its identity and history (META-001); an entry
 without one manages the record with its name. A file may only manage
 records it created: an entry that lands on an API-managed record, or a
 device address an API-managed device already polls, is an error that
-names both sides, never a silent takeover (CONF-008).
+names both sides, never a silent takeover (CONF-008). With an inventory source,
+such as hirdir, a file may create no record at all (META-020).
 
 Dependencies:
     vakr.inventory.snapshot: Stored records.
+    vakr.inventory.upstream: The inventory source, if there is one.
 
 Safety:
     Pure.
@@ -20,15 +22,17 @@ Example:
     (None, None)
 """
 
-from collections.abc import Callable
-from typing import Protocol
+from collections.abc import Callable, Mapping
+from typing import Any, Protocol
 from uuid import UUID
 
 from vakr.domain.enums import AdminState
 from vakr.domain.ownership import ManagedBy
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
+from vakr.inventory.placing_match import Spot
 from vakr.inventory.snapshot import Snapshot, StoredDevice
+from vakr.inventory.upstream import Upstream, added_there
 
 CONF008 = "remove the entry from the file, which can't take this record over (CONF-008)"
 """What an operator does about a file entry for an API-managed record. Retiring the record
@@ -151,3 +155,31 @@ def ownership_problems(inv: InventoryFile, snapshot: Snapshot, problems: list[Is
         if other is not None and (same is None or other.id != same.id):
             problems.append(Issue(f"{d.at}.address", f"already polled as {other.managed_by} "
                                   f"device {other.device.name!r}; {CONF008_ADDRESS}"))  # fmt: skip
+
+
+def addition_problems(inv: InventoryFile, snapshot: Snapshot, places: Mapping[str, Spot[Any]],
+                      upstream: Upstream | None, problems: list[Issue]) -> None:  # fmt: skip
+    """Refuse each entry that would add a record which only the source adds (E.43 #16).
+
+    Args:
+        inv: The file.
+        snapshot: Stored records.
+        places: Where the file's regions and sites are, by the location of the entry.
+        upstream: The inventory source, if there is one.
+        problems: Problems are appended here. An entry whose name has one already gets no second.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    if upstream is None:
+        return
+    new = [(kind, e.at) for kind, entries in (("region", inv.regions), ("site", inv.sites))
+           for e in entries if places[e.at].stored is None]  # fmt: skip
+    new += [("device", d.at) for d in inv.devices if match_device(d, snapshot) == (None, None)]
+    told = {p.path for p in problems}
+    problems += [Issue(f"{at}.name", f"{why}. Until then, take the entry out of the file")
+                 for kind, at in new if f"{at}.name" not in told
+                 and (why := added_there(upstream, kind))]  # fmt: skip

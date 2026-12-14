@@ -32,7 +32,7 @@ import argparse
 from typing import Any
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
-from vakr.cli.device_edit_support import fields_from, print_record
+from vakr.cli.device_edit_support import edit_upstream, fields_from, print_record
 from vakr.cli.inventory_support import EXIT_OK, guarded, local_actor, require_store
 from vakr.cli.node_guard import refused_on_peer
 from vakr.domain.circuits import RATE_FIELDS, mbps_from_text
@@ -157,7 +157,7 @@ def run_annotate(args: argparse.Namespace) -> int:
     try:
         factory = sqlite_uow_factory(store)
         [iface] = _interfaces(factory, args.device, [args.ifname])
-        record = AnnotationEditor(factory, SystemClock()).annotate(
+        record = AnnotationEditor(factory, SystemClock(), edit_upstream(args)).annotate(
             iface.id, _changes(args), version=None, actor=local_actor()
         )
     finally:

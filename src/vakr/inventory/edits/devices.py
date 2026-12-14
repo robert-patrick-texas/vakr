@@ -54,6 +54,7 @@ from vakr.inventory.model import DeviceEntry
 from vakr.inventory.places import load_site_names
 from vakr.inventory.plan import device_diff, device_pairs
 from vakr.inventory.plan_model import diff
+from vakr.inventory.upstream import Upstream, require_own_add
 from vakr.inventory.validate import Checks
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -88,14 +89,15 @@ def _created(entry: DeviceEntry) -> tuple[str, ...]:
 class DeviceEditor:
     """Manual device writes and the record reads they need."""
 
-    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock, checks: ChecksSource
-                 ) -> None:  # fmt: skip
+    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock, checks: ChecksSource,
+                 upstream: Upstream | None = None) -> None:  # fmt: skip
         """Bind the editor.
 
         Args:
             metadata: Opens metadata units of work.
             clock: Time source for ``updated_at`` and the audit events.
             checks: Returns credential names and target guardrails when called.
+            upstream: The inventory source, if there is one (E.43).
 
         Returns:
             None
@@ -106,6 +108,7 @@ class DeviceEditor:
         self._metadata = metadata
         self._clock = clock
         self._checks = checks
+        self._upstream = upstream
 
     def get(self, device_id: DeviceId) -> DeviceRecord | None:
         """Return a device's editable record.
@@ -138,9 +141,11 @@ class DeviceEditor:
             DeviceRecord: The stored device (version 1) and the warnings.
 
         Raises:
+            AddedElsewhereError: hirdir adds the devices (409 ``refused``).
             InventoryError: A field or check problem (422).
             StorageError: If the metadata store fails.
         """
+        require_own_add(self._upstream, "device")
         entry = parse_device(only_keys(fields, DEVICE_KEYS))
         now = self._clock.now_utc()
         with self._metadata() as uow:
@@ -191,8 +196,7 @@ class DeviceEditor:
             entry = replace(entry, site=sites.same(entry.site))
             details = device_diff(entry, stored)
             labels = changed_labels(device.managed_by, device_pairs(entry, stored))
-            require_api_owner("device", device.name, device.managed_by,
-                              [changed_field(f) for f in labels])  # fmt: skip
+            require_api_owner("device", device, [changed_field(f) for f in labels], self._upstream)
             if not details:
                 return DeviceRecord(stored)
             warnings = checked(uow, entry, device.id, self._checks(), places,
@@ -229,7 +233,7 @@ class DeviceEditor:
             if device.admin_state is AdminState.RETIRED:
                 return DeviceRecord(stored_device(uow, device, sites))
             state = "retired" if device.managed_by.is_source else "admin_state"
-            require_api_owner("device", device.name, device.managed_by, [state])
+            require_api_owner("device", device, [state], self._upstream)
             record = store_retire(uow, device, author, sites=sites, version=version)
             uow.commit()
         return record

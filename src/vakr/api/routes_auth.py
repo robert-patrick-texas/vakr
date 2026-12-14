@@ -46,9 +46,10 @@ from vakr.api.cookies import clear_session_cookie, cookie_allowed, set_session_c
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
 from vakr.api.principals import Viewer, client_view, on_socket, session_token
 from vakr.api.responses import view_response
-from vakr.api.schemas import SessionInfo
+from vakr.api.schemas import InventorySourceOut, SessionInfo
 from vakr.auth import LoginOutcome, Principal, PrincipalKind
 from vakr.credentials.secret import Secret
+from vakr.domain.source import HIRDIR
 
 router = APIRouter(tags=["auth"])
 Context = Annotated[ApiContext, Depends(get_context)]
@@ -132,6 +133,8 @@ def session_info(context: ApiContext, principal: Principal) -> SessionInfo:
     if principal.kind is PrincipalKind.KIOSK and principal.kiosk_id is not None:
         kiosk = context.auth.kiosk.get(principal.kiosk_id)  # the display shows when it expires
         return replace(base, expires_at=kiosk.expires_at if kiosk is not None else None)
+    if (source := context.upstream) is not None:
+        base = replace(base, inventory_source=InventorySourceOut(HIRDIR.label, source.pages))
     if principal.kind is not PrincipalKind.USER or principal.session_id is None:
         return base
     expires = None

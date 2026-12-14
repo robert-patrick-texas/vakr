@@ -79,9 +79,11 @@ def _by_record(draft: Draft, cases: dict[str, Case], lines: Lines,
         if key in known:
             ends = [known[key]]
         else:  # else the nearest one before it that the bundle doesn't speak of itself
-            ends = [known[k] for k in lines.before(key) if k in known and k not in cases
-                    and _STATES.get(tombs.get(k, "")) is not AdminState.RETIRED]  # fmt: skip
-        if stored := next((device for device in ends if _may_end(draft, device)), None):
+            ends = [known[k] for k in lines.before(key) if k in known and k not in cases]
+        stored = next((device for device in ends if _may_end(draft, device)), None)
+        # One that its own tombstone retires is left to that, and so are those before it.
+        own = _STATES.get(tombs.get(str(stored.hid), "")) if stored and key not in known else None
+        if stored and own is not AdminState.RETIRED:
             _end(draft, stored, cases[key].state, key)
     # A tombstone that says more than `replaced` is hirdir's own word: it ends the device.
     told = {key for key, reason in tombs.items() if reason in _STATES}

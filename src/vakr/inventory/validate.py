@@ -13,7 +13,8 @@ makes sense as a whole:
 - every IP literal passes the target guardrails (15.5);
 - no entry collides with an API-managed record by name, UUID, or address.
   File and API ownership never resolve by last writer (CONF-008): the
-  operator removes the entry, or removes or retires the API record first.
+  operator removes the entry, or removes or retires the API record first;
+- with an inventory source, no entry adds a record (META-020).
 
 The services check the file when they start, and read no storage then. So
 ``validate_alone`` judges no region and no site: the services never act on the
@@ -45,10 +46,11 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.interface_names import interface_key
 from vakr.inventory.model import FILE_OWNER, InventoryFile
-from vakr.inventory.ownership import ownership_problems
+from vakr.inventory.ownership import addition_problems, ownership_problems
 from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan_interfaces import circuit_problems, type_problem
 from vakr.inventory.snapshot import Snapshot
+from vakr.inventory.upstream import Upstream
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,11 +62,13 @@ class Checks:
             when the provider could not be read.
         credentials_problem: Why the provider could not be read.
         targets: The target guardrails (15.5).
+        upstream: The inventory source, which then adds every new record (E.43 #16).
     """
 
     credentials: frozenset[str] | None = frozenset()
     credentials_problem: str | None = None
     targets: TargetPolicy = field(default_factory=TargetPolicy)
+    upstream: Upstream | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,6 +287,7 @@ def validate(
     problems += _targets(inv, checks)
     ownership_problems(inv, snapshot, problems)
     problems += placed.problems + tuple(circuit_problems(inv, snapshot))
+    addition_problems(inv, snapshot, placed.regions | placed.sites, checks.upstream, problems)
     credential_problems, warnings = _credentials(inv, checks)
     return Findings(tuple(problems + credential_problems + _annotated(inv)),
                     (*placed.warnings, *warnings))  # fmt: skip

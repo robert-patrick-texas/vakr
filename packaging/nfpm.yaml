@@ -50,6 +50,12 @@ contents:
   - src: packaging/systemd/vakr-api.service
     dst: /usr/lib/systemd/system/vakr-api.service
     file_info: {mode: 0o644}
+  - src: packaging/systemd/vakr-inventory.service
+    dst: /usr/lib/systemd/system/vakr-inventory.service
+    file_info: {mode: 0o644}
+  - src: packaging/systemd/vakr-inventory.timer
+    dst: /usr/lib/systemd/system/vakr-inventory.timer
+    file_info: {mode: 0o644}
   - src: packaging/systemd/vakr-update.service
     dst: /usr/lib/systemd/system/vakr-update.service
     file_info: {mode: 0o644}

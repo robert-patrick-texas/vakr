@@ -32,12 +32,13 @@ def plain(text: str) -> str:
     return "".join(c if c.isprintable() else "?" for c in text)
 
 
-def source_lines(plan: SourcePlan, when: str = "") -> list[str]:
+def source_lines(plan: SourcePlan, when: str = "", *, brief: bool = False) -> list[str]:
     """Render a plan as text lines.
 
     Args:
         plan: The plan.
         when: When hirdir wrote the bundle, in the master time zone (TIME-002).
+        brief: Only the summary and the changes, for a command that runs every hour.
 
     Returns:
         list[str]: The summary, the changes, what waits, and the notes.
@@ -48,10 +49,10 @@ def source_lines(plan: SourcePlan, when: str = "") -> list[str]:
     lines = [f"{plan.source}{f' (bundle of {when})' if when else ''}: {plan.summary}"]
     lines += [f"  {c.step.value} {c.kind} {c.name}" + (f": {'; '.join(c.details)}" if c.details
               else "") for c in plan.changes]  # fmt: skip
-    if plan.waiting:
+    if plan.waiting and not brief:
         lines.append(f"waiting ({len(plan.waiting)} not applied yet):")
         lines += [f"  {w.kind} {w.name}: {w.reason}" for w in plan.waiting]
-    if plan.notes:
+    if plan.notes and not brief:
         lines.append(f"to know ({len(plan.notes)}):")
         lines += [f"  {n.kind} {n.name}: {n.text}" for n in plan.notes]
     return [plain(line) for line in lines]

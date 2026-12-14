@@ -6,6 +6,7 @@ admins only). `SiteForm` and `RegionForm` say which fields it has and how it sav
 The API applies the rules of `inventory.toml` to the fields, and every
 problem it names is shown beside its field. A record that the file manages
 is shown read-only, each field saying which file manages it (META-008). A
+record from hirdir has only the fields that stay vakr's own (META-020). A
 change carries the version the form opened: when someone else saved in
 between, the form says so and offers to reload instead of overwriting. On a
 peer node the API refuses and the message names the primary (MPOS-003).
@@ -21,6 +22,7 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 	import { showSaved } from '#lib/query/records.ts';
 	import type { Choice } from '#lib/state/places.ts';
 	import { refusalOf, type Refusal } from './edit-forms.ts';
+	import DecidedThere from './DecidedThere.svelte';
 	import FormField from './FormField.svelte';
 	import type { Draft } from './bodies.ts';
 	import type { PlaceRecord } from './place-forms.ts';
@@ -54,6 +56,7 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 	const client = useQueryClient();
 	const editable = current?.editable ?? true;
 	const owner = current && !current.editable ? current.managed_by_source : null;
+	const shut = (field: F) => current?.closed_fields.includes(field) ?? false;
 
 	const write = createMutation(() => ({
 		mutationFn: () => save(draft),
@@ -90,10 +93,15 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 			Managed by {owner}: change it there and run <code>vakr inventory apply</code> (META-008).
 		</p>
 	{/if}
+	<DecidedThere
+		labels={fields.filter(([f]) => shut(f)).map(([, label]) => label)}
+		kind={noun}
+		hid={current?.hid}
+	/>
 	<fieldset disabled={!editable}>
 		<legend class="sr-only">{noun === 'site' ? 'Site' : 'Region'} fields</legend>
 		<div class="grid">
-			{#each fields as [field, label, note, length] (field)}
+			{#each fields.filter(([f]) => !shut(f)) as [field, label, note, length] (field)}
 				{@const id = `${noun}-${field}`}
 				{@const invalid = refusal?.fields[field]}
 				{@const said = {

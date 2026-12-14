@@ -94,6 +94,8 @@ def test_nfpm_places_only_integration_points_outside_opt() -> None:
         "/usr/bin/vakr",
         "/usr/lib/systemd/system/vakr-api.service",
         "/usr/lib/systemd/system/vakr-collector.service",
+        "/usr/lib/systemd/system/vakr-inventory.service",
+        "/usr/lib/systemd/system/vakr-inventory.timer",
         "/usr/lib/systemd/system/vakr-update.service",
         "/usr/lib/systemd/system/vakr-update.timer",
         "/usr/lib/systemd/system/vakr.target",

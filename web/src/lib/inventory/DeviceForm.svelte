@@ -6,6 +6,7 @@ The fields are those of a `[[devices]]` table in `inventory.toml`, and the
 API applies the file's rules to them; every problem it names is shown
 beside its field. A new device is API-managed. A device the file manages
 is shown read-only, each field saying which file manages it (META-008).
+A device from hirdir has only the fields that stay vakr's own (META-020).
 A change carries the version the form opened: when someone else saved in
 between, the form says so and offers to reload instead of overwriting.
 On a peer node the API refuses and the message names the primary
@@ -70,6 +71,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		type DeviceField,
 		type Refusal
 	} from './edit-forms.ts';
+	import DecidedThere from './DecidedThere.svelte';
 	import FormField from './FormField.svelte';
 
 	interface Props {
@@ -93,14 +95,22 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	const client = useQueryClient();
 	const editable = current?.editable ?? true;
 	const owner = current && !current.editable ? current.managed_by_source : null;
+	const closed = DEVICE_FIELDS.filter((f) => current?.closed_fields.includes(f));
+	const open = DEVICE_FIELDS.filter((f) => !closed.includes(f));
+	/** hirdir's state, when it is the stricter one and so the one that counts (META-021). */
+	const stops = current && current.admin_state !== current.own_admin_state;
 	const NOTES: Record<DeviceField, string> = {
 		name: 'Unique, retired devices included.',
 		address: 'IP address or DNS name to poll; not one another device polls.',
-		site: 'An existing site. Admins add sites on the Sites page.',
+		site: 'An existing site. The Sites page lists them.',
 		credential: 'The SNMP credential’s name in the credentials file, never the community.',
 		tags: 'Comma-separated; missing tags are created.',
 		groups: 'Comma-separated; missing groups are created.',
-		admin_state: 'Retire a device with “Retire device”.',
+		admin_state: stops
+			? `vakr’s own state. hirdir’s is ${current.admin_state}, and the stricter one counts.`
+			: closed.length
+				? 'vakr’s own state. hirdir can stop the device too.'
+				: 'Retire a device with “Retire device”.',
 		interval: 'Poll interval override, such as 120s (30s to 1h); blank for the default.',
 		discovery_interval: 'Rediscovery override, such as 24h (30s to 30d).',
 		reachability: 'How ICMP gates SNMP; blank for the default.',
@@ -160,10 +170,15 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 			Managed by {owner}: change it there and run <code>vakr inventory apply</code> (META-008).
 		</p>
 	{/if}
+	<DecidedThere
+		labels={closed.map((f) => LABELS[f])}
+		kind={current?.form ?? 'single'}
+		hid={current?.hid}
+	/>
 	<fieldset disabled={!editable}>
 		<legend class="sr-only">Device fields</legend>
 		<div class="grid">
-			{#each DEVICE_FIELDS as field (field)}
+			{#each open as field (field)}
 				{@const choices = CHOICES[field]}
 				<FormField
 					id="dev-{field}"

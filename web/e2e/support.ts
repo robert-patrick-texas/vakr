@@ -4,8 +4,8 @@
  * WEB-T11).
  *
  * `test` gives each spec file fresh servers (`servers.ts`): `baseURL` is the file's
- * `normal` server, and the `degraded` fixture is its `no-telemetry` server, started only
- * for a test that asks for it. Sign-in goes through the API with the page's own cookie
+ * `normal` server, the `degraded` fixture is its `no-telemetry` server, and `joined` its
+ * `hirdir` server, each started only for a test that asks for it. Sign-in goes through the API with the page's own cookie
  * jar, so every test starts signed in without typing (the sign-in page itself is covered
  * by `auth.spec.ts`).
  *
@@ -23,7 +23,7 @@ export const OPERATOR = 'e2e-operator';
 let current: Fixtures | undefined;
 
 export const test = playwrightTest.extend<
-	{ normal: Server; degraded: Server },
+	{ normal: Server; degraded: Server; joined: Server },
 	{ files: FileServers }
 >({
 	files: [
@@ -43,6 +43,7 @@ export const test = playwrightTest.extend<
 		current = undefined;
 	},
 	degraded: async ({ files }, use, info) => use(await files.get('no-telemetry', info.file)),
+	joined: async ({ files }, use, info) => use(await files.get('hirdir', info.file)),
 	baseURL: async ({ normal }, use) => use(normal.url),
 	// The API refuses a query parameter it does not declare (API-004): no page may send one.
 	page: async ({ page }, use) => {

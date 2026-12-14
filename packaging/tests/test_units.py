@@ -178,6 +178,37 @@ def test_api_unit_joins_the_target_hardened_and_disabled() -> None:
     assert "vakr-api.service" in prerm
 
 
+def test_inventory_timer_is_hourly_off_and_outside_the_target() -> None:
+    """META-022, E.43: every hour, spread over 5 minutes; the vakr user; stopped at a removal.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    timer = unit("vakr-inventory.timer")
+    assert dict(timer["Timer"]) == {"OnCalendar": "hourly", "RandomizedDelaySec": "5min",
+                                    "Unit": "vakr-inventory.service"}  # fmt: skip
+    assert timer["Install"] == [("WantedBy", "timers.target")]
+    service = unit("vakr-inventory.service")
+    settings = dict(service["Service"])
+    assert settings["ExecStart"] == "/opt/vakr/venv/bin/vakr inventory sync --unattended"
+    assert (settings["Type"], settings["User"], settings["Group"]) == ("oneshot", "vakr", "vakr")
+    for key, value in (("NoNewPrivileges", "yes"), ("ProtectSystem", "strict"),
+                       ("ReadWritePaths", "/var/lib/vakr"), ("CapabilityBoundingSet", ""),
+                       ("ProtectHome", "read-only"), ("PrivateTmp", "yes")):  # fmt: skip
+        assert settings[key] == value, key
+    assert "Install" not in service
+    assert "PartOf" not in dict(service["Unit"])
+    prerm = (PKG / "scripts/deb/prerm").read_text(encoding="utf-8")
+    assert "vakr-inventory.timer" in prerm
+    assert "vakr-inventory.service" in prerm
+
+
 def test_target_is_the_common_contract() -> None:
     """Section 6.2: vakr.target hangs off multi-user.target and is not auto-enabled.
 

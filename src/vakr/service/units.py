@@ -2,7 +2,8 @@
 
 The files are in ``packaging/systemd``. ``vakr.target`` starts and stops the
 services; the update timer stands apart, because an update restarts the
-target. A packaging test compares the names with the files.
+target, and so does the inventory timer, which needs no restart. A packaging
+test compares the names with the files.
 
 Dependencies:
     None.
@@ -23,5 +24,7 @@ UNITS = (COLLECTOR, API)
 
 UPDATE_SERVICE = "vakr-update.service"
 UPDATE_TIMER = "vakr-update.timer"
+INVENTORY_SERVICE = "vakr-inventory.service"
+INVENTORY_TIMER = "vakr-inventory.timer"
 EX_CONFIG = 78
 """Exit status of a failed startup check; systemd does not try again (E.27)."""

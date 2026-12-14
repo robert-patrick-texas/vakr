@@ -6,10 +6,12 @@ would be undone by the next apply, so it is refused, never applied
 silently. The refusal is an ``OwnershipError`` (409 ``managed_by_file`` in
 the API) whose message names the managing file and the command to run,
 and which lists every field the edit would have changed, so the web UI can
-say so beside each one.
+say so beside each one. For a field that hirdir decides, the message links to
+the record there (META-020).
 
 Dependencies:
     vakr.domain: Ownership and the error.
+    vakr.inventory.upstream: Where a record is in hirdir.
 
 Safety:
     Messages name records and files only.
@@ -22,14 +24,16 @@ Example:
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import OwnershipError
-from vakr.domain.interfaces import InterfaceAnnotation
+from vakr.domain.interfaces import Interface
 from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.domain.source import HIRDIR
 from vakr.inventory.decided import closed, closed_circuit
 from vakr.inventory.edits.fields import changed_field
+from vakr.inventory.upstream import Upstream, way_out
 
 
 class FileManagedError(OwnershipError):
@@ -40,7 +44,8 @@ class FileManagedError(OwnershipError):
         source: The managing file or source, such as ``inventory.toml`` or ``hirdir``.
     """
 
-    def __init__(self, entity: str, name: str, owner: ManagedBy, fields: Sequence[str]) -> None:
+    def __init__(self, entity: str, name: str, owner: ManagedBy, fields: Sequence[str],
+                 advice: str = "so change it there") -> None:  # fmt: skip
         """Build the refusal.
 
         Args:
@@ -48,6 +53,7 @@ class FileManagedError(OwnershipError):
             name: The record as operators name it, such as ``edge1 Gi0/0/0``.
             owner: The managing source.
             fields: The fields the edit would have changed.
+            advice: What a person does where hirdir decides (``upstream.way_out``).
 
         Returns:
             None
@@ -60,25 +66,25 @@ class FileManagedError(OwnershipError):
         self.source = owner.label
         if owner.is_source:
             what = "its circuit" if entity == "interface" else "what this would change"
-            self.args = (f"{entity} {name}: {self.source} decides {what}, so change it there "
-                         f"(META-020). If vakr doesn't follow {self.source} any more, run "
-                         "`vakr inventory adopt` first",)  # fmt: skip
+            self.args = (f"{entity} {name}: {self.source} decides {what}, {advice} (META-020)",)
             return
         where = "its [[interface_annotations]] entry" if entity == "interface" else "it"
         self.args = (f"{entity} {name} is managed by {owner.source}: change {where} there and "
                      "run `vakr inventory apply` (META-008)",)  # fmt: skip
 
 
-def require_api_owner(entity: str, name: str, owner: ManagedBy, fields: Sequence[str]) -> None:
+def require_api_owner(entity: str, record: Any, fields: Sequence[str], upstream: Upstream | None,
+                      name: str | None = None) -> None:  # fmt: skip
     """Refuse when the edit would change a field that the record's owner decides.
 
     A file decides every field, and a source those of E.43 (META-020).
 
     Args:
         entity: ``region``, ``site``, ``device`` or ``interface``.
-        name: The record as operators name it.
-        owner: The record's owner.
+        record: The stored record.
         fields: The fields the edit would change; empty changes nothing.
+        upstream: The inventory source, if there is one.
+        name: The record as operators name it, where that is not its ``name``.
 
     Returns:
         None
@@ -86,17 +92,20 @@ def require_api_owner(entity: str, name: str, owner: ManagedBy, fields: Sequence
     Raises:
         FileManagedError: If a file or a source decides one of them.
     """
-    if refused := closed(entity, owner, fields):
-        raise FileManagedError(entity, name, owner, refused)
+    if refused := closed(entity, record.managed_by, fields):
+        raise FileManagedError(entity, name or record.name, record.managed_by, refused,
+                               way_out(upstream, record))  # fmt: skip
 
 
-def require_open_circuit(name: str, have: InterfaceAnnotation, details: Sequence[str]) -> None:
+def require_open_circuit(name: str, iface: Interface, details: Sequence[str],
+                         upstream: Upstream | None) -> None:  # fmt: skip
     """Refuse an edit that would change a circuit that hirdir decides (META-020, E.43).
 
     Args:
         name: The interface as operators name it.
-        have: Its stored annotation.
+        iface: The stored interface.
         details: The change lines of the edit.
+        upstream: The inventory source, if there is one.
 
     Returns:
         None
@@ -104,8 +113,8 @@ def require_open_circuit(name: str, have: InterfaceAnnotation, details: Sequence
     Raises:
         FileManagedError: Naming each field of the circuit that would change.
     """
-    if refused := closed_circuit(have, [changed_field(d) for d in details]):
-        raise FileManagedError("interface", name, HIRDIR, refused)
+    if refused := closed_circuit(iface.annotation, [changed_field(d) for d in details]):
+        raise FileManagedError("interface", name, HIRDIR, refused, way_out(upstream, iface))
 
 
 def owner_text(owner: ManagedBy) -> str:

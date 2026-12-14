@@ -7,7 +7,8 @@ and identity history stay, and setting the admin state back to Enabled
 restores it. The first button only asks; the second, which names the
 device, sends `DELETE` with the version the page shows (DB-003). A
 refusal (a file manages the device, a peer node, a newer version) is said
-in words and announced.
+in words and announced. When a device from hirdir ends is for hirdir to say, so
+there is no button for one, but a link (META-020).
 
 Example: `<RetireDevice record={record} />`
 -->
@@ -19,6 +20,8 @@ Example: `<RetireDevice record={record} />`
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import { refusalOf, type Refusal } from './edit-forms.ts';
+	import { inventorySource } from './source.ts';
+	import SourceLink from './SourceLink.svelte';
 
 	interface Props {
 		record: DeviceRecordOut;
@@ -54,7 +57,20 @@ Example: `<RetireDevice record={record} />`
 
 <section class="card" aria-labelledby="retire-h">
 	<h2 id="retire-h">Retire</h2>
-	{#if record.admin_state === 'retired'}
+	{#if record.closed_fields.includes('retired')}
+		<p data-testid="retired-by-source">
+			{#if !inventorySource()}
+				vakr doesn’t follow hirdir any more. Run <code>vakr inventory adopt</code>, and you can
+				retire or restore the device here.
+			{:else if record.admin_state === 'retired'}
+				hirdir ended this device. It comes back when it is in use there.
+			{:else}
+				hirdir decides when this device ends: clear vakr’s box on it there, or retire it there. To
+				stop polling it at once, set its admin state to Disabled above.
+			{/if}
+			<SourceLink kind={record.form ?? 'single'} hid={record.hid}>Open it in hirdir</SourceLink>
+		</p>
+	{:else if record.admin_state === 'retired'}
 		<p>This device is retired. Set its admin state to Enabled above to restore it.</p>
 	{:else}
 		<p>

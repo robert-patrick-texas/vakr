@@ -34,8 +34,11 @@ export interface Fixtures {
 	reviews: string[];
 }
 
-/** `normal` is the fleet; `no-telemetry` has no telemetry database (UI-014). */
-export type Scenario = 'normal' | 'no-telemetry';
+/**
+ * `normal` is the fleet; `no-telemetry` has no telemetry database (UI-014); in `hirdir` a part of the
+ * fleet comes from hirdir (META-020).
+ */
+export type Scenario = 'normal' | 'no-telemetry' | 'hirdir';
 
 /** A running server: its origin and its seeded fixtures. */
 export interface Server {

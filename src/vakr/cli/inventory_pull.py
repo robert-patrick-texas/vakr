@@ -24,6 +24,7 @@ from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.inventory.source.kept import stamp
 from vakr.inventory.source.pull import PullError, failed, pull
+from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.settings import SourceSettings, source_problems, source_settings
 from vakr.lifecycle.egress.errors import EgressError
 from vakr.paths import InstallPaths
@@ -82,29 +83,72 @@ def run_pull(args: argparse.Namespace) -> int:
     Raises:
         ValueError: Without a source, or when a setting is wrong.
     """
-    paths = InstallPaths.from_environment()
-    config = load_effective_config(paths.config_dir)
-    settings = configured_source(config)
-    token = egress = None
+    config = load_effective_config(InstallPaths.from_environment().config_dir)
+    try:
+        bundle = pull_now(config, configured_source(config))
+    except PullError as exc:
+        print(f"vakr: the pull failed: {exc}\nthe last good bundle and the inventory stay as "
+              "they are", file=sys.stderr)  # fmt: skip
+        if args.json:
+            emit(args, [], {"pulled": False, "error": str(exc)})
+        return EXIT_INVALID
+    data = {"pulled": True, "generated_at": stamp(bundle.generated_at), **_counts(bundle)}
+    emit(args, [pulled_text(bundle, config), "see what it would change: vakr inventory plan"], data)
+    return EXIT_OK
+
+
+def pull_now(config: EffectiveConfig, settings: SourceSettings) -> Bundle:
+    """Get the bundle with the token and the HTTPS settings of this node, and keep it.
+
+    Args:
+        config: The effective configuration.
+        settings: The source's settings.
+
+    Returns:
+        Bundle: The bundle that the node keeps now.
+
+    Raises:
+        PullError: If the pull failed; the node remembers why.
+    """
+    paths, token, egress = InstallPaths.from_environment(), None, None
     try:
         if settings.over_https:
             token = FileCredentialProvider(paths.secrets_dir).secret(settings.token)
             egress = build_egress_settings(paths, config)
-        bundle = pull(settings, token, egress, paths.state_dir, SystemClock())
-    except (PullError, CredentialError, EgressError) as exc:
-        why = str(exc)
-        if not isinstance(exc, PullError):
-            failed(paths.state_dir, SystemClock(), why)
-        print(f"vakr: the pull failed: {why}\nthe last good bundle and the inventory stay as "
-              "they are", file=sys.stderr)  # fmt: skip
-        if args.json:
-            emit(args, [], {"pulled": False, "error": why})
-        return EXIT_INVALID
-    counts = {kind: len(getattr(bundle, kind)) for kind in ("regions", "sites", "devices",
-                                                             "circuits")}  # fmt: skip
-    said = ", ".join(f"{n} {kind}" for kind, n in counts.items())
+    except (CredentialError, EgressError) as exc:
+        raise failed(paths.state_dir, SystemClock(), str(exc)) from None
+    return pull(settings, token, egress, paths.state_dir, SystemClock())
+
+
+def pulled_text(bundle: Bundle, config: EffectiveConfig) -> str:
+    """Say what a pull brought.
+
+    Args:
+        bundle: The bundle.
+        config: The effective configuration, for the master time zone (TIME-002).
+
+    Returns:
+        str: One line.
+
+    Raises:
+        None
+    """
+    said = ", ".join(f"{n} {kind}" for kind, n in _counts(bundle).items())
     when = local_time(bundle.generated_at, display_zone(zone_from_config(config)))
-    emit(args, [f"{bundle.producer} {bundle.version}, bundle of {when}: "
-                f"{said}", "see what it would change: vakr inventory plan"],
-         {"pulled": True, "generated_at": stamp(bundle.generated_at), **counts})  # fmt: skip
-    return EXIT_OK
+    return f"{bundle.producer} {bundle.version}, bundle of {when}: {said}"
+
+
+def _counts(bundle: Bundle) -> dict[str, int]:
+    """Count the records of a bundle.
+
+    Args:
+        bundle: The bundle.
+
+    Returns:
+        dict[str, int]: By kind.
+
+    Raises:
+        None
+    """
+    return {kind: len(getattr(bundle, kind))
+            for kind in ("regions", "sites", "devices", "circuits")}  # fmt: skip

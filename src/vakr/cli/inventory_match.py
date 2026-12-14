@@ -40,13 +40,14 @@ from vakr.cli.inventory_support import (
 )
 from vakr.cli.node_guard import refused_on_peer
 from vakr.config.loader import load_effective_config
+from vakr.domain.interfaces import Interface
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.source.join import Joined, confirm
 from vakr.inventory.source.kept import keep_fresh
 from vakr.inventory.source.leave import adopt, undo
 from vakr.inventory.source.pick import MatchError, Pick, key_of, may_be_new
 from vakr.inventory.source.planner import make_source_plan
-from vakr.inventory.source.pull import PullError
+from vakr.inventory.source.pull import PullError, left
 from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.render import match_dict, match_lines, plain
 from vakr.inventory.source.settings import source_settings
@@ -117,7 +118,7 @@ def run_match(args: argparse.Namespace) -> int:
         if args.new is not None:
             return _call_new(args, factory, bundle, terms)
         if args.undo is not None:
-            return _undo(args, factory)
+            return _undo(args, factory, bundle, terms)
         if args.hid is None and not args.all:
             with factory() as uow:
                 plan = make_source_plan(bundle, load_stored(uow), terms, SystemClock().now_utc())
@@ -215,12 +216,18 @@ def _answer(state_dir: Path, change: Callable[[frozenset[str]], frozenset[str]])
         raise ValueError(f"this node can't keep the answer: {exc.strerror or exc}") from None
 
 
-def _undo(args: argparse.Namespace, factory: MetadataUnitOfWorkFactory) -> int:
+def _undo(args: argparse.Namespace, factory: MetadataUnitOfWorkFactory, bundle: Bundle,
+          terms: Terms) -> int:  # fmt: skip
     """Take one match back.
+
+    A circuit whose values agree with hirdir's passes back by itself (E.43 #28). An apply
+    makes them agree, so the person is told what keeps the circuit.
 
     Args:
         args: Parsed arguments.
         factory: Opens units of work.
+        bundle: What hirdir says.
+        terms: What the configuration says.
 
     Returns:
         int: Exit status.
@@ -233,9 +240,16 @@ def _undo(args: argparse.Namespace, factory: MetadataUnitOfWorkFactory) -> int:
     if (label := undo(factory, UUID(hid), local_actor(), SystemClock())) is None:
         raise MatchError(f"no record of vakr's has the key {hid}")
     _answer(InstallPaths.from_environment().state_dir, lambda kept: kept - {hid})
-    emit(args, [plain(f"{label} is vakr's own again, as it is now, without a key in hirdir"),
-                "see what is open now: vakr inventory match"],
-         {"undone": hid, "label": label})  # fmt: skip
+    with factory() as uow:
+        plan = make_source_plan(bundle, load_stored(uow), terms, SystemClock().now_utc())
+    back = any(isinstance(c.record, Interface) and str(c.record.annotation.circuit_hid) == hid
+               for c in plan.changes)  # fmt: skip
+    lines = [plain(f"{label} is vakr's own again, as it is now, without a key in hirdir")]
+    if back:
+        lines.append("its values are hirdir's, so the next apply takes it back; to keep it, change "
+                     "a value in vakr, or correct the circuit in hirdir, before that")  # fmt: skip
+    emit(args, [*lines, "see what is open now: vakr inventory match"],
+         {"undone": hid, "label": label, "taken_back": back})  # fmt: skip
     return EXIT_OK
 
 
@@ -263,6 +277,7 @@ def run_adopt(args: argparse.Namespace) -> int:
         done = adopt(sqlite_uow_factory(store), local_actor(), SystemClock())
     finally:
         store.close()
+    left(InstallPaths.from_environment().state_dir)
     said = ", ".join(f"{n} {kind}{'s' if n != 1 else ''}" for kind, n in done.items())
     emit(args, [f"vakr manages {said} again; each device keeps its state" if said
                 else "nothing in vakr belongs to hirdir"], {"adopted": dict(done)})  # fmt: skip

@@ -10,7 +10,8 @@ source (E.38 decision 1). Against what is stored, each row:
   gives (a CSV column left out, a TOML key left out);
 - is **unchanged** when those fields already match, whoever owns it;
 - is a **conflict** when it would change a record ``inventory.toml`` owns,
-  states another owner than storage, or collides by name, UUID, or address.
+  states another owner than storage, or collides by name, UUID, or address;
+  and, with an inventory source, when it would create a record (META-020).
 
 Nothing the file leaves out is disabled, released, or touched. Every
 problem is listed at its row and column, and any one refuses the whole
@@ -54,6 +55,7 @@ from vakr.inventory.placing import Placed, place
 from vakr.inventory.plan import device_pairs, region_changes, site_changes
 from vakr.inventory.plan_model import Action, Change, InventoryPlan, diff
 from vakr.inventory.snapshot import Snapshot, load_snapshot
+from vakr.inventory.upstream import added_there
 from vakr.inventory.validate import Checks, Findings, unique_problems
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -171,6 +173,10 @@ def plan_import(
     scope.warnings += placed.warnings
     places, same_places = _places(scope)
     devices, same_devices = _devices(scope)
+    for change in (*places, *devices):
+        made = change.entry if change.action is Action.CREATE else None
+        if made and (why := added_there(checks.upstream, change.kind)):
+            scope.problem(f"{made.at}.name", why)
     interfaces, waiting, same_ifaces = annotation_changes(scope)
     if checks.credentials is None and any(d.credential for d in imp.devices):
         scope.problems.append(

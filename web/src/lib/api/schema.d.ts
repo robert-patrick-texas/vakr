@@ -2092,6 +2092,8 @@ export interface components {
          *         positions: Every position's own verdict, in natural position order.
          *         hid: The device's key in hirdir, if any (META-016).
          *         operator: The label of the operator that runs it, from hirdir, if any.
+         *         source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).
+         *         form: What it is made of, from hirdir, if any.
          */
         DeviceRow: {
             /** Address */
@@ -2104,6 +2106,7 @@ export interface components {
              * Format: uuid
              */
             device_id: string;
+            form?: components["schemas"]["DeviceForm"] | null;
             freshness: components["schemas"]["Reading"];
             /** Hid */
             hid?: string | null;
@@ -2127,6 +2130,8 @@ export interface components {
             region: components["schemas"]["Reading"];
             site: components["schemas"]["Reading"];
             snmp: components["schemas"]["Reading"];
+            /** Source */
+            source?: string | null;
             status: components["schemas"]["StatusView"];
             /** Tags */
             tags: string[];
@@ -2977,6 +2982,24 @@ export interface components {
          * @enum {string}
          */
         InterfaceSort: "priority" | "name" | "traffic" | "utilization";
+        /**
+         * InventorySourceOut
+         * @description The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).
+         *
+         *     Attributes:
+         *         name: Such as ``hirdir``.
+         *         pages: Where each kind of record is there: add the record's ``hid`` to the address.
+         *             By ``region``, ``site``, ``circuit``, and the ``form`` of a device. Empty
+         *             without ``inventory.source.address``.
+         */
+        InventorySourceOut: {
+            /** Name */
+            name: string;
+            /** Pages */
+            pages: {
+                [key: string]: string;
+            };
+        };
         /**
          * KioskCreate
          * @description Body of ``POST /api/v1/kiosk-tokens``.
@@ -4249,6 +4272,7 @@ export interface components {
          *         expires_at: Absolute expiry of the session, or of a kiosk display's token.
          *         idle_timeout_s: The session ends after this long without a request (users only).
          *         user_id: The account (users only).
+         *         inventory_source: Who adds the records; ``None`` when vakr works alone, and for a kiosk.
          */
         SessionInfo: {
             /** Csrf Token */
@@ -4257,6 +4281,7 @@ export interface components {
             expires_at?: string | null;
             /** Idle Timeout S */
             idle_timeout_s?: number | null;
+            inventory_source?: components["schemas"]["InventorySourceOut"] | null;
             /** Kind */
             kind: string;
             /** Name */

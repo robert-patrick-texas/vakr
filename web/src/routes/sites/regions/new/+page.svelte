@@ -9,6 +9,8 @@ refuses them anyway.
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { RegionRecordOut } from '#lib/api/types.ts';
+	import AddedThere from '#lib/inventory/AddedThere.svelte';
+	import { inventorySource } from '#lib/inventory/source.ts';
 	import PlaceSaved from '#lib/inventory/PlaceSaved.svelte';
 	import RegionForm from '#lib/inventory/RegionForm.svelte';
 
@@ -30,6 +32,8 @@ refuses them anyway.
 {#if added}
 	<PlaceSaved record={added} added="Sites and regions can be put in it now." />
 	<p><button type="button" onclick={another}>Add another region</button></p>
+{:else if isAdmin() && inventorySource()}
+	<AddedThere places={true} />
 {:else if isAdmin()}
 	<p class="muted">
 		Regions you add here are managed in vakr, not in <code>inventory.toml</code>. A site is put in a

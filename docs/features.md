@@ -91,6 +91,7 @@ Guides: [inventory](operations/inventory.md), [policies](operations/policies.md)
 - **Devices by hand** in the web UI, through the API, or with `vakr device`, including retiring a device.
 - **Sites by hand** in the web UI or through the API: add, change, retire, and restore a site. A site that still holds devices is not retired.
 - **Many devices at once:** select devices in the web UI and move them to a site, or retire them, in one all-or-nothing change of up to 500.
+- **The inventory from [hirdir](https://github.com/robert-patrick-texas/hirdir).** vakr can take its regions, sites, devices and circuits from there (`vakr inventory pull`, `plan` and `apply`), by hand or every hour. A plan that would stop many devices waits for a person. See [the guide](operations/inventory.md#taking-the-inventory-from-hirdir).
 - **Bulk import and export** of devices and interface annotations as CSV or TOML (`vakr inventory import` and `export`), with a plan before anything changes.
 - **Sites, regions, tags, and groups** for browsing and filtering. A region may be inside another one, and a filter by region covers everything inside it. Each site can record its own time zone, as information.
 - **Interface annotations:** three tiers (High priority, Primary, Other), sticky ordering, WAN circuit, the circuit (carrier, carrier and enterprise circuit IDs, type, port speed, download and upload rates), capacity override, and comments.

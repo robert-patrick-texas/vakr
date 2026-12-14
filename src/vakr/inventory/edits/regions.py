@@ -43,6 +43,7 @@ from vakr.inventory.edits.region_writes import (
 )
 from vakr.inventory.places import RegionNames
 from vakr.inventory.plan_model import diff
+from vakr.inventory.upstream import Upstream, require_own_add
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -53,12 +54,14 @@ REGION_EDIT_KEYS = (*REGION_KEYS, "retired")
 class RegionEditor:
     """Manual region writes and the record read they need."""
 
-    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock) -> None:
+    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock,
+                 upstream: Upstream | None = None) -> None:  # fmt: skip
         """Bind the editor.
 
         Args:
             metadata: Opens metadata units of work.
             clock: Time source for the audit events.
+            upstream: The inventory source, if there is one (E.43).
 
         Returns:
             None
@@ -68,6 +71,7 @@ class RegionEditor:
         """
         self._metadata = metadata
         self._clock = clock
+        self._upstream = upstream
 
     def get(self, region_id: RegionId) -> RegionRecord | None:
         """Return a region with the number of sites and regions in it.
@@ -98,8 +102,10 @@ class RegionEditor:
             RegionRecord: The stored region (version 1).
 
         Raises:
+            AddedElsewhereError: hirdir adds the regions (409 ``refused``).
             InventoryError: A field problem, a taken name, or a place that is not allowed (422).
         """
+        require_own_add(self._upstream, "region")
         entry = parse_region_edit(only_keys(fields, REGION_KEYS))
         with self._metadata() as uow:
             base = Region(RegionId(new_id(RegionId)), entry.name, API_MANAGED)
@@ -150,7 +156,7 @@ class RegionEditor:
             entry = parse_region_edit(stored | edits)
             details = region_details(region, entry, retired, names)
             fields = [d.split(":", 1)[0].removesuffix(" changed") for d in details]
-            require_api_owner("region", region.name, region.managed_by, fields)
+            require_api_owner("region", region, fields, self._upstream)
             if not details:
                 return region_record(uow, region, before.tree)
             based = replace(region, version=region.version if version is None else version)

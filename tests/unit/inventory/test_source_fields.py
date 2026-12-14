@@ -22,8 +22,9 @@ from tests.contract import contract_samples as samples
 from tests.unit.inventory.bulk_fixtures import CLOCK, plan_of, seeded, toml_doc
 from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY
 from tests.unit.query.query_testkit import Fleet
+from vakr.config.loader import EffectiveConfig
 from vakr.domain.decides import DECIDED, KEPT, permitted
-from vakr.domain.enums import AdminState, InterestClass
+from vakr.domain.enums import AdminState, DeviceForm, InterestClass
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device, Site
 from vakr.domain.ownership import API_MANAGED
@@ -45,9 +46,11 @@ from vakr.inventory.import_apply import apply_import
 from vakr.inventory.import_file import parse_import
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.reads import device_interfaces
+from vakr.inventory.upstream import AddedElsewhereError, Upstream, upstream_of
 from vakr.inventory.validate import Checks, name_warnings
 
 CHECKS = Checks(frozenset({"network-v2c"}))
+HIRDIRS = Upstream("https://hirdir.example.net")
 CIRCUIT = InterfaceAnnotation(
     is_wan_circuit=True, carrier="Example ISP", carrier_circuit_id="CKT-1",
     circuit_type="Satellite", port_bps=10**9, down_bps=10**8, up_bps=10**7, circuit_hid=uuid7(),
@@ -118,8 +121,11 @@ def test_cfg020_a_device_refuses_what_hirdir_decides(
     """
     fleet = Fleet()
     device = from_hirdir(fleet, site_id=fleet.site("dal1", "DAL1").id)
-    editor = DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS)
-    with pytest.raises(FileManagedError, match=r"edge1: hirdir decides .*change it there") as info:
+    page = f"https://hirdir.example.net/items/{device.hid}"
+    editor = DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS, HIRDIRS)
+    with pytest.raises(
+        FileManagedError, match=f"edge1: hirdir decides .*there, at {page} "
+    ) as info:
         editor.update(device.id, change, version=None, actor="alice")
     assert (info.value.fields, info.value.source) == (refused, "hirdir")
     found = editor.get(device.id)
@@ -172,14 +178,15 @@ def test_cfg020_a_device_of_hirdir_is_neither_retired_nor_moved_in_vakr() -> Non
     fleet.site("dal1", "DAL1")
     theirs = from_hirdir(fleet)
     mine = fleet.device("lab1", poll_address="192.0.2.50", credential_ref="network-v2c")
-    with pytest.raises(FileManagedError, match="hirdir decides"):
-        DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS).retire(
+    page = f"there, at https://hirdir.example.net/items/{theirs.hid}"
+    with pytest.raises(FileManagedError, match=page):
+        DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS, HIRDIRS).retire(
             theirs.id, version=None, actor="alice")  # fmt: skip
-    bulk = DeviceBulkEditor(fleet.uow, fleet.clock, lambda: CHECKS)
-    with pytest.raises(FileManagedError) as info:
+    bulk = DeviceBulkEditor(fleet.uow, fleet.clock, lambda: CHECKS, HIRDIRS)
+    with pytest.raises(FileManagedError, match=page) as info:
         bulk.move([mine.id, theirs.id], "dal1", actor="alice")
     assert info.value.fields == ("devices[1]",)
-    with pytest.raises(FileManagedError):
+    with pytest.raises(FileManagedError, match=page):
         bulk.retire([mine.id, theirs.id], actor="alice")
 
 
@@ -555,3 +562,145 @@ def test_conf008_a_file_cannot_take_over_a_device_of_hirdir() -> None:
     text = '[[devices]]\nname = "edge1"\naddress = "192.0.2.99"\ncredential = "network-v2c"\n'
     with pytest.raises(InventoryError, match="remove the entry from the file"):
         apply_inventory(fleet.uow, toml_doc(text), CHECKS, "cli:netops", CLOCK)
+
+
+def test_cfg020_a_refusal_says_what_a_person_can_do() -> None:
+    """META-020, E.43 #20, #23, #33: the record's page in hirdir, or ``adopt`` once vakr left it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    stack = from_hirdir(fleet, from_source=FromSource(form=DeviceForm.STACK))
+    region = fleet.add("regions", samples.region("Americas", managed_by=HIRDIR, hid=uuid7()))
+    site = fleet.add("sites", samples.site("Alpha", managed_by=HIRDIR, hid=uuid7()))
+    port = fleet.interface(stack, "Gi0/0/0", annotation=CIRCUIT)
+    at = "https://hirdir.example.net"
+    for source, says in (
+        (Upstream(at), (f"there, at {at}/groups/{stack.hid} (META-020)",
+                        f"there, at {at}/geography/region/{region.hid} (META-020)",
+                        f"there, at {at}/geography/site/{site.hid} (META-020)",
+                        f"decides its circuit, so change it there, at {at}/circuits/")),
+        (Upstream(), ("so change it there (META-020)",) * 4),
+        (None, ("vakr doesn't follow hirdir any more: run `vakr inventory adopt` first",) * 4),
+    ):  # fmt: skip
+        refusals = []
+        edits = (
+            (DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS, source).update, stack.id),
+            (RegionEditor(fleet.uow, fleet.clock, source).update, region.id),
+            (SiteEditor(fleet.uow, fleet.clock, source).update, site.id),
+        )
+        for update, key in edits:
+            with pytest.raises(FileManagedError) as info:
+                update(key, {"name": "Other"}, version=None, actor="alice")  # ty: ignore[invalid-argument-type]
+            refusals.append(str(info.value))
+        with pytest.raises(FileManagedError) as info:
+            AnnotationEditor(fleet.uow, fleet.clock, source).annotate(
+                port.id, {"carrier": "Other"}, version=None, actor="alice")  # fmt: skip
+        refusals.append(str(info.value))
+        assert [part in said for said, part in zip(refusals, says, strict=True)] == [True] * 4
+
+
+def test_e43_with_a_source_nothing_else_adds_a_record() -> None:
+    """E.43 #16, META-020: the editors, an import and ``inventory.toml`` add no device and place.
+
+    What vakr has already can still be changed, and a retired record can be restored.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    devices = DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS, HIRDIRS)
+    sites, regions = (kind(fleet.uow, fleet.clock, HIRDIRS) for kind in (SiteEditor, RegionEditor))
+    for create, fields, what in (
+        (devices.create, {"name": "x", "address": "192.0.2.9"}, "devices: tick vakr's box on it"),
+        (sites.create, {"name": "x"}, "sites, and a site comes with its first device: tick"),
+        (regions.create, {"name": "x"}, "regions, and a region comes with its first device: tick"),
+    ):
+        with pytest.raises(AddedElsewhereError, match=f"hirdir adds the {what}"):
+            create(fields, actor="alice")
+    mine = fleet.device("lab1", poll_address="192.0.2.50",
+                        own_admin_state=AdminState.RETIRED)  # fmt: skip
+    back = devices.update(mine.id, {"admin_state": "enabled"}, version=None, actor="alice")
+    assert back.stored.device.admin_state is AdminState.ENABLED
+
+
+def test_e43_with_a_source_a_file_adds_no_record() -> None:
+    """E.43 #16: each new entry of a file or an import is named, and the others still count.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store, joined = seeded().factory, replace(CHECKS, upstream=HIRDIRS)
+    edited = toml_doc(SAMPLE_INVENTORY.replace('interval = "120s"', 'interval = "180s"'))
+    for changes in (1, 0):
+        plan, _ = apply_inventory(store, edited, joined, "cli:netops", CLOCK)
+        assert len(plan.changes) == changes
+    new = (
+        f'[[regions]]\nname = "EMEA"\nuuid = "{uuid7()}"\n'
+        f'[[sites]]\nname = "fra1"\nregion = "EMEA"\nuuid = "{uuid7()}"\n'
+        '[[devices]]\nname = "r9"\naddress = "192.0.2.99"\nsite = "fra1"\n'
+        'credential = "network-v2c"\n'
+    )
+    with pytest.raises(InventoryError) as info:
+        apply_inventory(store, toml_doc(SAMPLE_INVENTORY + new), joined, "cli:netops", CLOCK)
+    assert [(i.path, i.reason.split(":")[0]) for i in info.value.issues] == [
+        ("regions[0].name", "hirdir adds the regions, and a region comes with its first device"),
+        ("sites[1].name", "hirdir adds the sites, and a site comes with its first device"),
+        ("devices[2].name", "hirdir adds the devices"),
+    ]
+    rows = parse_import(f"config_version = 4\n{new}".encode(), "bulk.toml", None, None)
+    with pytest.raises(InventoryError) as info:
+        apply_import(store, rows, joined, "cli:netops", CLOCK)
+    assert sorted(i.path for i in info.value.issues) == [
+        "devices[0].name", "regions[0].name", "sites[0].name"]  # fmt: skip
+    table = b"name,address\nr9,192.0.2.99\nsw1.example.net,192.0.2.21\n"
+    with pytest.raises(InventoryError) as info:
+        apply_import(store, parse_import(table, "d.csv", None, None), joined, "cli:x", CLOCK)
+    assert not any("sw1" in i.reason for i in info.value.issues)
+    assert "tick vakr's box on it in hirdir" in str(info.value)
+
+
+def test_meta020_the_configuration_says_who_adds_records() -> None:
+    """META-020, E.43 #23: no source, a source without an address, and an address with a slash.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert upstream_of(EffectiveConfig({"inventory": {"source": {"address": "https://h"}}})) is None
+    alone = upstream_of(EffectiveConfig({"inventory": {"source": {"kind": "hirdir"}}}))
+    assert alone is not None
+    assert (alone.pages, alone.page(samples.site("Alpha", hid=uuid7()))) == ({}, None)
+    given = {"kind": "hirdir", "address": "https://h.example.net/hirdir/"}
+    linked = upstream_of(EffectiveConfig({"inventory": {"source": given}}))
+    assert linked is not None
+    assert linked.pages["circuit"] == "https://h.example.net/hirdir/circuits/"
+    assert {f.value for f in DeviceForm} <= linked.pages.keys()
+    ends = {form: linked.pages[form].rsplit("/", 2)[1] for form in DeviceForm}
+    assert ends == {"single": "items", "cluster_member": "items",
+                    "stack": "groups", "cluster": "groups"}  # fmt: skip
+    assert linked.page(samples.site("Alpha")) is None  # no key in hirdir, so no page there

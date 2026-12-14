@@ -2107,7 +2107,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.",
         "properties": {
           "address": {
             "title": "Address",
@@ -2126,6 +2126,16 @@
             "format": "uuid",
             "title": "Device Id",
             "type": "string"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "freshness": {
             "$ref": "#/components/schemas/Reading"
@@ -2203,6 +2213,17 @@
           },
           "snmp": {
             "$ref": "#/components/schemas/Reading"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           },
           "status": {
             "$ref": "#/components/schemas/StatusView"
@@ -3916,6 +3937,28 @@
         ],
         "title": "InterfaceSort",
         "type": "string"
+      },
+      "InventorySourceOut": {
+        "description": "The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).\n\nAttributes:\n    name: Such as ``hirdir``.\n    pages: Where each kind of record is there: add the record's ``hid`` to the address.\n        By ``region``, ``site``, ``circuit``, and the ``form`` of a device. Empty\n        without ``inventory.source.address``.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pages": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Pages",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "pages"
+        ],
+        "title": "InventorySourceOut",
+        "type": "object"
       },
       "KioskCreate": {
         "additionalProperties": false,
@@ -6120,7 +6163,7 @@
         "type": "object"
       },
       "SessionInfo": {
-        "description": "Who the caller is (``GET /api/v1/auth/session`` and the login answer).\n\nAttributes:\n    kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or\n        ``local`` (socket).\n    name: Username, ``kiosk:<label>``, or ``local:<account>``.\n    role: ``admin`` or ``operator``.\n    timezone: The master time zone's IANA name: the browser shows every time\n        in it (TIME-003, ADR-039).\n    csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).\n    expires_at: Absolute expiry of the session, or of a kiosk display's token.\n    idle_timeout_s: The session ends after this long without a request (users only).\n    user_id: The account (users only).",
+        "description": "Who the caller is (``GET /api/v1/auth/session`` and the login answer).\n\nAttributes:\n    kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or\n        ``local`` (socket).\n    name: Username, ``kiosk:<label>``, or ``local:<account>``.\n    role: ``admin`` or ``operator``.\n    timezone: The master time zone's IANA name: the browser shows every time\n        in it (TIME-003, ADR-039).\n    csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).\n    expires_at: Absolute expiry of the session, or of a kiosk display's token.\n    idle_timeout_s: The session ends after this long without a request (users only).\n    user_id: The account (users only).\n    inventory_source: Who adds the records; ``None`` when vakr works alone, and for a kiosk.",
         "properties": {
           "csrf_token": {
             "anyOf": [
@@ -6155,6 +6198,16 @@
               }
             ],
             "title": "Idle Timeout S"
+          },
+          "inventory_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InventorySourceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "title": "Kind",

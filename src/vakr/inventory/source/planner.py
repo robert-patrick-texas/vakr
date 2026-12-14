@@ -21,11 +21,13 @@ Example:
 
 from datetime import datetime
 
+from vakr.domain.source import HIRDIR
 from vakr.inventory.source.changes import compared
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.end_places import end_places
 from vakr.inventory.source.plan_model import SourcePlan
 from vakr.inventory.source.records import Bundle
+from vakr.inventory.source.settle import POLLED
 from vakr.inventory.source.stored import Stored
 from vakr.inventory.source.terms import Terms
 from vakr.inventory.source.want_circuits import want_circuits
@@ -62,8 +64,12 @@ def make_source_plan(bundle: Bundle, stored: Stored, terms: Terms, now: datetime
             unchanged += 1
         else:
             changes.append(change)
+    passing = {c.record.id for c in changes if c.kind == "device"}  # all hirdir's after it
+    polled = sum(d.admin_state in POLLED and (d.managed_by == HIRDIR or d.id in passing)
+                 for d in stored.devices.values())  # fmt: skip
     waiting = sorted(draft.waiting.values(), key=lambda w: ORDER.index(w.kind))
     proposals = sorted(draft.matches.proposals.values(), key=lambda p: ORDER.index(p.kind))
     return SourcePlan(bundle.producer, bundle.generated_at, tuple(changes), tuple(waiting),
                       tuple(draft.notes), unchanged, tuple(proposals), draft.matches.new,
-                      frozenset(r.id for kind in ORDER[:3] for r in draft.free(kind)))  # fmt: skip
+                      frozenset(r.id for kind in ORDER[:3] for r in draft.free(kind)),
+                      polled)  # fmt: skip

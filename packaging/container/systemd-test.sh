@@ -63,17 +63,19 @@ apt_update
 section "first install starts and enables nothing (PKG-003, UPD-003)"
 apt_get install "$DEB_N"
 for unit in vakr.target vakr-collector.service vakr-api.service vakr-update.service \
-    vakr-update.timer; do
+    vakr-update.timer vakr-inventory.service vakr-inventory.timer; do
     check "$unit loads cleanly" equals "$(prop LoadState "$unit")" loaded
 done
 check "units verify under the running systemd" \
     systemd-analyze verify vakr.target vakr-collector.service vakr-api.service \
-    vakr-update.service vakr-update.timer
+    vakr-update.service vakr-update.timer vakr-inventory.service vakr-inventory.timer
 check "vakr-collector.service is disabled" \
     equals "$(systemctl is-enabled vakr-collector.service)" disabled
 check "vakr-api.service is disabled" equals "$(systemctl is-enabled vakr-api.service)" disabled
 check "vakr-update.timer is disabled" equals "$(systemctl is-enabled vakr-update.timer)" disabled
 check "vakr-update.timer is not running" equals "$(systemctl is-active vakr-update.timer)" inactive
+check "vakr-inventory.timer is disabled (META-022)" \
+    equals "$(systemctl is-enabled vakr-inventory.timer)" disabled
 check "vakr.target is not running" equals "$(systemctl is-active vakr.target)" inactive
 
 section "collector idles on an empty inventory, reloads, and stops cleanly (6.2, SVC-T01, SVC-T03)"
@@ -206,6 +208,77 @@ check "timer triggers vakr-update.service" \
     equals "$(prop Triggers vakr-update.timer)" vakr-update.service
 check "update service is a oneshot" equals "$(prop Type vakr-update.service)" oneshot
 
+section "the hourly inventory timer pulls and applies hirdir's bundle (META-022, E.43)"
+check "systemctl enable --now vakr-inventory.timer" systemctl enable --now vakr-inventory.timer
+check "timer runs hourly" \
+    grep -qF 'OnCalendar=*-*-* *:00:00' <<<"$(prop TimersCalendar vakr-inventory.timer)"
+check "timer delay is randomised up to 5 min" \
+    equals "$(prop RandomizedDelayUSec vakr-inventory.timer)" 5min
+check "without a source its unit does nothing, and succeeds" systemctl start vakr-inventory.service
+check "its journal says so" \
+    grep -q 'nothing to do: no inventory source' <<<"$(journalctl -u vakr-inventory.service --no-pager)"
+mkdir -p /srv/hirdir /etc/vakr/conf.d
+bundle() { # one device with the box ticked ("registered") or cleared ("removed")
+    cat >/srv/hirdir/bundle.json <<JSON
+{"contract": "netops/exchange/1", "contract_version": "1.0.0", "mode": "full", "audience": "vakr",
+ "producer": {"system": "hirdir", "version": "0.9.23"}, "generated_at": "2026-12-14T12:00:00Z",
+ "regions": [], "sites": [], "operators": [], "circuits": [], "tombstones": [],
+ "devices": [{"id": "0193a8e2-6c1f-7a10-8b2c-000000000001",
+  "hid": "0193a8e2-6c1f-7a10-8b2c-000000000001", "record_status": "active",
+  "updated_at": "2026-12-14T09:00:00Z", "name": "hirdir-rtr", "site_id": null, "form": "single",
+  "management_addresses": [{"address": "192.0.2.77", "primary": true}], "replaces": [],
+  "registrations": [{"system": "vakr", "status": "$1", "id": null}]}]}
+JSON
+}
+bundle registered
+cat >/etc/vakr/conf.d/50-hirdir.toml <<'TOML'
+[security]
+allowed_target_cidrs = ["192.0.2.0/24"]
+[inventory.source]
+kind = "hirdir"
+bundle = "/srv/hirdir/bundle.json"
+apply = "auto"
+TOML
+inventory_list() { vakr inventory list --json; }
+check "before a person applied a plan, the unit leaves it and fails" \
+    bash -c '! systemctl start vakr-inventory.service'
+check "the health check says why" \
+    grep -q 'nobody has applied a plan on this node yet' <<<"$(vakr check health 2>&1)"
+check "the kept files belong to vakr" \
+    equals "$(stat -c '%a %U:%G' /var/lib/vakr/inventory/hirdir.json)" "640 vakr:vakr"
+check "a person applies the first plan" vakr inventory apply
+check "the device is there" grep -q '"state": "enabled"' <<<"$(inventory_list)"
+bundle removed
+check "then the unit applies a change without a person" systemctl start vakr-inventory.service
+check "and the device is stopped" grep -q '"state": "disabled"' <<<"$(inventory_list)"
+check "with the timer on, the health check is content" \
+    bash -c 'vakr check health 2>&1 | grep -q "inventory_source: pulled"'
+systemctl stop vakr-inventory.timer
+check "with the timer off, it warns, because the timer should apply" \
+    grep -q 'vakr-inventory.timer is off' <<<"$(vakr check health 2>&1)"
+systemctl start vakr-inventory.timer
+# The unit's hardening must leave name lookup and TCP alone: nothing listens on the port, so
+# "refused" proves that the name was found and that the connection was tried.
+echo '127.0.0.1 hirdir.example.net' >>/etc/hosts
+cp -a /etc/vakr/secrets/credentials.toml /tmp/credentials.keep 2>/dev/null || true
+printf '\n[secrets]\nhirdir = "not-a-real-token"\n' >>/etc/vakr/secrets/credentials.toml
+chown root:vakr /etc/vakr/secrets/credentials.toml && chmod 0640 /etc/vakr/secrets/credentials.toml
+sed -i -e 's#^bundle = .*#bundle = "https://hirdir.example.net:9/x"\ntoken = "hirdir"#' \
+    /etc/vakr/conf.d/50-hirdir.toml
+check "the unit fails when hirdir does not answer" bash -c '! systemctl start vakr-inventory.service'
+check "it reads the token, finds the name and tries the connection" \
+    grep -qi 'refused' <<<"$(journalctl -u vakr-inventory.service -n 20 --no-pager)"
+if [ -e /tmp/credentials.keep ]; then
+    mv /tmp/credentials.keep /etc/vakr/secrets/credentials.toml
+else
+    rm /etc/vakr/secrets/credentials.toml
+fi
+check "vakr device add is refused, and names hirdir (META-020)" \
+    grep -q "hirdir adds the devices" <<<"$(vakr device add x 192.0.2.78 2>&1)"
+rm /etc/vakr/conf.d/50-hirdir.toml
+check "vakr inventory adopt gives the device back" vakr inventory adopt
+check "vakr retires it" vakr device remove hirdir-rtr
+
 section "upgrade restarts vakr.target only if it was running (PKG-003)"
 systemctl start vakr.target
 started=$(active_since)
@@ -213,6 +286,8 @@ apt_get install "$DEB_N1"
 check "upgrade to $DEBVER_N1 restarted the running vakr.target" test "$(active_since)" -gt "$started"
 check "timer stays enabled across the upgrade" \
     equals "$(systemctl is-enabled vakr-update.timer)" enabled
+check "so does the inventory timer" \
+    equals "$(systemctl is-active vakr-inventory.timer)" active
 systemctl stop vakr.target
 apt_get install --reinstall "$DEB_N1"
 check "upgrade leaves a stopped vakr.target stopped" \
@@ -363,6 +438,8 @@ section "remove stops units; purge removes enablement links (PKG-005)"
 systemctl start vakr.target vakr-collector.service vakr-api.service
 apt_get remove vakr
 check "remove stopped the timer" equals "$(systemctl is-active vakr-update.timer)" inactive
+check "remove stopped the inventory timer" \
+    equals "$(systemctl is-active vakr-inventory.timer)" inactive
 check "remove stopped the collector" bash -c '! systemctl is-active --quiet vakr-collector.service'
 check "remove stopped the API" bash -c '! systemctl is-active --quiet vakr-api.service'
 check "remove stopped vakr.target" equals "$(systemctl is-active vakr.target)" inactive

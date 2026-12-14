@@ -1,0 +1,49 @@
+# The hourly run of vakr with hirdir as its inventory source (META-022, Appendix
+# E.43), started only by vakr-inventory.timer. `vakr inventory sync` pulls
+# hirdir's bundle and, where inventory.source.apply is "auto", applies it. On a
+# peer, or without [inventory.source], it does nothing and succeeds.
+#
+# When it fails, the inventory stays as it was and polling goes on. `vakr check
+# health` says why, and so does `journalctl -u vakr-inventory.service`.
+[Unit]
+Description=vakr inventory from hirdir
+Documentation=https://robert-patrick-texas.github.io/vakr/docs/operations/inventory.html
+Wants=network-online.target
+After=network-online.target
+# Not PartOf=vakr.target: it runs for a moment, and needs no restart.
+
+[Service]
+Type=oneshot
+ExecStart=/opt/vakr/venv/bin/vakr inventory sync --unattended
+User=vakr
+Group=vakr
+SyslogIdentifier=vakr-inventory
+# Three tries of 5 minutes, two waits of a minute, and the apply (E.43).
+TimeoutStartSec=30min
+Nice=10
+MemoryMax=1G
+TasksMax=64
+
+# Hardening (15.3): no capability at all; the whole system is read-only except
+# the state directory. /home is readable, because the bundle may be a file there;
+# /tmp is the unit's own, so the bundle can't be under it.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vakr
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0027

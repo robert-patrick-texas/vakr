@@ -28,6 +28,14 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - A circuit that you typed, and that hirdir has with other values, waits until you confirm it.
   - `vakr inventory adopt` gives every record back to vakr after you take `[inventory.source]` out of the configuration. A later return needs no new match.
   - [The guide](docs/operations/inventory.md#joining-a-vakr-that-runs-already) has the steps.
+- **With hirdir as the source, hirdir adds the records** (META-020, Appendix E.43).
+  - The web UI, the API, `vakr device add`, an import and `inventory.toml` refuse a new device, site or region, and say to tick vakr's box in hirdir. A vakr that works alone adds them as before.
+  - The web UI shows only the fields of a record that stay vakr's own. With `inventory.source.address`, it links to the record in hirdir, and so does a refused edit.
+  - API: the session answer has `inventory_source`, and a device in a list has `source` and `form`.
+- **vakr can follow hirdir every hour** (META-022, Appendix E.43). Turn on `vakr-inventory.timer`. It runs `vakr inventory sync`, which pulls the bundle. With `inventory.source.apply = "auto"` it also applies it, once a person has applied a plan on that node. [The guide](docs/operations/inventory.md#every-hour-by-itself) has the steps.
+  - A plan that would stop more than one device, and more than 10% of them, waits for a person, and `vakr check health` warns. `inventory.source.auto_stop_percent` sets the share.
+  - By hand, `vakr inventory apply` asks before such a plan. `--yes` answers, unless a newer bundle came after the plan that you read.
+  - `auto` needs a list in `security.allowed_target_cidrs`.
 
 ### Changed
 

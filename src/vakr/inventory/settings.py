@@ -42,6 +42,7 @@ from vakr.inventory.files import (
 )
 from vakr.inventory.guardrails import ALLOWED_KEY, DEFAULT_DENIED, DENIED_KEY, TargetPolicy
 from vakr.inventory.parse import parse_document
+from vakr.inventory.upstream import upstream_of
 from vakr.inventory.validate import Checks, file_problems, name_warnings, validate_alone
 from vakr.paths import InstallPaths
 
@@ -97,13 +98,13 @@ def checks_for(config: EffectiveConfig, secrets_dir: Path | None, *, development
         development: Tolerate unsafe credential-file permissions.
 
     Returns:
-        Checks: Credential names and guardrails.
+        Checks: Credential names, guardrails, and the inventory source.
 
     Raises:
         ValueError: If a guardrail entry is invalid.
     """
     names, why = credential_names(secrets_dir, development=development)
-    return Checks(names, why, target_policy(config))
+    return Checks(names, why, target_policy(config), upstream_of(config))
 
 
 def configured_path(config: EffectiveConfig, config_dir: Path) -> Path:

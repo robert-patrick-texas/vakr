@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from vakr.domain.enums import AdminState, StatusBucket, StatusColor
+from vakr.domain.enums import AdminState, DeviceForm, StatusBucket, StatusColor
 from vakr.domain.ids import CollectorId, DeviceId
 
 DASH = "—"
@@ -136,6 +136,8 @@ class DeviceRow:
         positions: Every position's own verdict, in natural position order.
         hid: The device's key in hirdir, if any (META-016).
         operator: The label of the operator that runs it, from hirdir, if any.
+        source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).
+        form: What it is made of, from hirdir, if any.
     """
 
     device_id: DeviceId
@@ -161,6 +163,8 @@ class DeviceRow:
     positions: tuple[PositionView, ...] = ()
     hid: UUID | None = None
     operator: str | None = None
+    source: str | None = None
+    form: DeviceForm | None = None
 
 
 @dataclass(frozen=True, slots=True)

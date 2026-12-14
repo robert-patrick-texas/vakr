@@ -8,7 +8,9 @@ change starts again at the first page. Browsing by region, site, tag, group,
 carrier, or admin state is the same list with that filter (UI-009), named
 at the top. `/devices?hid=`, the address that hirdir links to, opens the
 device with that key (META-016). The list refreshes every 30 s in place. Admins can select
-devices, on any page, and move them to a site or retire them at once (E.37).
+devices, on any page, and move them to a site or retire them at once (E.37). With
+hirdir as the inventory source, it adds the devices, and those can't be selected
+(META-020).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -16,7 +18,9 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 	import { createQuery } from '@tanstack/svelte-query';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
+	import AddedThere from '#lib/inventory/AddedThere.svelte';
 	import BulkDevices from '#lib/inventory/BulkDevices.svelte';
+	import { inventorySource } from '#lib/inventory/source.ts';
 	import { devicesQuery, type DeviceQuery } from '#lib/query/reads.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { readDeviceFilters, toQuery } from '#lib/state/filters.ts';
@@ -110,7 +114,11 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 <svelte:head><title>Devices · vakr</title></svelte:head>
 
 <h1>Devices</h1>
-{#if isAdmin()}<p><a href="/devices/new">Add a device</a></p>{/if}
+{#if isAdmin()}
+	{#if inventorySource()}<AddedThere places={false} />{:else}
+		<p><a href="/devices/new">Add a device</a></p>
+	{/if}
+{/if}
 {#if browsing.length > 0}
 	<p class="notice notice-gray" data-testid="browsing">
 		Browsing by {browsing.join(', ')}. <a href="/devices">Show all devices</a>
@@ -131,12 +139,13 @@ devices, on any page, and move them to a site or retire them at once (E.37).
 			<span>Active: <strong>{d.counts.active}</strong></span>
 			<span>Offline/Retired: <strong>{d.counts.offline}</strong></span>
 		</p>
-		{#if isAdmin()}
+		{@const own = d.rows.filter((r) => !r.source)}
+		{#if isAdmin() && (own.length > 0 || selected.length > 0)}
 			<BulkDevices
-				rows={d.rows}
+				rows={own}
 				{selected}
 				{labels}
-				onSelectPage={(on) => d.rows.forEach((r) => select(r, on))}
+				onSelectPage={(on) => own.forEach((r) => select(r, on))}
 				onClear={() => (selected = [])}
 			/>
 		{/if}

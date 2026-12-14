@@ -161,11 +161,14 @@ Packaged entries:
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `inventory.source.kind` | enum:  \| hirdir | `""` | live | v0.8.0 | Where vakr takes its inventory from (META-017, Appendix E.43). Empty: vakr works alone, and admins keep the inventory. hirdir: regions, sites, devices and circuits come from the bundle that hirdir writes for vakr. Pull it with vakr inventory pull, look at vakr inventory plan, and apply it with vakr inventory apply. |
-| `inventory.source.bundle` | str | `""` | live | v0.8.0 | Where the bundle is: an absolute path that the vakr user can read, or an https:// address, for example https://hirdir.example.net/api/v1/exports/netops?audience=vakr. A redirect is not followed. |
+| `inventory.source.kind` | enum:  \| hirdir | `""` | restart | v0.8.0 | Where vakr takes its inventory from (META-017, Appendix E.43). Empty: vakr works alone, and admins keep the inventory. hirdir: regions, sites, devices and circuits come from the bundle that hirdir writes for vakr, and nothing else adds one. Pull it with vakr inventory pull, look at vakr inventory plan, and apply it with vakr inventory apply. The commands read this option each time they run; vakr-api reads it when it starts. |
+| `inventory.source.bundle` | str | `""` | live | v0.8.0 | Where the bundle is: an absolute path that the vakr user can read and that is not under /tmp or /var/tmp, which the timer does not see; or an https:// address, for example https://hirdir.example.net/api/v1/exports/netops?audience=vakr. A redirect is not followed. |
 | `inventory.source.audience` | str | `"vakr"` | live | v0.8.0 | The short name that vakr has among hirdir's external systems. A bundle written for another name is refused. |
 | `inventory.source.token` | str | `""` | live | v0.8.0 | For an https:// bundle: the name of hirdir's token in [secrets] of credentials.toml, never the token itself. Its account in hirdir needs View-only. |
+| `inventory.source.address` | str | `""` | restart | v0.8.0 | hirdir's own https:// address, for example https://hirdir.example.net. The web UI and each refused edit then link to the record in hirdir. Empty: no links. vakr-api reads this option when it starts. |
 | `inventory.source.default_credential` | str | `""` | live | v0.8.0 | Name of the SNMP credential that a new device from hirdir gets. hirdir never sends one. Empty: vakr only pings a new device until an admin names a credential, and the plan says so. |
+| `inventory.source.apply` | enum: review \| auto | `"review"` | live | v0.8.0 | Who applies a plan of hirdir's changes (META-022, Appendix E.43). review: a person runs vakr inventory apply. auto: vakr inventory sync, which vakr-inventory.timer runs every hour, applies it too, once a person has applied a plan on this node. auto needs a list in security.allowed_target_cidrs. |
+| `inventory.source.auto_stop_percent` | int, >= 1, <= 100 | `10` | live | v0.8.0 | A plan that would stop more than one device, and more than this share of hirdir's devices that vakr polls, waits for a person. With auto, vakr check health then warns. By hand, vakr inventory apply asks first. 100 never waits. |
 
 ### `[security]`
 

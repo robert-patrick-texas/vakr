@@ -1,0 +1,15 @@
+# Every hour, vakr looks at hirdir's inventory (META-022, Appendix E.43). Shipped
+# disabled; enable it on both nodes of a pair, once `vakr inventory pull` works, with
+#   sudo systemctl enable --now vakr-inventory.timer
+[Unit]
+Description=Hourly vakr inventory from hirdir
+Documentation=https://robert-patrick-texas.github.io/vakr/docs/operations/inventory.html
+
+[Timer]
+OnCalendar=hourly
+# Several nodes don't ask hirdir at the same moment.
+RandomizedDelaySec=5min
+Unit=vakr-inventory.service
+
+[Install]
+WantedBy=timers.target

@@ -65,7 +65,7 @@ def _editor(context: ApiContext) -> SiteEditor:
     Raises:
         None
     """
-    return SiteEditor(context.metadata, context.clock)
+    return SiteEditor(context.metadata, context.clock, context.upstream)
 
 
 @router.get("/sites/{site_uuid}", response_model=SiteRecordOut, responses=NOT_FOUND,

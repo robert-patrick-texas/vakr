@@ -15,6 +15,8 @@ Scenarios:
 - ``no-telemetry``: metadata only, and no ``telemetry.db`` at all, so every
   telemetry view answers ``available: false`` and devices read "Unknown —
   telemetry unavailable", never Down (UI-014, UI-015, WEB-T07).
+- ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
+  few of its records (``tests.e2e.joined``, META-020).
 
 Dependencies:
     vakr.adapters.sqlite: Migrations and stores.
@@ -28,13 +30,15 @@ Safety:
 
 Example:
     >>> SCENARIOS
-    ('normal', 'no-telemetry')
+    ('normal', 'no-telemetry', 'hirdir')
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tests.e2e.joined import CONFIG as JOINED
+from tests.e2e.joined import join_hirdir
 from tests.e2e.metadata import Seeded, seed_metadata
 from tests.e2e.telemetry import LiveCollector
 from vakr.adapters.sqlite.metadata import (
@@ -53,7 +57,7 @@ from vakr.domain.users import Role
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
-SCENARIOS = ("normal", "no-telemetry")
+SCENARIOS = ("normal", "no-telemetry", "hirdir")
 ADMIN_USER, OPERATOR_USER = "e2e-admin", "e2e-operator"
 DISPLAY_ZONE = "America/Chicago"
 CONFIG = """config_version = 1
@@ -102,13 +106,13 @@ def anchor_now() -> datetime:
     return datetime.now(UTC).replace(second=0, microsecond=0)
 
 
-def lay_out(root: Path, port: int, *, telemetry: bool) -> InstallPaths:
+def lay_out(root: Path, port: int, scenario: str) -> InstallPaths:
     """Create the directories, the configuration, and migrated databases.
 
     Args:
         root: The install prefix (``VAKR_ROOT``).
         port: TCP port of the API.
-        telemetry: False to leave ``telemetry.db`` out entirely.
+        scenario: ``no-telemetry`` leaves ``telemetry.db`` out; ``hirdir`` sets the source.
 
     Returns:
         InstallPaths: The layout.
@@ -119,9 +123,10 @@ def lay_out(root: Path, port: int, *, telemetry: bool) -> InstallPaths:
     paths = InstallPaths.under(root)
     for directory in (paths.config_dir, paths.state_dir, paths.run_dir):
         directory.mkdir(parents=True, exist_ok=True)
-    (paths.config_dir / "config.toml").write_text(CONFIG.format(port=port, zone=DISPLAY_ZONE))
+    text = CONFIG.format(port=port, zone=DISPLAY_ZONE) + (JOINED if scenario == "hirdir" else "")
+    (paths.config_dir / "config.toml").write_text(text)
     metadata_migrations(paths.state_dir / METADATA_FILE).migrate()
-    if telemetry:
+    if scenario != "no-telemetry":
         telemetry_migrations(paths.state_dir / TELEMETRY_FILE).migrate()
     return paths
 
@@ -176,13 +181,14 @@ def build_install(
     """
     if scenario not in SCENARIOS:
         raise ValueError(f"unknown scenario {scenario!r}; choose from {', '.join(SCENARIOS)}")
-    telemetry = scenario == "normal"
-    paths = lay_out(root, port, telemetry=telemetry)
+    paths = lay_out(root, port, scenario)
     anchor = anchor_now()
     seeded = seed_metadata(paths.state_dir, anchor)
+    if scenario == "hirdir":
+        join_hirdir(paths.state_dir, seeded)
     create_accounts(paths, passwords, hashing or Passwords())
     collector = None
-    if telemetry:
+    if scenario != "no-telemetry":
         collector = LiveCollector(paths.state_dir, seeded, anchor)
         collector.seed(anchor)
     return Install(paths, seeded, anchor, collector)

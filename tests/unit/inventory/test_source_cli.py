@@ -12,95 +12,37 @@ Example:
 """
 
 import json
+from contextlib import closing
 from pathlib import Path
+from uuid import uuid7
 
 import pytest
 
+from tests.contract import contract_samples as samples
 from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY, write_inventory
 from tests.unit.inventory.source_bundles import changed, raw, replacement
-from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
-from vakr.cli import inventory_match, inventory_source
+from tests.unit.inventory.source_cli_kit import (
+    EDITED,
+    FILE,
+    SETTINGS,
+    before_hirdir,
+    configure,
+    run,
+)
+from tests.unit.inventory.source_small import H, circuit, device, doc
+from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
+from vakr.cli import inventory_apply, inventory_match
 from vakr.cli.main import main
 from vakr.config.cross_checks import first_problem
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.errors import StorageError
+from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.health.model import Status
 from vakr.health.source_check import check_source
 from vakr.inventory.source import kept
 from vakr.inventory.source import settings as source
 from vakr.inventory.source.kept import read_record
 from vakr.inventory.source.settings import source_problems
-
-SETTINGS = """config_version = 4
-[inventory.source]
-kind = "hirdir"
-bundle = "{bundle}"
-default_credential = "network-v2c"
-"""
-
-FILE = SAMPLE_INVENTORY.replace("192.0.2.10", "192.0.2.50")
-"""Two devices of the file's own: hirdir's router has the sample's first address."""
-
-
-@pytest.fixture
-def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Relocate the install, with a credential, a database, a bundle and the settings.
-
-    Args:
-        tmp_path: Install root.
-        monkeypatch: Sets ``VAKR_ROOT``.
-
-    Returns:
-        Path: The install root.
-
-    Raises:
-        None
-    """
-    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
-    secrets_dir = tmp_path / "etc/vakr/secrets"
-    secrets_dir.mkdir(parents=True, mode=0o750)
-    creds = secrets_dir / "credentials.toml"
-    creds.write_text('[credentials.network-v2c]\nversion = "2c"\ncommunity = "fake-for-tests"\n')
-    creds.chmod(0o640)
-    (tmp_path / "var/lib/vakr").mkdir(parents=True)
-    metadata_migrations(tmp_path / "var/lib/vakr" / METADATA_FILE).migrate()
-    (tmp_path / "bundle.json").write_bytes(raw(replacement()))
-    configure(tmp_path, SETTINGS.format(bundle=tmp_path / "bundle.json"))
-    return tmp_path
-
-
-def configure(root: Path, text: str) -> None:
-    """Write ``config.toml``.
-
-    Args:
-        root: Install root.
-        text: Its content.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    (root / "etc/vakr/config.toml").write_text(text)
-
-
-def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
-    """Run ``vakr inventory``.
-
-    Args:
-        capsys: Captures output.
-        *argv: Arguments after ``inventory``.
-
-    Returns:
-        tuple[int, str, str]: Exit status, standard output and standard error.
-
-    Raises:
-        None
-    """
-    code = main(["inventory", *argv])
-    said = capsys.readouterr()
-    return code, said.out, said.err
 
 
 def test_meta018_pull_plan_apply(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -155,13 +97,14 @@ def test_e43_a_problem_in_one_half_does_not_hold_the_other(
     Raises:
         None
     """
+    before_hirdir(root, capsys, FILE)
     assert run(capsys, "pull")[0] == 0
     write_inventory(root / "etc/vakr", FILE.replace("192.0.2.20", "169.254.169.254"))
     code, out, err = run(capsys, "apply", "--dev")
     assert code == 1
     assert "hirdir: applied" in out
     assert "devices[1].address: 169.254.169.254 is denied by" in err
-    write_inventory(root / "etc/vakr", FILE)
+    write_inventory(root / "etc/vakr", EDITED)
     (root / "var/lib/vakr/inventory/hirdir.json").write_bytes(b"{")
     code, out, err = run(capsys, "apply", "--dev")
     assert code == 1
@@ -191,7 +134,8 @@ def test_e43_a_missing_file_matters_only_where_it_owns_records(
     code, out, err = run(capsys, "apply", "--dev")
     assert (code, err) == (0, "")
     assert "inventory.toml" not in out
-    write_inventory(root / "etc/vakr", FILE)
+    before_hirdir(root, capsys, FILE)
+    write_inventory(root / "etc/vakr", EDITED)
     code, out, _ = run(capsys, "apply", "--dev", "--file", str(root / "etc/vakr/inventory.toml"))
     assert (code, "hirdir" in out) == (0, False)
     (root / "etc/vakr/inventory.toml").unlink()
@@ -276,6 +220,15 @@ def test_mpos_a_peer_refuses(root: Path, capsys: pytest.CaptureFixture[str]) -> 
         ({"bundle": "https://me:MARK@hirdir.example.net/"}, "must not hold a user or a password"),
         ({"bundle": "https://hirdir.example.net/x"}, "token: name the token for hirdir"),
         ({"bundle": "/x", "default_credential": "none-such"}, "no SNMP credential named"),
+        ({"bundle": "/x", "address": "http://hirdir.example.net"}, "address: must be an https://"),
+        ({"bundle": "/x", "address": "/items"}, "address: must be an https:// address with a host"),
+        ({"bundle": "/x", "address": "https://h.example.net/?x"}, "address: must end before a ?"),
+        ({"bundle": "/x", "address": "https://me:MARK@h.example.net"}, "must not hold a user or"),
+        ({"bundle": "/x", "address": "https://h.example.net/#x"}, "address: must end before a ?"),
+        (
+            {"bundle": "/x", "apply": "auto"},
+            "so list the networks that vakr may poll in security.allowed_target_cidrs",
+        ),
     ],
 )
 def test_e43_settings_that_do_not_fit_are_refused(
@@ -303,6 +256,23 @@ def test_e43_settings_that_do_not_fit_are_refused(
     assert "MARK" not in problem
     assert why in str(first_problem(config))
     assert source_problems(EffectiveConfig({"inventory": {"source": settings}})) == []
+
+
+def test_cfg022_auto_is_allowed_with_a_list_of_networks() -> None:
+    """CFG-022, SEC-015, E.43 #15: a device that vakr has already may have a credential too.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    listed = {"inventory": {"source": {"kind": "hirdir", "bundle": "/x", "apply": "auto"}},
+              "security": {"allowed_target_cidrs": ["192.0.2.0/24"]}}  # fmt: skip
+    assert source_problems(EffectiveConfig(listed)) == []
 
 
 def test_e43_an_address_in_capitals_is_fetched() -> None:
@@ -336,8 +306,9 @@ def test_e43_wrong_settings_hold_back_hirdirs_half_alone(
     Raises:
         None
     """
+    before_hirdir(root, capsys, FILE)
     configure(root, SETTINGS.format(bundle="bundle.json"))
-    write_inventory(root / "etc/vakr", FILE)
+    write_inventory(root / "etc/vakr", EDITED)
     code, out, err = run(capsys, "apply", "--dev")
     assert code == 1
     assert "inventory.toml: applied" in out
@@ -363,14 +334,16 @@ def test_e43_what_the_files_half_did_is_always_said(
     Raises:
         None
     """
+    before_hirdir(root, capsys, FILE)
     run(capsys, "pull")
-    write_inventory(root / "etc/vakr", FILE)
+    write_inventory(root / "etc/vakr", EDITED)
 
-    def fail(*_: object) -> None:
+    def fail(*_: object, **__: object) -> None:
         """Fail as a full disk does.
 
         Args:
             *_: Ignored.
+            **__: Ignored.
 
         Returns:
             None
@@ -380,7 +353,7 @@ def test_e43_what_the_files_half_did_is_always_said(
         """
         raise StorageError("the disk is full", retryable=False)
 
-    monkeypatch.setattr(inventory_source, "apply_bundle", fail)
+    monkeypatch.setattr(inventory_apply, "apply_kept", fail)
     code, out, err = run(capsys, "apply", "--dev")
     assert code == 4
     assert "inventory.toml: applied" in out
@@ -402,8 +375,9 @@ def test_e43_the_plan_says_that_the_files_changes_come_first(
     Raises:
         None
     """
+    before_hirdir(root, capsys, FILE)
     run(capsys, "pull")
-    write_inventory(root / "etc/vakr", FILE)
+    write_inventory(root / "etc/vakr", EDITED)
     told = "note: apply takes the changes of inventory.toml first"
     assert told in run(capsys, "plan", "--dev")[1]
     assert told not in run(capsys, "apply", "--dev")[1]
@@ -455,8 +429,7 @@ def test_cfg019_match_lists_confirms_and_names_what_is_left_in_the_file(
     """
     code, _, err = run(capsys, "match")
     assert (code, err) == (1, "vakr: no bundle yet; run `vakr inventory pull`\n")
-    write_inventory(root / "etc/vakr", SAMPLE_INVENTORY)
-    run(capsys, "apply", "--dev", "--file", str(root / "etc/vakr/inventory.toml"))
+    before_hirdir(root, capsys, SAMPLE_INVENTORY)
     run(capsys, "pull")
     code, out, _ = run(capsys, "match")
     assert (code, out.splitlines()) == (0, [
@@ -504,8 +477,7 @@ def test_e43_match_pairs_by_hand_and_takes_one_for_new(
     Raises:
         None
     """
-    write_inventory(root / "etc/vakr", SAMPLE_INVENTORY)
-    run(capsys, "apply", "--dev", "--file", str(root / "etc/vakr/inventory.toml"))
+    before_hirdir(root, capsys, SAMPLE_INVENTORY)
     (root / "etc/vakr/inventory.toml").unlink()
     run(capsys, "pull")
     assert run(capsys, "match", ROUTER, "--all")[0] == 2
@@ -658,8 +630,7 @@ def test_sec015_a_name_from_hirdir_cannot_steer_a_terminal_in_a_match(
     Raises:
         None
     """
-    write_inventory(root / "etc/vakr", SAMPLE_INVENTORY)
-    run(capsys, "apply", "--dev", "--file", str(root / "etc/vakr/inventory.toml"))
+    before_hirdir(root, capsys, SAMPLE_INVENTORY)
     devices = json.loads(run(capsys, "list", "--json")[1])["devices"]
     known = next(d["id"] for d in devices if d["name"] == "edge1.example.net")
     bundle = replacement()
@@ -674,3 +645,91 @@ def test_sec015_a_name_from_hirdir_cannot_steer_a_terminal_in_a_match(
     made = run(capsys, "match", ROUTER, "edge1.example.net")[1]
     assert "matched device 'edge1.example.net': exa?[2J in hirdir" in made
     assert "\x1b" not in listed + new + made
+
+
+def test_e43_the_commands_add_nothing_beside_hirdir_and_link_to_it(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.43 #16, #23, META-020: each real command reads the source from the configuration.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    configure(root, SETTINGS.format(bundle=root / "bundle.json")
+              + 'address = "https://hirdir.example.net"\n')  # fmt: skip
+    (root / "bulk.csv").write_text("name,address\nr9,192.0.2.99\n")
+    write_inventory(root / "etc/vakr", FILE)
+    for command in (("apply",), ("plan",), ("validate",), ("import", str(root / "bulk.csv"))):
+        code, _, err = run(capsys, *command, "--dev")
+        assert (code, "hirdir adds the devices: tick vakr's box" in err) == (1, True), command
+    assert main(["device", "add", "r9", "192.0.2.99", "--dev"]) == 1
+    assert "hirdir adds the devices: tick vakr's box" in capsys.readouterr().err
+    (root / "etc/vakr/inventory.toml").unlink()
+    run(capsys, "pull")
+    assert run(capsys, "apply")[0] == 0
+    with (
+        closing(SqliteMetadataStore(root / "var/lib/vakr" / METADATA_FILE)) as store,
+        sqlite_uow_factory(store)() as uow,
+    ):
+        router = uow.devices.get_by_name("exa-wan-01")
+        assert router is not None
+        theirs = InterfaceAnnotation(is_wan_circuit=True, circuit_hid=uuid7())
+        uow.interfaces.add(samples.interface(router.id, "Gi0/0/9", annotation=theirs))
+        uow.commit()
+    for command, page in (
+        (("device", "set", "exa-wan-01", "--name", "x", "--dev"), f"items/{router.hid}"),
+        (("device", "remove", "exa-wan-01"), f"items/{router.hid}"),
+        (("interface", "annotate", "exa-wan-01", "Gi0/0/9", "--carrier", "x"),
+         f"circuits/{theirs.circuit_hid}"),
+    ):  # fmt: skip
+        assert main([*command]) == 1
+        assert f"there, at https://hirdir.example.net/{page} " in capsys.readouterr().err
+
+
+def test_e43_undo_says_that_a_circuit_comes_back(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.43 #10, #28: after an apply the values agree, so the next apply takes the circuit again.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    bundle = doc(devices=[device(1, "r1", "192.0.2.1")], circuits=[circuit(5, (1, "Gi0/0/1"))])
+    (root / "bundle.json").write_bytes(raw(doc(devices=[device(1, "r1", "192.0.2.1")])))
+    run(capsys, "pull")
+    run(capsys, "apply")
+    with (
+        closing(SqliteMetadataStore(root / "var/lib/vakr" / METADATA_FILE)) as store,
+        sqlite_uow_factory(store)() as uow,
+    ):
+        router = uow.devices.get_by_name("r1")
+        assert router is not None
+        typed = InterfaceAnnotation(is_wan_circuit=True, carrier="Typed by hand")
+        uow.interfaces.add(samples.interface(router.id, "Gi0/0/1", annotation=typed))
+        uow.commit()
+    (root / "bundle.json").write_bytes(raw(bundle))
+    run(capsys, "pull")
+    back = "so the next apply takes it back; to keep it, change a value in vakr"
+    assert run(capsys, "match", H(5))[0] == 0
+    assert back not in run(capsys, "match", "--undo", H(5))[1]  # the values still differ
+    assert run(capsys, "match", H(5))[0] == 0
+    assert run(capsys, "apply")[0] == 0
+    code, out, _ = run(capsys, "match", "--undo", H(5))
+    assert (code, back in out) == (0, True)
+    assert main(["interface", "annotate", "r1", "Gi0/0/1", "--carrier", "Typed again"]) == 0
+    capsys.readouterr()
+    assert f"vakr inventory match {H(5)}" in run(capsys, "match")[1]  # and now it waits

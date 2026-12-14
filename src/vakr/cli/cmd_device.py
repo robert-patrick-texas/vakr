@@ -11,7 +11,8 @@ apply`` and an audit event naming the operator (``cli:<login>``):
 - ``show DEVICE`` prints the record.
 
 ``DEVICE`` is a name or UUID. Devices ``inventory.toml`` manages are
-refused, naming the file. On a peer every change is refused, naming the
+refused, naming the file. With hirdir as the inventory source, ``add`` is
+refused and says to add the device there (META-020). On a peer every change is refused, naming the
 primary (MPOS-003). Collectors pick changes up within seconds (6.2).
 
 Exit status: 0 success; 1 refused or invalid (the message says why); 2
@@ -35,7 +36,7 @@ from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.common import SubParsers
-from vakr.cli.device_edit_support import edit_checks, fields_from, print_record
+from vakr.cli.device_edit_support import edit_checks, edit_upstream, fields_from, print_record
 from vakr.cli.inventory_support import (
     EXIT_INVALID,
     EXIT_OK,
@@ -168,10 +169,11 @@ def _edit(args: argparse.Namespace, action: str) -> int:
         InventoryError, DomainError, StorageUnavailableError: Translated by ``guarded``.
     """
     checks = edit_checks(args) if action in ("add", "set") else Checks()
+    upstream = None if action == "show" else edit_upstream(args)
     store = require_store()
     try:
         factory = sqlite_uow_factory(store)
-        editor = DeviceEditor(factory, SystemClock(), lambda: checks)
+        editor = DeviceEditor(factory, SystemClock(), lambda: checks, upstream)
         if action == "add":
             fields = {"name": args.name, "address": args.address} | fields_from(args, SCALARS)
             record = editor.create(fields, actor=local_actor())

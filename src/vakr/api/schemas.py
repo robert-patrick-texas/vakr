@@ -87,6 +87,21 @@ class HealthInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class InventorySourceOut:
+    """The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).
+
+    Attributes:
+        name: Such as ``hirdir``.
+        pages: Where each kind of record is there: add the record's ``hid`` to the address.
+            By ``region``, ``site``, ``circuit``, and the ``form`` of a device. Empty
+            without ``inventory.source.address``.
+    """
+
+    name: str
+    pages: dict[str, str]
+
+
+@dataclass(frozen=True, slots=True)
 class SessionInfo:
     """Who the caller is (``GET /api/v1/auth/session`` and the login answer).
 
@@ -101,6 +116,7 @@ class SessionInfo:
         expires_at: Absolute expiry of the session, or of a kiosk display's token.
         idle_timeout_s: The session ends after this long without a request (users only).
         user_id: The account (users only).
+        inventory_source: Who adds the records; ``None`` when vakr works alone, and for a kiosk.
     """
 
     kind: str
@@ -111,6 +127,7 @@ class SessionInfo:
     expires_at: datetime | None = None
     idle_timeout_s: int | None = None
     user_id: UUID | None = None
+    inventory_source: InventorySourceOut | None = None
 
 
 @dataclass(frozen=True, slots=True)

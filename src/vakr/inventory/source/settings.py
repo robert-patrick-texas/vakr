@@ -24,13 +24,16 @@ from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
 from vakr.config.loader import EffectiveConfig
+from vakr.inventory.guardrails import ALLOWED_KEY
 from vakr.inventory.settings import credential_names, target_policy
 from vakr.inventory.source.bundle import PRODUCER
 from vakr.inventory.source.terms import Terms
+from vakr.inventory.upstream import ADDRESS_KEY
 from vakr.paths import InstallPaths
 
 PREFIX = "inventory.source"
 HTTPS = "https://"
+DEFAULT_STOP_PERCENT = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,12 +45,16 @@ class SourceSettings:
         audience: The short name that vakr has in hirdir.
         token: The name of the token in ``[secrets]``; empty for a file.
         default_credential: The SNMP credential of a new device, if one is set.
+        auto: The timer applies a plan without a person (META-022).
+        stop_percent: The share of hirdir's devices that may stop without a person.
     """
 
     bundle: str
     audience: str = "vakr"
     token: str = ""
     default_credential: str | None = None
+    auto: bool = False
+    stop_percent: int = DEFAULT_STOP_PERCENT
 
     @property
     def over_https(self) -> bool:
@@ -82,7 +89,10 @@ def source_settings(config: EffectiveConfig) -> SourceSettings | None:
     text = {name: str(config.get(f"{PREFIX}.{name}") or "")
             for name in ("bundle", "audience", "token", "default_credential")}  # fmt: skip
     return SourceSettings(text["bundle"], text["audience"] or "vakr", text["token"],
-                          text["default_credential"] or None)  # fmt: skip
+                          text["default_credential"] or None,
+                          config.get(f"{PREFIX}.apply") == "auto",
+                          int(config.get(f"{PREFIX}.auto_stop_percent") or DEFAULT_STOP_PERCENT),
+                          )  # fmt: skip
 
 
 def source_terms(
@@ -126,6 +136,12 @@ def source_problems(config: EffectiveConfig) -> list[str]:
     elif found.over_https and not found.token:
         problems.append(f"{PREFIX}.token: name the token for {PRODUCER}; it goes in [secrets] of "
                         "credentials.toml")  # fmt: skip
+    if (address := str(config.get(ADDRESS_KEY) or "")) and (why := _address_problem(address)):
+        problems.append(f"{ADDRESS_KEY}: {why}")
+    if found.auto and not config.get(ALLOWED_KEY):
+        problems.append(f'{PREFIX}.apply: "auto" sends SNMP credentials to each address that '
+                        f"{PRODUCER} names, so list the networks that vakr may poll in "
+                        f"{ALLOWED_KEY}")  # fmt: skip
     if found.default_credential is not None:
         names, _ = credential_names(InstallPaths.from_environment().secrets_dir)
         if names is not None and found.default_credential not in names:
@@ -150,13 +166,45 @@ def _bundle_problem(bundle: str) -> str | None:
         return "say where the bundle is: an absolute path, or an https:// address"
     if "://" not in bundle:
         return None if PurePosixPath(bundle).is_absolute() else "must be an absolute path"
+    return _https_problem(bundle)
+
+
+def _address_problem(address: str) -> str | None:
+    """Check hirdir's own address, to which the path of a page is added (E.43 #23).
+
+    Args:
+        address: The setting.
+
+    Returns:
+        str | None: What is wrong, or ``None``.
+
+    Raises:
+        None
+    """
+    if why := _https_problem(address):
+        return why
+    return "must end before a ? or a #" if set("?#") & set(address) else None
+
+
+def _https_problem(address: str) -> str | None:
+    """Check an ``https://`` address.
+
+    Args:
+        address: The setting.
+
+    Returns:
+        str | None: What is wrong, or ``None``.
+
+    Raises:
+        None
+    """
     try:
-        parts = urlsplit(bundle)
+        parts = urlsplit(address)
         named = bool(parts.hostname) and parts.port != 0
     except ValueError:
         return "is not an address"
     checks = (
-        (not bundle.isascii() or not bundle.isprintable() or " " in bundle,
+        (not address.isascii() or not address.isprintable() or " " in address,
          "has a character that an address can't have; write it as %XX"),
         (parts.scheme != "https" or not named, "must be an https:// address with a host"),
         (parts.username or parts.password,

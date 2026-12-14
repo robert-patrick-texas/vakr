@@ -29,6 +29,7 @@ reviews. Facts from stale evidence say so.
 	import RediscoverPanel from '#lib/components/RediscoverPanel.svelte';
 	import ReadingText from '#lib/components/ReadingText.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
+	import SourceLink from '#lib/inventory/SourceLink.svelte';
 
 	const id = $derived(page.params['id'] ?? '');
 	const range = $derived(readRange(page.url.searchParams));
@@ -88,6 +89,13 @@ reviews. Facts from stale evidence say so.
 				</dd>
 				<dt>Admin state</dt>
 				<dd>{d.row.admin_state}</dd>
+				{#if d.row.source}
+					<dt>Managed by</dt>
+					<dd data-testid="managed-by-source">
+						{d.row.source}.
+						<SourceLink kind={d.row.form} hid={d.row.hid}>Open it in {d.row.source}</SourceLink>
+					</dd>
+				{/if}
 				<dt>Collector and last poll</dt>
 				<dd>
 					<ReadingText reading={d.row.collector} />, <ReadingText reading={d.row.last_poll} />

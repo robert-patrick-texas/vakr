@@ -29,6 +29,7 @@ from vakr.domain.circuits import bps_to_mbps
 from vakr.inventory.edits.ownership import owner_text
 from vakr.inventory.edits.records import AnnotationRecord, DeviceRecord
 from vakr.inventory.settings import checks_for
+from vakr.inventory.upstream import Upstream, upstream_of
 from vakr.inventory.validate import Checks
 from vakr.paths import InstallPaths
 
@@ -77,6 +78,22 @@ def edit_checks(args: argparse.Namespace) -> Checks:
     paths = InstallPaths.from_environment()
     config = load_effective_config(args.config_dir or paths.config_dir)
     return checks_for(config, paths.secrets_dir, development=args.dev)
+
+
+def edit_upstream(args: argparse.Namespace) -> Upstream | None:
+    """Say whether hirdir adds the records, and where its pages are (META-020).
+
+    Args:
+        args: ``config_dir``, if the command has that option.
+
+    Returns:
+        Upstream | None: The inventory source, if there is one.
+
+    Raises:
+        ConfigError: If the configuration is invalid.
+    """
+    given = getattr(args, "config_dir", None)
+    return upstream_of(load_effective_config(given or InstallPaths.from_environment().config_dir))
 
 
 def device_lines(record: DeviceRecord) -> list[str]:

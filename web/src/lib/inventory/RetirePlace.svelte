@@ -10,7 +10,7 @@ so it can be moved first. The API checks again and refuses with 409
 `refused`. The first button only asks; the second names the record. A
 refusal is said in words and announced, with Reload when someone else
 changed the record. Each press leaves the keyboard on what it brought
-(UI-011).
+(UI-011). A record from hirdir ends there, so it has no button (META-020).
 
 Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={send} restore={undo} {onSaved} {onReload} />`
 -->
@@ -24,6 +24,8 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	import { showSaved } from '#lib/query/records.ts';
 	import { refusalOf, sentence, type Refusal } from './edit-forms.ts';
 	import type { PlaceRecord } from './place-forms.ts';
+	import { inventorySource } from './source.ts';
+	import SourceLink from './SourceLink.svelte';
 
 	interface Props {
 		noun: 'site' | 'region';
@@ -97,7 +99,19 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 
 <section class="card" aria-labelledby="retire-h">
 	<h2 id="retire-h">Retire</h2>
-	{#if record.retired}
+	{#if record.closed_fields.includes('retired')}
+		<p data-testid="retired-by-source">
+			{#if !inventorySource()}
+				vakr doesn’t follow hirdir any more. Run <code>vakr inventory adopt</code>, and you can
+				retire or restore the {noun} here.
+			{:else if record.retired}
+				hirdir ended this {noun}. It comes back when it is in use there.
+			{:else}
+				hirdir decides when this {noun} ends: retire it there.
+			{/if}
+			<SourceLink kind={noun} hid={record.hid}>Open it in hirdir</SourceLink>
+		</p>
+	{:else if record.retired}
 		<p>{retired}</p>
 		<button
 			type="button"

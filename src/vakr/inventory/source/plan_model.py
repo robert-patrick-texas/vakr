@@ -138,6 +138,7 @@ class SourcePlan:
         proposals: The first matches that a person can confirm (META-019).
         new: The kind of each record of hirdir's that vakr has no record of, by its key.
         free: The IDs of vakr's regions, sites and devices that have no match yet.
+        polled: How many devices vakr polls now that are hirdir's, or are by this plan.
     """
 
     source: str
@@ -149,6 +150,7 @@ class SourcePlan:
     proposals: tuple[SourceProposal, ...] = ()
     new: Mapping[str, str] = field(default_factory=dict)
     free: frozenset[UUID] = frozenset()
+    polled: int = 0
 
     @property
     def summary(self) -> str:

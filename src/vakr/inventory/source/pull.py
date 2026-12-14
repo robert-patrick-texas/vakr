@@ -16,6 +16,7 @@ Example:
 """
 
 import logging
+from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -117,9 +118,69 @@ def applied(state_dir: Path, clock: Clock, actor: str, bundle: Bundle, waiting: 
     """
     try:
         keep_record(state_dir, applied_at=stamp(clock.now_utc()), applied_by=actor,
-                    applied_from=stamp(bundle.generated_at), waiting=waiting)  # fmt: skip
+                    applied_from=stamp(bundle.generated_at), waiting=waiting,
+                    held=None)  # fmt: skip
     except OSError as exc:
         _LOG.warning("the record of the apply can't be written: %s", _why(exc))
+
+
+def hold(state_dir: Path, why: str | None) -> None:
+    """Put in the record why the timer left its plan to a person (E.43 #14).
+
+    Args:
+        state_dir: The state directory.
+        why: The reason, for ``vakr check health``; ``None`` when nothing is left to a person.
+
+    Returns:
+        None. A record that can't be written is logged.
+
+    Raises:
+        None
+    """
+    try:
+        keep_record(state_dir, held=why)
+    except OSError as exc:
+        _LOG.warning("the reason why nothing was applied can't be kept: %s", _why(exc))
+
+
+def planned(state_dir: Path, bundle: Bundle) -> None:
+    """Put in the record which bundle a person planned, for the apply that follows.
+
+    Args:
+        state_dir: The state directory.
+        bundle: The bundle.
+
+    Returns:
+        None. Not every account that may plan may write there, so a failure says nothing.
+
+    Raises:
+        None
+    """
+    with suppress(OSError):
+        keep_record(state_dir, planned_from=stamp(bundle.generated_at))
+
+
+def left(state_dir: Path) -> None:
+    """Forget that a person applied a plan, once vakr has left hirdir.
+
+    After a return, the first plan sets back what admins changed meanwhile. So a person
+    applies it, and not the timer (E.43 #14).
+
+    Args:
+        state_dir: The state directory.
+
+    Returns:
+        None. A record that can't be written is logged.
+
+    Raises:
+        None
+    """
+    if read_record(state_dir).applied_at is None:
+        return
+    try:
+        keep_record(state_dir, applied_at=None, applied_by=None, held=None)
+    except OSError as exc:
+        _LOG.warning("the record of the last apply can't be cleared: %s", _why(exc))
 
 
 def _why(exc: OSError) -> str:
@@ -154,15 +215,32 @@ def checked(data: bytes, audience: str, record: SourceRecord, clock: Clock) -> B
         BundleError: If it is damaged, not for vakr, older than the last one applied, or
             from the future: once applied, that one would shut out every true bundle.
     """
-    bundle, applied_from = read_bundle(data), record.applied_from
+    bundle = read_bundle(data)
     check_pull(bundle, audience)
     if bundle.generated_at > clock.now_utc() + MAX_AHEAD:
         raise BundleError("generated_at", "is in the future; compare the clocks of hirdir and of "
                                           "this node")  # fmt: skip
-    if applied_from is not None and bundle.generated_at < datetime.fromisoformat(applied_from):
+    not_older(bundle, record)
+    return bundle
+
+
+def not_older(bundle: Bundle, record: SourceRecord) -> None:
+    """Refuse a bundle that is older than the one applied last (E.43 #2).
+
+    Args:
+        bundle: The bundle.
+        record: What the node remembers of the last apply.
+
+    Returns:
+        None
+
+    Raises:
+        BundleError: If it is older: it would undo changes.
+    """
+    last = record.applied_from
+    if last is not None and bundle.generated_at < datetime.fromisoformat(last):
         raise BundleError("generated_at", "is before the bundle that was applied last; it would "
                                           "undo changes")  # fmt: skip
-    return bundle
 
 
 def last_bundle(settings: SourceSettings, state_dir: Path, clock: Clock) -> Bundle | None:

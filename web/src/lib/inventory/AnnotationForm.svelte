@@ -8,12 +8,17 @@ circuit's rates are as the interface sees them, download in and upload out,
 and the labels say so even where a problem stands in for the note (E.41 #12). vakr tags are separate from the tags the
 description gives the interface, which are shown but not edited here. An
 interface `inventory.toml` governs (claimed) is shown read-only, each field
-saying which file manages it. A change carries the version the form opened
+saying which file manages it. A circuit from hirdir has no fields here, but a
+link to it (META-020). A change carries the version the form opened
 (DB-003); a peer node's refusal names its primary (MPOS-003).
 
 Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 -->
 <script module lang="ts">
+	const FLAGS = [
+		['sticky', 'Sticky', 'Keep monitoring when discovery stops seeing it.'],
+		['wan_circuit', 'WAN circuit', 'Lists it with the WAN circuits.']
+	] as const;
 	const ONE_RATE = 'One rate alone counts in both directions.';
 	const TEXTS = [
 		['carrier', 'Carrier', 'The company that provides the circuit.'],
@@ -66,6 +71,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		toAnnotationPatch
 	} from './annotation-forms.ts';
 	import { refusalOf, type Refusal } from './edit-forms.ts';
+	import DecidedThere from './DecidedThere.svelte';
 	import FormField from './FormField.svelte';
 
 	interface Props {
@@ -87,6 +93,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		? `Not marked: ${TIERS[a.keyword_interest]}, from its description.`
 		: 'Not marked: Other.';
 	const owner = a.editable ? null : a.managed_by_source;
+	const shut = (field: string) => a.closed_fields.includes(field);
 	const client = useQueryClient();
 	const local = $derived({
 		port_mbps: mbpsProblem(draft.port_mbps),
@@ -145,6 +152,9 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 			<code>vakr inventory apply</code> (META-008).
 		</p>
 	{/if}
+	{#if a.closed_fields.length > 0}
+		<DecidedThere labels={['circuit', 'WAN circuit mark']} kind="circuit" hid={a.circuit_hid} />
+	{/if}
 	<fieldset disabled={owner !== null}>
 		<legend class="sr-only">Annotation fields</legend>
 		<div class="grid">
@@ -154,7 +164,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 					{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
 				</select>
 			</FormField>
-			{#each [['sticky', 'Sticky', 'Keep monitoring when discovery stops seeing it.'], ['wan_circuit', 'WAN circuit', 'Lists it with the WAN circuits.']] as const as [field, label, note] (field)}
+			{#each FLAGS.filter(([f]) => !shut(f)) as [field, label, note] (field)}
 				<FormField id="ann-{field}" {label} {note} problem={problem(field)}>
 					<input
 						id="ann-{field}"
@@ -164,27 +174,29 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 					/>
 				</FormField>
 			{/each}
-			<FormField
-				id="ann-circuit_type"
-				label="Circuit type"
-				note="What the carrier provides."
-				problem={problem('circuit_type')}
-			>
-				<select
+			{#if !shut('circuit_type')}
+				<FormField
 					id="ann-circuit_type"
-					aria-describedby="ann-circuit_type-note"
-					bind:value={draft.circuit_type}
+					label="Circuit type"
+					note="What the carrier provides."
+					problem={problem('circuit_type')}
 				>
-					<option value="">Not set</option>
-					{#each Object.entries(CIRCUIT_TYPES) as [value, text] (value)}
-						<option {value}>{text}</option>
-					{/each}
-					{#if a.circuit_type && !Object.hasOwn(CIRCUIT_TYPES, a.circuit_type)}
-						<option value={a.circuit_type}>{a.circuit_type}</option>
-					{/if}
-				</select>
-			</FormField>
-			{#each TEXTS as [field, label, note] (field)}
+					<select
+						id="ann-circuit_type"
+						aria-describedby="ann-circuit_type-note"
+						bind:value={draft.circuit_type}
+					>
+						<option value="">Not set</option>
+						{#each Object.entries(CIRCUIT_TYPES) as [value, text] (value)}
+							<option {value}>{text}</option>
+						{/each}
+						{#if a.circuit_type && !Object.hasOwn(CIRCUIT_TYPES, a.circuit_type)}
+							<option value={a.circuit_type}>{a.circuit_type}</option>
+						{/if}
+					</select>
+				</FormField>
+			{/if}
+			{#each TEXTS.filter(([f]) => !shut(f)) as [field, label, note] (field)}
 				<FormField id="ann-{field}" {label} {note} problem={problem(field)}>
 					<input
 						id="ann-{field}"

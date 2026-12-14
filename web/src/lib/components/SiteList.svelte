@@ -9,7 +9,7 @@ only for the eye: a screen reader hears each place with its whole path. A
 site with no code says so, because tools that share sites need one. Each
 place opens the device or interface list filtered to it. Admins add sites
 and regions and open each one to change, retire, or restore it (E.37,
-E.41); retired ones are listed only on request, marked "Retired" in words.
+E.41); with hirdir as the inventory source, it adds them (META-020). Retired ones are listed only on request, marked "Retired" in words.
 
 Example: `<SiteList />`
 -->
@@ -21,6 +21,8 @@ Example: `<SiteList />`
 	import { regionsQuery, sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { placeGroups, siteLabel, type PlaceGroup } from '#lib/state/places.ts';
+	import AddedThere from '#lib/inventory/AddedThere.svelte';
+	import { inventorySource } from '#lib/inventory/source.ts';
 	import PageStatus from './PageStatus.svelte';
 
 	const regions = createQuery(() => regionsQuery());
@@ -75,8 +77,9 @@ Example: `<SiteList />`
 
 <section aria-labelledby="sites-h">
 	<h2 id="sites-h">Regions and sites</h2>
+	{#if isAdmin() && inventorySource()}<AddedThere places={true} />{/if}
 	<p class="row">
-		{#if isAdmin()}
+		{#if isAdmin() && !inventorySource()}
 			<a href="/sites/new">Add a site</a> <a href="/sites/regions/new">Add a region</a>
 		{/if}
 		<label>

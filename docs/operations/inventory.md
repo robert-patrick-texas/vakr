@@ -183,9 +183,12 @@ kind = "hirdir"
 bundle = "https://hirdir.example.net/api/v1/exports/netops?audience=vakr"
 token = "hirdir"                    # its name in [secrets], never the token itself
 default_credential = "network-v2c"  # what a new device gets; empty: vakr only pings it
+address = "https://hirdir.example.net"  # hirdir's own address, for links to its records
 ```
 
-If hirdir uses a certificate of your own CA, trust that CA with `sudo vakr tls trust-ca FILE` ([how](updates.md#trusting-the-ca)). If vakr can't reach hirdir, `bundle` can be the absolute path of a file that you copy to the host. The `vakr` user must be able to read it. `vakr config validate` checks these settings, and [the configuration reference](configuration.md) lists them.
+Then run `sudo systemctl restart vakr-api`, because the web UI and the API read `kind` and `address` when `vakr-api` starts.
+
+If hirdir uses a certificate of your own CA, trust that CA with `sudo vakr tls trust-ca FILE` ([how](updates.md#trusting-the-ca)). If vakr can't reach hirdir, `bundle` can be the absolute path of a file that you copy to the host. The `vakr` user must be able to read it, and the timer can't see a file under `/tmp` or `/var/tmp`. `vakr config validate` checks these settings, and [the configuration reference](configuration.md) lists them.
 
 **If vakr holds devices already,** read [Joining a vakr that runs already](#joining-a-vakr-that-runs-already) before the first apply.
 
@@ -195,7 +198,8 @@ If hirdir uses a certificate of your own CA, trust that CA with `sudo vakr tls t
 |---|---|---|
 | `vakr inventory pull` | Gets the bundle, checks it, and keeps it in `/var/lib/vakr/inventory/` | No |
 | `vakr inventory plan` | Shows what the kept bundle would change, after the plan of `inventory.toml` | No |
-| `vakr inventory apply` | Applies `inventory.toml`, then the bundle, each in a transaction of its own | Yes |
+| `vakr inventory apply` | Applies `inventory.toml`, then the bundle, each in a transaction of its own. It asks first when the bundle would stop many devices | Yes |
+| `vakr inventory sync` | What the [timer](#every-hour-by-itself) runs: the pull, and where you allow it, the apply of the bundle | Only with `apply = "auto"` |
 
 ```text
 $ sudo vakr inventory pull
@@ -211,6 +215,20 @@ waiting (1 not applied yet):
 
 A problem in `inventory.toml` doesn't hold the bundle back, nor the other way round; the exit status is then 1. If `inventory.toml` has changes too, `apply` takes them first, and the plan says that hirdir's part may come out otherwise. With `--file` or `--config-dir`, `plan` and `apply` take that file alone. You need no `inventory.toml` at all, unless vakr holds records that came from it.
 
+**From now on, hirdir adds the devices, sites and regions.** To add a device, tick vakr's box on it in hirdir. A site or a region comes with its first device. vakr refuses a new record from anywhere else: the web UI, the API, `vakr device add`, an import and `inventory.toml`.
+
+You can still change what vakr has already. A record from hirdir keeps some fields that are yours, such as the credential, the tags and the comment. The web UI shows only those, and links to the record in hirdir for the rest.
+
+**When many devices would stop,** `apply` asks first:
+
+```text
+$ sudo vakr inventory apply
+vakr: hirdir: it would stop 3 of the 12 devices from hirdir that vakr polls: exa-rtr-01, exa-rtr-02, exa-sw-01
+Apply it? [y/N]:
+```
+
+It asks when a plan would stop more than one device, and more than 10% of hirdir's devices that vakr polls (`auto_stop_percent`). Answer no and look in hirdir if you did not expect it. In a script there is nobody to ask, so such a plan is refused. `--yes` answers the question. It does not count for a bundle that came after your last `vakr inventory plan`: read the plan again first.
+
 **What waits.** A record that can't be applied waits. The plan lists it with the reason, and the rest is applied. Pull and apply again when the reason is gone. A record that waits stays in vakr as it was. A device goes on being polled, unless hirdir itself stops it.
 
 | The plan says | What to do |
@@ -222,6 +240,30 @@ A problem in `inventory.toml` doesn't hold the bundle back, nor the other way ro
 | vakr can't store a text, such as a carrier with a space at its end | Correct the text in hirdir |
 | its site, its region or its device waits | Settle that one first |
 | the address is outside the allowed networks | Change the address in hirdir, or the [target guardrails](#target-guardrails) |
+
+### Every hour, by itself
+
+`vakr-inventory.timer` runs `vakr inventory sync` every hour. It is off until you turn it on, and on a pair you can turn it on on both nodes: on the peer it does nothing.
+
+```bash
+sudo systemctl enable --now vakr-inventory.timer
+journalctl -u vakr-inventory.service      # what it did
+```
+
+By default it only pulls, so that `vakr inventory plan` always shows the newest bundle, and you apply it. To let it apply the bundle too, set this in `/etc/vakr/config.toml`:
+
+```toml
+[inventory.source]
+apply = "auto"            # the default is "review"
+auto_stop_percent = 10    # from 1 to 100
+```
+
+- **You apply the first plan.** The timer starts to apply only after somebody ran `vakr inventory apply` on that node. After a promotion, and after you left hirdir and came back, somebody does it once more.
+- **It stops few devices.** A plan that would stop more than one device, and more than `auto_stop_percent` of them, waits for you as a whole.
+- **It needs a list of networks.** vakr sends SNMP credentials to each address that hirdir names. So `vakr config validate` refuses `auto` until `security.allowed_target_cidrs` lists the networks that vakr may poll.
+- **It never applies `inventory.toml`.** That stays with you.
+
+When the timer applied nothing, `vakr check health` warns and says why. It also warns when the timer is off although `apply` is `auto`. Read `vakr inventory plan`, then run `vakr inventory apply`. If the timer brought a newer bundle since your last `plan`, `apply` says so.
 
 ### Joining a vakr that runs already
 
@@ -254,7 +296,7 @@ to confirm (3):
 | `vakr inventory match HID` | Confirms one. Look twice where the address or the site differs: the match may be wrong |
 | `vakr inventory match HID NAME` | Pairs two records that vakr did not propose. For a site or a region, `NAME` can be the code or the path |
 | `vakr inventory match --new HID` | Says that vakr doesn't have this one. The next apply adds it |
-| `vakr inventory match --undo HID` | Takes a match back. The record is vakr's own again, as it is now, and both can be matched again |
+| `vakr inventory match --undo HID` | Takes a match back. The record is vakr's own again, as it is now, and both can be matched again. After an apply, a circuit passes to hirdir again unless you change a value of it first |
 
 4. Run `vakr inventory plan` and read what hirdir would change. Is a match wrong? Take it back with `--undo` now: after an apply, the name, address and site that hirdir gave stay until you change them. Then run `vakr inventory apply`.
 5. Run `vakr inventory match` once more. A circuit that you typed in vakr, and that hirdir has with other values, is listed now. Confirm each one by its key, and hirdir's values replace yours at the next apply.
@@ -266,13 +308,15 @@ to confirm (3):
 
 ### Leaving hirdir
 
-Take `[inventory.source]` out of `config.toml`, on both nodes of a pair, then run `vakr inventory adopt` on the primary. vakr manages the regions, sites, devices and circuits again, and an admin can change them. A device's host name, FQDN, operator and form stay as hirdir gave them last; vakr has no edit for those. Each device keeps the state it had, so nothing starts or stops. Until you run it, the fields that hirdir decided stay closed.
+Take `[inventory.source]` out of `config.toml`, on both nodes of a pair, then restart `vakr-api`, and run `vakr inventory adopt` on the primary. vakr manages the regions, sites, devices and circuits again, and an admin can change them. A device's host name, FQDN, operator and form stay as hirdir gave them last; vakr has no edit for those. Each device keeps the state it had, so nothing starts or stops. Until you run it, the fields that hirdir decided stay closed.
 
 If you set hirdir up again later, no match is needed: the next plan shows each record that goes back to hirdir, and what you changed meanwhile that hirdir would set back. A record that hirdir ended in the meantime stays yours. A device that hirdir had stopped before you left stays stopped, and the plan says so: start it in vakr.
 
 ### Day to day
 
 **What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. A site that hirdir closed is retired in vakr as soon as no other device is at it. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
+
+**A change is refused?** The message names hirdir, and the record's page there if `address` is set.
 
 **When a pull fails,** the last good bundle and the inventory stay as they are, and polling goes on. The command says why, and so does `vakr check health`, until a pull works. vakr refuses a bundle that is cut off, damaged, written for another system, or older than the one applied last. It also refuses one that is more than 5 minutes in the future: then compare the clocks of hirdir and of the node. It follows no redirect, so that the token stays with one host.
 

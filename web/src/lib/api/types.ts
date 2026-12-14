@@ -69,6 +69,7 @@ export type InterfaceOut = Schemas['InterfaceOut'];
 export type InterfaceRef = Schemas['InterfaceRef'];
 export type InterfaceRow = Schemas['InterfaceRow'];
 export type InterfaceSort = Schemas['InterfaceSort'];
+export type InventorySourceOut = Schemas['InventorySourceOut'];
 export type KioskIssued = Schemas['KioskIssued'];
 export type KioskTokenOut = Schemas['KioskTokenOut'];
 export type KioskTokenPage = Schemas['KioskTokenPage'];

@@ -57,6 +57,7 @@ from vakr.inventory.edits.site_writes import (
 )
 from vakr.inventory.places import load_region_names
 from vakr.inventory.plan_model import diff
+from vakr.inventory.upstream import Upstream, require_own_add
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -64,12 +65,14 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 class SiteEditor:
     """Manual site writes and the record reads they need."""
 
-    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock) -> None:
+    def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock,
+                 upstream: Upstream | None = None) -> None:  # fmt: skip
         """Bind the editor.
 
         Args:
             metadata: Opens metadata units of work.
             clock: Time source for the audit events.
+            upstream: The inventory source, if there is one (E.43).
 
         Returns:
             None
@@ -79,6 +82,7 @@ class SiteEditor:
         """
         self._metadata = metadata
         self._clock = clock
+        self._upstream = upstream
 
     def get(self, site_id: SiteId) -> SiteRecord | None:
         """Return a site with the number of devices that name it.
@@ -112,8 +116,10 @@ class SiteEditor:
             SiteRecord: The stored site (version 1).
 
         Raises:
+            AddedElsewhereError: hirdir adds the sites (409 ``refused``).
             InventoryError: A field problem, a taken name or code, or no such region (422).
         """
+        require_own_add(self._upstream, "site")
         entry = parse_site(only_keys(fields, SITE_KEYS))
         with self._metadata() as uow:
             regions = load_region_names(uow)
@@ -165,12 +171,8 @@ class SiteEditor:
             region = regions.write(site.region_id)
             entry = parse_site(site_table(site, region) | edits)
             details = site_details(site, entry, retired, regions)
-            require_api_owner(
-                "site",
-                site.name,
-                site.managed_by,
-                [d.split(":", 1)[0].removesuffix(" changed") for d in details],
-            )
+            fields = [d.split(":", 1)[0].removesuffix(" changed") for d in details]
+            require_api_owner("site", site, fields, self._upstream)
             if not details:
                 return SiteRecord(site, device_count(uow, site.id), regions.ref(site.region_id))
             based = replace(site, version=site.version if version is None else version)

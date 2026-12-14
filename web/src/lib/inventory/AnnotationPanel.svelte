@@ -23,6 +23,7 @@ Example: `<AnnotationPanel interfaceId={id} />`
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import AnnotationForm from './AnnotationForm.svelte';
 	import OpenedForm from './OpenedForm.svelte';
+	import SourceLink from './SourceLink.svelte';
 
 	interface Props {
 		interfaceId: string;
@@ -75,6 +76,13 @@ Example: `<AnnotationPanel interfaceId={id} />`
 				<dd>{a.classified ? 'Yes' : 'Not yet classified'}</dd>
 				<dt>Managed by</dt>
 				<dd>{a.editable ? 'vakr (API-managed)' : a.managed_by_source}</dd>
+				{#if a.circuit_hid}
+					<dt>Circuit</dt>
+					<dd>
+						From hirdir.
+						<SourceLink kind="circuit" hid={a.circuit_hid}>Open it in hirdir</SourceLink>
+					</dd>
+				{/if}
 			</dl>
 			{#if isAdmin()}
 				{#if last}

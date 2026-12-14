@@ -70,7 +70,8 @@ def _editor(context: ApiContext) -> DeviceEditor:
     Raises:
         None
     """
-    return DeviceEditor(context.metadata, context.clock, context.inventory_checks)
+    return DeviceEditor(context.metadata, context.clock, context.inventory_checks,
+                        context.upstream)  # fmt: skip
 
 
 @router.get("/devices/{device_uuid}/record", response_model=DeviceRecordOut, responses=NOT_FOUND,
@@ -198,7 +199,8 @@ async def move(request: Request, body: DeviceMove, principal: Admin, context: Co
         ValidationError: A repeated device (422).
         ApiError: 409 ``managed_by_file`` naming ``devices[n]``, or 422 by field.
     """
-    editor = DeviceBulkEditor(context.metadata, context.clock, context.inventory_checks)
+    editor = DeviceBulkEditor(context.metadata, context.clock, context.inventory_checks,
+                              context.upstream)  # fmt: skip
     done = await edit_call(editor.move, [DeviceId(i) for i in body.devices], body.site,
                            actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
@@ -225,7 +227,8 @@ async def retire_many(request: Request, body: DeviceSelection, principal: Admin,
         ValidationError: A repeated device (422).
         ApiError: 409 ``managed_by_file`` naming ``devices[n]``.
     """
-    editor = DeviceBulkEditor(context.metadata, context.clock, context.inventory_checks)
+    editor = DeviceBulkEditor(context.metadata, context.clock, context.inventory_checks,
+                              context.upstream)  # fmt: skip
     done = await edit_call(editor.retire, [DeviceId(i) for i in body.devices],
                            actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip

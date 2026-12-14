@@ -142,7 +142,7 @@ def _owner_problem(entry: SiteEntry, now: Site, scope: Scope) -> str | None:
     if now.retired and (entry.uuid is None or not scope.importing):
         return retired_problem("site", now)
     if not scope.importing and now.managed_by != scope.owner:
-        return f"site {now.name!r} ({now.id}) is {now.managed_by}; {CONF008}"
+        return f"site {now.name!r} ({now.id}) is {now.managed_by.words}; {CONF008}"
     return None
 
 
@@ -168,7 +168,7 @@ def _taken(field: str, other: Site, tree: RegionTree, scope: Scope) -> str:
     else:
         way = f"change the {field} of that site first"
     return (f"{getattr(other, field)!r} is already the {field} of site {path} "
-            f"({other.id}, {other.managed_by}); {way}")  # fmt: skip
+            f"({other.id}, {other.managed_by.words}); {way}")  # fmt: skip
 
 
 def shared_names(sites: dict[str, Spot[Site]], final: list[Site], tree: RegionTree

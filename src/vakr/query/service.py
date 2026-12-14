@@ -23,9 +23,10 @@ Example:
     (0, 'ok')
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import datetime
 
+from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -185,11 +186,11 @@ class StatusQueries:
             notes=(UPTIME_NOTE, MISSING_NOTE),
         )
 
-    def sights(self) -> Sights:
+    def sights(self, counted: Collection[CollectorId] | None = None) -> Sights:
         """Say what vakr sees of every device that is not retired (META-023).
 
         Args:
-            None
+            counted: The collectors whose readings count; ``None`` for all of them.
 
         Returns:
             Sights: Each device, the merged status, and when it was seen. A reading from
@@ -208,8 +209,8 @@ class StatusQueries:
             raise TooManyDevicesError(f"{why}; retire those that vakr need not watch")
         snap = settled(read_telemetry(self._telemetry, inv.collectors, now, self._settings),
                        inv.devices)  # fmt: skip
-        judged = ((d, *every_position(d, inv.collectors, snap, self._settings, now))
-                  for d in inv.devices)  # fmt: skip
+        having = [c for c in inv.collectors if counted is None or c.id in counted]
+        judged = ((d, *every_position(d, having, snap, self._settings, now)) for d in inv.devices)
         devices = tuple(Sight(device, found, newest(seen)) for device, seen, found in judged)
         return Sights(devices, None if snap.available else snap.detail)
 

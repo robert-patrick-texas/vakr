@@ -244,7 +244,7 @@ It asks when a plan would stop more than one device, and more than 10% of hirdir
 
 ### Every hour, by itself
 
-`vakr-inventory.timer` runs `vakr inventory sync` every hour. It is off until you turn it on, and on a pair you can turn it on on both nodes: on the peer it does nothing.
+`vakr-inventory.timer` runs `vakr inventory sync` every hour. It is off until you turn it on. On a pair, turn it on on both nodes: it does nothing on the peer, nor on an [old primary that came back](two-positions.md#when-the-old-primary-comes-back).
 
 ```bash
 sudo systemctl enable --now vakr-inventory.timer
@@ -352,7 +352,7 @@ to confirm (3):
 - **A matched device keeps** its graphs, credential, tags, groups, comment and intervals, and misses no poll. Its name, address, site and circuits come from hirdir from then on.
 - **A device that you had retired** in vakr is compared too. If you confirm it, the next apply takes it up again.
 - **A device with no match stays yours.** It is polled as before, and the plan lists it. vakr doesn't compare a device's `sysName`. Look through that list before the first apply: if hirdir has the device under another name and address, pair the two by hand, or vakr adds it a second time.
-- **A device from `inventory.toml`** passes to hirdir too. Take its entry out of the file afterwards, with its `[[interface_annotations]]`, or vakr refuses the file. The command names each one. If hirdir renamed a site, use its new name where other devices of the file name it.
+- **A device from `inventory.toml`** passes to hirdir too. Take its entry out of the file afterwards, with its `[[interface_annotations]]`, or vakr refuses the file. The command names each one. Where the devices that stay in the file name a site, write its code (`site = "DAL1"`): hirdir may give the site another name, and the file is refused once its name is gone.
 
 ### Leaving hirdir
 

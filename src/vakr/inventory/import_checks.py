@@ -166,7 +166,7 @@ def file_conflict(what: str, record_id: UUID, owner: ManagedBy, fix: str) -> str
     Raises:
         None
     """
-    return f"{what} {record_id} is {owner}; {fix} in {owner.label}, not by import (CONF-008)"
+    return f"{what} {record_id} is {owner.words}; {fix} in {owner.label}, not by import (CONF-008)"
 
 
 def owner_problem(
@@ -193,7 +193,7 @@ def owner_problem(
     if owner is None:
         return (f"an import creates API-managed records ({IMPORT_OWNER}); to manage this {what} "
                 f"from {said.source}, add it there")  # fmt: skip
-    return f"the stored {what} is {owner}; an import never changes ownership (E.38)"
+    return f"the stored {what} is {owner.words}; an import never changes ownership (E.38)"
 
 
 def _address(scope: Scope, d: DeviceEntry, stored: StoredDevice | None) -> None:
@@ -218,7 +218,7 @@ def _address(scope: Scope, d: DeviceEntry, stored: StoredDevice | None) -> None:
         scope.problem(f"{d.at}.address", f"{d.address} {why} (15.5)")
     other = scope.polled.get(d.address.lower()) if d.address else None
     if other is not None and (stored is None or other.id != stored.id):
-        scope.problem(f"{d.at}.address", f"already polled as {other.managed_by} device "
+        scope.problem(f"{d.at}.address", f"already polled as {other.managed_by.words} device "
                                          f"{other.device.name!r} (CONF-008)")  # fmt: skip
     if stored is None or not {"address", "address_family"} & d.given:
         return

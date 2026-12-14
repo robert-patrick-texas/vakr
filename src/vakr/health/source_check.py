@@ -4,12 +4,13 @@ A failed pull changes nothing: vakr polls on with the inventory it has. So it
 is a WARNING and never CRITICAL, and it says why. A plan that the timer left to
 a person is a WARNING too (E.43 #14), and so are a report that hirdir did not take,
 whole or in part (E.43 #32), settings that contradict each other, and an hourly run
-that ended without a word. On a node without a source, and
+that ended without a word, and a node whose partner took over. On a node without a source, and
 on a peer, which gets its inventory from the primary, there is nothing to check.
 
 Dependencies:
     vakr.inventory.source.kept: The record that a pull, an apply and a report write.
     vakr.health.service_check: The question to systemd about the timer.
+    vakr.replication.conflict: Whether the partner was promoted after this node.
     vakr.query.text: Times as vakr shows them.
 
 Safety:
@@ -31,14 +32,18 @@ from vakr.inventory.source.files import FOLDER
 from vakr.inventory.source.kept import SourceRecord, read_record
 from vakr.inventory.source.settings import source_problems, source_settings
 from vakr.paths import InstallPaths
+from vakr.ports.clock import SystemClock
 from vakr.query.settings import zone_from_config
 from vakr.query.text import display_zone, shown
+from vakr.replication.conflict import conflict_at
 from vakr.service.units import INVENTORY_SERVICE, INVENTORY_TIMER
 
 NAME = "inventory_source"
 _REMEMBERED = ("exit code 1", "exit code 4")
 """How ``vakr inventory sync`` ends when it has put the reason in its record. A person may have
 settled that since, so the record counts and not the last run."""
+OLD_PRIMARY = ("this node doesn't follow hirdir any more, because its partner was promoted; the "
+               "replication check says what to do")  # fmt: skip
 
 
 def check_source() -> CheckResult:
@@ -62,13 +67,17 @@ def check_source() -> CheckResult:
         return CheckResult(NAME, Status.UNKNOWN, "the configuration cannot be read; see config")
     if (settings := source_settings(config)) is None:
         return CheckResult(NAME, Status.OK, "no inventory source; vakr works alone")
-    if node_settings(config).is_peer:
+    if (node := node_settings(config)).is_peer:
         return CheckResult(NAME, Status.OK, "a peer gets its inventory from the primary")
+    zone = display_zone(zone_from_config(config))
+    two = conflict_at(paths.state_dir, node, SystemClock().now_utc(), zone)
+    if two is not None and two.here:
+        return CheckResult(NAME, Status.WARNING, OLD_PRIMARY)
     record = read_record(paths.state_dir)
     if not settings.auto:  # a person applies each plan, so nothing is held back from the timer
         record = replace(record, held=None)
     reports = bool(settings.report_token)
-    found = judge(record, display_zone(zone_from_config(config)), reports=reports)
+    found = judge(record, zone, reports=reports)
     why = None
     if problems := source_problems(config):
         why = f"nothing is pulled from hirdir: {problems[0]}"

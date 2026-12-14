@@ -67,6 +67,8 @@ def reason_of(exc: Exception) -> str:
     """
     if isinstance(exc, (DomainError, ValueError, StorageUnavailableError)):
         return str(exc)
+    if isinstance(exc, OSError) and exc.filename:  # such as a file that only root can read
+        return f"{exc.filename}: {exc.strerror}"
     return f"an error in vakr ({type(exc).__name__}); see `journalctl -u {INVENTORY_SERVICE}`"
 
 

@@ -60,11 +60,12 @@ def adopt(factory: MetadataUnitOfWorkFactory, actor: str, clock: Clock) -> Count
     Raises:
         DomainError: If storage fails or refuses a write; nothing is written.
     """
-    now, done = clock.now_utc(), Counter[str]()
+    now, done, circuits = clock.now_utc(), Counter[str](), set[UUID]()
     with factory() as uow:
         devices = all_devices(uow)
         for device in devices:
-            done["circuit"] += _circuits(uow, device, actor, now)
+            circuits |= _circuits(uow, device, actor, now)
+        done["circuit"] = len(circuits)  # both ends of one may be in vakr
         for kind, records in (("region", all_regions(uow)), ("site", all_sites(uow)),
                               ("device", devices)):  # fmt: skip
             for record in records:
@@ -102,7 +103,7 @@ def undo(factory: MetadataUnitOfWorkFactory, hid: UUID, actor: str, clock: Clock
             _take(uow, kind, record, actor, now, forget=True)
             uow.commit()
             return f"{kind} {record.name!r}"
-        if sum([_circuits(uow, device, actor, now, hid) for device in devices]):
+        if set().union(*(_circuits(uow, device, actor, now, hid) for device in devices)):
             uow.commit()
             return f"circuit {hid}"
     return None
@@ -144,7 +145,7 @@ def _take(uow: MetadataUnitOfWork, kind: str, record: Any, actor: str, now: date
 
 
 def _circuits(uow: MetadataUnitOfWork, device: Device, actor: str, now: datetime,
-              only: UUID | None = None) -> int:  # fmt: skip
+              only: UUID | None = None) -> set[UUID]:  # fmt: skip
     """Take the keys off the circuits of one device. Everything else of them stays.
 
     Args:
@@ -155,7 +156,7 @@ def _circuits(uow: MetadataUnitOfWork, device: Device, actor: str, now: datetime
         only: The key of the one circuit that is meant; ``None`` for all of them.
 
     Returns:
-        int: How many circuits.
+        set[UUID]: The keys.
 
     Raises:
         DomainError: From the repositories.
@@ -168,7 +169,7 @@ def _circuits(uow: MetadataUnitOfWork, device: Device, actor: str, now: datetime
                               writer=HIRDIR)  # fmt: skip
         said = f"{device.name} {port.if_name}: its circuit, hirdir -> vakr"
         _audit(uow, "interface", port.id, said, actor, now, "adopt" if only is None else "unmatch")
-    return len(found)
+    return {p.annotation.circuit_hid for p in found if p.annotation.circuit_hid is not None}
 
 
 def _audit(uow: MetadataUnitOfWork, entity: str, key: UUID, summary: str, actor: str,

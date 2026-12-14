@@ -106,6 +106,21 @@ class ManagedBy:
         """
         return self.source.removeprefix(SOURCE_PREFIX)
 
+    @property
+    def words(self) -> str:
+        """The owner in a sentence that says whose a record is.
+
+        Args:
+            None
+
+        Returns:
+            str: ``hirdir's`` for a source, else the owner as files write it, such as ``api:api``.
+
+        Raises:
+            None
+        """
+        return f"{self.label}'s" if self.is_source else str(self)
+
     def permits(self, writer: ManagedBy) -> bool:
         """Tell whether ``writer`` may change a record this source owns.
 

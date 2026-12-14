@@ -49,10 +49,12 @@ class Conflict:
         critical: ``True`` while the evidence is fresh (two primaries now); ``False``
             once it is older than ``FRESH_FOR`` (last seen as a primary, silent since).
         text: The summary, naming the node to demote.
+        here: This node looks like the old primary: the partner was promoted after it.
     """
 
     critical: bool
     text: str
+    here: bool = False
 
 
 def conflict_at(state_dir: Path, node: NodeSettings, now: datetime,
@@ -77,15 +79,19 @@ def conflict_at(state_dir: Path, node: NodeSettings, now: datetime,
     why = two_primaries(node, partner, own["at"] if own else None, zone)
     if why is None or partner is None:
         return None
+    here = _promoted_later(partner, own["at"] if own else None)
     seen = _moment(partner.get("seen_at"))
     if now - seen <= FRESH_FOR:
-        return Conflict(True, why)
+        return Conflict(True, why, here)
     where = partner.get("position") or node.peer_url
     when = shown(partner.get("seen_at") or None, zone, "an unknown time")
+    advice = "it was promoted after this node, so when it answers again, run `sudo vakr node " \
+        "demote` here" if here else \
+        "before it rejoins, demote it there (`sudo vakr node demote`)"  # fmt: skip
     return Conflict(False, f"partner {where} was last seen as a primary at {when}, and no "
-                    "newer answer has been recorded since (it may be switched off): before it "
-                    "rejoins, demote it there (`sudo vakr node demote`); if it is gone for good, "
-                    f"remove node.peer_url here ({DOC})")  # fmt: skip
+                    "newer answer has been recorded since (it may be switched off): "
+                    f"{advice}; if it is gone for good, "
+                    f"remove node.peer_url here ({DOC})", here)  # fmt: skip
 
 
 def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
@@ -113,9 +119,9 @@ def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
     if own_promoted_at and _moment(partner.get("seen_at")) <= _moment(own_promoted_at):
         return None
     where = partner.get("position") or node.peer_url
-    theirs = partner.get("promoted_at")
-    if theirs and (not own_promoted_at or _moment(theirs) > _moment(own_promoted_at)):
-        advice = f"{where} was promoted at {shown(theirs, zone)}: this node looks like the " \
+    if _promoted_later(partner, own_promoted_at):
+        advice = f"{where} was promoted at {shown(partner['promoted_at'], zone)}: this node " \
+            "looks like the " \
             "old primary; run `sudo vakr node demote` here"  # fmt: skip
     elif own_promoted_at:
         advice = f"this node was promoted at {shown(own_promoted_at, zone)}: {where} looks " \
@@ -124,6 +130,23 @@ def two_primaries(node: NodeSettings, partner: Mapping[str, Any] | None,
         advice = "run `sudo vakr node demote` on the node whose metadata edits may be discarded"
     return f"two primaries: this node and {where} both have node.role = primary, and " \
         f"metadata edits on either diverge; {advice} ({DOC})"  # fmt: skip
+
+
+def _promoted_later(partner: Mapping[str, Any], own_promoted_at: str | None) -> bool:
+    """Whether the partner became a primary after this node did.
+
+    Args:
+        partner: What the partner's state reported last.
+        own_promoted_at: When this node was promoted, if it was.
+
+    Returns:
+        bool: ``True`` if this node is the one to demote.
+
+    Raises:
+        None
+    """
+    theirs = partner.get("promoted_at")
+    return bool(theirs) and (not own_promoted_at or _moment(theirs) > _moment(own_promoted_at))
 
 
 def _moment(text: object) -> datetime:

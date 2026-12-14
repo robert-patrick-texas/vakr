@@ -636,6 +636,14 @@ Devices and sites added, changed, and retired by hand, devices moved and retired
 | MPOS-T06 | Implemented | `tests/system/mpos/update.sh`, `probe.py tiers` | `mpos_t06`, with the primary updated first and with the peer updated first | [two-position tests](development/two-position-tests.md) | E.42 #15. From the release before migration 0012. |
 | MVP-ACC-08 | In progress (harness passes) | `tests/system/mpos/` (`make mpos-test`) | MPOS-T01 to MPOS-T04 full run (`c543b80`); MPOS-T05 quick run with `MPOS_FEATURES=roles,replication,promote` on the first M6 release package (63 PASS) | [two-position tests](development/two-position-tests.md) | MPOS-T05 joined ACC-08 on 2026-10-27 (owner). Acceptance needs both positions deployed in production; one position satisfies the MVP. |
 
+## System test with hirdir (ADR-037, part 2)
+
+`make hirdir-test` ([system test with hirdir](development/hirdir-tests.md)): a pair of packaged nodes takes its inventory from hirdir's own package over HTTPS, and reports to it.
+
+| Requirement | Status | Code/module | Tests | Documentation | ADR/notes |
+|---|---|---|---|---|---|
+| CFG-025, E.43 #7 to #14, #19, #21, #24, #25, #28, #30 to #33 | Pass | `tests/system/hirdir/`: `run.sh`, `lib.sh`, `phases.sh`, `inv.py` (what people do in hirdir), `fleet.py`, `node.py`; `replication/conflict.py` (`Conflict.here`), `cli/node_guard.py` (`primaries`: the timer stands down), `cli/inventory_report.py` (`_counted`: whose readings count), `health/source_check.py` (`OLD_PRIMARY`) | `make hirdir-test`; `test_source_sync.py::test_e43_the_timer_does_nothing_on_an_old_primary`, `::test_e43_the_timer_goes_on_on_the_new_primary`, `::test_e43_a_configuration_that_stopped_the_timer_is_remembered`, `test_source_report_cli.py::test_e43_beside_a_second_primary_only_this_nodes_readings_count` | `development/hirdir-tests.md`, `inventory.md`, `two-positions.md` | ADR-037 part 2, step 7. With hirdir 0.9.23: 142 checks, about 14 minutes (2026-12-14). |
+
 ## Resilience system tests (M6, MVP-ACC-06)
 
 `make resilience-test` ([resilience tests](development/resilience-tests.md), Appendix E.36): one systemd node, set up as the install guide says, and a simulated fleet in containers, through a self-update from the previous release while collecting (S0), a service restart, a host reboot, the telemetry store unavailable, and an abrupt power loss. `tests/system/resilience/accounting.py` then accounts for every poll the schedule expected; its rules run in `make check` (`tests/system/resilience/test_accounting.py`), and so does a check of the clock read behind every time in its run log (`test_lib.py`).

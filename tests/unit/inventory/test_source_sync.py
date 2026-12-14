@@ -13,7 +13,8 @@ Example:
 import io
 import json
 from collections.abc import Iterable
-from contextlib import closing
+from contextlib import closing, suppress
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from sqlite3 import connect
 
@@ -25,12 +26,15 @@ from tests.unit.inventory.source_cli_kit import EDITED, FILE, before_hirdir, con
 from tests.unit.inventory.source_small import device, doc
 from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.cli import inventory_sync
+from vakr.config.loader import ConfigError
 from vakr.domain.errors import StorageError
 from vakr.health.model import Status
-from vakr.health.source_check import check_source
+from vakr.health.replication_check import check_replication
+from vakr.health.source_check import OLD_PRIMARY, check_source
 from vakr.inventory.source import kept
 from vakr.inventory.source.kept import keep_record, read_record
-from vakr.replication.role_record import ROLE_FILE, append_change
+from vakr.lifecycle.configmerge import Issue, Origin
+from vakr.replication.role_record import PARTNER_FILE, ROLE_FILE, append_change, write_json
 
 AUTO = """config_version = 4
 [security]
@@ -321,6 +325,155 @@ def test_e43_the_timer_does_nothing_on_a_peer_or_without_a_source(
         code, _, err = run(capsys, "sync")
         assert (code, why in err) == (1, True)
     assert not (root / "var/lib/vakr/inventory").exists()
+
+
+def partner(root: Path, ago: timedelta, promoted: timedelta | None, role: str = "primary") -> None:
+    """Write what west said last, as the observation puller does.
+
+    Args:
+        root: Install root of east.
+        ago: How long ago it answered.
+        promoted: How long ago it was promoted; ``None`` if it never was.
+        role: What it said it is.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    now = datetime.now(UTC)
+    write_json(root / "var/lib/vakr" / PARTNER_FILE, {
+        "role": role, "position": "west", "seen_at": (now - ago).isoformat(),
+        "promoted_at": promoted and (now - promoted).isoformat()})  # fmt: skip
+
+
+PAIR = '[node]\nposition = "east"\npeer_url = "https://west.example.net:8443"\n'
+JUST, HOUR, DAY = timedelta(seconds=20), timedelta(hours=1), timedelta(days=1)
+
+
+@pytest.mark.parametrize(
+    ("ago", "advice"),
+    [(JUST, "this node looks like the old primary; run `sudo vakr node demote` here"),
+     (30 * DAY, "when it answers again, run `sudo vakr node demote` here; if it is gone for good, "
+                "remove node.peer_url here")],
+    ids=["west answers", "west is silent"],
+)  # fmt: skip
+def test_e43_the_timer_does_nothing_on_an_old_primary(
+    ago: timedelta, advice: str, auto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.43 #19: its edits are thrown away, so it adds no device, and both checks say what to do.
+
+    Args:
+        ago: When west answered last.
+        advice: What a person is to do.
+        auto: An install that joined hirdir.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    configure(auto, AUTO.format(bundle=auto / "bundle.json") + PAIR)
+    says(auto, 7)
+    partner(auto, ago, ago + HOUR)
+    code, out, err = run(capsys, "sync", "--unattended")
+    assert (code, out.startswith("nothing to do: "), err) == (0, True, "")
+    assert advice in out
+    assert len(states(capsys)) == 6
+    assert (check_source().status, check_source().summary) == (Status.WARNING, OLD_PRIMARY)
+    assert advice in check_replication().summary
+    # A person may still do it there.
+    assert run(capsys, "sync")[0] == 0
+    assert len(states(capsys)) == 7
+
+
+def test_e43_the_timer_goes_on_on_the_new_primary(
+    auto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.43 #19: beside an old primary, a peer, or one that nobody promoted, this node goes on.
+
+    Args:
+        auto: An install that joined hirdir.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    configure(auto, AUTO.format(bundle=auto / "bundle.json") + PAIR)
+    partner(auto, JUST, HOUR, role="peer")
+    says(auto, 7)
+    assert (run(capsys, "sync", "--unattended")[0], len(states(capsys))) == (0, 7)
+    partner(auto, JUST, None)
+    says(auto, 8)
+    assert (run(capsys, "sync", "--unattended")[0], len(states(capsys))) == (0, 8)
+    partner(auto, JUST, DAY)  # promoted before this node was
+    at = (datetime.now(UTC) - HOUR).isoformat()
+    append_change(auto / "var/lib/vakr" / ROLE_FILE, {"action": "promote", "at": at})
+    says(auto, 9)
+    assert run(capsys, "apply")[0] == 0  # a person goes first after a promotion
+    says(auto, 10)
+    assert (run(capsys, "sync", "--unattended")[0], len(states(capsys))) == (0, 10)
+
+
+@pytest.mark.parametrize(
+    ("why", "said"),
+    [(PermissionError(13, "Permission denied", "/etc/vakr/conf.d/50-hirdir.toml"),
+      "/etc/vakr/conf.d/50-hirdir.toml: Permission denied"),
+     (ConfigError([Issue(Origin("config.toml", 8), "inventry", "unknown key")]),
+      "invalid configuration (1 problem(s)): config.toml:8: inventry: unknown key")],
+    ids=["only root can read it", "it is broken"],
+)  # fmt: skip
+def test_e43_a_configuration_that_stopped_the_timer_is_remembered(
+    why: Exception, said: str, auto: Path, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """E.43 #14: the check, where root can read it or it is repaired, gives the reason in one line.
+
+    Args:
+        why: What the timer met.
+        said: The reason in the record.
+        auto: An install that joined hirdir.
+        capsys: Captures output.
+        monkeypatch: Fails for the timer alone.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    def refused(_: Path) -> None:
+        """Fail to read the configuration.
+
+        Args:
+            _: The configuration directory.
+
+        Returns:
+            None
+
+        Raises:
+            Exception: Always.
+        """
+        raise why
+
+    monkeypatch.setenv("INVOCATION_ID", "run-1")
+    with monkeypatch.context() as only:
+        only.setattr(inventory_sync, "load_effective_config", refused)
+        with suppress(PermissionError):  # no expected failure: the journal has all of it
+            assert run(capsys, "sync", "--unattended")[0] == 1
+    record = read_record(auto / "var/lib/vakr")
+    assert (record.run, record.error) == ("run-1", said)
+    found = check_source()
+    assert found.status is Status.WARNING
+    assert said in found.summary
+    assert "\n" not in found.summary
 
 
 def test_cfg022_what_fails_is_remembered(

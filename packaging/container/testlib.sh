@@ -6,10 +6,10 @@
 export DEBIAN_FRONTEND=noninteractive
 failures=0
 
-# The docker option every systemd test node starts with. The four host scripts
+# The docker option every systemd test node starts with. The five host scripts
 # that boot one source this file for it: packaging/package-test.sh,
-# packaging/github-update-test.sh, and the run.sh of tests/system/mpos and
-# tests/system/resilience. The collector's startup check opens an unprivileged
+# packaging/github-update-test.sh, and the run.sh of tests/system/hirdir,
+# tests/system/mpos and tests/system/resilience. The collector's startup check opens an unprivileged
 # ping socket (ADR-023, ICMP-012), so the vakr group must be inside
 # net.ipv4.ping_group_range. Docker opens the range in each container it
 # starts, but not when Docker itself runs in a user namespace, as it does

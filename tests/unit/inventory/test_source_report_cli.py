@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from functools import partial, partialmethod
 from pathlib import Path
 from sqlite3 import connect
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -35,6 +36,7 @@ from vakr.adapters.sqlite.telemetry import (
     sqlite_telemetry_factory,
     telemetry_migrations,
 )
+from vakr.app.collector.identity import FORMAT
 from vakr.cli import inventory_report
 from vakr.config.loader import load_effective_config
 from vakr.credentials.provider import FileCredentialProvider
@@ -51,6 +53,7 @@ from vakr.inventory.source.send import Delivered, Taken
 from vakr.lifecycle.update.units import Unit
 from vakr.query.settings import QueryLimits, zone_from_config
 from vakr.query.text import display_zone, shown
+from vakr.replication.role_record import PARTNER_FILE, write_json
 from vakr.service.units import INVENTORY_SERVICE, INVENTORY_TIMER
 
 SETTINGS = """config_version = 4
@@ -324,6 +327,63 @@ def test_e43_new_hardware_is_not_called_down_for_the_old(
     assert hirdir.files[-1]["records"][1] == {
         "hid": H(9), "external_id": hirdir.files[-1]["records"][1]["external_id"]}  # fmt: skip
     assert statuses(hirdir) == ["online", None]
+
+
+def test_e43_beside_a_second_primary_only_this_nodes_readings_count(
+    hirdir: FakeHirdir, root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.43 #31: the other one may still poll the old address, so it can't call a device down.
+
+    Args:
+        hirdir: hirdir.
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    state = root / "var/lib/vakr"
+    with (root / "etc/vakr/config.toml").open("a") as handle:
+        handle.write('[node]\nposition = "west"\npeer_url = "https://east.example.net:8443"\n')
+    with closing(connect(state / METADATA_FILE)) as db:
+        (east,) = db.execute("SELECT id FROM collector WHERE name = 'east'").fetchone()
+    mine = state / "collector/identity.json"
+    mine.parent.mkdir()
+
+    def own(collector: UUID) -> None:
+        """Say which collector is this node's.
+
+        Args:
+            collector: Its ID.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        mine.write_text(json.dumps({"format": FORMAT, "version": 1, "name": "x",
+                                    "collector_id": str(collector)}))  # fmt: skip
+
+    own(uuid4())
+    assert run(capsys, "report")[0] == 0
+    assert statuses(hirdir) == ["online", "unreachable", None]  # one primary: every position
+    write_json(state / PARTNER_FILE, {"role": "primary", "position": "east",
+                                      "seen_at": datetime.now(UTC).isoformat()})  # fmt: skip
+    assert run(capsys, "report")[0] == 0
+    assert statuses(hirdir) == [None, None, None]  # what east saw doesn't count
+    own(UUID(bytes=east))
+    assert run(capsys, "report")[0] == 0
+    assert statuses(hirdir) == ["online", "unreachable", None]
+    mine.unlink()
+    assert run(capsys, "report")[0] == 0
+    assert statuses(hirdir) == [None, None, None]  # no collector ran here yet
+    mine.write_text("{}")
+    code, _, err = run(capsys, "report")
+    assert (code, "this node's collector is unknown" in err) == (4, True)
 
 
 def test_meta023_unreadable_telemetry_is_said(

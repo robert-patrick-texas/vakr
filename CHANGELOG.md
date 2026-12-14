@@ -36,10 +36,12 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - A plan that would stop more than one device, and more than 10% of them, waits for a person, and `vakr check health` warns. `inventory.source.auto_stop_percent` sets the share.
   - By hand, `vakr inventory apply` asks before such a plan. `--yes` answers, unless a newer bundle came after the plan that you read.
   - `auto` needs a list in `security.allowed_target_cidrs`.
+  - The timer can be on on both nodes of a pair. It does nothing on the peer, nor on an old primary that came back and was not demoted yet.
 - **vakr can tell hirdir what it sees** (META-023, Appendix E.43). Name a token of an Inventory account in `inventory.source.report_token`. hirdir then shows each device as online, degraded or unreachable, and when vakr saw it. [The guide](docs/operations/inventory.md#telling-hirdir-what-vakr-sees) has the steps.
   - The hourly timer sends the report. `vakr inventory report` sends it now, and `--dry-run` only shows it.
   - A device with no fresh reading is reported without a status, never as down. So is one that just got a new address or new hardware, until vakr has polled it.
   - Health check `inventory_source`: warns when a report failed, and names the devices that hirdir did not take.
+- Developers: `make hirdir-test` runs a pair of vakr nodes against hirdir's own package ([system test with hirdir](docs/development/hirdir-tests.md)).
 
 ### Changed
 

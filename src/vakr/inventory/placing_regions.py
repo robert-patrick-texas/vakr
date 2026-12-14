@@ -236,5 +236,5 @@ def _owner_problem(entry: RegionEntry, now: Region, scope: Scope) -> str | None:
     if now.retired and (entry.uuid is None or not scope.importing):
         return retired_problem("region", now)
     if not scope.importing and now.managed_by != scope.owner:
-        return f"region {now.name!r} is {now.managed_by}; {CONF008}; {NOT_WRITTEN}"
+        return f"region {now.name!r} is {now.managed_by.words}; {CONF008}; {NOT_WRITTEN}"
     return None

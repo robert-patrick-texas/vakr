@@ -14,8 +14,8 @@ Dependencies:
     vakr.replication.role_record: When this node became the primary.
 
 Safety:
-    Runs as the ``vakr`` user. ``--unattended`` does nothing on a peer, or without a
-    source, so the timer may stay on there.
+    Runs as the ``vakr`` user. ``--unattended`` does nothing on a peer, on an old primary
+    that came back, or without a source, so the timer may stay on there.
 
 Example:
     $ sudo vakr inventory sync
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.common import SubParsers
-from vakr.cli.inventory_pull import configured_source, pull_now, pulled_text
+from vakr.cli.inventory_pull import NO_SOURCE, configured_source, pull_now, pulled_text
 from vakr.cli.inventory_report import report_now, say
 from vakr.cli.inventory_source import kept_source, time_text
 from vakr.cli.inventory_support import (
@@ -74,7 +74,8 @@ def register_sync(actions: SubParsers) -> None:
     text = "pull hirdir's bundle, apply it if the settings say so, and report what vakr sees"
     parser = actions.add_parser("sync", help=text)
     parser.add_argument("--unattended", action="store_true",
-                        help="timer mode: do nothing on a peer, or without a source")  # fmt: skip
+                        help="timer mode: do nothing on a peer or an old primary, or without "
+                             "a source")  # fmt: skip
     parser.set_defaults(func=run_sync)
 
 
@@ -195,22 +196,21 @@ def _settings(args: argparse.Namespace, state_dir: Path
         tuple[EffectiveConfig, SourceSettings] | None: ``None`` where the timer does nothing.
 
     Raises:
-        ValueError: On a peer or without a source, for a person; or when a setting is wrong,
-            which the node remembers.
+        ValueError: On a peer or without a source, for a person.
+        Exception: When the configuration can't be read or is wrong; the node remembers why.
     """
-    config = load_effective_config(InstallPaths.from_environment().config_dir)
-    refusal, alone = peer_refusal(), source_settings(config) is None
-    if args.unattended and (refusal or alone):
+    try:
+        config = load_effective_config(InstallPaths.from_environment().config_dir)
+        refusal, alone = peer_refusal(timer=args.unattended), source_settings(config) is None
+        if not (refusal or alone):
+            return config, configured_source(config)
+    except Exception as exc:
+        failed(state_dir, SystemClock(), reason_of(exc))
+        raise
+    if args.unattended:
         print(f"nothing to do: {refusal or 'no inventory source'}")
         return None
-    if refusal:
-        raise ValueError(refusal)
-    try:
-        return config, configured_source(config)
-    except ValueError as exc:
-        if not alone:
-            failed(state_dir, SystemClock(), str(exc))
-        raise
+    raise ValueError(refusal or NO_SOURCE)
 
 
 def _apply(config: EffectiveConfig, settings: SourceSettings, actor: str) -> int:

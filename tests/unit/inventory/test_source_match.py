@@ -569,10 +569,12 @@ def test_cfg024_adopt_opens_every_field_and_stops_nothing() -> None:
     bundle = doc(regions=[region(5, "West")], sites=[site(6, "Alpha", "exa", 5)],
                  devices=[device(1, "r1", R1, at=6), device(2, "r2", R2, admin_state="disabled"),
                           device(3, "r3", R3, admin_state="maintenance")],
-                 circuits=[circuit(9, (1, "Gi0/0/1"), carrier_hid=H(8))])  # fmt: skip
+                 circuits=[circuit(9, (1, "Gi0/0/1"), (2, "Gi0/0/1"), carrier_hid=H(8))],
+                 )  # fmt: skip
     world.apply(bundle)
-    port = world.port("r1", "Gi0/0/1")
+    port, other_end = world.port("r1", "Gi0/0/1"), world.port("r2", "Gi0/0/1")
     world.apply(bundle)
+    assert world.note(other_end).circuit_hid == UUID(H(9))
     own = samples.device("lab", poll_address="192.0.2.9")
     world.store(own)
     before, collector = {n: world.device(n) for n in ("r1", "r2", "r3")}, Collector(world)
@@ -590,11 +592,12 @@ def test_cfg024_adopt_opens_every_field_and_stops_nothing() -> None:
             free = replace(now, name=f"{name}-x", own_admin_state=AdminState.ENABLED)
             uow.devices.update(free, writer=API_MANAGED)
     assert world.note(port) == replace(had, circuit_hid=None, carrier_hid=None)
+    assert world.note(other_end).circuit_hid is None  # one circuit, on two interfaces
     assert (world.region("West").hid, world.site("Alpha").hid) == (UUID(H(5)), UUID(H(6)))
     assert world.device("lab") == own
     assert world.adopt() == {}
     done = [e for e in audited(world) if e.action == "inventory.source.adopt"]
-    assert len(done) == 6
+    assert len(done) == 7
     assert any(e.summary == "r2: hirdir -> vakr; disabled" for e in done)
 
 

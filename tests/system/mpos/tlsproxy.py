@@ -1,10 +1,10 @@
 """Test-only TLS for the two-position harness: a test CA, server certificates, and a terminator.
 
-``gen DIR IP...`` writes ``mpos-test-ca.pem`` and, per address, ``<ip>.pem``
-and ``<ip>.key``. The certificates meet vakr's strict X.509 profile
+``gen DIR NAME...`` writes ``mpos-test-ca.pem`` and, per address or DNS name,
+``<name>.pem`` and ``<name>.key``. The certificates meet vakr's strict X.509 profile
 (EGRESS-003): a CA with a critical basicConstraints, keyUsage, and subject
-key identifier; leaves with the address as subjectAltName, serverAuth, and
-an authority key identifier. ``serve CERT KEY HOST PORT TARGET`` terminates
+key identifier; leaves with the address, or the DNS name, as subjectAltName,
+serverAuth, and an authority key identifier. ``serve CERT KEY HOST PORT TARGET`` terminates
 TLS on ``HOST:PORT`` and forwards each connection to ``127.0.0.1:TARGET``
 (vakr-api). It stands in for an operator's reverse proxy
 (docs/operations/web-access.md); vakr's own TLS checks stay as they are.
@@ -51,12 +51,32 @@ def _write(directory: Path, name: str, cert: Any, key: Any) -> None:
         serialization.NoEncryption()))  # fmt: skip
 
 
+def _alt_name(address: str) -> Any:
+    """Return the subjectAltName of one server.
+
+    Args:
+        address: An IP address or a DNS name.
+
+    Returns:
+        Any: cryptography's form of it.
+
+    Raises:
+        None
+    """
+    from cryptography import x509
+
+    try:
+        return x509.IPAddress(ipaddress.ip_address(address))
+    except ValueError:
+        return x509.DNSName(address)
+
+
 def generate(directory: Path, addresses: list[str]) -> None:
     """Make the test CA and one server certificate per address.
 
     Args:
         directory: Where to write them.
-        addresses: IP addresses, one certificate each.
+        addresses: IP addresses or DNS names, one certificate each.
 
     Returns:
         None
@@ -90,8 +110,7 @@ def generate(directory: Path, addresses: list[str]) -> None:
                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
                 .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=30))
                 .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-                .add_extension(x509.SubjectAlternativeName(
-                    [x509.IPAddress(ipaddress.ip_address(address))]), critical=False)
+                .add_extension(x509.SubjectAlternativeName([_alt_name(address)]), critical=False)
                 .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),
                                critical=False)
                 .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
@@ -174,4 +193,4 @@ if __name__ == "__main__":
         cert_file, key_file, listen, port_text, target_text = sys.argv[2:7]
         asyncio.run(serve(cert_file, key_file, listen, int(port_text), int(target_text)))
     else:
-        raise SystemExit("usage: tlsproxy.py gen DIR IP... | serve CERT KEY HOST PORT TARGET")
+        raise SystemExit("usage: tlsproxy.py gen DIR NAME... | serve CERT KEY HOST PORT TARGET")

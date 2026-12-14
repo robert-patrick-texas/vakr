@@ -227,6 +227,13 @@ resilience-test:
 	DEB=$(DEB) RESIL_DEVICES=$(RESIL_DEVICES) RESIL_OUTAGE=$(RESIL_OUTAGE) RESIL_FROM=$(RESIL_FROM) \
 	RESIL_SCENARIOS=$(RESIL_SCENARIOS) RESIL_KEEP=$(RESIL_KEEP) tests/system/resilience/run.sh
 
+# Opt-in system test with the real hirdir, CFG-025 (Appendix E.43): a pair of nodes takes
+# its inventory from hirdir's own package and reports to it. About 14 minutes with DEB given.
+# HIRDIR_DEB names hirdir's package. See docs/development/hirdir-tests.md. Not part of `make check`.
+.PHONY: hirdir-test
+hirdir-test:
+	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) tests/system/hirdir/run.sh
+
 # Parallel-run evidence (MVP-ACC-03, MVP-ACC-04): compare the field bundles in inbox/
 # with MRTG and SmokePing and write the Markdown and JSON reports (tools/acceptance).
 TY_PATHS += --extra-search-path tools/acceptance

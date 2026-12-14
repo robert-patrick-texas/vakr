@@ -32,6 +32,8 @@ from vakr.ports.clock import SystemClock
 from vakr.query.settings import zone_from_config
 from vakr.query.text import display_zone, local_time
 
+NO_SOURCE = 'no inventory source; set inventory.source.kind = "hirdir" first'
+
 
 def register_source(actions: SubParsers) -> None:
     """Add ``pull`` to ``vakr inventory``.
@@ -65,7 +67,7 @@ def configured_source(config: EffectiveConfig) -> SourceSettings:
     if problems := source_problems(config):
         raise ValueError("; ".join(problems))
     if (settings := source_settings(config)) is None:
-        raise ValueError('no inventory source; set inventory.source.kind = "hirdir" first')
+        raise ValueError(NO_SOURCE)
     return settings
 
 
@@ -133,7 +135,7 @@ def pulled_text(bundle: Bundle, config: EffectiveConfig) -> str:
     Raises:
         None
     """
-    said = ", ".join(f"{n} {kind}" for kind, n in _counts(bundle).items())
+    said = ", ".join(f"{n} {kind if n != 1 else kind[:-1]}" for kind, n in _counts(bundle).items())
     when = local_time(bundle.generated_at, display_zone(zone_from_config(config)))
     return f"{bundle.producer} {bundle.version}, bundle of {when}: {said}"
 

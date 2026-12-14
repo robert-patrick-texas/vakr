@@ -366,7 +366,7 @@ def test_systemd_test_nodes_set_the_icmp_range() -> None:
 
     Raises:
         AssertionError: If a node's ``docker run`` lacks the option, or a script
-            that boots a node is not one of the four known ones.
+            that boots a node is not one of the five known ones.
     """
     testlib = (PKG / "container" / "testlib.sh").read_text(encoding="utf-8")
     assert 'ICMP_RANGE_OPT=(--sysctl "net.ipv4.ping_group_range=0 65535")' in testlib
@@ -385,6 +385,7 @@ def test_systemd_test_nodes_set_the_icmp_range() -> None:
     assert booting == {
         "packaging/package-test.sh",
         "packaging/github-update-test.sh",
+        "tests/system/hirdir/run.sh",
         "tests/system/mpos/run.sh",
         "tests/system/resilience/run.sh",
     }

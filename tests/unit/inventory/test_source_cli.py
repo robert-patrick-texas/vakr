@@ -74,7 +74,7 @@ def test_meta018_pull_plan_apply(root: Path, capsys: pytest.CaptureFixture[str])
     data = json.loads(out)["hirdir"]
     assert (code, data["applied"], data["summary"]) == (0, True, "6 add, 3 waiting")
     assert {w["kind"] for w in data["waiting"]} <= {"circuit", "device"}
-    assert "source:hirdir" in run(capsys, "list")[1]
+    assert run(capsys, "list")[1].rstrip().endswith(" hirdir")  # a person's word for the owner
     assert "hirdir: nothing to apply" in run(capsys, "apply", "--dev")[1]
     record = read_record(root / "var/lib/vakr")
     assert (record.waiting, (record.applied_by or "").split(":")[0]) == (3, "cli")

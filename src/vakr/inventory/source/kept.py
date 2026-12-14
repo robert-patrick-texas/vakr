@@ -178,7 +178,7 @@ def keep_record(state_dir: Path, **changes: str | int | tuple[str, ...] | None) 
     """
     for name in ("error", "held", "report_error"):
         if isinstance(why := changes.get(name), str):
-            changes[name] = why[:_MAX_ERROR]
+            changes[name] = " ".join(why.split())[:_MAX_ERROR]  # a health check is one line
     with locked(state_dir):  # a pull and an apply may both change it
         record = replace(read_record(state_dir), **changes)
         _write_record(state_dir, record)

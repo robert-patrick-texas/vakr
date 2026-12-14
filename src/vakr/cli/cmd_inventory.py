@@ -287,13 +287,11 @@ def run_list(args: argparse.Namespace) -> int:
         store.close()
     width = max((len(r[0]) for r in rows), default=4)
     lines = [f"{'NAME':<{width}}  {'ADDRESS':<39}  {'STATE':<11}  {'INTERFACES':>10}  MANAGED BY"]
-    lines += [f"{n:<{width}}  {a:<39}  {st:<11}  {c:>10}  {m}" for n, _, a, st, c, m in rows]
+    lines += [f"{n:<{width}}  {a:<39}  {st:<11}  {c:>10}  {m.removeprefix('file:source:')}"
+              for n, _, a, st, c, m in rows]  # fmt: skip
     keys = ("name", "id", "address", "state", "interfaces", "managed_by")
-    emit(
-        args,
-        lines if rows else ["no devices"],
-        {"devices": [dict(zip(keys, r, strict=True)) for r in rows]},
-    )
+    emit(args, lines if rows else ["no devices"],
+         {"devices": [dict(zip(keys, r, strict=True)) for r in rows]})  # fmt: skip
     return EXIT_OK
 
 

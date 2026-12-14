@@ -21,6 +21,7 @@ import logging
 import sys
 from dataclasses import replace
 
+from vakr.app.collector.identity import identity_path, load_identity
 from vakr.cli.cmd_tls import build_egress_settings
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_pull import configured_source
@@ -33,12 +34,13 @@ from vakr.cli.inventory_support import (
     guarded,
     reason_of,
 )
-from vakr.cli.node_guard import refused_on_peer
+from vakr.cli.node_guard import primaries, refused_on_peer
 from vakr.cli.status_stores import NoDataYetError, open_status
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.domain.errors import StorageError
+from vakr.domain.ids import CollectorId
 from vakr.inventory.source.exchange import Exchange, ReportError
 from vakr.inventory.source.kept import keep_record, stamp
 from vakr.inventory.source.pull import PullError, last_bundle
@@ -209,10 +211,36 @@ def _files(config: EffectiveConfig, settings: SourceSettings
     except (NoDataYetError, MigrationError, StorageError) as exc:
         raise StorageUnavailableError(str(exc)) from None
     try:
-        seen = stores.queries.sights()
+        seen = stores.queries.sights(_counted(config, paths))
         return report_files(bundle, settings.audience, seen.devices), seen.problem
     finally:
         stores.close()
+
+
+def _counted(config: EffectiveConfig, paths: InstallPaths) -> tuple[CollectorId, ...] | None:
+    """Choose the collectors that know the devices as they are in this node's inventory.
+
+    A second primary doesn't take this node's inventory, so it may still poll what a device
+    was before: the old address of new hardware (E.43 #31).
+
+    Args:
+        config: The effective configuration.
+        paths: Where the state is.
+
+    Returns:
+        tuple[CollectorId, ...] | None: This node's own beside a second primary, or none where
+        it has none yet; ``None`` for all of them.
+
+    Raises:
+        StorageUnavailableError: If the file that names this node's collector can't be read.
+    """
+    if primaries(config, paths.state_dir) is None:
+        return None
+    try:
+        own = load_identity(identity_path(paths.state_dir))
+    except (OSError, ValueError) as exc:
+        raise StorageUnavailableError(f"this node's collector is unknown: {exc}") from None
+    return (own,) if own is not None else ()
 
 
 def _keep(**changes: str | int | tuple[str, ...] | None) -> None:

@@ -98,7 +98,7 @@ def locate_device[R: Owned](
     by_name = find(entry.name)
     if entry.uuid is not None and by_name is not None and by_name.id != entry.uuid:
         return None, (f"device name {entry.name!r} belongs to device {by_name.id} "
-                      f"({by_name.managed_by}), not to uuid {entry.uuid}")  # fmt: skip
+                      f"({by_name.managed_by.words}), not to uuid {entry.uuid}")  # fmt: skip
     return (find(entry.uuid) if entry.uuid is not None else by_name), None
 
 
@@ -120,7 +120,7 @@ def match_device(entry: DeviceEntry, snapshot: Snapshot) -> tuple[StoredDevice |
     if conflict is not None:
         return None, conflict
     if target is not None and target.managed_by != FILE_OWNER:
-        return None, f"device {target.id} is {target.managed_by}; {CONF008}"
+        return None, f"device {target.id} is {target.managed_by.words}; {CONF008}"
     return target, None
 
 
@@ -153,7 +153,7 @@ def ownership_problems(inv: InventoryFile, snapshot: Snapshot, problems: list[Is
         other = others.get(d.address.lower())
         same, _ = locate_device(d, snapshot.device_named)  # this device is reported above
         if other is not None and (same is None or other.id != same.id):
-            problems.append(Issue(f"{d.at}.address", f"already polled as {other.managed_by} "
+            problems.append(Issue(f"{d.at}.address", f"already polled as {other.managed_by.words} "
                                   f"device {other.device.name!r}; {CONF008_ADDRESS}"))  # fmt: skip
 
 

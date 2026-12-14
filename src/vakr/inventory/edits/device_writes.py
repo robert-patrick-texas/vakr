@@ -82,9 +82,11 @@ def record_of(
     Raises:
         DuplicateError: If another writer created the same tag or group first.
     """
+    # Where a source decides the site, it stays, also when it is retired (E.43).
+    site_id = base.site_id if base.managed_by.is_source else sites.read(entry.site)
     return replace(
         base, name=entry.name, poll_address=entry.address, address_family=entry.address_family,
-        site_id=sites.read(entry.site), own_admin_state=entry.admin_state,
+        site_id=site_id, own_admin_state=entry.admin_state,
         poll_interval_s=entry.interval_s, discovery_interval_s=entry.discovery_interval_s,
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(uow, entry.tags, API_MANAGED, FROM_VAKR),
@@ -94,7 +96,8 @@ def record_of(
 
 
 def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | None,
-            checks: Checks, places: Placed) -> list[Issue]:  # fmt: skip
+            checks: Checks, places: Placed, *,
+            site_decided: bool = False) -> list[Issue]:  # fmt: skip
     """Run every check of one device edit; refuse the edit on any problem.
 
     Args:
@@ -103,6 +106,7 @@ def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | Non
         self_id: The device being changed, or ``None``.
         checks: Credential names and target guardrails.
         places: The stored regions and sites.
+        site_decided: An inventory source decides the site, so this edit can't change it.
 
     Returns:
         list[Issue]: The warnings.
@@ -110,7 +114,8 @@ def checked(uow: MetadataUnitOfWork, entry: DeviceEntry, self_id: DeviceId | Non
     Raises:
         InventoryError: Listing every problem by field (422 in the API).
     """
-    problems, warnings = device_findings(entry, all_devices(uow), places, checks, self_id)
+    problems, warnings = device_findings(entry, all_devices(uow), places, checks, self_id,
+                                         site_decided=site_decided)  # fmt: skip
     if problems:
         raise InventoryError("device", problems)
     return warnings

@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from vakr.domain.enums import AdminState
+from vakr.domain.inventory import Device
 from vakr.domain.source import HIRDIR
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.status import ENDS, RETIRED, UNKNOWN_END
@@ -75,11 +76,32 @@ def _end(draft: Draft, kind: str, left: list[Any]) -> None:
                                       f"{', '.join(names[:MAX_NAMED])}{more}")  # fmt: skip
 
 
+def _let_go(draft: Draft, device: Device) -> bool:
+    """Tell whether a device no longer holds its site, because hirdir took it from vakr.
+
+    Args:
+        draft: The plan in the making.
+        device: The device as the plan would leave it.
+
+    Returns:
+        bool: ``True`` for one that hirdir retired, and for one that it disabled and that
+        the bundle doesn't hold in use: its box was cleared, or it is no longer shared.
+        One that comes back gets its site from hirdir again.
+
+    Raises:
+        None
+    """
+    said = device.from_source.admin_state
+    return device.managed_by == HIRDIR and (
+        said is AdminState.RETIRED
+        or (said is AdminState.DISABLED and device.id not in draft.spoken))  # fmt: skip
+
+
 def _inside(draft: Draft, kind: str, key: UUID) -> list[str]:
     """List what holds a place open, as the plan would leave it.
 
-    A site stays for a device of any state, because a person moves it first (E.37 #14). A
-    device of hirdir's that hirdir retired is left out: vakr refuses to move that one.
+    A site stays for a device of any state, because a person moves it first (E.37 #14). One
+    that hirdir stopped and took away from vakr is left out: vakr refuses to move that one.
 
     Args:
         draft: The plan in the making.
@@ -93,9 +115,11 @@ def _inside(draft: Draft, kind: str, key: UUID) -> list[str]:
         None
     """
     if kind == "site":
-        return [f"device {d.name}" for d in draft.final("device").values()
-                if d.site_id == key and not (d.managed_by == HIRDIR
-                and d.from_source.admin_state is AdminState.RETIRED)]  # fmt: skip
+        return [
+            f"device {d.name}"
+            for d in draft.final("device").values()
+            if d.site_id == key and not _let_go(draft, d)
+        ]
     return [f"site {s.name}" for s in draft.final("site").values()
             if s.region_id == key and not s.retired] + [
             f"region {r.name}" for r in draft.final("region").values()

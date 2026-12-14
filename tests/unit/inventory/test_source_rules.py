@@ -24,10 +24,12 @@ from vakr.domain.enums import AdminState, DeviceForm
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.regions import MAX_NAME_LENGTH
 from vakr.domain.source import HIRDIR, FromSource
+from vakr.inventory.edits.devices import DeviceEditor
 from vakr.inventory.source.plan_model import SourcePlan
 from vakr.inventory.source.render import source_lines
 from vakr.inventory.source.settle import aside
 from vakr.inventory.source.stored import by_hid
+from vakr.inventory.validate import Checks
 
 R1, R2, R3 = "192.0.2.1", "192.0.2.2", "192.0.2.3"
 
@@ -1107,3 +1109,52 @@ def test_e43_one_line_is_enough_for_a_device_with_two_heirs_that_cannot_be_read(
     """
     heirs = [device(n, f"r{n}", f"192.0.2.{n}", replaces=(1,), status="asleep") for n in (2, 3)]
     assert len(noted(polled().apply(doc(devices=heirs)), "r1")) == 1
+
+
+@pytest.mark.parametrize("cleared", [True, False])
+def test_e43_a_closed_site_lets_go_of_a_device_that_hirdir_disabled(cleared: bool) -> None:
+    """E.43: its box was cleared, or it is no longer shared. It comes back where hirdir has it.
+
+    Args:
+        cleared: Whether the box was cleared, and not a tombstone written.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world = polled(device(1, "r1", R1, 6), sites=[site(6, "Alpha", "exa")])
+    closed = world.site("Alpha").id
+    rows = [device(1, "r1", R1, status="removed")] if cleared else []
+    ends = [tomb("site", 6), *([] if cleared else [tomb("device", 1, "not_shared")])]
+    done = world.apply(doc(devices=rows, tombstones=ends))
+    assert steps(done) == ["disable device r1", "retire site Alpha"]
+    assert world.device("r1").site_id == closed  # its history says where it was
+    assert world.apply(doc(tombstones=ends[:1])).changes == ()  # and later it is not spoken of
+    editor = DeviceEditor(world.uow, world.clock, lambda: Checks(frozenset({"lab"})))
+    editor.update(world.device("r1").id, {"comment": "In the store room."}, version=None,
+                  actor="cli:netops")  # fmt: skip  # an admin can edit it still
+    assert world.device("r1").comment == "In the store room."
+    world.apply(doc(devices=[device(1, "r1", R1, 7)], sites=[site(7, "Beta", "exb")]))
+    back = world.device("r1")
+    assert (back.admin_state, back.site_id) == (AdminState.ENABLED, world.site("Beta").id)
+
+
+def test_e43_a_site_stays_for_a_device_that_is_only_switched_off() -> None:
+    """E.43: hirdir disabled it, and vakr's box is ticked: hirdir gives it a site first.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world = polled(device(1, "r1", R1, 6), sites=[site(6, "Alpha", "exa")])
+    off = device(1, "r1", R1, admin_state="disabled")
+    done = world.apply(doc(devices=[off], tombstones=[tomb("site", 6)]))
+    assert steps(done) == ["disable device r1"]
+    assert noted(done, "Alpha") == ["hirdir ended it, but it stays while it holds device r1"]

@@ -221,7 +221,7 @@ A problem in `inventory.toml` doesn't hold the bundle back, nor the other way ro
 | its site, its region or its device waits | Settle that one first |
 | the address is outside the allowed networks | Change the address in hirdir, or the [target guardrails](#target-guardrails) |
 
-**What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
+**What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. A site that hirdir closed is retired in vakr as soon as no other device is at it. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
 
 **When a pull fails,** the last good bundle and the inventory stay as they are, and polling goes on. The command says why, and so does `vakr check health`, until a pull works. vakr refuses a bundle that is cut off, damaged, written for another system, or older than the one applied last. It also refuses one that is more than 5 minutes in the future: then compare the clocks of hirdir and of the node. It follows no redirect, so that the token stays with one host.
 

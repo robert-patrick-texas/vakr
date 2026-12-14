@@ -92,7 +92,7 @@ def _conflicts(entry: DeviceEntry, devices: Sequence[Device], self_id: DeviceId 
 
 def device_findings(
     entry: DeviceEntry, devices: Sequence[Device], places: Placed, checks: Checks,
-    self_id: DeviceId | None,
+    self_id: DeviceId | None, *, site_decided: bool = False,
 ) -> tuple[list[Issue], list[Issue]]:  # fmt: skip
     """Run every check of one device edit.
 
@@ -102,6 +102,8 @@ def device_findings(
         places: The stored regions and sites.
         checks: Credential names and target guardrails, as ``vakr inventory apply`` uses.
         self_id: The device being changed, or ``None`` for a new one.
+        site_decided: An inventory source decides the site, so this edit can't change it.
+            Such a device may be at a retired site (E.43), and the rest is still editable.
 
     Returns:
         tuple[list[Issue], list[Issue]]: Problems and warnings, by field.
@@ -111,6 +113,6 @@ def device_findings(
     """
     found = validate_alone(InventoryFile("edit", devices=(entry,)), checks)
     problems = [_field(i) for i in found.problems]
-    if why := places.site_names.problem(entry.site):
+    if not site_decided and (why := places.site_names.problem(entry.site)):
         problems.append(Issue("site", why))
     return problems + _conflicts(entry, devices, self_id), [_field(i) for i in found.warnings]

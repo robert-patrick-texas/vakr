@@ -5073,7 +5073,7 @@ hirdir writes its records as one JSON file, a **bundle**, in the format of [neto
 | A device that has no registration for vakr | Changes nothing, and the plan lists it |
 | A record whose own status is `retired` | The same as a tombstone `retired` |
 | A record whose own status is `draft` | Takes a region or a site, because a device may be there already. A device or a circuit is not in service yet: changes nothing, and the plan lists it |
-| A tombstone for a site or a region | Retires it. While something is in it, it stays, and the plan says what. A device that hirdir retired doesn't count, although E.37 #14 counts retired devices: nobody in vakr may move that one |
+| A tombstone for a site or a region | Retires it. While something is in it, it stays, and the plan says what. A device that hirdir took from vakr doesn't count: one that it retired, or whose box was cleared, or that is no longer shared (2026-12-14). E.37 #14 counts such devices, but nobody in vakr may move this one. It keeps the closed site for its history, and its other fields can still be edited. If it comes back, it gets its site from hirdir |
 | A tombstone for a circuit, or a circuit that moved to another interface | Clears the circuit's fields on the interface that it left |
 | A rate of 0 | Reads it as blank (E.41) |
 | A rate above vakr's bound of 10,000,000 Mb/s | The circuit waits, and the plan says why |

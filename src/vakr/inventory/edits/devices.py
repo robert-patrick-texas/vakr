@@ -195,7 +195,8 @@ class DeviceEditor:
                               [changed_field(f) for f in labels])  # fmt: skip
             if not details:
                 return DeviceRecord(stored)
-            warnings = checked(uow, entry, device.id, self._checks(), places)
+            warnings = checked(uow, entry, device.id, self._checks(), places,
+                               site_decided=device.managed_by.is_source)  # fmt: skip
             record = store_change(uow, stored, entry, details, author, sites=sites,
                                   version=version, warnings=tuple(warnings))  # fmt: skip
             uow.commit()

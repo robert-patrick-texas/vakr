@@ -1,0 +1,582 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "netops/exchange/1",
+  "title": "Network operations exchange bundle",
+  "description": "One document of shared records from one producer: places, devices, interfaces, circuits, links and observations. For hirdir, vakr and sunstone, and open to karvi and lldp-runner. Times are UTC. A field that is left out means the producer says nothing about it; null means the producer knows there is no value.",
+  "x-version": "1.0.0",
+  "x-status": "draft: 1.0.0 is not accepted yet (docs/DECISIONS.md)",
+  "x-rules": {
+    "missing": "A field left out, or a record left out of a full bundle, is never read as zero, as down or as deleted. Only a tombstone or record_status retired retires a record.",
+    "keys": "id is the producer's own key, unique within its entity in the bundle. Every *_id reference in the bundle uses the producer's ids. hid is hirdir's key and is the preferred key across projects when it is known. Names and addresses are never keys.",
+    "origin": "origin names the system that owns the record when the producer is passing on a copy. A consumer never sends a record back to the system named in its origin as if it were new data.",
+    "audience": "A bundle may be written for one consumer (audience). It then holds only the records registered with that consumer, the removed ones included, each with its registration's status. Without an audience it holds everything the producer shares.",
+    "forward": "A consumer of contract 1.x ignores fields it does not know, and logs them. A producer's CI validates in strict mode, where unknown fields fail. Fields whose names start with x_ are a producer's own and never shared meaning."
+  },
+  "type": "object",
+  "required": ["contract", "contract_version", "producer", "generated_at", "mode"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {"const": "netops/exchange/1", "description": "The contract and its major version."},
+    "contract_version": {"type": "string", "pattern": "^1\\.[0-9]+\\.[0-9]+$", "description": "The exact contract version the producer wrote, MAJOR.MINOR.PATCH."},
+    "producer": {"$ref": "#/$defs/Producer"},
+    "generated_at": {"$ref": "#/$defs/Timestamp", "description": "When the producer wrote the bundle."},
+    "mode": {"enum": ["full", "changes"], "description": "full: every record the producer shares, as of generated_at. changes: only records changed after since, plus tombstones."},
+    "audience": {"$ref": "#/$defs/SystemName", "description": "The one consumer the bundle was written for, such as vakr. See the audience rule."},
+    "since": {"type": "string", "minLength": 1, "description": "In a changes bundle, the cursor or time the changes start after."},
+    "cursor": {"type": "string", "minLength": 1, "description": "Opaque position to pass as since in the next request."},
+    "regions": {"type": "array", "items": {"$ref": "#/$defs/Region"}},
+    "sites": {"type": "array", "items": {"$ref": "#/$defs/Site"}},
+    "locations": {"type": "array", "items": {"$ref": "#/$defs/Location"}},
+    "operators": {"type": "array", "items": {"$ref": "#/$defs/Operator"}},
+    "device_groups": {"type": "array", "items": {"$ref": "#/$defs/DeviceGroup"}},
+    "devices": {"type": "array", "items": {"$ref": "#/$defs/Device"}},
+    "interfaces": {"type": "array", "items": {"$ref": "#/$defs/Interface"}},
+    "carrier_networks": {"type": "array", "items": {"$ref": "#/$defs/CarrierNetwork"}},
+    "circuits": {"type": "array", "items": {"$ref": "#/$defs/Circuit"}},
+    "links": {"type": "array", "items": {"$ref": "#/$defs/Link"}},
+    "device_observations": {"type": "array", "items": {"$ref": "#/$defs/DeviceObservation"}},
+    "interface_observations": {"type": "array", "items": {"$ref": "#/$defs/InterfaceObservation"}},
+    "neighbor_observations": {"type": "array", "items": {"$ref": "#/$defs/NeighborObservation"}},
+    "tombstones": {"type": "array", "items": {"$ref": "#/$defs/Tombstone"}}
+  },
+  "allOf": [
+    {"if": {"properties": {"mode": {"const": "changes"}}}, "then": {"required": ["since"]}}
+  ],
+  "x-extensions": [
+    {"name": "hirdir_CatalogEntry", "project": "hirdir", "to": "Device", "via": "catalog_entry_hid", "cardinality": "|o--o{", "note": "Vendors and models (P-337). vakr and sunstone may keep a read-only copy later (ADR-038, SI-04)."},
+    {"name": "hirdir_Registration", "project": "hirdir", "to": "Device", "via": "external_ids", "cardinality": "}o--||", "note": "Which tool watches which item, with the tool's own ID (P-248 built; P-341 planned)."},
+    {"name": "vakr_InterfaceAnnotation", "project": "vakr", "to": "Interface", "via": "interface id", "cardinality": "|o--||", "note": "interest, capacity override, display rank: vakr's own."},
+    {"name": "sunstone_SavedState", "project": "sunstone", "to": "Device", "via": "hid, else name", "cardinality": "}o--o|", "note": "Overrides, layouts, windows, acknowledgements, incidents: sunstone's own (SI-01)."},
+    {"name": "karvi_InventoryRow", "project": "karvi", "to": "Device", "via": "id column", "cardinality": "}o--o|", "note": "Connection settings, platform, attributes: karvi's own CSV."}
+  ],
+  "$defs": {
+    "Timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+      "description": "A moment in UTC, RFC 3339, ending in Z. No local offsets.",
+      "examples": ["2026-12-11T15:04:05Z", "2026-12-11T15:04:05.123456Z"]
+    },
+    "Hid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "A hirdir HID: a UUID version 7 in lower-case canonical text. hirdir makes it and never reuses it. It carries no type.",
+      "examples": ["0193a8e2-6c1f-7a10-8b2c-3d4e5f601001"]
+    },
+    "SystemName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$",
+      "description": "A system's name in lower case, such as hirdir, vakr, sunstone, karvi or lldp-runner.",
+      "examples": ["hirdir", "lldp-runner"]
+    },
+    "SystemRef": {
+      "type": "object",
+      "required": ["system", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "system": {"$ref": "#/$defs/SystemName"},
+        "id": {"type": "string", "minLength": 1, "maxLength": 200, "description": "That system's own key for the record, as it writes it."}
+      },
+      "description": "One system's key for a record."
+    },
+    "RecordId": {
+      "type": "string", "minLength": 1, "maxLength": 200,
+      "description": "The producer's own key for the record. Unique within its entity in the bundle, and stable across bundles from the same producer. References in the bundle use it.",
+      "x-owner": "producer", "x-source-kind": "configured", "x-placement": ["exchange"],
+      "examples": ["0193a8e2-6c1f-7a10-8b2c-3d4e5f601001", "exa-rtr-01"]
+    },
+    "RecordHid": {
+      "oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}],
+      "description": "The record's HID in hirdir, when the producer knows it. The preferred key across projects. A replacement of standalone hardware gives a device a new HID; see Device.replaces.",
+      "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"],
+      "x-normalize": "lower-case canonical UUID text"
+    },
+    "Origin": {
+      "$ref": "#/$defs/SystemRef",
+      "description": "The system that owns the record and its key there, when the producer passes on a copy. Left out: the producer owns it. Used to stop loops and to show what an integration depends on.",
+      "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange", "storage"]
+    },
+    "ExternalIds": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/SystemRef"},
+      "description": "Other systems' keys for the same record, such as vakr's device id held by hirdir's registration. Set only by a confirmed match, never by a guess.",
+      "x-owner": "producer", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]
+    },
+    "UpdatedAt": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "When the producer last changed the record.",
+      "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange", "api"]
+    },
+    "RecordStatus": {
+      "enum": ["draft", "active", "retired"],
+      "default": "active",
+      "description": "The record's own state. draft: planned, not yet in service. retired: kept for history, out of service. Left out means active.",
+      "x-owner": "owner of the record", "x-source-kind": "configured", "x-placement": ["exchange", "api"]
+    },
+    "Mbps": {
+      "type": "number", "minimum": 0,
+      "description": "A configured rate in megabits per second (10^6 bit/s), up to two decimals: 1.54 for a T1. The checker refuses a third decimal, and not this schema: multipleOf is worked out in binary floating point, which refuses rates such as 4.35.",
+      "x-unit": "Mb/s", "x-decimals": 2
+    },
+    "Latitude": {"type": "number", "minimum": -90, "maximum": 90, "description": "WGS 84 latitude in decimal degrees, up to six decimals. North is positive.", "x-unit": "degree", "examples": [35.4676]},
+    "Longitude": {"type": "number", "minimum": -180, "maximum": 180, "description": "WGS 84 longitude in decimal degrees, up to six decimals. East is positive.", "x-unit": "degree", "examples": [-97.5164]},
+    "TimeZone": {
+      "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$",
+      "description": "An IANA time zone name. The checker refuses a name the tz database does not know, and localtime.",
+      "examples": ["America/Chicago"]
+    },
+    "IpAddress": {
+      "type": "string",
+      "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+      "description": "An IPv4 or IPv6 address literal, in canonical form (RFC 5952 for IPv6, lower case). Never a DNS name.",
+      "x-normalize": "canonical text from Python ipaddress",
+      "examples": ["192.0.2.10", "2001:db8:10::10"]
+    },
+    "Registration": {
+      "type": "object",
+      "required": ["system", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "system": {"$ref": "#/$defs/SystemName", "description": "The system the record is registered with, such as vakr."},
+        "status": {"enum": ["pending", "registered", "not_reported", "removed"], "description": "hirdir's registration status. pending: a person asked the system to take the record, and it has not answered. registered: the system has it. not_reported: the system no longer reports it. removed: a person ended it, and the system stops using it but keeps its history."},
+        "id": {"type": ["string", "null"], "minLength": 1, "maxLength": 200, "description": "The system's own key for the record, once it has reported one. Then external_ids holds the same pair."},
+        "confirmed_at": {"oneOf": [{"$ref": "#/$defs/Timestamp"}, {"type": "null"}], "description": "When the system last confirmed the record."}
+      },
+      "description": "A record's registration with one system: whether that system has taken it. Owned by hirdir."
+    },
+    "Registrations": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/Registration"},
+      "description": "The record's registrations, at most one for each system. In a bundle written for one audience, the one with that audience.",
+      "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]
+    },
+    "Producer": {
+      "type": "object",
+      "required": ["system", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "system": {"$ref": "#/$defs/SystemName"},
+        "version": {"type": "string", "minLength": 1, "description": "The producer's own release, such as 0.9.20."},
+        "instance": {"type": "string", "minLength": 1, "maxLength": 100, "description": "A label for one installation, chosen by its operator. Needed only where two installations of one system feed one consumer."},
+        "time_zone": {"$ref": "#/$defs/TimeZone", "description": "The producer's master display zone. Information only: every time in the bundle is UTC. A consumer may warn when it differs from its own."}
+      },
+      "description": "Who wrote the bundle."
+    },
+    "Region": {
+      "type": "object",
+      "description": "A named area that holds sites, and may sit inside a larger region.",
+      "x-entity": {"group": "place", "layer": "shared", "stage": 1, "owner_integrated": "hirdir", "owner_alone": "the local operator (sunstone file; vakr has only text)"},
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The region's name. Unique among regions with the same parent.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "x-normalize": "trimmed; compared without case", "examples": ["East"]},
+        "code": {"type": ["string", "null"], "maxLength": 40, "description": "A short code for the region.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "parent_id": {"type": ["string", "null"], "description": "The region this one sits in.", "x-ref": {"entity": "Region", "cardinality": "}o--o|", "label": "sits in"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]}
+      }
+    },
+    "Site": {
+      "type": "object",
+      "description": "A place the team manages as one, such as a building or campus, with a short code.",
+      "x-entity": {"group": "place", "layer": "shared", "stage": 1, "owner_integrated": "hirdir", "owner_alone": "the local operator"},
+      "required": ["id", "code", "name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "dependentRequired": {"latitude": ["longitude"], "longitude": ["latitude"]},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "code": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^\\S(.*\\S)?$", "description": "The site's short code. Unique among sites without regard to case. The key people type, and the fallback match key when no hid is known.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "x-normalize": "trimmed; compared without case", "examples": ["exa"]},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The site's full name, for people. Not a key.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["Example Alpha"]},
+        "region_id": {"type": ["string", "null"], "description": "The region the site is in.", "x-ref": {"entity": "Region", "cardinality": "}o--o|", "label": "is in"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "latitude": {"$ref": "#/$defs/Latitude", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "longitude": {"$ref": "#/$defs/Longitude", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "time_zone": {"$ref": "#/$defs/TimeZone", "description": "The site's own IANA zone. It never changes how a time is stored or sent. A view may show times in it, as sunstone's site view does.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]}
+      }
+    },
+    "Location": {
+      "type": "object",
+      "description": "A place inside a site, such as a floor, room or rack row. Its coordinates are its own: they are never copied from the site.",
+      "x-entity": {"group": "place", "layer": "shared", "stage": 2, "owner_integrated": "hirdir", "owner_alone": "the local operator (sunstone file)"},
+      "required": ["id", "site_id", "name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "dependentRequired": {"latitude": ["longitude"], "longitude": ["latitude"]},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "site_id": {"type": "string", "description": "The site the location is in. Never changes.", "x-ref": {"entity": "Site", "cardinality": "}o--||", "label": "is part of"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "parent_id": {"type": ["string", "null"], "description": "The location this one sits in, at the same site.", "x-ref": {"entity": "Location", "cardinality": "}o--o|", "label": "sits in"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The location's name. Unique among locations with the same parent.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["Main"]},
+        "code": {"type": ["string", "null"], "maxLength": 40, "description": "A short code, unique within the site.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "latitude": {"$ref": "#/$defs/Latitude", "description": "The location's own latitude. Left out: the location has none of its own, and a consumer uses the site's, marked as inherited.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "longitude": {"$ref": "#/$defs/Longitude", "description": "The location's own longitude. See latitude.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]}
+      }
+    },
+    "Operator": {
+      "type": "object",
+      "description": "The organization that runs a device, site or circuit. Keys and labels only: no contact details.",
+      "x-entity": {"group": "party", "layer": "shared", "stage": 3, "owner_integrated": "hirdir", "owner_alone": "not held"},
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 40, "description": "The operator's short label. Unique without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]}
+      }
+    },
+    "DeviceGroup": {
+      "type": "object",
+      "description": "A stack, cluster or controller domain from hirdir. Not a label: vakr's and karvi's groups are tags, and are not this.",
+      "x-entity": {"group": "device", "layer": "shared", "stage": 3, "owner_integrated": "hirdir", "owner_alone": "not held"},
+      "required": ["id", "name", "type"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "registrations": {"$ref": "#/$defs/Registrations"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The group's name. Unique without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "type": {"enum": ["stack", "cluster", "controller_domain", "custom"], "description": "What kind of group it is.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "managed_as": {"enum": ["one", "members", "members_and_cluster", null], "description": "For a cluster: managed as one device, as its members, or both.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "expected_members": {"type": ["integer", "null"], "minimum": 1, "description": "How many members the group should have.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "members": {"type": "array", "items": {"$ref": "#/$defs/GroupMember"}, "description": "The hardware that makes up a group that is one device: a stack, or a cluster managed as one. A member here is not a Device. Where a group's members are devices of their own, each one names the group in group_id instead.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]}
+      }
+    },
+    "GroupMember": {
+      "type": "object",
+      "description": "One unit inside a group that is one device, such as a switch in a stack: what is on record for it, never what a tool sees.",
+      "x-entity": {"group": "device", "layer": "shared", "stage": 3, "embedded_in": "DeviceGroup", "cardinality": "||--o{", "owner_integrated": "hirdir", "owner_alone": "not held"},
+      "required": ["id"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "name": {"type": ["string", "null"], "maxLength": 200, "description": "The unit's own name, where it has one. A stack's member often has none.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "role": {"enum": ["master", "active", "standby", "member", null], "description": "The role meant for the unit: master or member in a stack; active, standby or member in a cluster. Which unit is seen to be master is an observation, and is not here.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "position": {"type": ["integer", "null"], "minimum": 0, "description": "The unit's number in the stack. Never a key: hirdir still holds older stacks where two units share one. On Cisco it is the first number of the unit's port names: Gi2/0/1 is on unit 2.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "serial_number": {"type": ["string", "null"], "maxLength": 100, "description": "The unit's serial number on record.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "x-normalize": "trimmed; compared without case"},
+        "pid": {"type": ["string", "null"], "maxLength": 100, "description": "The maker's product ID for the unit's model. The units of one stack may differ.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["C9300-48P"]}
+      }
+    },
+    "ManagementAddress": {
+      "type": "object",
+      "required": ["address"],
+      "additionalProperties": false,
+      "properties": {
+        "address": {"$ref": "#/$defs/IpAddress", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "primary": {"type": "boolean", "default": false, "description": "The address tools use first. At most one per device.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "network": {"type": ["string", "null"], "maxLength": 100, "description": "The label of the routing context (VRF or network) the address belongs to. Two devices may share an address in different networks.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]}
+      },
+      "description": "One address that reaches a device's management plane. Never a key."
+    },
+    "Device": {
+      "type": "object",
+      "description": "A managed network node: one thing a team logs in to, polls or draws. A stack, or a cluster managed as one, is one device.",
+      "x-entity": {"group": "device", "layer": "shared", "stage": 1, "owner_integrated": "hirdir", "owner_alone": "the local operator (each project's own inventory)"},
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "registrations": {"$ref": "#/$defs/Registrations"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The name people see. hirdir sends its name in force (name, else hostname). Not a key: it may change and may repeat.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["exa-rtr-01"]},
+        "hostname": {"type": ["string", "null"], "maxLength": 255, "description": "The device's configured host name, without a domain.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "x-normalize": "trimmed; compared in lower case", "examples": ["exa-rtr-01"]},
+        "fqdn": {"type": ["string", "null"], "maxLength": 253, "description": "The device's fully qualified DNS name, without a trailing dot.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "x-normalize": "trimmed; lower case; no trailing dot", "examples": ["exa-rtr-01.example.net"]},
+        "site_id": {"type": ["string", "null"], "description": "The device's site. hirdir derives it from the device's location and sends it.", "x-ref": {"entity": "Site", "cardinality": "}o--o|", "label": "is at"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "location_id": {"type": ["string", "null"], "description": "The device's location, at its site.", "x-ref": {"entity": "Location", "cardinality": "}o--o|", "label": "is in"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "operator_id": {"type": ["string", "null"], "description": "The operator that runs the device.", "x-ref": {"entity": "Operator", "cardinality": "}o--o|", "label": "is run by"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "group_id": {"type": ["string", "null"], "description": "For a cluster member managed as members: its cluster. A stack is one device, not a group of devices.", "x-ref": {"entity": "DeviceGroup", "cardinality": "}o--o|", "label": "is a member of"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "form": {"enum": ["single", "stack", "cluster", "cluster_member"], "default": "single", "description": "What the device is made of (ADR-038's term).", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "management_addresses": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/ManagementAddress"},
+          "contains": {"type": "object", "properties": {"primary": {"const": true}}, "required": ["primary"]},
+          "minContains": 0,
+          "maxContains": 1,
+          "description": "The addresses that reach the device's management plane, primary first. At most one is primary. vakr's poll_address and sunstone's mgmt_ip are each project's own, filled from the primary.",
+          "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]
+        },
+        "serial_number": {"type": ["string", "null"], "maxLength": 100, "description": "The serial number on record for the chassis, or for a stack's active member. What a tool sees goes in DeviceObservation.observed_serial_number.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "x-normalize": "trimmed; compared without case"},
+        "asset_tag": {"type": ["string", "null"], "maxLength": 100, "description": "The team's asset tag.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "vendor": {"type": ["string", "null"], "maxLength": 200, "description": "The maker's name, from hirdir's catalog.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["Cisco"]},
+        "pid": {"type": ["string", "null"], "maxLength": 100, "description": "The maker's product ID for the model.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["C8300-1N1S-6T"]},
+        "model_name": {"type": ["string", "null"], "maxLength": 200, "description": "The model's name for people.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "catalog_entry_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The model's catalog entry in hirdir.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "kind": {"enum": ["hardware", "virtual_machine", "virtual_context", "container", "software", "service", null], "description": "What sort of thing the model is, from hirdir's catalog. A virtual_context is a virtual device inside a switch or firewall.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "type": {"type": ["string", "null"], "maxLength": 100, "description": "The type of the model, from hirdir's editable catalog_type list (switch, router, firewall, wireless-controller...).", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "function": {"type": ["string", "null"], "maxLength": 100, "description": "What the device does, from hirdir's editable catalog_function list (core, aggregation, edge, access...). sunstone's role is worked out from it.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "os_family": {"type": ["string", "null"], "maxLength": 50, "description": "The operating system family, in karvi's built-in names, such as cisco_ios. karvi needs it to choose commands. No inventory holds it yet.", "x-owner": "undecided (D-10)", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "admin_state": {"enum": ["enabled", "maintenance", "disabled", "retired"], "description": "Whether the device should be watched now. hirdir's intent maps to it by the table on its Integrations page.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "replaces": {"type": "array", "items": {"$ref": "#/$defs/Hid"}, "description": "The HIDs of earlier hardware records for the same node, newest first. A consumer that keyed state by an older HID moves it to this record.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]}
+      }
+    },
+    "Interface": {
+      "type": "object",
+      "description": "A port or logical interface of a device, as the device reports it. vakr owns interfaces; hirdir holds none.",
+      "x-entity": {"group": "device", "layer": "shared", "stage": 2, "owner_integrated": "vakr", "owner_alone": "vakr discovery; sunstone link ends name ports"},
+      "required": ["id", "device_id", "name", "name_key"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId", "description": "The producer's interface key. vakr's interface UUID, which follows the port across ifIndex changes."},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "device_id": {"type": "string", "description": "The device the interface belongs to.", "x-ref": {"entity": "Device", "cardinality": "}o--||", "label": "belongs to"}, "x-owner": "vakr", "x-source-kind": "discovered", "x-placement": ["exchange"]},
+        "name": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The name as the device reports it (ifName, else ifDescr), kept as written.", "x-owner": "vakr", "x-source-kind": "discovered", "x-placement": ["exchange", "api"], "examples": ["Gi0/0/1"]},
+        "name_key": {"type": "string", "minLength": 1, "maxLength": 100, "description": "name in the one comparison form of interface-names.json (P-331). (device, name_key) is the match key across projects.", "x-owner": "derived from name", "x-source-kind": "derived", "x-placement": ["exchange"], "x-normalize": "interface-names.json", "examples": ["gigabitethernet0/0/1"]},
+        "if_index": {"type": ["integer", "null"], "minimum": 1, "description": "The ifIndex the device used at the last discovery. Never a key: it can change on reload.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "description": {"type": ["string", "null"], "maxLength": 255, "description": "The description set on the device (ifAlias).", "x-owner": "vakr", "x-source-kind": "discovered", "x-placement": ["exchange", "api"]},
+        "speed_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The speed the device reports (ifHighSpeed).", "x-owner": "vakr", "x-source-kind": "discovered", "x-placement": ["exchange", "api"]},
+        "mac": {"type": ["string", "null"], "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$", "description": "The port's MAC address, lower-case, colon-separated.", "x-owner": "vakr", "x-source-kind": "discovered", "x-placement": ["exchange", "api"], "x-normalize": "lower case, colons"}
+      }
+    },
+    "CircuitCarrier": {
+      "type": "object",
+      "required": ["carrier"],
+      "additionalProperties": false,
+      "properties": {
+        "carrier": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The other carrier's name.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "carrier_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The carrier's vendor record in hirdir.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "role": {"enum": ["local_exchange", "cross_connect", "last_mile", "other", null], "description": "The other carrier's part in the circuit.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "side": {"enum": ["a", "z", null], "description": "The side this carrier's ID belongs to; null for the whole circuit (P-338).", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "carrier_circuit_id": {"type": ["string", "null"], "maxLength": 200, "description": "The ID this carrier gives the circuit, as the carrier writes it.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]}
+      },
+      "description": "A carrier other than the primary one, with its own ID for the circuit."
+    },
+    "CarrierNetwork": {
+      "type": "object",
+      "description": "A network that a carrier or someone else runs, and that circuits end in: the Internet, a private MPLS network, a metro Ethernet region or a cloud on-ramp. It has no place and no devices.",
+      "x-entity": {"group": "connection", "layer": "shared", "stage": 3, "owner_integrated": "hirdir", "owner_alone": "the local operator (sunstone transport)"},
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The network's name. Unique without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["Example Carrier MPLS"]},
+        "carrier": {"type": ["string", "null"], "maxLength": 200, "description": "The name of the carrier that runs the network. null for one that no single carrier runs, such as the Internet.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["Example Carrier"]},
+        "carrier_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The carrier's vendor record in hirdir.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]}
+      }
+    },
+    "CircuitDevice": {
+      "type": "object",
+      "description": "Another device that a side of a circuit lands on, and its port.",
+      "x-entity": {"group": "connection", "layer": "shared", "stage": 3, "embedded_in": "CircuitEnd", "cardinality": "||--o{", "owner_integrated": "hirdir", "owner_alone": "sunstone link end"},
+      "required": ["device_id"],
+      "additionalProperties": false,
+      "properties": {
+        "device_id": {"type": "string", "description": "The device.", "x-ref": {"entity": "Device", "cardinality": "}o--||", "label": "is"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "interface": {"type": ["string", "null"], "maxLength": 100, "description": "The port the circuit lands on, as typed (P-330). Compared by its name_key.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "interface_id": {"type": ["string", "null"], "description": "The interface record, when the producer has one (vakr).", "x-ref": {"entity": "Interface", "cardinality": "|o--o|", "label": "is port"}, "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange"]}
+      }
+    },
+    "CircuitEnd": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One side of a circuit: the place it reaches and, where known, the device and port it lands on.",
+      "x-entity": {"group": "connection", "layer": "shared", "stage": 3, "embedded_in": "Circuit", "owner_integrated": "hirdir", "owner_alone": "sunstone link end"},
+      "properties": {
+        "site_id": {"type": ["string", "null"], "description": "The site the side reaches.", "x-ref": {"entity": "Site", "cardinality": "}o--o|", "label": "reaches"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "location_id": {"type": ["string", "null"], "description": "The location the side reaches.", "x-ref": {"entity": "Location", "cardinality": "}o--o|", "label": "reaches"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "device_id": {"type": ["string", "null"], "description": "The device the side lands on.", "x-ref": {"entity": "Device", "cardinality": "}o--o|", "label": "lands on"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "interface": {"type": ["string", "null"], "maxLength": 100, "description": "The port the side lands on, as typed (P-330). Compared by its name_key.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "interface_id": {"type": ["string", "null"], "description": "The interface record, when the producer has one (vakr).", "x-ref": {"entity": "Interface", "cardinality": "|o--o|", "label": "is port"}, "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange"]},
+        "other_devices": {"type": "array", "items": {"$ref": "#/$defs/CircuitDevice"}, "description": "The other devices the side lands on, beside device_id, as when two routers share a circuit. The order, and which device is in device_id, say nothing.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "carrier_network_id": {"type": ["string", "null"], "description": "The carrier network the side ends in, in place of a site and location. hirdir gives one on the Z side only.", "x-ref": {"entity": "CarrierNetwork", "cardinality": "}o--o|", "label": "ends in"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "note": {"type": ["string", "null"], "maxLength": 500, "description": "Free text for a side with no place or device on record.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]}
+      }
+    },
+    "Circuit": {
+      "type": "object",
+      "description": "A carrier service between two places: the same block of fields in every project (P-329, P-338, P-340).",
+      "x-entity": {"group": "connection", "layer": "shared", "stage": 3, "owner_integrated": "hirdir", "owner_alone": "the local operator (vakr annotation, sunstone link)"},
+      "required": ["id", "a"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "external_ids": {"$ref": "#/$defs/ExternalIds"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "name": {"type": ["string", "null"], "maxLength": 200, "description": "hirdir's name for the circuit. Not unique.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "enterprise_circuit_id": {"type": ["string", "null"], "maxLength": 100, "description": "The team's own ID for the circuit: one value for the whole circuit. Unique among circuits when present.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["EXC-000123"]},
+        "circuit_type": {"type": ["string", "null"], "maxLength": 50, "description": "A value of hirdir's editable circuit_type list. Its defaults are internet, mpls, point_to_point, dark_fiber, wavelength, voice and other.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "carrier": {"type": ["string", "null"], "maxLength": 200, "description": "The primary carrier's name.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["Example Carrier"]},
+        "carrier_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The primary carrier's vendor record in hirdir.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "carrier_circuit_id": {"type": ["string", "null"], "maxLength": 200, "description": "The ID the primary carrier gives the circuit, as the carrier writes it (P-340).", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["ABC/123456//XYZ"]},
+        "carriers": {"type": "array", "items": {"$ref": "#/$defs/CircuitCarrier"}, "description": "The other carriers, each with its role, side and ID.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "port_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The speed of the port the circuit is delivered on.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "down_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The rate the circuit is limited to toward the A side. null: the port's speed.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "up_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The rate the circuit is limited to away from the A side. null: the port's speed.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "a": {"$ref": "#/$defs/CircuitEnd", "description": "The A side."},
+        "z": {"oneOf": [{"$ref": "#/$defs/CircuitEnd"}, {"type": "null"}], "description": "The Z side. null: nothing is on record for it. A circuit into a carrier network names it here, in carrier_network_id."}
+      }
+    },
+    "LinkEnd": {
+      "type": "object",
+      "required": ["device_id", "interface"],
+      "additionalProperties": false,
+      "description": "One end of a link: a device and its port.",
+      "x-entity": {"group": "connection", "layer": "shared", "stage": 2, "embedded_in": "Link", "owner_integrated": "sunstone", "owner_alone": "sunstone"},
+      "properties": {
+        "device_id": {"type": "string", "description": "The device at this end.", "x-ref": {"entity": "Device", "cardinality": "}o--||", "label": "ends at"}, "x-owner": "sunstone", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "interface": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The port at this end, as written. Compared by its name_key.", "x-owner": "sunstone", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "interface_id": {"type": ["string", "null"], "description": "The interface record, when the producer has one.", "x-ref": {"entity": "Interface", "cardinality": "|o--o|", "label": "is port"}, "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange"]}
+      }
+    },
+    "Link": {
+      "type": "object",
+      "description": "A documented connection between two ports: a cable, a LAN link, or the drawn form of a circuit. sunstone owns links until hirdir takes cabling (O-04).",
+      "x-entity": {"group": "connection", "layer": "shared", "stage": 2, "owner_integrated": "sunstone", "owner_alone": "sunstone"},
+      "required": ["id", "a", "b"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId", "description": "The producer's link key. sunstone's id is built from its ends today, so it changes when a device is renamed. Links have no hid: hirdir holds no cables (O-04)."},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "kind": {"enum": ["cable", "lan", "wan"], "description": "What the link is. wan links carry a circuit.", "x-owner": "sunstone", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "a": {"$ref": "#/$defs/LinkEnd"},
+        "b": {"$ref": "#/$defs/LinkEnd"},
+        "circuit_id": {"type": ["string", "null"], "description": "The circuit the link carries.", "x-ref": {"entity": "Circuit", "cardinality": "}o--o|", "label": "carries"}, "x-owner": "sunstone", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "speed_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The documented speed of the link.", "x-owner": "sunstone", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "source": {"enum": ["documented", "discovered"], "default": "documented", "description": "documented: a person wrote it. discovered: a tool proposed it from neighbor data and no person has confirmed it.", "x-owner": "sunstone", "x-source-kind": "configured", "x-placement": ["exchange", "api"]}
+      }
+    },
+    "Position": {
+      "type": "object",
+      "required": ["position"],
+      "additionalProperties": false,
+      "properties": {
+        "position": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The monitoring position that made the reading. Positions are never merged.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "reachable": {"type": ["boolean", "null"], "description": "Whether the device answered from this position. null: no fresh reading.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "rtt_ms": {"type": ["number", "null"], "minimum": 0, "description": "The median round-trip time, in milliseconds.", "x-unit": "ms", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "loss_pct": {"type": ["number", "null"], "minimum": 0, "maximum": 100, "description": "Packet loss in percent.", "x-unit": "%", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]}
+      },
+      "description": "What one monitoring position saw of a device."
+    },
+    "DeviceObservation": {
+      "type": "object",
+      "description": "What a tool saw of a device at one moment. Kept apart from the record: it never changes the record by itself.",
+      "x-entity": {"group": "observation", "layer": "shared", "stage": 2, "owner_integrated": "vakr", "owner_alone": "vakr"},
+      "required": ["device_id", "observed_at"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "device_id": {"type": "string", "description": "The device seen.", "x-ref": {"entity": "Device", "cardinality": "}o--||", "label": "is about"}, "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "observed_at": {"$ref": "#/$defs/Timestamp", "description": "When the reading was made.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api", "storage"]},
+        "observed_status": {"enum": ["online", "degraded", "unreachable"], "description": "online: reachable from every position. degraded: from some, or with loss or delay over its threshold. unreachable: from none, with fresh readings. Left out: no fresh reading; never read as down.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api", "storage"]},
+        "positions": {"type": "array", "items": {"$ref": "#/$defs/Position"}, "description": "What each monitoring position saw.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "sys_name": {"type": ["string", "null"], "maxLength": 255, "description": "sysName as the device reports it. A difference from hostname is a finding, not a rename.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "sys_object_id": {"type": ["string", "null"], "pattern": "^[0-9]+(\\.[0-9]+)+$", "description": "sysObjectID, dotted decimal.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "observed_serial_number": {"type": ["string", "null"], "maxLength": 100, "description": "The chassis serial number the device reports (ENTITY-MIB).", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "observed_pid": {"type": ["string", "null"], "maxLength": 100, "description": "The model the device reports (entPhysicalModelName).", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "stale": {"type": "boolean", "default": false, "description": "The reading is older than the producer's freshness limit.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]}
+      }
+    },
+    "InterfaceObservation": {
+      "type": "object",
+      "description": "What a tool saw of an interface at one moment.",
+      "x-entity": {"group": "observation", "layer": "shared", "stage": 2, "owner_integrated": "vakr", "owner_alone": "vakr"},
+      "required": ["interface_id", "observed_at"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "interface_id": {"type": "string", "description": "The interface seen.", "x-ref": {"entity": "Interface", "cardinality": "}o--||", "label": "is about"}, "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "observed_at": {"$ref": "#/$defs/Timestamp", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "position": {"type": ["string", "null"], "maxLength": 100, "description": "The monitoring position that made the reading.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "admin_status": {"enum": ["up", "down", "testing", null], "description": "ifAdminStatus.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "oper_status": {"enum": ["up", "down", "testing", "unknown", "dormant", "not_present", "lower_layer_down", null], "description": "ifOperStatus, in IF-MIB's terms.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "in_bps": {"type": ["number", "null"], "minimum": 0, "description": "Inbound traffic in bit/s over the poll interval.", "x-unit": "bit/s", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "out_bps": {"type": ["number", "null"], "minimum": 0, "description": "Outbound traffic in bit/s over the poll interval.", "x-unit": "bit/s", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
+        "in_capacity_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The inbound rate in_pct is measured against. For a circuit: its rate in that direction (down_mbps on the A side, up_mbps on the Z side); else the port's speed.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "out_capacity_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The outbound rate out_pct is measured against, as in_capacity_mbps the other way round.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "capacity_basis": {"enum": ["circuit", "override", "port", null], "description": "Where the capacities come from: the circuit's rates, a person's override in vakr, or the port's speed.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "in_pct": {"type": ["number", "null"], "minimum": 0, "description": "in_bps as a percent of in_capacity_mbps. May pass 100: a circuit can burst above its rate.", "x-unit": "%", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "out_pct": {"type": ["number", "null"], "minimum": 0, "description": "out_bps as a percent of out_capacity_mbps. May pass 100.", "x-unit": "%", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "stale": {"type": "boolean", "default": false, "description": "The reading is older than the producer's freshness limit.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]}
+      }
+    },
+    "ChassisId": {
+      "type": "object",
+      "required": ["subtype", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "subtype": {"enum": ["mac", "network_address", "interface_name", "local", "chassis_component", "port_component", "interface_alias", "unknown"], "description": "The LLDP chassis ID subtype."},
+        "value": {"type": "string", "minLength": 1, "maxLength": 255, "description": "The value; a MAC is lower-case and colon-separated."}
+      },
+      "description": "An LLDP chassis ID, with its subtype."
+    },
+    "NeighborObservation": {
+      "type": "object",
+      "description": "One LLDP or CDP row: what a device says it sees on one of its ports. One-sided: a cable seen from both ends is two observations.",
+      "x-entity": {"group": "observation", "layer": "shared", "stage": 4, "owner_integrated": "lldp-runner or sunstone discovery", "owner_alone": "lldp-runner or sunstone discovery"},
+      "required": ["device_id", "local_interface", "protocol", "observed_at"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "device_id": {"type": "string", "description": "The device that reported the row.", "x-ref": {"entity": "Device", "cardinality": "}o--||", "label": "reported by"}, "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "local_interface": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The reporting device's port, as reported. Compared by its name_key.", "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "protocol": {"enum": ["lldp", "lldpv2", "cdp"], "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"], "description": "The protocol of the row."},
+        "remote_name": {"type": ["string", "null"], "maxLength": 255, "description": "The neighbor's system name as advertised. Not a key.", "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "remote_chassis_id": {"oneOf": [{"$ref": "#/$defs/ChassisId"}, {"type": "null"}], "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"], "description": "The neighbor's chassis ID."},
+        "remote_port": {"type": ["string", "null"], "maxLength": 100, "description": "The neighbor's port ID as advertised.", "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "remote_port_description": {"type": ["string", "null"], "maxLength": 255, "description": "The neighbor's port description, which may hold a circuit ID as free text.", "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"]},
+        "remote_management_address": {"oneOf": [{"$ref": "#/$defs/IpAddress"}, {"type": "null"}], "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"], "description": "The management address the neighbor advertises."},
+        "observed_at": {"$ref": "#/$defs/Timestamp", "x-owner": "lldp-runner", "x-source-kind": "observed", "x-placement": ["exchange"]}
+      }
+    },
+    "Tombstone": {
+      "type": "object",
+      "description": "A record that the producer retired, deleted as a mistake, or no longer shares. A consumer marks its copy retired and keeps its history.",
+      "x-entity": {"group": "envelope", "layer": "shared", "stage": 1, "owner_integrated": "producer", "owner_alone": "producer"},
+      "required": ["entity", "id", "retired_at"],
+      "additionalProperties": false,
+      "properties": {
+        "entity": {"enum": ["region", "site", "location", "operator", "device_group", "device", "interface", "carrier_network", "circuit", "link"], "description": "The kind of record.", "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange"]},
+        "id": {"type": "string", "minLength": 1, "description": "The producer's key of the retired record.", "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange"]},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "retired_at": {"$ref": "#/$defs/Timestamp", "description": "When the producer retired it or stopped sharing it.", "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange"]},
+        "reason": {"enum": ["retired", "replaced", "not_shared", "merged", "deleted"], "description": "Why the record left: retired in the owner, replaced by other hardware, no longer chosen for sharing, merged into another record, or deleted as a mistake (hirdir P-227).", "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange"]},
+        "replaced_by": {"type": ["string", "null"], "description": "For replaced or merged: the key of the record that takes its place.", "x-owner": "producer", "x-source-kind": "derived", "x-placement": ["exchange"]}
+      }
+    }
+  }
+}

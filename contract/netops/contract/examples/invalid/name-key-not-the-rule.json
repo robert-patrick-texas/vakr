@@ -1,0 +1,84 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.0.0",
+  "producer": {
+    "system": "hirdir",
+    "version": "0.9.20",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-11T15:05:00Z",
+  "mode": "full",
+  "regions": [
+    {
+      "id": "region:East",
+      "name": "East"
+    }
+  ],
+  "sites": [
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000010",
+      "code": "exa",
+      "name": "exa",
+      "region_id": "region:East",
+      "time_zone": "America/Chicago"
+    },
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000011",
+      "code": "exb",
+      "name": "exb",
+      "region_id": "region:East",
+      "time_zone": "America/Chicago"
+    }
+  ],
+  "devices": [
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001",
+      "name": "exa-rtr-01",
+      "site_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000010",
+      "admin_state": "enabled",
+      "management_addresses": [
+        {
+          "address": "192.0.2.10",
+          "primary": true
+        }
+      ],
+      "updated_at": "2026-12-11T14:00:00Z"
+    },
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001002",
+      "name": "exb-rtr-01",
+      "site_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000011",
+      "admin_state": "enabled",
+      "management_addresses": [
+        {
+          "address": "192.0.2.20",
+          "primary": true
+        }
+      ],
+      "updated_at": "2026-12-11T14:00:00Z"
+    }
+  ],
+  "cursor": "0193a8e2-6c1f-7a10-8b2c-3d4e5f009001",
+  "interfaces": [
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a005001",
+      "device_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001",
+      "name": "Gi0/0/1",
+      "name_key": "gi0/0/1",
+      "if_index": 2,
+      "description": "WAN exb-rtr-01 EXC-000123",
+      "speed_mbps": 1000,
+      "mac": "00:00:5e:00:53:a1"
+    },
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a005002",
+      "device_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001002",
+      "name": "Gi0/0/2",
+      "name_key": "gigabitethernet0/0/2",
+      "if_index": 3,
+      "description": "WAN exa-rtr-01 EXC-000123",
+      "speed_mbps": 1000,
+      "mac": "00:00:5e:00:53:b2"
+    }
+  ]
+}

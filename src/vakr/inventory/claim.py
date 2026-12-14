@@ -9,7 +9,8 @@ taken over silently: until the claim, ``vakr inventory plan`` lists the
 annotation as waiting.
 
 Dependencies:
-    vakr.inventory.plan_interfaces, snapshot, writes: Finding and annotating.
+    vakr.inventory.interface_names, plan_interfaces, snapshot, writes: Finding
+        and annotating.
 
 Safety:
     Refuses interfaces another file owns, and any interface that is not
@@ -23,6 +24,7 @@ from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.ids import AuditEventId, new_id
 from vakr.domain.interfaces import Interface
+from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, AnnotationEntry, InventoryFile
 from vakr.inventory.ownership import match_device
 from vakr.inventory.plan_interfaces import interface_diff, resolve
@@ -43,7 +45,7 @@ def _entry(inv: InventoryFile, device: str, ifname: str) -> AnnotationEntry:
     Args:
         inv: The file.
         device: Device name.
-        ifname: Interface name; compared exactly, then case-insensitively.
+        ifname: Interface name; an exact one wins over one that compares alike (META-024).
 
     Returns:
         AnnotationEntry: The annotation.
@@ -52,9 +54,7 @@ def _entry(inv: InventoryFile, device: str, ifname: str) -> AnnotationEntry:
         ClaimError: If the file has none, or its device is not declared.
     """
     mine = [a for a in inv.annotations if a.device == device]
-    entry = next((a for a in mine if a.ifname == ifname), None) or next(
-        (a for a in mine if a.ifname.casefold() == ifname.casefold()), None
-    )
+    entry = next(iter(same_interface(mine, ifname, lambda a: a.ifname)), None)
     if entry is None:
         raise ClaimError(f"{inv.source} has no [[interface_annotations]] entry for {device} "
                          f"{ifname}; add one, then claim")  # fmt: skip

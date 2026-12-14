@@ -1,0 +1,328 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.0.0",
+  "producer": {
+    "system": "hirdir",
+    "version": "0.9.23",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-13T12:00:00.250000Z",
+  "mode": "full",
+  "audience": "vakr",
+  "regions": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000002",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000002",
+      "name": "Central",
+      "code": null,
+      "parent_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "name": "Americas",
+      "code": "am",
+      "parent_id": null,
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "sites": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "code": "exa",
+      "name": "Example Alpha",
+      "region_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000002",
+      "latitude": 35.4676,
+      "longitude": -97.5164,
+      "time_zone": "America/Chicago",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "code": "exb",
+      "name": "Example Bravo",
+      "region_id": null,
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "locations": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "parent_id": null,
+      "name": "Main",
+      "code": "main",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "parent_id": null,
+      "name": "Main",
+      "code": "main",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "operators": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "label": "Example Ops",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "device_groups": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "name": "exa-sw-01",
+      "type": "stack",
+      "managed_as": null,
+      "expected_members": 2,
+      "members": [
+        {
+          "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001011",
+          "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001011",
+          "name": null,
+          "role": "master",
+          "position": 1,
+          "serial_number": "FDO0000EXA4",
+          "pid": "C9300-48P"
+        },
+        {
+          "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001012",
+          "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001012",
+          "name": null,
+          "role": "member",
+          "position": 2,
+          "serial_number": "FDO0000EXA5",
+          "pid": "C9300-24P"
+        }
+      ],
+      "external_ids": [],
+      "registrations": [
+        {
+          "system": "vakr",
+          "status": "pending",
+          "id": null,
+          "confirmed_at": null
+        }
+      ],
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "devices": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003",
+      "name": "exa-wan-01",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "group_id": null,
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.10",
+          "primary": true,
+          "network": null
+        },
+        {
+          "address": "2001:db8:10::10",
+          "primary": false,
+          "network": null
+        }
+      ],
+      "hostname": "exa-wan-01",
+      "fqdn": "exa-wan-01.example.net",
+      "asset_tag": null,
+      "admin_state": "enabled",
+      "replaces": [
+        "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001"
+      ],
+      "serial_number": "FDO0000EXA2",
+      "vendor": "Cisco",
+      "pid": "C8300-1N1S-6T",
+      "model_name": "Catalyst 8300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000040",
+      "kind": "hardware",
+      "type": "router",
+      "function": "edge",
+      "external_ids": [
+        {
+          "system": "vakr",
+          "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001"
+        }
+      ],
+      "registrations": [
+        {
+          "system": "vakr",
+          "status": "registered",
+          "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001",
+          "confirmed_at": "2026-12-12T16:01:00Z"
+        }
+      ],
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+      "name": "exb-rtr-01",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "group_id": null,
+      "form": "single",
+      "management_addresses": [],
+      "hostname": null,
+      "external_ids": [
+        {
+          "system": "vakr",
+          "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001002"
+        }
+      ],
+      "registrations": [
+        {
+          "system": "vakr",
+          "status": "removed",
+          "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001002",
+          "confirmed_at": "2026-12-12T16:01:00Z"
+        }
+      ],
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "name": "exa-sw-01",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "group_id": null,
+      "form": "stack",
+      "management_addresses": [
+        {
+          "address": "192.0.2.12",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "hostname": "exa-sw-01",
+      "fqdn": null,
+      "admin_state": "maintenance",
+      "external_ids": [],
+      "registrations": [
+        {
+          "system": "vakr",
+          "status": "pending",
+          "id": null,
+          "confirmed_at": null
+        }
+      ],
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "carrier_networks": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f004001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f004001",
+      "name": "Example Carrier MPLS",
+      "carrier": "Example Carrier",
+      "carrier_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f003001",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "circuits": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002001",
+      "name": "exa to exb",
+      "enterprise_circuit_id": "EXC-000123",
+      "circuit_type": "point_to_point",
+      "carrier": "Example Carrier",
+      "carrier_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f003001",
+      "carrier_circuit_id": "ABC/123456//XYZ",
+      "port_mbps": 1000,
+      "down_mbps": 200,
+      "up_mbps": 49.5,
+      "a": {
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+        "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+        "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003",
+        "interface": "Gi0/0/1"
+      },
+      "z": {
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+        "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+        "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+        "interface": "GigabitEthernet 0/0/2"
+      },
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002002",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002002",
+      "name": null,
+      "enterprise_circuit_id": "EXC-000124",
+      "circuit_type": "metro ethernet",
+      "carrier": "Example Carrier",
+      "carrier_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f003001",
+      "carrier_circuit_id": null,
+      "port_mbps": 1000,
+      "down_mbps": null,
+      "up_mbps": 100,
+      "a": {
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+        "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+        "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003",
+        "interface": "Gi0/0/2",
+        "other_devices": [
+          {
+            "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+            "interface": "Te1/1/1"
+          }
+        ]
+      },
+      "z": {
+        "carrier_network_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f004001"
+      },
+      "updated_at": "2026-12-13T09:00:00Z",
+      "record_status": "active"
+    }
+  ],
+  "tombstones": [
+    {
+      "entity": "circuit",
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002003",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002003",
+      "retired_at": "2026-12-12T08:00:00Z",
+      "reason": "not_shared"
+    },
+    {
+      "entity": "device",
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "retired_at": "2026-12-13T08:30:00Z",
+      "reason": "replaced",
+      "replaced_by": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003"
+    }
+  ]
+}

@@ -79,7 +79,7 @@ include = ["src/vakr", "tests", "VERSION", "LICENSE", "NOTICE", "README.md"]
 [tool.ruff]
 line-length = 100
 target-version = "py315"
-extend-exclude = ["_site"]
+extend-exclude = ["_site", "contract/netops"]  # the second is a copy, kept word for word
 
 [tool.ruff.lint]
 select = [
@@ -107,6 +107,9 @@ max-args = 8
 
 [tool.ty.environment]
 python-version = "3.15"
+
+[tool.ty.src]
+exclude = ["contract/netops"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "tools", "packaging/tests"]

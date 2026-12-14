@@ -1,0 +1,99 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.0.0",
+  "producer": {
+    "system": "sunstone",
+    "version": "0.15.0",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-11T18:10:00Z",
+  "mode": "full",
+  "sites": [
+    {
+      "id": "exa",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "origin": {
+        "system": "hirdir",
+        "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010"
+      },
+      "code": "exa",
+      "name": "Example Alpha",
+      "latitude": 35.4676,
+      "longitude": -97.5164
+    },
+    {
+      "id": "exb",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "origin": {
+        "system": "hirdir",
+        "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011"
+      },
+      "code": "exb",
+      "name": "Example Bravo",
+      "latitude": 32.7767,
+      "longitude": -96.797
+    }
+  ],
+  "devices": [
+    {
+      "id": "exa-wan-01",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003",
+      "origin": {
+        "system": "hirdir",
+        "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001003"
+      },
+      "name": "exa-wan-01",
+      "site_id": "exa"
+    },
+    {
+      "id": "exb-rtr-01",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+      "origin": {
+        "system": "hirdir",
+        "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002"
+      },
+      "name": "exb-rtr-01",
+      "site_id": "exb"
+    }
+  ],
+  "circuits": [
+    {
+      "id": "EXC-000123",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002001",
+      "origin": {
+        "system": "hirdir",
+        "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002001"
+      },
+      "enterprise_circuit_id": "EXC-000123",
+      "carrier": "Example Carrier",
+      "carrier_circuit_id": "ABC/123456//XYZ",
+      "a": {
+        "site_id": "exa",
+        "device_id": "exa-wan-01",
+        "interface": "GigabitEthernet0/0/1"
+      },
+      "z": {
+        "site_id": "exb",
+        "device_id": "exb-rtr-01",
+        "interface": "Gi0/0/2"
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "exa-wan-01:GigabitEthernet0/0/1--exb-rtr-01:Gi0/0/2",
+      "kind": "wan",
+      "a": {
+        "device_id": "exa-wan-01",
+        "interface": "GigabitEthernet0/0/1"
+      },
+      "b": {
+        "device_id": "exb-rtr-01",
+        "interface": "Gi0/0/2"
+      },
+      "circuit_id": "EXC-000123",
+      "speed_mbps": 1000,
+      "source": "documented"
+    }
+  ]
+}

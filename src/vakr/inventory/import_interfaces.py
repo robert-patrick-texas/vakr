@@ -2,12 +2,12 @@
 
 An annotation row names a device (by name, as stored or as a device row of
 the same import calls it) and an interface: by ``uuid`` when given, which
-keeps naming it after a rename, else by ``ifName`` (exactly, then without
-case). Discovered interfaces are API-managed (E.19), so an import can
-classify every one of them in bulk without a claim each, which is what
-META-013 asks for. An interface ``inventory.toml`` governs is changed only
-through that file: a row that would change it is a conflict, and a row
-matching it is unchanged.
+keeps naming it after a rename, else by ``ifName`` (exactly, then in the
+form that compares names, META-024). Discovered interfaces are API-managed
+(E.19), so an import can classify every one of them in bulk without a claim
+each, which is what META-013 asks for. An interface ``inventory.toml`` governs
+is changed only through that file: a row that would change it is a conflict,
+and a row matching it is unchanged.
 
 A row waits, and is listed with the reason, when its interface is not
 discovered yet, when two interfaces have that name (an identity review is

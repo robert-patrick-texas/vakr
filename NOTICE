@@ -2,3 +2,8 @@ vakr
 Copyright 2026 Robert Patrick
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The files in contract/netops/, and src/vakr/defaults/interface-names.json, are copies
+from netops-contract (https://github.com/robert-patrick-texas/netops-contract).
+Copyright (c) 2026 netops-contract contributors, under the MIT License
+(contract/netops/LICENSE.md).

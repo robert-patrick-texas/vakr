@@ -1,0 +1,228 @@
+{
+  "about": "The one rule for comparing interface names across projects: hirdir's P-331, with proposed additions. Each project tests its own code against the vectors below. The table and vectors are data, so a Go or TypeScript project can use them too.",
+  "rule": [
+    "Take out white space around the name, and between its type and its number.",
+    "Write it in lower case.",
+    "Where the letters before the first digit are a short form or an alias in the table, write the canonical type instead.",
+    "Keep the rest of the name as it is. A type that is not in the table stays as it is, in lower case. Never guess a prefix."
+  ],
+  "source": "hirdir's P-331 (docs/integrations.md, Interface names), PLANNED in hirdir, vakr and sunstone, plus proposed forms. Decision D-08: a proposed form is used only after it is checked against names from real devices. vakr's simulator data (vakr 5e14ed7) holds Te and TenGigabitEthernet names, but no Hu, HundredGig, Twe, TwentyFive, Fo, Forty or Et, so it cannot confirm them.",
+  "types": [
+    {
+      "canonical": "fastethernet",
+      "short": [
+        "fa"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "gigabitethernet",
+      "short": [
+        "gi"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "twogigabitethernet",
+      "short": [
+        "tw"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "fivegigabitethernet",
+      "short": [
+        "fi"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "tengigabitethernet",
+      "short": [
+        "te"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "twentyfivegige",
+      "short": [
+        "twe"
+      ],
+      "aliases": [
+        "twentyfivegigabitethernet"
+      ],
+      "status": "P-331; alias proposed"
+    },
+    {
+      "canonical": "fortygigabitethernet",
+      "short": [
+        "fo"
+      ],
+      "aliases": [
+        "fortygige"
+      ],
+      "status": "P-331; alias proposed"
+    },
+    {
+      "canonical": "hundredgige",
+      "short": [
+        "hu"
+      ],
+      "aliases": [
+        "hundredgigabitethernet"
+      ],
+      "status": "P-331; alias proposed (sunstone lab 07 found both long forms)"
+    },
+    {
+      "canonical": "appgigabitethernet",
+      "short": [
+        "ap"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "ethernet",
+      "short": [
+        "eth",
+        "et"
+      ],
+      "aliases": [],
+      "status": "P-331; short form et proposed (sunstone lab 07)"
+    },
+    {
+      "canonical": "port-channel",
+      "short": [
+        "po"
+      ],
+      "aliases": [
+        "portchannel"
+      ],
+      "status": "P-331; alias proposed"
+    },
+    {
+      "canonical": "loopback",
+      "short": [
+        "lo"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "vlan",
+      "short": [
+        "vl"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "tunnel",
+      "short": [
+        "tu"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    },
+    {
+      "canonical": "null",
+      "short": [
+        "nu"
+      ],
+      "aliases": [],
+      "status": "P-331"
+    }
+  ],
+  "vectors": [
+    {
+      "given": "Gi1/0/1",
+      "key": "gigabitethernet1/0/1",
+      "source": "P-331"
+    },
+    {
+      "given": "GigabitEthernet1/0/1",
+      "key": "gigabitethernet1/0/1",
+      "source": "P-331"
+    },
+    {
+      "given": " gi1/0/1 ",
+      "key": "gigabitethernet1/0/1",
+      "source": "P-331"
+    },
+    {
+      "given": "GigabitEthernet 1/0/1",
+      "key": "gigabitethernet1/0/1",
+      "source": "P-331"
+    },
+    {
+      "given": "Gi0/0/0.100",
+      "key": "gigabitethernet0/0/0.100",
+      "source": "P-331"
+    },
+    {
+      "given": "Tw1/0/1",
+      "key": "twogigabitethernet1/0/1",
+      "source": "P-331"
+    },
+    {
+      "given": "Twe1/0/1",
+      "key": "twentyfivegige1/0/1",
+      "source": "P-331"
+    },
+    {
+      "given": "Te1/1/1",
+      "key": "tengigabitethernet1/1/1",
+      "source": "P-331"
+    },
+    {
+      "given": "Hu1/0/49",
+      "key": "hundredgige1/0/49",
+      "source": "P-331"
+    },
+    {
+      "given": "Po10",
+      "key": "port-channel10",
+      "source": "P-331"
+    },
+    {
+      "given": "Port-channel10",
+      "key": "port-channel10",
+      "source": "P-331"
+    },
+    {
+      "given": "Eth1/1",
+      "key": "ethernet1/1",
+      "source": "P-331"
+    },
+    {
+      "given": "ge-0/0/0",
+      "key": "ge-0/0/0",
+      "source": "P-331"
+    },
+    {
+      "given": "HundredGigabitEthernet1/0/49",
+      "key": "hundredgige1/0/49",
+      "source": "proposed"
+    },
+    {
+      "given": "Et1/1",
+      "key": "ethernet1/1",
+      "source": "proposed"
+    },
+    {
+      "given": "GigabitEthernet0/0/1",
+      "key": "gigabitethernet0/0/1",
+      "source": "synthetic record, Device A"
+    },
+    {
+      "given": "Gi0/0/2",
+      "key": "gigabitethernet0/0/2",
+      "source": "synthetic record, Device B"
+    }
+  ]
+}

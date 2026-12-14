@@ -1,0 +1,61 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.0.0",
+  "producer": {
+    "system": "hirdir",
+    "version": "0.9.20",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-11T17:05:00Z",
+  "mode": "changes",
+  "since": "0193a8e2-6c1f-7a10-8b2c-3d4e5f009001",
+  "devices": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "name": "exa-wan-01",
+      "hostname": "exa-wan-01",
+      "fqdn": "exa-wan-01.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.10",
+          "primary": true,
+          "network": null
+        },
+        {
+          "address": "2001:db8:10::10",
+          "primary": false,
+          "network": null
+        }
+      ],
+      "serial_number": "FDO0000EXA1",
+      "vendor": "Cisco",
+      "pid": "C8300-1N1S-6T",
+      "model_name": "Catalyst 8300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000040",
+      "function": "edge",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-11T17:00:00Z",
+      "external_ids": [
+        {
+          "system": "vakr",
+          "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001"
+        }
+      ],
+      "registrations": [
+        {
+          "system": "vakr",
+          "status": "registered",
+          "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001",
+          "confirmed_at": "2026-12-11T16:01:00Z"
+        }
+      ]
+    }
+  ],
+  "cursor": "0193a8e2-6c1f-7a10-8b2c-3d4e5f009002",
+  "audience": "vakr"
+}

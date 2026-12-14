@@ -3,12 +3,13 @@
 ``DeviceRecord`` and ``AnnotationRecord`` carry a record with its
 references as names, the change lines the edit made (empty when it changed
 nothing), and the warnings it raised. Devices are found by UUID or exact
-name, interfaces by UUID or by device and ``ifName`` (exactly, then
-case-insensitively, never a retired one), the way ``vakr interface claim``
+name, interfaces by UUID or by device and ``ifName`` (exactly, then in the form
+that compares names, META-024; never a retired one), the way ``vakr interface claim``
 finds them.
 
 Dependencies:
     vakr.inventory.catalog, snapshot: Names of sites, tags, and groups.
+    vakr.inventory.interface_names: How the names of interfaces compare.
     vakr.ports.metadata: The open unit of work.
 
 Safety:
@@ -35,6 +36,7 @@ from vakr.domain.inventory import Device
 from vakr.domain.region_tree import RegionTree
 from vakr.inventory.catalog import group_names, tag_names
 from vakr.inventory.errors import Issue
+from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.places import SiteNames
 from vakr.inventory.placing import Placed, place
@@ -157,12 +159,12 @@ def find_device(uow: MetadataUnitOfWork, key: str) -> Device | None:
 
 
 def find_interface(uow: MetadataUnitOfWork, device: Device, ifname: str) -> Interface:
-    """Find a device's one live interface by ``ifName``: exactly, then case-insensitively.
+    """Find a device's one live interface by ``ifName``; an exact name wins.
 
     Args:
         uow: The open unit of work.
         device: The device.
-        ifname: The name as the device reports it.
+        ifname: The name as the device reports it, or one that compares alike (META-024).
 
     Returns:
         Interface: The interface.
@@ -173,9 +175,7 @@ def find_interface(uow: MetadataUnitOfWork, device: Device, ifname: str) -> Inte
     """
     live = [i for i in device_interfaces(uow, device.id)
             if i.lifecycle is not InterfaceLifecycle.RETIRED]  # fmt: skip
-    found = [i for i in live if i.if_name == ifname] or [
-        i for i in live if i.if_name.casefold() == ifname.casefold()
-    ]
+    found = same_interface(live, ifname, lambda i: i.if_name)
     if not found:
         raise NotFoundError("interface", f"{device.name} {ifname}")
     if len(found) > 1:

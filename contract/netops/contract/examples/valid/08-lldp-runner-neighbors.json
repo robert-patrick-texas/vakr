@@ -1,0 +1,60 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.0.0",
+  "producer": {
+    "system": "lldp-runner",
+    "version": "0.39.1",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-11T18:21:00Z",
+  "mode": "full",
+  "devices": [
+    {
+      "id": "exa-wan-01.example.net",
+      "name": "exa-wan-01.example.net",
+      "fqdn": "exa-wan-01.example.net",
+      "management_addresses": [
+        {
+          "address": "192.0.2.10",
+          "primary": true
+        }
+      ]
+    },
+    {
+      "id": "exb-rtr-01.example.net",
+      "name": "exb-rtr-01.example.net",
+      "fqdn": "exb-rtr-01.example.net",
+      "management_addresses": [
+        {
+          "address": "192.0.2.20",
+          "primary": true
+        }
+      ]
+    }
+  ],
+  "neighbor_observations": [
+    {
+      "device_id": "exa-wan-01.example.net",
+      "local_interface": "Gi0/0/1",
+      "protocol": "cdp",
+      "remote_name": "exb-rtr-01.example.net",
+      "remote_port": "GigabitEthernet0/0/2",
+      "remote_management_address": "192.0.2.20",
+      "observed_at": "2026-12-11T18:20:00Z"
+    },
+    {
+      "device_id": "exa-wan-01.example.net",
+      "local_interface": "Gi0/0/1",
+      "protocol": "lldp",
+      "remote_name": "exb-rtr-01.example.net",
+      "remote_chassis_id": {
+        "subtype": "mac",
+        "value": "00:00:5e:00:53:b0"
+      },
+      "remote_port": "Gi0/0/2",
+      "remote_port_description": "WAN exa-rtr-01 EXC-000123",
+      "remote_management_address": "192.0.2.20",
+      "observed_at": "2026-12-11T18:20:00Z"
+    }
+  ]
+}

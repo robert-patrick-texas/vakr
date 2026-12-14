@@ -1,0 +1,283 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.0.0",
+  "producer": {
+    "system": "hirdir",
+    "version": "0.9.20",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-11T15:05:00Z",
+  "mode": "full",
+  "regions": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "name": "East",
+      "code": "east",
+      "parent_id": null
+    }
+  ],
+  "sites": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "code": "exa",
+      "name": "Example Alpha",
+      "region_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "latitude": 35.4676,
+      "longitude": -97.5164,
+      "time_zone": "America/Chicago"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "code": "exb",
+      "name": "Example Bravo",
+      "region_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000001",
+      "latitude": 32.7767,
+      "longitude": -96.797,
+      "time_zone": "America/Chicago"
+    }
+  ],
+  "locations": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "parent_id": null,
+      "name": "Main",
+      "code": "main"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "parent_id": null,
+      "name": "Main",
+      "code": "main"
+    }
+  ],
+  "operators": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "label": "Example Ops"
+    }
+  ],
+  "device_groups": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "name": "exa-sw-01",
+      "type": "stack",
+      "expected_members": 3,
+      "members": [
+        {
+          "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001011",
+          "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001011",
+          "name": null,
+          "role": "master",
+          "position": 1,
+          "serial_number": "FDO0000EXA4",
+          "pid": "C9300-48P"
+        },
+        {
+          "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001012",
+          "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001012",
+          "name": null,
+          "role": "member",
+          "position": 2,
+          "serial_number": "FDO0000EXA5",
+          "pid": "C9300-24P"
+        }
+      ]
+    }
+  ],
+  "devices": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "name": "exa-rtr-01",
+      "hostname": "exa-rtr-01",
+      "fqdn": "exa-rtr-01.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.10",
+          "primary": true,
+          "network": null
+        },
+        {
+          "address": "2001:db8:10::10",
+          "primary": false,
+          "network": null
+        }
+      ],
+      "serial_number": "FDO0000EXA1",
+      "vendor": "Cisco",
+      "pid": "C8300-1N1S-6T",
+      "model_name": "Catalyst 8300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000040",
+      "function": "edge",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-11T15:00:00Z",
+      "kind": "hardware",
+      "type": "router"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+      "name": "exb-rtr-01",
+      "hostname": "exb-rtr-01",
+      "fqdn": "exb-rtr-01.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.20",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "serial_number": "FDO0000EXB1",
+      "vendor": "Cisco",
+      "pid": "C8300-1N1S-6T",
+      "model_name": "Catalyst 8300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000040",
+      "function": "edge",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-11T15:00:00Z",
+      "kind": "hardware",
+      "type": "router"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001004",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001004",
+      "name": "exa-rtr-02",
+      "hostname": "exa-rtr-02",
+      "fqdn": "exa-rtr-02.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.11",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "serial_number": "FDO0000EXA3",
+      "vendor": "Cisco",
+      "pid": "C8300-1N1S-6T",
+      "model_name": "Catalyst 8300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000040",
+      "function": "edge",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-11T15:00:00Z",
+      "kind": "hardware",
+      "type": "router"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001010",
+      "name": "exa-sw-01",
+      "hostname": "exa-sw-01",
+      "fqdn": "exa-sw-01.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+      "operator_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000030",
+      "form": "stack",
+      "management_addresses": [
+        {
+          "address": "192.0.2.12",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "serial_number": "FDO0000EXA4",
+      "vendor": "Cisco",
+      "pid": "C9300-48P",
+      "model_name": "Catalyst 9300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000041",
+      "function": "access",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-11T15:00:00Z",
+      "kind": "hardware",
+      "type": "switch"
+    }
+  ],
+  "carrier_networks": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f004001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f004001",
+      "name": "Example Carrier MPLS",
+      "carrier": "Example Carrier",
+      "carrier_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f003001"
+    }
+  ],
+  "circuits": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002001",
+      "name": "exa to exb",
+      "enterprise_circuit_id": "EXC-000123",
+      "circuit_type": "point_to_point",
+      "carrier": "Example Carrier",
+      "carrier_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f003001",
+      "carrier_circuit_id": "ABC/123456//XYZ",
+      "carriers": [],
+      "port_mbps": 1000,
+      "down_mbps": 500,
+      "up_mbps": 500,
+      "a": {
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+        "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+        "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+        "interface": "Gi0/0/1"
+      },
+      "z": {
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011",
+        "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000021",
+        "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",
+        "interface": "Gi0/0/2"
+      }
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002002",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f002002",
+      "name": "exa to the carrier's MPLS",
+      "enterprise_circuit_id": "EXC-000124",
+      "circuit_type": "mpls",
+      "carrier": "Example Carrier",
+      "carrier_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f003001",
+      "carrier_circuit_id": "ABC/123457//XYZ",
+      "carriers": [],
+      "port_mbps": 1000,
+      "down_mbps": 200,
+      "up_mbps": 100,
+      "a": {
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+        "location_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000020",
+        "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+        "interface": "Gi0/0/2",
+        "other_devices": [
+          {
+            "device_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001004",
+            "interface": "Gi0/0/2"
+          }
+        ]
+      },
+      "z": {
+        "carrier_network_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f004001",
+        "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000011"
+      }
+    }
+  ],
+  "cursor": "0193a8e2-6c1f-7a10-8b2c-3d4e5f009001"
+}

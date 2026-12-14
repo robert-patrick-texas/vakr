@@ -367,7 +367,8 @@ def test_annotation_row_problems_and_waits() -> None:
         "notes.csv: row 3, column device: no device named 'ghost' in storage or this import",
         f"notes.csv: row 4, column uuid: no interface of core9 has uuid {gi0.id} (retired ones "
         "cannot be annotated)",
-        "notes.csv: row 5, column ifname: this device and ifname already used by row 4",
+        "notes.csv: row 5, column ifname: this device and interface already used by row 4",
+        "notes.csv: row 6, column ifname: this device and interface already used by row 4",
         "notes.csv: row 6, column ifname: names the same interface as row 5",
     ]
     toml = (

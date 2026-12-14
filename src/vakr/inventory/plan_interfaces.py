@@ -7,13 +7,13 @@ waiting, with the command to run. An interface the file governs whose
 annotation was removed is released: its annotation returns to the defaults
 and it becomes API-managed again, so the UI can annotate it.
 
-An annotation names an interface by ``ifName`` as the device reports it
-(compared exactly, then case-insensitively), or by its ``uuid``, which
-keeps naming it after a rename (META-010, E.38). Two interfaces with that
+An annotation names an interface by ``ifName`` as the device reports it, or in
+a form that compares alike, such as ``Gi0/0/1`` (META-024), or by its ``uuid``,
+which keeps naming it after a rename (META-010, E.38). Two interfaces with that
 name on one device mean an identity review is open, and the annotation waits.
 
 Dependencies:
-    vakr.inventory.ownership, plan_model, snapshot.
+    vakr.inventory.interface_names, ownership, plan_model, snapshot.
 
 Safety:
     Pure.
@@ -29,6 +29,7 @@ from uuid import UUID
 
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.interfaces import InterfaceAnnotation
+from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, AnnotationEntry, InventoryFile
 from vakr.inventory.ownership import match_device
 from vakr.inventory.plan_model import Action, Change, Waiting, diff
@@ -109,9 +110,10 @@ def named(entry: AnnotationEntry, device_id: UUID, snapshot: Snapshot) -> list[S
         snapshot: Stored records.
 
     Returns:
-        list[StoredInterface]: Non-retired matches on that device, exact
-        names first. With a ``uuid``, the one interface with that UUID, so
-        the annotation follows it across a rename and ``ifname`` is a label.
+        list[StoredInterface]: Non-retired matches on that device; an exact
+        name wins over one that compares alike. With a ``uuid``, the one
+        interface with that UUID, so the annotation follows it across a
+        rename and ``ifname`` is a label.
 
     Raises:
         None
@@ -120,9 +122,7 @@ def named(entry: AnnotationEntry, device_id: UUID, snapshot: Snapshot) -> list[S
             if i.interface.lifecycle is not InterfaceLifecycle.RETIRED]  # fmt: skip
     if entry.uuid is not None:
         return [i for i in mine if i.interface.id == entry.uuid]
-    exact = [i for i in mine if i.interface.if_name == entry.ifname]
-    folded = entry.ifname.casefold()
-    return exact or [i for i in mine if i.interface.if_name.casefold() == folded]
+    return same_interface(mine, entry.ifname, lambda i: i.interface.if_name)
 
 
 def resolve(

@@ -4,7 +4,7 @@ Parsing proves each table is well formed; this module proves the file
 makes sense as a whole:
 
 - no two devices share a name or an address, no UUID is used twice, and no
-  interface is annotated twice;
+  interface is annotated twice, in one form of its name or in two (META-024);
 - every region and site is where the file says, has a name and a code of its
   own, and is named by a text that fits it alone (``placing``, E.41);
 - every annotated device is declared in the file, and
@@ -23,8 +23,8 @@ Problems fail validation; warnings (a device without a credential) are
 printed and do not.
 
 Dependencies:
-    vakr.inventory.guardrails, placing, snapshot: Target policy, places, and
-        stored records.
+    vakr.inventory.guardrails, interface_names, placing, snapshot: Target policy,
+        how names compare, places, and stored records.
 
 Safety:
     Pure. Messages name credentials, never their secrets.
@@ -43,6 +43,7 @@ from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.regions import name_problem
 from vakr.inventory.errors import Issue
 from vakr.inventory.guardrails import TargetPolicy, target_problem
+from vakr.inventory.interface_names import interface_key
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.ownership import ownership_problems
 from vakr.inventory.placing import Placed, place
@@ -128,8 +129,9 @@ def unique_problems(inv: InventoryFile, problems: list[Issue]) -> None:
     # An import row may omit the address (E.38); an empty one is not a duplicate.
     _duplicates(inv.devices, lambda d: d.address.lower() or None, lambda d: f"{d.at}.address",
                 "address", problems)  # fmt: skip
-    _duplicates(inv.annotations, lambda a: (a.device, a.ifname), lambda a: f"{a.at}.ifname",
-                "this device and ifname", problems)  # fmt: skip
+    # One interface in two forms, such as Gi0/0/1 and GigabitEthernet0/0/1, is one (META-024).
+    _duplicates(inv.annotations, lambda a: (a.device, interface_key(a.ifname)),
+                lambda a: f"{a.at}.ifname", "this device and interface", problems)  # fmt: skip
     _duplicates(inv.annotations, lambda a: a.uuid, lambda a: f"{a.at}.uuid", "uuid", problems)
 
 

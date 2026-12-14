@@ -58,9 +58,11 @@ loc:
 
 # web/package-lock.json is allowed for the same reason as uv.lock: a dependency's own
 # version may equal vakr's. web/package.json carries the fixed placeholder 0.0.0.
+# contract/netops is a copy that nobody may edit, and its examples name releases.
 version:
 	uv run python tools/check-version/check_version.py --project vakr --allow CHANGELOG.md --allow uv.lock \
-		--allow web/package-lock.json --allow src/vakr/defaults/options.toml
+		--allow web/package-lock.json --allow src/vakr/defaults/options.toml \
+		--allow 'contract/netops/*'
 
 # Docstring sections and Args entries (QG-003); rules in [tool.check-docstrings].
 .PHONY: docstrings
@@ -79,9 +81,10 @@ openapi:
 snmp-load:
 	VAKR_SNMP_LOAD=1 uv run pytest -p no:cacheprovider -s tests/simulators/snmp/test_snmp_load.py
 
-# Generated web output (builds and test reports) is never published.
+# Generated web output (builds and test reports) is never published, nor is the copy of
+# another project in contract/netops. .github/workflows/pages.yml leaves the copy out too.
 DOCS_EXCLUDE := --exclude .claude --exclude web/build --exclude web/.svelte-kit \
-	--exclude web/test-results --exclude web/playwright-report
+	--exclude web/test-results --exclude web/playwright-report --exclude contract/netops
 
 docs:
 	uv run tools/md2html/md2html.py . $(SITE) --title vakr \

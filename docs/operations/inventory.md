@@ -183,6 +183,8 @@ claimed edge1.example.net Gi0/0/0 (0190c2…) for inventory.toml
   carrier: none -> Example Carrier
 ```
 
+**You can write an interface's name in its short or its long form.** `Gi0/0/0`, `gi0/0/0` and `GigabitEthernet0/0/0` name the same interface. This holds in `inventory.toml`, in an import, and in the `vakr interface` commands. The Ethernet types, Port-channel, Loopback, Vlan, Tunnel and Null have two forms. Write every other name as the device reports it, Serial and Cellular among them. vakr keeps the name that the device reports. If a file lists one interface in two forms, vakr refuses the file and names both entries. A few rare Ethernet forms, such as `Et1/1` or `HundredGigabitEthernet1/0/49`, are not known yet either.
+
 The claim moves the interface to `file:inventory.toml`, writes the annotation, and records an audit event naming you. From then on `vakr inventory apply` keeps it in line with the file. Until you claim it, `vakr inventory plan` lists the annotation under "waiting" with the command to run. Other reasons an annotation waits:
 
 - **not discovered yet**: the device has not been polled since it was added;

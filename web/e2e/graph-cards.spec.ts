@@ -59,6 +59,9 @@ async function openCard(page: Page, name: string): Promise<{ card: Locator; grap
 	await card.scrollIntoViewIfNeeded();
 	const graph = (await (await answer).json()) as Graph;
 	await expect(card.locator('canvas')).toBeVisible();
+	// A card grows when its graph comes, and moves the ones below it. A test that measured
+	// before that would point beside the graph.
+	await settled(page);
 	return { card, graph };
 }
 

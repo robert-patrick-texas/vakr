@@ -44,8 +44,10 @@
 # Retested 2026-12-12 with ESLint 10.17.0 and svelte-check 4.8.0, whose new
 # experimental TypeScript 7 support needs 7.1 or later: the same three failures.
 # The unit tests and the build pass.
+# Retested 2026-12-14 with SvelteKit 3.5.3, Svelte 5.61.0 and typescript-eslint
+# 8.76.0: the same three failures. The unit tests and the build pass.
 [[exception]]
 item = "typescript"
 version = "7.0.2"
-reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.75.0 refuses it (lint), SvelteKit 3.5.2 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
-recorded = 2026-12-12
+reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.76.0 refuses it (lint), SvelteKit 3.5.3 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
+recorded = 2026-12-14

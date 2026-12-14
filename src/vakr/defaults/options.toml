@@ -621,6 +621,48 @@ reload = "live"
 description = "File holding file-managed devices, sites, and interface annotations (META-008, META-010). Empty means inventory.toml in the configuration directory, normally /etc/vakr/inventory.toml. Apply changes with vakr inventory plan and vakr inventory apply."
 
 [[options]]
+key = "inventory.source.kind"
+type = "enum"
+choices = ["", "hirdir"]
+default = ""
+since = "0.8.0"
+reload = "live"
+description = "Where vakr takes its inventory from (META-017, Appendix E.43). Empty: vakr works alone, and admins keep the inventory. hirdir: regions, sites, devices and circuits come from the bundle that hirdir writes for vakr. Pull it with vakr inventory pull, look at vakr inventory plan, and apply it with vakr inventory apply."
+
+[[options]]
+key = "inventory.source.bundle"
+type = "str"
+default = ""
+since = "0.8.0"
+reload = "live"
+description = "Where the bundle is: an absolute path that the vakr user can read, or an https:// address, for example https://hirdir.example.net/api/v1/exports/netops?audience=vakr. A redirect is not followed."
+
+[[options]]
+key = "inventory.source.audience"
+type = "str"
+pattern = '^[a-z][a-z0-9-]{1,39}$'
+default = "vakr"
+since = "0.8.0"
+reload = "live"
+description = "The short name that vakr has among hirdir's external systems. A bundle written for another name is refused."
+
+[[options]]
+key = "inventory.source.token"
+type = "str"
+default = ""
+since = "0.8.0"
+reload = "live"
+description = "For an https:// bundle: the name of hirdir's token in [secrets] of credentials.toml, never the token itself. Its account in hirdir needs View-only."
+
+[[options]]
+key = "inventory.source.default_credential"
+type = "str"
+default = ""
+since = "0.8.0"
+reload = "live"
+description = "Name of the SNMP credential that a new device from hirdir gets. hirdir never sends one. Empty: vakr only pings a new device until an admin names a credential, and the plan says so."
+
+[[options]]
 key = "security.allowed_target_cidrs"
 type = "list[str]"
 default = []

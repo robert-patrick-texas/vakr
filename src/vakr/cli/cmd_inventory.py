@@ -40,6 +40,8 @@ from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_bulk import register_bulk
 from vakr.cli.inventory_ops import register_operations
+from vakr.cli.inventory_pull import register_source
+from vakr.cli.inventory_source import Part, with_source
 from vakr.cli.inventory_support import (
     EXIT_INVALID,
     EXIT_OK,
@@ -110,6 +112,7 @@ def register(subparsers: SubParsers) -> None:
     listing.add_argument("--json", action="store_true", help="print JSON instead of text")
     listing.add_argument("--all", action="store_true", help="include retired devices")
     listing.set_defaults(func=run_list)
+    register_source(actions)
     register_operations(actions)
     register_bulk(actions)
 
@@ -162,7 +165,7 @@ def run_validate(args: argparse.Namespace) -> int:
 
 @guarded
 def run_plan(args: argparse.Namespace) -> int:
-    """Print what ``apply`` would change; change nothing (CFG-010).
+    """Print what ``apply`` would change; change nothing (CFG-010, META-018).
 
     Args:
         args: Parsed arguments.
@@ -173,10 +176,24 @@ def run_plan(args: argparse.Namespace) -> int:
     Raises:
         InventoryError, Unavailable: Translated by ``guarded``.
     """
+    return with_source(args, _plan_file, write=False)
+
+
+def _plan_file(args: argparse.Namespace) -> Part:
+    """Plan ``inventory.toml``.
+
+    Args:
+        args: Parsed arguments.
+
+    Returns:
+        Part: The plan.
+
+    Raises:
+        InventoryError, Unavailable: Translated by ``guarded``.
+    """
     inv, path, checks = load_file(args)
     if inv is None:
-        emit(args, [f"{path}: not found; nothing to plan"], {"source": str(path), "found": False})
-        return EXIT_OK
+        return Part([f"{path}: not found; nothing to plan"], {"source": str(path), "found": False})
     store = open_store(required=False)
     snapshot = EMPTY
     if store is not None:
@@ -190,16 +207,14 @@ def run_plan(args: argparse.Namespace) -> int:
         raise InventoryError(inv.source, found.problems)
     plan = make_plan(inv, snapshot)
     note = [] if store else ["note: no metadata database yet; everything would be created"]
-    emit(
-        args, [*warning_lines(inv.source, found), *note, *plan_lines(plan)], plan_dict(plan, found)
-    )
-    return EXIT_OK
+    return Part([*warning_lines(inv.source, found), *note, *plan_lines(plan)],
+                plan_dict(plan, found))  # fmt: skip
 
 
 @guarded
 @refused_on_peer
 def run_apply(args: argparse.Namespace) -> int:
-    """Apply the file in one transaction, with audit (META-008, SEC-018).
+    """Apply the file, then hirdir's bundle, each in one transaction (META-008, SEC-018).
 
     Args:
         args: Parsed arguments.
@@ -210,12 +225,26 @@ def run_apply(args: argparse.Namespace) -> int:
     Raises:
         InventoryError, Unavailable, DomainError: Translated by ``guarded``.
     """
+    return with_source(args, _apply_file, write=True)
+
+
+def _apply_file(args: argparse.Namespace) -> Part:
+    """Apply ``inventory.toml``.
+
+    Args:
+        args: Parsed arguments.
+
+    Returns:
+        Part: What was applied.
+
+    Raises:
+        InventoryError, Unavailable, DomainError: Translated by ``guarded``.
+    """
     inv, path, checks = load_file(args)
     if inv is None:
         # Refusing protects against a mistyped path disabling every file-managed device.
-        print(f"vakr: {path} not found; nothing applied (use an empty file to disable all)",
-              file=sys.stderr)  # fmt: skip
-        return EXIT_INVALID
+        why = f"{path} not found; nothing applied (use an empty file to disable all)"
+        return Part([], {"source": str(path), "found": False}, EXIT_INVALID, f"vakr: {why}")
     store = require_store()
     try:
         plan, found = apply_inventory(sqlite_uow_factory(store), inv, checks, local_actor(),
@@ -224,8 +253,7 @@ def run_apply(args: argparse.Namespace) -> int:
         store.close()
     applied = "applied" if plan.changes else "nothing to apply"
     lines = [*warning_lines(inv.source, found), *plan_lines(plan), f"{inv.source}: {applied}"]
-    emit(args, lines, plan_dict(plan, found) | {"applied": bool(plan.changes)})
-    return EXIT_OK
+    return Part(lines, plan_dict(plan, found) | {"applied": bool(plan.changes)})
 
 
 @guarded

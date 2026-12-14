@@ -14,7 +14,8 @@ Safety:
     Every connection verifies the server certificate and host name with the
     caller's context. Bodies are read with a hard byte limit; downloads are
     written to a ``.part`` file and renamed only when complete, so a partial
-    file is never mistaken for a finished one. No credentials are sent.
+    file is never mistaken for a finished one. A caller that sends a token in
+    ``headers`` sets ``max_redirects`` to 0.
 
 Example:
     >>> client = HttpsClient(EgressSettings(context, ProxyPolicy(None)))  # doctest: +SKIP
@@ -31,12 +32,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+from vakr.lifecycle.egress.body import read_whole, stream_to
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
 from vakr.lifecycle.egress.proxy import ProxyPolicy
 from vakr.lifecycle.egress.transport import open_stream, tls_wrap
 
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
-CHUNK_BYTES = 64 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,9 +49,12 @@ class EgressSettings:
         proxies: Proxy selection policy.
         timeout: Per-operation socket timeout in seconds.
         max_body_bytes: Limit for in-memory responses such as API JSON.
-        max_redirects: Redirects followed before giving up.
+        max_redirects: Redirects followed before giving up; 0 follows none, so that a token in
+            the headers stays with one host.
         user_agent: ``User-Agent`` header (GitHub requires one).
         strict_x509: Whether ``context`` enforces the strict X.509 profile.
+        total_timeout: Seconds that reading one in-memory answer may take as a whole;
+            ``None`` bounds each read alone.
     """
 
     context: ssl.SSLContext
@@ -60,6 +64,7 @@ class EgressSettings:
     max_redirects: int = 5
     user_agent: str = "lifecycle-egress"
     strict_x509: bool = True
+    total_timeout: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,7 +177,7 @@ class HttpsClient:
         reply, conn, final = self._open(url, headers or {})
         limit = self.settings.max_body_bytes
         try:
-            body = reply.read(limit + 1)
+            body = read_whole(reply, limit + 1, self.settings.total_timeout, final)
         except (OSError, http.client.HTTPException) as exc:
             raise EgressError("http", f"{final}: {exc}") from exc
         finally:
@@ -206,7 +211,7 @@ class HttpsClient:
             raise EgressError("http", f"HTTP {reply.status} downloading {final}")
         part = dest.with_name(f"{dest.name}.part")
         try:
-            written = _stream_to(reply, part, max_bytes, final)
+            written = stream_to(reply, part, max_bytes, final)
         except BaseException:
             part.unlink(missing_ok=True)
             raise
@@ -245,43 +250,19 @@ class HttpsClient:
             except (OSError, http.client.HTTPException) as exc:
                 conn.close()
                 raise EgressError("http", f"GET {url}: {exc}") from exc
+            except ValueError:  # its text would show the header, which may hold a token
+                conn.close()
+                raise EgressError("http", "the address or a header has a character that HTTP "
+                                          "doesn't allow") from None  # fmt: skip
             location = reply.getheader("Location")
             if reply.status not in REDIRECT_STATUSES or not location:
                 return reply, conn, url
             conn.close()
+            if not self.settings.max_redirects:
+                raise EgressError("http", f"HTTP {reply.status}: the server names another address, "
+                                          "and vakr doesn't follow it")  # fmt: skip
             url = urljoin(url, location)
         raise EgressError("http", f"too many redirects (>{self.settings.max_redirects})")
-
-
-def _stream_to(reply: http.client.HTTPResponse, part: Path, max_bytes: int, url: str) -> int:
-    """Copy a response body to ``part`` in chunks, enforcing ``max_bytes``.
-
-    Args:
-        reply: Unread response.
-        part: Temporary destination file.
-        max_bytes: Hard size limit.
-        url: URL for error messages.
-
-    Returns:
-        int: Bytes written.
-
-    Raises:
-        ResponseTooLargeError: When the body exceeds ``max_bytes``.
-        EgressError: When the connection fails mid-body.
-    """
-    written = 0
-    with part.open("wb") as out:
-        while True:
-            try:
-                chunk = reply.read(CHUNK_BYTES)
-            except (OSError, http.client.HTTPException) as exc:
-                raise EgressError("http", f"{url}: download interrupted: {exc}") from exc
-            if not chunk:
-                return written
-            written += len(chunk)
-            if written > max_bytes:
-                raise ResponseTooLargeError(url, max_bytes)
-            out.write(chunk)
 
 
 def _lower_headers(reply: http.client.HTTPResponse) -> dict[str, str]:

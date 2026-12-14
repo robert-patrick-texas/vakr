@@ -5051,7 +5051,8 @@ hirdir writes its records as one JSON file, a **bundle**, in the format of [neto
 | `vakr-inventory.timer` | every hour, spread over 5 minutes; off until an admin enables it. It runs `vakr inventory sync`: pull, apply where `auto` is set, report |
 | Size of a bundle | 32 MiB. The largest inventory inside the bounds comes to about 28 MB, worked out from the format's examples |
 | Records in a bundle | 1,000 regions, 1,000 sites, 5,000 devices and 20,000 circuits, the bounds of E.26 and E.41. The size alone bounds the rest |
-| Fetching a bundle | 30 s for each read, and 5 minutes in all. When hirdir is busy (`503`), vakr tries twice more, after the wait that hirdir names, at most 60 s |
+| A bundle from the future | Refused when it is more than 5 minutes ahead of the node's clock (2026-12-13) |
+| Fetching a bundle | 30 s for each read, and 5 minutes for the content of one answer. When hirdir is busy (`503`), vakr tries twice more, after the wait that hirdir names, at most 60 s |
 | Waiting for hirdir to work a report | 10 minutes for each of the two files |
 | Kept on the node | `/var/lib/vakr/inventory/`: the last good bundle, and the results of the last pull, apply and report |
 | Metadata migration | 0013 |
@@ -5062,16 +5063,17 @@ hirdir writes its records as one JSON file, a **bundle**, in the format of [neto
 | The bundle says | vakr does |
 |---|---|
 | A device is `pending`, `registered` or `not_reported` | Adds it, or goes on. The next report confirms it to hirdir |
-| A device is `removed`, or a tombstone says `not_shared` | Disables it, and keeps its history |
+| A device is `removed`, or a tombstone says `not_shared` | Disables it, and keeps its history. Nothing holds this back, not even a name or an address that vakr can't take |
 | A tombstone says `retired`, `deleted` or `merged` (it is now a unit of a stack) | Retires it, and keeps its history |
-| A tombstone says `replaced`, and the new device is in the bundle | Gives the device the new `hid`. Its `id`, its graphs and vakr's own fields stay |
-| A tombstone says `replaced`, and the new device is not in the bundle | Disables it, and the plan says that the new one is not registered |
+| A tombstone says `replaced`, or a new device names the old one in `replaces`, and the new device is in the bundle | Gives the device the new `hid`, also when there was other hardware in between. While the new one waits, the device stays as it is. Its `id`, its graphs and vakr's own fields stay |
+| A tombstone says `replaced`, and the new device is not in the bundle or has no registration for vakr | Disables it, and the plan says that the new one is not registered. Where the new one ended too, its own end counts |
 | A device that had ended is in the bundle again | Takes it up again, with its history |
 | Nothing about a device, site or region that vakr has | Changes nothing. The plan lists a device |
 | A device with no site, or with neither a primary address nor an FQDN | Keeps vakr's site or address, and the plan lists it. A new device with no address is not added. The FQDN is the address only where no address is marked primary |
 | A device that has no registration for vakr | Changes nothing, and the plan lists it |
 | A record whose own status is `retired` | The same as a tombstone `retired` |
-| A tombstone for a site or a region | Retires it. While something in use is in it, it stays, and the plan lists it |
+| A record whose own status is `draft` | Takes a region or a site, because a device may be there already. A device or a circuit is not in service yet: changes nothing, and the plan lists it |
+| A tombstone for a site or a region | Retires it. While something is in it, it stays, and the plan says what. A device that hirdir retired doesn't count, although E.37 #14 counts retired devices: nobody in vakr may move that one |
 | A tombstone for a circuit, or a circuit that moved to another interface | Clears the circuit's fields on the interface that it left |
 | A rate of 0 | Reads it as blank (E.41) |
 | A rate above vakr's bound of 10,000,000 Mb/s | The circuit waits, and the plan says why |
@@ -5099,10 +5101,10 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 **Reading a bundle.**
 
 1. **vakr reads a bundle, and not hirdir's API** (2026-12-12). vakr keeps its own copy of the format, its examples and its interface names in `contract/netops/`, from netops-contract's commit `7ad9423`. A build never fetches them.
-2. **A bad bundle is refused whole.** That is one that was cut off, is too large, breaks the format, or names a record that it doesn't hold. It is also one for another audience, from another producer, of another major version, or whose `mode` is not `full`: hirdir writes only full ones. A bundle older than the last one applied is refused too, because it would undo changes. The inventory stays as it is and polling goes on. The pull and `vakr check health` say why.
-3. **What vakr doesn't know, it leaves alone.** It ignores an unknown field and logs the name, never the value: at most 20 names, each cut at 64 characters. An unknown status or reason changes nothing, and the plan lists the record.
+2. **A bad bundle is refused whole.** That is one that was cut off, is too large, breaks the format, or names a record that it doesn't hold. It is also one for another audience, from another producer, of another major version, or whose `mode` is not `full`: hirdir writes only full ones. A bundle older than the last one applied is refused too, because it would undo changes. So is one from the future: once applied, it would shut out every true bundle. The inventory stays as it is and polling goes on. The pull and `vakr check health` say why.
+3. **What vakr doesn't know, it leaves alone.** It ignores an unknown field and logs the name, never the value: at most 20 names, each cut at 64 characters. An unknown status or reason changes nothing, and the plan lists the record. A device whose successor vakr can't read stays as it is too, with its circuits, unless hirdir says itself that it ended. An unknown form leaves the form as it is.
 4. **`null` clears a value; a field left out keeps it.** `null` means that hirdir has no value. A field left out says nothing. There are three exceptions. A device's site and address are in the table above. A device's state left out means that hirdir has none, so an old stop ends (decision 21). And the format has no `null` for a site's time zone, so a zone that was removed in hirdir stays in vakr.
-5. **The token goes to one host.** vakr follows a redirect only on the same host, over HTTPS. The token is never in a message, a log, or the kept files.
+5. **The token goes to one host.** vakr follows no redirect at all, as between two positions (E.13), and the pull says so. The token is never in a message, a log, or the kept files.
 
 **Keys.**
 
@@ -5111,20 +5113,20 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 
 **The first match.**
 
-8. **What is compared.** For a region: its path, else its name. For a site: its code, else its name. For a device: vakr's `id` in hirdir's registration, else its names and its address. The names are `name`, `sysName`, the host name and the FQDN. Capitals don't count. vakr's retired records are compared too.
+8. **What is compared.** For a region: its path, else its name. For a site: its code, else its name. For a device: vakr's `id` in hirdir's registration, else its names and its address. The names are `name`, `sysName`, the host name and the FQDN. The host name and the FQDN are compared with vakr's address too, because vakr may poll a device by name. Capitals don't count. vakr's retired records are compared too.
 9. **Only a match that is unique on both sides is proposed.** Where one record fits two, the plan names them all and proposes none.
 10. **A person confirms each match** (2026-12-12). `vakr inventory match` lists the proposals, what agrees and what differs. It confirms one, or every one with `--all`, which leaves out a match whose site or address differs. `vakr inventory match HID DEVICE` pairs two that were not proposed, and `--new HID` says that vakr doesn't have the device yet. A confirmed record belongs to hirdir from then on. Its `id`, graphs, credential and tags stay.
-11. **What waits for a person holds nothing else back.** A device with an open proposal is not added a second time. A device at a site with an open proposal waits for the site. vakr goes on polling its own devices all the while.
+11. **What waits for a person holds nothing else back.** A device with an open proposal is not added a second time. A device at a site with an open proposal waits for the site. vakr goes on polling its own devices all the while. A device of hirdir's that waits stays as it is, with one exception: when hirdir stops it, it stops.
 12. **A device with no match stays in vakr** (2026-12-12). It is still polled, and an admin can change or retire it there. The plan lists every one.
 
 **The plan.**
 
-13. **`vakr inventory plan` and `apply` take `inventory.toml` first, then the bundle,** each in a transaction of its own. A problem in one doesn't hold the other back. Inside the bundle's part, a record that can't be applied waits and is listed with the reason, and the rest is applied. With a source, a missing `inventory.toml` is no error unless vakr holds records of that file.
+13. **`vakr inventory plan` and `apply` take `inventory.toml` first, then the bundle,** each in a transaction of its own. A problem in one doesn't hold the other back. Inside the bundle's part, a record that can't be applied waits and is listed with the reason, and the rest is applied. The plan compares the bundle with what vakr has now. When `inventory.toml` has changes too, the plan says that `apply` takes those first. With a source, a missing `inventory.toml` is no error unless vakr holds records of that file.
 14. **`auto` has a brake.** A plan that would disable or retire more than one device, and more than `auto_stop_percent` of hirdir's devices that vakr polls, waits for a person. `vakr check health` then warns. By hand, `apply` asks first at the same share, and `--yes` answers. `auto` starts to work on a node only after a person has applied a plan there, so also after a promotion.
 15. **`auto` needs a list of allowed networks.** vakr sends the default credential to each address that hirdir names, and SNMPv2c sends it in clear text. So `vakr config validate` refuses `auto` with a default credential while `security.allowed_target_cidrs` is empty. An address outside the guardrails (15.5) is never applied, in either mode.
 16. **With a source, nothing else adds a device, a site or a region** (2026-12-12). This holds for the web UI, the API, the command line, an import and `inventory.toml`. The message says to tick vakr's box in hirdir. Records that vakr has already can still be changed, until they belong to hirdir.
-17. **Two hirdir devices of one name, or of one address, both wait** (2026-12-12). The plan names both. vakr requires its device names to be unique, and hirdir does not.
-18. **A device that ended gives up its name** when hirdir gives that name to another device. The end of its ID is put behind its name, and the plan shows it. Otherwise no replacement could have the name of the device before it.
+17. **Two hirdir devices of one name, or of one address, both wait** (2026-12-12). The plan names both. vakr requires its device names to be unique, and hirdir does not. The whole bundle is compared before anything is worked out, so its order makes no difference, nor does another reason to wait. Two devices that stand for one of vakr's wait too. When hirdir stops both, vakr's stops.
+18. **A record that ended gives up its name** when hirdir gives that name to another one, and a site or a region its code too. The end of its ID is put behind its name, and the plan shows it. Otherwise no replacement could have the name of the device before it, and no site that was deleted and made again could have its old code. A device gives its name up only when vakr doesn't poll it. Where hirdir gives a device to vakr no longer and vakr polls it still, the new one waits. The plan says to disable the old one in vakr.
 19. **Only the primary does this.** A peer refuses each of these commands and names its primary, and the timer does nothing there. The peer gets the result with the metadata (E.13).
 
 **Fields and states.**
@@ -5141,7 +5143,7 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 26. **An interface with a circuit from hirdir is a WAN circuit.** hirdir's circuits are carrier services, so each one belongs on the WAN page. When the circuit leaves the interface, the mark goes with it.
 27. **A circuit's type is kept as hirdir writes it,** up to 50 characters. A team can edit hirdir's list of types, so a fixed list in vakr would refuse a whole circuit. A type typed in vakr still comes from the list in E.41.
 28. **A circuit typed by hand passes to hirdir without a question where both agree.** A field that is blank in vakr is filled. Where a value differs, the plan shows both, and a person confirms with `vakr inventory match`. Until then vakr keeps what was typed. A typed circuit that hirdir doesn't have stays, and the plan lists it.
-29. **Two circuits on one interface both wait,** and so does a circuit with a device and no interface. The plan says what to correct in hirdir.
+29. **Two circuits on one interface both wait,** and so does a circuit with a device and no interface. The plan says what to correct in hirdir. A circuit that waits at the interface that it is on stays there.
 
 **The report.**
 

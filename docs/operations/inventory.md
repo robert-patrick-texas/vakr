@@ -1,6 +1,6 @@
 # Inventory: devices, sites, annotations, and interface identity
 
-vakr keeps the list of devices it polls in its metadata database. You can manage that list from a file under version control, `/etc/vakr/inventory.toml`, and apply it with a plan you review first. This page covers the file format, `vakr inventory validate|plan|apply|list`, how interface annotations in the file take effect (`vakr interface claim`), adding sites and devices and classifying interfaces by hand (the web UI, the API, `vakr device`, and `vakr interface annotate|tag`), CSV and TOML bulk import and export (`vakr inventory import|export`), and what happens to interface identities when devices are rediscovered, including the cases vakr leaves for you to decide (`vakr interface review`).
+vakr keeps the list of devices it polls in its metadata database. You can manage that list from a file under version control, `/etc/vakr/inventory.toml`, and apply it with a plan you review first. This page covers the file format, `vakr inventory validate|plan|apply|list`, how interface annotations in the file take effect (`vakr interface claim`), adding sites and devices and classifying interfaces by hand (the web UI, the API, `vakr device`, and `vakr interface annotate|tag`), CSV and TOML bulk import and export (`vakr inventory import|export`), taking the inventory from hirdir (`vakr inventory pull`), and what happens to interface identities when devices are rediscovered, including the cases vakr leaves for you to decide (`vakr interface review`).
 
 The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#11-configuration-model), [8.2](../../tool-blueprint.md#82-metadata-sites-interface-annotations-and-ownership), [8.10](../../tool-blueprint.md#810-persistent-interface-identity-requirements), and Appendices [E.26](../../tool-blueprint.md#e26-inventory-and-reconciliation) and [E.38](../../tool-blueprint.md#e38-inventory-import-and-export-m6).
 
@@ -170,6 +170,62 @@ Polling sends packets wherever the inventory says, so every IP address is checke
 - if `security.allowed_target_cidrs` lists networks, every target must be in one of them. Empty, the default, allows any unicast address.
 
 A DNS name is checked when the collector resolves it, because its address can change.
+
+## Taking the inventory from hirdir
+
+[hirdir](https://github.com/robert-patrick-texas/hirdir) keeps a team's list of equipment, sites and circuits. vakr can take its regions, sites, devices and circuits from there, so that you enter each of them once ([E.43](../../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2), [ADR-037](../adr/ADR-037-inventory-from-hirdir.md)). This is off until you set it up. hirdir writes its inventory as one file, a *bundle*, and vakr reads it.
+
+**Set it up.** In hirdir, tick vakr's box on each device that vakr should watch, and make a token for an account that has View-only. Put the token in `[secrets]` of [`credentials.toml`](credentials.md), and name it in `/etc/vakr/config.toml`:
+
+```toml
+[inventory.source]
+kind = "hirdir"
+bundle = "https://hirdir.example.net/api/v1/exports/netops?audience=vakr"
+token = "hirdir"                    # its name in [secrets], never the token itself
+default_credential = "network-v2c"  # what a new device gets; empty: vakr only pings it
+```
+
+If hirdir uses a certificate of your own CA, trust that CA with `sudo vakr tls trust-ca FILE` ([how](updates.md#trusting-the-ca)). If vakr can't reach hirdir, `bundle` can be the absolute path of a file that you copy to the host. The `vakr` user must be able to read it. `vakr config validate` checks these settings, and [the configuration reference](configuration.md) lists them.
+
+**Use it.** Three commands, on the primary. A peer refuses them and names its primary.
+
+| Command | What it does | Changes the inventory? |
+|---|---|---|
+| `vakr inventory pull` | Gets the bundle, checks it, and keeps it in `/var/lib/vakr/inventory/` | No |
+| `vakr inventory plan` | Shows what the kept bundle would change, after the plan of `inventory.toml` | No |
+| `vakr inventory apply` | Applies `inventory.toml`, then the bundle, each in a transaction of its own | Yes |
+
+```text
+$ sudo vakr inventory pull
+hirdir 0.9.23, bundle of 2026-12-13 07:00:00 EST: 2 regions, 2 sites, 3 devices, 2 circuits
+see what it would change: vakr inventory plan
+$ sudo vakr inventory plan
+hirdir (bundle of 2026-12-13 07:00:00 EST): 2 add, 1 waiting
+  add site Example Alpha: code exa; region Americas > Central
+  add device exa-wan-01: 192.0.2.10; at site Example Alpha
+waiting (1 not applied yet):
+  circuit EXC-000123: exa-wan-01 has no interface Gi0/0/1 yet
+```
+
+A problem in `inventory.toml` doesn't hold the bundle back, nor the other way round; the exit status is then 1. If `inventory.toml` has changes too, `apply` takes them first, and the plan says that hirdir's part may come out otherwise. With `--file` or `--config-dir`, `plan` and `apply` take that file alone. You need no `inventory.toml` at all, unless vakr holds records that came from it.
+
+**What waits.** A record that can't be applied waits. The plan lists it with the reason, and the rest is applied. Pull and apply again when the reason is gone. A record that waits stays in vakr as it was. A device goes on being polled, unless hirdir itself stops it.
+
+| The plan says | What to do |
+|---|---|
+| the device has no interface of that name yet | Nothing, if the device is new: the circuit lands at the first apply after its discovery. Otherwise correct the interface in hirdir |
+| vakr may have it already | vakr has a record of its own with the same name, code or address. It stays as it is and is still polled. A command to join the two comes in a later release. vakr doesn't compare a device's `sysName` yet: if that is all the two have in common, the device is added a second time |
+| another device in hirdir has the same name or address too | Correct one of them in hirdir; both wait until then |
+| vakr still polls a device that hirdir doesn't give it any more, and that one has the name or the address | Disable that one in vakr |
+| vakr can't store a text, such as a carrier with a space at its end | Correct the text in hirdir |
+| its site, its region or its device waits | Settle that one first |
+| the address is outside the allowed networks | Change the address in hirdir, or the [target guardrails](#target-guardrails) |
+
+**What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
+
+**When a pull fails,** the last good bundle and the inventory stay as they are, and polling goes on. The command says why, and so does `vakr check health`, until a pull works. vakr refuses a bundle that is cut off, damaged, written for another system, or older than the one applied last. It also refuses one that is more than 5 minutes in the future: then compare the clocks of hirdir and of the node. It follows no redirect, so that the token stays with one host.
+
+**On a pair,** each node has settings and a kept bundle of its own, but only the primary pulls and applies. The peer gets the result with the rest of the [metadata](two-positions.md). After a promotion, pull again on the new primary.
 
 ## Interface annotations and `vakr interface claim`
 

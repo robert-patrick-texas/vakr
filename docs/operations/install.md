@@ -87,6 +87,7 @@ sudo apt install ./vakr_${debver}_amd64.deb
 | `/etc/vakr/secrets/` | Credentials (mode `0750`, `root:vakr`) | you |
 | `/etc/vakr/tls/ca.d/` | Extra trusted CA certificates (EGRESS-002) | you |
 | `/var/lib/vakr/` | State and telemetry history (mode `0750`, `vakr:vakr`) | vakr |
+| `/var/lib/vakr/inventory/` | The last good bundle from hirdir, and how the last pull and apply went ([inventory](inventory.md#taking-the-inventory-from-hirdir)); made by the first pull | vakr |
 | `/var/cache/vakr/` | Downloaded and previous packages for rollback | vakr |
 | `/var/lib/vakr-update/` | Self-update's record, lock, and pre-update backups (`backups/`, mode `0700`); only root may write here ([updates](updates.md#files)) | root |
 

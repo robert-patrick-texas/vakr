@@ -29,6 +29,7 @@ from vakr.config.loader import EffectiveConfig
 from vakr.config.node import node_problems
 from vakr.ingest.settings import spool_problems
 from vakr.inventory.settings import inventory_problems
+from vakr.inventory.source.settings import source_problems
 from vakr.scheduler.settings import scheduler_problems
 
 RULES: tuple[tuple[str, Callable[[EffectiveConfig], list[str]]], ...] = (
@@ -36,6 +37,7 @@ RULES: tuple[tuple[str, Callable[[EffectiveConfig], list[str]]], ...] = (
     ("inconsistent scheduler settings", scheduler_problems),
     ("inconsistent spool settings", spool_problems),
     ("invalid inventory file", inventory_problems),
+    ("inconsistent inventory source settings", source_problems),
     ("inconsistent auth settings", auth_problems),
     ("invalid api settings", api_problems),
     ("invalid node settings", node_problems),

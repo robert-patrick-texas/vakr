@@ -157,6 +157,16 @@ Packaged entries:
 |---|---|---|---|---|---|
 | `inventory.file` | str | `""` | live | v0.2.0 | File holding file-managed devices, sites, and interface annotations (META-008, META-010). Empty means inventory.toml in the configuration directory, normally /etc/vakr/inventory.toml. Apply changes with vakr inventory plan and vakr inventory apply. |
 
+### `[inventory.source]`
+
+| Option | Type | Default | Reload | Added in | Description |
+|---|---|---|---|---|---|
+| `inventory.source.kind` | enum:  \| hirdir | `""` | live | v0.8.0 | Where vakr takes its inventory from (META-017, Appendix E.43). Empty: vakr works alone, and admins keep the inventory. hirdir: regions, sites, devices and circuits come from the bundle that hirdir writes for vakr. Pull it with vakr inventory pull, look at vakr inventory plan, and apply it with vakr inventory apply. |
+| `inventory.source.bundle` | str | `""` | live | v0.8.0 | Where the bundle is: an absolute path that the vakr user can read, or an https:// address, for example https://hirdir.example.net/api/v1/exports/netops?audience=vakr. A redirect is not followed. |
+| `inventory.source.audience` | str | `"vakr"` | live | v0.8.0 | The short name that vakr has among hirdir's external systems. A bundle written for another name is refused. |
+| `inventory.source.token` | str | `""` | live | v0.8.0 | For an https:// bundle: the name of hirdir's token in [secrets] of credentials.toml, never the token itself. Its account in hirdir needs View-only. |
+| `inventory.source.default_credential` | str | `""` | live | v0.8.0 | Name of the SNMP credential that a new device from hirdir gets. hirdir never sends one. Empty: vakr only pings a new device until an admin names a credential, and the plan says so. |
+
 ### `[security]`
 
 | Option | Type | Default | Reload | Added in | Description |

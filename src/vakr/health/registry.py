@@ -35,6 +35,7 @@ from vakr.health.ranking_check import check_rankings
 from vakr.health.replication_check import check_replication
 from vakr.health.rollup_check import check_rollups
 from vakr.health.service_check import check_services
+from vakr.health.source_check import check_source
 from vakr.health.spool_check import check_spool
 from vakr.version import UNKNOWN_VERSION, get_version
 
@@ -92,6 +93,7 @@ CHECKS: tuple[Check, ...] = (
     check_rankings,
     check_api,
     check_replication,
+    check_source,
 )
 
 

@@ -14,10 +14,14 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - Everything that you marked before stays High priority. Move down to Primary what does not belong on the High-priority page.
 - **A keyword in an interface's description now puts it in the Primary table** (META-012). The packaged keywords are ISP, WAN and UPLINK. Until now a keyword only gave a tag. A mark always wins, and a keyword never gives High priority. See [the three tiers](docs/operations/policies.md#the-three-tiers).
 
-- **The first part of taking the inventory from [hirdir](https://github.com/robert-patrick-texas/hirdir)** (ADR-037, Appendix E.43; META-016, META-020, META-021). vakr can store what hirdir says of a record, and knows which fields hirdir decides. The pull that fills these fields comes later, so nothing changes in this release for a vakr that works alone.
+- **The first part of taking the inventory from [hirdir](https://github.com/robert-patrick-texas/hirdir)** (ADR-037, Appendix E.43; META-016, META-020, META-021). vakr can store what hirdir says of a record, and knows which fields hirdir decides. Nothing changes for a vakr that works alone.
   - API: a device, a site and a region have `hid`, their key in hirdir, and a circuit has `circuit_hid` and `carrier_hid`. A device's record adds `hostname`, `fqdn`, `operator` and `form`.
   - API: `GET /api/v1/devices?hid=` and `device-lookup?key=` find a device by its `hid`. Lists and rankings filter by `operator` and `circuit_hid`. In the web UI, `/devices?hid=` opens the device.
   - API: a record has `closed_fields`, the fields that hirdir decides.
+- **vakr can take its regions, sites, devices and circuits from hirdir** (ADR-037, Appendix E.43; META-017, META-018). Set `[inventory.source]`, then run `vakr inventory pull`, look at `vakr inventory plan`, and run `vakr inventory apply`. [The guide](docs/operations/inventory.md#taking-the-inventory-from-hirdir) has the steps.
+  - The bundle comes over HTTPS, with a token of a View-only account, or from a file. A bad, old or foreign bundle changes nothing.
+  - A record that can't be applied waits and is listed with the reason. A device that vakr has already also waits for now: the command that joins the two comes later.
+  - Health check `inventory_source`: warns when the last pull failed, and says why.
 
 ### Changed
 

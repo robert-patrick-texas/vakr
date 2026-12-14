@@ -1,0 +1,81 @@
+"""Read the body of an HTTPS answer, into memory or into a file, within its bounds (EGRESS-001).
+
+Dependencies:
+    http.client: The unread answer.
+
+Safety:
+    Never more than the given number of bytes is read. A time limit for the whole
+    answer stops a server that sends a little at a time, which no limit for one
+    read can do.
+
+Example:
+    >>> read_whole(reply, 1_000_001, 300.0, "https://hirdir.example.net/")  # doctest: +SKIP
+"""
+
+import http.client
+import time
+from pathlib import Path
+
+from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
+
+CHUNK_BYTES = 64 * 1024
+
+
+def read_whole(
+    reply: http.client.HTTPResponse, most: int, total_timeout: float | None, url: str
+) -> bytes:
+    """Read a response body into memory, within a time limit for the whole of it.
+
+    Args:
+        reply: Unread response.
+        most: Most bytes read.
+        total_timeout: Seconds for the whole body, or ``None``.
+        url: Final URL, for the error message.
+
+    Returns:
+        bytes: The body, cut at ``most``.
+
+    Raises:
+        EgressError: When the limit passes before the end.
+        OSError: When a read fails.
+    """
+    if total_timeout is None:
+        return reply.read(most)
+    ends, parts, size = time.monotonic() + total_timeout, [], 0
+    while size < most and (chunk := reply.read1(min(CHUNK_BYTES, most - size))):
+        parts.append(chunk)
+        size += len(chunk)
+        if time.monotonic() > ends:
+            raise EgressError("http", f"{url}: the answer took longer than {total_timeout:g} s")
+    return b"".join(parts)
+
+
+def stream_to(reply: http.client.HTTPResponse, part: Path, max_bytes: int, url: str) -> int:
+    """Copy a response body to ``part`` in chunks, enforcing ``max_bytes``.
+
+    Args:
+        reply: Unread response.
+        part: Temporary destination file.
+        max_bytes: Hard size limit.
+        url: URL for error messages.
+
+    Returns:
+        int: Bytes written.
+
+    Raises:
+        ResponseTooLargeError: When the body exceeds ``max_bytes``.
+        EgressError: When the connection fails mid-body.
+    """
+    written = 0
+    with part.open("wb") as out:
+        while True:
+            try:
+                chunk = reply.read(CHUNK_BYTES)
+            except (OSError, http.client.HTTPException) as exc:
+                raise EgressError("http", f"{url}: download interrupted: {exc}") from exc
+            if not chunk:
+                return written
+            written += len(chunk)
+            if written > max_bytes:
+                raise ResponseTooLargeError(url, max_bytes)
+            out.write(chunk)

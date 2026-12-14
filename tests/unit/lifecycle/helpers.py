@@ -317,12 +317,14 @@ class HttpsServer:
         port: Listening port.
         routes: Path (with query) to canned response; tests edit it.
         requests: Paths requested, in order.
+        tokens: The ``Authorization`` header of each request that has one, in order.
     """
 
     base: str
     port: int
     routes: dict[str, Route]
     requests: list[str]
+    tokens: list[str]
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -342,6 +344,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         """
         server: Any = self.server
         server.requests.append(self.path)
+        server.tokens += filter(None, [self.headers.get("Authorization")])
         route = server.routes.get(self.path, Route(404, b"not found"))
         self.send_response(route.status)
         for name, value in route.headers.items():
@@ -428,7 +431,7 @@ def start_https_server(cert: Cert) -> tuple[HttpsServer, Callable[[], None]]:
     context.load_cert_chain(cert.cert_path, cert.key_path)
     server: Any = _QuietServer(("127.0.0.1", 0), _Handler)
     server.socket = context.wrap_socket(server.socket, server_side=True)
-    server.routes, server.requests = {}, []
+    server.routes, server.requests, server.tokens = {}, [], []
     port = server.server_address[1]
     threading.Thread(target=server.serve_forever, args=(STOP_POLL_S,), daemon=True).start()
 
@@ -447,7 +450,8 @@ def start_https_server(cert: Cert) -> tuple[HttpsServer, Callable[[], None]]:
         server.shutdown()
         server.server_close()
 
-    return HttpsServer(f"https://127.0.0.1:{port}", port, server.routes, server.requests), stop
+    base = f"https://127.0.0.1:{port}"
+    return HttpsServer(base, port, server.routes, server.requests, server.tokens), stop
 
 
 @pytest.fixture

@@ -127,7 +127,8 @@ test('UI-016, UI-010: the slider reads each point, errors too, and a gap is neve
 	const slider = card.getByRole('slider', { name: 'Read values point by point' });
 	const figures = card.getByTestId('figures');
 
-	const gap = inbound.findIndex((p) => p.value === null);
+	// The window's first bucket is cut short, and has no sample for one minute in five.
+	const gap = inbound.findIndex((p, i) => i > 0 && p.value === null);
 	expect(gap).toBeGreaterThan(0);
 	await slider.fill(String(gap));
 	await expect(figures).toContainText(/In —.*Out —/s);

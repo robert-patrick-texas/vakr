@@ -18,6 +18,7 @@ Example:
     True
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
@@ -25,7 +26,7 @@ from urllib.parse import urlsplit
 from vakr.config.loader import EffectiveConfig
 from vakr.inventory.settings import credential_names, target_policy
 from vakr.inventory.source.bundle import PRODUCER
-from vakr.inventory.source.draft import Terms
+from vakr.inventory.source.terms import Terms
 from vakr.paths import InstallPaths
 
 PREFIX = "inventory.source"
@@ -84,20 +85,24 @@ def source_settings(config: EffectiveConfig) -> SourceSettings | None:
                           text["default_credential"] or None)  # fmt: skip
 
 
-def source_terms(config: EffectiveConfig, settings: SourceSettings) -> Terms:
-    """Return what a plan needs of the configuration.
+def source_terms(
+    config: EffectiveConfig, settings: SourceSettings, fresh: Iterable[str] = ()
+) -> Terms:
+    """Return what a plan needs beside the bundle and the store.
 
     Args:
         config: The effective configuration.
         settings: The source's settings.
+        fresh: The keys of the records that a person called new.
 
     Returns:
-        Terms: The audience, the credential of a new device, and the guardrails.
+        Terms: The audience, the credential of a new device, the guardrails, and those keys.
 
     Raises:
         ValueError: If a guardrail entry is not an address or a network.
     """
-    return Terms(settings.audience, settings.default_credential, target_policy(config))
+    return Terms(settings.audience, settings.default_credential, target_policy(config),
+                 frozenset(fresh))  # fmt: skip
 
 
 def source_problems(config: EffectiveConfig) -> list[str]:

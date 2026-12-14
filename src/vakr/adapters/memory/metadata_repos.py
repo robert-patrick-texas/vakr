@@ -149,6 +149,27 @@ class MemoryTable[E, I: UUID, F]:
         record: Any = entity
         return self._replace(self._stored(record.id), record, writer, self._spec.fixed)
 
+    def transfer_owner(self, entity_id: I, owner: ManagedBy, *, expected_version: int,
+                       at: datetime) -> E:  # fmt: skip
+        """Hand a record to another owner; see ``HandedOver``.
+
+        Args:
+            entity_id: The record.
+            owner: The new owning source.
+            expected_version: Version the caller read.
+            at: Change time (UTC).
+
+        Returns:
+            E: The stored record.
+
+        Raises:
+            NotFoundError, ConflictError: As the port documents.
+        """
+        stored = self._stored(entity_id)
+        when = {"updated_at": at} if hasattr(stored, "updated_at") else {}
+        changed = replace(stored, managed_by=owner, version=expected_version, **when)
+        return self._replace(stored, changed, None, ())
+
     def _stored(self, key: UUID) -> Any:
         """Return the current record or raise.
 

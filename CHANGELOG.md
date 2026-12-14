@@ -20,8 +20,14 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - API: a record has `closed_fields`, the fields that hirdir decides.
 - **vakr can take its regions, sites, devices and circuits from hirdir** (ADR-037, Appendix E.43; META-017, META-018). Set `[inventory.source]`, then run `vakr inventory pull`, look at `vakr inventory plan`, and run `vakr inventory apply`. [The guide](docs/operations/inventory.md#taking-the-inventory-from-hirdir) has the steps.
   - The bundle comes over HTTPS, with a token of a View-only account, or from a file. A bad, old or foreign bundle changes nothing.
-  - A record that can't be applied waits and is listed with the reason. A device that vakr has already also waits for now: the command that joins the two comes later.
+  - A record that can't be applied waits and is listed with the reason.
   - Health check `inventory_source`: warns when the last pull failed, and says why.
+- **A vakr that runs already can join hirdir, and leave it again** (META-019, META-020, Appendix E.43).
+  - `vakr inventory match` shows which of vakr's regions, sites and devices may be hirdir's, what agrees and what differs. You confirm one, or with `--all` every one where only the name differs. `--undo` takes a match back. A match that is not unique is named, and you choose. Nothing is joined before you confirm it.
+  - A matched device keeps its graphs, credential, tags and intervals, and misses no poll. A device with no match stays yours and is polled as before.
+  - A circuit that you typed, and that hirdir has with other values, waits until you confirm it.
+  - `vakr inventory adopt` gives every record back to vakr after you take `[inventory.source]` out of the configuration. A later return needs no new match.
+  - [The guide](docs/operations/inventory.md#joining-a-vakr-that-runs-already) has the steps.
 
 ### Changed
 

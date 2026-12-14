@@ -203,8 +203,11 @@ def _why(draft: Draft, kind: str, record: Any, found: list[Any], key: Hashable) 
     other = next(r for r in found if r.id != record.id)
     has = f"{kind} {other.name!r} has the {field} {value!r}"
     if other.managed_by != HIRDIR:
-        return (f"vakr's own {has}; confirm that they are the same with `vakr inventory match`, "
-                "or change vakr's")  # fmt: skip
+        if record.id in draft.held(kind):
+            return f"vakr's own {has}; change one of the two"
+        hid = str(record.hid)
+        return (f"vakr's own {has}. If they are the same, say so with `vakr inventory match {hid} "
+                f"NAME`; else change one of the two")  # fmt: skip
     if other.id in draft.spoken:
         return f"the {has} in vakr, and keeps it for now ({other.hid}); settle that one first"
     return (f"the {has}. vakr polls it still, although hirdir doesn't give it to vakr any more; "

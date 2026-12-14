@@ -176,8 +176,8 @@ def test_e43_circuits_go_on_where_the_device_waits(one: Row) -> None:
     assert world.note(port).carrier == "Globex"
 
 
-def test_meta020_a_circuit_on_vakrs_own_device_stays() -> None:
-    """META-020: the device keeps its key after hirdir was left, and is vakr's (E.43 #33).
+def test_meta020_a_circuit_comes_back_with_its_device() -> None:
+    """META-020: hirdir ends nothing on a device that vakr manages, and has it back (E.43 #33).
 
     Args:
         None
@@ -197,8 +197,8 @@ def test_meta020_a_circuit_on_vakrs_own_device_stays() -> None:
     assert world.note(port) == note
     plan = world.apply(doc(devices=[R1, device(7, "lab", "192.0.2.7")],
                            circuits=[circuit(9, (7, "Gi0/0/1"), carrier="Globex")]))  # fmt: skip
-    assert waits(plan)["circuit E9"] == "the device lab waits"
-    assert world.note(port) == note
+    assert waits(plan) == {}
+    assert world.note(port).carrier == "Globex"
 
 
 def test_e43_two_devices_that_stand_for_one_leave_its_circuits() -> None:
@@ -312,7 +312,7 @@ def test_e43_typed_circuits_that_hirdir_does_not_have_are_listed() -> None:
     done = world.apply(doc(devices=[R1]))
     ((name, text),) = [(n.name, n.text) for n in done.notes if n.kind == "interface"]
     assert name == "r1 Gi0/0/1"
-    assert text == "its circuit was typed in vakr, and hirdir has none there; it stays"
+    assert text == "its circuit is vakr's own, and hirdir has none there; it stays"
     assert world.note(port) == note
     asked = world.apply(doc(devices=[R1], circuits=[circuit(9, (1, "Gi0/0/1"))]))
     assert "carrier: ACME -> Example Carrier. Confirm it" in waits(asked)["circuit E9"]

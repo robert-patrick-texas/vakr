@@ -148,6 +148,24 @@ def test_cfg018_a_retired_record_and_a_tombstone_are_the_same(tombed: bool) -> N
     assert state(world, "r1") == ("enabled", "2")
 
 
+def test_cfg018_a_tombstone_that_retires_is_never_made_milder() -> None:
+    """CFG-018: the new hardware was only taken from vakr, and the old one is retired.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world = polled()
+    world.apply(doc(devices=[device(2, "r2", R2, status="removed", replaces=(1,))],
+                    tombstones=[tomb("device", 1, "retired")]))  # fmt: skip
+    assert world.device("r1").admin_state is AdminState.RETIRED
+
+
 def test_cfg018_the_last_hardware_decides_how_a_device_ends() -> None:
     """CFG-018, rows 2 and 10: R2 is retired and R3 was cleared, so R1 is disabled.
 
@@ -481,11 +499,13 @@ def test_meta020_what_vakr_manages_is_never_hirdirs_to_end() -> None:
         samples.device("r2", hid=UUID(H(2)), poll_address=R2, **own),
     )
     ends = [tomb("region", 5), tomb("site", 6), tomb("device", 1)]
-    assert world.apply(doc(tombstones=ends, devices=[device(2, "r2", R2, status="removed")])
-                       ).changes == ()  # fmt: skip
-    plan = world.apply(doc(regions=[region(5, "W")], devices=[device(1, "x", R3)]))
+    plan = world.apply(doc(tombstones=ends, devices=[device(2, "r2", R2, status="removed")]))
     assert plan.changes == ()
-    assert waits(plan)["device x"].startswith("vakr manages this record, although it has a key")
+    assert noted(plan, "r1") == [
+        "hirdir doesn't give it to vakr any more, and vakr manages it; it is polled as before"
+    ]
+    assert noted(world.apply(doc()), "r1") == [
+        "hirdir has no record that matches it; it is polled as before"]  # fmt: skip
 
 
 def test_meta019_every_way_that_two_devices_may_be_one() -> None:
@@ -1035,8 +1055,8 @@ def test_cfg018_the_new_hardware_ended_too() -> None:
         assert noted(done, "r1") == []
 
 
-def test_meta020_an_adopted_device_is_not_called_hirdirs() -> None:
-    """META-020: it kept its key, is vakr's, and isn't in the bundle: there is nothing to say.
+def test_meta020_an_adopted_device_goes_on_under_the_key_of_its_heir() -> None:
+    """META-020, E.43 #33: hirdir replaced the hardware while vakr was on its own.
 
     Args:
         None
@@ -1049,9 +1069,12 @@ def test_meta020_an_adopted_device_is_not_called_hirdirs() -> None:
     """
     world = World()
     world.store(samples.device("lab", hid=UUID(H(1)), poll_address=R1, managed_by=API_MANAGED))
-    assert world.apply(doc()).notes == ()
-    heir = device(2, "lab", R2, replaces=(1,))
-    assert waits(world.apply(doc(devices=[heir])))["device lab"].startswith("vakr manages this")
+    was = world.device("lab")
+    assert world.apply(doc()).changes == ()
+    plan = world.apply(doc(devices=[device(2, "lab", R2, replaces=(1,))]))
+    assert "managed by: vakr -> hirdir" in plan.changes[0].details
+    now = world.device("lab")
+    assert (now.id, now.hid, now.managed_by) == (was.id, UUID(H(2)), HIRDIR)
 
 
 def test_e43_a_site_made_again_has_its_name_and_code() -> None:

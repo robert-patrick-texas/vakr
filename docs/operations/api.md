@@ -253,7 +253,7 @@ $ curl -s --unix-socket /run/vakr/api.sock -X POST http://localhost/api/v1/devic
 
 **Adding and changing regions.** `POST /api/v1/regions` takes `name` (required, unique in its parent without regard to case, retired regions included), `code` (optional, at most 40 characters), `parent` (the region it is inside, by name, code, path, or UUID), and `description`. A new name can't hold `>`, which separates the names in a path such as `Americas > Central`. `PATCH /api/v1/regions/{uuid}` changes or moves a region and carries its `version`. A move that would put a region inside itself, or nest regions more than 16 deep, is 422 at `parent`. `DELETE` retires the region, the soft delete. While it holds a site or a region in use, `DELETE` answers 409 `refused` with the counts. A `PATCH` with `"retired": false` restores it, once the region around it is in use. A region that `inventory.toml` manages is 409 `managed_by_file`. Each change is audited (`region.create`, `region.update`, `region.retire`). vakr holds at most 1,000 regions.
 
-**Records from hirdir** ([E.43](../../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2)). The pull that fills these fields is not built yet, so for now they are empty.
+**Records from hirdir** ([E.43](../../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2)). They are empty in a vakr that works alone. [A pull from hirdir](inventory.md#taking-the-inventory-from-hirdir) fills them.
 
 - Every answer gives vakr's own `id`. A device, a site and a region also have `hid`, their key in hirdir, and a circuit has `circuit_hid` and `carrier_hid`. Nobody can type a key.
 - A device's record adds `hostname`, `fqdn`, `operator_hid`, `operator` and `form` from hirdir.

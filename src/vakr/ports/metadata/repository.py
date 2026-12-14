@@ -29,8 +29,8 @@ Safety:
     Repositories return domain records only; driver rows and row IDs never
     escape (rule 2, API-002).
 
-``InterfaceRepository.transfer_owner`` was added with the M3 inventory
-loader (port extension, E.26).
+``transfer_owner`` was added to interfaces with the M3 inventory loader (port
+extension, E.26), and to regions, sites and devices for hirdir (E.43).
 
 Example:
     >>> "get_by_name" in dir(DeviceRepository), "set_lifecycle" in dir(InterfaceRepository)
@@ -47,11 +47,12 @@ from vakr.domain.ids import CollectorId, DeviceId, GroupId, InterfaceId, PolicyI
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Collector, Device, Group, ManagedBy, Site, Tag
 from vakr.domain.paging import Page, PageRequest
-from vakr.ports.metadata.base import EntityRepository, NamedRepository
+from vakr.ports.metadata.base import EntityRepository, HandedOver, NamedRepository
 from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilter, NoFilter
 
 
-class DeviceRepository(NamedRepository[Device, DeviceId, DeviceFilter], Protocol):
+class DeviceRepository(NamedRepository[Device, DeviceId, DeviceFilter],
+                       HandedOver[Device, DeviceId], Protocol):  # fmt: skip
     """Devices. Fixed fields: ``id``, ``managed_by``, ``created_at``."""
 
     def get_by_hid(self, hid: UUID) -> Device | None:
@@ -97,7 +98,8 @@ class DeviceRepository(NamedRepository[Device, DeviceId, DeviceFilter], Protocol
         ...
 
 
-class SiteRepository(EntityRepository[Site, SiteId, NoFilter], Protocol):
+class SiteRepository(EntityRepository[Site, SiteId, NoFilter], HandedOver[Site, SiteId],
+                     Protocol):  # fmt: skip
     """Sites. Fixed fields: ``id``, ``managed_by``.
 
     The natural keys are the region and the name together, and the code where
@@ -122,7 +124,8 @@ class CollectorRepository(NamedRepository[Collector, CollectorId, NoFilter], Pro
     """Collectors (polling positions)."""
 
 
-class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilter], Protocol):
+class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilter],
+                          HandedOver[Interface, InterfaceId], Protocol):  # fmt: skip
     """Interfaces and their identity history.
 
     ``update`` is the operator path: only ``INTERFACE_OWNED_FIELDS`` may
@@ -177,36 +180,6 @@ class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilt
             NotFoundError: If the interface does not exist.
             ConflictError: If ``expected_version`` is stale.
             ValidationError: If ``inactive_since`` does not fit ``lifecycle``.
-        """
-        ...
-
-    def transfer_owner(
-        self,
-        interface_id: InterfaceId,
-        owner: ManagedBy,
-        *,
-        expected_version: int,
-        at: datetime,
-    ) -> Interface:
-        """Hand an interface's operator fields to another source (META-008, E.19).
-
-        Discovered interfaces start API-managed. This is the explicit
-        ownership transfer that lets a file annotation govern one (``vakr
-        interface claim``), or hands it back; the caller audits it (SEC-018).
-        Only ``managed_by`` and ``updated_at`` change.
-
-        Args:
-            interface_id: The interface.
-            owner: The new owning source.
-            expected_version: Version the caller read.
-            at: Change time (UTC), stored as ``updated_at``.
-
-        Returns:
-            Interface: The stored interface, with ``version`` incremented.
-
-        Raises:
-            NotFoundError: If the interface does not exist.
-            ConflictError: If ``expected_version`` is stale.
         """
         ...
 

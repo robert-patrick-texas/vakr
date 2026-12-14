@@ -21,18 +21,19 @@ Safety:
 
 Example:
     >>> sorted(n for n in dir(RegionRepository) if not n.startswith("_"))
-    ['add', 'get', 'list_page', 'update']
+    ['add', 'get', 'list_page', 'transfer_owner', 'update']
 """
 
 from typing import Protocol
 
 from vakr.domain.ids import RegionId
 from vakr.domain.regions import Region
-from vakr.ports.metadata.base import EntityRepository
+from vakr.ports.metadata.base import EntityRepository, HandedOver
 from vakr.ports.metadata.filters import NoFilter
 
 
-class RegionRepository(EntityRepository[Region, RegionId, NoFilter], Protocol):
+class RegionRepository(EntityRepository[Region, RegionId, NoFilter],
+                       HandedOver[Region, RegionId], Protocol):  # fmt: skip
     """Regions, listed by ``(name, id)``. Fixed fields: ``id``, ``managed_by``."""
 
 

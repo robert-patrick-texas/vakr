@@ -15,7 +15,7 @@ Example:
     >>> plan = apply_bundle(factory, bundle, Terms(), "cli:netops", clock)  # doctest: +SKIP
 """
 
-from collections.abc import Hashable
+from collections.abc import Hashable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any
@@ -24,12 +24,12 @@ from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.ids import AuditEventId, new_id
 from vakr.domain.source import HIRDIR
-from vakr.inventory.source.draft import Terms
 from vakr.inventory.source.plan_model import SourceChange, SourcePlan
 from vakr.inventory.source.planner import make_source_plan
 from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.settle import keys_of
 from vakr.inventory.source.stored import in_use, load_stored
+from vakr.inventory.source.terms import Terms
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -79,8 +79,9 @@ def _write(uow: MetadataUnitOfWork, plan: SourcePlan, actor: str, now: datetime)
     Raises:
         DomainError: From the repositories.
     """
-    moved = _put_aside(uow, plan)
-    for change in plan.changes:
+    changes = [_taken_back(uow, change, now) for change in plan.changes]
+    moved = _put_aside(uow, changes)
+    for change in changes:
         record: Any = change.record
         store: Any = getattr(uow, _STORES[change.kind])
         if change.stored is None:
@@ -112,12 +113,35 @@ def _unique(record: Any) -> dict[Hashable, str]:
     return keys
 
 
-def _put_aside(uow: MetadataUnitOfWork, plan: SourcePlan) -> set[Any]:
+def _taken_back(uow: MetadataUnitOfWork, change: SourceChange, now: datetime) -> SourceChange:
+    """Hand a record that vakr adopted to hirdir again, before anything else is written of it.
+
+    Args:
+        uow: The open unit of work.
+        change: The change.
+        now: When (UTC).
+
+    Returns:
+        SourceChange: The same, from the record as it is stored now.
+
+    Raises:
+        DomainError: From the repositories.
+    """
+    stored: Any = change.stored
+    if stored is None or change.kind == "interface" or stored.managed_by == HIRDIR:
+        return change  # an interface keeps its owner: hirdir decides its circuit alone
+    moved = getattr(uow, _STORES[change.kind]).transfer_owner(
+        stored.id, HIRDIR, expected_version=stored.version,
+        at=max(now, getattr(stored, "updated_at", now)))  # fmt: skip
+    return replace(change, stored=moved)
+
+
+def _put_aside(uow: MetadataUnitOfWork, plan: Sequence[SourceChange]) -> set[Any]:
     """Free each key that another record of the plan takes before its holder is written.
 
     Args:
         uow: The open unit of work.
-        plan: The plan.
+        plan: The changes of the plan.
 
     Returns:
         set[Any]: The IDs of the records that were written once already.
@@ -127,7 +151,7 @@ def _put_aside(uow: MetadataUnitOfWork, plan: SourcePlan) -> set[Any]:
     """
     moved = set()
     for kind in ("region", "site", "device"):
-        changes = [c for c in plan.changes if c.kind == kind]
+        changes = [c for c in plan if c.kind == kind]
         takes = {key: c.record.id for c in changes for key in _unique(c.record)}
         for change in changes:
             stored: Any = change.stored

@@ -61,7 +61,8 @@ class FileManagedError(OwnershipError):
         if owner.is_source:
             what = "its circuit" if entity == "interface" else "what this would change"
             self.args = (f"{entity} {name}: {self.source} decides {what}, so change it there "
-                         "(META-020)",)  # fmt: skip
+                         f"(META-020). If vakr doesn't follow {self.source} any more, run "
+                         "`vakr inventory adopt` first",)  # fmt: skip
             return
         where = "its [[interface_annotations]] entry" if entity == "interface" else "it"
         self.args = (f"{entity} {name} is managed by {owner.source}: change {where} there and "

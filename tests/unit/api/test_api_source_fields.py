@@ -224,7 +224,8 @@ def test_cfg020_a_refusal_names_hirdir_and_each_field(served: Served) -> None:
     answer = served.client.patch(url, json={"version": 1, "name": "x", "comment": "y"})
     body = answer.json()
     assert (answer.status_code, body["code"]) == (409, "managed_by_file")
-    why = "hirdir decides what this would change, so change it there (META-020)"
+    why = ("hirdir decides what this would change, so change it there (META-020). If vakr doesn't "
+           "follow hirdir any more, run `vakr inventory adopt` first")  # fmt: skip
     assert body["message"] == f"device edge1: {why}"
     assert [(f["field"], f["message"]) for f in body["fields"]] == [
         ("body.name", "managed by hirdir")]  # fmt: skip

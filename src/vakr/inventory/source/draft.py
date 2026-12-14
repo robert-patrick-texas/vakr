@@ -20,7 +20,7 @@ Example:
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from typing import Any
 from uuid import NIL, UUID
 
@@ -28,29 +28,13 @@ from vakr.domain.errors import ValidationError
 from vakr.domain.inventory import Device, Site
 from vakr.domain.regions import Region
 from vakr.domain.source import HIRDIR
-from vakr.inventory.guardrails import TargetPolicy
+from vakr.inventory.source.matches import Matches
 from vakr.inventory.source.plan_model import SourceNote, SourceWaiting
 from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.stored import Stored
+from vakr.inventory.source.terms import Terms
 
 KINDS = ("region", "site", "device", "interface")
-NOT_OURS = ("vakr manages this record, although it has a key in hirdir; confirm the match "
-            "with `vakr inventory match`")  # fmt: skip
-
-
-@dataclass(frozen=True, slots=True)
-class Terms:
-    """What the configuration says of a pull.
-
-    Attributes:
-        audience: The short name that vakr has in hirdir.
-        credential: The SNMP credential of a new device, if one is set.
-        targets: The networks that vakr may poll (15.5).
-    """
-
-    audience: str = "vakr"
-    credential: str | None = None
-    targets: TargetPolicy = field(default_factory=TargetPolicy)
 
 
 class Draft:
@@ -66,7 +50,7 @@ class Draft:
             ended, or whose record in the bundle vakr can't read.
         spoken: The IDs of the records of vakr's that the bundle holds in use, also where
             the one in the bundle waits. They give no name away.
-        fitted: The IDs of vakr's own records that a waiting one may be.
+        matches: The first matches, for a person to confirm.
         waiting: What waits, by kind and key.
         notes: What a person should know.
     """
@@ -90,7 +74,7 @@ class Draft:
         self.ended: set[UUID] = set()
         self.frozen: set[UUID] = set()
         self.spoken: set[UUID] = set()
-        self.fitted: set[UUID] = set()
+        self.matches = Matches()
         self.waiting: dict[tuple[str, str], SourceWaiting] = {}
         self.notes: list[SourceNote] = []
         self._placed: dict[tuple[str, str], UUID] = {}
@@ -111,6 +95,22 @@ class Draft:
         """
         return {"region": self.stored.regions, "site": self.stored.sites,
                 "device": self.stored.devices}[kind]  # fmt: skip
+
+    def free(self, kind: str) -> list[Any]:
+        """List the stored records that a person can still match, once the bundle's are spoken of.
+
+        Args:
+            kind: ``region``, ``site`` or ``device``.
+
+        Returns:
+            list[Any]: vakr's own without a key, and those that vakr adopted and whose key the
+            bundle doesn't hold in use: hirdir may have made the record again meanwhile.
+
+        Raises:
+            None
+        """
+        held = self.held(kind).values()
+        return [r for r in held if not r.hid or not (r.managed_by == HIRDIR or r.id in self.spoken)]
 
     def final(self, kind: str) -> dict[UUID, Any]:
         """Return the records of one kind as the plan would leave them.
@@ -185,11 +185,9 @@ class Draft:
         Raises:
             None
         """
-        if base.managed_by != HIRDIR:
-            self.wait(kind, hid, label, NOT_OURS)
-            return
         try:
-            record: Any = replace(base, **fields)
+            # vakr's own again after `adopt`: its key says that hirdir has it back (E.43 #33).
+            record: Any = replace(base, **{**fields, "managed_by": HIRDIR})
         except ValidationError as exc:
             self.wait(kind, hid, label, f"vakr can't store it: {exc}")
             return
@@ -198,7 +196,8 @@ class Draft:
         self._label[record.id] = (hid, label)
         self.spoken.add(record.id)
 
-    def wait(self, kind: str, hid: str, name: str, reason: str, *, at: str = "") -> None:
+    def wait(self, kind: str, hid: str, name: str, reason: str, *, at: str = "",
+             choice: bool = False) -> None:  # fmt: skip
         """Let a record of the bundle wait. The first reason stands.
 
         A stored one stays as it is, but for a stop from hirdir.
@@ -209,6 +208,7 @@ class Draft:
             name: The record as hirdir names it.
             reason: Why, and what a person does about it.
             at: The place, for a circuit, which may wait on one device and not on another.
+            choice: A person says which of vakr's records it is.
 
         Returns:
             None
@@ -216,7 +216,7 @@ class Draft:
         Raises:
             None
         """
-        self.waiting.setdefault((kind, hid + at), SourceWaiting(kind, name, hid, reason))
+        self.waiting.setdefault((kind, hid + at), SourceWaiting(kind, name, hid, reason, choice))
         if (stopped := self._stopped.get(self._placed.get((kind, hid), NIL))) is not None:
             self.wanted[kind][stopped.id] = stopped
 

@@ -16,13 +16,13 @@ Safety:
 Example:
     >>> read_record(Path("/nonexistent"))
     SourceRecord(tried_at=None, pulled_at=None, error=None, applied_at=None, applied_by=None, \
-applied_from=None, waiting=0)
+applied_from=None, waiting=0, fresh=())
 """
 
 import fcntl
 import json
 import os
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
@@ -38,6 +38,8 @@ RECORD_FILE = "source.json"
 LOCK_FILE = ".lock"
 _MAX_RECORD_BYTES = 64 * 1024
 _MAX_ERROR = 500  # characters
+MAX_FRESH = 1_000
+"""Records that a person called new and that no apply has added yet (E.43)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +54,7 @@ class SourceRecord:
         applied_by: Who.
         applied_from: When hirdir wrote the bundle that was applied last.
         waiting: How many records waited then.
+        fresh: The keys in hirdir of the records that a person called new (E.43 #10).
     """
 
     tried_at: str | None = None
@@ -61,6 +64,7 @@ class SourceRecord:
     applied_by: str | None = None
     applied_from: str | None = None
     waiting: int = 0
+    fresh: tuple[str, ...] = ()
 
 
 def stamp(moment: datetime) -> str:
@@ -101,8 +105,10 @@ def read_record(state_dir: Path) -> SourceRecord:
              if isinstance(value := found.get(name), str)}  # fmt: skip
     texts |= {name: value for name in ("tried_at", "pulled_at", "applied_at", "applied_from")
               if _is_moment(value := found.get(name))}  # fmt: skip
-    waiting = found.get("waiting")
-    return SourceRecord(**texts, waiting=waiting if isinstance(waiting, int) else 0)
+    waiting, fresh = found.get("waiting"), found.get("fresh")
+    keys = [key for key in fresh if isinstance(key, str)] if isinstance(fresh, list) else []
+    return SourceRecord(**texts, waiting=waiting if isinstance(waiting, int) else 0,
+                        fresh=tuple(keys[:MAX_FRESH]))  # fmt: skip
 
 
 def _is_moment(value: object) -> TypeGuard[str]:
@@ -140,9 +146,47 @@ def keep_record(state_dir: Path, **changes: str | int | None) -> SourceRecord:
         changes["error"] = why[:_MAX_ERROR]
     with _locked(state_dir):  # a pull and an apply may both change it
         record = replace(read_record(state_dir), **changes)
-        text = json.dumps(asdict(record), sort_keys=True)
-        _write(state_dir / FOLDER / RECORD_FILE, text.encode())
+        _write_record(state_dir, record)
     return record
+
+
+def keep_fresh(state_dir: Path, change: Callable[[frozenset[str]], frozenset[str]]) -> None:
+    """Change which records of hirdir's a person called new (E.43 #10).
+
+    Args:
+        state_dir: The state directory.
+        change: Takes the keys that are kept, and returns those to keep from now on.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: If there are too many.
+        OSError: If the file can't be written.
+    """
+    with _locked(state_dir):  # two commands at a time would lose an answer
+        record = read_record(state_dir)
+        fresh = change(frozenset(record.fresh))
+        if len(fresh) > MAX_FRESH:
+            raise ValueError(f"{MAX_FRESH} new records wait already; run `vakr inventory apply` "
+                             "first")  # fmt: skip
+        _write_record(state_dir, replace(record, fresh=tuple(sorted(fresh))))
+
+
+def _write_record(state_dir: Path, record: SourceRecord) -> None:
+    """Write the record, under the lock.
+
+    Args:
+        state_dir: The state directory.
+        record: The record.
+
+    Returns:
+        None
+
+    Raises:
+        OSError: If the file can't be written.
+    """
+    _write(state_dir / FOLDER / RECORD_FILE, json.dumps(asdict(record), sort_keys=True).encode())
 
 
 def keep_bundle(state_dir: Path, data: bytes) -> None:

@@ -22,6 +22,7 @@ from types import TracebackType
 from vakr.adapters.sqlite.metadata import specs_catalog as catalog
 from vakr.adapters.sqlite.metadata.audit import SqliteAuditRepository
 from vakr.adapters.sqlite.metadata.dashboards import SqliteDashboardRepository
+from vakr.adapters.sqlite.metadata.devices import SqliteDeviceRepository
 from vakr.adapters.sqlite.metadata.interfaces import SqliteInterfaceRepository
 from vakr.adapters.sqlite.metadata.kiosk import SqliteKioskTokenRepository
 from vakr.adapters.sqlite.metadata.login_failures import SqliteLoginFailureRepository
@@ -31,7 +32,7 @@ from vakr.adapters.sqlite.metadata.reviews import SqliteReviewRepository, change
 from vakr.adapters.sqlite.metadata.sessions import SqliteSessionRepository
 from vakr.adapters.sqlite.metadata.specs_interface import INTERFACE
 from vakr.adapters.sqlite.metadata.specs_inventory import DEVICE
-from vakr.adapters.sqlite.metadata.table import SqliteDeviceRepository, SqliteTable
+from vakr.adapters.sqlite.metadata.table import SqliteTable
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.adapters.sqlite.metadata.users import SqliteUserRepository
 from vakr.adapters.sqlite.pool import ConnectionPool

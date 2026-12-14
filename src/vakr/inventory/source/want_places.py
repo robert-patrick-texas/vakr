@@ -6,8 +6,8 @@ vakr ignores them (ADR-037, decision 2).
 
 Dependencies:
     vakr.lifecycle.configmerge: ``known_zone``, whether this host knows a time zone.
-    vakr.inventory.source.draft, fits, twins: The plan in the making, first matches, and
-        records of the bundle that can't all be in vakr.
+    vakr.inventory.source.draft, fits, propose, twins: The plan in the making, first
+        matches, and records of the bundle that can't all be in vakr.
 
 Safety:
     Pure, but for the host's list of time zones.
@@ -19,19 +19,22 @@ Example:
     ['Americas', 'Central']
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from uuid import UUID
 
 from vakr.domain.ids import RegionId, SiteId, new_id
 from vakr.domain.inventory import Site
+from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region, fold_case, join_path
 from vakr.domain.source import HIRDIR
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.fits import regions_that_fit, sites_that_fit
+from vakr.inventory.source.pairs import region_pairs, site_pairs
+from vakr.inventory.source.propose import ask
 from vakr.inventory.source.records import SourceRegion, SourceSite
 from vakr.inventory.source.settle import settle
 from vakr.inventory.source.status import RETIRED, odd
-from vakr.inventory.source.stored import by_hid, in_use
+from vakr.inventory.source.stored import by_hid
 from vakr.inventory.source.twins import twins
 from vakr.lifecycle.configmerge import known_zone
 
@@ -71,27 +74,30 @@ def parents_first(regions: Iterable[SourceRegion]) -> list[SourceRegion]:
     return sorted(listed, key=depth)
 
 
-def may_be(draft: Draft, kind: str, fits: dict[UUID, str]) -> str:
-    """Word why a new record waits for a person, and remember what it may be.
+def _look_up[P: (SourceRegion, SourceSite)](
+    draft: Draft, kind: str, here: list[P], known: Mapping[UUID, Region | Site]
+) -> list[P]:
+    """Speak of the places that vakr has by their key, and list those to compare with its own.
 
     Args:
         draft: The plan in the making.
-        kind: The kind of record.
-        fits: What agrees, by record of vakr's.
+        kind: ``region`` or ``site``.
+        here: The places of the bundle.
+        known: vakr's records by their key in hirdir.
 
     Returns:
-        str: The reason.
+        list[P]: The new ones, but for those that a person called new (E.43 #10).
 
     Raises:
         None
     """
-    draft.fitted.update(fits)
-    names = draft.held(kind)
-    listed = "; ".join(f"{names[key].name!r} (the same {what}"
-                       f"{'' if in_use(names[key]) else ', retired'})"
-                       for key, what in list(fits.items())[:5])  # fmt: skip
-    return (f"vakr may have this {kind} already: {listed}. Confirm it with "
-            "`vakr inventory match`")  # fmt: skip
+    for one in here:
+        if (now := known.get(UUID(one.id))) is not None:
+            draft.speak_of(kind, one.id, now)
+        elif odd(kind, one.record_status) is None:
+            draft.matches.new[one.id] = kind
+    asked = draft.matches.to_compare(kind, draft.terms.fresh)
+    return [one for one in here if one.id in asked]
 
 
 def want_regions(draft: Draft) -> None:
@@ -106,24 +112,27 @@ def want_regions(draft: Draft) -> None:
     Raises:
         None
     """
-    known, paths = by_hid(draft.stored.regions.values()), dict[str, tuple[str, ...]]()
+    known, matches = by_hid(draft.stored.regions.values()), draft.matches
     here = [one for one in parents_first(draft.bundle.regions) if one.record_status != RETIRED]
     same = twins("region", [(one.id, "name", (one.parent_id, fold_case(one.name)), one.name)
                             for one in here])  # fmt: skip
     for one in here:
-        if (now := known.get(UUID(one.id))) is not None:
-            draft.speak_of("region", one.id, now)
+        matches.paths[one.id] = (*matches.paths.get(one.parent_id or "", ()), one.name)
+    asked = _look_up(draft, "region", here, known)
+    matches.compare("region", regions_that_fit(
+        {one.id: matches.paths[one.id] for one in asked},
+        RegionTree(draft.stored.regions.values()), draft.free("region")))  # fmt: skip
     for one in here:
-        paths[one.id] = (*paths.get(one.parent_id or "", ()), one.name)
         now = known.get(UUID(one.id))
         parent = draft.place("region", one.parent_id)
         why = odd("region", one.record_status)
         why = f"{why}, so nothing changes" if why else same.get(one.id)
+        if why is None and (fits := matches.fits["region"].get(one.id)):
+            ask(draft, "region", one,
+                region_pairs(draft, one, draft.stored.regions[next(iter(fits))]))  # fmt: skip
+            continue
         if why is None and one.parent_id is not None and parent is None:
             why = "the region that it is in waits, or has ended"
-        if why is None and now is None and (
-                fits := regions_that_fit(paths[one.id], one, draft.stored.regions)):  # fmt: skip
-            why = may_be(draft, "region", fits)
         if why is not None:
             draft.wait("region", one.id, one.name, why)
             continue
@@ -148,20 +157,20 @@ def want_sites(draft: Draft) -> None:
     Raises:
         None
     """
-    known = by_hid(draft.stored.sites.values())
+    known, matches = by_hid(draft.stored.sites.values()), draft.matches
     here = [one for one in draft.bundle.sites if one.record_status != RETIRED]
     same = twins("site", [(one.id, "name", (one.region_id, one.name), one.name) for one in here])
-    for one in here:
-        if (now := known.get(UUID(one.id))) is not None:
-            draft.speak_of("site", one.id, now)
+    asked = _look_up(draft, "site", here, known)
+    matches.compare("site", sites_that_fit(asked, draft.free("site")))
     for one in here:
         now, region = known.get(UUID(one.id)), draft.place("region", one.region_id)
         why = odd("site", one.record_status)
         why = f"{why}, so nothing changes" if why else same.get(one.id)
+        if why is None and (fits := matches.fits["site"].get(one.id)):
+            ask(draft, "site", one, site_pairs(draft, one, draft.stored.sites[next(iter(fits))]))
+            continue
         if why is None and one.region_id is not None and region is None:
             why = "its region waits, or has ended"
-        if why is None and now is None and (fits := sites_that_fit(one, draft.stored.sites)):
-            why = may_be(draft, "site", fits)
         if why is not None:
             draft.wait("site", one.id, one.name, why)
             continue

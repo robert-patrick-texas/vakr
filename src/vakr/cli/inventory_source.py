@@ -41,15 +41,15 @@ from vakr.inventory.errors import InventoryError
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.reads import all_devices, all_regions, all_sites
 from vakr.inventory.source.apply import apply_bundle
+from vakr.inventory.source.kept import read_record
 from vakr.inventory.source.plan_model import SourcePlan
 from vakr.inventory.source.planner import make_source_plan
 from vakr.inventory.source.pull import PullError, applied, last_bundle
+from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.render import source_dict, source_lines
-from vakr.inventory.source.settings import (
-    source_settings,
-    source_terms,
-)
+from vakr.inventory.source.settings import source_settings, source_terms
 from vakr.inventory.source.stored import Stored, load_stored
+from vakr.inventory.source.terms import Terms
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 from vakr.query.settings import zone_from_config
@@ -165,6 +165,25 @@ def _file_owns_something() -> bool:
         store.close()
 
 
+def kept_source(config: EffectiveConfig) -> tuple[Bundle | None, Terms]:
+    """Return the bundle that the node keeps, and the terms of a plan.
+
+    Args:
+        config: The effective configuration.
+
+    Returns:
+        tuple[Bundle | None, Terms]: The bundle, ``None`` before the first good pull; and the
+        terms, with what a person called new.
+
+    Raises:
+        PullError: If the kept bundle can't be used.
+        ValueError: When a setting is wrong.
+    """
+    state_dir, settings = InstallPaths.from_environment().state_dir, configured_source(config)
+    bundle = last_bundle(settings, state_dir, SystemClock())
+    return bundle, source_terms(config, settings, read_record(state_dir).fresh)
+
+
 def source_part(config: EffectiveConfig, *, write: bool) -> Part:
     """Plan the kept bundle, or apply it.
 
@@ -181,9 +200,7 @@ def source_part(config: EffectiveConfig, *, write: bool) -> Part:
         DomainError: If storage fails or refuses a write.
     """
     paths, clock = InstallPaths.from_environment(), SystemClock()
-    settings = configured_source(config)
-    bundle = last_bundle(settings, paths.state_dir, clock)
-    terms = source_terms(config, settings)
+    bundle, terms = kept_source(config)
     if bundle is None:
         why = "no bundle yet; run `vakr inventory pull`"
         return Part([f"hirdir: {why}"], {"error": why}, EXIT_INVALID if write else EXIT_OK)

@@ -67,6 +67,23 @@ class One:
         """
         return self.said.address or self.said.fqdn
 
+    @property
+    def own(self) -> AdminState:
+        """Vakr's own state, once hirdir has the device in use.
+
+        Args:
+            None
+
+        Returns:
+            AdminState: The stored one. Only hirdir ends its devices, so one that vakr retired
+            while it was vakr's own is taken up again.
+
+        Raises:
+            None
+        """
+        own = self.stored.own_admin_state if self.stored else AdminState.ENABLED
+        return AdminState.ENABLED if own is AdminState.RETIRED else own
+
 
 def places(draft: Draft, cases: dict[str, Case], lines: Lines) -> Iterator[One]:
     """Find which of vakr's devices each device of the bundle is.
@@ -90,8 +107,9 @@ def places(draft: Draft, cases: dict[str, Case], lines: Lines) -> Iterator[One]:
             continue
         before = (known[k] for k in lines.before(one.id, stop=live) if k in known and k not in live)
         stored = known.get(one.id) or next(before, None)
-        if stored is None and cases[one.id].state is AdminState.RETIRED:
-            continue  # vakr never had it, so there is nothing to retire
+        ours = stored is None or stored.managed_by != HIRDIR
+        if ours and cases[one.id].state is AdminState.RETIRED:
+            continue  # vakr never had it, or manages it itself: hirdir retires only its own
         yield One(one, cases[one.id].state, stored, None if stored else _known_as(draft, one))
 
 
@@ -131,8 +149,7 @@ def claims(here: list[One]) -> Iterator[Claim]:
     """
     for one in here:
         yield one.said.id, "name", one.said.name, one.said.name
-        own = one.stored.own_admin_state if one.stored else AdminState.ENABLED
-        if one.address is not None and stricter(own, one.state) in POLLED:
+        if one.address is not None and stricter(one.own, one.state) in POLLED:
             yield one.said.id, "address", one.address.lower(), one.address
 
 
@@ -197,6 +214,8 @@ def stopped(one: One) -> Device | None:
     """
     if one.stored is None or one.state is None or one.state in POLLED:
         return None
+    if one.stored.managed_by != HIRDIR:
+        return None  # vakr's own again after `adopt`: it passes back whole, or not at all
     had = one.stored.from_source
     if stricter(had.admin_state or AdminState.ENABLED, one.state) is had.admin_state:
         return None

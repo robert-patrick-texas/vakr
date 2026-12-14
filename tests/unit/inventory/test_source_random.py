@@ -2,12 +2,15 @@
 
 hirdir's side is made up: devices come, change, swap what they have, are
 replaced, end and come back; so do sites, regions and circuits, and a few
-words and addresses are wrong. After each bundle these must hold:
+words and addresses are wrong. vakr has records of its own, and a person
+confirms matches, pairs records by hand, undoes them, calls some new, leaves hirdir and comes
+back. After each bundle these must hold:
 
 - the store takes the plan, and a second apply changes nothing;
 - the order of the bundle makes no difference;
 - a device that vakr polls stops only where the bundle says so;
-- what vakr manages itself stays as it was;
+- what vakr manages itself stays as it was, unless it has its match and comes back;
+- a match or leaving hirdir changes no state, no name and no address;
 - no line of the plan says that something changes without saying what.
 
 Dependencies:
@@ -19,6 +22,7 @@ Example:
 """
 
 import copy
+from dataclasses import replace
 from pathlib import Path
 from random import Random
 from typing import Any
@@ -29,6 +33,7 @@ from tests.contract import contract_samples as samples
 from tests.unit.inventory.source_small import H, Row, circuit, device, doc, region, site, tomb
 from tests.unit.inventory.source_worlds import World
 from tests.unit.replication.repl_testkit import open_store
+from vakr.domain.enums import AdminState
 from vakr.domain.inventory import Device
 from vakr.domain.source import HIRDIR
 from vakr.inventory.reads import all_devices
@@ -225,9 +230,46 @@ def devices(world: World) -> dict[Any, Device]:
         return {d.id: d for d in all_devices(uow)}
 
 
-@pytest.mark.parametrize("seed", range(40))
+def person(world: World, dice: Random, bundle: Row) -> None:
+    """Let a person do one thing between two bundles, or nothing.
+
+    Args:
+        world: The store.
+        dice: Decides what.
+        bundle: The bundle that the node keeps.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If it changed more than owners and keys.
+    """
+    plan, before, what = world.plan(bundle), devices(world), dice.random()
+    new, mine = sorted(plan.new), sorted(d.name for d in before.values() if d.id in plan.free)
+    if what < 0.25:
+        assert len(world.match(bundle)) == sum(p.sure for p in plan.proposals)
+    elif what < 0.45 and plan.proposals:
+        assert world.match(bundle, dice.choice(plan.proposals).hid)
+    elif what < 0.55 and "device" in plan.new.values() and mine:
+        hid = dice.choice([key for key in new if plan.new[key] == "device"])
+        assert len(world.match(bundle, hid, dice.choice(mine))) == 1
+    elif what < 0.65 and new:
+        world.terms = replace(world.terms, fresh=world.terms.fresh | {dice.choice(new)})
+    elif what < 0.75:
+        world.adopt()
+        assert world.adopt() == {}
+        assert all(d.managed_by != HIRDIR for d in devices(world).values())
+    elif what < 0.85 and (joined := [d for d in before.values() if d.hid is not None]):
+        assert world.undo(str(dice.choice(joined).hid))
+    for key, now in devices(world).items():
+        was = before[key]
+        same = ("name", "poll_address", "admin_state", "site_id", "credential_ref", "tags")
+        assert all(getattr(now, f) == getattr(was, f) for f in same)
+
+
+@pytest.mark.parametrize("seed", range(60))
 def test_meta018_any_sequence_of_bundles(seed: int, tmp_path: Path) -> None:
-    """META-018, CFG-018: see the module's text for what must hold.
+    """META-018, CFG-018, CFG-019, CFG-024: see the module's text for what must hold.
 
     Args:
         seed: Makes the sequence.
@@ -242,7 +284,12 @@ def test_meta018_any_sequence_of_bundles(seed: int, tmp_path: Path) -> None:
     dice = Random(seed)  # noqa: S311  # a test's dice, not a secret
     store, factory = open_store(tmp_path / "east.db")
     world, hirdir = World(factory), Hirdir(dice)
-    world.store(samples.device("n1", poll_address="192.0.2.5"), samples.site("n2", code="c1-1"))
+    far = samples.site("n2", code="c1-1")
+    world.store(far, samples.site("n3", code=None), samples.region("n1-1", code=None),
+                samples.region("N2-2", code="x"), samples.device("n1", poll_address="192.0.2.5"),
+                samples.device("n2", poll_address="N4", site_id=far.id),
+                samples.device("n4", poll_address="192.0.2.2",
+                               own_admin_state=AdminState.RETIRED))  # fmt: skip
     for turn in range(6):
         for _ in range(dice.randrange(2, 9)):
             hirdir.step()
@@ -250,16 +297,18 @@ def test_meta018_any_sequence_of_bundles(seed: int, tmp_path: Path) -> None:
             if one.hid is not None and dice.random() < 0.3 and f"{one.id}" not in world.ported:
                 world.ported.add(f"{one.id}")
                 world.port(one.name, "GigabitEthernet0/0/1")
-        bundle, before = hirdir.bundle(), devices(world)
+        bundle = hirdir.bundle()
         other = {k: rows[::-1] if isinstance(rows, list) else rows for k, rows in bundle.items()}
         where = f"seed {seed}, bundle {turn}"
         assert shape(world.plan(bundle)) == shape(world.plan(other)), where
+        person(world, dice, bundle)
+        before = devices(world)
         done = world.apply(bundle)
         assert all(c.details for c in done.changes if c.step is Step.UPDATE), where
         after = devices(world)
         for key, was in before.items():
             now = after[key]
-            if was.managed_by != HIRDIR:
+            if was.managed_by != HIRDIR and (was.hid is None or now.managed_by != HIRDIR):
                 assert now == was, where
             elif was.admin_state in POLLED and now.admin_state not in POLLED:
                 assert stops(bundle, str(was.hid)), f"{where}: {was.name}"

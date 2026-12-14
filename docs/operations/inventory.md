@@ -187,6 +187,8 @@ default_credential = "network-v2c"  # what a new device gets; empty: vakr only p
 
 If hirdir uses a certificate of your own CA, trust that CA with `sudo vakr tls trust-ca FILE` ([how](updates.md#trusting-the-ca)). If vakr can't reach hirdir, `bundle` can be the absolute path of a file that you copy to the host. The `vakr` user must be able to read it. `vakr config validate` checks these settings, and [the configuration reference](configuration.md) lists them.
 
+**If vakr holds devices already,** read [Joining a vakr that runs already](#joining-a-vakr-that-runs-already) before the first apply.
+
 **Use it.** Three commands, on the primary. A peer refuses them and names its primary.
 
 | Command | What it does | Changes the inventory? |
@@ -214,12 +216,61 @@ A problem in `inventory.toml` doesn't hold the bundle back, nor the other way ro
 | The plan says | What to do |
 |---|---|
 | the device has no interface of that name yet | Nothing, if the device is new: the circuit lands at the first apply after its discovery. Otherwise correct the interface in hirdir |
-| vakr may have it already | vakr has a record of its own with the same name, code or address. It stays as it is and is still polled. A command to join the two comes in a later release. vakr doesn't compare a device's `sysName` yet: if that is all the two have in common, the device is added a second time |
+| vakr may have it already | vakr has a record of its own with the same name, code or address. It stays as it is and is still polled. [Confirm the match](#joining-a-vakr-that-runs-already) |
 | another device in hirdir has the same name or address too | Correct one of them in hirdir; both wait until then |
 | vakr still polls a device that hirdir doesn't give it any more, and that one has the name or the address | Disable that one in vakr |
 | vakr can't store a text, such as a carrier with a space at its end | Correct the text in hirdir |
 | its site, its region or its device waits | Settle that one first |
 | the address is outside the allowed networks | Change the address in hirdir, or the [target guardrails](#target-guardrails) |
+
+### Joining a vakr that runs already
+
+A vakr that has run alone holds the same devices and sites as hirdir, and neither knows it. Until you confirm which is which, vakr changes nothing of its own and polls on.
+
+1. In hirdir, tick vakr's box on each device that vakr watches. Then run `vakr inventory pull`.
+2. Run `vakr inventory match`. It shows each record of hirdir's beside the one of vakr's that it may be, and what hirdir would change:
+
+```text
+$ sudo vakr inventory match
+to confirm (3):
+  site Example Alpha is vakr's 'Alpha'? The same code
+      name: Alpha -> Example Alpha
+      vakr inventory match 0193a8e2-…
+  device exa-rtr-01 is vakr's 'edge1'? The same address
+      name: edge1 -> exa-rtr-01
+      vakr inventory match 0193a8e2-…
+  device exa-rtr-02 is vakr's 'edge2'? The same name
+      address: 192.0.2.2 -> 192.0.2.9
+      vakr inventory match 0193a8e2-…
+  if the two are not the same: vakr inventory match --new HID
+`vakr inventory match --all` confirms 2 of 3: those where only the name differs, or where vakr has no value
+```
+
+3. Confirm them. A match changes nothing yet but the owner of the record.
+
+| Command | What it does |
+|---|---|
+| `vakr inventory match --all` | Confirms every match where only the name differs, or where vakr has no value. It leaves out a device that would stop or start |
+| `vakr inventory match HID` | Confirms one. Look twice where the address or the site differs: the match may be wrong |
+| `vakr inventory match HID NAME` | Pairs two records that vakr did not propose. For a site or a region, `NAME` can be the code or the path |
+| `vakr inventory match --new HID` | Says that vakr doesn't have this one. The next apply adds it |
+| `vakr inventory match --undo HID` | Takes a match back. The record is vakr's own again, as it is now, and both can be matched again |
+
+4. Run `vakr inventory plan` and read what hirdir would change. Is a match wrong? Take it back with `--undo` now: after an apply, the name, address and site that hirdir gave stay until you change them. Then run `vakr inventory apply`.
+5. Run `vakr inventory match` once more. A circuit that you typed in vakr, and that hirdir has with other values, is listed now. Confirm each one by its key, and hirdir's values replace yours at the next apply.
+
+- **A matched device keeps** its graphs, credential, tags, groups, comment and intervals, and misses no poll. Its name, address, site and circuits come from hirdir from then on.
+- **A device that you had retired** in vakr is compared too. If you confirm it, the next apply takes it up again.
+- **A device with no match stays yours.** It is polled as before, and the plan lists it. vakr doesn't compare a device's `sysName`. Look through that list before the first apply: if hirdir has the device under another name and address, pair the two by hand, or vakr adds it a second time.
+- **A device from `inventory.toml`** passes to hirdir too. Take its entry out of the file afterwards, with its `[[interface_annotations]]`, or vakr refuses the file. The command names each one. If hirdir renamed a site, use its new name where other devices of the file name it.
+
+### Leaving hirdir
+
+Take `[inventory.source]` out of `config.toml`, on both nodes of a pair, then run `vakr inventory adopt` on the primary. vakr manages the regions, sites, devices and circuits again, and an admin can change them. A device's host name, FQDN, operator and form stay as hirdir gave them last; vakr has no edit for those. Each device keeps the state it had, so nothing starts or stops. Until you run it, the fields that hirdir decided stay closed.
+
+If you set hirdir up again later, no match is needed: the next plan shows each record that goes back to hirdir, and what you changed meanwhile that hirdir would set back. A record that hirdir ended in the meantime stays yours. A device that hirdir had stopped before you left stays stopped, and the plan says so: start it in vakr.
+
+### Day to day
 
 **What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. A site that hirdir closed is retired in vakr as soon as no other device is at it. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
 

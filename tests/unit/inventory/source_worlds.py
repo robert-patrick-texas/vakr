@@ -16,6 +16,7 @@ Example:
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 from tests.contract import contract_samples as samples
 from tests.unit.inventory.source_bundles import raw, replacement
@@ -27,11 +28,14 @@ from vakr.domain.source import HIRDIR
 from vakr.inventory.reads import all_devices, all_regions, all_sites, device_interfaces
 from vakr.inventory.source.apply import apply_bundle
 from vakr.inventory.source.bundle import check_pull, read_bundle
-from vakr.inventory.source.draft import Terms
+from vakr.inventory.source.join import confirm
+from vakr.inventory.source.leave import adopt, undo
+from vakr.inventory.source.pick import Pick
 from vakr.inventory.source.plan_model import SourcePlan
 from vakr.inventory.source.planner import make_source_plan
 from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.stored import load_stored
+from vakr.inventory.source.terms import Terms
 from vakr.ports.clock import ManualClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -108,6 +112,53 @@ class World:
         done = apply_bundle(self.uow, pulled(doc), self.terms, "cli:netops", self.clock)
         assert self.plan(doc).changes == ()
         return done
+
+    def match(self, doc: dict[str, Any], hid: str | None = None, name: str | None = None
+              ) -> list[str]:  # fmt: skip
+        """Confirm first matches, as ``vakr inventory match`` does.
+
+        Args:
+            doc: The bundle's JSON objects.
+            hid: One match; every sure one when left out.
+            name: vakr's record, where the two were not proposed.
+
+        Returns:
+            list[str]: The matches that were made, such as ``device 'edge1' = exa-rtr-01``.
+
+        Raises:
+            MatchError: If that match is not open.
+        """
+        pick = None if hid is None else Pick(hid, name)
+        done = confirm(self.uow, pulled(doc), self.terms, "cli:netops", self.clock, pick)
+        return [f"{j.match.kind} {j.match.label} = {j.match.name}" for j in done]
+
+    def undo(self, hid: str) -> str | None:
+        """Take a match back, as ``vakr inventory match --undo`` does.
+
+        Args:
+            hid: The key in hirdir.
+
+        Returns:
+            str | None: vakr's record, if one had the key.
+
+        Raises:
+            DomainError: If the store refuses a write.
+        """
+        return undo(self.uow, UUID(hid), "cli:netops", self.clock)
+
+    def adopt(self) -> dict[str, int]:
+        """Give every record back to vakr, as ``vakr inventory adopt`` does.
+
+        Args:
+            None
+
+        Returns:
+            dict[str, int]: How many of each kind.
+
+        Raises:
+            DomainError: If the store refuses a write.
+        """
+        return dict(adopt(self.uow, "cli:netops", self.clock))
 
     def store(self, *records: Region | Site | Device | Interface) -> None:
         """Store records as they are.

@@ -1,4 +1,4 @@
-"""The plan of a bundle as text and as JSON, in the form of the file's plan (META-018).
+"""The plan of a bundle, and its open matches, as text and as JSON (META-018, META-019).
 
 Dependencies:
     vakr.inventory.source.plan_model: The plan.
@@ -81,4 +81,57 @@ def source_dict(plan: SourcePlan) -> dict[str, Any]:
         "waiting": [{"kind": w.kind, "name": w.name, "hid": w.hid, "reason": w.reason}
                     for w in plan.waiting],
         "notes": [{"kind": n.kind, "name": n.name, "text": n.text} for n in plan.notes],
+    }  # fmt: skip
+
+
+def match_lines(plan: SourcePlan) -> list[str]:
+    """Render the first matches that wait for a person.
+
+    Args:
+        plan: The plan.
+
+    Returns:
+        list[str]: One line for each, what would change under it, and what to run.
+
+    Raises:
+        None
+    """
+    unclear = [w for w in plan.waiting if w.choice]
+    if not plan.proposals and not unclear:
+        return ["no match to confirm"]
+    lines = [f"to confirm ({len(plan.proposals)}):"] if plan.proposals else []
+    for p in plan.proposals:
+        lines.append(f"  {p.kind} {p.name} is vakr's {p.label}? The same {p.agrees}")
+        lines += [f"      {change}" for change in p.differs]
+        lines.append(f"      vakr inventory match {p.hid}")
+    if any(p.kind != "circuit" for p in plan.proposals):
+        lines.append("  if the two are not the same: vakr inventory match --new HID")
+    if unclear:
+        lines.append(f"to choose ({len(unclear)}):")
+        lines += [f"  {w.kind} {w.name}: {w.reason}" for w in unclear]
+    if sure := sum(p.sure for p in plan.proposals):
+        of = f"{sure} of {len(plan.proposals)}"
+        lines.append(f"`vakr inventory match --all` confirms {of}: those where only the name "
+                     "differs, or where vakr has no value")  # fmt: skip
+    return [plain(line) for line in lines]
+
+
+def match_dict(plan: SourcePlan) -> dict[str, Any]:
+    """Render the first matches as JSON-compatible data.
+
+    Args:
+        plan: The plan.
+
+    Returns:
+        dict[str, Any]: ``proposals`` and ``choices``.
+
+    Raises:
+        None
+    """
+    return {
+        "proposals": [{"kind": p.kind, "name": p.name, "hid": p.hid, "id": str(p.record.id),
+                       "label": p.label, "agrees": p.agrees, "differs": list(p.differs),
+                       "sure": p.sure} for p in plan.proposals],
+        "choices": [{"kind": w.kind, "name": w.name, "hid": w.hid, "reason": w.reason}
+                    for w in plan.waiting if w.choice],
     }  # fmt: skip

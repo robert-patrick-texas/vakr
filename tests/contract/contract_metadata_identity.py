@@ -27,6 +27,7 @@ from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.paging import PageRequest
 from vakr.domain.reviews import IdentityReview, ReviewState
+from vakr.domain.source import HIRDIR
 from vakr.ports.metadata import MetadataUnitOfWorkFactory, ReviewFilter
 
 
@@ -222,6 +223,41 @@ class MetadataIdentityContract:
             assert uow.interfaces.get(one.id) == moved
             back = uow.interfaces.transfer_owner(one.id, API_MANAGED, expected_version=2, at=later)
             assert back.managed_by == API_MANAGED
+
+    def test_meta019_places_and_devices_pass_to_another_owner(
+        self, metadata_uow_factory: MetadataUnitOfWorkFactory
+    ) -> None:
+        """META-019, E.43: the same holds for a region, a site and a device, also a retired one.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        region = s.region(retired=True)
+        site, device, later = s.site(), s.device(comment="ours"), s.T0 + s.MINUTE
+        kinds: tuple[tuple[str, Any], ...] = (
+            ("regions", region), ("sites", site), ("devices", device))  # fmt: skip
+        with metadata_uow_factory() as uow:
+            for name, record in kinds:
+                getattr(uow, name).add(record)
+            uow.commit()
+        with metadata_uow_factory() as uow:
+            for name, record in kinds:
+                store = getattr(uow, name)
+                with pytest.raises(NotFoundError):
+                    store.transfer_owner(new_id(DeviceId), HIRDIR, expected_version=1,
+                                         at=later)  # fmt: skip
+                with pytest.raises(ConflictError):
+                    store.transfer_owner(record.id, HIRDIR, expected_version=2, at=later)
+                moved = store.transfer_owner(record.id, HIRDIR, expected_version=1, at=later)
+                when = {"updated_at": later} if name == "devices" else {}
+                assert moved == replace(record, managed_by=HIRDIR, version=2, **when)
+                assert store.get(record.id) == moved
 
     def test_change_counter_grows_on_every_change(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory

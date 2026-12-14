@@ -16,7 +16,8 @@ Example:
     'no changes'
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -72,12 +73,40 @@ class SourceWaiting:
         name: The record as hirdir names it.
         hid: Its key in hirdir.
         reason: Why it waits, and what a person does about it.
+        choice: More than one record of vakr's may be this one, so a person says which.
     """
 
     kind: str
     name: str
     hid: str
     reason: str
+    choice: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SourceProposal:
+    """A record of hirdir's and the one of vakr's that it may be, for a person to confirm.
+
+    Attributes:
+        kind: ``region``, ``site``, ``device`` or ``circuit``.
+        name: The record as hirdir names it.
+        hid: Its key in hirdir.
+        record: vakr's record; for a circuit, the interface that it was typed on.
+        label: vakr's record as a person knows it.
+        agrees: What the two share, such as ``name and address``; empty for a pair that a
+            person made by hand.
+        differs: What the next apply would change, one item for each field.
+        sure: ``vakr inventory match --all`` takes it too (E.43 #10).
+    """
+
+    kind: str
+    name: str
+    hid: str
+    record: Record
+    label: str
+    agrees: str
+    differs: tuple[str, ...]
+    sure: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +135,9 @@ class SourcePlan:
         waiting: What can't be applied yet, in the bundle's order within its kind.
         notes: What a person should know.
         unchanged: How many records agree already.
+        proposals: The first matches that a person can confirm (META-019).
+        new: The kind of each record of hirdir's that vakr has no record of, by its key.
+        free: The IDs of vakr's regions, sites and devices that have no match yet.
     """
 
     source: str
@@ -114,6 +146,9 @@ class SourcePlan:
     waiting: tuple[SourceWaiting, ...] = ()
     notes: tuple[SourceNote, ...] = ()
     unchanged: int = 0
+    proposals: tuple[SourceProposal, ...] = ()
+    new: Mapping[str, str] = field(default_factory=dict)
+    free: frozenset[UUID] = frozenset()
 
     @property
     def summary(self) -> str:

@@ -29,6 +29,7 @@ from vakr.inventory.interface_names import interface_key, same_interface
 from vakr.inventory.source.circuit_notes import annotation, cleared, contradicted, typed
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.landings import Landing, landings
+from vakr.inventory.source.plan_model import SourceProposal
 from vakr.inventory.source.records import SourceCircuit
 from vakr.inventory.source.status import ENDS, RETIRED, UNKNOWN_END, odd
 
@@ -115,6 +116,9 @@ def _land(draft: Draft, landing: Landing, name: str) -> str | None:
     if device is None:
         waits = ("device", landing.device_id) in draft.waiting
         return f"the device {name} waits" if waits else None
+    holder = draft.wanted["device"].get(device) or draft.stored.devices[device]
+    if holder.managed_by != HIRDIR:
+        return f"the device {name} waits"  # vakr adopted it, and it can't pass back yet
     found = same_interface(draft.stored.interfaces.get(device, ()), landing.interface,
                            lambda i: i.if_name)  # fmt: skip
     if len(found) == 1:
@@ -145,9 +149,12 @@ def _put(draft: Draft, landing: Landing, port: Interface, name: str) -> str | No
     except ValidationError as exc:
         return f"vakr can't store it on {name} {port.if_name}: {exc}; correct it in hirdir"
     if port.annotation.circuit_hid is None and (differs := contradicted(port.annotation, want)):
-        return (f"{name} {port.if_name} has a circuit that was typed in vakr, and hirdir says "
-                f"otherwise: {'; '.join(differs)}. Confirm it with "
-                "`vakr inventory match`")  # fmt: skip
+        where, hid = f"{name} {port.if_name}", landing.circuit.id
+        draft.matches.proposals["circuit", hid, str(port.id)] = SourceProposal(
+            "circuit", circuit_label(landing.circuit), hid, port, where, "interface", differs,
+            sure=False)  # fmt: skip
+        return (f"{where} has a circuit that was typed in vakr, and hirdir says otherwise: "
+                f"{'; '.join(differs)}. Confirm it with `vakr inventory match {hid}`")  # fmt: skip
     draft.wanted["interface"][port.id] = replace(port, annotation=want)
     return None
 
@@ -218,7 +225,7 @@ def _say_the_rest(draft: Draft, unread: set[str], waits: set[Place]) -> None:
             if key is None and (device, interface_key(port.if_name)) in busy:
                 continue
             if key is None and typed(port.annotation):
-                text = "its circuit was typed in vakr, and hirdir has none there; it stays"
+                text = "its circuit is vakr's own, and hirdir has none there; it stays"
             elif key is not None and str(key) in ended:
                 text = f"its circuit: {UNKNOWN_END}"
             elif key is not None and str(key) not in live:

@@ -2,109 +2,174 @@
 
 Compared once, for records that don't carry each other's key yet (E.43 #8): a
 region by its path, else its name; a site by its code, else its name; a device
-by vakr's ID in hirdir's registration, by its names and by its address. Capitals
-don't count. vakr's retired records are compared too.
+by vakr's ID in hirdir's registration, else by its names and by its address.
+Capitals don't count. vakr's retired records are compared too.
+
+The stronger key decides: a record of vakr's that one of hirdir's has by its
+path, its code or its ID is not compared by its name with the others (E.43 #9).
 
 A fit is no match. A person confirms each one, and until then the record waits.
 
 Dependencies:
-    vakr.inventory.source.records, stored: Both sides.
+    vakr.inventory.source.records: hirdir's side.
 
 Safety:
-    Pure.
+    Pure. Each side is read once, so the time grows with the number of records alone.
 
 Example:
-    >>> from vakr.inventory.source.records import SourceSite
-    >>> sites_that_fit(SourceSite("s1", None, "Example Alpha", "exa"), {})
+    >>> sites_that_fit([SourceSite("s1", None, "Example Alpha", "exa")], [])
     {}
 """
 
-from collections.abc import Collection, Mapping
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from uuid import UUID
 
 from vakr.domain.inventory import Device, Site
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
-from vakr.inventory.source.records import SourceDevice, SourceRegion, SourceSite
+from vakr.inventory.source.records import SourceDevice, SourceSite
+
+type Found = dict[str, dict[UUID, str]]
+"""By the key in hirdir of each new record: what agrees, by the record of vakr's that fits."""
+
+type _Keys = Iterator[tuple[str, object]]
+"""The words for what may agree, such as ``name``, each with the value that is compared."""
 
 
 def regions_that_fit(
-    path: Collection[str], region: SourceRegion, stored: Mapping[UUID, Region]
-) -> dict[UUID, str]:
-    """Find the regions of vakr's that may be one of hirdir's.
+    paths: Mapping[str, Sequence[str]], tree: RegionTree, free: Iterable[Region]
+) -> Found:
+    """Find the regions of vakr's that may be one of hirdir's: by path, else by name.
 
     Args:
-        path: The names on its path in hirdir, the top one first and its own last.
-        region: The region in hirdir.
-        stored: vakr's regions.
+        paths: The names on each new region's path, the top one first and its own last, by
+            the region's key in hirdir.
+        tree: vakr's regions, for their paths.
+        free: Those that have no match yet.
 
     Returns:
-        dict[UUID, str]: What agrees, by region: those with the path, else with the name.
+        Found: What agrees; nothing for a region that none of vakr's fits.
 
     Raises:
         None
     """
-    free = [r for r in stored.values() if r.hid is None]
-    tree, wanted = RegionTree(stored.values()), [n.casefold() for n in path]
-    same: dict[UUID, str] = {}
-    for r in free:
-        if [n.casefold() for n in tree.names(r.id)] == wanted:
-            same[r.id] = "path"
-    if not same:
-        same.update((r.id, "name") for r in free if r.name.casefold() == region.name.casefold())
-    return same
+    folded = {hid: tuple(n.casefold() for n in path) for hid, path in paths.items()}
+    own = {r.id: tuple(n.casefold() for n in tree.names(r.id)) for r in free}
+    strong = _agree({hid: [("path", path)] for hid, path in folded.items()},
+                    {key: [("path", path)] for key, path in own.items()})  # fmt: skip
+    return _then(strong, {hid: [("name", path[-1])] for hid, path in folded.items()},
+                 {key: [("name", path[-1])] for key, path in own.items()})  # fmt: skip
 
 
-def sites_that_fit(site: SourceSite, stored: Mapping[UUID, Site]) -> dict[UUID, str]:
-    """Find the sites of vakr's that may be one of hirdir's.
+def sites_that_fit(new: Iterable[SourceSite], free: Sequence[Site]) -> Found:
+    """Find the sites of vakr's that may be one of hirdir's: by code, else by name.
 
     Args:
-        site: The site in hirdir.
-        stored: vakr's sites.
+        new: The sites of hirdir's that vakr has no record of.
+        free: vakr's sites that have no match yet.
 
     Returns:
-        dict[UUID, str]: What agrees, by site: those with the code, else with the name.
+        Found: What agrees.
 
     Raises:
         None
     """
-    free = [s for s in stored.values() if s.hid is None]
-    same: dict[UUID, str] = {}
-    same.update((s.id, "code") for s in free if (s.code or "").casefold() == site.code.casefold())
-    if not same:
-        same.update((s.id, "name") for s in free if s.name.casefold() == site.name.casefold())
-    return same
+    said = list(new)
+    strong = _agree({one.id: [("code", one.code.casefold())] for one in said},
+                    {s.id: [("code", s.code.casefold())] for s in free if s.code})  # fmt: skip
+    return _then(strong, {one.id: [("name", one.name.casefold())] for one in said},
+                 {s.id: [("name", s.name.casefold())] for s in free})  # fmt: skip
 
 
 def devices_that_fit(
-    device: SourceDevice, known_as: str | None, stored: Mapping[UUID, Device]
-) -> dict[UUID, str]:
+    new: Iterable[tuple[SourceDevice, str | None]], free: Sequence[Device]
+) -> Found:
     """Find the devices of vakr's that may be one of hirdir's.
 
     Args:
-        device: The device in hirdir.
-        known_as: vakr's ID in hirdir's registration, if hirdir has one.
-        stored: vakr's devices.
+        new: The devices of hirdir's that vakr has no record of, each with vakr's ID in
+            hirdir's registration, if hirdir has one.
+        free: vakr's devices that have no match yet.
 
     Returns:
-        dict[UUID, str]: What agrees, by device: the one with that ID, else each with a
-        name or the address.
+        Found: What agrees: the ID, else the names, the address, or both.
 
     Raises:
         None
     """
-    free = [d for d in stored.values() if d.hid is None]
-    found: dict[UUID, str] = {}
-    found.update((d.id, "ID") for d in free if str(d.id) == (known_as or "").lower())
-    if found:
-        return found
-    names = {n.casefold() for n in (device.name, device.hostname, device.fqdn) if n}
-    # vakr may poll a device by its host name too. sysName comes with the match itself.
-    places = {a.casefold() for a in (device.address, device.fqdn, device.hostname) if a}
-    for d in free:
-        agrees = [word for word, same in (("name", d.name.casefold() in names),
-                                          ("address", d.poll_address.casefold() in places))
-                  if same]  # fmt: skip
-        if agrees:
-            found[d.id] = " and ".join(agrees)
+    said = list(new)
+    strong = _agree({one.id: [("ID", known_as.lower())] for one, known_as in said if known_as},
+                    {d.id: [("ID", str(d.id))] for d in free})  # fmt: skip
+    return _then(strong, {one.id: list(_device_keys(one)) for one, _ in said},
+                 {d.id: [("name", d.name.casefold()), ("address", d.poll_address.casefold())]
+                  for d in free})  # fmt: skip
+
+
+def _device_keys(one: SourceDevice) -> _Keys:
+    """List the names and the places of a device in hirdir.
+
+    Args:
+        one: The device.
+
+    Yields:
+        tuple[str, object]: Each one once. vakr may poll a device by its host name too.
+
+    Raises:
+        None
+    """
+    for name in {n.casefold() for n in (one.name, one.hostname, one.fqdn) if n}:
+        yield "name", name
+    for place in {a.casefold() for a in (one.address, one.fqdn, one.hostname) if a}:
+        yield "address", place
+
+
+def _agree(said: Mapping[str, Iterable[tuple[str, object]]],
+           own: Mapping[UUID, Iterable[tuple[str, object]]]) -> Found:  # fmt: skip
+    """Compare two sides by their keys.
+
+    Args:
+        said: hirdir's records: what each one may agree in.
+        own: vakr's records: the same.
+
+    Returns:
+        Found: What agrees, vakr's records in the order in which they came.
+
+    Raises:
+        None
+    """
+    holders: defaultdict[tuple[str, object], list[UUID]] = defaultdict(list)
+    for key, its in own.items():
+        for pair in its:
+            holders[pair].append(key)
+    rank, found = {key: n for n, key in enumerate(own)}, dict[str, dict[UUID, str]]()
+    for hid, its in said.items():
+        words: defaultdict[UUID, set[str]] = defaultdict(set)
+        for pair in its:
+            for key in holders.get(pair, ()):
+                words[key].add(pair[0])
+        if words:
+            found[hid] = {key: " and ".join(sorted(words[key], reverse=True))
+                          for key in sorted(words, key=rank.__getitem__)}  # fmt: skip
     return found
+
+
+def _then(strong: Found, said: Mapping[str, Iterable[tuple[str, object]]],
+          own: Mapping[UUID, Iterable[tuple[str, object]]]) -> Found:  # fmt: skip
+    """Compare what the stronger key left, by the weaker one.
+
+    Args:
+        strong: What agreed in the stronger key.
+        said: hirdir's records.
+        own: vakr's records.
+
+    Returns:
+        Found: Both.
+
+    Raises:
+        None
+    """
+    taken = {key for fits in strong.values() for key in fits}
+    weak = _agree({hid: its for hid, its in said.items() if hid not in strong},
+                  {key: its for key, its in own.items() if key not in taken})  # fmt: skip
+    return strong | weak

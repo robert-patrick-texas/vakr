@@ -64,7 +64,7 @@ Every editable record carries an integer `version`, starting at 1, for optimisti
 
 Every editable record also carries `managed_by` (META-008, blueprint [11.2](../../tool-blueprint.md#112-file-versus-api-ownership)). `ManagedBy.permits(writer)` is true only when the writer is the same file, or when the record and the writer are both API-managed. A UI or API edit of a file-managed record raises `OwnershipError`, and so does a file reload that would overwrite an API-managed record.
 
-An inventory source, such as hirdir, decides some fields and not whole records (META-020, [E.43](../../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2)). Its owner is `file:source:hirdir`. `vakr.domain.decides.permitted` holds the rule for every kind of record, and both metadata adapters ask it at each write. The key of a record in hirdir (`hid`) can be written by the source alone. On an interface, the source writes the circuit and nothing else, whoever owns the interface.
+An inventory source, such as hirdir, decides some fields and not whole records (META-020, [E.43](../../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2)). Its owner is `file:source:hirdir`. `vakr.domain.decides.permitted` holds the rule for every kind of record, and both metadata adapters ask it at each write. The key of a record in hirdir (`hid`) can be written by the source alone. On an interface, the source writes the circuit and nothing else, whoever owns the interface. A record passes to the source, and back, only through a repository's `transfer_owner`: `vakr inventory match` and `adopt` ask for it, and each time it is audited.
 
 ### Interface field groups
 

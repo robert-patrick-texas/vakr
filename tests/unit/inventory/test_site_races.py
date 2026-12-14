@@ -26,7 +26,7 @@ import pytest
 from tests.contract import contract_samples as samples
 from tests.unit.adapters.sqlite.sqlite_testkit import factory, migrated_store
 from tests.unit.query.query_testkit import Fleet
-from vakr.adapters.sqlite.metadata.table import SqliteDeviceRepository
+from vakr.adapters.sqlite.metadata.devices import SqliteDeviceRepository
 from vakr.api.error_handlers import _domain_answer
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import ConflictError

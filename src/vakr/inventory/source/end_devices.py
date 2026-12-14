@@ -72,17 +72,19 @@ def _by_record(draft: Draft, cases: dict[str, Case], lines: Lines,
     Raises:
         None
     """
+    tombs = {t.id: t.reason or "" for t in draft.bundle.tombstones}
     ended = {key for key, case in cases.items() if case.ends}
     older = {old for key in ended for old in lines.before(key)}
     for key in sorted(ended, key=lambda k: (k in older, k)):  # the newest hardware first
         if key in known:
             ends = [known[key]]
         else:  # else the nearest one before it that the bundle doesn't speak of itself
-            ends = [known[k] for k in lines.before(key) if k in known and k not in cases]
+            ends = [known[k] for k in lines.before(key) if k in known and k not in cases
+                    and _STATES.get(tombs.get(k, "")) is not AdminState.RETIRED]  # fmt: skip
         if stored := next((device for device in ends if _may_end(draft, device)), None):
             _end(draft, stored, cases[key].state, key)
     # A tombstone that says more than `replaced` is hirdir's own word: it ends the device.
-    told = {t.id for t in draft.bundle.tombstones if t.reason in _STATES}
+    told = {key for key, reason in tombs.items() if reason in _STATES}
     for one in draft.bundle.devices:
         stored, case = known.get(one.id), cases[one.id]
         if case.problem is None or (stored is not None and stored.id in draft.spoken):
@@ -220,11 +222,15 @@ def say_the_rest(draft: Draft) -> None:
                                               f"until then {until}")  # fmt: skip
     named = {one.id for one in draft.bundle.devices} | {
         t.id for t in draft.bundle.tombstones if t.entity == "device"}  # fmt: skip
+    listed = draft.spoken | draft.matches.rivals.keys() | draft.frozen
     for device in sorted(draft.stored.devices.values(), key=lambda d: d.name):
-        if not in_use(device) or device.id in draft.spoken | draft.fitted | draft.frozen:
+        if not in_use(device) or device.id in listed:
             continue
         goes_on = "it is polled as before" if device.admin_state in POLLED else "it stays as it is"
-        if device.hid is None:
+        if device.managed_by != HIRDIR and str(device.hid) in named:
+            text = "hirdir doesn't give it to vakr any more, and vakr manages it"
+            draft.note("device", device.name, f"{text}; {goes_on}")
+        elif device.managed_by != HIRDIR:
             draft.note("device", device.name, f"hirdir has no record that matches it; {goes_on}")
-        elif device.managed_by == HIRDIR and str(device.hid) not in named:
+        elif str(device.hid) not in named:
             draft.note("device", device.name, f"hirdir says nothing of it any more; {goes_on}")

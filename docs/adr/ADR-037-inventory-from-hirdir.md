@@ -461,7 +461,7 @@ the discovery interval, named here before, is a day.
 ## Rollback and revisit criteria
 
 - With `[inventory.source]` removed, `vakr inventory adopt` gives the records back to vakr:
-  an admin can change every field again, and vakr works alone. The HIDs stay, so a later
+  an admin can change every field again that vakr has an edit for, and vakr works alone. The HIDs stay, so a later
   return needs no first match.
 - Revisit if hirdir 1.0.0 changes its import contract, or if sunstone needs a field vakr
   does not have.

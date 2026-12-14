@@ -1,5 +1,7 @@
 """``vakr inventory validate|plan|apply|list``: the file-managed inventory (META-008, META-010).
 
+``vakr inventory pull``, ``match`` and ``adopt`` (hirdir's inventory, E.43) live in
+``vakr.cli.inventory_pull`` and ``inventory_match``.
 ``vakr inventory rediscover`` and ``operations`` (manual rediscovery,
 DISC-003) live in ``vakr.cli.inventory_ops``, and ``import`` and ``export``
 (CSV and TOML bulk inventory, E.38) in ``vakr.cli.inventory_bulk``; both
@@ -39,6 +41,7 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_bulk import register_bulk
+from vakr.cli.inventory_match import register_match
 from vakr.cli.inventory_ops import register_operations
 from vakr.cli.inventory_pull import register_source
 from vakr.cli.inventory_source import Part, with_source
@@ -112,9 +115,8 @@ def register(subparsers: SubParsers) -> None:
     listing.add_argument("--json", action="store_true", help="print JSON instead of text")
     listing.add_argument("--all", action="store_true", help="include retired devices")
     listing.set_defaults(func=run_list)
-    register_source(actions)
-    register_operations(actions)
-    register_bulk(actions)
+    for add in (register_source, register_match, register_operations, register_bulk):
+        add(actions)
 
 
 def _usage(parser: argparse.ArgumentParser) -> int:

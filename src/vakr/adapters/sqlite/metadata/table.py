@@ -1,7 +1,7 @@
 """Writing metadata records to SQLite through their ``Spec`` (DB-001..003, META-008/009).
 
-``SqliteTable`` adds ``add`` and ``update`` to ``SqliteReader``; devices add
-``set_admin_state``. Every write first makes the unit of work the writer
+``SqliteTable`` adds ``add``, ``update`` and ``transfer_owner`` to ``SqliteReader``.
+Every write first makes the unit of work the writer
 (``begin_write``), so the checks that follow read the newest committed data
 under the write lock, and then checks in the order the port documents:
 existence, ownership, version, fixed fields, natural key, references. The
@@ -32,7 +32,6 @@ from vakr.adapters.sqlite.metadata.reader import SqliteReader
 from vakr.adapters.sqlite.metadata.specs import REF_TABLES, Link
 from vakr.domain.checks import require_unchanged
 from vakr.domain.decides import permitted
-from vakr.domain.enums import AdminState
 from vakr.domain.errors import (
     ConflictError,
     DuplicateError,
@@ -40,9 +39,7 @@ from vakr.domain.errors import (
     OwnershipError,
     ValidationError,
 )
-from vakr.domain.ids import DeviceId
-from vakr.domain.inventory import DEVICE_FIXED_FIELDS, Device, ManagedBy
-from vakr.ports.metadata.filters import DeviceFilter
+from vakr.domain.inventory import ManagedBy
 
 
 class SqliteTable[E, I: UUID, F](SqliteReader[E, I, F]):
@@ -100,6 +97,29 @@ class SqliteTable[E, I: UUID, F](SqliteReader[E, I, F]):
         record: Any = entity
         self._tx.begin_write()
         return self._replace(self._stored(record.id), record, writer, self._spec.fixed)
+
+    def transfer_owner(self, entity_id: I, owner: ManagedBy, *, expected_version: int,
+                       at: datetime) -> E:  # fmt: skip
+        """Hand a record to another owner, and change nothing else (META-008, META-019).
+
+        Args:
+            entity_id: The record.
+            owner: The new owning source.
+            expected_version: Version the caller read.
+            at: Change time (UTC), stored as ``updated_at`` where the record has one.
+
+        Returns:
+            E: The stored record.
+
+        Raises:
+            NotFoundError: If the record does not exist.
+            ConflictError: If ``expected_version`` is stale.
+        """
+        self._tx.begin_write()
+        stored = self._stored(entity_id)
+        when = {"updated_at": at} if hasattr(stored, "updated_at") else {}
+        changed = replace(stored, managed_by=owner, version=expected_version, **when)
+        return self._replace(stored, changed, None, ())
 
     def _replace(
         self, stored: Any, record: Any, writer: ManagedBy | None, fixed: tuple[str, ...]
@@ -232,50 +252,3 @@ def _link_statements(link: Link) -> tuple[str, str]:
         f"VALUES (?, ?{kind_mark})"
     )
     return delete, insert
-
-
-class SqliteDeviceRepository(SqliteTable[Device, DeviceId, DeviceFilter]):
-    """Devices, with the lookup by a key in hirdir and admin-state changes."""
-
-    def get_by_hid(self, hid: UUID) -> Device | None:
-        """Find a device by its key in hirdir (META-016).
-
-        Args:
-            hid: The key.
-
-        Returns:
-            Device | None: The device in use with it, else a retired one, else ``None``.
-
-        Raises:
-            StorageError: If the store cannot be read.
-        """
-        # A retired device may have had the key before: the one in use comes first.
-        order = "ORDER BY admin_state = 'retired', id LIMIT 1"
-        found = self._decode(self._tx.query(f"{self._select} WHERE hid = ? {order}", (hid.bytes,)))
-        return found[0] if found else None
-
-    def set_admin_state(
-        self, device_id: DeviceId, state: AdminState, *, expected_version: int, writer: ManagedBy,
-        at: datetime,
-    ) -> Device:  # fmt: skip
-        """Change admin state; ``RETIRED`` is the soft delete (META-009).
-
-        Args:
-            device_id: The device.
-            state: New state.
-            expected_version: Version the caller read.
-            writer: The source making the change.
-            at: Change time (UTC), stored as ``updated_at``.
-
-        Returns:
-            Device: The stored device.
-
-        Raises:
-            NotFoundError: If the device does not exist.
-            OwnershipError: If ``writer`` does not own it.
-            ConflictError: If ``expected_version`` is stale.
-        """
-        self._tx.begin_write()
-        stored = self._stored(device_id)
-        changed = replace(stored, own_admin_state=state, updated_at=at, version=expected_version)
-        return self._replace(stored, changed, writer, DEVICE_FIXED_FIELDS)

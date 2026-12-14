@@ -4243,7 +4243,7 @@ A MAC is strong only when it is a six-octet unicast address, not all zeros or on
 
 **Poll plans.** `collect` is the policy decision on stored facts; Stage 2 still requires live up/up (SNMP-006). Admin and oper status are not stored, so policy rules that match on them never match while planning. `STALE` interfaces drop status checks (LIFE-004); `RETIRED` ones leave the plan. Counter capabilities come from the latest discovery the process saw and otherwise default to trying 64-bit counters. `InventoryService.change_counter()` is `MetadataUnitOfWork.change_counter()`, the sum of `1 + version` over devices, interfaces, sites, tags, groups, policies, and reviews, plus a per-process policy epoch; records are never deleted and versions only grow, so it is monotonic and seen by every process.
 
-**Port extension.** `MetadataUnitOfWork.reviews` (`IdentityReviewRepository`), `MetadataUnitOfWork.change_counter()`, and `InterfaceRepository.transfer_owner` were added, with the domain record `IdentityReview` and SQLite migration `0002_identity_review`; both adapters pass `tests/contract/contract_metadata_identity.py`. `Interface.inactive_since` and the matching required `inactive_since` argument of `InterfaceRepository.set_lifecycle` came with migration `0007_interface_inactive_since` (LIFE-003); both adapters pass `tests/contract/contract_metadata_lifecycle.py`.
+**Port extension.** `MetadataUnitOfWork.reviews` (`IdentityReviewRepository`), `MetadataUnitOfWork.change_counter()`, and `InterfaceRepository.transfer_owner` (since E.43 also for regions, sites and devices) were added, with the domain record `IdentityReview` and SQLite migration `0002_identity_review`; both adapters pass `tests/contract/contract_metadata_identity.py`. `Interface.inactive_since` and the matching required `inactive_since` argument of `InterfaceRepository.set_lifecycle` came with migration `0007_interface_inactive_since` (LIFE-003); both adapters pass `tests/contract/contract_metadata_lifecycle.py`.
 
 **Decisions on text that disagrees.**
 
@@ -5053,8 +5053,9 @@ hirdir writes its records as one JSON file, a **bundle**, in the format of [neto
 | Records in a bundle | 1,000 regions, 1,000 sites, 5,000 devices and 20,000 circuits, the bounds of E.26 and E.41. The size alone bounds the rest |
 | A bundle from the future | Refused when it is more than 5 minutes ahead of the node's clock (2026-12-13) |
 | Fetching a bundle | 30 s for each read, and 5 minutes for the content of one answer. When hirdir is busy (`503`), vakr tries twice more, after the wait that hirdir names, at most 60 s |
+| Records called new that wait for an apply | 1,000 (decision 10) |
 | Waiting for hirdir to work a report | 10 minutes for each of the two files |
-| Kept on the node | `/var/lib/vakr/inventory/`: the last good bundle, and the results of the last pull, apply and report |
+| Kept on the node | `/var/lib/vakr/inventory/`: the last good bundle, the results of the last pull, apply and report, and which records a person called new |
 | Metadata migration | 0013 |
 | `config_version` of the release | 4, as E.42 has it: part 2 only adds keys |
 
@@ -5073,7 +5074,7 @@ hirdir writes its records as one JSON file, a **bundle**, in the format of [neto
 | A device that has no registration for vakr | Changes nothing, and the plan lists it |
 | A record whose own status is `retired` | The same as a tombstone `retired` |
 | A record whose own status is `draft` | Takes a region or a site, because a device may be there already. A device or a circuit is not in service yet: changes nothing, and the plan lists it |
-| A tombstone for a site or a region | Retires it. While something is in it, it stays, and the plan says what. A device that hirdir took from vakr doesn't count: one that it retired, or whose box was cleared, or that is no longer shared (2026-12-14). E.37 #14 counts such devices, but nobody in vakr may move this one. It keeps the closed site for its history, and its other fields can still be edited. If it comes back, it gets its site from hirdir |
+| A tombstone for a site or a region | Retires it. While something is in it, it stays, and the plan says what. A device that hirdir took from vakr doesn't count: one that it retired, or one that it disabled and that the bundle doesn't hold in use, because its box was cleared, it is no longer shared, or the bundle leaves it out (2026-12-14). E.37 #14 counts such devices, but nobody in vakr may move this one. It keeps the closed site for its history, and its other fields can still be edited. If it comes back, it gets its site from hirdir |
 | A tombstone for a circuit, or a circuit that moved to another interface | Clears the circuit's fields on the interface that it left |
 | A rate of 0 | Reads it as blank (E.41) |
 | A rate above vakr's bound of 10,000,000 Mb/s | The circuit waits, and the plan says why |
@@ -5113,9 +5114,16 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 
 **The first match.**
 
-8. **What is compared.** For a region: its path, else its name. For a site: its code, else its name. For a device: vakr's `id` in hirdir's registration, else its names and its address. The names are `name`, `sysName`, the host name and the FQDN. The host name and the FQDN are compared with vakr's address too, because vakr may poll a device by name. Capitals don't count. vakr's retired records are compared too.
-9. **Only a match that is unique on both sides is proposed.** Where one record fits two, the plan names them all and proposes none.
-10. **A person confirms each match** (2026-12-12). `vakr inventory match` lists the proposals, what agrees and what differs. It confirms one, or every one with `--all`, which leaves out a match whose site or address differs. `vakr inventory match HID DEVICE` pairs two that were not proposed, and `--new HID` says that vakr doesn't have the device yet. A confirmed record belongs to hirdir from then on. Its `id`, graphs, credential and tags stay.
+8. **What is compared.** For a region: its path, else its name. For a site: its code, else its name. For a device: vakr's `id` in hirdir's registration, else its names and its address. The names are `name`, the host name and the FQDN. The host name and the FQDN are compared with vakr's address too, because vakr may poll a device by name. Capitals don't count. vakr's retired records are compared too. `sysName` is not compared (2026-12-14, see the gaps).
+9. **Only a match that is unique on both sides is proposed.** Where one record fits two, the plan proposes none. It names them, at most five and how many more, and gives a place's region and ID, because two places may have one name. The stronger key decides: a record that one of hirdir's has by its path, its code or its `id` is not compared by its name with the others. Otherwise no region could be matched whose name is in two parents.
+10. **A person confirms each match** (2026-12-12). `vakr inventory match` lists the proposals, what agrees and what differs.
+    - `vakr inventory match HID` confirms one. `vakr inventory match HID NAME` pairs two that were not proposed.
+    - `--all` confirms every one where vakr has no other value, but for the name. So it leaves out a match whose address, site, region, code or time zone differs, one that would stop or start a device, a retired record, and a circuit (decision 28). A blank in vakr is no difference. A region without a parent is at the top, and that is a value.
+    - `--new HID` says that vakr doesn't have the record yet, and the next apply adds it. The node keeps at most 1,000 such answers that no apply has used. They are not copied to the peer, so after a promotion a person may have to give one again.
+    - `--undo HID` takes a match back (2026-12-14), before the apply or after it. The record is vakr's own again, with the state and the fields that it has then, and without its key and what only hirdir says of it. Both can be matched again. What an apply had changed stays changed, and the polls that were taken stay with the record.
+    - A confirmed record belongs to hirdir from then on. A match stores the key and the owner, and nothing else: the next plan shows what hirdir would change, and the apply does it. The record's `id`, graphs, credential and tags stay, and no poll is missed.
+    - A device that vakr had retired is taken up again by the next apply. vakr's own stop of any other device stays (decision 21).
+    - A device or a place of `inventory.toml` passes to hirdir too, and the command says to take it out of the file, with its `[[interface_annotations]]`. Its claimed interfaces go to the web UI with what the file gave them, because a file can't hold an annotation for a device that it doesn't declare.
 11. **What waits for a person holds nothing else back.** A device with an open proposal is not added a second time. A device at a site with an open proposal waits for the site. vakr goes on polling its own devices all the while. A device of hirdir's that waits stays as it is, with one exception: when hirdir stops it, it stops.
 12. **A device with no match stays in vakr** (2026-12-12). It is still polled, and an admin can change or retire it there. The plan lists every one.
 
@@ -5142,7 +5150,7 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 25. **The rates are turned to the interface's side** (E.41, decision 12). On the Z side the two rates are swapped, and a blank rate becomes the port's speed.
 26. **An interface with a circuit from hirdir is a WAN circuit.** hirdir's circuits are carrier services, so each one belongs on the WAN page. When the circuit leaves the interface, the mark goes with it.
 27. **A circuit's type is kept as hirdir writes it,** up to 50 characters. A team can edit hirdir's list of types, so a fixed list in vakr would refuse a whole circuit. A type typed in vakr still comes from the list in E.41.
-28. **A circuit typed by hand passes to hirdir without a question where both agree.** A field that is blank in vakr is filled. Where a value differs, the plan shows both, and a person confirms with `vakr inventory match`. Until then vakr keeps what was typed. A typed circuit that hirdir doesn't have stays, and the plan lists it.
+28. **A circuit typed by hand passes to hirdir without a question where both agree.** A field that is blank in vakr is filled. Where a value differs, the plan shows both, and a person confirms that circuit by its key with `vakr inventory match`; `--all` never does. One confirmation holds for both ends that are open then. Until then vakr keeps what was typed. A typed circuit that hirdir doesn't have stays, and the plan lists it.
 29. **Two circuits on one interface both wait,** and so does a circuit with a device and no interface. The plan says what to correct in hirdir. A circuit that waits at the interface that it is on stays there.
 
 **The report.**
@@ -5153,10 +5161,13 @@ Only positions with a fresh reading count, as in E.2. `observed_at` is the time 
 
 **Leaving hirdir.**
 
-33. **`vakr inventory adopt` gives the records back to vakr,** once `[inventory.source]` is taken out of the configuration. Admins can then change every field. Each device keeps the state it had, so nothing starts or stops. The `hid`s of regions, sites and devices stay, so that a later return needs no first match. A circuit's keys go, because they say that hirdir decides its fields; a return finds the same values and asks nothing (decision 28). Until `adopt` runs, hirdir's fields stay closed, and the refusal names the command.
+33. **`vakr inventory adopt` gives the records back to vakr,** once `[inventory.source]` is taken out of the configuration. Admins can then change every field that vakr has an edit for. A device's host name, FQDN, operator and form stay as hirdir gave them last, and nobody changes them in vakr. Each device keeps the state it had, so nothing starts or stops. The `hid`s of regions, sites and devices stay, so that a later return needs no first match. A circuit's keys go, because they say that hirdir decides its fields; a return finds the same values and asks nothing (decision 28). Until `adopt` runs, hirdir's fields stay closed, and the refusal names the command. While hirdir is still configured, `adopt` is refused.
+34. **After a return, hirdir has back what it still has in use** (2026-12-14). The next plan shows each such record as `managed by: vakr -> hirdir`, with all that vakr changed meanwhile, and the apply passes it back. A record that waits stays vakr's, with its circuits. What hirdir ended meanwhile stays vakr's too, whether by a tombstone, a cleared box, or the state `retired`. A device that hirdir has in use but `disabled` passes back and stops, as the plan shows. `adopt` had made hirdir's old stop vakr's own, so it outlives the return, and the plan says so. If hirdir deleted a record and made it again, the new one is compared as at a first match.
 
 **Gaps.**
 
+- **`sysName` is not compared at the first match** (2026-12-14). Discovery reads it, and vakr stores it nowhere. It would need a column and a new way for discovery to write a device, which ADR-038 plans for all of the system group. Until then, a device that has nothing but `sysName` in common with hirdir's is added a second time; `vakr inventory match HID NAME` before the first apply prevents that, and the plan lists every device of vakr's that has no match.
+- **A circuit that moved in hirdir while vakr was alone** is on both interfaces after a return, because `adopt` took its key off the old one. The plan names the old one, and an admin clears it.
 - **The plan and the first match are on the command line alone.** The web UI shows whose a record is and links to it. It does not show the plan.
 - **The shared rule takes `eth0` and `Ethernet0` for one name.** A platform that has both ports can't have both in one `inventory.toml`, and two circuits on them both wait. Elsewhere each is still found by its exact name. vakr's first platform, IOS XE, has no `eth0`.
 - **What other tools read from vakr comes later** (2026-12-13): the integration reader, `sort=id` and the events feed (ADR-037, decision 5) are in the second release of part 2.

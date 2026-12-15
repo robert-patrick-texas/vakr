@@ -28,6 +28,7 @@ from pathlib import Path
 from vakr.app.collector.inventory import InventoryContext, InventorySource
 from vakr.config.loader import EffectiveConfig
 from vakr.inventory.service import InventoryService
+from vakr.lifecycle.configmerge import may_exist
 from vakr.policy.files import POLICIES_FILE, load_policy_file
 from vakr.policy.keywords import keywords_from_config
 from vakr.policy.rules import Policy
@@ -46,10 +47,10 @@ def load_policy(config_dir: Path) -> Policy:
         Policy: The validated rules.
 
     Raises:
-        PolicyError: If ``policies.toml`` exists but is invalid.
+        PolicyError: If ``policies.toml`` exists but is invalid or cannot be read.
     """
     path = config_dir / POLICIES_FILE
-    return load_policy_file(path) if path.is_file() else Policy()
+    return load_policy_file(path) if may_exist(path) else Policy()
 
 
 def open_service(context: InventoryContext) -> InventorySource:

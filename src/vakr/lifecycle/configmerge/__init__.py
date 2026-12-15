@@ -52,6 +52,7 @@ from .model import (
     Layer,
     LoadResult,
     Origin,
+    may_exist,
     one_line,
     read_layers,
 )
@@ -88,6 +89,7 @@ __all__ = [
     "load_catalog",
     "load_config",
     "load_migrations",
+    "may_exist",
     "new_options",
     "one_line",
     "parse_catalog",

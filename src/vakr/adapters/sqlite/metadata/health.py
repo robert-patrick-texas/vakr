@@ -12,11 +12,12 @@ check reads local files only and changes nothing: it opens
   interrupted transactional migration, which ``vakr db migrate`` reruns;
 - CRITICAL: a schema newer than this release supports, a failed
   ``quick_check``, an unreadable file, a file that is not a vakr metadata
-  database, or an interrupted migration that needs a restore.
+  database, or an interrupted migration that needs a restore;
+- UNKNOWN: this account may not read the file, which says nothing about it.
 
 Dependencies:
     vakr.adapters.sqlite.metadata.store: The schema family and manager.
-    vakr.health.model: Check result types.
+    vakr.health.access, model: The answer for an unreadable file, and result types.
     vakr.paths: Locates the state directory.
 
 Safety:
@@ -29,6 +30,7 @@ Example:
 
 from vakr.adapters.sqlite.metadata.store import METADATA_FILE, metadata_migrations
 from vakr.domain.errors import StorageError
+from vakr.health.access import unread_database
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import SchemaState, SchemaStatus
@@ -65,7 +67,7 @@ def check_metadata_db() -> CheckResult:
         status = manager.status()
         integrity = None if status.state is SchemaState.MISSING else manager.check_integrity()
     except StorageError as exc:
-        return CheckResult(NAME, Status.CRITICAL, f"cannot read {manager.path}: {exc}")
+        return unread_database(NAME, manager.path, exc)
     perf = (PerfDatum("metadata_schema", float(status.version)),)
     if integrity is not None and not integrity.ok:
         first = integrity.problems[0] if integrity.problems else "unknown problem"

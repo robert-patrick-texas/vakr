@@ -15,13 +15,14 @@ checked by ``vakr db status --full``, which can take minutes. Results:
   not keeping up), or mover lag above 30 minutes (``maintain`` is not
   running, so staging grows and queries slow down; data is still correct);
 - CRITICAL: a newer schema, a foreign or unreadable file, an interrupted
-  migration that needs a restore, or a failed ``quick_check``.
+  migration that needs a restore, or a failed ``quick_check``;
+- UNKNOWN: this account may not read the file, which says nothing about it.
 
 Collector or storage trouble here is vakr's own health, never target state.
 
 Dependencies:
     vakr.adapters.sqlite.*: Connections, errors, and the telemetry family.
-    vakr.health.model, vakr.paths: Results and the state directory.
+    vakr.health.access, model, vakr.paths: Results and the state directory.
 
 Safety:
     Read-only. Summaries name the path, sizes, ages, and states, never rows.
@@ -46,6 +47,7 @@ from vakr.adapters.sqlite.telemetry.layout import MOVED_FAMILIES, NATIVE_FAMILIE
 from vakr.adapters.sqlite.telemetry.store import TELEMETRY_FILE, telemetry_migrations
 from vakr.adapters.sqlite.telemetry.tuning import MOVER_LAG_WARN, WAL_WARN_BYTES
 from vakr.domain.errors import StorageError
+from vakr.health.access import unread_database
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import SchemaState, SchemaStatus
@@ -160,7 +162,7 @@ def check_telemetry_db() -> CheckResult:
         status = manager.status()
         vitals = measure(manager.path, time.time()) if status.state is SchemaState.CURRENT else None
     except StorageError as exc:
-        return CheckResult(NAME, Status.CRITICAL, f"cannot read {manager.path}: {exc}")
+        return unread_database(NAME, manager.path, exc)
     perf = [PerfDatum("telemetry_schema", float(status.version))]
     if vitals is None:
         return CheckResult(NAME, _severity(status), status.detail, tuple(perf))

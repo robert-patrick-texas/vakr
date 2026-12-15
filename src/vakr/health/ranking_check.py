@@ -67,9 +67,7 @@ def check_rankings() -> CheckResult:
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     path = paths.state_dir / TELEMETRY_FILE
     try:
-        if not path.exists() or telemetry_migrations(path).status().state is not (
-            SchemaState.CURRENT
-        ):
+        if telemetry_migrations(path).status().state is not SchemaState.CURRENT:
             return CheckResult(NAME, Status.OK, "no current telemetry database; see telemetry_db")
         now = SystemClock().now_utc()
         end = to_epoch_us(complete_end(now, None, SETTLE))

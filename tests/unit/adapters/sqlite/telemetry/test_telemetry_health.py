@@ -11,6 +11,7 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/telemetry/test_telemetry_health.py
 """
 
+import os
 import sqlite3
 import time
 from contextlib import closing
@@ -158,3 +159,27 @@ def test_newer_schema_and_damage_are_critical(state: Path, monkeypatch: pytest.M
     result = check_telemetry_db()
     assert result.status is Status.CRITICAL
     assert "fails PRAGMA quick_check" in result.summary
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+def test_ops001_an_account_that_cannot_look_is_not_told_of_a_fresh_install(state: Path) -> None:
+    """OPS-001: UNKNOWN for a ``vakr-view`` account, which can't open ``/var/lib/vakr``.
+
+    Args:
+        state: State directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    telemetry_migrations(state / "telemetry.db").migrate()
+    state.chmod(0)
+    try:
+        found = check_telemetry_db()
+    finally:
+        state.chmod(0o700)
+    assert found.status is Status.UNKNOWN
+    assert f"this account can't read {state / 'telemetry.db'}" in found.summary
+    assert "run as root" in found.summary

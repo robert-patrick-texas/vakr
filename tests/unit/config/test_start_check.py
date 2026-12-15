@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from vakr.app.collector.inventory_service import load_policy
+from vakr.app.collector.preflight import PreflightError, check_config
 from vakr.cli.main import main
 from vakr.config.start_check import RUNNING_ENV
 from vakr.health import next_start, service_check
@@ -24,6 +26,7 @@ from vakr.health.model import Status
 from vakr.lifecycle.configmerge import Issue, Origin
 from vakr.lifecycle.update.process import RunResult
 from vakr.paths import InstallPaths
+from vakr.policy.errors import PolicyError
 from vakr.service.units import UNITS
 
 DEVICE = 'config_version = 3\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
@@ -527,3 +530,84 @@ def test_ops_t02_a_check_that_could_not_run_is_unknown(monkeypatch: pytest.Monke
     found = next_start.check_next_start()
     assert found.status is Status.UNKNOWN
     assert found.summary == "could not check as the vakr user; run `sudo vakr config validate`"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+@pytest.mark.parametrize("name", ["conf.d", "policies.toml"])
+def test_conf009_a_file_that_a_closed_folder_hides_is_refused_not_skipped(
+    root: InstallPaths,
+    systemd: dict[str, str],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    """CONF-009, OPS-T02: the start, ``config validate``, and ``check health`` all say so.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services, which run.
+        capsys: Output capture.
+        monkeypatch: Plays root, whose question the ``vakr`` user answers.
+        name: What the account can't open.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert set(systemd.values()) == {"active enabled"}
+    path = root.config_dir / name
+    closed = path if name == "conf.d" else root.config_dir / "site"
+    closed.mkdir(exist_ok=True)
+    if name == "policies.toml":
+        (closed / name).write_text("")
+        path.symlink_to(closed / name)
+    assert main(["config", "validate"]) == 0
+    closed.chmod(0)
+    try:
+        assert main(["config", "validate"]) == 78
+        found = next_start.check_next_start()
+        monkeypatch.setattr(os, "geteuid", lambda: 0)  # with VAKR_ROOT, no child is started
+        for_the_services = next_start.check_next_start()
+        start = check_config if name == "conf.d" else load_policy
+        with pytest.raises((PreflightError, PolicyError), match=str(path)):
+            start(root.config_dir)
+    finally:
+        closed.chmod(0o700)
+    said = capsys.readouterr().err
+    assert str(path) in said
+    assert "Permission denied" in said
+    assert found.status is Status.UNKNOWN
+    assert f"this account can't read {path}" in found.summary
+    assert for_the_services.status is Status.WARNING
+
+
+@pytest.mark.parametrize("key", ["native_retention_days", "rollup_retention_days"])
+def test_e10_the_services_refuse_to_start_with_more_than_ten_years_of_retention(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str], key: str
+) -> None:
+    """E.10, CONF-009: 3653 days start the services; one more stops them, with file and line.
+
+    Args:
+        root: Relocated installation.
+        capsys: Output capture.
+        key: The option.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    file = root.config_dir / "config.toml"
+    file.write_text(f"config_version = 4\n[telemetry]\n{key} = 3653\n")
+    assert check_config(root.config_dir).get(f"telemetry.{key}") == 3653
+    assert main(["config", "validate"]) == 0
+    file.write_text(f"config_version = 4\n[telemetry]\n{key} = 3654\n")
+    problem = f"{file}:3: telemetry.{key}: must be at most 3653"
+    with pytest.raises(PreflightError) as refused:
+        check_config(root.config_dir)
+    assert problem in str(refused.value)
+    assert main(["config", "validate"]) == 78
+    assert problem in capsys.readouterr().err

@@ -18,6 +18,7 @@ Example:
 """
 
 import copy
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -67,10 +68,39 @@ class ConfigLayout:
             list[Path]: The main file, then drop-ins sorted by name.
 
         Raises:
-            None
+            OSError: If the drop-in directory exists but cannot be listed.
         """
-        dropins = sorted((self.config_dir / self.dropin_dir).glob("*.toml"))
-        return [path for path in (self.main_path, *dropins) if path.is_file()]
+        folder = self.config_dir / self.dropin_dir
+        try:
+            dropins = sorted(path for path in folder.iterdir() if path.name.endswith(".toml"))
+        except FileNotFoundError:
+            dropins = []
+        return [path for path in (self.main_path, *dropins) if may_exist(path)]
+
+
+def may_exist(path: Path) -> bool:
+    """Tell whether a regular file is there, or is hidden from this account.
+
+    ``Path.is_file`` and ``Path.glob`` answer "no such file" for a folder that
+    this account can't open. An operator's file would then be skipped without
+    a word. Here it counts as there, so the read that follows says why it fails.
+
+    Args:
+        path: The file, or a link to it.
+
+    Returns:
+        bool: ``False`` when there is surely no such file, such as for a link
+        that leads nowhere, and for anything that is not a regular file.
+
+    Raises:
+        None
+    """
+    try:
+        return stat.S_ISREG(path.stat().st_mode)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +260,6 @@ def read_layers(layout: ConfigLayout) -> list[Layer]:
         list[Layer]: One layer per existing file.
 
     Raises:
-        OSError: If a file exists but cannot be read.
+        OSError: If a file or the drop-in directory exists but cannot be read.
     """
     return [Layer(path, path.read_bytes()) for path in layout.files()]

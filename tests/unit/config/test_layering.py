@@ -7,13 +7,17 @@ Example:
     $ uv run pytest tests/unit/config/test_layering.py
 """
 
+import os
 import secrets
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
+from vakr.adapters.sqlite.telemetry import retention_policy
 from vakr.config import project
+from vakr.config.loader import EffectiveConfig
 from vakr.lifecycle.configmerge import (
     Catalog,
     ConfigLayout,
@@ -388,3 +392,89 @@ def test_empty_unknown_tables_are_ignored(
     """
     write(layout.main_path, "[upgrade]\n# kept note\n")
     assert _load(layout).issues == []
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+@pytest.mark.parametrize("name", ["conf.d", "config.toml", "conf.d/50-site.toml"])
+def test_conf006_a_file_that_a_closed_folder_hides_is_an_error_not_a_missing_file(
+    layout: ConfigLayout, write: Callable[[Path, str], Path], tmp_path: Path, name: str
+) -> None:
+    """CONF-006: a closed ``conf.d``, or a link into a closed folder, is never skipped in silence.
+
+    Args:
+        layout: Operator-file layout.
+        write: File-writing helper.
+        tmp_path: Holds the closed folder.
+        name: What the account can't open.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = layout.config_dir / name
+    closed = path if name == "conf.d" else tmp_path / "closed"
+    file = write(closed / "50-site.toml", "[update]\nchannel = 5\n")
+    if name != "conf.d":
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(file)
+    assert _load(layout).issues
+    closed.chmod(0)
+    try:
+        with pytest.raises(PermissionError) as refused:
+            read_layers(layout)
+    finally:
+        closed.chmod(0o700)
+    assert refused.value.filename == str(path)
+
+
+def test_conf006_what_is_no_file_is_still_skipped(
+    layout: ConfigLayout, write: Callable[[Path, str], Path]
+) -> None:
+    """CONF-006: no ``conf.d``, an editor's lock link that leads nowhere, and a folder are no files.
+
+    Args:
+        layout: Operator-file layout.
+        write: File-writing helper.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert read_layers(layout) == []
+    site = write(layout.config_dir / "conf.d/50-site.toml", "")
+    (site.parent / ".#50-site.toml").symlink_to("bob@host.example.com.4242:1")
+    (site.parent / "60-old.toml").mkdir()
+    assert [layer.path for layer in read_layers(layout)] == [site]
+
+
+@pytest.mark.parametrize("key", ["native_retention_days", "rollup_retention_days"])
+def test_e10_retention_is_at_most_ten_years(
+    layout: ConfigLayout, write: Callable[[Path, str], Path], key: str
+) -> None:
+    """E.10: ten years with three leap days is the most; a larger number is refused, not run.
+
+    Args:
+        layout: Operator-file layout.
+        write: File-writing helper.
+        key: The option.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    write(layout.main_path, f"config_version = 4\n[telemetry]\n{key} = 3653\n")
+    longest = _load(layout)
+    assert longest.issues == []
+    policy = retention_policy(EffectiveConfig(longest.nested()))
+    assert timedelta(days=3653) in (policy.native, policy.rollup)
+    for days in (3654, 1_000_000_000):
+        write(layout.main_path, f"config_version = 4\n[telemetry]\n{key} = {days}\n")
+        assert _messages(_load(layout)) == [
+            f"{layout.main_path}:3: telemetry.{key}: must be at most 3653"
+        ]

@@ -77,7 +77,7 @@ def check_rollups() -> CheckResult:
     path = paths.state_dir / TELEMETRY_FILE
     manager = telemetry_migrations(path)
     try:
-        if not path.exists() or manager.status().state is not SchemaState.CURRENT:
+        if manager.status().state is not SchemaState.CURRENT:
             return CheckResult(NAME, Status.OK, "no current telemetry database; see telemetry_db")
         config = load_effective_config(paths.config_dir, strict=False)
         native, zone = retention_policy(config).native, display_zone(zone_from_config(config))

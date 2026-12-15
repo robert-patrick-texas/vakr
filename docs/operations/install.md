@@ -167,7 +167,7 @@ The check also finds a file that root can read and the services can't, such as o
 nagios ALL=(root) NOPASSWD: /usr/bin/vakr check health
 ```
 
-The `vakr-view` group is enough for [`vakr status`](status-and-tui.md#exit-status), but not for this command. Such an account can't read vakr's files, so the line is never OK.
+The `vakr-view` group is enough for [`vakr status`](status-and-tui.md#exit-status), but not for this command. Such an account can't read vakr's files, so most checks answer UNKNOWN, and the line is never OK.
 
 **The web UI and the API** don't run these checks. They show a dead collector from its own last report: **Unavailable** at once after a clean stop, and after a crash once the report is 150 seconds old. Its devices show **Unknown**, never **Down**. They can't show that `vakr-api` itself is dead, because then no page loads. So let your monitoring run the command.
 

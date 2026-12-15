@@ -13,7 +13,7 @@ config validate``, so the two always agree.
 Dependencies:
     vakr.config.start_check: The check that the services make at their start.
     vakr.service.user: Asks as the ``vakr`` user, because root reads every file.
-    vakr.health.model: Check result types.
+    vakr.health.access, model: What this account can read, and check result types.
 
 Safety:
     Read-only. The summary goes to a monitoring system, so it gives the kind
@@ -32,6 +32,7 @@ from vakr.config import project
 from vakr.config.edit_records import sound_config
 from vakr.config.start_check import start_problem
 from vakr.credentials.provider import CREDENTIALS_FILE
+from vakr.health.access import readable
 from vakr.health.model import CheckResult, Status
 from vakr.inventory.settings import configured_path
 from vakr.lifecycle.configmerge import one_line
@@ -109,25 +110,4 @@ def _unreadable() -> Path | None:
         paths.config_dir / POLICIES_FILE,
         paths.secrets_dir / CREDENTIALS_FILE,
     )
-    return next((file for file in files if not _readable(file)), None)
-
-
-def _readable(path: Path) -> bool:
-    """Say whether this account can read a file, or knows that there is none.
-
-    Args:
-        path: The file.
-
-    Returns:
-        bool: ``False`` also when a folder above it is closed to this account.
-
-    Raises:
-        None
-    """
-    try:
-        path.stat()
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    return os.access(path, os.R_OK)
+    return next((file for file in files if not readable(file)), None)

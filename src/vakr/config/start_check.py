@@ -28,6 +28,7 @@ from pathlib import Path
 
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
+from vakr.lifecycle.configmerge import may_exist
 from vakr.lifecycle.update.units import Unit
 from vakr.paths import InstallPaths
 from vakr.service.units import COLLECTOR, UNITS
@@ -214,7 +215,7 @@ def _collector_problem() -> Problem | None:
     paths = InstallPaths.from_environment()
     try:
         open_credentials(paths.secrets_dir, development=False)
-        if (rules := paths.config_dir / POLICIES_FILE).is_file():
+        if may_exist(rules := paths.config_dir / POLICIES_FILE):
             load_policy_file(rules)
     except PreflightError as exc:
         return "credentials refused", [exc.message]

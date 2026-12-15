@@ -10,6 +10,7 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/telemetry/test_ranking_health.py
 """
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -176,3 +177,28 @@ def test_an_unreadable_projection_is_unknown(state: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(ranking_check, "measure_projection", broken)
     result = check_rankings()
     assert (result.status, result.summary.startswith("cannot read")) == (Status.UNKNOWN, True)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+def test_ops001_a_database_that_this_account_cannot_look_for_is_not_called_absent(
+    state: Path,
+) -> None:
+    """OPS-001: UNKNOWN, not OK, for an account that can't open ``/var/lib/vakr``.
+
+    Args:
+        state: State directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    migrated(state).close()
+    state.chmod(0)
+    try:
+        found = check_rankings()
+    finally:
+        state.chmod(0o700)
+    assert found.status is Status.UNKNOWN
+    assert f"cannot read {state / TELEMETRY_FILE}" in found.summary

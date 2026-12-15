@@ -3825,6 +3825,7 @@ Summary values (min, average, median, max, jitter) are computed in floating poin
 - Native rows expire only after a complete rollup covers them (ROLL-T04).
 - Compact native partitions are dropped one UTC day at a time, after day 30.
 - Compact rollup partitions are dropped one UTC month at a time, once the month's last bucket is more than 400 days old. Up to about 430 days are therefore kept (RET-002).
+- `telemetry.native_retention_days` and `telemetry.rollup_retention_days` are at most 3653 days: ten years with three leap days (the owner's decision, 2026-12-15). Without a limit, a number from about 740,000 made every retention pass fail, so nothing expired, and one from 1,000,000,000 stopped the start. No migration lowers a larger number: the update names it and waits for a person, and collection goes on with the previous release (E.14 decision 8).
 
 Rules adopted with the M4 rollup job (`vakr.app.collector.rollup_job`, RET-004 to RET-009). The operator guide is [docs/operations/rollups.md](docs/operations/rollups.md).
 
@@ -3958,6 +3959,9 @@ Read-compatible telemetry versioning (decisions of 2026-10-22):
     - **When root asks, a child process makes the check as the `vakr` user,** because root can read a file that the services can't. The child has 10 s, so a file on a share that hangs leaves no process behind each minute.
     - **An account that can't read the files gets UNKNOWN,** with the name of the file. "Can't read" is no mistake in the file. The collector keeps no record for such an account: most of the other checks read vakr's files too, so the command needs root, or a member of the `vakr` group, for a full answer.
     - **The cost** is about 0.05 s with 100 devices and 1,600 interfaces, so it runs each time.
+11. **A file that can't be looked up is never taken for a missing one (CONF-006, CONF-009, OPS-001, 2026-12-15).** In Python, `Path.glob`, `Path.is_file`, and `Path.exists` answer "nothing there" for a folder that the account can't open.
+    - **The operator's files.** With a closed `conf.d`, both services started without its drop-ins, and `vakr config validate` said that all was well. A node could so lose its role or its retention without a word. Now this stops the start, as an unreadable `config.toml` always did. The same holds for a `config.toml`, a drop-in, or a `policies.toml` that links into a closed folder. What is surely no file stays skipped: a link that leads nowhere, such as an editor's lock, and a folder with such a name.
+    - **The databases.** An account outside the `vakr` group got WARNING on a healthy node, with the advice to run `vakr db migrate`. The checks `metadata_db` and `telemetry_db` now give UNKNOWN for such an account, and so do `rollups` and `rankings`. For root, a database that can't be read stays CRITICAL.
 
 ### E.15 Interface description keywords (META-012)
 

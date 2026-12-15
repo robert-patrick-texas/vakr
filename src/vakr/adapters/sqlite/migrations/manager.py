@@ -139,10 +139,16 @@ class SqliteMigrationManager:
             SchemaStatus: The state and an actionable detail.
 
         Raises:
-            StorageError: If the file exists but cannot be read.
+            StorageError: If the file exists but cannot be read, or this
+                account can't open the folder to look for it.
         """
-        if not self.path.exists():
+        try:
+            self.path.stat()
+        except FileNotFoundError:
             return evaluate(str(self.path), self.family, None)
+        except OSError as exc:  # ``Path.exists`` would call it missing
+            why = f"the database file cannot be opened ({exc.strerror})"
+            raise StorageError(why, retryable=False) from None
         with closing(self._open(OpenMode.READ_ONLY)) as conn, translated():
             facts = journal.read_facts(conn, self.family.application_id)
         return evaluate(str(self.path), self.family, facts)

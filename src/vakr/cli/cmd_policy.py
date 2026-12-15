@@ -29,6 +29,7 @@ from pathlib import Path
 
 from vakr.cli.common import SubParsers
 from vakr.config.loader import ConfigError, load_effective_config
+from vakr.lifecycle.configmerge import may_exist
 from vakr.paths import InstallPaths
 from vakr.policy.engine import explain
 from vakr.policy.errors import PolicyError
@@ -138,7 +139,7 @@ def _policy(args: argparse.Namespace) -> Policy:
     if args.policies is not None:
         return load_policy_file(args.policies)
     installed = _config_dir(args) / POLICIES_FILE
-    return load_policy_file(installed) if installed.is_file() else Policy()
+    return load_policy_file(installed) if may_exist(installed) else Policy()
 
 
 def _report(problems: Sequence[object]) -> int:

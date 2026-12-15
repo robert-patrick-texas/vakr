@@ -400,6 +400,21 @@ rm /etc/vakr/inventory.toml
 install -m 0640 -o root -g vakr /tmp/inventory.good /etc/vakr/inventory.toml
 check "after the correction the services would take the files (OPS-T02)" \
     grep -qF "next_start: the services would take the saved files" <<<"$(vakr check health)"
+check "a vakr-view member gets UNKNOWN on a healthy node, not a warning (OPS-001)" \
+    health_is 3 "metadata_db: this account can't read /var/lib/vakr/metadata.db; run as root" vakrview
+check "and is not told that the databases are missing (OPS-001)" \
+    bash -c '! runuser -u vakrview -- vakr check health | grep -q "fresh install"'
+install -d -m 0700 /etc/vakr/conf.d  # it is there already, and empty
+echo '[telemetry]' >/etc/vakr/conf.d/50-site.toml
+check "a conf.d that the services' user can't open is refused, not skipped (CONF-009)" bash -c \
+    'vakr config validate 2>/tmp/closed.err; [ $? = 78 ] && grep -qF "cannot read /etc/vakr/conf.d: " /tmp/closed.err'
+check "check health run by root warns of that folder (OPS-T02)" \
+    health_is 1 "next_start: a service would refuse the saved files at its next start: configuration not readable"
+chmod 0755 /etc/vakr/conf.d
+printf '[telemetry]\nrollup_retention_days = 3654\n' >/etc/vakr/conf.d/50-site.toml
+check "more than ten years of retention is refused (E.10)" bash -c \
+    'vakr config validate 2>/tmp/years.err; [ $? = 78 ] && grep -q "must be at most 3653" /tmp/years.err'
+rm /etc/vakr/conf.d/50-site.toml
 
 section "vakr config edit corrects a file that stopped the collector (CONF-011, CFGM-T16)"
 check "there is no policies.toml yet" test ! -e /etc/vakr/policies.toml

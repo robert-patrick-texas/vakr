@@ -95,7 +95,8 @@ def check_config(config_dir: Path) -> EffectiveConfig:
         tail = f" (+{more} more)" if more > 0 else ""
         raise PreflightError("config", f"{shown}{tail}; run `vakr config validate`") from None
     except OSError as exc:
-        raise PreflightError("config", f"cannot read {config_dir} ({exc.strerror})") from None
+        where = exc.filename or config_dir
+        raise PreflightError("config", f"cannot read {where} ({exc.strerror})") from None
     if (problem := first_problem(config)) is not None:
         label, lines = problem
         raise PreflightError("config", f"{label}: {'; '.join(lines)}")

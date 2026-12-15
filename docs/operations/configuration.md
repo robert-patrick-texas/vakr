@@ -56,8 +56,8 @@ Useful commands: `vakr config show-effective --sources` prints every effective v
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `telemetry.native_retention_days` | int, >= 1 | `30` | live | v0.1.0 | Days to keep full-resolution observations; older data survives only as rollups. |
-| `telemetry.rollup_retention_days` | int, >= 1 | `400` | live | v0.1.0 | Days to keep rollups, which back long-range graphs. |
+| `telemetry.native_retention_days` | int, >= 1, <= 3653 | `30` | live | v0.1.0 | Days to keep full-resolution observations; older data survives only as rollups. The most is ten years. |
+| `telemetry.rollup_retention_days` | int, >= 1, <= 3653 | `400` | live | v0.1.0 | Days to keep rollups, which back long-range graphs. The most is ten years. |
 | `telemetry.rollup_interval` | duration, >= 60s | `"15m"` | restart | v0.1.0 | Bucket width of historical rollups. |
 
 ### `[spool]`

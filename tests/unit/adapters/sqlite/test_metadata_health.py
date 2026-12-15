@@ -7,6 +7,7 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/test_metadata_health.py
 """
 
+import os
 from pathlib import Path
 
 import pytest
@@ -223,3 +224,27 @@ def test_unreadable_foreign_and_damaged_files_are_critical(state: Path) -> None:
     damaged = check_metadata_db()
     assert damaged.status is Status.CRITICAL
     assert "quick_check" in damaged.summary
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+def test_ops001_an_account_that_cannot_look_is_not_told_of_a_fresh_install(state: Path) -> None:
+    """OPS-001: UNKNOWN for a ``vakr-view`` account, which can't open ``/var/lib/vakr``.
+
+    Args:
+        state: State directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    manager(state / "metadata.db").migrate()
+    state.chmod(0)
+    try:
+        found = check_metadata_db()
+    finally:
+        state.chmod(0o700)
+    assert found.status is Status.UNKNOWN
+    assert f"this account can't read {state / 'metadata.db'}" in found.summary
+    assert "run as root" in found.summary

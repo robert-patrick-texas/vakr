@@ -10,6 +10,7 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/test_cmd_db.py
 """
 
+import os
 from pathlib import Path
 
 import pytest
@@ -281,3 +282,30 @@ def test_migrate_names_a_missing_state_directory(
     err = capsys.readouterr().err
     assert "var/lib/vakr does not exist" in err
     assert "SQLITE_CANTOPEN" not in err
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+def test_status_does_not_call_a_database_missing_that_it_cannot_look_for(
+    state: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MIG-001: an account that can't open the folder isn't told to migrate a fresh install.
+
+    Args:
+        state: State directory.
+        capsys: Output capture.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    manager(state / "metadata.db").migrate()
+    state.chmod(0)
+    try:
+        assert main(["db", "status"]) == 1
+    finally:
+        state.chmod(0o700)
+    out, err = capsys.readouterr()
+    assert "fresh install" not in out + err
+    assert f"cannot read {state / 'metadata.db'}" in err

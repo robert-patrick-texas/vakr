@@ -101,8 +101,8 @@ Nothing starts on installation (PKG-003). Check the installation first:
 
 ```sh
 vakr --version
-vakr doctor               # one line per self-check
-vakr check health         # Nagios/CheckMK plugin output and exit code
+sudo vakr doctor          # one line per self-check
+sudo vakr check health    # Nagios/CheckMK plugin output and exit code
 ```
 
 Create the first admin account for the web UI with `sudo vakr setup`, which asks for the password twice and lists the remaining steps ([users](users.md)).
@@ -121,13 +121,13 @@ To start monitoring:
 3. Enable the collector and `vakr.target`, the unit that starts and stops all vakr services together: `sudo systemctl enable --now vakr-collector.service vakr.target` ([collector](collector.md)).
 4. Watch the result with `vakr status` or `vakr tui` ([status and TUI](status-and-tui.md)).
 5. Start the API for the web UI, integrations, and the local socket: `sudo systemctl enable --now vakr-api.service`, then put it behind TLS with a reverse proxy ([API](api.md), [web access](web-access.md)). The same service serves the web UI at the proxy's address; sign in with the account `vakr setup` created ([web UI](web-ui.md)).
-6. Point your monitoring at vakr itself: `vakr check health` for [CheckMK or Nagios](#monitoring-vakr-with-checkmk-or-nagios), and `GET /api/v1/metrics` for Prometheus ([metrics](metrics.md)).
+6. Point your monitoring at vakr itself: `sudo vakr check health` for [CheckMK or Nagios](#monitoring-vakr-with-checkmk-or-nagios), and `GET /api/v1/metrics` for Prometheus ([metrics](metrics.md)).
 
 A single node needs no `[node]` settings. To run a second position, install a second node the same way and follow [two positions](two-positions.md): one node is the primary, the other a peer, and each gets a replication token from the other.
 
 ## Monitoring vakr with CheckMK or Nagios
 
-Run `vakr check health` every minute on each node. It prints one line in the Nagios plugin format and exits with 0 (OK), 1 (WARNING), 2 (CRITICAL), or 3 (UNKNOWN). Run it as root, or as an account in the `vakr-view` group ([status and TUI](status-and-tui.md#exit-status)). The line starts with the worst problem:
+Run `vakr check health` every minute on each node. It prints one line in the Nagios plugin format and exits with 0 (OK), 1 (WARNING), 2 (CRITICAL), or 3 (UNKNOWN). Run it as root, because it reads vakr's own files. The line starts with the worst problem:
 
 ```text
 VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `sudo systemctl status vakr-collector.service` and `sudo journalctl -u vakr-collector.service`; ...
@@ -144,6 +144,30 @@ VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `
 | No answer within 2 seconds, or no systemd, as in a container | No alarm, and the line says so |
 
 `systemctl stop` doesn't clear a failure. Correct the cause and restart the service. If you don't want the service to run, disable it.
+
+**The `next_start` check** finds a mistake that waits for the next restart or reboot. The services read their files only when they start, so they run on after somebody saves a mistake:
+
+```text
+VAKR WARNING - next_start: a service would refuse the saved files at its next start: configuration invalid: invalid inventory file: 1 problem(s); run `sudo vakr config validate`; ...
+```
+
+| Result | Meaning |
+|---|---|
+| OK | The services that run or are enabled would take their files. |
+| WARNING | One of them would refuse a file and stay down. `sudo vakr config validate` names the file and the mistake. Correct it before you restart anything or reboot the host, and run the command again: it shows one kind of mistake at a time. |
+| UNKNOWN | This account can't read one of the files, so it can't say. |
+
+The line never quotes a file, because it goes to your monitoring system, and somebody may have typed a community where a name belongs.
+
+The check also finds a file that root can read and the services can't, such as one with mode `0600`. [`vakr config edit`](updates.md#editing-a-configuration-file) keeps such mistakes from being saved at all.
+
+**A monitoring agent with an account of its own,** such as `nagios`, needs a `sudo` rule for this one command. Put it in a file such as `/etc/sudoers.d/vakr-health`, with `sudo visudo -f`, and let the agent run `sudo /usr/bin/vakr check health`:
+
+```text
+nagios ALL=(root) NOPASSWD: /usr/bin/vakr check health
+```
+
+The `vakr-view` group is enough for [`vakr status`](status-and-tui.md#exit-status), but not for this command. Such an account can't read vakr's files, so the line is never OK.
 
 **The web UI and the API** don't run these checks. They show a dead collector from its own last report: **Unavailable** at once after a clean stop, and after a crash once the report is 150 seconds old. Its devices show **Unknown**, never **Down**. They can't show that `vakr-api` itself is dead, because then no page loads. So let your monitoring run the command.
 

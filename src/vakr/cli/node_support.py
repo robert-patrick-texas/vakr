@@ -38,7 +38,6 @@ from typing import Any
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.auth.audit import record
 from vakr.cli.inventory_support import StorageUnavailableError, open_store
-from vakr.cli.service_user import in_service_child
 from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.start_check import start_problem
@@ -47,6 +46,7 @@ from vakr.paths import InstallPaths
 from vakr.replication.client import PartnerClient, PartnerReader
 from vakr.replication.token_file import read_token, token_path
 from vakr.service.units import EX_CONFIG, SYSTEMCTL, UNITS
+from vakr.service.user import in_service_child
 
 RESTART_TIMEOUT_S = 120
 

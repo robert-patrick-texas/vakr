@@ -13,10 +13,12 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - A mistake in another file is named, and doesn't stop you. A change that makes two files disagree is refused.
   - It keeps a backup of the old file, but not of `credentials.toml`, so no second copy of the secrets is left.
   - It restarts nothing, and names the next step, also when a service is down because it refused the old file.
+- **`vakr check health` warns of a mistake that waits for the next start** (OPS-001, Appendix E.14 decision 10). The services read their files only when they start. Until now the line said OK while a bad `inventory.toml` or `policies.toml`, or a file that only root can read, waited for the next reboot. The new `next_start` check is WARNING when `sudo vakr config validate` would refuse the files. It gives the kind of mistake; that command names it. It is never CRITICAL, because collection still works. `vakr doctor` shows it too.
 
 ### Fixed
 
 - **`vakr node promote` and `demote` no longer stop collection on a saved mistake** (MPOS-003, Appendix E.14 decision 8, E.39). Both restart the services, which read their files only at their start. Now both commands first make the check that `vakr config validate` makes. When a running service would refuse a file, they name the problem, change nothing, and exit with 78. Correct the file and run the command again. In an emergency, `--no-start-check` goes on anyway. `--no-restart` makes no check, because nothing restarts.
+- **The guide named the wrong account for `vakr check health`.** It said that a member of `vakr-view` can run the command. Such an account can't read vakr's files, so it got a WARNING on a healthy node. [The guide](docs/operations/install.md#monitoring-vakr-with-checkmk-or-nagios) now gives a `sudo` rule for this one command.
 
 ## 0.9.0 - 2026-12-14
 

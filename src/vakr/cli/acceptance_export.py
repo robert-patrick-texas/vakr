@@ -19,7 +19,7 @@ it short; ``export.json`` says which) or the databases could not be read.
 Dependencies:
     vakr.adapters.sqlite: The stores (this module is the composition root).
     vakr.query.parallel_export, parallel_stream, parallel_targets: Plan, reads, encoding.
-    vakr.cli.service_user, status_stores: Privileges and configuration.
+    vakr.service.user, vakr.cli.status_stores: Privileges and configuration.
 
 Safety:
     Read-only. The targets file and ``--output`` are opened before a root
@@ -48,7 +48,6 @@ from vakr.adapters.sqlite.telemetry import (
     sqlite_telemetry_factory,
 )
 from vakr.cli.common import SubParsers
-from vakr.cli.service_user import drop_to_service_user
 from vakr.cli.status_stores import load_config
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.series import TimeWindow
@@ -59,6 +58,7 @@ from vakr.query import settings_from_config
 from vakr.query.parallel_export import DEFAULT_MAX_ROWS, MAX_ROWS, AcceptanceExport, check_window
 from vakr.query.parallel_stream import write_export
 from vakr.query.parallel_targets import TargetSpec, parse_targets
+from vakr.service.user import drop_to_service_user
 from vakr.version import get_version
 
 COMMAND = "vakr acceptance export"

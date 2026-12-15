@@ -34,7 +34,6 @@ from vakr.adapters.sqlite.telemetry import (
     SqliteTelemetryStore,
     sqlite_telemetry_factory,
 )
-from vakr.cli.service_user import drop_to_service_user
 from vakr.cli.status_stores import NoDataYetError, load_config
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.ids import CollectorId
@@ -44,6 +43,7 @@ from vakr.paths import InstallPaths
 from vakr.query.acceptance import AcceptanceQueries
 from vakr.query.acceptance_evidence import LossRange
 from vakr.query.settings import settings_from_config
+from vakr.service.user import drop_to_service_user
 
 
 @dataclass(frozen=True, slots=True)

@@ -59,10 +59,10 @@ from vakr.cli.db_targets import (
 )
 from vakr.cli.db_targets import targets as resolve_targets
 from vakr.cli.migration_guard import add_option, refusal_status
-from vakr.cli.service_user import drop_to_service_user
 from vakr.cli.times import cli_zone
 from vakr.domain.errors import StorageError
 from vakr.ports.migrations import MigrationError, SchemaState, SchemaTooNewError
+from vakr.service.user import drop_to_service_user
 
 BACKUPS_DIR = "backups"
 """Backup directory beside the databases: ``/var/lib/vakr/backups``."""

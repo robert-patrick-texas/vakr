@@ -38,7 +38,6 @@ from vakr.cli.editor import (
     ended_by_signals,
     run_editor,
 )
-from vakr.cli.service_user import in_service_child
 from vakr.config import commands, project
 from vakr.config.edit_check import Kind, OperatorFile, check_content, find_file
 from vakr.config.start_check import start_problem
@@ -46,6 +45,7 @@ from vakr.health.service_check import ask_systemd, wanted
 from vakr.lifecycle.configmerge import LoadResult
 from vakr.paths import InstallPaths
 from vakr.service.units import EX_CONFIG, UNITS
+from vakr.service.user import in_service_child
 
 RESTART = "sudo systemctl restart vakr.target"
 NEXT = {

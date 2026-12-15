@@ -27,8 +27,8 @@ from pathlib import Path
 
 from vakr.cli import config_edit
 from vakr.cli.common import SubParsers
-from vakr.cli.service_user import drop_to_service_user
 from vakr.config import commands, upgrading
+from vakr.service.user import drop_to_service_user
 
 
 def register(subparsers: SubParsers) -> None:

@@ -112,6 +112,8 @@ Both commands exit with `0` when the file is valid, `1` when they find problems,
 | UNKNOWN | The user running the check can't read the file. |
 | CRITICAL | Unsafe permissions or an invalid file. Run `vakr credentials check` for the details. |
 
+A file that only root can read is OK here when root runs the check. The [`next_start` check](install.md#monitoring-vakr-with-checkmk-or-nagios) then warns, because the collector would refuse it at its next start.
+
 ## Rotation
 
 Credential names stay the same when values change, so device records never need editing (blueprint 15.2). Before every use, vakr compares the file's inode, size, and modification and change times with the version it loaded. On any change it drops the old values and reads the file again, so the next poll uses the new value. You don't need to restart anything.

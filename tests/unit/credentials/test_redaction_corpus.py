@@ -35,6 +35,7 @@ from tests.unit.credentials.credentials_testkit import (
     v2c_table,
 )
 from vakr.cli.main import main
+from vakr.config.start_check import start_problem
 from vakr.credentials.health import check_credentials
 from vakr.credentials.model import SnmpV2cCredential
 from vakr.credentials.parse import parse_credentials
@@ -43,6 +44,8 @@ from vakr.credentials.provider import FileCredentialProvider
 from vakr.credentials.redact import MASK, RedactingFilter, redact_text
 from vakr.credentials.secret import Secret
 from vakr.credentials.vocabulary import CredentialReference
+from vakr.health.model import Status
+from vakr.health.next_start import check_next_start
 
 REF = CredentialReference("network-v2c")
 # Each template breaks the file on a line that holds the secret {s}.
@@ -81,7 +84,7 @@ def _observe(install: Install, capsys: pytest.CaptureFixture[str]) -> str:
     main(["credentials", "check"])
     main(["credentials", "list", "--dev"])
     captured = capsys.readouterr()
-    rendered += [captured.out, captured.err, repr(check_credentials())]
+    rendered += [captured.out, captured.err, repr(check_credentials()), repr(check_next_start())]
     return "\n".join(rendered)
 
 
@@ -541,3 +544,40 @@ def test_cred_002_traceback_of_rotation_failure_is_clean(
     install.write(f'[credentials.network-v2c]\nversion = "2c"\ncommunity = "{fake.auth}\n')
     assert_no_secret(failure_text(lambda: provider.resolve(REF)), fake.values())
     assert provider.known_secrets() == ()
+
+
+@pytest.mark.parametrize("place", ["name", "key", "option"])
+@pytest.mark.usefixtures("host_policy")
+def test_ops_t02_a_secret_typed_in_the_wrong_place_does_not_reach_the_monitoring_system(
+    install: Install, fake: FakeSecrets, place: str
+) -> None:
+    """OPS-T02, SEC-003: ``vakr config validate`` quotes it on the host; the health line doesn't.
+
+    Args:
+        install: The relocated install.
+        fake: Fake secret values.
+        place: Where the community is: as a credential's name in the inventory,
+            as a key in the credentials file, or as an address in an option.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    secret = fake.community
+    config = install.secrets_dir.parent
+    install.write((f'"{secret}" = "community"\n' if place == "key" else "") + fake.file_text())
+    name = secret if place == "name" else "network-v2c"
+    (config / "inventory.toml").write_text(
+        f'config_version = 4\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
+        f'credential = "{name}"\n'
+    )
+    if place == "option":
+        (config / "config.toml").write_text(f'[api]\nlisten_address = "{secret}"\n')
+    problem = start_problem()
+    assert problem is not None
+    assert secret in "\n".join(problem[1])
+    found = check_next_start()
+    assert found.status is Status.WARNING
+    assert_no_secret(found.summary, fake.values())

@@ -26,7 +26,6 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
-from vakr.cli.service_user import drop_to_service_user
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.domain.errors import DomainError, StorageError
 from vakr.inventory.errors import InventoryError
@@ -38,6 +37,7 @@ from vakr.inventory.validate import Checks, Findings, validate
 from vakr.paths import InstallPaths
 from vakr.ports.migrations import MigrationError
 from vakr.service.units import INVENTORY_SERVICE
+from vakr.service.user import drop_to_service_user
 
 EXIT_OK, EXIT_INVALID, EXIT_USAGE, EXIT_STORAGE = 0, 1, 2, 4
 

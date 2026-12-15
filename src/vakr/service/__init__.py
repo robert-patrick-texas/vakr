@@ -5,6 +5,7 @@
 - ``signals``: SIGTERM/SIGINT to graceful stop, SIGHUP to reload (CONF-003).
 - ``logs``: journald-friendly log lines with priority prefixes, stable
   event IDs, and secret redaction (SVC-006).
+- ``user``: work done as the ``vakr`` service user when root asks (PKG-003).
 
 Dependencies:
     The modules listed above; standard library only, plus the redaction filter.

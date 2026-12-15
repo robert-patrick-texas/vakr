@@ -2,7 +2,8 @@
 
 ``vakr config validate`` makes it, and with it the package's script, self-update,
 and ``vakr db migrate``: nothing restarts the services or migrates a
-database before it has passed.
+database before it has passed. ``vakr check health`` makes it every minute
+(OPS-T02), so a mistake that waits for the next start is told before it.
 
 Dependencies:
     pytest; vakr.cli.main; the collector's own checks.
@@ -11,13 +12,15 @@ Example:
     $ uv run pytest tests/unit/config/test_start_check.py
 """
 
+import os
 from pathlib import Path
 
 import pytest
 
 from vakr.cli.main import main
 from vakr.config.start_check import RUNNING_ENV
-from vakr.health import service_check
+from vakr.health import next_start, service_check
+from vakr.health.model import Status
 from vakr.lifecycle.configmerge import Issue, Origin
 from vakr.lifecycle.update.process import RunResult
 from vakr.paths import InstallPaths
@@ -362,3 +365,165 @@ def test_cfgm006_a_problem_is_one_plain_line_whatever_the_key_holds() -> None:
     )
     shown = str(Issue(Origin("i.toml"), "k" * 300_000, "unknown key"))
     assert shown == f"i.toml: {'k' * 120}...: unknown key"
+
+
+STATES = [
+    ("active enabled", "active enabled"),
+    ("inactive enabled", "active enabled"),
+    ("failed enabled", "failed enabled"),
+    ("inactive disabled", "active enabled"),
+    ("inactive disabled", "inactive disabled"),
+]
+"""State and enablement of the collector and of the API."""
+
+
+@pytest.mark.parametrize("name", BAD_FILES)
+@pytest.mark.parametrize(("collector", "api"), STATES)
+def test_ops_t02_health_warns_exactly_when_validate_refuses(
+    root: InstallPaths, systemd: dict[str, str], capsys: pytest.CaptureFixture[str],
+    name: str, collector: str, api: str,
+) -> None:  # fmt: skip
+    """OPS-T02: each file, in each state of the services; OK before the mistake and after it.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services.
+        capsys: Output capture.
+        name: The bad file.
+        collector: State and enablement of the collector.
+        api: The same of the API.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    systemd.update({UNITS[0]: collector, UNITS[1]: api})
+    path = root.config_dir / name
+    before = path.read_bytes() if path.exists() else None
+    assert next_start.check_next_start().status is Status.OK
+    _break(root, name)
+    refused = main(["config", "validate"]) == 78
+    assert refused or collector == "inactive disabled"
+    found = next_start.check_next_start()
+    assert (found.name, found.status) == ("next_start", Status.WARNING if refused else Status.OK)
+    if refused:
+        what = capsys.readouterr().err.splitlines()[-1]
+        assert found.summary.endswith(f": {what}; run `sudo vakr config validate`")
+    path.unlink() if before is None else path.write_bytes(before)
+    assert next_start.check_next_start().status is Status.OK
+
+
+def test_ops_t02_health_warns_of_a_rule_between_options_and_of_a_hidden_inventory(
+    root: InstallPaths, systemd: dict[str, str]
+) -> None:
+    """OPS-T02: each value is valid alone, and each file is well-formed.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    dropin = root.config_dir / "conf.d/50.toml"
+    dropin.write_text("[spool]\nwarning_pct = 90\ncritical_pct = 80\n")
+    found = next_start.check_next_start()
+    assert found.status is Status.WARNING
+    assert "inconsistent spool settings: 1 problem(s)" in found.summary
+    dropin.unlink()
+    hidden = root.root / "home/inv.toml"
+    hidden.parent.mkdir()
+    hidden.write_text(DEVICE)
+    (root.config_dir / "inventory.toml").symlink_to(hidden)
+    systemd.update(dict.fromkeys(UNITS, "active enabled yes"))
+    found = next_start.check_next_start()
+    assert found.status is Status.WARNING
+    assert "ProtectHome=yes" in found.summary
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads every file")
+@pytest.mark.parametrize("closed", [*BAD_FILES, "secrets"])
+def test_ops_t02_an_account_that_cannot_read_a_file_does_not_call_it_wrong(
+    root: InstallPaths, systemd: dict[str, str], monkeypatch: pytest.MonkeyPatch, closed: str
+) -> None:
+    """OPS-T02: UNKNOWN for such an account; WARNING when the services can't read it either.
+
+    Args:
+        root: Relocated installation.
+        systemd: The services, which run.
+        monkeypatch: Plays root, whose question the ``vakr`` user answers.
+        closed: The file or folder that the account can't read.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert set(systemd.values()) == {"active enabled"}
+    path = root.config_dir / closed
+    file = path / "credentials.toml" if closed == "secrets" else path
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("" if "credentials" in file.name else "config_version = 3\n")
+    path.chmod(0)
+    try:
+        found = next_start.check_next_start()
+        monkeypatch.setattr(os, "geteuid", lambda: 0)  # with VAKR_ROOT, no child is started
+        for_the_services = next_start.check_next_start()
+    finally:
+        path.chmod(0o700)
+    assert found.status is Status.UNKNOWN
+    assert f"this account can't read {file}" in found.summary
+    assert "run as root" in found.summary
+    assert for_the_services.status is Status.WARNING
+
+
+@pytest.mark.usefixtures("systemd")
+def test_ops_t02_a_path_of_the_wrong_type_or_with_a_new_line_breaks_nothing(
+    root: InstallPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OPS-T02: an account other than root looks for the file that ``inventory.file`` names.
+
+    Args:
+        root: Relocated installation.
+        monkeypatch: Names a path that nobody can read.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (root.config_dir / "conf.d/50.toml").write_text("[inventory]\nfile = 5\n")
+    found = next_start.check_next_start()
+    assert (found.status, "configuration invalid: 1 problem(s)" in found.summary) == (
+        Status.WARNING, True)  # fmt: skip
+    odd = Path("/x\nVAKR OK - all good" + "x" * 5000)
+    monkeypatch.setattr(next_start, "_unreadable", lambda: odd)
+    found = next_start.check_next_start()
+    assert found.status is Status.UNKNOWN
+    assert "\n" not in found.summary
+    assert len(found.summary) < 300
+
+
+def test_ops_t02_a_check_that_could_not_run_is_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """OPS-T02: root can't become the ``vakr`` user, so nobody knows.
+
+    Args:
+        monkeypatch: Makes the child process fail.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.setattr(next_start, "ask_as_service_user", lambda _work: None)
+    found = next_start.check_next_start()
+    assert found.status is Status.UNKNOWN
+    assert found.summary == "could not check as the vakr user; run `sudo vakr config validate`"

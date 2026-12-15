@@ -31,6 +31,7 @@ from vakr.credentials.health import check_credentials
 from vakr.health.api_check import check_api
 from vakr.health.lifecycle_checks import check_tls_policy, check_trusted_cas, check_update
 from vakr.health.model import CheckResult, Status
+from vakr.health.next_start import check_next_start
 from vakr.health.ranking_check import check_rankings
 from vakr.health.replication_check import check_replication
 from vakr.health.rollup_check import check_rollups
@@ -83,6 +84,7 @@ CHECKS: tuple[Check, ...] = (
     check_update,
     check_config,
     check_credentials,
+    check_next_start,
     check_trusted_cas,
     check_tls_policy,
     check_metadata_db,

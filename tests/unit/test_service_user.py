@@ -9,10 +9,12 @@ Example:
 
 import os
 import pwd
+import subprocess
+import sys
 
 import pytest
 
-from vakr.cli import service_user
+from vakr.service import user as service_user
 
 
 def test_non_root_changes_nothing() -> None:
@@ -167,3 +169,74 @@ def test_inventory_and_interface_commands_run_as_the_service_user(
     assert main(["interface", "review", "list"]) == inventory_support.EXIT_STORAGE
     assert calls == ["switch", "switch"]
     assert "cannot switch to the vakr service user" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("status", "expected"), [(0, "WARNING naïve"), (1, None)])
+def test_root_gets_the_answer_of_the_service_user_from_a_child(
+    monkeypatch: pytest.MonkeyPatch, status: int, expected: str | None
+) -> None:
+    """OPS-T02: the text comes back; a child that failed has no answer.
+
+    Args:
+        monkeypatch: Plays root, and runs the child's work in this process.
+        status: The child's exit status.
+        expected: What root is told.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.delenv("VAKR_ROOT", raising=False)
+    monkeypatch.setattr(service_user.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(service_user, "_in_child", lambda work: work() or status)
+    limits: list[int] = []
+    monkeypatch.setattr(service_user.signal, "alarm", limits.append)
+    assert service_user.ask_as_service_user(lambda: "WARNING naïve") == expected
+    # An answer that nobody could read in time must not block the child.
+    long = service_user.ask_as_service_user(lambda: "x" * 1_000_000)
+    assert long == (None if status else "x" * service_user.ANSWER_BYTES)
+    assert limits == [service_user.ANSWER_S] * 2
+
+
+def test_a_real_child_answers_fails_or_is_ended_in_time() -> None:
+    """OPS-T02: a process of its own plays root, because the test's has threads.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    script = (
+        "import os, time\n"
+        "from vakr.service import user\n"
+        "os.geteuid, user.drop_to_service_user, user.ANSWER_S = (lambda: 0), (lambda: None), 1\n"
+        "me = os.getpid()\n"
+        "print(user.ask_as_service_user(lambda: f'child {os.getppid() == me}'))\n"
+        "print(user.ask_as_service_user(lambda: str(1 / 0)))\n"
+        "print(user.ask_as_service_user(lambda: str(time.sleep(30))))\n"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "VAKR_ROOT"}
+    argv = [sys.executable, "-c", script]
+    done = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=20, check=True)  # noqa: S603 - this test's own script
+    assert done.stdout.splitlines() == ["child True", "None", "None"]
+
+
+def test_without_root_the_question_is_asked_in_this_process() -> None:
+    """OPS-T02: no child process for an ordinary account.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert service_user.ask_as_service_user(lambda: str(os.getpid())) == str(os.getpid())

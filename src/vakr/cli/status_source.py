@@ -37,12 +37,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from vakr.api.settings import socket_path_of
-from vakr.cli.service_user import drop_to_service_user
 from vakr.cli.status_stores import load_config, open_status
 from vakr.client.status import SocketStatusSource
 from vakr.config.loader import EffectiveConfig
 from vakr.paths import InstallPaths
 from vakr.query import SourceUnavailableError, StatusSource
+from vakr.service.user import drop_to_service_user
 
 API = "vakr-api socket"
 LOCAL_ASKED = "local databases (--local)"

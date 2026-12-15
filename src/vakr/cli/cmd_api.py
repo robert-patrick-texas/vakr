@@ -35,8 +35,8 @@ import sys
 from pathlib import Path
 
 from vakr.cli.common import SubParsers
-from vakr.cli.service_user import drop_to_service_user
 from vakr.paths import InstallPaths
+from vakr.service.user import drop_to_service_user
 
 EXIT_STALE = 1
 

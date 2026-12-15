@@ -374,6 +374,12 @@ collector=$(prop MainPID vakr-collector.service)
 printf 'config_version = 4\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\n
 [[interface_annotations]]\ndevice = "lab-rtr1"\nifname = "Gi0/0/0"\ndown_mbps = 20000000000\n' \
     >/etc/vakr/inventory.toml
+check "check health warns of it while collection goes on (OPS-T02)" \
+    health_is 1 "next_start: a service would refuse the saved files at its next start: configuration invalid: \
+invalid inventory file: 1 problem(s); run \`sudo vakr config validate\`"
+check "an account that can't read the files doesn't call them wrong (OPS-T02)" \
+    grep -qF "next_start: not checked: this account can't read /etc/vakr/config.toml; run as root" \
+    <<<"$(runuser -u vakrview -- vakr check health)"
 check "apt succeeds" apt_get install --reinstall "$DEB_N1"
 check "the message names the file and the key" grep -q \
     '^  /etc/vakr/inventory.toml: interface_annotations\[0\].down_mbps: must be from' /tmp/apt.log
@@ -388,8 +394,12 @@ check "both services run, and the collector is a new process" \
 install -m 0600 -o root -g root /tmp/inventory.good /etc/vakr/inventory.toml
 check "a file that the services' user can't read is refused too" \
     bash -c 'vakr config validate; [ $? = 78 ]'
+check "check health run by root warns of it too (OPS-T02)" \
+    health_is 1 "next_start: a service would refuse the saved files"
 rm /etc/vakr/inventory.toml
 install -m 0640 -o root -g vakr /tmp/inventory.good /etc/vakr/inventory.toml
+check "after the correction the services would take the files (OPS-T02)" \
+    grep -qF "next_start: the services would take the saved files" <<<"$(vakr check health)"
 
 section "vakr config edit corrects a file that stopped the collector (CONF-011, CFGM-T16)"
 check "there is no policies.toml yet" test ! -e /etc/vakr/policies.toml

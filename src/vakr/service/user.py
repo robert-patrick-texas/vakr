@@ -21,10 +21,15 @@ Example:
 
 import os
 import pwd
+import signal
 import sys
 from collections.abc import Callable
 
 SERVICE_USER = "vakr"
+ANSWER_BYTES = 4096
+"""Far below what a pipe holds, so the child can write it before anybody reads."""
+ANSWER_S = 10
+"""Seconds for an answer: a file on a share that hangs must not leave a process each minute."""
 
 
 def drop_to_service_user(user: str = SERVICE_USER, *, euid: int | None = None) -> str | None:
@@ -75,6 +80,53 @@ def in_service_child(work: Callable[[], int]) -> int:
     if os.geteuid() != 0 or os.environ.get("VAKR_ROOT"):
         return work()
     return _in_child(work)
+
+
+def ask_as_service_user(work: Callable[[], str]) -> str | None:
+    """Return what ``work`` says when the ``vakr`` user runs it, and stay what this process is.
+
+    Root can read a file that the services can't, so only their own user can
+    say whether they would take it.
+
+    Args:
+        work: What to ask; returns a short text.
+
+    Returns:
+        str | None: The text, at most ``ANSWER_BYTES`` long; ``None`` when the
+        switch failed, or ``work`` raised or took more than ``ANSWER_S`` in
+        the child. Without root, or under
+        ``VAKR_ROOT``, ``work`` runs in this process.
+
+    Raises:
+        Exception: What ``work`` raises, when it runs in this process.
+        OSError: If no child process can be started.
+    """
+    if os.geteuid() != 0 or os.environ.get("VAKR_ROOT"):
+        return work()
+    reader, writer = os.pipe()
+
+    def tell() -> int:
+        """Send the answer to the parent, which reads it when the child has ended.
+
+        Args:
+            None
+
+        Returns:
+            int: 0.
+
+        Raises:
+            Exception: What ``work`` raises.
+        """
+        signal.alarm(ANSWER_S)  # ends the child, also when the parent is gone
+        os.write(writer, work().encode()[:ANSWER_BYTES])
+        return 0
+
+    with os.fdopen(reader, encoding="utf-8", errors="replace") as answer:
+        try:
+            status = _in_child(tell)
+        finally:
+            os.close(writer)
+        return answer.read() if status == 0 else None
 
 
 def _in_child(work: Callable[[], int]) -> int:  # pragma: no cover - root on an installed node

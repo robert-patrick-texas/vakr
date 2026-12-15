@@ -113,7 +113,7 @@ The services read their files only when they start. So a running service doesn't
 $ sudo vakr config validate
 ```
 
-It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. [`vakr config edit`](#editing-a-configuration-file) runs it for you. After a change with another editor or a deployment tool, run it before you restart anything. It exits 0, or 78 when a service that runs or is enabled would refuse to start.
+It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. [`vakr config edit`](#editing-a-configuration-file) runs it for you. After a change with another editor or a deployment tool, run it before you restart anything. It exits 0, or 78 when a service that runs or is enabled would refuse to start. `vakr check health` makes the same check each time and [warns of a mistake](install.md#monitoring-vakr-with-checkmk-or-nagios) (`next_start`), so your monitoring finds one that nobody looked for.
 
 It refuses an inventory under `/home`, `/root`, or `/run/user`, and a link to one, because the services' units hide these folders (`ProtectHome=yes`). With `ProtectHome=no` in a drop-in it is only a note.
 

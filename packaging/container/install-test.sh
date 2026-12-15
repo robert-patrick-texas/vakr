@@ -107,6 +107,8 @@ check_commands() {
 }
 
 stage_debs
+# Ubuntu's main component alone, as in Dockerfile.systemd: smaller package lists.
+sed -i 's/^Components: .*/Components: main/' /etc/apt/sources.list.d/ubuntu.sources
 apt_update
 
 section "install release N ($DEBVER_N)"

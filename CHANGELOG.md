@@ -18,6 +18,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 ### Changed
 
 - **`telemetry.native_retention_days` and `telemetry.rollup_retention_days` can be 3653 at most, which is ten years** (RET-001, RET-002, Appendix E.10). The services refuse to start with a larger number, and name the file and the line. Before, a number from about 740,000 made every hourly retention pass fail, so nothing expired and the disk would fill in time, and one from 1,000,000,000 stopped the start with an internal error.
+- Developers: the install test and the systemd test nodes take their package lists from Ubuntu's `main` component alone, which has every package they need (PKG-002 to PKG-005). The lists are 5 MB, not 29, so a slow Ubuntu server holds a test up for less time.
 
 ### Fixed
 

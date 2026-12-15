@@ -9,6 +9,9 @@
   record. The command runs as root (it writes ``/etc/vakr`` and restarts
   units), so the database write runs in a child process that becomes the
   ``vakr`` user first, leaving no root-owned WAL or journal file behind;
+- ``start_check_status`` makes the services' start check first, as the
+  ``vakr`` user, so a restart never stops a service on a saved mistake
+  (E.14 decision 8);
 - ``restart_services`` runs ``systemctl try-restart`` on the two units
   that read ``node.role`` at start, ``vakr-collector`` (the metadata pull
   and peer inventory) and ``vakr-api`` (the peer refusal), and nothing else.
@@ -36,12 +39,14 @@ from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.auth.audit import record
 from vakr.cli.inventory_support import StorageUnavailableError, open_store
 from vakr.cli.service_user import drop_to_service_user
+from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
+from vakr.config.start_check import start_problem
 from vakr.domain.errors import DomainError
 from vakr.paths import InstallPaths
 from vakr.replication.client import PartnerClient, PartnerReader
 from vakr.replication.token_file import read_token, token_path
-from vakr.service.units import SYSTEMCTL, UNITS
+from vakr.service.units import EX_CONFIG, SYSTEMCTL, UNITS
 
 RESTART_TIMEOUT_S = 120
 
@@ -98,18 +103,90 @@ def as_service_user(work: Callable[[], None]) -> str | None:
         except (DomainError, OSError, StorageUnavailableError) as exc:
             return str(exc)
         return None
+
+    def run() -> int:
+        """Do the work; an error ends the child with status 1.
+
+        Args:
+            None
+
+        Returns:
+            int: 0.
+
+        Raises:
+            DomainError, OSError, StorageUnavailableError: If the write fails.
+        """
+        work()
+        return 0
+
+    return None if _in_child(run) == 0 else "the audit record was not written"
+
+
+def _in_child(work: Callable[[], int]) -> int:  # pragma: no cover - root on an installed node
+    """Run ``work`` in a child process that becomes the ``vakr`` user first.
+
+    Args:
+        work: What to do; returns the child's exit status.
+
+    Returns:
+        int: That status; 1 when the switch failed or ``work`` raised.
+
+    Raises:
+        None
+    """
     sys.stdout.flush()
+    sys.stderr.flush()
     child = os.fork()
-    if child == 0:  # pragma: no cover - the child of a root process on an installed node
+    if child == 0:
         code = 1
         try:
             if drop_to_service_user() is None:
-                work()
-                code = 0
+                code = work()
         finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
             os._exit(code)
     _, state = os.waitpid(child, 0)
-    return None if os.waitstatus_to_exitcode(state) == 0 else "the audit record was not written"
+    return os.waitstatus_to_exitcode(state)
+
+
+def start_check_status() -> int:
+    """Make the start check of the services that run, as the ``vakr`` user (E.14 decision 8).
+
+    Only a running service restarts, so only one that runs counts. As the
+    ``vakr`` user, the check also finds a file that the services can't read.
+
+    Args:
+        None
+
+    Returns:
+        int: 0 when they take the files; 78 when one would refuse them, with
+        the problems printed; 1 when the check could not run.
+
+    Raises:
+        None
+    """
+
+    def check() -> int:
+        """Check, and print what is wrong.
+
+        Args:
+            None
+
+        Returns:
+            int: 0 or 78.
+
+        Raises:
+            None
+        """
+        if (found := start_problem(running_only=True)) is None:
+            return 0
+        report(found[1], found[0])
+        return EX_CONFIG
+
+    if os.geteuid() != 0 or os.environ.get("VAKR_ROOT"):
+        return check()
+    return _in_child(check)
 
 
 def audit_change(action: str, summary: str, at: datetime, actor: str) -> str | None:

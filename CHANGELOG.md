@@ -4,6 +4,12 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+### Fixed
+
+- **`vakr node promote` and `demote` no longer stop collection on a saved mistake** (MPOS-003, Appendix E.14 decision 8, E.39). Both restart the services, which read their files only at their start. Now both commands first make the check that `vakr config validate` makes. When a running service would refuse a file, they name the problem, change nothing, and exit with 78. Correct the file and run the command again. In an emergency, `--no-start-check` goes on anyway. `--no-restart` makes no check, because nothing restarts.
+
 ## 0.9.0 - 2026-12-14
 
 vakr can now take its regions, sites, devices and circuits from hirdir, follow it every hour, and tell it which devices it reaches. Interfaces have three tiers: High priority, Primary and Other. This release has breaking changes: read the Additional Notes before you update.

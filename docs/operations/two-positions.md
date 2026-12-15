@@ -147,6 +147,7 @@ A partition needs nothing from you: the peer polls on with its last-known metada
    | `the primary at ... still answers` | Promoting would make two primaries that each accept edits. | Demote it first (`sudo vakr node demote` there), cut it off, or pass `--force` if it answers but is beyond use, for example its database is lost. |
    | `it cannot be told whether the primary ... is up` | Its address answered TLS, the exchange broke, or the token file is missing. | Find out. Pass `--force` once you know it is down. |
    | `this node never copied the primary's metadata` | No pull ever succeeded, so the node would start with no inventory or accounts. | Pass `--force` only if you mean to rebuild the inventory here. |
+   | `nothing changed: a service would not start with these files` (exit 78) | A file has a mistake that was saved while the services ran. The restart would stop them. The lines above it name the file and the problem. | Correct the file, check it with `sudo vakr config validate`, and promote again. In an emergency, `--no-start-check` goes on anyway. |
 
    Then it rewrites `[node]` for you, in whichever file sets it (`config.toml` or a `conf.d` drop-in). It sets `role = "primary"`, removes `primary_url`, and sets `peer_url` to the old primary, so observations keep replicating both ways. A timestamped backup goes to `/var/lib/vakr/config-backups/`, and the old values go to `/var/lib/vakr/replication/node-role.json`. The audit gets a `node.promote` record. Only `vakr-collector` and `vakr-api` restart; `--no-restart` leaves that to you, and `--yes` skips the question.
 4. **Point people at the new primary.** Metadata edits are now accepted here. Accounts and their passwords are the ones replicated from the old primary. Sessions are node-local, so people who used the old primary sign in again here; kiosk displays pointed at the old primary need a kiosk token from this node.
@@ -175,7 +176,7 @@ the collector replaces this node's metadata with https://vakr-west.example.net's
 restarted vakr-collector.service and vakr-api.service (if they were running)
 ```
 
-`--primary-url URL` names the new primary when `node.peer_url` is not set. The node needs a `node.position`. The command writes `/var/lib/vakr/replication/resync.json` before it changes the role; if it cannot, it changes nothing and exits 1. At its first successful pull, normally within a minute, the demoted node's collector:
+`--primary-url URL` names the new primary when `node.peer_url` is not set. The node needs a `node.position`. Like promote, demote first checks the files as the services would at their start, and changes nothing if a running service would refuse one. The command writes `/var/lib/vakr/replication/resync.json` before it changes the role; if it cannot, it changes nothing and exits 1. At its first successful pull, normally within a minute, the demoted node's collector:
 
 1. writes a verified backup of `metadata.db` to `/var/lib/vakr/backups/`, once: if the pull fails and is retried, the same copy is reused;
 2. replaces its replicated metadata with the new primary's, exactly. **The new primary wins:** anything changed on the old primary during the partition is removed or overwritten;

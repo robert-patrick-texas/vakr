@@ -3,7 +3,8 @@
 # phases.sh. Runs only with MPOS_FEATURES naming promote, roles, and replication.
 #
 #  1. With east answering, west refuses to promote.
-#  2. Cut east from west; promote west; edit metadata on west (the new primary)
+#  2. Cut east from west. West refuses to promote while its collector could not
+#     read the credentials file at a restart (E.14 decision 8). Promote west; edit metadata on west (the new primary)
 #     and on east (the old primary, still accepting edits while cut off).
 #  3. Heal: both report two primaries as CRITICAL node health, and every device
 #     stays Active on both (never target state, MPOS-006).
@@ -23,6 +24,16 @@ refuses_while_east_answers() {
     fi
     shown <<<"$out"
     grep -q "still answers" <<<"$out" && grep -q -- "--force" <<<"$out"
+}
+refuses_while_the_collector_could_not_start() {
+    # Root can still read the file, so only a check made as the vakr user finds it.
+    local out code=0 mode file=/etc/vakr/secrets/credentials.toml
+    mode=$(on west stat -c %a "$file") && on west chmod 0600 "$file" || return 1
+    out=$(on west vakr node promote --yes 2>&1) || code=$?
+    on west chmod "$mode" "$file" || return 1
+    shown <<<"$out"
+    [ "$code" -eq 78 ] && grep -q "credentials.toml" <<<"$out" &&
+        grep -q -- "--no-start-check" <<<"$out" && role_is west peer
 }
 promote_west() {
     local out
@@ -78,6 +89,8 @@ mpos_t05() {
     exec 3>&1
     check "west refuses to promote while east (the primary) answers" refuses_while_east_answers
     check "east (the primary) cut from west (the peer)" cut_nodes
+    check "west refuses to promote while its collector could not read its credentials" \
+        refuses_while_the_collector_could_not_start
     check "west promoted with east unreachable" promote_west
     check "west's role is primary" wait_until 120 role_is west primary
     check "west (new primary) accepts a metadata edit" edit_inventory west "edited on west"

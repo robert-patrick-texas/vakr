@@ -78,7 +78,7 @@ Automatic selection never downgrades. To go back a version, use `--version` or `
 
 ### When a configuration file is refused
 
-The services read their files only when they start. So a running service doesn't notice a mistake that somebody saved later, and a new release may refuse a value that the old one took. **The next restart would then stop collection.** So the package and self-update restart nothing and migrate nothing before this check has passed:
+The services read their files only when they start. So a running service doesn't notice a mistake that somebody saved later, and a new release may refuse a value that the old one took. **The next restart would then stop collection.** So the package, self-update, `vakr db migrate`, and `vakr node promote` and `demote` restart nothing and migrate nothing before this check has passed:
 
 ```console
 $ sudo vakr config validate

@@ -4,15 +4,19 @@
 and then call ``apply_change``, which, in order:
 
 1. prints the preconditions found, and stops on a refusal;
-2. asks at a terminal (``--yes`` skips it);
-3. for a demotion, writes ``resync.json`` for the collector first: if it
+2. makes the services' start check, unless it restarts nothing: when a
+   running service would refuse a file, the restart would stop it, so it
+   stops with 78 and changes nothing (E.14 decision 8). ``--no-start-check``
+   goes on anyway, so the check never blocks a recovery;
+3. asks at a terminal (``--yes`` skips it);
+4. for a demotion, writes ``resync.json`` for the collector first: if it
    cannot, nothing changes and the command exits 1, because a demoted
    node without it would keep its divergent metadata unreported;
-4. rewrites ``[node]`` through ``vakr.config.node_edit`` (backup first),
+5. rewrites ``[node]`` through ``vakr.config.node_edit`` (backup first),
    removing the marker again if that fails;
-5. appends the change, with the settings before and after, to
+6. appends the change, with the settings before and after, to
    ``node-role.json`` (after a promotion it removes a stale marker);
-6. audits it (``node.promote`` or ``node.demote``) and restarts the two
+7. audits it (``node.promote`` or ``node.demote``) and restarts the two
    units that read the role, unless ``--no-restart``.
 
 A failed role-record or audit write is a warning: the configuration
@@ -45,8 +49,15 @@ from vakr.config.node_edit import NodeEdit, NodeEditError, plan_node_edit, write
 from vakr.paths import InstallPaths
 from vakr.replication import role_record
 from vakr.replication.promotion import Decision, PartnerProbe
+from vakr.service.units import EX_CONFIG
 
 EXIT_OK, EXIT_REFUSED = 0, 1
+ANYWAY = "--no-start-check"
+REFUSED = (
+    "vakr: nothing changed: a service would not start with these files, so the restart would "
+    "stop it. Correct them, and check them with `sudo vakr config validate`. "
+    f"To go on anyway, add {ANYWAY}."
+)
 
 
 def _refuse(message: str) -> int:
@@ -72,7 +83,7 @@ def apply_change(args: argparse.Namespace, paths: InstallPaths, node: NodeSettin
     """Report the preconditions, then write, record, audit, and restart.
 
     Args:
-        args: Parsed arguments (``yes``, ``no_restart``).
+        args: Parsed arguments (``yes``, ``no_restart``, ``no_start_check``).
         paths: The layout.
         node: The settings before.
         found: The decision.
@@ -93,6 +104,8 @@ def apply_change(args: argparse.Namespace, paths: InstallPaths, node: NodeSettin
         return _refuse("; ".join(found.refusals))
     for why in found.forced:
         print(f"forced past: {why}")
+    if (refused := start_refusal(args)) is not None:
+        return refused
     if not node_support.confirm(f"{action.capitalize()} this node now?", args.yes):
         return _refuse("nothing changed")
     at, actor = datetime.now(UTC).isoformat(timespec="seconds"), cli_actor()
@@ -110,6 +123,31 @@ def apply_change(args: argparse.Namespace, paths: InstallPaths, node: NodeSettin
           f"backup {backup or 'not needed'}")  # fmt: skip
     audit_and_restart(args.no_restart, action, change, paths)
     return EXIT_OK
+
+
+def start_refusal(args: argparse.Namespace) -> int | None:
+    """Refuse before any change when the restart would stop a service (E.14 decision 8).
+
+    Args:
+        args: Parsed arguments (``no_restart``, ``no_start_check``).
+
+    Returns:
+        int | None: The exit status of the refusal, or ``None`` to go on.
+
+    Raises:
+        None
+    """
+    if args.no_restart or args.no_start_check:
+        return None
+    sys.stdout.flush()  # the preconditions first, then the problems
+    status = node_support.start_check_status()
+    if status == EX_CONFIG:
+        print(REFUSED, file=sys.stderr)
+        return EX_CONFIG
+    if status != 0:  # pragma: no cover - the child of a root process on an installed node
+        return _refuse("nothing changed: the start check could not run as the vakr user. "
+                       f"To go on without it, add {ANYWAY}.")  # fmt: skip
+    return None
 
 
 def settings_of(node: NodeSettings) -> dict[str, str]:
@@ -234,7 +272,7 @@ def audit_and_restart(no_restart: bool, action: str, change: dict[str, Any],
         print(f"vakr: warning: {problem}; the change is recorded in "
               f"{paths.state_dir / role_record.ROLE_FILE}", file=sys.stderr)  # fmt: skip
     if no_restart:
-        print("not restarted (--no-restart): run `sudo systemctl restart "
-              f"{' '.join(node_support.UNITS)}`")  # fmt: skip
+        print("not restarted (--no-restart): check the files with `sudo vakr config validate`, "
+              f"then run `sudo systemctl restart {' '.join(node_support.UNITS)}`")  # fmt: skip
     else:
         print(node_support.restart_services())

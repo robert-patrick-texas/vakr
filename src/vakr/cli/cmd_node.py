@@ -8,7 +8,9 @@ It then rewrites ``[node]`` through the configuration machinery (backup
 first): ``role = "primary"``, no ``primary_url``, and the old primary as
 ``peer_url``, so observation replication keeps working both ways. It
 records the change with the old values in ``node-role.json``, audits it,
-and restarts ``vakr-collector`` and ``vakr-api``.
+and restarts ``vakr-collector`` and ``vakr-api``. Before it changes
+anything, it makes the services' start check: a restart on a file that a
+running service would refuse would stop that service (E.14 decision 8).
 
 ``sudo vakr node demote [--primary-url URL]`` makes a returning old primary a
 peer of its successor (``node.peer_url`` by default). Its collector's next
@@ -18,7 +20,8 @@ metadata with the new primary's, and reports the edits it discarded.
 ``vakr node status [--json]`` shows the role, the position, the primary,
 the newest pull, two primaries, a pending resync, and the newest report.
 
-Exit status: 0 done; 1 refused or failed; 2 usage error.
+Exit status: 0 done; 1 refused or failed; 2 usage error; 78 a running
+service would refuse a configuration file, so nothing changed.
 
 Dependencies:
     vakr.replication.promotion, role_record: The decisions and the records.
@@ -71,6 +74,8 @@ def register(subparsers: SubParsers) -> None:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     common.add_argument("--no-restart", action="store_true", help="change files only")
+    refusing = "restart even if a service would refuse a configuration file"
+    common.add_argument("--no-start-check", action="store_true", help=refusing)
     up = actions.add_parser("promote", parents=[common], help="make this peer the primary")
     up.add_argument("--force", action="store_true",
                     help="promote even if the old primary answers or never was pulled")  # fmt: skip
@@ -138,7 +143,7 @@ def run_promote(args: argparse.Namespace) -> int:
     """Promote this peer to primary, if the preconditions hold.
 
     Args:
-        args: ``force``, ``yes``, ``no_restart``.
+        args: ``force``, ``yes``, ``no_restart``, ``no_start_check``.
 
     Returns:
         int: Exit status.
@@ -165,7 +170,7 @@ def run_demote(args: argparse.Namespace) -> int:
     """Demote this primary to a peer of the new primary.
 
     Args:
-        args: ``primary_url``, ``yes``, ``no_restart``.
+        args: ``primary_url``, ``yes``, ``no_restart``, ``no_start_check``.
 
     Returns:
         int: Exit status.

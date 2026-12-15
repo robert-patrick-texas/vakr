@@ -24,9 +24,12 @@ from tests.unit.replication.repl_testkit import open_store
 from vakr.cli import cmd_node
 from vakr.cli.main import main
 from vakr.domain.paging import PageRequest
+from vakr.health import service_check
 from vakr.lifecycle.egress.errors import EgressError
+from vakr.lifecycle.update.process import RunResult
 from vakr.paths import InstallPaths
 from vakr.replication import role_record, status
+from vakr.service.units import UNITS
 
 EAST = "https://vakr-east.example.net"
 WEST = "https://vakr-west.example.net"
@@ -326,6 +329,78 @@ def test_mpos003_demote_makes_the_old_primary_a_peer_that_resyncs(
     code, _, err = _run(capsys, "node", "demote", "--yes")
     assert code == 1
     assert "already a peer" in err
+
+
+def _services(paths: InstallPaths, monkeypatch: pytest.MonkeyPatch, state: str) -> None:
+    """Let systemd answer that both services are in this state.
+
+    Args:
+        paths: The layout.
+        monkeypatch: Replaces the command runner.
+        state: ``active`` or ``inactive``.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    blocks = [f"Id={unit}\nActiveState={state}\nUnitFileState=enabled\n" for unit in UNITS]
+    answer = RunResult(0, "\n".join(blocks))
+    monkeypatch.setattr(service_check, "run_command", lambda *_a, **_k: answer)
+    (paths.run_dir.parent / "systemd" / "system").mkdir(parents=True, exist_ok=True)
+
+
+def test_e14_promote_and_demote_change_nothing_while_a_restart_would_stop_a_service(
+    west: InstallPaths, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-003, E.14 decision 8: a saved mistake doesn't stop collection at a promotion.
+
+    The services read their files at their start, so a mistake saved while
+    they ran would stop them at the restart. ``--no-start-check`` goes on, and
+    ``--no-restart`` needs no check, because nothing restarts.
+
+    Args:
+        west: The node.
+        monkeypatch: The fake partner and systemd.
+        capsys: Output capture.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _services(west, monkeypatch, "active")
+    (west.config_dir / "policies.toml").write_text(
+        "config_version = 3\n[[interface_policy.rules]]\nname = 1\n"
+    )
+    before = (west.config_dir / "conf.d" / "50-role.toml").read_bytes()
+    _partner(monkeypatch, EgressError("tcp", "down"))
+    code, out, err = _run(capsys, "node", "promote", "--yes")
+    assert code == 78
+    assert "newest metadata pull" in out
+    assert "rules[0]" in err
+    assert "nothing changed" in err
+    assert "sudo vakr config validate" in err
+    assert "--no-start-check" in err
+    assert (west.config_dir / "conf.d" / "50-role.toml").read_bytes() == before
+    assert not (west.state_dir / role_record.ROLE_FILE).exists()
+    assert _audit(west) == []
+    code, _, err = _run(capsys, "node", "promote", "--yes", "--no-start-check")
+    assert (code, err) == (0, "")
+    assert _node(west)["role"] == "primary"
+    code, _, err = _run(capsys, "node", "demote", "--yes", "--primary-url", WEST)
+    assert code == 78
+    assert "--no-start-check" in err
+    assert _node(west)["role"] == "primary"
+    assert not (west.state_dir / role_record.RESYNC_FILE).exists()
+    code, out, err = _run(capsys, "node", "demote", "--yes", "--primary-url", WEST, "--no-restart")
+    assert (code, err) == (0, "")
+    assert "check the files with `sudo vakr config validate`" in out
+    _services(west, monkeypatch, "inactive")
+    code, _, err = _run(capsys, "node", "promote", "--yes", "--force")
+    assert (code, err) == (0, "")  # nothing runs, so a restart stops nothing
 
 
 @pytest.mark.usefixtures("west")

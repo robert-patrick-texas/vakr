@@ -55,8 +55,8 @@ vakr can now take its regions, sites, devices and circuits from hirdir, follow i
   - In, Out, and Errors follow the pointer and the slider, with the time under the slider. Before, they always showed the latest reading.
   - The numbers stand above the description, and the description is cut after two lines, so the graphs and the sliders line up across a row.
   - The time zone is named once above the graphs, not in each box.
-- Runtime: fastapi 0.168.1 (0.168.0), uvicorn 0.57.0 (0.56.0), platformdirs 4.15.0 (4.14.10), and linkify-it-py 2.2.1 (2.2.0). The web UI built into the package: SvelteKit 3.5.3 (3.5.2) and Svelte 5.61.0 (5.60.2) (TOOLS-002).
-- Developers: typescript-eslint 8.76.0 (8.75.0), eslint-plugin-jsdoc 65.8.2 (65.8.0), Prettier 3.10.3 (3.10.2), jsdom 31.3.0 (31.2.0), Vite 8.4.3 (8.4.2), and hypothesis 6.173.3 (6.173.2) (TOOLS-002).
+- Runtime: fastapi 0.168.1 (0.168.0), uvicorn 0.57.0 (0.56.0), platformdirs 4.15.1 (4.14.10), and linkify-it-py 2.2.1 (2.2.0). The web UI built into the package: SvelteKit 3.5.3 (3.5.2) and Svelte 5.61.0 (5.60.2) (TOOLS-002).
+- Developers: typescript-eslint 8.76.0 (8.75.0), eslint-plugin-jsdoc 65.8.3 (65.8.0), Prettier 3.10.3 (3.10.2), jsdom 31.3.0 (31.2.0), Vite 8.4.3 (8.4.2), and hypothesis 6.173.3 (6.173.2) (TOOLS-002).
 - Developers: the browser tests' container draws the pages in DejaVu Sans, the wide font of CI's runner, so a layout that only a wide font breaks fails before a push too (UI-011, WEB-T01 to WEB-T11). The first `make web-e2e` after this change builds the image again.
 
 ### Fixed

@@ -76,6 +76,35 @@ vakr self-update: available: 7.4.0 is available (installed 7.3.0)
 
 Automatic selection never downgrades. To go back a version, use `--version` or `--rollback`.
 
+### Editing a configuration file
+
+```console
+$ sudo vakr config edit inventory.toml
+/etc/vakr/inventory.toml:9: interface_annotations[0].down_mbps: must be from 0.01 to 10,000,000 Mb/s
+not saved: no service would start with this inventory.toml: 1 problem(s)
+Edit it again? No drops your changes. [Y/n]: y
+saved /etc/vakr/inventory.toml; the old file is in /var/lib/vakr/config-backups/20261215T091500-0600
+configuration valid: 2 operator file(s), config_version 4
+next: run `sudo vakr inventory plan`, then `sudo vakr inventory apply`
+```
+
+**Use this command in place of a text editor for the files in `/etc/vakr`.** It opens a copy in your editor. When you close the editor, it makes the check that the services make at their start, and saves only a file that passes. So a mistake can't wait in a file until the next reboot.
+
+- **Files:** `config.toml`, a drop-in (`conf.d/NAME.toml`), `inventory.toml`, `policies.toml`, and `credentials.toml`. A file that doesn't exist yet is made, with mode `0640` and owner `root:vakr`.
+- **A refusal changes nothing.** Answer `y` to go on with your text, or `n` to drop it. There is no way to save a refused file here.
+- **A mistake in another file doesn't stop you.** vakr saves your file and then names the other mistake. Correct it before you restart vakr. While that file is wrong, vakr can't be certain of every rule between the files. It lists such problems under `may be wrong too`.
+- **Two files that disagree:** vakr refuses a change that makes them disagree, such as a list of networks that leaves out a device of the inventory. Change either file so that they agree.
+- **It restarts nothing.** The last line gives the next step. If a service is down, for example because it refused the old file, that step starts it.
+- **If somebody else saved the file meanwhile,** their version stays. vakr prints your changes, so that you can make them again. It doesn't print those of `credentials.toml`.
+- **The editor** is the one in `SUDO_EDITOR`, `VISUAL`, or `EDITOR`, or else Ubuntu's `editor`. `sudo` usually drops these variables. To choose one, run `sudo env EDITOR=nano vakr config edit FILE`, or set it for the whole host with `sudo update-alternatives --config editor`.
+
+| Exit status | Meaning |
+|---|---|
+| 0 | Both services would take the files as they are now, also if you haven't enabled them yet. |
+| 78 | One of them would not, or your change was refused. |
+| 1 | The editor, the save, or the check after it failed. The message says which. |
+| 2 | vakr has no such file. |
+
 ### When a configuration file is refused
 
 The services read their files only when they start. So a running service doesn't notice a mistake that somebody saved later, and a new release may refuse a value that the old one took. **The next restart would then stop collection.** So the package, self-update, `vakr db migrate`, and `vakr node promote` and `demote` restart nothing and migrate nothing before this check has passed:
@@ -84,7 +113,7 @@ The services read their files only when they start. So a running service doesn't
 $ sudo vakr config validate
 ```
 
-It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. Run it after each edit, before you restart anything. It exits 0, or 78 when a service that runs or is enabled would refuse to start.
+It checks what the services read in `/etc/vakr` at their start: the options, the inventory, the credentials file, and `policies.toml`. [`vakr config edit`](#editing-a-configuration-file) runs it for you. After a change with another editor or a deployment tool, run it before you restart anything. It exits 0, or 78 when a service that runs or is enabled would refuse to start.
 
 It refuses an inventory under `/home`, `/root`, or `/run/user`, and a link to one, because the services' units hide these folders (`ProtectHome=yes`). With `ProtectHome=no` in a drop-in it is only a note.
 

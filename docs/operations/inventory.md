@@ -6,7 +6,7 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 
 ## The file
 
-`/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has four kinds of table. Every key is optional except where noted.
+`/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has four kinds of table. Every key is optional except where noted. Edit it with `sudo vakr config edit inventory.toml`, which [saves no mistake that would stop a service](updates.md#editing-a-configuration-file), and which also finds the file that `inventory.file` names.
 
 ```toml
 config_version = 4            # the format of this file; `vakr config upgrade` maintains it

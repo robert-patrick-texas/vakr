@@ -104,7 +104,7 @@ Many interfaces have no keyword: user ports, SVIs, blank descriptions. Tags and 
 
 ## Writing rules
 
-Rules live in `/etc/vakr/policies.toml` as `[[interface_policy.rules]]` entries. The same table can appear in `config.toml` later; the format is identical.
+Rules live in `/etc/vakr/policies.toml` as `[[interface_policy.rules]]` entries. The same table can appear in `config.toml` later; the format is identical. Edit the file with `sudo vakr config edit policies.toml`, which [saves no mistake that would stop the collector](updates.md#editing-a-configuration-file).
 
 ```toml
 config_version = 4                    # the format of this file; see below

@@ -41,7 +41,7 @@ Before it discovers or polls anything, the collector checks that it can run safe
 
 | Check | Fails when | What to do |
 |---|---|---|
-| `config` | A file in `/etc/vakr` has a syntax error, an unknown key, or a bad value, or two options contradict each other. | Run `sudo vakr config validate`, which lists every problem with its file and line. Run it after each edit, before a restart: it makes this check, and those of the credentials and the collection rules. |
+| `config` | A file in `/etc/vakr` has a syntax error, an unknown key, or a bad value, or two options contradict each other. | Run `sudo vakr config validate`, which lists every problem with its file and line. It makes this check, and those of the credentials and the collection rules. Correct the file with `sudo vakr config edit FILE`, which [saves no such mistake](updates.md#editing-a-configuration-file). |
 | `state_dir` | `/var/lib/vakr` is missing or not writable by the `vakr` user. | Reinstall the package, or run `sudo systemd-tmpfiles --create vakr.conf`. |
 | `metadata_db`, `telemetry_db` | A database is missing, at an older schema, or at a newer schema than this release. | Older or missing: run `sudo vakr db migrate`. Newer: this release refuses to run on it (MIG-004). Upgrade vakr, or restore the backup taken before the downgrade. `vakr db status` shows the details. |
 | `credentials` | `/etc/vakr/secrets/credentials.toml` has unsafe permissions or is invalid. | Run `vakr credentials check`. See [credentials](credentials.md). |

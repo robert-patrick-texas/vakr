@@ -38,7 +38,7 @@ from typing import Any
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.auth.audit import record
 from vakr.cli.inventory_support import StorageUnavailableError, open_store
-from vakr.cli.service_user import drop_to_service_user
+from vakr.cli.service_user import in_service_child
 from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.start_check import start_problem
@@ -119,35 +119,7 @@ def as_service_user(work: Callable[[], None]) -> str | None:
         work()
         return 0
 
-    return None if _in_child(run) == 0 else "the audit record was not written"
-
-
-def _in_child(work: Callable[[], int]) -> int:  # pragma: no cover - root on an installed node
-    """Run ``work`` in a child process that becomes the ``vakr`` user first.
-
-    Args:
-        work: What to do; returns the child's exit status.
-
-    Returns:
-        int: That status; 1 when the switch failed or ``work`` raised.
-
-    Raises:
-        None
-    """
-    sys.stdout.flush()
-    sys.stderr.flush()
-    child = os.fork()
-    if child == 0:
-        code = 1
-        try:
-            if drop_to_service_user() is None:
-                code = work()
-        finally:
-            sys.stdout.flush()
-            sys.stderr.flush()
-            os._exit(code)
-    _, state = os.waitpid(child, 0)
-    return os.waitstatus_to_exitcode(state)
+    return None if in_service_child(run) == 0 else "the audit record was not written"
 
 
 def start_check_status() -> int:
@@ -184,9 +156,7 @@ def start_check_status() -> int:
         report(found[1], found[0])
         return EX_CONFIG
 
-    if os.geteuid() != 0 or os.environ.get("VAKR_ROOT"):
-        return check()
-    return _in_child(check)
+    return in_service_child(check)
 
 
 def audit_change(action: str, summary: str, at: datetime, actor: str) -> str | None:

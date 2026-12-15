@@ -117,6 +117,51 @@ check_accounts_and_dirs
 check_commands
 check_installed_release "$DEBVER_N" "$PEP_N"
 
+section "vakr config edit saves only what the services take (CONF-011, CFGM-T16)"
+cat >/tmp/editor.sh <<'SH'
+#!/bin/sh
+stat -c '%a %U %n' "$(dirname "$1")" >/tmp/editor.folder
+cp "$1" "$1~"
+cp /tmp/editor.next "$1"
+SH
+chmod 0755 /tmp/editor.sh
+# edit STATUS FILE: the exit status that vakr must have; nobody answers its question.
+edit() {
+    local rc=0
+    (umask 077 && EDITOR=/tmp/editor.sh vakr config edit "$2") \
+        </dev/null >/tmp/editor.log 2>&1 || rc=$?
+    test "$rc" = "$1" || { sed 's/^/      /' /tmp/editor.log >&2; return 1; }
+}
+SECRETS=/etc/vakr/secrets/credentials.toml
+cp -p "$CONFIG" /tmp/config.keep
+printf '[credentials.lab]\nversion = "2c"\ncommunity = "not-a-real-one"\n' >/tmp/editor.next
+check "it makes credentials.toml" edit 0 credentials.toml
+check "as 0640 root:vakr" owner_mode "$SECRETS" "640 root vakr"
+check "which the services' user can read" runuser -u vakr -- vakr credentials check
+check "the copy was in a folder in /run that only root can open" \
+    grep -qx '700 root /run/vakr-edit-[^/]*' /tmp/editor.folder
+check "and is gone, with the editor's own backup" \
+    equals "$(find /run /tmp /var/tmp /etc/vakr -name 'credentials.toml*')" "$SECRETS"
+echo '[credentials.lab' >/tmp/editor.next
+check "a mistake is refused" edit 78 credentials.toml
+check "and the file is as it was" grep -q not-a-real-one "$SECRETS"
+printf 'config_version = 4\n[scheduler]\nworkers = 20\n' >/tmp/editor.next
+check "it changes config.toml" edit 0 config.toml
+check "which stays 0640 root:vakr" owner_mode "$CONFIG" "640 root vakr"
+check "the old config.toml is in the backup" \
+    bash -c 'cmp /var/lib/vakr/config-backups/*/config.toml /tmp/config.keep'
+check "no backup holds a secret" bash -c '! grep -rq not-a-real-one /var/lib/vakr /tmp/editor.log'
+check "it makes a drop-in, and conf.d" edit 0 conf.d/50-lab.toml
+check "conf.d is 0755, whatever the umask" owner_mode /etc/vakr/conf.d "755 root root"
+chown root:root "$SECRETS"
+chmod 0600 "$SECRETS"
+echo '# a note' >>/tmp/editor.next
+check "a file that the services' user can't read is named after the save" edit 78 conf.d/50-lab.toml
+check "by its path" grep -q "cannot read $SECRETS: Permission denied" /tmp/editor.log
+check "and the edited file was saved" grep -q '^# a note' /etc/vakr/conf.d/50-lab.toml
+rm -r /etc/vakr/conf.d /etc/vakr/secrets/credentials.toml /var/lib/vakr/config-backups
+mv /tmp/config.keep "$CONFIG"
+
 section "remove keeps configuration and data (PKG-005)"
 echo "# operator edit made by the package test" >>"$CONFIG"
 before=$(config_sum)

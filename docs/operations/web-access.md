@@ -32,10 +32,9 @@ nginx on the same host connects from loopback. Add to `/etc/vakr/config.toml`:
 trusted_proxies = ["127.0.0.1/32", "::1/128"]
 ```
 
-Then validate and restart:
+Make the change with `sudo vakr config edit config.toml`, which saves no mistake that would stop a service. Then restart:
 
 ```console
-$ vakr config validate
 $ sudo systemctl restart vakr-api
 ```
 

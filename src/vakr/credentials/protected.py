@@ -93,7 +93,7 @@ def read_protected(path: Path, policy: FilePolicy, *, strict: bool) -> Protected
         if (problems and strict) or not stat.S_ISREG(file_stat.st_mode):
             raise CredentialPermissionError(path, problems)
         with open(fd, "rb", closefd=False) as handle:
-            content = _decode(handle.read(), path)
+            content = decode(handle.read(), path)
     except OSError as exc:
         raise _os_error(path, exc) from None
     finally:
@@ -151,7 +151,7 @@ def _open(path: Path, problems: list[str], *, strict: bool) -> int:
         raise _os_error(path, exc) from None
 
 
-def _decode(raw: bytes, path: Path) -> Secret:
+def decode(raw: bytes, path: Path) -> Secret:
     """Decode the file as UTF-8 straight into a ``Secret``.
 
     Args:

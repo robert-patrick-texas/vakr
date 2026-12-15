@@ -64,7 +64,8 @@ TEMPLATE_HEADER = (
     "Drop-ins in /etc/vakr/conf.d/*.toml override this file in name order.",
     "",
     "  vakr config show-effective --sources   merged settings and where each is set",
-    "  vakr config validate                   check edits before restarting services",
+    "  sudo vakr config edit config.toml      edit this file; a mistake is not saved",
+    "  vakr config validate                   check every file before a restart",
     "  vakr config new-options                options added by the latest upgrade",
 )
 
@@ -100,6 +101,10 @@ DOC_INTRO = (
     "upgraded only with `--include-outside`. An unknown key is "
     "a validation error that names the file, line, and key, and suggests the closest valid "
     "key or the migration that removed it (CFGM-006).",
+    "**Edit a file with `sudo vakr config edit FILE`.** It opens a copy in your editor and "
+    "saves only what the services would start with. `FILE` is `config.toml`, a drop-in "
+    "(`conf.d/NAME.toml`), `inventory.toml`, `policies.toml`, or `credentials.toml` "
+    "([how it works](updates.md#editing-a-configuration-file)) (CONF-011).",
     "Useful commands: `vakr config show-effective --sources` prints every effective "
     "value and the file and line that set it; `vakr config validate` makes the "
     "check that the services make at their start, without starting them; "

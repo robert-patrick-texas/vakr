@@ -43,7 +43,9 @@ TMP = ("tmp", "var/tmp")
 """What ``PrivateTmp`` hides: a file there looks as if it were missing, and the service starts."""
 
 
-def start_problem(config_dir: Path | None = None, *, running_only: bool = False) -> Problem | None:
+def start_problem(
+    config_dir: Path | None = None, *, running_only: bool = False, every: bool = False
+) -> Problem | None:
     """Find the first thing in the files for which a service would refuse to start.
 
     Args:
@@ -51,6 +53,7 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
             an installed node has; ``None`` checks the installed node.
         running_only: Check only for the services that run now, which an
             update could stop. Otherwise for those that are enabled too.
+        every: Check for both services, also when nobody enabled them yet.
 
     Returns:
         Problem | None: What is wrong, or ``None`` when the services take the files.
@@ -60,7 +63,7 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
     """
     from vakr.config.cross_checks import first_problem  # the rules import vakr.config
 
-    services = {} if config_dir else _services(running_only)
+    services = {} if config_dir else _services(running_only, every)
     if running_only and not services:
         return None
     folder = config_dir or InstallPaths.from_environment().config_dir
@@ -69,8 +72,7 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
         if found.issues:
             return "configuration invalid", [str(issue) for issue in found.issues]
         config = EffectiveConfig(found.nested(), found.sources)
-        hidden = any(unit.protect_home == "yes" for unit in services.values())
-        if hidden and (lines := _in_folders(config, HOME)):
+        if lines := _hidden(config, services):
             return "file hidden from the services by ProtectHome=yes", lines
         if problem := first_problem(config):
             return f"configuration invalid: {problem[0]}", problem[1]
@@ -80,11 +82,51 @@ def start_problem(config_dir: Path | None = None, *, running_only: bool = False)
     return _collector_problem() if COLLECTOR in services else None
 
 
-def _services(running_only: bool) -> dict[str, Unit]:
+def rule_problems(config: EffectiveConfig) -> dict[str, list[str]]:
+    """Run every rule between the options and the other files, for CONF-011.
+
+    ``start_problem`` stops at the first rule that fails. A person who edits
+    one file must see all, because the first may be about another file.
+
+    Args:
+        config: The effective configuration, already valid option by option.
+
+    Returns:
+        dict[str, list[str]]: For each rule, also one that passes, its problems.
+
+    Raises:
+        None
+    """
+    from vakr.config.cross_checks import RULES  # the rules import vakr.config
+
+    found = {"hidden inventory": _hidden(config, _services(running_only=False, every=True))}
+    return found | {label: rule(config) for label, rule in RULES}
+
+
+def _hidden(config: EffectiveConfig, services: dict[str, Unit]) -> list[str]:
+    """Say whether ``ProtectHome=yes`` hides the inventory from one of the services.
+
+    Args:
+        config: The effective configuration, which locates it.
+        services: The services that count.
+
+    Returns:
+        list[str]: One line, or none.
+
+    Raises:
+        None
+    """
+    if any(unit.protect_home == "yes" for unit in services.values()):
+        return _in_folders(config, HOME)
+    return []
+
+
+def _services(running_only: bool, every: bool = False) -> dict[str, Unit]:
     """Find the services to check for; both when systemd does not answer.
 
     Args:
         running_only: Leave out a service that is enabled and does not run.
+        every: Leave out none.
 
     Returns:
         dict[str, Unit]: Their units, with nothing known when there is no answer.
@@ -99,7 +141,8 @@ def _services(running_only: bool) -> dict[str, Unit]:
         return {}  # without systemd no service runs
     if not found:
         return dict.fromkeys(UNITS, Unit("", "", "", ""))
-    return {n: u for n, u in found.items() if u.up or (not running_only and wanted(u))}
+    return {n: u for n, u in found.items()
+            if every or u.up or (not running_only and wanted(u))}  # fmt: skip
 
 
 def _in_folders(config: EffectiveConfig, folders: tuple[str, ...]) -> list[str]:

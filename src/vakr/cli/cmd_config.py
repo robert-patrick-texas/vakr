@@ -2,18 +2,18 @@
 
 Operator files under ``/etc/vakr`` hold only overrides of the packaged
 defaults (CFGM-001). These subcommands show the merged result and where each
-value came from, validate edits before a restart, apply config migrations
-after a package upgrade (self-update runs ``upgrade`` automatically), report
-options a release added, and render the packaged defaults and starter file
-(blueprint 28.4).
+value came from, edit a file in a checked copy, validate edits before a
+restart, apply config migrations after a package upgrade (self-update runs
+``upgrade`` automatically), report options a release added, and render the
+packaged defaults and starter file (blueprint 28.4).
 
 Dependencies:
     argparse: Subcommand parsing.
-    vakr.config.commands, vakr.config.upgrading: The handlers.
+    vakr.config.commands, vakr.config.upgrading, vakr.cli.config_edit: The handlers.
 
 Safety:
-    Only ``upgrade`` (without ``--dry-run``), ``new-options --annotate``, and
-    ``defaults --output`` write files; the first two back up and write
+    Only ``edit``, ``upgrade`` (without ``--dry-run``), ``new-options
+    --annotate``, and ``defaults --output`` write files; the first three write
     atomically, and leave operator files unchanged on any failure.
 
 Example:
@@ -25,6 +25,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from vakr.cli import config_edit
 from vakr.cli.common import SubParsers
 from vakr.cli.service_user import drop_to_service_user
 from vakr.config import commands, upgrading
@@ -63,6 +64,10 @@ def register(subparsers: SubParsers) -> None:
         "validate", parents=[common], help="check what the services check at start; exit 0 or 78"
     )
     check.set_defaults(func=_validate)
+    edit = actions.add_parser("edit", help="edit a file; save it only if the services take it")
+    edit.add_argument("file", metavar="FILE", help="config.toml, conf.d/NAME.toml, inventory.toml, "
+                      "policies.toml, or credentials.toml")  # fmt: skip
+    edit.set_defaults(func=config_edit.run_edit)
     up = actions.add_parser("upgrade", parents=[common], help="apply config migrations")
     up.add_argument("--dry-run", action="store_true", help="print the diff without writing")
     up.add_argument(

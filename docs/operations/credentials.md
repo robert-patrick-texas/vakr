@@ -68,16 +68,10 @@ sudo chmod 0640 /etc/vakr/secrets/credentials.toml
 
 Edit the file with an editor. **Don't put the community on a command line.** Commands like `echo 'community = "..."' | sudo tee -a ...` end up in your shell history, in `ps` output while they run, and in the sudo log in the journal.
 
-1. Create the file with the right owner and mode, if it doesn't exist yet:
+1. Open the file. If it doesn't exist yet, this makes it with the right owner and mode:
 
    ```sh
-   sudo install -m 0640 -o root -g vakr /dev/null /etc/vakr/secrets/credentials.toml
-   ```
-
-2. Edit it with `sudoedit`, which works on a private copy and writes it back without changing the owner or mode:
-
-   ```sh
-   sudoedit /etc/vakr/secrets/credentials.toml
+   sudo vakr config edit credentials.toml
    ```
 
    Add the table and type or paste the community between the quotes:
@@ -88,11 +82,15 @@ Edit the file with an editor. **Don't put the community on a command line.** Com
    community = "<community>"
    ```
 
-3. Check the result:
+2. Save and close the editor. vakr refuses a file with a mistake, names the line, and lets you edit again. It also refuses to take out a credential that the inventory file still names.
+
+3. See what the file defines now:
 
    ```sh
    sudo vakr credentials check
    ```
+
+**Where the secrets are while you edit.** Your copy is in a folder in `/run`, in memory, that only root can open. It goes away when the command ends, with the backup files that the editor put beside it. vakr makes no backup of this file. **The editor itself can still keep text elsewhere.** vim, for example, writes the last lines that you deleted or copied to `.viminfo` in the home folder, readable by that account alone. To avoid it, use `sudo env EDITOR='vim -i NONE' vakr config edit credentials.toml`, or nano.
 
 If you edit the file directly as root instead, make sure your editor doesn't leave a backup copy such as `credentials.toml~` in the secrets directory.
 
@@ -121,7 +119,7 @@ Credential names stay the same when values change, so device records never need 
 To rotate a community on Cisco IOS XE:
 
 1. Add the new community on the devices alongside the old one.
-2. Change the value in `credentials.toml` with `sudoedit`, or write a complete new file in the same directory with the same owner and mode and `mv` it over the old one, which replaces it atomically.
+2. Change the value with `sudo vakr config edit credentials.toml`, or write a complete new file in the same directory with the same owner and mode and `mv` it over the old one, which replaces it atomically.
 3. Run `sudo vakr credentials check`, then watch the next polling cycle succeed.
 4. Remove the old community from the devices.
 

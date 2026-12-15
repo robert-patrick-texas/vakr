@@ -100,12 +100,12 @@ def _record_file(
     """
     return RecordFile(
         path,
-        lambda document: [_issue(path, document.lines, i) for i in problems(document.data)],
+        lambda document: [located(path, document.lines, i) for i in problems(document.data)],
         MAX_FILE_BYTES,
     )
 
 
-def _issue(path: Path, lines: Mapping[str, int], found: PolicyIssue) -> Issue:
+def located(path: Path, lines: Mapping[str, int], found: PolicyIssue) -> Issue:
     """Word a problem of a migrated file by the line and the key that the operator's file has.
 
     Args:

@@ -152,6 +152,7 @@ Guides: [status and TUI](operations/status-and-tui.md), [collector](operations/c
 - **`vakr status`** prints the same view as a table, or as JSON for scripts.
 - **`vakr collector once`** runs one diagnostic poll of a device and prints what the collector would see, without writing anything.
 - **`vakr doctor`** checks the host, and `vakr doctor --network` checks the path to GitHub step by step.
+- **A checked editor for the configuration files,** `vakr config edit`. It works like `visudo`: it saves only a file that the services would start with, and names the line of a mistake.
 - **Configuration commands:** `vakr config validate`, `show-effective`, `upgrade`, and `new-options`.
 
 ## API and integrations

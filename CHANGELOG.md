@@ -6,6 +6,14 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
+### New
+
+- **A checked editor for the files in `/etc/vakr`: `sudo vakr config edit FILE`** (CONF-011, Appendix E.14 decision 9). It works like `visudo`. It opens a copy in your editor, and saves only a file that the services would start with. Otherwise it names the line and the problem, and lets you edit again. Until now, a mistake that you saved while vakr ran stopped it at the next reboot. [The guide](docs/operations/updates.md#editing-a-configuration-file) has the details.
+  - It edits `config.toml`, the drop-ins, `inventory.toml`, `policies.toml`, and `credentials.toml`, and makes a new file with the right owner and mode.
+  - A mistake in another file is named, and doesn't stop you. A change that makes two files disagree is refused.
+  - It keeps a backup of the old file, but not of `credentials.toml`, so no second copy of the secrets is left.
+  - It restarts nothing, and names the next step, also when a service is down because it refused the old file.
+
 ### Fixed
 
 - **`vakr node promote` and `demote` no longer stop collection on a saved mistake** (MPOS-003, Appendix E.14 decision 8, E.39). Both restart the services, which read their files only at their start. Now both commands first make the check that `vakr config validate` makes. When a running service would refuse a file, they name the problem, change nothing, and exit with 78. Correct the file and run the command again. In an emergency, `--no-start-check` goes on anyway. `--no-restart` makes no check, because nothing restarts.

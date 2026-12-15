@@ -391,6 +391,26 @@ check "a file that the services' user can't read is refused too" \
 rm /etc/vakr/inventory.toml
 install -m 0640 -o root -g vakr /tmp/inventory.good /etc/vakr/inventory.toml
 
+section "vakr config edit corrects a file that stopped the collector (CONF-011, CFGM-T16)"
+check "there is no policies.toml yet" test ! -e /etc/vakr/policies.toml
+echo oops >/etc/vakr/policies.toml
+systemctl restart vakr-collector.service 2>/dev/null || true
+check "the collector refused it and stays down" \
+    equals "$(systemctl is-failed vakr-collector.service)" failed
+printf '#!/bin/sh\necho "config_version = 4" >"$1"\n' >/tmp/editor.sh
+chmod 0755 /tmp/editor.sh
+check "the correction is saved" \
+    bash -c 'EDITOR=/tmp/editor.sh vakr config edit policies.toml >/tmp/editor.log 2>&1'
+sed 's/^/      /' /tmp/editor.log
+check "the next step starts the collector, because a reload can't" equals \
+    "$(tail -n 1 /tmp/editor.log)" \
+    "next: run \`sudo systemctl restart vakr.target\`, because a service is down"
+check "that command works" bash -c "$(sed -n 's/^next: run `sudo \([^`]*\)`.*/\1/p' /tmp/editor.log)"
+check "both services run" services_are active
+check "with the services up, an unchanged rule file needs no step" \
+    bash -c '! EDITOR=true vakr config edit policies.toml | grep "^next: "'
+rm /etc/vakr/policies.toml
+
 section "a migration that fails: the services go on, and the message says how to finish (CFGM-T15)"
 collector=$(prop MainPID vakr-collector.service)
 mv /var/lib/vakr/metadata.db /tmp/metadata.db

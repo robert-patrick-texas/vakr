@@ -106,11 +106,12 @@ def print_warnings(lines: Sequence[str]) -> None:
         print(f"warning: {line}")
 
 
-def validate(args: argparse.Namespace) -> int:
+def validate(args: argparse.Namespace, *, every: bool = False) -> int:
     """Check what the services check at their start, without starting anything (CONF-009).
 
     Args:
         args: ``config_dir``.
+        every: Check for both services, also when nobody enabled them yet.
 
     Returns:
         int: 0 when the services take the files, 78 when one would refuse
@@ -119,7 +120,8 @@ def validate(args: argparse.Namespace) -> int:
     Raises:
         OSError: If an operator file cannot be read.
     """
-    if found := start_problem(args.config_dir, running_only=RUNNING_ENV in os.environ):
+    running = RUNNING_ENV in os.environ
+    if found := start_problem(args.config_dir, running_only=running, every=every):
         report(found[1], found[0])
         return EX_CONFIG
     # Lazy imports: the subsystem rules import vakr.config.loader themselves.

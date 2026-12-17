@@ -3,7 +3,7 @@
 "Retire device" with a confirmation step: the soft delete (META-009; admins only).
 
 Retiring stops polling within seconds; the device's graphs, interfaces,
-and identity history stay, and setting the admin state back to Enabled
+and identity history stay, and setting the admin state back to Active
 restores it. The first button only asks; the second, which names the
 device, sends `DELETE` with the version the page shows (DB-003). A
 refusal (a file manages the device, a peer node, a newer version) is said
@@ -85,7 +85,7 @@ Example: `<RetireDevice record={record} />`
 			<SourceLink kind={record.form ?? 'single'} hid={record.hid}>Open it in hirdir</SourceLink>
 		</p>
 	{:else if record.admin_state === 'retired'}
-		<p>This device is retired. Set its admin state to Enabled above to restore it.</p>
+		<p>This device is retired. Set its admin state to Active above to restore it.</p>
 	{:else}
 		<p>
 			Retiring stops polling. The device’s history, interfaces, and identity history stay, and you

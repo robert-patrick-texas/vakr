@@ -28,6 +28,7 @@ from vakr.domain.enums import (
     PollExecution,
     SnmpState,
 )
+from vakr.domain.ids import WorkerId, new_id
 from vakr.domain.paging import PageRequest
 from vakr.domain.quality import Quality
 from vakr.domain.timestamps import to_epoch_us
@@ -299,3 +300,87 @@ def test_mvp_acc10_a_link_flap_on_an_answering_device_is_explained_by_status_rec
     assert isinstance(section, CollectorGaps)
     assert rows_of(section) == {("interface", "flap", ("Gi2",), "interface_down", 10, 200)}
     assert section.unexplained == 0
+
+
+@pytest.mark.parametrize("restarted", [True, False], ids=["new worker", "same worker"])
+def test_mvp_acc10_a_restart_of_seconds_is_the_collector_not_the_device(restarted: bool) -> None:
+    """MVP-ACC-10, E.44 #22, invariant 2: a change of worker marks a restart, however short.
+
+    Reports 120 s apart are no silence (150 s), so a slot that came due while
+    the collector restarted in seconds was unexplained. Each start makes a new
+    worker, and every stored report carries it, so data stored before the
+    rule is explained too. With one worker, the same stretch stays unexplained.
+
+    Args:
+        restarted: Whether the reports after the stretch come from a new worker.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = Fleet(rollups=False)
+    f.run(f.device("core1"), T0, 360, only({200: None}))
+    first, second = new_id(WorkerId), new_id(WorkerId)
+    f.health(T0, 200, worker=first)
+    f.health(T0 + 201 * MINUTE, 159, worker=second if restarted else first)
+    (section,) = f.queries(NOW).gaps(SIX_HOURS).collectors
+    assert isinstance(section, CollectorGaps)
+    cause = "collector_stopped" if restarted else "unexplained"
+    assert rows_of(section) == {("device", "core1", (), cause, 1, 200)}
+
+
+@pytest.mark.parametrize("restarted", [True, False], ids=["new worker", "same worker"])
+def test_mvp_acc10_a_slot_due_as_a_clean_stop_began_is_the_collector(restarted: bool) -> None:
+    """MVP-ACC-10, E.44 #22, invariant 2: a slot due before the stopping worker's last report.
+
+    A clean stop stops new polls at once, but its worker writes one more
+    health report as it ends. A slot due in between has no record. The
+    restart that follows explains it; without a restart it stays unexplained.
+
+    Args:
+        restarted: Whether the reports after the stop come from a new worker.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = Fleet(rollups=False)
+    f.run(f.device("core1"), T0, 360, only({200: None}))
+    first, second = new_id(WorkerId), new_id(WorkerId)
+    f.health(T0, 200, worker=first)
+    f.health(T0 + 200 * MINUTE + timedelta(seconds=30), 1, worker=first)  # the stop's report
+    f.health(T0 + 201 * MINUTE, 159, worker=second if restarted else first)
+    (section,) = f.queries(NOW).gaps(SIX_HOURS).collectors
+    assert isinstance(section, CollectorGaps)
+    cause = "collector_stopped" if restarted else "unexplained"
+    assert rows_of(section) == {("device", "core1", (), cause, 1, 200)}
+
+
+def test_e44_an_interface_whose_sample_the_collector_dropped_is_an_snmp_error() -> None:
+    """MVP-ACC-10, E.44 #21: a sample dropped for a value the device sent is explained.
+
+    The poll is marked ``MISSING_FIELDS``, a device-side flag, never
+    ``COLLECTOR_DEGRADED``, so the interface's gap is ``snmp_error``.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = Fleet(rollups=False)
+    stack = f.device("stack-1")
+    f.interface(stack, "Gi1")
+    dropped = SlotPlan(quality=Quality.MISSING_FIELDS, sampled=NOTHING)
+    f.run(stack, T0, 360, only({200: dropped, 201: dropped}))
+    f.health(T0, 360)
+    (section,) = f.queries(NOW).gaps(SIX_HOURS).collectors
+    assert isinstance(section, CollectorGaps)
+    assert rows_of(section) == {("interface", "stack-1", ("Gi1",), "snmp_error", 2, 200)}

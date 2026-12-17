@@ -60,7 +60,7 @@ def build_targets(
         override_s: ``ServiceTimings.poll_interval_override_s``; ``None`` in production.
 
     Returns:
-        tuple[PollTarget, ...]: Enabled and maintenance devices.
+        tuple[PollTarget, ...]: Enabled, maintenance and Ping devices.
 
     Raises:
         None

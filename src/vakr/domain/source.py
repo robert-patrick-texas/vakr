@@ -6,10 +6,12 @@ that vakr has only from a source are in ``FromSource``, apart from those that
 a person can type, as ``FromDescription`` is apart from a mark (E.42).
 
 Both vakr and a source can stop a device, and neither undoes the other's
-stop. Each side's state is stored, and the stricter one counts.
+stop. Each side's state is stored, and the stricter one counts. The sets of
+states that a collector polls, and polls with SNMP, are here too, so that
+every layer reads one list (7.5, E.44).
 
 Dependencies:
-    vakr.domain.checks, enums, ownership: Invariant checks, the states, the owner.
+    vakr.domain.checks, enums, errors, ownership: Invariant checks, the states, the owner.
 
 Safety:
     Pure. A HID is a reference to a record, never a secret.
@@ -19,6 +21,8 @@ Example:
     'disabled'
     >>> stricter(AdminState.MAINTENANCE, None).value
     'maintenance'
+    >>> stricter(AdminState.PING, AdminState.MAINTENANCE).value
+    'ping'
 """
 
 from dataclasses import dataclass
@@ -26,6 +30,7 @@ from uuid import UUID
 
 from vakr.domain.checks import require_enum, require_name, require_uuid
 from vakr.domain.enums import AdminState, DeviceForm, ManagedByKind
+from vakr.domain.errors import ValidationError
 from vakr.domain.ownership import ManagedBy
 
 HIRDIR = ManagedBy(ManagedByKind.FILE, "source:hirdir")
@@ -34,9 +39,22 @@ HIRDIR = ManagedBy(ManagedByKind.FILE, "source:hirdir")
 _STRICTEST_LAST = (
     AdminState.ENABLED,
     AdminState.MAINTENANCE,
+    AdminState.PING,
     AdminState.DISABLED,
     AdminState.RETIRED,
 )
+
+POLLED = frozenset({AdminState.ENABLED, AdminState.MAINTENANCE, AdminState.PING})
+"""States a collector polls (7.5): a Ping device with ICMP alone (E.44 #2)."""
+
+SNMP_POLLED = frozenset({AdminState.ENABLED, AdminState.MAINTENANCE})
+"""States a collector polls with SNMP, and so discovers (7.5, DISC-003, E.44 #2)."""
+
+SETTABLE = tuple(s for s in AdminState if s is not AdminState.RETIRED)
+"""States a person sets, mildest first; retiring is its own action (E.44 #6)."""
+
+SOURCE_STATES = frozenset(AdminState) - {AdminState.PING}
+"""States an inventory source may give: hirdir's four. Ping is vakr's own (E.44 #4)."""
 
 
 def stricter(own: AdminState, said: AdminState | None) -> AdminState:
@@ -93,3 +111,6 @@ class FromSource:
         require_name(self.operator, "operator", optional=True)
         require_enum(self.form, DeviceForm, "form", optional=True)
         require_enum(self.admin_state, AdminState, "source_admin_state", optional=True)
+        if self.admin_state is not None and self.admin_state not in SOURCE_STATES:
+            raise ValidationError("ping is vakr's own state; a source can't give it",
+                                  field="source_admin_state")  # fmt: skip

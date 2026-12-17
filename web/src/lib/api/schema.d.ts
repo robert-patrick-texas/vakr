@@ -303,6 +303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set vakr's own state of many devices (admin; all or nothing)
+         * @description Give 1 to 500 devices one state in one change: Active, Maintenance, Ping or Disabled (E.44).
+         */
+        post: operations["set_states_api_v1_devices_state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{device_uuid}": {
         parameters: {
             query?: never;
@@ -483,6 +503,26 @@ export interface paths {
          * @description Return a page of groups.
          */
         get: operations["groups_api_v1_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Self-checks (admin)
+         * @description Return every check of ``vakr check health`` with its status and sentence.
+         */
+        get: operations["checks_api_v1_health_checks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1203,6 +1243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trouble": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collector reasons and problems
+         * @description Return each local collector's state, its reasons, and the recent problems.
+         */
+        get: operations["trouble_api_v1_trouble_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/version": {
         parameters: {
             query?: never;
@@ -1258,7 +1318,7 @@ export interface components {
          * @description Operator-set device state (7.5); controls scheduling, not observation.
          * @enum {string}
          */
-        AdminState: "enabled" | "maintenance" | "disabled" | "retired";
+        AdminState: "enabled" | "maintenance" | "ping" | "disabled" | "retired";
         /**
          * AnnotationOut
          * @description An interface's owned fields (META-007, META-011, META-013).
@@ -1492,6 +1552,20 @@ export interface components {
             status: string;
         };
         /**
+         * ChecksInfo
+         * @description ``GET /api/v1/health/checks``: every check of ``vakr check health`` but ``api``.
+         *
+         *     Attributes:
+         *         status: The worst status: ``OK``, ``WARNING``, ``CRITICAL``, or ``UNKNOWN``.
+         *         checks: Each check's name, status, and sentence.
+         */
+        ChecksInfo: {
+            /** Checks */
+            checks: components["schemas"]["CheckInfo"][];
+            /** Status */
+            status: string;
+        };
+        /**
          * CircuitType
          * @description What kind of circuit an interface carries (META-007, E.41); hirdir uses the same words.
          * @enum {string}
@@ -1557,6 +1631,32 @@ export interface components {
             /** Items */
             items: components["schemas"]["CollectorOut"][];
             page: components["schemas"]["PageInfo"];
+        };
+        /**
+         * CollectorTrouble
+         * @description One collector's own account of its state.
+         *
+         *     Attributes:
+         *         collector_id: The collector.
+         *         state: ``healthy``, ``degraded``, ``overloaded``, or ``unavailable``.
+         *         reasons: Why it is not healthy, with counts; empty when healthy.
+         *         reported_at: When the collector wrote it.
+         */
+        CollectorTrouble: {
+            /**
+             * Collector Id
+             * Format: uuid
+             */
+            collector_id: string;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Reported At
+             * Format: date-time
+             */
+            reported_at: string;
+            /** State */
+            state: string;
         };
         /**
          * CoverageView
@@ -1801,8 +1901,11 @@ export interface components {
              */
             address: string;
             address_family?: components["schemas"]["AddressFamily"] | null;
-            /** Admin State */
-            admin_state?: ("enabled" | "maintenance" | "disabled") | null;
+            /**
+             * Admin State
+             * @description ping: ICMP only; SNMP polling and discovery stop (E.44).
+             */
+            admin_state?: ("enabled" | "maintenance" | "ping" | "disabled") | null;
             /** Comment */
             comment?: string | null;
             /**
@@ -1945,8 +2048,11 @@ export interface components {
             /** Address */
             address?: string | null;
             address_family?: components["schemas"]["AddressFamily"] | null;
-            /** Admin State */
-            admin_state?: ("enabled" | "maintenance" | "disabled") | null;
+            /**
+             * Admin State
+             * @description ping: ICMP only; SNMP polling and discovery stop (E.44).
+             */
+            admin_state?: ("enabled" | "maintenance" | "ping" | "disabled") | null;
             /** Comment */
             comment?: string | null;
             /**
@@ -2052,14 +2158,14 @@ export interface components {
             operator: string | null;
             /** Operator Hid */
             operator_hid: string | null;
-            /** @description vakr's own state, which an edit sets. */
+            /** @description vakr's own state, which an edit sets. ping: ICMP only, vakr's alone (E.44). */
             own_admin_state: components["schemas"]["AdminState"];
             reachability: components["schemas"]["ReachabilityStrategy"] | null;
             /** Site */
             site: string | null;
             /** Site Id */
             site_id: string | null;
-            /** @description hirdir's; null: it gives none. */
+            /** @description hirdir's, never ping; null: it gives none. */
             source_admin_state: components["schemas"]["AdminState"] | null;
             /** Tags */
             tags: string[];
@@ -2182,6 +2288,23 @@ export interface components {
          * @enum {string}
          */
         DeviceSort: "status" | "name" | "site" | "age";
+        /**
+         * DeviceStates
+         * @description Body of ``POST /api/v1/devices/state``: give every device vakr's own state (E.44).
+         */
+        DeviceStates: {
+            /**
+             * Admin State
+             * @description enabled (Active), maintenance, ping (ICMP only), or disabled. Retire with /devices/retire.
+             * @enum {string}
+             */
+            admin_state: "enabled" | "maintenance" | "ping" | "disabled";
+            /**
+             * Devices
+             * @description Distinct device UUIDs.
+             */
+            devices: string[];
+        };
         /**
          * DeviceSummary
          * @description Device state counts with freshness (12.2 widget 1, TIME-005).
@@ -3557,6 +3680,29 @@ export interface components {
             status: components["schemas"]["StatusView"];
         };
         /**
+         * ProblemOut
+         * @description One recent problem.
+         *
+         *     Attributes:
+         *         at: When it was last seen.
+         *         device: The device's name.
+         *         what: What failed: a step and exception type, or a fault code.
+         *         count: Times seen since it entered the list.
+         */
+        ProblemOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Count */
+            count: number;
+            /** Device */
+            device: string;
+            /** What */
+            what: string;
+        };
+        /**
          * RangePreset
          * @description Graph range presets (12.6).
          * @enum {string}
@@ -4667,6 +4813,20 @@ export interface components {
             /** Truncated */
             truncated: boolean;
             window: components["schemas"]["WindowView"];
+        };
+        /**
+         * TroubleInfo
+         * @description ``GET /api/v1/trouble``: the collectors on this node, and their recent problems.
+         *
+         *     Attributes:
+         *         collectors: Each local collector's state and reasons.
+         *         problems: The latest problems, newest first (E.44 #15).
+         */
+        TroubleInfo: {
+            /** Collectors */
+            collectors: components["schemas"]["CollectorTrouble"][];
+            /** Problems */
+            problems: components["schemas"]["ProblemOut"][];
         };
         /**
          * UnitView
@@ -6038,6 +6198,84 @@ export interface operations {
             };
         };
     };
+    set_states_api_v1_devices_state_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceStates"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     device_api_v1_devices__device_uuid__get: {
         parameters: {
             query?: never;
@@ -6859,6 +7097,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelPage"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    checks_api_v1_health_checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecksInfo"];
                 };
             };
             /** @description not signed in */
@@ -9782,6 +10076,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelPage"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    trouble_api_v1_trouble_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroubleInfo"];
                 };
             };
             /** @description not signed in */

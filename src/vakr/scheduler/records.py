@@ -145,12 +145,14 @@ def _base_quality(target: PollTarget) -> Quality:
         target: The device.
 
     Returns:
-        Quality: ``MAINTENANCE`` for devices in maintenance (E.2 row 2).
+        Quality: ``MAINTENANCE`` for devices in maintenance (E.2 row 2), ``PING``
+        for devices in the Ping state (E.44).
 
     Raises:
         None
     """
-    return Quality.MAINTENANCE if target.maintenance else Quality.NONE
+    quality = Quality.MAINTENANCE if target.maintenance else Quality.NONE
+    return quality | Quality.PING if target.ping else quality
 
 
 def finished_result(started: StartedPoll, progress: PollProgress, end_us: int) -> PollResult:
@@ -171,9 +173,7 @@ def finished_result(started: StartedPoll, progress: PollProgress, end_us: int) -
         None
     """
     ctx, steps = started.ctx, tuple(progress.steps)
-    quality = progress.quality
-    if ctx.target.maintenance:
-        quality |= Quality.MAINTENANCE
+    quality = progress.quality | _base_quality(ctx.target)
     cancelled = any(step.status is StepStatus.CANCELLED for step in steps)
     execution = PollExecution.CANCELLED if cancelled else execution_of(steps)
     duration = max(0, end_us - started.start_us)

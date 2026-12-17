@@ -12,7 +12,9 @@ decrease is judged per counter, and only after the pair checks pass, so a
 reboot is reported as an uptime reset rather than an unexplained decrease.
 A 32-bit counter that went down is accepted as a wrap (``COUNTER_WRAP_32``)
 only when the pair is otherwise valid, the line rate is known, and the
-wrapped delta is physically possible at that rate (RATE-005).
+wrapped delta is physically possible at that rate (RATE-005). A packet
+total is a sum modulo its width (E.44 #20), so the same rule accepts a
+64-bit packet total that went down, without a flag.
 
 Dependencies:
     dataclasses, math: Immutable context; finiteness checks.
@@ -36,11 +38,10 @@ from math import isfinite
 from vakr.domain.enums import CounterFamily, UptimeContinuity
 from vakr.domain.quality import Quality
 from vakr.logic.capacity import NO_CAPACITY, CapacityInputs, line_rate_bps
-from vakr.logic.counters import CounterSample, counter_width
+from vakr.logic.counters import PACKET_COUNTERS, CounterSample, counter_width
 
 MAX_GAP_INTERVALS = 5.0  # E.4: maximum baseline gap in effective intervals
 PLAUSIBILITY_FACTOR = 1.10  # E.4: flag rates above 1.10 x what the port can carry
-_WRAP_32 = 2**32
 _HALF_WRAP_BITS = 2**32 * 8 / 2  # half a 32-bit octet counter's range, in bits
 
 
@@ -155,7 +156,7 @@ def pair_flags(
 def counter_delta(
     name: str, prev: CounterSample, curr: CounterSample, ctx: RateContext, elapsed: float
 ) -> tuple[int | None, Quality]:
-    """Subtract one counter, accepting a 32-bit wrap only when it is possible (RATE-005).
+    """Subtract one counter, accepting a wrap only when it is possible (RATE-005, E.44 #20).
 
     Args:
         name: Counter name.
@@ -178,9 +179,11 @@ def counter_delta(
     if after >= before:
         return after - before, Quality.NONE
     line_rate = line_rate_bps(ctx.capacity)
-    if counter_width(name, curr.family) == 32 and line_rate:
-        wrapped = (after - before) % _WRAP_32
+    width = counter_width(name, curr.family)
+    # A packet total wraps at its width whatever the width: it is a sum modulo 2^width.
+    if line_rate and (width == 32 or name in PACKET_COUNTERS):
+        wrapped = (after - before) % (1 << width)
         # Each packet or error carries at least one octet, so one bound fits all counters.
         if wrapped * 8 / elapsed <= ctx.plausibility_factor * line_rate:
-            return wrapped, Quality.COUNTER_WRAP_32
+            return wrapped, Quality.COUNTER_WRAP_32 if width == 32 else Quality.NONE
     return None, Quality.BASELINE_DECREASE

@@ -20,6 +20,7 @@ Example:
 from dataclasses import dataclass
 
 from vakr.domain.enums import AdminState
+from vakr.domain.source import SOURCE_STATES
 from vakr.inventory.source.records import SourceDevice
 
 ACTIVE, DRAFT, RETIRED = "active", "draft", "retired"
@@ -30,7 +31,8 @@ ENDS = frozenset({"retired", "deleted", "merged", "replaced", "not_shared"})
 """The reasons of a tombstone that end a region, a site or a circuit."""
 UNKNOWN_END = "hirdir ended it for a reason that vakr doesn't know, so nothing changes"
 
-_STATES = {state.value: state for state in AdminState}
+_STATES = {state.value: state for state in SOURCE_STATES}
+"""hirdir's four states; ``ping`` is vakr's own, so a word that vakr doesn't know there (E.44)."""
 
 
 @dataclass(frozen=True, slots=True)

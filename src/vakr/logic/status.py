@@ -13,6 +13,9 @@ partition; otherwise the most severe result. A collector whose result is
 row 3 (unknown) has no usable evidence, so it neither confirms an outage
 nor turns a healthy device amber; it decides only when no collector knows.
 
+A Ping device is judged as an ``icmp_only`` one, and its label starts
+with "Ping: ": its SNMP data is missing by intent, never down (E.44).
+
 Dependencies:
     dataclasses, datetime, enum: Immutable results; aware times.
     vakr.logic.freshness, vakr.logic.natural, vakr.logic.status_table:
@@ -37,7 +40,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from vakr.domain.enums import ReachabilityStrategy, StatusBucket, StatusColor
+from vakr.domain.enums import (
+    AdminState,
+    ReachabilityStrategy,
+    StatusBucket,
+    StatusColor,
+    strategy_in_force,
+)
 from vakr.logic.freshness import assess_freshness, require_aware
 from vakr.logic.natural import natural_key
 from vakr.logic.status_table import PARTITION_SEVERITY, ROW_SEVERITY, ROWS, Facts, StatusEvidence
@@ -45,6 +54,8 @@ from vakr.logic.status_table import PARTITION_SEVERITY, ROW_SEVERITY, ROWS, Fact
 RECENT_RESTART_WINDOW_S = 3600.0  # E.2: status.recent_restart_window = "60m"
 _BUCKET_ORDER = {StatusBucket.ATTENTION: 0, StatusBucket.ACTIVE: 1, StatusBucket.OFFLINE: 2}
 _KNOWN_ROWS = frozenset(range(4, 11))  # rows backed by usable evidence
+PING_LABEL = "Ping: {}"
+"""A Ping device's label: its ICMP result, such as ``Ping: OK`` or ``Ping: Down`` (E.44 #5)."""
 
 
 class CompositeRule(StrEnum):
@@ -98,7 +109,7 @@ def device_status(
     if reset_at is not None:
         require_aware(reset_at, "last_reset_at")
     recent = reset_at is not None and (now - reset_at).total_seconds() <= restart_window_s
-    strategy = evidence.strategy
+    strategy = strategy_in_force(evidence.admin, evidence.strategy)
     facts = Facts(
         evidence,
         stale,
@@ -106,10 +117,13 @@ def device_status(
         icmp=strategy is not ReachabilityStrategy.SNMP_ONLY,
         snmp=strategy is not ReachabilityStrategy.ICMP_ONLY,
     )
+    # A Ping device is judged on ICMP alone, and its label says so (E.44).
+    said = PING_LABEL if evidence.admin is AdminState.PING else "{}"
     for row, bucket, color, rule in ROWS:
         if (label := rule(facts)) is not None:
-            return DeviceStatus(bucket, color, label, row, ROW_SEVERITY[row])
-    return DeviceStatus(StatusBucket.ACTIVE, StatusColor.GREEN, "OK", 10, ROW_SEVERITY[10])
+            return DeviceStatus(bucket, color, said.format(label), row, ROW_SEVERITY[row])
+    return DeviceStatus(StatusBucket.ACTIVE, StatusColor.GREEN, said.format("OK"), 10,
+                        ROW_SEVERITY[10])  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

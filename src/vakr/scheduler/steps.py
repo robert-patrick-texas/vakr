@@ -31,6 +31,7 @@ Example:
     False
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -219,7 +220,10 @@ class PollSteps:
     Attributes:
         icmp: The ICMP step.
         snmp: The SNMP steps.
+        on_error: Told of each step that raises (step name, poll, exception), so
+            the collector can name the failure (E.44); it must not raise.
     """
 
     icmp: IcmpStep
     snmp: SnmpStep
+    on_error: Callable[[str, PollContext, Exception], None] | None = None

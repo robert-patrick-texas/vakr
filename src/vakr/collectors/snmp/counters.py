@@ -5,8 +5,10 @@ For each up/up interface Stage 2 reads (9.6):
 1. octets: ``ifHCInOctets``/``ifHCOutOctets`` (64-bit), or ``ifInOctets``/
    ``ifOutOctets`` (32-bit) where HC counters do not exist (SNMP-007);
 2. packets: unicast, multicast, and broadcast components of the same
-   width, summed into one inbound and one outbound total. The components
-   themselves are not kept (SNMP-008, ADR-006);
+   width, summed into one inbound and one outbound total, modulo 2^width,
+   so the total fits its width as each component does. The change between
+   two totals, taken the same way, is still the true change (E.44 #20). The
+   components themselves are not kept (SNMP-008, ADR-006);
 3. ``ifInErrors``/``ifOutErrors``, which IF-MIB defines only as 32-bit;
 4. ``ifCounterDiscontinuityTime`` where supported (SNMP-009).
 
@@ -58,6 +60,7 @@ _PACKETS = {
     ),
 }
 _WIDTH = {CounterFamily.HC64: ValueKind.COUNTER64, CounterFamily.LEGACY32: ValueKind.COUNTER32}
+_MODULUS = {ValueKind.COUNTER64: 1 << 64, ValueKind.COUNTER32: 1 << 32}
 DISCONTINUITY = IFX_COLUMNS["ifCounterDiscontinuityTime"]
 
 
@@ -212,7 +215,11 @@ def _value(got: Mapping[Oid, VarBind], oid: Oid, kind: ValueKind) -> int | None:
 
 
 def _total(got: Mapping[Oid, VarBind], oids: tuple[Oid, ...], kind: ValueKind) -> int | None:
-    """Sum packet components; any missing component makes the total missing.
+    """Sum packet components modulo their width; any missing component makes the total missing.
+
+    Three counters near their top can sum past 2^64, which no counter of the
+    width can hold; one such value used to lose a whole device's Stage 2
+    (E.44 #20).
 
     Args:
         got: Varbinds by OID.
@@ -220,7 +227,7 @@ def _total(got: Mapping[Oid, VarBind], oids: tuple[Oid, ...], kind: ValueKind) -
         kind: Their SNMP type.
 
     Returns:
-        int | None: The aggregate, or ``None``.
+        int | None: The aggregate modulo 2^width, or ``None``.
 
     Raises:
         None
@@ -228,7 +235,7 @@ def _total(got: Mapping[Oid, VarBind], oids: tuple[Oid, ...], kind: ValueKind) -
     values = [_value(got, oid, kind) for oid in oids]
     if not values or any(value is None for value in values):
         return None
-    return sum(value for value in values if value is not None)
+    return sum(value for value in values if value is not None) % _MODULUS[kind]
 
 
 def counter_values(oids: CounterOids, got: Mapping[Oid, VarBind]) -> dict[str, int | None]:

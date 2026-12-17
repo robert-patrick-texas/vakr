@@ -42,10 +42,10 @@ The bar at the top has every section, a search box, your name and role, the rele
 | Rankings | `/rankings` | Top utilization (p95 of the window against capacity) and top errors, 10 to 100 rows, with coverage per row, interfaces left out and why, and CSV/JSON downloads. |
 | High priority | `/high-priority` | Every interface marked High priority. |
 | WAN circuits | `/wan` | Circuits with carrier, carrier circuit ID, capacity, and current use. |
-| Collectors/Health | `/collectors` | Each collector with its state, report age, and spool use, and the API's own components. |
+| Collectors/Health | `/collectors` | Each collector with its state, report age, and spool use, and the API's own components. A collector on this node that is not healthy says why beside its state. |
 | Identity reviews | `/identity-reviews` | Interfaces that discovery could not match with certainty. Admins decide them here. |
 | Search | `/search?q=` | Devices, interfaces, regions, sites, carriers, circuits, tags, and groups whose names contain the text. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
-| Admin | `/admin` | Admin tasks and the newest manual rediscoveries (admins only). |
+| Admin | `/admin` | Admin tasks; under **Trouble**, each collector's state with its reasons (a report at most 180 s old), and the recent problems, collector-side or device-side (device, what failed, when; at most 50 rows from the last 24 hours); every check of `vakr check health` with its status and detail; and the newest manual rediscoveries (admins only). |
 
 If an address has a filter that a list page does not know, such as `provider` in an old bookmark, or a value that it can't read, the page names the filter in a short notice and shows the list without it.
 
@@ -126,7 +126,7 @@ An admin adds a device with **Devices** → **Add a device**, and changes or ret
 - **A device `inventory.toml` manages** opens read-only: the page names the file, every field says "Managed by inventory.toml", and there is no Save button. Change the file and run `vakr inventory apply`.
 - **Someone else saved first.** The page says so and offers **Reload the device**; your change is not applied over theirs (DB-003). What you typed stays until you choose Reload, even when you leave the tab and come back. When the page has read a newer version than the form has, a line above the form says so and offers **Reload**. If the newest version can't be read, your text stays too, and the page says why. The site, region, annotation and dashboard forms work the same way.
 - **On a peer node** the save is refused and the message names the primary, where the change belongs ([two positions](two-positions.md#what-a-peer-refuses)).
-- **Retire device** asks once more, naming the device. A retired device stops being polled and keeps its history; set its admin state back to **Enabled** to restore it.
+- **Retire device** asks once more, naming the device. A retired device stops being polled and keeps its history; set its admin state back to **Active** to restore it.
 
 ## Adding and changing sites
 
@@ -149,7 +149,7 @@ An admin adds a region with **Sites** → **Add a region**, and changes, moves, 
 
 ## Moving and retiring many devices
 
-On **Devices**, an admin ticks devices (or **Select all on this page**); the selection lasts across pages and filters. **Move to site** gives every selected device one site, or no site, and **Retire** retires them after one more confirmation. One change covers up to 500 devices and is all or nothing: if `inventory.toml` manages any of them, or any device fails its checks, nothing changes and the page names those devices. To empty a site before you retire it, open its **Edit** page and follow **Show these devices**.
+On **Devices**, an admin ticks devices (or **Select all on this page**); the selection lasts across pages and filters. **Move to site** gives every selected device one site, or no site. **Set state** gives them one state: Active, Maintenance, Ping (ICMP only) or Disabled ([device states](inventory.md#device-states)). **Retire** retires them after one more confirmation. One change covers up to 500 devices and is all or nothing: if `inventory.toml` manages any of them, or any device fails its checks, nothing changes and the page names those devices. To empty a site before you retire it, open its **Edit** page and follow **Show these devices**.
 
 ## Classifying interfaces
 
@@ -188,4 +188,5 @@ Public dashboards, policy explanations, and live updates (server-sent events) co
 | `https://vakr.example.net/` answers `{"code":"not_found",...}` | The web files are missing. `journalctl -u vakr-api` names the directory in an `api.web_unavailable` line; reinstall the package. |
 | The page is blank | Use a current browser with JavaScript on. The page loads only files from vakr's own address; a proxy that rewrites pages or adds scripts will be blocked by the page's Content-Security-Policy. |
 | Everything shows Unknown | Read the **Partial** note: telemetry unavailable or a silent collector. `vakr check health` and the Collectors/Health page say which. |
+| A collector shows degraded | The Collectors page and the Admin page say why, and the Admin page lists the recent problems. See [when the collector is degraded](collector.md#when-the-collector-is-degraded). |
 | Times look an hour off | Every page shows times in the master time zone, never in your browser's zone, and names it beside each time, or with each graph or group of graphs. Set `time.timezone` in `/etc/vakr/config.toml` ([configuration](configuration.md)). |

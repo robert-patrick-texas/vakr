@@ -19,12 +19,11 @@ from typing import Any
 from vakr.domain.enums import AdminState
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
-from vakr.domain.source import HIRDIR
+from vakr.domain.source import HIRDIR, POLLED
 from vakr.inventory.plan_model import diff
 from vakr.inventory.source.circuit_notes import interface_details
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.plan_model import SourceChange, Step
-from vakr.inventory.source.settle import POLLED
 from vakr.inventory.source.want_places import region_path
 
 

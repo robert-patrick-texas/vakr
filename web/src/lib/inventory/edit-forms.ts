@@ -23,6 +23,7 @@
  * @packageDocumentation
  */
 import { ApiFailure, describeFailure } from '#lib/api/errors.ts';
+import { ADMIN_STATE_LABELS } from '#lib/state/filters.ts';
 import type { DeviceCreate, DevicePatch, DeviceRecordOut } from '#lib/api/types.ts';
 import { createBody, patchBody } from './bodies.ts';
 
@@ -41,6 +42,12 @@ export const DEVICE_FIELDS = [
 	'comment'
 ] as const;
 export type DeviceField = (typeof DEVICE_FIELDS)[number];
+/** The states a person sets, each a one-word label; retiring is its own action (E.44). */
+export const STATE_CHOICES = (['enabled', 'maintenance', 'ping', 'disabled'] as const).map(
+	(s) => [s, ADMIN_STATE_LABELS[s]] as const
+);
+/** A state a person sets. */
+export type SettableState = (typeof STATE_CHOICES)[number][0];
 /** The device form's inputs, all text. */
 export type DeviceDraft = Record<DeviceField, string>;
 

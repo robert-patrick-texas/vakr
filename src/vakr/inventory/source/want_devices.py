@@ -158,7 +158,8 @@ def _want(draft: Draft, one: One, now: datetime) -> None:
         draft.note("device", said.name, "hirdir gives no address; vakr's stays")
     fields["site_id"] = _site(draft, one, base)
     if base.managed_by != HIRDIR and one.own is not AdminState.ENABLED:
-        stays = "disabled" if one.own is AdminState.DISABLED else "in maintenance"
+        stays = {AdminState.DISABLED: "disabled",
+                 AdminState.PING: "in the Ping state"}.get(one.own, "in maintenance")  # fmt: skip
         draft.note("device", said.name, f"vakr's own state keeps it {stays}; an admin can change "
                                         "that in vakr")  # fmt: skip
     draft.want("device", said.id, said.name, base, fields)

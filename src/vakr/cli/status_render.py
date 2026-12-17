@@ -7,6 +7,7 @@ reason beside each one, and the list footer says where to find reasons.
 
 Dependencies:
     vakr.query: The views.
+    vakr.domain.polls: ``TROUBLED``, the collector states that point to their reasons.
 
 Safety:
     Pure string building; prints nothing itself.
@@ -19,6 +20,7 @@ Example:
 from collections.abc import Sequence
 from dataclasses import fields
 
+from vakr.domain.polls import TROUBLED
 from vakr.query import DeviceDetailView, DeviceListView, HealthView, InterfaceRow, Reading
 from vakr.query.labels import health_line
 from vakr.query.text import display_zone, local_time
@@ -72,19 +74,22 @@ def table(
 
 
 def _health(health: HealthView, source: str) -> list[str]:
-    """Return the health line, then the data path when it is known (E.29 #10).
+    """Return the health line, where to read why, and the data path when known (E.29 #10).
 
     Args:
         health: Storage and collector health.
         source: Where the view came from, such as ``"vakr-api socket"``; empty to omit.
 
     Returns:
-        list[str]: One or two lines.
+        list[str]: One to three lines; a degraded or overloaded collector
+        points to ``vakr check health``, which gives its reasons (E.44 #19).
 
     Raises:
         None
     """
-    return [health_line(health), *([f"data: {source}"] if source else [])]
+    trouble = any(c.state.value in TROUBLED for c in health.collectors)
+    why = ["why: sudo vakr check health, or the Admin page"] if trouble else []
+    return [health_line(health), *why, *([f"data: {source}"] if source else [])]
 
 
 def render_list(view: DeviceListView, zone_name: str, source: str = "") -> str:

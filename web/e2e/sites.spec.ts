@@ -1,6 +1,7 @@
 /**
  * Site management in the web UI: add, change, retire, and restore a site; move and retire
- * devices from the device list (META-006, META-008, META-009, DB-003, SEC-006, E.37).
+ * devices from the device list, and give them one state (META-006, META-008, META-009, META-025,
+ * DB-003, SEC-006, E.37, E.44).
  *
  * Every write goes to the real API of the `normal` harness. The seeded
  * `Frankfurt` site and `edge-b` are managed by `inventory.toml`, so they are
@@ -158,6 +159,43 @@ test('E.37, META-008: bulk moves and retirements are all or nothing', async ({ p
 	await page.getByRole('button', { name: 'Yes, retire 2 device(s)' }).click();
 	await expect(status).toContainText('Retired 2 device(s)');
 	await expect(page.getByText('No device matches these filters.')).toBeVisible();
+});
+
+test('E.44, META-025: Set state gives the selected devices one state', async ({
+	page,
+	request
+}) => {
+	const prefix = unique('e2e-state');
+	const csrf = await adminCsrf(request);
+	await addDevice(request, csrf, `${prefix}-a`, '192.0.2.243');
+	await addDevice(request, csrf, `${prefix}-b`, '192.0.2.244');
+	await signIn(page);
+	await page.goto('/devices');
+	await settled(page);
+	await listDevices(page, prefix);
+	await page.getByLabel('Select all 2 on this page').check();
+	const choices = page.getByLabel('Set state').locator('option:not([disabled])');
+	await expect(choices).toHaveText(['Active', 'Maintenance', 'Ping', 'Disabled']);
+	await page.getByLabel('Set state').selectOption('Ping');
+	await page.getByRole('button', { name: 'Set 2' }).click();
+	const status = page.getByTestId('bulk-devices-status');
+	await expect(status).toContainText('Set 2 device(s) to Ping; 0 had it already.');
+	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-a`) })).toContainText('Ping');
+	await page.getByLabel('Admin state').selectOption('ping');
+	await settled(page);
+	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-b`) })).toBeVisible();
+	await page.getByLabel('Select all 2 on this page').check();
+	await page.getByLabel('Set state').selectOption('Active');
+	await page.getByRole('button', { name: 'Set 2' }).click();
+	await expect(status).toContainText('Set 2 device(s) to Active');
+	await expect(page.getByText('No device matches these filters.')).toBeVisible();
+	// Leave the devices retired for the specs that follow.
+	await page.getByLabel('Admin state').selectOption('');
+	await settled(page);
+	await page.getByLabel('Select all 2 on this page').check();
+	await page.getByRole('button', { name: 'Retire 2' }).click();
+	await page.getByRole('button', { name: 'Yes, retire 2 device(s)' }).click();
+	await expect(status).toContainText('Retired 2 device(s)');
 });
 
 test('E.37: a retired site keeps its name where something refers to it', async ({

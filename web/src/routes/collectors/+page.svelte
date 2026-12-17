@@ -5,13 +5,14 @@ Collectors and vakr's own health (12.1 "Collectors/Health", UI-001, OBS-003; WEB
 Each polling position with its latest health report, report age, and spool
 use, and the API's own components (databases, sign-in keys) with reasons.
 A collector without a recent report is shown as unavailable in words; its
-devices are not declared down (invariant 2).
+devices are not declared down (invariant 2). A collector on this node that
+is not healthy says why beside its state (E.44).
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import { formatZoned } from '#lib/format/time.ts';
-	import { collectorsQuery, healthQuery } from '#lib/query/reads-catalog.ts';
+	import { collectorsQuery, healthQuery, troubleQuery } from '#lib/query/reads-catalog.ts';
 	import { devicesHref } from '#lib/links.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -20,6 +21,16 @@ devices are not declared down (invariant 2).
 
 	const collectors = createQuery(() => collectorsQuery());
 	const health = createQuery(() => healthQuery());
+	const trouble = createQuery(() => troubleQuery());
+	// A collector's reasons, keyed by its ID and state: an old report (a crash) never explains a newer state.
+	const reasons = $derived(
+		new Map(
+			(trouble.data?.collectors ?? []).map((c) => [
+				`${c.collector_id} ${c.state}`,
+				c.reasons.join('; ')
+			])
+		)
+	);
 
 	/**
 	 * Colour, icon, and words for a collector's state.
@@ -66,6 +77,7 @@ devices are not declared down (invariant 2).
 					<tbody>
 						{#each d.items as c (c.id)}
 							{@const b = badge(c.health?.state.value ?? null)}
+							{@const why = c.health ? reasons.get(`${c.id} ${c.health.state.value}`) : undefined}
 							<tr data-collector={c.position}>
 								<th scope="row">{c.position} <span class="muted">({c.name})</span></th>
 								<td>
@@ -79,6 +91,9 @@ devices are not declared down (invariant 2).
 												: c.health.state.text
 											: 'no health report yet'}
 									/>
+									{#if why}
+										<span class="reasons" data-testid="reasons">{why}</span>
+									{/if}
 								</td>
 								<td>
 									{#if c.health}<ReadingText reading={c.health.age} /> ago{:else}—{/if}

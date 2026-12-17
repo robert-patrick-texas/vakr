@@ -110,7 +110,7 @@ class CollectorService:
                                            parts.boot_id)  # fmt: skip
         self.snmp_step.rates = RateSettings.from_config(parts.config)
         self.outbox = Outbox(parts.scheduler.queue_capacity, clock)
-        steps = PollSteps(self.icmp_step, self.snmp_step)
+        steps = PollSteps(self.icmp_step, self.snmp_step, self.tally.step_error)
         self.scheduler = Scheduler(clock, parts.scheduler, self.ids, steps, self.outbox,
                                    admits=parts.spool.admits_new_work)  # fmt: skip
         self.pump = SpoolPump(self.outbox, parts.spool)

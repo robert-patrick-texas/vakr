@@ -11,7 +11,9 @@ earlier-stage evidence").
 A step that raises is recorded as ``ERROR`` with the exception *type* only
 (messages can quote addresses or worse), and the poll gains
 ``COLLECTOR_DEGRADED``, so collector trouble reads as unknown, not as a
-device fault (invariant 2). Cancellation is not caught here: the driver
+device fault (invariant 2). ``PollSteps.on_error`` is told of it, so the
+collector can name the failed step and its device in its summary event
+and its recent-problems list (E.44). Cancellation is not caught here: the driver
 turns it into a ``DEADLINE`` or ``CANCELLED`` step.
 
 Dependencies:
@@ -27,6 +29,7 @@ Example:
     [('icmp', 'ok')]
 """
 
+import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
@@ -141,11 +144,15 @@ class PollProgress:
             self.quality |= quality
 
 
-async def _guarded[T](call: Awaitable[T], progress: PollProgress, now_us: NowUs) -> T | None:
-    """Await a step, recording a collector-side exception as ``ERROR``.
+async def _guarded[T](
+    call: Awaitable[T], ctx: PollContext, steps: PollSteps, progress: PollProgress, now_us: NowUs
+) -> T | None:
+    """Await a step, recording a collector-side exception as ``ERROR`` and reporting it.
 
     Args:
         call: The step coroutine.
+        ctx: The poll.
+        steps: Step implementations; ``on_error`` is told of the exception.
         progress: The poll's progress.
         now_us: Plan-timeline clock.
 
@@ -158,8 +165,12 @@ async def _guarded[T](call: Awaitable[T], progress: PollProgress, now_us: NowUs)
     try:
         return await call
     except Exception as exc:  # noqa: BLE001 - any step bug is collector trouble, never target state
+        phase = progress.current
         progress.end(StepStatus.ERROR, now_us(), type(exc).__name__)
         progress.quality |= Quality.COLLECTOR_DEGRADED
+        if steps.on_error is not None and phase is not None:
+            with contextlib.suppress(Exception):  # reporting must never cost the poll
+                steps.on_error(phase.value, ctx, exc)
         return None
 
 
@@ -180,7 +191,7 @@ async def _icmp_phase(
     Raises:
         None
     """
-    icmp = await _guarded(steps.icmp.icmp(ctx), progress, now_us)
+    icmp = await _guarded(steps.icmp.icmp(ctx), ctx, steps, progress, now_us)
     if icmp is None:
         return Event.ICMP_FAILED
     progress.keep(icmp.observations, icmp.quality)
@@ -213,7 +224,7 @@ async def _snmp_phase(
         call = steps.snmp.stage1(ctx, fallback=phase is Phase.FALLBACK)
     else:
         call = steps.snmp.stage2(ctx, stage1)  # requests built from *this* Stage 1 (ADR-005)
-    result = await _guarded(call, progress, now_us)
+    result = await _guarded(call, ctx, steps, progress, now_us)
     if result is not None:
         progress.keep(result.observations, result.quality)
         progress.end(result.status, now_us())

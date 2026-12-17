@@ -11,7 +11,8 @@ Utilization is shown only against a known capacity, one for each direction,
 and the row names each (RATE-008); without one it is "—" with the reason,
 never a guess (RATE-010, ``vakr.query.interface_capacity``). A rate that
 could not be derived says why: an agent restart, a counter discontinuity,
-a first sample (RATE-004, 18.3).
+a first sample (RATE-004, 18.3). An interface of a Ping device says
+"Ping: SNMP not polled" in its state: its samples stop by intent (E.44).
 
 Dependencies:
     vakr.query.interface_capacity, vakr.logic.natural: Denominator and name order.
@@ -28,9 +29,10 @@ Example:
 from dataclasses import replace
 from typing import NamedTuple
 
-from vakr.domain.enums import Freshness, IfAdminStatus, IfOperStatus, InterestClass
+from vakr.domain.enums import AdminState, Freshness, IfAdminStatus, IfOperStatus, InterestClass
 from vakr.domain.interest import interest_rank
 from vakr.domain.interfaces import Interface
+from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
 from vakr.domain.state import CurrentInterfaceState
 from vakr.logic.capacity import Capacity
@@ -49,6 +51,23 @@ from vakr.query.text import age_text, bits_per_second, packets_per_second
 from vakr.query.views import DASH, Reading, missing
 
 type OrderKey = tuple[int, bool, bool, tuple[int, int], tuple[tuple[str | int, ...], str], str]
+PING_STATE = "Ping: SNMP not polled"
+"""An interface's state while its device is in the Ping state (E.44 #5)."""
+
+
+def pinged(device: Device | None) -> bool:
+    """Tell whether a device is in the Ping state, so its interfaces get no samples (E.44).
+
+    Args:
+        device: The device, if known.
+
+    Returns:
+        bool: True for a Ping device.
+
+    Raises:
+        None
+    """
+    return device is not None and device.admin_state is AdminState.PING
 
 
 def display_name(interface: Interface) -> str:
@@ -225,7 +244,7 @@ def _over(reading: Reading, over: bool) -> Reading:
 
 def interface_row(
     interface: Interface, state: CurrentInterfaceState | None, position: str,
-    status: StatusMark | None = None,
+    status: StatusMark | None = None, *, ping: bool = False,
 ) -> InterfaceRow:  # fmt: skip
     """Assemble one interface-table row.
 
@@ -235,6 +254,7 @@ def interface_row(
         position: That position's label, for the "no sample" reason.
         status: Its newest Stage 1 status record, when that is newer than the sample
             and not up/up (``interface_status.down_statuses``).
+        ping: Its device is in the Ping state; the state says so, and older values stay stale.
 
     Returns:
         InterfaceRow: The row.
@@ -253,6 +273,8 @@ def interface_row(
         text = if_state_text(int_status(IfAdminStatus, status.admin_status),
                              int_status(IfOperStatus, status.oper_status))  # fmt: skip
         m = m._replace(state=Reading(f"not up/up ({text})", text, "from a Stage 1 status record"))
+    if ping:
+        m = m._replace(state=missing(PING_STATE))
     return InterfaceRow(
         interface_id=interface.id,
         name=display_name(interface),

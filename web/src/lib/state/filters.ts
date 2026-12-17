@@ -29,7 +29,16 @@ const MAX_TEXT = 256;
 const BUCKETS = ['attention', 'active', 'offline'] as const;
 const DEVICE_SORTS = ['status', 'name', 'site', 'age'] as const;
 const INTERFACE_SORTS = ['priority', 'name', 'traffic', 'utilization'] as const;
-const ADMIN_STATES = ['enabled', 'maintenance', 'disabled', 'retired'] as const;
+/** Every device state, mildest first; `ping` polls ICMP alone (E.44). */
+export const ADMIN_STATES = ['enabled', 'maintenance', 'ping', 'disabled', 'retired'] as const;
+/** The word a person reads for each state; a URL keeps the stored value (E.44 #9). */
+export const ADMIN_STATE_LABELS: Record<(typeof ADMIN_STATES)[number], string> = {
+	enabled: 'Active',
+	maintenance: 'Maintenance',
+	ping: 'Ping',
+	disabled: 'Disabled',
+	retired: 'Retired'
+};
 const LIFECYCLES = ['active', 'inactive', 'stale', 'retired'] as const;
 const FRESHNESS = ['fresh', 'stale', 'never'] as const;
 

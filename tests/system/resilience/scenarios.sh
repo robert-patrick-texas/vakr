@@ -285,3 +285,21 @@ accounting() {
     indent <<<"$report"
     check "no silent loss: every expected poll is stored or explained" test "$rc" -eq 0
 }
+
+gaps_report() {
+    # gaps_report: vakr's own gap report must explain every gap of the run (MVP-ACC-10,
+    # E.44 #23). The accounting above keeps its own count from the harness's stop times;
+    # this asks the product. The report's window ends five minutes ago (E.35 settle
+    # time), so wait until it covers the accounting's window, then judge whole hours
+    # back to before the warm-up.
+    section "gaps: vakr acceptance gaps explains every gap (MVP-ACC-10, E.44)"
+    local end start hours report rc
+    end=$(awk -F'\t' '$1 == "window_end" { t = $2 } END { print t }' "$EVENTS")
+    sleep_until_us "$(awk -v t="$end" 'BEGIN { printf "%d", t + 305000000 }')"
+    start=$(awk -F'\t' '$1 == "window_start" { print $2 }' "$EVENTS" | head -1)
+    hours=$(awk -v s="$start" -v n="$(now_us)" 'BEGIN { printf "%d", int((n - s) / 3.6e9) + 1 }')
+    report=$(on vakr acceptance gaps --window "${hours}h" 2>&1)
+    rc=$?
+    indent <<<"$report"
+    check "vakr acceptance gaps finds no unexplained gap" test "$rc" -eq 0
+}

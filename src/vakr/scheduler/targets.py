@@ -6,7 +6,9 @@ apply to it: the device's own override when it has one, otherwise the
 configured ``[polling]`` defaults. Disabled and retired devices get no
 target, so they are not polled and their history is kept (9.2, 7.5).
 Devices in maintenance are still polled; their polls carry the
-``MAINTENANCE`` flag (E.2 row 2).
+``MAINTENANCE`` flag (E.2 row 2). A Ping device is polled ``icmp_only``,
+whatever its own strategy, so SNMP polling and discovery stop; its polls
+carry the ``PING`` flag (E.44).
 
 Intervals outside the policy limits of E.18 (30 s to 1 h) are clamped. The
 configured value stays on the poll record and the clamped value is the
@@ -30,15 +32,15 @@ Example:
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from vakr.domain.enums import AdminState, ReachabilityStrategy
+from vakr.domain.enums import AdminState, ReachabilityStrategy, strategy_in_force
 from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
+from vakr.domain.source import POLLED
 from vakr.policy.settings import SETTING_LIMITS
 
 _LIMIT = SETTING_LIMITS["polling_interval"]
 MIN_INTERVAL_S = int(_LIMIT.low)
 MAX_INTERVAL_S = int(_LIMIT.high)
-_UNSCHEDULED = frozenset({AdminState.DISABLED, AdminState.RETIRED})
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +103,21 @@ class PollTarget:
         """
         return self.device.admin_state is AdminState.MAINTENANCE
 
+    @property
+    def ping(self) -> bool:
+        """Report whether the device is in the Ping state (E.44).
+
+        Args:
+            None
+
+        Returns:
+            bool: True when polls should carry the ``PING`` flag.
+
+        Raises:
+            None
+        """
+        return self.device.admin_state is AdminState.PING
+
 
 def clamp_interval(seconds: int) -> int:
     """Clamp an interval to the E.18 ``polling_interval`` range.
@@ -126,15 +143,16 @@ def target_for(device: Device, defaults: PollDefaults) -> PollTarget | None:
 
     Returns:
         PollTarget | None: The target, or ``None`` for a disabled or
-        retired device, which is not polled (9.2).
+        retired device, which is not polled (9.2). A Ping device's is
+        ``icmp_only`` (E.44).
 
     Raises:
         None
     """
-    if device.admin_state in _UNSCHEDULED:
+    if device.admin_state not in POLLED:
         return None
     configured = device.poll_interval_s or defaults.interval_s
-    strategy = device.reachability or defaults.strategy
+    strategy = strategy_in_force(device.admin_state, device.reachability or defaults.strategy)
     return PollTarget(device, configured, clamp_interval(configured), strategy)
 
 
@@ -148,8 +166,8 @@ def targets_from_devices(
         defaults: Configured defaults.
 
     Returns:
-        tuple[PollTarget, ...]: Targets for enabled and maintenance devices,
-        in input order.
+        tuple[PollTarget, ...]: Targets for enabled, maintenance and Ping
+        devices, in input order.
 
     Raises:
         None

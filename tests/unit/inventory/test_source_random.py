@@ -35,10 +35,9 @@ from tests.unit.inventory.source_worlds import World
 from tests.unit.replication.repl_testkit import open_store
 from vakr.domain.enums import AdminState
 from vakr.domain.inventory import Device
-from vakr.domain.source import HIRDIR
+from vakr.domain.source import HIRDIR, POLLED
 from vakr.inventory.reads import all_devices
 from vakr.inventory.source.plan_model import SourcePlan, Step
-from vakr.inventory.source.settle import POLLED
 
 KINDS = ("regions", "sites", "devices", "circuits")
 ADDRESSES = [*(f"192.0.2.{n}" for n in range(1, 6)), "224.0.0.1"]

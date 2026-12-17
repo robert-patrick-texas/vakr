@@ -38,6 +38,7 @@ from vakr.domain.enums import (
     PollExecution,
     ReachabilityStrategy,
     SnmpState,
+    strategy_in_force,
 )
 from vakr.domain.inventory import Device
 from vakr.domain.observations import (
@@ -110,6 +111,22 @@ class Judgement:
     interval_s: int
     collector: CollectorState
     status: DeviceStatus
+
+    @property
+    def snmp_polled(self) -> bool:
+        """Tell whether the strategy in force polls SNMP (E.44).
+
+        Args:
+            None
+
+        Returns:
+            bool: False for an ``icmp_only`` device and a Ping device, whose SNMP is
+            missing by intent.
+
+        Raises:
+            None
+        """
+        return self.strategy is not ReachabilityStrategy.ICMP_ONLY
 
 
 def _same_poll(
@@ -191,7 +208,8 @@ def judge(
     """
     poll = state.poll if state is not None else None
     icmp, snmp = _same_poll(state) if state is not None else (None, None)
-    strategy = poll.reachability if poll else device.reachability or settings.strategy
+    strategy = strategy_in_force(device.admin_state, poll.reachability if poll
+                                 else device.reachability or settings.strategy)  # fmt: skip
     interval = poll.effective_interval_s if poll else device.poll_interval_s
     interval = interval or settings.default_interval_s
     collector = _collector_condition(state, icmp, snmp, reported)

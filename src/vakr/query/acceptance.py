@@ -30,10 +30,11 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import AdminState, InterfaceLifecycle, ReachabilityStrategy
+from vakr.domain.enums import InterfaceLifecycle, ReachabilityStrategy
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.inventory import Device
 from vakr.domain.series import TimeWindow
+from vakr.domain.source import SNMP_POLLED
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
@@ -272,8 +273,8 @@ class AcceptanceQueries:
             StorageError: If the store is unavailable.
         """
         mode = d.reachability or self._strategy
-        offline = d.admin_state in (AdminState.DISABLED, AdminState.RETIRED)
-        if offline or mode is ReachabilityStrategy.ICMP_ONLY:
+        # Disabled, retired and Ping devices have no SNMP to judge (E.44).
+        if d.admin_state not in SNMP_POLLED or mode is ReachabilityStrategy.ICMP_ONLY:
             return
         monitored = [(i.id, interface_name(i.if_name, i.if_descr, i.if_alias, str(i.id)),
                       to_epoch_us(i.created_at))

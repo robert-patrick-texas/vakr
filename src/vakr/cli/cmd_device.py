@@ -8,7 +8,9 @@ apply`` and an audit event naming the operator (``cli:<login>``):
 - ``set DEVICE`` changes one (an option given as ``""`` clears its field);
 - ``remove DEVICE`` retires it, the soft delete (META-009): history stays,
   and ``set DEVICE --admin-state enabled`` restores it;
-- ``show DEVICE`` prints the record.
+- ``show DEVICE`` prints the record;
+- ``state STATE DEVICE...`` sets the state of one or more devices in one
+  change (E.44, ``cmd_device_state``).
 
 ``DEVICE`` is a name or UUID. Devices ``inventory.toml`` manages are
 refused, naming the file. With hirdir as the inventory source, ``add`` is
@@ -35,6 +37,7 @@ import sys
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
+from vakr.cli import cmd_device_state
 from vakr.cli.common import SubParsers
 from vakr.cli.device_edit_support import edit_checks, edit_upstream, fields_from, print_record
 from vakr.cli.inventory_support import (
@@ -80,7 +83,8 @@ def _fields(parser: argparse.ArgumentParser, *, rename: bool) -> None:
     parser.add_argument("--tags", help="comma-separated tags; replaces them")
     parser.add_argument("--groups", help="comma-separated groups; replaces them")
     parser.add_argument("--comment", help="operator comment")
-    parser.add_argument("--admin-state", choices=("enabled", "maintenance", "disabled"))
+    parser.add_argument("--admin-state", choices=cmd_device_state.STATES,
+                        help="ping: ICMP only; SNMP polling and discovery stop")  # fmt: skip
     parser.add_argument("--interval", help="poll interval override, such as 120s")
     parser.add_argument("--discovery-interval", help="rediscovery interval override, such as 6h")
     parser.add_argument("--reachability", choices=[*(s.value for s in ReachabilityStrategy), ""])
@@ -106,7 +110,7 @@ def _common(parser: argparse.ArgumentParser) -> None:
 
 
 def register(subparsers: SubParsers) -> None:
-    """Add ``device`` with ``add``, ``set``, ``remove``, and ``show``.
+    """Add ``device`` with ``add``, ``set``, ``remove``, ``show``, and ``state``.
 
     Args:
         subparsers: The top-level sub-parser collection.
@@ -117,7 +121,7 @@ def register(subparsers: SubParsers) -> None:
     Raises:
         None
     """
-    parser = subparsers.add_parser("device", help="add, change, retire, or show a device")
+    parser = subparsers.add_parser("device", help="add, change, retire, or show devices")
     parser.set_defaults(func=lambda _args: _usage(parser))
     actions = parser.add_subparsers(title="subcommands", metavar="SUBCOMMAND")
     add = actions.add_parser("add", help="add an API-managed device")
@@ -137,6 +141,10 @@ def register(subparsers: SubParsers) -> None:
     show.add_argument("device", metavar="DEVICE", help="device name or UUID")
     _common(show)
     show.set_defaults(func=run_show)
+    state = actions.add_parser("state", help="set the state of devices; ping: ICMP only")
+    cmd_device_state.add_arguments(state)
+    _common(state)
+    state.set_defaults(func=cmd_device_state.run_state)
 
 
 def _usage(parser: argparse.ArgumentParser) -> int:

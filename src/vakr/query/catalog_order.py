@@ -41,7 +41,7 @@ from vakr.query.catalog_scope import InterfaceScope, interface_ref, ref_key
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail import read_interface_states
 from vakr.query.history_limits import SEARCH_TEXT_MAX
-from vakr.query.interface_rows import display_name, interface_row, order_key
+from vakr.query.interface_rows import display_name, interface_row, order_key, pinged
 from vakr.query.interface_status import down_statuses
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
@@ -113,11 +113,12 @@ def list_rows(
         rows = [
             InterfaceListRow(
                 interface_ref(index, i),
-                interface_row(i, states.get(i.id), position, down.get(i.id)),
+                interface_row(i, states.get(i.id), position, down.get(i.id),
+                              ping=pinged(index.devices.get(i.device_id))),
                 i.addresses,
             )
             for i in interfaces
-        ]
+        ]  # fmt: skip
         return rows, OK if problem is None else Reading(
             f"unavailable: {problem}", "unavailable", problem
         )

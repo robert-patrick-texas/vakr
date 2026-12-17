@@ -21,8 +21,8 @@ from collections.abc import Collection
 from uuid import UUID
 
 from vakr.domain.inventory import Device
+from vakr.domain.source import POLLED
 from vakr.inventory.source.plan_model import STOPS, SourceChange, SourcePlan
-from vakr.inventory.source.settle import POLLED
 
 NAMED = 5
 """Devices that the question names; the plan lists them all."""

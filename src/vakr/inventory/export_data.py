@@ -5,7 +5,7 @@ and owners, so a spreadsheet edit or a move to another node keeps every
 identity. What it includes (E.38):
 
 - regions, sites and devices whose owner passes ``--owner`` (``all``, ``file``, or
-  ``api``); devices that are enabled or in maintenance, plus a disabled or
+  ``api``); devices that are enabled, in maintenance or Ping, plus a disabled or
   retired device whose interfaces ``inventory.toml`` still governs, so a
   ``--owner file`` export plans against storage as no changes;
 - interfaces of those devices that are not retired and have an annotation,
@@ -31,12 +31,13 @@ Example:
 
 from dataclasses import dataclass
 
-from vakr.domain.enums import AdminState, InterfaceLifecycle, ManagedByKind
+from vakr.domain.enums import InterfaceLifecycle, ManagedByKind
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
+from vakr.domain.source import POLLED
 from vakr.inventory.catalog import group_names, tag_names
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES
@@ -49,7 +50,6 @@ from vakr.ports.metadata import MetadataUnitOfWork
 __all__ = ["API_MANAGED", "OWNERS", "ExportError", "ExportSet", "keeps", "load_export"]
 
 OWNERS = ("all", "file", "api")
-_POLLED = frozenset({AdminState.ENABLED, AdminState.MAINTENANCE})
 
 
 class ExportError(ValueError):
@@ -135,7 +135,7 @@ def _device(
     Raises:
         StorageError: If a read fails or exceeds its bound.
     """
-    polled = d.device.admin_state in _POLLED
+    polled = d.device.admin_state in POLLED
     if not polled and not d.file_managed:
         return False, []  # an ended API-managed device governs no interface
     found = [i for i in device_interfaces(uow, d.device.id) if _listed(i, unannotated)]

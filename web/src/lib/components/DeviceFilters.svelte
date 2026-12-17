@@ -12,7 +12,12 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 -->
 <script lang="ts">
 	import type { DeviceQuery } from '#lib/query/reads.ts';
-	import { PAGE_SIZES, type FilterOptions } from '#lib/state/filters.ts';
+	import {
+		ADMIN_STATE_LABELS,
+		ADMIN_STATES,
+		PAGE_SIZES,
+		type FilterOptions
+	} from '#lib/state/filters.ts';
 
 	interface Props {
 		filters: DeviceQuery;
@@ -145,8 +150,8 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 					set({ admin_state: (e.currentTarget.value || null) as DeviceQuery['admin_state'] })}
 			>
 				<option value="">Any</option>
-				{#each ['enabled', 'maintenance', 'disabled', 'retired'] as s (s)}<option value={s}>
-						{s}
+				{#each ADMIN_STATES as s (s)}<option value={s}>
+						{ADMIN_STATE_LABELS[s]}
 					</option>{/each}
 			</select>
 		</label>

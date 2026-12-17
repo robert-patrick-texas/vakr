@@ -225,6 +225,36 @@ def test_export_states_and_names() -> None:
     assert plan_text(store.factory, text.encode(), "export.toml") == ["export.toml: no changes"]
 
 
+def test_meta025_a_ping_device_is_exported_and_imported_as_ping() -> None:
+    """META-010, META-025, E.44 #2: a Ping device is polled, so listed; both formats keep ``ping``.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = seeded()
+    with store.factory() as uow:
+        core9 = uow.devices.get(store.core9.id)
+        assert core9 is not None
+        uow.devices.set_admin_state(core9.id, AdminState.PING, expected_version=core9.version,
+                                    writer=core9.managed_by, at=core9.updated_at)  # fmt: skip
+        uow.commit()
+    toml_text = exported(store, "toml", "devices", "api")
+    csv_text = exported(store, "csv", "devices", "api")
+
+    assert 'admin_state = "ping"' in toml_text
+    assert ",ping," in next(line for line in csv_text.splitlines() if line.startswith("core9"))
+    for fmt, text in (("toml", toml_text), ("csv", csv_text)):
+        assert plan_text(store.factory, text.encode(), f"export.{fmt}") == [
+            f"export.{fmt}: no changes"
+        ]
+
+
 def test_toml_strings_round_trip() -> None:
     """E.38: quoting survives quotes, backslashes, control characters, and non-ASCII.
 

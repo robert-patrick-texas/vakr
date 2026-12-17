@@ -28,7 +28,7 @@ from vakr.domain.inventory import Device, Site
 from vakr.logic.natural import natural_key
 from vakr.logic.status import DeviceStatus
 from vakr.query.evidence import Judgement
-from vakr.query.labels import ICMP_WORDS, SNMP_WORDS, mark_stale, status_view
+from vakr.query.labels import ICMP_WORDS, SNMP_NOT_POLLED, SNMP_WORDS, mark_stale, status_view
 from vakr.query.snapshot import Inventory
 from vakr.query.text import age_text, interval_text, milliseconds, percent, uptime_text
 from vakr.query.views import DeviceRow, PositionView, Reading, missing
@@ -103,6 +103,8 @@ def snmp_reading(j: Judgement) -> Reading:
         None
     """
     o = j.snmp
+    if not j.snmp_polled:
+        return missing(SNMP_NOT_POLLED)
     if o is None or o.state is SnmpState.UNKNOWN:
         if _collector_unknown(j):
             return Reading("unknown (collector)", None, f"collector {j.collector.value}")

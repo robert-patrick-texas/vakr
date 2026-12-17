@@ -32,7 +32,7 @@ So a device is polled at the same offset past every interval boundary: "router 1
 
 ### Intervals
 
-A device's interval is its own override, otherwise `polling.default_interval` (60 s). Values outside 30 s to 1 h are clamped; the record keeps both the configured and the effective interval, so the clamp is visible. Devices with 60, 120, and 300 second intervals share one due-time queue and one worker pool (SCHED-013). Disabled and retired devices are not scheduled, and their history is kept. Devices in maintenance are polled, and their records carry the `MAINTENANCE` flag.
+A device's interval is its own override, otherwise `polling.default_interval` (60 s). Values outside 30 s to 1 h are clamped; the record keeps both the configured and the effective interval, so the clamp is visible. Devices with 60, 120, and 300 second intervals share one due-time queue and one worker pool (SCHED-013). Disabled and retired devices are not scheduled, and their history is kept. Devices in maintenance are polled, and their records carry the `MAINTENANCE` flag. A device in the Ping state is polled `icmp_only`, whatever its own strategy: ICMP alone, no SNMP and no discovery. Its records carry the `PING` flag (E.44).
 
 ### Reload
 

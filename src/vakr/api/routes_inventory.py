@@ -9,9 +9,10 @@
   (META-009): polling stops, history stays; ``PATCH`` with
   ``admin_state = "enabled"`` restores it. An optional ``version`` query
   parameter guards it like a change.
-- ``POST /api/v1/devices/move`` and ``/devices/retire`` (admin): give 1 to
-  500 devices one site, or retire them, all or nothing and without a
-  version (E.37); a device the file manages refuses the whole change.
+- ``POST /api/v1/devices/move``, ``/devices/state`` and ``/devices/retire``
+  (admin): give 1 to 500 devices one site or one state, or retire them, all
+  or nothing and without a version (E.37, E.44); a device the file manages
+  refuses the whole change.
 
 A change to a device ``inventory.toml`` manages is 409 ``managed_by_file``
 naming the file and each field (META-008). On a peer every write is 409
@@ -44,7 +45,8 @@ from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
 from vakr.api.principals import Admin, Viewer
 from vakr.api.routes_identity import principal_actor
 from vakr.api.schemas_inventory import DeviceCreate, DevicePatch, DeviceRecordOut, device_json
-from vakr.api.schemas_sites import BulkOut, DeviceMove, DeviceSelection, bulk_json
+from vakr.api.schemas_sites import BulkOut, DeviceMove, DeviceSelection, DeviceStates, bulk_json
+from vakr.domain.enums import AdminState
 from vakr.domain.ids import DeviceId
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
 from vakr.inventory.edits.devices import DeviceEditor
@@ -203,6 +205,34 @@ async def move(request: Request, body: DeviceMove, principal: Admin, context: Co
                               context.upstream)  # fmt: skip
     done = await edit_call(editor.move, [DeviceId(i) for i in body.devices], body.site,
                            actor=principal_actor(principal),
+                           request_id=request_id_of(request))  # fmt: skip
+    return JSONResponse(bulk_json(done))
+
+
+@router.post("/devices/state", response_model=BulkOut, responses=WRITES,
+             summary="Set vakr's own state of many devices (admin; all or nothing)")  # fmt: skip
+async def set_states(request: Request, body: DeviceStates, principal: Admin, context: Context
+                     ) -> JSONResponse:  # fmt: skip
+    """Give 1 to 500 devices one state in one change: Active, Maintenance, Ping or Disabled (E.44).
+
+    Args:
+        request: The request.
+        body: The devices and the state.
+        principal: The administrator.
+        context: The services.
+
+    Returns:
+        JSONResponse: ``BulkOut``.
+
+    Raises:
+        NotFoundError: An unknown device (404).
+        ValidationError: A repeated device (422).
+        ApiError: 409 ``managed_by_file`` naming ``devices[n]``, or 422 by field.
+    """
+    editor = DeviceBulkEditor(context.metadata, context.clock, context.inventory_checks,
+                              context.upstream)  # fmt: skip
+    done = await edit_call(editor.set_state, [DeviceId(i) for i in body.devices],
+                           AdminState(body.admin_state), actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
     return JSONResponse(bulk_json(done))
 

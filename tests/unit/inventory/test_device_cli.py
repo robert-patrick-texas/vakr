@@ -197,6 +197,46 @@ def test_meta013_interface_annotate_and_tag(root: Path, capsys: pytest.CaptureFi
     assert run(capsys, "interface", "tag", "nowhere", "Gi0/0/0", "--add", "x")[0] == 1
 
 
+def test_meta025_device_state_sets_several_devices(root: Path, capsys: pytest.CaptureFixture[str]
+                                                   ) -> None:  # fmt: skip
+    """META-025, E.44 #6, SEC-018: one change for several devices, audited as cli:<login>.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    for name, address in (("edge1.example.net", "192.0.2.11"), ("edge2.example.net", "192.0.2.12")):
+        assert run(capsys, "device", "add", name, address, "--dev")[0] == 0
+    code, text = run(capsys, "device", "state", "ping", "edge1.example.net", "edge2.example.net",
+                     "--dev")  # fmt: skip
+    assert (code, text.strip()) == (0, "ping: 2 changed, 0 had it already")
+    code, text = run(capsys, "device", "state", "ping", "edge1.example.net", "--json", "--dev")
+    assert (code, json.loads(text)["changed"]) == (0, [])
+    code, text = run(capsys, "device", "state", "disabled", "edge1.example.net", "nowhere",
+                     "--dev")  # fmt: skip
+    assert (code, "no device named 'nowhere'; nothing changed" in text) == (1, True)
+    with pytest.raises(SystemExit):  # retiring is "device remove" (E.44 #6)
+        run(capsys, "device", "state", "retired", "edge1.example.net", "--dev")
+    capsys.readouterr()
+    code, text = run(capsys, "device", "show", "edge2.example.net", "--json")
+    assert json.loads(text)["own_admin_state"] == "ping"
+    opened = store(root)
+    try:
+        with sqlite_uow_factory(opened)() as uow:
+            events = [e for e in uow.audit.list_page(PageRequest(20)).items
+                      if e.action == "device.update"]  # fmt: skip
+    finally:
+        opened.close()
+    assert len(events) == 2
+    assert all(e.actor.startswith("cli:") and "admin_state" in e.summary for e in events)
+
+
 def test_mpos003_cli_edits_refuse_on_a_peer(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """MPOS-003, MPOS-T03: every CLI edit refuses on a peer, naming the primary.
 

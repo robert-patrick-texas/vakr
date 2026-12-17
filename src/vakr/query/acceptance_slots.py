@@ -196,8 +196,7 @@ def _recorded_cause(slot: Slot, collector: CollectorEvidence) -> GapCause:
         return GapCause.COLLECTOR_FAULT if degraded else GapCause.DEVICE_UNREACHABLE
     if collector.spool_full(at, period):
         return GapCause.STORAGE
-    stopping = collector.silent_soon(at, 2 * period) or collector.silent(at)
-    return GapCause.COLLECTOR_STOPPED if stopping else GapCause.COLLECTOR_BUSY
+    return GapCause.COLLECTOR_STOPPED if collector.stopping(at, period) else GapCause.COLLECTOR_BUSY
 
 
 def device_cause(slot: Slot, collector: CollectorEvidence, device: DeviceEvidence) -> GapCause:
@@ -225,7 +224,7 @@ def device_cause(slot: Slot, collector: CollectorEvidence, device: DeviceEvidenc
         cause = GapCause.ADMIN_STATE
     elif collector.loss(at, _POLLS) is not None:
         cause = GapCause.TELEMETRY_LOSS
-    elif collector.silent(at):
+    elif collector.stopping(at, slot.interval_s * US):
         lagging = not collector.local and collector.silent_to_end(at)
         cause = GapCause.STORAGE if lagging else GapCause.COLLECTOR_STOPPED
     else:

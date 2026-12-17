@@ -4,6 +4,37 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+A device can be put in a new state, Ping: vakr polls it with ICMP alone, and its SNMP polling and discovery stop until you change it back. A collector that is not healthy now says why, on the Admin and Collectors pages, in `vakr check health` and in its log. Three faults are fixed: a stack's packet counters, one bad value that cost a device all its counters, and a quick restart of vakr that left a gap unexplained.
+
+### New
+
+- **A new device state, Ping: ICMP alone, until you change it back** (META-025, Appendix E.44). Ping keeps checking that a device answers, and stops its SNMP polling and discovery. A device's label is then its ICMP result, such as "Ping: OK" or "Ping: Down". Its SNMP data shows as not polled, never as zero or down. [The guide](docs/operations/inventory.md#device-states) has the details.
+  - The states are Active, Maintenance, Ping, Disabled and Retired. Where you pick one, each choice is one word. Active is what the device form called Enabled, and is still stored as `enabled`.
+  - **Set state** on the device list, `sudo vakr device state STATE DEVICE...` and `POST /api/v1/devices/state` set the state of up to 500 devices in one change. Each device that changes gets its own audit event.
+  - The gaps report counts Maintenance, Ping (for SNMP) and Disabled as explained, never as lost data. The report to hirdir takes a Ping device's status from ICMP.
+  - Ping is vakr's own. hirdir keeps its four states. Where both give a state, the stricter one counts: Active, Maintenance, Ping, Disabled, Retired.
+- **A collector that is not healthy says why** (OBS-006, OPS-001, Appendix E.44 decisions 10, 18 and 19). Until now the Collectors page, `vakr check health` and `vakr status` showed only the word, such as degraded. Now each reason has its count, such as "12 collector-side failures in the last 60 s (snmp_transport 12)" or "event loop 1.2 s behind (limit 1 s)".
+  - The Collectors page shows the reasons beside the state.
+  - `vakr check health` has a new `collector` check. It is WARNING with the reasons for a degraded or overloaded collector, and never CRITICAL.
+  - `vakr status` says where to read the reasons.
+  - The Admin page shows the reasons and every check of `vakr check health`, with its status and detail.
+- **The collector's log names what failed, in one line for each health report** (OBS-002, Appendix E.44 decisions 11 to 17). Each health report (every 60 s, or every poll interval when that is shorter) logs one `collector.faults` event with the count of each kind of failure and at most five devices, "and N more", whatever the number of devices. It logs each change of its state once, as `collector.state`, with the reasons. The first failure of each kind logs its traceback, as `collector.step_failed`, and then at most once an hour. Known secrets are masked in it.
+- **A list of recent problems on the Admin page** (OBS-002, Appendix E.44 decision 15): the device, what failed, and when, newest first, at most 50 rows from the last 24 hours. A problem can be the collector's or the device's. A collector's state shows only from a report at most 180 s old, as in `vakr check health`. `GET /api/v1/trouble` answers it for an operator, and `GET /api/v1/health/checks` answers the checks for an admin.
+- **`vakr collector once` names every step that failed,** not only the ICMP step (OBS-002, Appendix E.44 decision 17).
+
+### Fixed
+
+- **A device whose packet counters sum past 2^64 is polled again** (SNMP-008, RATE-005, Appendix E.44 decision 20). vakr adds a port's unicast, multicast and broadcast counters into one total. On a stack, that sum passed what a 64-bit counter can hold, so vakr refused it and lost every interface's counters at each poll. The total now wraps at the counters' width, as each counter does, and its rate stays right across the wrap.
+- **One interface's bad value no longer costs the whole device its counters** (Appendix E.44 decision 21). vakr now stores each interface on its own. When a device sends a value that can't be stored, vakr drops that interface's sample alone and marks the poll as missing fields. This is the device's fault, so the collector no longer shows degraded for it. The log's device-side `collector.faults` line and the recent problems name the device. A `collector.sample_dropped` line gives the value, at most once an hour. `vakr acceptance gaps` names the gap `snmp_error`.
+- **A quick restart of vakr no longer leaves an unexplained gap** (MVP-ACC-10, Appendix E.44 decision 22). `vakr acceptance gaps` saw a stop only in a silence of more than 150 s. A restart of a few seconds, for operating-system patches or `vakr self-update`, left the poll that came due in it unexplained. Now a new collector process marks a restart, whatever its length. This holds for data stored before the update too. vakr being offline never counts against a device.
+- Developers: `make resilience-test` now ends with `vakr acceptance gaps`, which must find no unexplained gap (MVP-ACC-06, Appendix E.44 decision 23). Before, the test kept only its own count.
+
+### Additional Notes
+
+- The update changes `metadata.db` to schema 15 (metadata migration 0015, MIG-002), so that vakr's own state can be `ping`. No device changes. It leaves the configuration and `telemetry.db` as they are.
+
 ## 0.10.0 - 2026-12-16
 
 A circuit's rates now mean the same at both ends, and a blank rate takes the port speed. `vakr config edit` checks a file before it saves it, `vakr check health` warns of a mistake that waits for the next start, and names refuse characters that can't be seen. This release has breaking changes: read the Additional Notes before you update.

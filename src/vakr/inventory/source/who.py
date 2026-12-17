@@ -26,11 +26,10 @@ from vakr.domain.enums import AdminState
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, parse_id
 from vakr.domain.inventory import Device
-from vakr.domain.source import HIRDIR, stricter
+from vakr.domain.source import HIRDIR, POLLED, stricter
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.lines import Lines
 from vakr.inventory.source.records import SourceDevice
-from vakr.inventory.source.settle import POLLED
 from vakr.inventory.source.status import Case
 from vakr.inventory.source.stored import by_hid
 from vakr.inventory.source.twins import Claim, others

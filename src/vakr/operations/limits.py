@@ -44,6 +44,6 @@ WAIT_MAX_S = 3600.0
 EXPIRED_REASON = "no collector picked this up within 1 h; is vakr-collector running?"
 RESTART_REASON = "the collector restarted during the rediscovery"
 NOT_HERE_REASON = (
-    "this collector does not discover the device: it is disabled, retired, icmp_only, "
-    "or has no SNMP credential"
+    "this collector does not discover the device: it is disabled, retired, in the Ping state, "
+    "icmp_only, or has no SNMP credential"
 )

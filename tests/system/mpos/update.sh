@@ -2,12 +2,15 @@
 # decision 6, E.42 decision 15). Sourced after lib.sh and promote.sh. Runs instead of
 # the other phases, only when MPOS_OLD_DEB names the package that both nodes start on.
 #
-#  1. On the old release, mark an interface High priority on east, and give a second one a
-#     download rate alone; west copies both.
+#  1. On the old release, mark an interface High priority on east; before 0.10, give a
+#     second one a download rate alone. West copies them.
 #  2. Update one node (MPOS_UPDATE_FIRST: primary or peer). Its migration fills the blank
 #     upload rate (metadata migration 0014). Copying stops, and west says why; both nodes go
-#     on showing every device Active, and the other node keeps its copy.
-#  3. Update the other node. The copies agree again: High priority, and both rates, on both.
+#     on showing every device Active, and the other node keeps its copy. With the primary
+#     updated first, east sets a third device to Ping (metadata migration 0015), and the old
+#     peer keeps it as it was.
+#  3. Update the other node; with the peer updated first, east now sets the Ping state. The
+#     copies agree again: High priority, both rates, and the Ping state, on both.
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # names, window: from run.sh
 
@@ -21,6 +24,18 @@ update_node() {
 }
 port_of() { on east "${PROBE[@]}" port "$1"; }
 rates_of() { on "$1" "${PROBE[@]}" rates "$2" "$3"; }
+state_of() { on "$1" "${PROBE[@]}" state "$2"; }
+set_ping() {
+    # set_ping DEVICE: Ping on east through inventory.toml, which manages the fleet: the file
+    # decides the state of a device that it manages (E.37, E.44 #6).
+    on_sh east "sed -i '/^name = \"$1\"$/a admin_state = \"ping\"' /etc/vakr/inventory.toml" &&
+        on east vakr inventory apply >/dev/null
+}
+if_rates() {
+    # if_rates CHECK...: a check of metadata migration 0014, from a release that takes a lone
+    # rate. From 0.10 on, a lone rate needs a port speed (E.41 #18), so nothing is left to fill.
+    [ "$rates" = 0 ] || check "$@"
+}
 discovered() {
     # discovered DEVICE...: east knows at least one interface of each; the probe prints None for none.
     local name port
@@ -41,52 +56,60 @@ polls_on() {
 }
 
 mpos_t06() {
-    local first=east second=west device=${names[0]} port port2 old_high=high
+    local first=east second=west device=${names[0]} pinged=${names[2]} port port2 old_high=high rates=1
     local lone=$'100000000\tNone' filled=$'100000000\t100000000'
     [ "${MPOS_UPDATE_FIRST:-primary}" = peer ] && first=west second=east
     section "MPOS-T06: update ${MPOS_UPDATE_FIRST:-primary} first; the peer never reads another schema"
     old_version=$(version_on east)
     # Until 0.9.0, High priority was stored as primary (configuration migration 3 to 4).
     dpkg --compare-versions "$old_version" lt 0.9.0 && old_high=primary
+    dpkg --compare-versions "$old_version" ge 0.10 && rates=0  # 0.10 and every later release
     # A device is Active before its interfaces are discovered.
     check "old release: east discovered two devices" wait_until 300 discovered "${names[0]}" "${names[1]}"
     port=$(port_of "$device")
     check "old release: $device $port is marked High priority on east" \
         on east vakr interface annotate "$device" "$port" --high-priority
     port2=$(port_of "${names[1]}")
-    check "old release: ${names[1]} $port2 gets a download rate alone on east" \
+    [ "$rates" = 0 ] && skip "metadata migration 0014" "$old_version refuses a lone rate (E.41 #18)"
+    if_rates "old release: ${names[1]} $port2 gets a download rate alone on east" \
         on east vakr interface annotate "${names[1]}" "$port2" --down-mbps 100
-    check "old release: west copies both" wait_until 180 converged
+    check "old release: west copies the changes" wait_until 180 converged
     check "old release: the mark is stored as $old_high" has_tier west "$old_high" 1
-    check "old release: the upload rate stays blank" \
+    if_rates "old release: the upload rate stays blank" \
         equals "$(rates_of west "${names[1]}" "$port2")" "$lone"
 
     check "$first updates from $old_version" update_node "$first"
     check "west says why it copies nothing" wait_until 180 pull_says_why
     check "$first stores the mark as high" has_tier "$first" high 1
     check "$second keeps it as $old_high" has_tier "$second" "$old_high" 1
-    check "$first fills the upload rate (metadata migration 0014)" \
+    if_rates "$first fills the upload rate (metadata migration 0014)" \
         equals "$(rates_of "$first" "${names[1]}" "$port2")" "$filled"
-    check "$second keeps it blank" equals "$(rates_of "$second" "${names[1]}" "$port2")" "$lone"
-    if [ "$first" = east ]; then
-        # A value that the old release does not know, and Primary in its new meaning.
-        check "east marks a second interface Primary" on east vakr interface annotate \
-            "${names[1]}" "$(port_of "${names[1]}")" --interest primary
-        hold 75 "one metadata pull of the old peer"
-        check "west still holds the copy from before" has_tier west "$old_high" 1
-        check "and its blank upload rate" equals "$(rates_of west "${names[1]}" "$port2")" "$lone"
-    fi
+    if_rates "$second keeps it blank" equals "$(rates_of "$second" "${names[1]}" "$port2")" "$lone"
     for node in east west; do
         check "$node goes on polling" polls_on "$node"
         check "$node shows all $DEVICE_COUNT devices Active" wait_until 180 all_active "$node"
     done
+    if [ "$first" = east ]; then
+        # Values that the old release does not know: Primary in its new meaning, and Ping.
+        check "east marks a second interface Primary" on east vakr interface annotate \
+            "${names[1]}" "$(port_of "${names[1]}")" --interest primary
+        check "east sets $pinged to Ping in its inventory file (metadata migration 0015)" set_ping "$pinged"
+        hold 75 "one metadata pull of the old peer"
+        check "west still holds the copy from before" has_tier west "$old_high" 1
+        if_rates "and its blank upload rate" equals "$(rates_of west "${names[1]}" "$port2")" "$lone"
+        check "and $pinged stays enabled" equals "$(state_of west "$pinged")" enabled
+    fi
 
     check "$second updates from $old_version" update_node "$second"
+    if [ "$first" = west ]; then
+        check "east sets $pinged to Ping in its inventory file (metadata migration 0015)" set_ping "$pinged"
+    fi
     check "the two copies agree again" wait_until 300 converged
     check "the mark is High priority on east" has_tier east high 1
     check "the mark is High priority on west" has_tier west high 1
     for node in east west; do
-        check "$node has both rates" equals "$(rates_of "$node" "${names[1]}" "$port2")" "$filled"
+        if_rates "$node has both rates" equals "$(rates_of "$node" "${names[1]}" "$port2")" "$filled"
+        check "$node has $pinged in Ping" equals "$(state_of "$node" "$pinged")" ping
     done
     # The copies can agree before west pulls: each node's own migration makes the same rows.
     check "west's next pull works" wait_until 180 pull_works

@@ -127,12 +127,12 @@ class CollectorIcmpStep:
         try:
             address = await resolve_address(device)
         except IcmpResolutionError:
-            self._tally.fault("icmp_resolution")
+            self._tally.fault("icmp_resolution", raised=True)
             raise
         context = IcmpContext(ctx.poll_id, ctx.collector_id, device.id, strategy, self._tally.state)
         cycle = await self.collector.collect(address, context)
         if cycle.observation is None:
-            self._tally.fault("icmp_not_sent")
+            self._tally.fault("icmp_not_sent", raised=True)
             fault = cycle.result.fault
             if fault is CollectorFault.PERMISSION_DENIED and self.on_permission_lost is not None:
                 self.on_permission_lost()

@@ -6,7 +6,7 @@
   operation and ``Location: /api/v1/operations/{id}``, or 200 with the
   operation already queued or running for that device, so a second click
   never makes a second walk. A device no collector would discover (disabled,
-  retired, ``icmp_only``, no SNMP credential) or a full queue answers 409
+  retired, Ping, ``icmp_only``, no SNMP credential) or a full queue answers 409
   ``refused`` with the reason; an unknown device 404. Every request is
   audited with the administrator (SEC-018).
 - ``GET /api/v1/operations/{operation_uuid}`` (operator): one operation, its

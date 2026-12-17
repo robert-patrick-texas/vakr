@@ -1,6 +1,6 @@
 # Resilience system tests
 
-`make resilience-test` runs the MVP-ACC-06 scenarios (blueprint 27.6) against the packaged product: one vakr node booted with systemd and a simulated IOS XE fleet, in containers. The node survives a service restart, a host reboot, its telemetry store being unavailable, and an abrupt power loss, and the harness then accounts for every poll the schedule expected. The pass condition is **no silent loss**. It is opt-in and never part of `make check`; the defaults, timings, and pass conditions are in Appendix E.36.
+`make resilience-test` runs the MVP-ACC-06 scenarios (blueprint 27.6) against the packaged product: one vakr node booted with systemd and a simulated IOS XE fleet, in containers. The node survives a service restart, a host reboot, its telemetry store being unavailable, and an abrupt power loss, and the harness then accounts for every poll the schedule expected. The pass condition is **no silent loss**, and `vakr acceptance gaps` must explain every gap. It is opt-in and never part of `make check`; the defaults, timings, and pass conditions are in Appendix E.36.
 
 Contents:
 
@@ -85,6 +85,8 @@ The run also fails on:
 - any other incident outside an abrupt stop's recovery.
 
 `tests/system/resilience/test_accounting.py` checks these rules on every `make check`, and `test_lib.py` checks the clock read behind every time in the run log.
+
+Then the harness asks the product. It runs [`vakr acceptance gaps`](../operations/acceptance.md#gaps-mvp-acc-10) on the node and requires it to pass: every gap of the run has a recorded cause. The report's window ends five minutes before now, so the harness first waits until that window covers the accounting's, about four minutes more. The window reaches back, in whole hours, to before the warm-up. Before, the harness kept only its own count, from its own stop times, and so it missed that a restart of seconds left the product's report with an unexplained gap (E.44 decisions 22 and 23).
 
 ## Decisions
 

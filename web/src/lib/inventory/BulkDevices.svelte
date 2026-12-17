@@ -1,9 +1,11 @@
 <!--
 @component
-Move or retire the selected devices on the device list (META-006, META-009, E.37; admins only).
+Move, set the state of, or retire the selected devices on the device list (META-006, META-009,
+E.37, E.44; admins only).
 
 The admin ticks devices in the table (or every one on the page), then
-moves them to one site (or to no site), or retires them after one more
+moves them to one site (or to no site), gives them one state (Active,
+Maintenance, Ping or Disabled), or retires them after one more
 confirmation. One change covers at most 500 devices and is all or
 nothing: when `inventory.toml` manages any selected device, or any device
 fails its checks, nothing changes and the refusal names the devices. A
@@ -22,7 +24,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import type { BulkOut, DeviceRow } from '#lib/api/types.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
-	import { refusalOf } from './edit-forms.ts';
+	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
 
 	/** Devices one change may name (E.37). */
 	const MAX = 500;
@@ -48,6 +50,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 	/** Sites a device may be moved to: every one that is not retired. */
 	const open = $derived(options.value.sites.filter((s) => !s.retired));
 	let target = $state('');
+	let chosen = $state<SettableState | ''>('');
 	let asking = $state(false);
 	let outcome = $state<string | null>(null);
 	let refused = $state<{ summary: string; which: string[] } | null>(null);
@@ -122,6 +125,15 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 			done(`Moved ${a.changed.length} device(s); ${a.unchanged.length} were there already.`),
 		onError: refuse
 	}));
+	const setState = createMutation(() => ({
+		mutationFn: (admin_state: SettableState) =>
+			unwrap(api.POST('/api/v1/devices/state', { body: { devices: selected, admin_state } })),
+		onSuccess: (a: BulkOut, admin_state: SettableState) => {
+			const label = STATE_CHOICES.find(([value]) => value === admin_state)?.[1] ?? admin_state;
+			done(`Set ${a.changed.length} device(s) to ${label}; ${a.unchanged.length} had it already.`);
+		},
+		onError: refuse
+	}));
 	const retire = createMutation(() => ({
 		mutationFn: () => unwrap(api.POST('/api/v1/devices/retire', { body: { devices: selected } })),
 		onSuccess: (a: BulkOut) =>
@@ -159,6 +171,20 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		<button type="submit" disabled={!ready || !target || move.isPending}>
 			Move {selected.length}
 		</button>
+		<label>
+			Set state
+			<select bind:value={chosen} aria-describedby="bulk-devices-note">
+				<option value="" disabled>Choose a state</option>
+				{#each STATE_CHOICES as [value, label] (value)}<option {value}>{label}</option>{/each}
+			</select>
+		</label>
+		<button
+			type="button"
+			onclick={() => chosen && setState.mutate(chosen)}
+			disabled={!ready || !chosen || setState.isPending}
+		>
+			Set {selected.length}
+		</button>
 		{#if asking}
 			<button
 				id="bulk-retire-yes"
@@ -179,8 +205,9 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		</button>
 	</form>
 	<p id="bulk-devices-note" class="muted note">
-		At most {MAX} devices per change, all or nothing. Retiring stops polling and keeps history. Devices
-		that inventory.toml manages change only in the file, and devices from hirdir only there.
+		At most {MAX} devices per change, all or nothing. Ping polls ICMP alone. Retiring stops polling and
+		keeps history. Devices that inventory.toml manages change only in the file, and devices from hirdir
+		only there.
 	</p>
 	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
 		{selected.length} selected.{#if outcome}

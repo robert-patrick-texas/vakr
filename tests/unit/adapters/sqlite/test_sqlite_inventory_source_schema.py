@@ -29,7 +29,7 @@ from vakr.adapters.sqlite.metadata import (
 )
 from vakr.domain.enums import AdminState
 from vakr.domain.interfaces import InterfaceAnnotation
-from vakr.domain.source import HIRDIR, FromSource
+from vakr.domain.source import HIRDIR, SOURCE_STATES, FromSource
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
@@ -46,8 +46,10 @@ def test_mig002_a_devices_state_becomes_vakrs_own(tmp_path: Path) -> None:
         None
     """
     db = tmp_path / METADATA_FILE
-    devices = [s.device(f"core-{state}", poll_address=f"{state}.example.net", own_admin_state=state)
-               for state in AdminState]  # fmt: skip
+    devices = [
+        s.device(f"core-{state}", poll_address=f"{state}.example.net", own_admin_state=state)
+        for state in sorted(SOURCE_STATES)
+    ]  # ping came with schema 15 (E.44)
     circuit = InterfaceAnnotation(carrier="Example", circuit_type="mpls", down_bps=10**8,
                                   up_bps=10**7)  # fmt: skip
     port, site = s.interface(devices[0].id, annotation=circuit), s.site()

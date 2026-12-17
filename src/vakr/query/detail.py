@@ -36,6 +36,7 @@ from vakr.domain.state import CurrentInterfaceState
 from vakr.ports.metadata import InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.evidence import Judgement
+from vakr.query.labels import SNMP_NOT_POLLED
 from vakr.query.snapshot import Inventory, pages
 from vakr.query.text import milliseconds
 from vakr.query.views import DeviceRow, Reading, missing
@@ -175,6 +176,8 @@ def _snmp_facts(j: Judgement) -> list[tuple[str, Reading]]:
         None
     """
     o = j.snmp
+    if not j.snmp_polled:
+        return [("SNMP requests", missing(SNMP_NOT_POLLED))]
     if o is None:
         return [("SNMP requests", missing("the latest poll made no SNMP request"))]
     text = (

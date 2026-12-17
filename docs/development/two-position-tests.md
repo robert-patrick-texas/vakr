@@ -89,9 +89,10 @@ MPOS-T06, updating a pair (E.13 decision 6, E.42 decision 15), runs alone, when 
 
 | Step | Check |
 |---|---|
-| On the old release, mark an interface High priority on east, and give a second one a download rate alone | West copies both: the two digests are equal |
-| Update one node | Its services run, and its migration fills the blank upload rate (metadata migration 0014). West's metadata pull record says to run the same release on both nodes. The other node keeps its copy, with the rate still blank; both go on polling, and both show every device Active |
-| Update the other node | The digests are equal again. The mark is High priority on both, and both have both rates. From a release before 0.9.0, the old release stores High priority as `primary` |
+| On the old release, mark an interface High priority on east. On a release before 0.10, which still takes a lone rate, also give a second one a download rate alone | West copies the changes: the two digests are equal |
+| Update one node | Its services run, and from a release before 0.10 its migration fills the blank upload rate (metadata migration 0014). West's metadata pull record says to run the same release on both nodes. The other node keeps its copy, with the rate still blank; both go on polling, and both show every device Active |
+| With the primary updated first: mark a second interface Primary, and set a third device to Ping (metadata migration 0015) in east's `inventory.toml`, which manages the fleet | West keeps its copy for one metadata pull: the old mark, and the third device still `enabled` |
+| Update the other node. With the peer updated first, set the third device to Ping on east now | The digests are equal again. The mark is High priority on both, both have both rates, and both hold the third device in Ping. From a release before 0.9.0, the old release stores High priority as `primary`. The state check reads `own_admin_state`, so the old release is 0.9.0 or later |
 | Rediscover a device on east | Interfaces become Primary by their description, and west copies them |
 
 ## Checks that wait for M5 parts A and B

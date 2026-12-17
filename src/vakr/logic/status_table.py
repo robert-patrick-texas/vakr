@@ -26,6 +26,7 @@ the target was reachable (SNMP-013), so a partial reply is never "Down".
 only SNMP as reachability evidence: row 4 is an SNMP TIMEOUT, row 7 an SNMP
 ERROR, and rows 5 and 6 never match. Row 3 also covers a missing
 reachability result, so a device is never green without evidence (UI-015).
+A Ping device is judged as an ``icmp_only`` one (``vakr.logic.status``, E.44).
 
 ``vakr.logic.status`` evaluates these rows in order.
 

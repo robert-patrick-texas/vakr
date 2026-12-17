@@ -33,6 +33,8 @@ _NOT_STARTED = {PollExecution.SCHEDULED, PollExecution.NOT_ATTEMPTED, PollExecut
 _FINISHED = {
     PollExecution.COMPLETE, PollExecution.PARTIAL, PollExecution.FAILED, PollExecution.CANCELLED
 }  # fmt: skip
+TROUBLED = frozenset({CollectorState.DEGRADED, CollectorState.OVERLOADED})
+"""Collector states that give their reasons and log at WARNING (E.44 #10, #12, #19)."""
 
 
 @dataclass(frozen=True, slots=True)

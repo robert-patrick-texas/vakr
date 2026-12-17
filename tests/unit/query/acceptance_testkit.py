@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from tests.contract import contract_samples as s
 from vakr.adapters.memory import MemoryTelemetryStore, memory_telemetry_factory, memory_uow_factory
 from vakr.domain.enums import BaselineState, IcmpState, PollExecution, SnmpState, UptimeContinuity
-from vakr.domain.ids import BatchId, new_id
+from vakr.domain.ids import BatchId, WorkerId, new_id
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.observations import Observation
@@ -265,7 +265,8 @@ class Fleet:
                         baseline_state=state, **(rates | fields))  # fmt: skip
 
     def health(self, start: datetime, minutes: int, *, gaps: tuple[tuple[int, int], ...] = (),
-               spool_pct: Callable[[int], float] = lambda _k: 1.0) -> None:  # fmt: skip
+               spool_pct: Callable[[int], float] = lambda _k: 1.0,
+               worker: WorkerId | None = None) -> None:  # fmt: skip
         """Write one collector-health report a minute, except inside ``gaps``.
 
         Args:
@@ -273,6 +274,7 @@ class Fleet:
             minutes: Reports to write.
             gaps: ``(from, to)`` minute ranges with no report.
             spool_pct: Spool fill by minute.
+            worker: The worker that wrote them (one collector run).
 
         Returns:
             None
@@ -282,7 +284,7 @@ class Fleet:
         """
         rows: list[Observation] = [
             s.health(self.collector.id, start + k * MINUTE, spool_used_pct=spool_pct(k),
-                     active_interfaces=1600, active_devices=100)
+                     active_interfaces=1600, active_devices=100, worker_id=worker)
             for k in range(minutes) if not any(a <= k < b for a, b in gaps)
         ]  # fmt: skip
         self.write(rows)

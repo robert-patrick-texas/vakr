@@ -2,7 +2,9 @@
 
 A period without data is explained only by something vakr recorded
 (E.35): the collector's own health reports (every 60 s while it runs, so
-a silence longer than 150 s means it was stopped or restarting), its
+a silence longer than 150 s means it was stopped or restarting, and two
+reports in a row from different workers mean it restarted between them,
+however quickly, E.44 #22), its
 telemetry-loss incidents (STORE-007), its spool fill level (a full spool
 refuses new polls, E.24), and the inventory: when a device was added, its
 admin state, and audited inventory changes. ``CollectorEvidence`` and
@@ -22,6 +24,10 @@ Example:
     >>> ev = CollectorEvidence.build([0, 60 * m, 400 * m], [], [], window=(0, 600 * m), local=True)
     >>> ev.silent(100 * m), ev.silent(30 * m), ev.silent(500 * m)
     (True, False, True)
+    >>> ev = CollectorEvidence.build([0, 60 * m, 120 * m], [], [], window=(0, 180 * m),
+    ...                              local=True, workers=["a", "a", "b"])
+    >>> ev.silent(30 * m), ev.silent(90 * m)
+    (False, True)
 """
 
 from bisect import bisect_left, bisect_right
@@ -30,6 +36,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 from vakr.domain.enums import AdminState
+from vakr.domain.source import POLLED
 from vakr.query.acceptance_limits import HEALTH_SILENCE_US
 
 
@@ -75,7 +82,8 @@ class CollectorEvidence:
     """One collector's activity, storage refusals, and losses over the report window.
 
     Attributes:
-        silences: ``(start_us, end_us)`` stretches without a health report, sorted.
+        silences: ``(start_us, end_us)`` stretches without a health report, or
+            between two reports of different workers (a restart), sorted.
         full: Times of health reports with the spool at or above the full threshold, sorted.
         losses: Telemetry-loss incidents of this collector.
         window_end_us: End of the report window.
@@ -91,9 +99,13 @@ class CollectorEvidence:
     @classmethod
     def build(
         cls, reports: Sequence[int], full: Sequence[int], losses: Sequence[LossRange], *,
-        window: tuple[int, int], local: bool,
+        window: tuple[int, int], local: bool, workers: Sequence[object | None] = (),
     ) -> CollectorEvidence:  # fmt: skip
-        """Derive the silences from the health report times.
+        """Derive the silences from the health report times and the workers that wrote them.
+
+        Each start of the collector makes a new worker, so a change of worker
+        between two reports is a restart, however short. Reports stored
+        before this rule carry their worker too, so it explains them as well.
 
         Args:
             reports: Health report times, sorted.
@@ -101,6 +113,7 @@ class CollectorEvidence:
             losses: The collector's loss incidents.
             window: ``(start_us, end_us)``.
             local: Whether the collector is this node's.
+            workers: The worker of each report, in the same order; empty when unknown.
 
         Returns:
             CollectorEvidence: The evidence.
@@ -109,11 +122,16 @@ class CollectorEvidence:
             None
         """
         edges = [window[0], *reports, window[1]]
-        silences = tuple(
+        silent = {
             (a, b) for a, b in pairwise(edges)
             if b - a > HEALTH_SILENCE_US or (not reports and b > a)
-        )  # fmt: skip
-        return cls(silences, tuple(full), tuple(losses), window[1], local)
+        }  # fmt: skip
+        who = workers or [None] * len(reports)
+        restarts = {
+            (a, b) for (a, x), (b, y) in pairwise(zip(reports, who, strict=True))
+            if x is not None and y is not None and x != y
+        }  # fmt: skip
+        return cls(tuple(sorted(silent | restarts)), tuple(full), tuple(losses), window[1], local)
 
     def _silence(self, at_us: int) -> tuple[int, int] | None:
         """Return the silence containing an instant, if any.
@@ -177,6 +195,25 @@ class CollectorEvidence:
         i = bisect_left(self.silences, (at_us, 0))
         return any(a - at_us <= within_us for a, _ in self.silences[i : i + 1])
 
+    def stopping(self, at_us: int, period_us: int) -> bool:
+        """Tell whether the collector was stopped, or stopping, when a slot came due (E.44 #22).
+
+        A clean stop ends new polls at once, but its worker writes one more
+        report as it ends: a slot due up to two intervals before a silence
+        is the stop's too.
+
+        Args:
+            at_us: The slot's time.
+            period_us: The slot's poll interval.
+
+        Returns:
+            bool: Inside a silence, or one starts within two intervals.
+
+        Raises:
+            None
+        """
+        return self.silent(at_us) or self.silent_soon(at_us, 2 * period_us)
+
     def spool_full(self, at_us: int, within_us: int) -> bool:
         """Tell whether a health report within ``within_us`` of an instant showed a full spool.
 
@@ -237,8 +274,7 @@ class DeviceEvidence:
         Raises:
             None
         """
-        offline = self.admin_state in (AdminState.DISABLED, AdminState.RETIRED)
-        return offline and self.updated_us <= at_us
+        return self.admin_state not in POLLED and self.updated_us <= at_us
 
     def changed_near(self, start_us: int, end_us: int) -> int | None:
         """Return the first audited change inside ``[start_us, end_us]``, if any.

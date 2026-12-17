@@ -15,7 +15,7 @@ On a peer node the API refuses and the message names the primary
 Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload={refetch} />`
 -->
 <script module lang="ts">
-	import type { DeviceField as Field } from './edit-forms.ts';
+	import { STATE_CHOICES, type DeviceField as Field } from './edit-forms.ts';
 
 	const LABELS: Record<Field, string> = {
 		name: 'Name',
@@ -32,11 +32,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		comment: 'Comment'
 	};
 	const CHOICES: Partial<Record<Field, readonly (readonly [string, string])[]>> = {
-		admin_state: [
-			['enabled', 'Enabled'],
-			['maintenance', 'Maintenance'],
-			['disabled', 'Disabled']
-		],
+		admin_state: STATE_CHOICES,
 		reachability: [
 			['', 'Default'],
 			['icmp_gated', 'ICMP gated'],
@@ -110,7 +106,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 			? `vakr’s own state. hirdir’s is ${current.admin_state}, and the stricter one counts.`
 			: closed.length
 				? 'vakr’s own state. hirdir can stop the device too.'
-				: 'Retire a device with “Retire device”.',
+				: 'Ping: ICMP only, no SNMP. Retire a device with “Retire device”.',
 		interval: 'Poll interval override, such as 120s (30s to 1h); blank for the default.',
 		discovery_interval: 'Rediscovery override, such as 24h (30s to 30d).',
 		reachability: 'How ICMP gates SNMP; blank for the default.',

@@ -49,6 +49,8 @@ SNMP_WORDS = {
     SnmpState.PARTIAL: "partial",
     SnmpState.UNKNOWN: "unknown",
 }
+SNMP_NOT_POLLED = "ICMP only: SNMP not polled"
+"""Why SNMP has no value: ``icmp_only``, or the Ping state (E.44 #5)."""
 
 # Checked in this order: the first flag present explains a missing rate.
 _RATE_GAP_REASONS: tuple[tuple[Quality, str], ...] = (
@@ -89,6 +91,7 @@ QUALITY_WORDS: dict[Quality, str] = {
     Quality.REQUEST_SIZE_REDUCED: "SNMP requests were made smaller after tooBig",
     Quality.RETRIED: "SNMP needed retries",
     Quality.BASELINE_ELAPSED_INVALID: "sample time did not advance",
+    Quality.PING: "Ping state: ICMP only; SNMP not polled",
 }
 """One operator phrase per quality flag (blueprint 4.3, 18.3)."""
 

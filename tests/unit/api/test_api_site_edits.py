@@ -14,22 +14,26 @@ Example:
     $ uv run pytest tests/unit/api/test_api_site_edits.py
 """
 
+from typing import get_args
 from uuid import uuid7
 
 from fastapi.testclient import TestClient
 
 from tests.contract import contract_samples as samples
 from tests.unit.api.test_api_inventory_edits import fields_of, setup
+from vakr.api.schemas_inventory import Settable
 from vakr.api.schemas_sites import BulkOut, SiteRecordOut
+from vakr.cli import cmd_device_state
 from vakr.config.node import NodeSettings
 from vakr.domain.enums import AdminState, DeviceForm
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.paging import PageRequest
-from vakr.domain.source import HIRDIR, FromSource
+from vakr.domain.source import HIRDIR, SETTABLE, FromSource
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.upstream import Upstream
 
 SITES, MOVE, RETIRE = "/api/v1/sites", "/api/v1/devices/move", "/api/v1/devices/retire"
+STATE = "/api/v1/devices/state"
 
 
 def test_e37_an_admin_adds_changes_removes_and_restores_a_site() -> None:
@@ -150,6 +154,44 @@ def test_e37_bulk_device_changes_are_all_or_nothing() -> None:
     assert stored.admin_state is AdminState.RETIRED
 
 
+def test_meta025_bulk_state_sets_each_device_with_its_audit_record() -> None:
+    """META-025, E.44 #6, SEC-018: Ping for two, then Active; the file refuses; retiring is apart.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    a = kit.fleet.device("a", poll_address="192.0.2.1", credential_ref="network-v2c")
+    b = kit.fleet.device("b", poll_address="192.0.2.2", own_admin_state=AdminState.PING)
+    filed = kit.fleet.device("filed", poll_address="192.0.2.3", managed_by=FILE_OWNER)
+    both = [str(a.id), str(b.id)]
+    done = admin.post(STATE, json={"devices": both, "admin_state": "ping"}, headers=csrf)
+    assert done.status_code == 200, done.text
+    assert BulkOut.model_validate(done.json()) == BulkOut(changed=[a.id], unchanged=[b.id])
+    listed = admin.get("/api/v1/devices", params={"admin_state": "ping"}).json()["rows"]
+    assert sorted(r["name"] for r in listed) == ["a", "b"]
+    owned = admin.post(STATE, json={"devices": [*both, str(filed.id)], "admin_state": "enabled"},
+                       headers=csrf)  # fmt: skip
+    assert (owned.status_code, fields_of(owned)) == (409, ["body.devices[2]"])
+    retired = admin.post(STATE, json={"devices": both, "admin_state": "retired"}, headers=csrf)
+    assert retired.status_code == 422
+    back = admin.post(STATE, json={"devices": both, "admin_state": "enabled"}, headers=csrf)
+    assert BulkOut.model_validate(back.json()).changed == [a.id, b.id]
+    with kit.fleet.uow() as uow:
+        states = [d.own_admin_state for d in (uow.devices.get(a.id), uow.devices.get(b.id)) if d]
+        audit = [e for e in uow.audit.list_page(PageRequest(50)).items
+                 if e.action == "device.update"]  # fmt: skip
+    assert states == [AdminState.ENABLED, AdminState.ENABLED]
+    assert len(audit) == 3
+    assert all("admin_state" in e.summary and e.actor == "adam" for e in audit)
+
+
 def test_mpos003_a_peer_refuses_site_and_bulk_writes() -> None:
     """MPOS-003, SEC-006: 409 peer_read_only naming the primary; an operator gets 403.
 
@@ -250,3 +292,18 @@ def test_e41_19_a_stored_name_that_hirdir_decides_blocks_no_edit() -> None:
     version = admin.get(url).json()["version"]
     tier = admin.patch(url, json={"version": version, "interest": "high"}, headers=csrf)
     assert tier.status_code == 200, tier.text
+
+
+def test_e44_the_api_and_the_cli_offer_the_same_states() -> None:
+    """META-025, E.44 #6: the API's ``Settable`` and the CLI's choices are ``SETTABLE``.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert get_args(Settable) == tuple(s.value for s in SETTABLE) == cmd_device_state.STATES

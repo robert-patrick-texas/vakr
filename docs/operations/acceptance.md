@@ -62,15 +62,15 @@ Each row carries one cause. Only `unexplained` fails the report; unexplained row
 
 | Cause | Evidence |
 |---|---|
-| `collector_stopped` | No collector health report for more than 150 s (one is written every 60 s while the collector runs), a poll cancelled by shutdown, or a poll not attempted just before the reports stopped |
+| `collector_stopped` | No collector health report for more than 150 s (one is written every 60 s while the collector runs); two reports in a row from different workers, which means the collector restarted between them, however quickly (each start makes a new worker); a poll cancelled by shutdown; or a poll not attempted, or with no record, just before the reports stopped. A clean stop ends new polls at once and writes its last report as it ends, so a poll due in between has no record. A host restart and a service restart both read this way |
 | `collector_busy` | The poll record says not attempted, with no sign of a full spool or a stop |
 | `collector_fault` | A failed poll, or a missing ICMP result, flagged `COLLECTOR_DEGRADED`; or an SNMP result unknown for a collector-side reason |
 | `storage` | Not attempted while a health report showed the spool at least 95% full; or, for the partner's collector, a silence that lasts to the end of the window (not replicated yet) |
 | `telemetry_loss` | A telemetry-loss incident in the collector's spool log covers the slot ([spool](spool.md)) |
 | `poll_overrun` | The previous poll was still running (`MISSED_OVERRUN`) |
 | `device_unreachable` | The ICMP gate skipped SNMP, or the poll failed with no evidence and no collector fault |
-| `snmp_timeout`, `snmp_error` | The poll's SNMP device result timed out, erred, answered in part, or Stage 2 did not finish |
-| `admin_state` | The device is disabled or retired since before the slot, or the poll ran in maintenance |
+| `snmp_timeout`, `snmp_error` | The poll's SNMP device result timed out, erred, answered in part, or Stage 2 did not finish; or the interface was left out of a poll marked `MISSING_FIELDS`: the device left out a field, such as the interface's status, or sent a value that can't be stored, so the collector dropped that interface's sample |
+| `admin_state` | The device is disabled or retired since before the slot, or the poll ran in maintenance; or, for an interface, the poll ran in the Ping state, which polls no SNMP |
 | `not_yet_discovered` | The interface's identity was created after the slot, or the poll reported an unresolved identity |
 | `interface_down` | The interface's newest status record at or before the poll says it was not up/up (see below) |
 | `interface_not_up` | The interface's lifecycle is not active, and has not been since before the slot |

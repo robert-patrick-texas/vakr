@@ -33,7 +33,7 @@ Example:
 
 from collections.abc import Sequence
 
-from vakr.domain.enums import AdminState
+from vakr.domain.source import POLLED
 from vakr.inventory.model import (
     FILE_OWNER,
     DeviceEntry,
@@ -51,8 +51,6 @@ __all__ = [
     "Action", "Change", "InventoryPlan", "device_diff", "device_pairs", "make_plan",
     "region_changes", "site_changes",
 ]  # fmt: skip
-
-_ENDED = frozenset({AdminState.DISABLED, AdminState.RETIRED})
 
 
 def region_changes(entries: Sequence[RegionEntry], placed: Placed) -> tuple[list[Change], int]:
@@ -195,7 +193,7 @@ def _device_changes(
         same += not found
     for stored in sorted(snapshot.devices, key=lambda s: s.device.name):
         dev = stored.device
-        if stored.file_managed and dev.id not in kept and dev.admin_state not in _ENDED:
+        if stored.file_managed and dev.id not in kept and dev.admin_state in POLLED:
             why = (f"no longer in {inv.source}; polling stops, history is kept",)
             changes.append(Change(Action.DISABLE, "device", dev.name, dev.id, why))
     return changes, same

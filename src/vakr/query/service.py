@@ -42,7 +42,7 @@ from vakr.query.detail import (
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_rows import Seen, device_row, shown
 from vakr.query.evidence import collector_state
-from vakr.query.interface_rows import interface_row, order_key
+from vakr.query.interface_rows import interface_row, order_key, pinged
 from vakr.query.interface_status import down_statuses
 from vakr.query.labels import quality_words
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
@@ -168,7 +168,7 @@ class StatusQueries:
         shown_id = best.collector.id if best.collector else None
         down = down_statuses(self._telemetry if snap.available else None, interfaces, shown_id,
                              states, now)  # fmt: skip
-        table = [interface_row(i, states.get(i.id), position, down.get(i.id))
+        table = [interface_row(i, states.get(i.id), position, down.get(i.id), ping=pinged(device))
                  for i in sorted(interfaces, key=order_key)]  # fmt: skip
         state = best.judgement.state
         warnings = quality_words(state.quality) if state is not None else ()

@@ -50,8 +50,8 @@ Labels = Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]],
                    Field(max_length=MAX_LIST_LENGTH)]  # fmt: skip
 Duration = Annotated[str, Field(min_length=1, max_length=32, description="Such as 60s, 5m, 1h.")]
 Comment = Annotated[str, Field(max_length=MAX_COMMENT)]
-Settable = Literal["enabled", "maintenance", "disabled"]
-"""Admin states an edit sets; ``DELETE`` retires (META-009)."""
+Settable = Literal["enabled", "maintenance", "ping", "disabled"]
+"""Admin states an edit sets; ``DELETE`` retires (META-009). ``ping``: ICMP only (E.44)."""
 
 
 class _DeviceFields(BaseModel):
@@ -63,7 +63,8 @@ class _DeviceFields(BaseModel):
     tags: Labels | None = None
     groups: Labels | None = None
     comment: Comment | None = None
-    admin_state: Settable | None = None
+    admin_state: Settable | None = Field(default=None, description="ping: ICMP only; SNMP "
+                                         "polling and discovery stop (E.44).")  # fmt: skip
     interval: Duration | None = Field(default=None, description="Poll interval override.")
     discovery_interval: Duration | None = None
     reachability: ReachabilityStrategy | None = None
@@ -106,8 +107,10 @@ class DeviceRecordOut(BaseModel):
     groups: list[str]
     comment: str
     admin_state: AdminState = Field(description="The state that counts: the stricter of the two.")
-    own_admin_state: AdminState = Field(description="vakr's own state, which an edit sets.")
-    source_admin_state: AdminState | None = Field(description="hirdir's; null: it gives none.")
+    own_admin_state: AdminState = Field(description="vakr's own state, which an edit sets. "
+                                        "ping: ICMP only, vakr's alone (E.44).")  # fmt: skip
+    source_admin_state: AdminState | None = Field(description="hirdir's, never ping; null: it "
+                                                  "gives none.")  # fmt: skip
     hid: UUID | None = Field(description="The device's key in hirdir (META-016).")
     hostname: str | None = Field(description="From hirdir, as are `fqdn`, `operator` and `form`.")
     fqdn: str | None

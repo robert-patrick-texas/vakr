@@ -30,6 +30,8 @@ LEVELS = {
     ("GET", "/api/v1/health/live"): ANON,
     ("GET", "/api/v1/health/ready"): ANON,
     ("GET", "/api/v1/health/detail"): VIEW,
+    ("GET", "/api/v1/health/checks"): ADMIN,  # E.44 #18
+    ("GET", "/api/v1/trouble"): VIEW,  # E.44 #15
     ("GET", "/api/v1/metrics"): VIEW,  # OBS-005, OBS-T02: never anonymous
     ("GET", "/api/v1/replication/metadata/state"): REPL,
     ("GET", "/api/v1/replication/metadata"): REPL,
@@ -55,6 +57,7 @@ LEVELS = {
     ("DELETE", "/api/v1/devices/{device_uuid}"): ADMIN,
     ("POST", "/api/v1/devices/move"): ADMIN,
     ("POST", "/api/v1/devices/retire"): ADMIN,
+    ("POST", "/api/v1/devices/state"): ADMIN,
     ("GET", "/api/v1/operations"): VIEW,
     ("GET", "/api/v1/operations/{operation_uuid}"): VIEW,
     ("GET", "/api/v1/interfaces"): VIEW,
@@ -117,6 +120,7 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/devices/{device_uuid}": {"version": 1},
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
+        "/api/v1/devices/state": {"devices": [str(uuid.uuid4())], "admin_state": "ping"},
         "/api/v1/sites": {"name": "matrix-site"},
         "/api/v1/regions": {"name": "matrix-region"},
         "/api/v1/regions/{region_uuid}": {"version": 1},

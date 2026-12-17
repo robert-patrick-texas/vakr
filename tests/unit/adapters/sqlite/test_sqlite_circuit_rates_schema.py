@@ -57,7 +57,7 @@ def test_mig002_one_rate_fills_the_blank_direction_and_the_rest_stays(tmp_path: 
 
     applied = metadata_migrations(db).migrate()
 
-    assert [m.name for m in applied] == ["circuit_rates"]
+    assert next(m.name for m in applied) == "circuit_rates"  # later schemas follow it
     read = "SELECT if_name, port_bps, down_bps, up_bps, version FROM interface ORDER BY if_name"
     assert raw_rows(db, read) == [
         ("Gi0/0", None, 100 * M, 100 * M, 1),

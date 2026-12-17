@@ -15,6 +15,7 @@
         "enum": [
           "enabled",
           "maintenance",
+          "ping",
           "disabled",
           "retired"
         ],
@@ -610,6 +611,28 @@
         "title": "CheckInfo",
         "type": "object"
       },
+      "ChecksInfo": {
+        "description": "``GET /api/v1/health/checks``: every check of ``vakr check health`` but ``api``.\n\nAttributes:\n    status: The worst status: ``OK``, ``WARNING``, ``CRITICAL``, or ``UNKNOWN``.\n    checks: Each check's name, status, and sentence.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckInfo"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ChecksInfo",
+        "type": "object"
+      },
       "CircuitType": {
         "description": "What kind of circuit an interface carries (META-007, E.41); hirdir uses the same words.",
         "enum": [
@@ -716,6 +739,40 @@
           "page"
         ],
         "title": "CollectorPage",
+        "type": "object"
+      },
+      "CollectorTrouble": {
+        "description": "One collector's own account of its state.\n\nAttributes:\n    collector_id: The collector.\n    state: ``healthy``, ``degraded``, ``overloaded``, or ``unavailable``.\n    reasons: Why it is not healthy, with counts; empty when healthy.\n    reported_at: When the collector wrote it.",
+        "properties": {
+          "collector_id": {
+            "format": "uuid",
+            "title": "Collector Id",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "reported_at": {
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collector_id",
+          "state",
+          "reasons",
+          "reported_at"
+        ],
+        "title": "CollectorTrouble",
         "type": "object"
       },
       "CoverageView": {
@@ -1262,6 +1319,7 @@
                 "enum": [
                   "enabled",
                   "maintenance",
+                  "ping",
                   "disabled"
                 ],
                 "type": "string"
@@ -1270,6 +1328,7 @@
                 "type": "null"
               }
             ],
+            "description": "ping: ICMP only; SNMP polling and discovery stop (E.44).",
             "title": "Admin State"
           },
           "comment": {
@@ -1674,6 +1733,7 @@
                 "enum": [
                   "enabled",
                   "maintenance",
+                  "ping",
                   "disabled"
                 ],
                 "type": "string"
@@ -1682,6 +1742,7 @@
                 "type": "null"
               }
             ],
+            "description": "ping: ICMP only; SNMP polling and discovery stop (E.44).",
             "title": "Admin State"
           },
           "comment": {
@@ -2003,7 +2064,7 @@
           },
           "own_admin_state": {
             "$ref": "#/components/schemas/AdminState",
-            "description": "vakr's own state, which an edit sets."
+            "description": "vakr's own state, which an edit sets. ping: ICMP only, vakr's alone (E.44)."
           },
           "reachability": {
             "anyOf": [
@@ -2047,7 +2108,7 @@
                 "type": "null"
               }
             ],
-            "description": "hirdir's; null: it gives none."
+            "description": "hirdir's, never ping; null: it gives none."
           },
           "tags": {
             "items": {
@@ -2333,6 +2394,40 @@
         ],
         "title": "DeviceSort",
         "type": "string"
+      },
+      "DeviceStates": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/devices/state``: give every device vakr's own state (E.44).",
+        "properties": {
+          "admin_state": {
+            "description": "enabled (Active), maintenance, ping (ICMP only), or disabled. Retire with /devices/retire.",
+            "enum": [
+              "enabled",
+              "maintenance",
+              "ping",
+              "disabled"
+            ],
+            "title": "Admin State",
+            "type": "string"
+          },
+          "devices": {
+            "description": "Distinct device UUIDs.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices",
+          "admin_state"
+        ],
+        "title": "DeviceStates",
+        "type": "object"
       },
       "DeviceSummary": {
         "description": "Device state counts with freshness (12.2 widget 1, TIME-005).\n\nAttributes:\n    total: Devices counted (retired ones excluded).\n    counts: Per bucket.\n    by_status: Per status label, most severe first.\n    fresh: Devices whose newest evidence is fresh (E.3).\n    stale: Devices whose newest evidence is stale.\n    never: Devices with no evidence at all.\n    truncated: True when more devices exist than one overview reads (E.29).",
@@ -4855,6 +4950,36 @@
         "title": "PositionView",
         "type": "object"
       },
+      "ProblemOut": {
+        "description": "One recent problem.\n\nAttributes:\n    at: When it was last seen.\n    device: The device's name.\n    what: What failed: a step and exception type, or a fault code.\n    count: Times seen since it entered the list.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "device",
+          "what",
+          "count"
+        ],
+        "title": "ProblemOut",
+        "type": "object"
+      },
       "RangePreset": {
         "description": "Graph range presets (12.6).",
         "enum": [
@@ -7026,6 +7151,31 @@
         "title": "TimelineView",
         "type": "object"
       },
+      "TroubleInfo": {
+        "description": "``GET /api/v1/trouble``: the collectors on this node, and their recent problems.\n\nAttributes:\n    collectors: Each local collector's state and reasons.\n    problems: The latest problems, newest first (E.44 #15).",
+        "properties": {
+          "collectors": {
+            "items": {
+              "$ref": "#/components/schemas/CollectorTrouble"
+            },
+            "title": "Collectors",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "collectors",
+          "problems"
+        ],
+        "title": "TroubleInfo",
+        "type": "object"
+      },
       "UnitView": {
         "description": "The unit of a graph's values and the suggested display unit.\n\nAttributes:\n    base: Unit of every value in the view, such as ``bit/s`` or ``us``.\n    display: Suggested axis unit, such as ``Mbit/s`` or ``ms``.\n    divisor: ``display value = base value / divisor``.",
         "properties": {
@@ -9070,6 +9220,98 @@
         ]
       }
     },
+    "/api/v1/devices/state": {
+      "post": {
+        "description": "Give 1 to 500 devices one state in one change: Active, Maintenance, Ping or Disabled (E.44).",
+        "operationId": "set_states_api_v1_devices_state_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceStates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such device"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "managed by a file, a stale version, or a peer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Set vakr's own state of many devices (admin; all or nothing)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
     "/api/v1/devices/{device_uuid}": {
       "delete": {
         "description": "Retire a device (META-009); its history and interface identities stay.",
@@ -10758,6 +11000,68 @@
         "summary": "Groups",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/health/checks": {
+      "get": {
+        "description": "Return every check of ``vakr check health`` with its status and sentence.",
+        "operationId": "checks_api_v1_health_checks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Self-checks (admin)",
+        "tags": [
+          "health"
         ]
       }
     },
@@ -15795,6 +16099,68 @@
         "summary": "Tags",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/trouble": {
+      "get": {
+        "description": "Return each local collector's state, its reasons, and the recent problems.",
+        "operationId": "trouble_api_v1_trouble_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TroubleInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Collector reasons and problems",
+        "tags": [
+          "health"
         ]
       }
     },

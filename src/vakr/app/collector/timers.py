@@ -10,7 +10,9 @@ never stop collection.
 * ``health_tick`` closes the scheduler's counting period, writes one
   ``CollectorHealthObservation`` to the spool, refreshes the collector
   state the ICMP math assumes, and resets capability limitations older
-  than ``snmp.capability_reprobe_interval`` (DISC-009).
+  than ``snmp.capability_reprobe_interval`` (DISC-009). It also logs the
+  period's one ``collector.faults`` event and each change of state with
+  its reasons, and writes ``trouble.json`` (E.44).
 
 Dependencies:
     asyncio: Waits and worker threads.
@@ -33,8 +35,12 @@ from typing import TYPE_CHECKING
 
 from vakr.app.collector.baseline_codec import encode_store
 from vakr.app.collector.checkpoint import save_checkpoint
-from vakr.app.collector.health import health_observation, probe_state
+from vakr.app.collector.health import collector_reasons, health_observation, probe_state
+from vakr.app.collector.problems import TroubleReport, write_trouble
+from vakr.app.collector.trouble import FaultPeriod, log_state, log_summary
 from vakr.domain.enums import CollectorState
+from vakr.domain.polls import CollectorHealthObservation
+from vakr.domain.timestamps import to_epoch_us
 from vakr.ingest import SpoolError
 from vakr.version import get_version
 
@@ -149,18 +155,21 @@ async def health_tick(service: CollectorService, *, stopping: bool = False) -> N
     now = service.clock.now_utc()
     snapshot = service.scheduler.snapshot(close_period=True)
     service.tally.state = probe_state(snapshot)
+    spool, period = service.ingester.health(), service.tally.take_period()
     observation = health_observation(
         service.ids.collector_id,
         service.ids.worker_id,
         now,
         get_version(),
         snapshot,
-        service.ingester.health(),
-        service.tally.take_period(),
+        spool,
+        period.total,
         len(service.plans.interface_ids()),
     )
     if stopping:  # devices read "collector unavailable" while it is stopped, not "degraded"
         observation = dataclasses.replace(observation, state=CollectorState.UNAVAILABLE)
+    reasons = collector_reasons(snapshot, spool, period.counts, service.health_interval_s())
+    await report_trouble(service, observation, period, reasons)
     service.plans.reprobe_expired(now, service.snmp_step.config.capability_reprobe_interval)
     try:
         await service.parts.spool.append([observation])
@@ -170,3 +179,37 @@ async def health_tick(service: CollectorService, *, stopping: bool = False) -> N
             type(exc).__name__,
             extra={"event_id": "collector.health_refused"},
         )
+
+
+async def report_trouble(
+    service: CollectorService, observation: CollectorHealthObservation, period: FaultPeriod,
+    reasons: tuple[str, ...],
+) -> None:  # fmt: skip
+    """Log the period's failures and a change of state, and write ``trouble.json`` (E.44).
+
+    Args:
+        service: The running service.
+        observation: The period's health observation.
+        period: The period's collector-side failures.
+        reasons: Why the state is not healthy.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    tally, state = service.tally, observation.state.value
+    log_summary(period, service.health_interval_s())
+    log_summary(tally.take_device_period(), service.health_interval_s(), "device")
+    if state != tally.reported:
+        log_state(state, reasons)
+        tally.reported = state
+    now_us = to_epoch_us(observation.timestamp)
+    report = TroubleReport(str(observation.collector_id), now_us, state, reasons,
+                           tuple(tally.problems.latest(now_us)))  # fmt: skip
+    spool = service.parts.spool
+    try:
+        await asyncio.to_thread(write_trouble, spool.directory, report, spool.ops)
+    except OSError as exc:
+        _LOG.debug("cannot write trouble.json (%s)", type(exc).__name__)

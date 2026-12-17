@@ -14,6 +14,7 @@ Example:
 
 import argparse
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -30,7 +31,7 @@ from vakr.adapters.sqlite.telemetry import (
 from vakr.cli import cmd_acceptance
 from vakr.cli.acceptance_reports import parse_window
 from vakr.cli.main import main
-from vakr.domain.ids import BatchId, new_id
+from vakr.domain.ids import BatchId, WorkerId, new_id
 from vakr.domain.observations import Observation
 
 
@@ -54,11 +55,14 @@ def state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return state_dir
 
 
-def seed(state_dir: Path) -> None:
+def seed(state_dir: Path, *, missing: int | None = None,
+         worker: Callable[[int], WorkerId | None] = lambda _k: None) -> None:  # fmt: skip
     """Create migrated databases with two hours of a device's polls ending now.
 
     Args:
         state_dir: The state directory.
+        missing: A minute with no poll and no health report.
+        worker: The worker of each minute's health report.
 
     Returns:
         None
@@ -77,10 +81,12 @@ def seed(state_dir: Path) -> None:
     telemetry_migrations(state_dir / TELEMETRY_FILE).migrate()
     store = SqliteTelemetryStore(state_dir / TELEMETRY_FILE)
     start = datetime.now(UTC).replace(second=7, microsecond=0) - timedelta(hours=2)
+    minutes = [k for k in range(120) if k != missing]
     rows: list[Observation] = [
-        s.poll(device.id, collector.id, start + timedelta(minutes=k)) for k in range(120)
+        s.poll(device.id, collector.id, start + timedelta(minutes=k)) for k in minutes
     ]
-    rows += [s.health(collector.id, start + timedelta(minutes=k)) for k in range(120)]
+    rows += [s.health(collector.id, start + timedelta(minutes=k), worker_id=worker(k))
+             for k in minutes]  # fmt: skip
     sqlite_telemetry_factory(store)().writer.write_batch(new_id(BatchId), rows)
     store.close()
 
@@ -169,6 +175,36 @@ def test_mvp_acc10_gaps_text_ends_with_the_result_line(
     lines = capsys.readouterr().out.splitlines()
     assert lines[-1] == f"RESULT MVP-ACC-10: {'PASS' if status == 0 else 'FAIL'}"
     assert lines[0].startswith("vakr acceptance gaps (MVP-ACC-10): ")
+
+
+@pytest.mark.parametrize("restarted", [True, False], ids=["new worker", "same worker"])
+def test_mvp_acc10_a_quick_restart_stored_in_sqlite_is_the_collector(
+    state: Path, capsys: pytest.CaptureFixture[str], restarted: bool
+) -> None:
+    """MVP-ACC-10, E.44 #22: a restart of seconds in stored data is explained by its workers.
+
+    Minute 60 holds no poll and no health report, so the reports either side
+    are 120 s apart: no silence. Databases written before this rule already hold
+    each report's worker, so a new worker explains the slot; one worker doesn't.
+
+    Args:
+        state: The state directory.
+        capsys: Captures output.
+        restarted: Whether the reports after minute 60 come from a new worker.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    first, second = new_id(WorkerId), new_id(WorkerId)
+    seed(state, missing=60, worker=lambda k: second if restarted and k > 60 else first)
+    main(["acceptance", "gaps", "--window", "2h", "--json"])
+    (section,) = json.loads(capsys.readouterr().out)["collectors"]
+    # The window opens before the first poll: that row spans at least 5 slots.
+    restart = [r["cause"] for r in section["rows"] if r["kind"] == "device" and r["slots"] == 1]
+    assert restart == ["collector_stopped" if restarted else "unexplained"]
 
 
 def test_e35_no_databases_and_bad_limits_are_reported(

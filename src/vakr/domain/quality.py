@@ -68,6 +68,8 @@ class Quality(IntFlag):
     RETRIED = 1 << 22  # more than one attempt was needed (SNMP-018)
     # Counter baselines, continued: bits are append-only, so it cannot join its group.
     BASELINE_ELAPSED_INVALID = 1 << 23  # non-positive elapsed time between samples
+    # Administrative context, continued: SNMP is missing by intent, never zero or down.
+    PING = 1 << 24  # polled while the device is in the Ping state: ICMP only (7.5, E.44)
 
 
 BASELINE_INVALIDATING = (

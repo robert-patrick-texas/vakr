@@ -34,7 +34,9 @@ from vakr.query.acceptance_limits import US
 from vakr.query.acceptance_slots import GapCause, Slot, SlotKind
 
 CAUSE_TEXT = {
-    GapCause.COLLECTOR_STOPPED: "collector stopped or restarting (no health reports)",
+    GapCause.COLLECTOR_STOPPED: (
+        "collector stopped or restarting (no health reports, or a new worker)"
+    ),
     GapCause.COLLECTOR_BUSY: "collector did not attempt the poll (capacity)",
     GapCause.COLLECTOR_FAULT: "collector-side failure (COLLECTOR_DEGRADED)",
     GapCause.STORAGE: "spool, ingest, storage, or replication trouble",
@@ -43,7 +45,7 @@ CAUSE_TEXT = {
     GapCause.DEVICE_UNREACHABLE: "device unreachable (ICMP gate skipped SNMP, or no answer)",
     GapCause.SNMP_TIMEOUT: "SNMP timeout",
     GapCause.SNMP_ERROR: "SNMP error or partial answer",
-    GapCause.ADMIN_STATE: "device disabled, retired, or in maintenance",
+    GapCause.ADMIN_STATE: "device disabled, retired, in maintenance, or in the Ping state",
     GapCause.NOT_YET_DISCOVERED: "interface not yet discovered, or identity unresolved",
     GapCause.INTERFACE_NOT_UP: "interface not up/up (lifecycle not active)",
     GapCause.INTERFACE_DOWN: "interface not up/up at Stage 1 (status record)",
@@ -138,9 +140,33 @@ def _sampled_cause(slot: Slot, iface: InterfaceEvidence, down: bool) -> GapCause
         cause = GapCause.ADMIN_STATE
     elif iface.lifecycle is not InterfaceLifecycle.ACTIVE and iface.updated_us <= slot.at_us:
         cause = GapCause.INTERFACE_NOT_UP
+    elif flags & Quality.MISSING_FIELDS:
+        cause = GapCause.SNMP_ERROR  # the device left out a field or sent one that can't be stored
     else:
         cause = GapCause.UNEXPLAINED
     return cause
+
+
+def _before_snmp(slot: Slot, iface: InterfaceEvidence) -> GapCause | None:
+    """Explain a missing interface sample by what the poll's SNMP answer can't change.
+
+    Args:
+        slot: The slot (its poll ran).
+        iface: The interface's inventory evidence.
+
+    Returns:
+        GapCause | None: A stop, the Ping state, or an interface not discovered yet; else ``None``.
+
+    Raises:
+        None
+    """
+    if slot.kind is SlotKind.CANCELLED:
+        return GapCause.COLLECTOR_STOPPED
+    if slot.mark is not None and slot.mark.quality & Quality.PING:
+        return GapCause.ADMIN_STATE  # SNMP not polled by intent (E.44)
+    if iface.created_us > slot.at_us:
+        return GapCause.NOT_YET_DISCOVERED
+    return None
 
 
 def interface_cause(
@@ -160,10 +186,8 @@ def interface_cause(
     Raises:
         None
     """
-    if slot.kind is SlotKind.CANCELLED:
-        return GapCause.COLLECTOR_STOPPED
-    if iface.created_us > slot.at_us:
-        return GapCause.NOT_YET_DISCOVERED
+    if (cause := _before_snmp(slot, iface)) is not None:
+        return cause
     if snmp is None:
         partial = slot.mark is not None and slot.mark.execution is PollExecution.PARTIAL
         return GapCause.SNMP_ERROR if partial else GapCause.UNEXPLAINED

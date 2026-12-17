@@ -103,6 +103,32 @@ export function healthQuery() {
 }
 
 /**
+ * Each local collector's state with its reasons, and the recent problems (E.44).
+ *
+ * @returns Query options.
+ */
+export function troubleQuery() {
+	return {
+		queryKey: ['trouble'] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/trouble')),
+		refetchInterval: REFRESH.health
+	};
+}
+
+/**
+ * Every check of `vakr check health` but `api`, with status and sentence (admin, E.44).
+ *
+ * @returns Query options.
+ */
+export function checksQuery() {
+	return {
+		queryKey: ['health-checks'] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/health/checks')),
+		refetchInterval: REFRESH.health
+	};
+}
+
+/**
  * One page of open identity reviews, oldest first (IFID-007).
  *
  * @param device - Only this device's reviews, if set.

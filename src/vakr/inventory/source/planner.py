@@ -21,13 +21,12 @@ Example:
 
 from datetime import datetime
 
-from vakr.domain.source import HIRDIR
+from vakr.domain.source import HIRDIR, POLLED
 from vakr.inventory.source.changes import compared
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.end_places import end_places
 from vakr.inventory.source.plan_model import SourcePlan
 from vakr.inventory.source.records import Bundle
-from vakr.inventory.source.settle import POLLED
 from vakr.inventory.source.stored import Stored
 from vakr.inventory.source.terms import Terms
 from vakr.inventory.source.want_circuits import want_circuits

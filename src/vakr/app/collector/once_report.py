@@ -30,6 +30,7 @@ from vakr.cli.snmp_report import uptime_text
 from vakr.domain.enums import CollectorState, IcmpState, SnmpState, StatusColor, UptimeContinuity
 from vakr.domain.observations import IcmpObservation, InterfaceObservation, SnmpDeviceObservation
 from vakr.logic.status import StatusEvidence, device_status
+from vakr.scheduler.machine import Phase
 from vakr.scheduler.records import execution_of
 from vakr.scheduler.steps import StepStatus
 
@@ -76,7 +77,8 @@ def _icmp_line(result: OnceResult) -> str:
         None
     """
     obs = _first(result, IcmpObservation)
-    errors = [s.error for s in result.progress.steps if s.status is StepStatus.ERROR]
+    errors = [s.error for s in result.progress.steps
+              if s.status is StepStatus.ERROR and s.phase is Phase.ICMP]  # fmt: skip
     if obs is None:
         why = errors[0] if errors else "not configured for this device"
         return f"ICMP: no probe was sent ({why}); collector-side, not a device fault"
@@ -87,6 +89,23 @@ def _icmp_line(result: OnceResult) -> str:
         f"(min {fmt_ms(obs.min_rtt_us)}, max {fmt_ms(obs.max_rtt_us)}, "
         f"jitter {fmt_ms(obs.jitter_us)}): {obs.state.value}"
     )
+
+
+def _failed_lines(result: OnceResult) -> list[str]:
+    """Name every step that raised but ICMP's, which its own line names (E.44 #17).
+
+    Args:
+        result: The cycle.
+
+    Returns:
+        list[str]: One line for each failed step; empty when none failed.
+
+    Raises:
+        None
+    """
+    return [f"Failed: {s.phase.value} step ({s.error}); collector-side, not a device fault"
+            for s in result.progress.steps
+            if s.status is StepStatus.ERROR and s.phase is not Phase.ICMP]  # fmt: skip
 
 
 def _snmp_line(result: OnceResult) -> str:
@@ -195,6 +214,7 @@ def render_once(result: OnceResult, now: datetime) -> tuple[list[str], int]:
         _icmp_line(result),
         _snmp_line(result),
         *_counter_lines(result),
+        *_failed_lines(result),
         f"Poll: {execution_of(result.progress.steps).value} in {result.elapsed_s:.2f} s",
         f"Verdict: {status.label} ({status.color.value}, Appendix E.2 row {status.row})",
     ]

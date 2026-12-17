@@ -112,7 +112,8 @@ def observed_status(found: CompositeStatus) -> str | None:
 
     Returns:
         str | None: ``online``, ``degraded`` or ``unreachable``; ``None`` when no position has
-        a fresh reading, or while the device is stopped or in maintenance.
+        a fresh reading, or while the device is stopped or in maintenance. A Ping device's
+        comes from ICMP alone (E.44 #7).
 
     Raises:
         None

@@ -19,6 +19,8 @@
 #     stored, or falls where the collector was not running, or inside the
 #     E.8 window of an abrupt stop that recorded a telemetry-loss incident.
 #     Anything else is silent loss, and the run fails.
+#  5. Runs `vakr acceptance gaps` on the node: the product's own report must
+#     explain every gap of the run (MVP-ACC-10, E.44).
 #
 # Environment:
 #   DEB                an already-built package (default: build one)
@@ -145,4 +147,5 @@ wants reboot && scenario_reboot
 wants storage && scenario_storage "$outage"
 wants power && scenario_power
 accounting
+gaps_report
 finish resilience-test

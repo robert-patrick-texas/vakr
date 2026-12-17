@@ -12,7 +12,10 @@ supplies the evidence and keeps the store current:
   not a new starting point: the older baseline stays, and the E.4 gap rule
   still bounds how old it may be;
 * a baseline read from a different ``ifIndex`` is not used: the counters
-  belong to another row of the agent's table (``BASELINE_MISSING_PRIOR``).
+  belong to another row of the agent's table (``BASELINE_MISSING_PRIOR``);
+* ``derive_all`` derives each sample on its own: a value the device sent
+  that no observation can hold drops that one sample, with its reason, and
+  never the rest of the device's Stage 2 (E.44 #21).
 
 Dependencies:
     vakr.logic.baseline, vakr.logic.rates: The rate rules.
@@ -28,13 +31,15 @@ Example:
     'DeriveContext'
 """
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from vakr.app.collector.baselines import Baseline, BaselineStore
 from vakr.collectors.snmp import InterfaceSample, build_interface_observation
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import UptimeContinuity
-from vakr.domain.ids import CollectorId, DeviceId, PollId
+from vakr.domain.errors import ValidationError
+from vakr.domain.ids import CollectorId, DeviceId, InterfaceId, PollId
 from vakr.domain.observations import InterfaceObservation
 from vakr.logic.baseline import MAX_GAP_INTERVALS, PLAUSIBILITY_FACTOR, RateContext
 from vakr.logic.capacity import CapacityInputs
@@ -138,3 +143,41 @@ def derive_observation(
         at, mono = sample.sampled_at, sample.sampled_monotonic
         store.put(iid, Baseline(ctx.device_id, sample.if_index, current, at, mono, ctx.boot_id))
     return observation
+
+
+def derive_all(
+    samples: Sequence[InterfaceSample], store: BaselineStore,
+    capacity_of: Callable[[InterfaceId], CapacityInputs], ctx: DeriveContext,
+) -> tuple[tuple[InterfaceObservation, ...], tuple[str, ...]]:  # fmt: skip
+    """Derive every resolved sample on its own, dropping one whose values cannot be stored.
+
+    A device can send a value that no observation may hold. That is the
+    device's fault, not the collector's (invariant 2): only that sample is
+    dropped, its baseline stays as it was, and the reason is kept (E.44 #21).
+    Any other error is the collector's own and still ends Stage 2.
+
+    Args:
+        samples: Stage 2's samples; those without a persistent UUID are skipped.
+        store: This collector's baselines.
+        capacity_of: The capacity inputs of one interface.
+        ctx: Poll-wide evidence.
+
+    Returns:
+        tuple[tuple[InterfaceObservation, ...], tuple[str, ...]]: The observations,
+        and one reason for each dropped sample, such as
+        ``"ifIndex 7: out_packets must be at most ..."``.
+
+    Raises:
+        ValueError: If deriving fails for a reason of the collector's own,
+            such as a rate limit that is not positive.
+    """
+    kept: list[InterfaceObservation] = []
+    dropped: list[str] = []
+    for sample in samples:
+        if (iid := sample.interface_id) is None:
+            continue
+        try:
+            kept.append(derive_observation(sample, store, capacity_of(iid), ctx))
+        except ValidationError as exc:  # the observation refused a value; the text holds no secret
+            dropped.append(f"ifIndex {sample.if_index}: {exc}")
+    return tuple(kept), tuple(dropped)

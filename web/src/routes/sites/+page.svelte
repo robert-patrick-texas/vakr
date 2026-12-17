@@ -10,6 +10,7 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
 	import { labelsQuery } from '#lib/query/reads-catalog.ts';
 	import { overviewQuery } from '#lib/query/reads.ts';
+	import { ADMIN_STATE_LABELS, ADMIN_STATES } from '#lib/state/filters.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import SiteList from '#lib/components/SiteList.svelte';
@@ -64,9 +65,11 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 	<section class="card" aria-labelledby="admin-h">
 		<h2 id="admin-h">Admin state</h2>
 		<ul>
-			{#each ['enabled', 'maintenance', 'disabled', 'retired'] as s (s)}
+			{#each ADMIN_STATES as s (s)}
 				<li>
-					<a href={devicesHref({ admin_state: s, include_retired: s === 'retired' })}>{s}</a>
+					<a href={devicesHref({ admin_state: s, include_retired: s === 'retired' })}>
+						{ADMIN_STATE_LABELS[s]}
+					</a>
 				</li>
 			{/each}
 		</ul>

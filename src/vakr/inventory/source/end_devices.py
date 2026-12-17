@@ -20,11 +20,10 @@ from dataclasses import replace
 
 from vakr.domain.enums import AdminState
 from vakr.domain.inventory import Device
-from vakr.domain.source import HIRDIR, stricter
+from vakr.domain.source import HIRDIR, POLLED, stricter
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.lines import REPLACED, Lines
 from vakr.inventory.source.records import Tombstone
-from vakr.inventory.source.settle import POLLED
 from vakr.inventory.source.status import UNKNOWN_END, Case
 from vakr.inventory.source.stored import by_hid, in_use
 

@@ -29,6 +29,7 @@ class AdminState(StrEnum):
 
     ENABLED = "enabled"
     MAINTENANCE = "maintenance"
+    PING = "ping"  # vakr's own: ICMP alone; SNMP polling and discovery stop (E.44)
     DISABLED = "disabled"
     RETIRED = "retired"
 
@@ -144,6 +145,22 @@ class ReachabilityStrategy(StrEnum):
     SNMP_FALLBACK = "snmp_fallback"
     ICMP_ONLY = "icmp_only"
     SNMP_ONLY = "snmp_only"
+
+
+def strategy_in_force(state: AdminState, strategy: ReachabilityStrategy) -> ReachabilityStrategy:
+    """Return the reachability strategy a device is polled with (ICMP-014, E.44 #3).
+
+    Args:
+        state: The state that counts.
+        strategy: The device's own strategy, or the configured default.
+
+    Returns:
+        ReachabilityStrategy: ``icmp_only`` for a Ping device, whatever its own; else ``strategy``.
+
+    Raises:
+        None
+    """
+    return ReachabilityStrategy.ICMP_ONLY if state is AdminState.PING else strategy
 
 
 class CounterFamily(StrEnum):

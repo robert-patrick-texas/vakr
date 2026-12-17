@@ -92,7 +92,7 @@ def evidence_of(
     backend: AcceptanceBackend, collector: Collector, window: tuple[int, int],
     losses: Sequence[LossRange], *, local: bool,
 ) -> CollectorEvidence:  # fmt: skip
-    """Read one collector's health reports and loss incidents.
+    """Read one collector's health reports, with their workers, and loss incidents.
 
     Args:
         backend: The telemetry backend.
@@ -119,7 +119,8 @@ def evidence_of(
         if r.spool_used_pct is not None and r.spool_used_pct >= SPOOL_FULL_PCT
     ]
     kept = list(losses)[-MAX_LOSS_INCIDENTS:]
-    return CollectorEvidence.build(times, full, kept, window=window, local=local)
+    workers = [r.worker_id for r in health]
+    return CollectorEvidence.build(times, full, kept, window=window, local=local, workers=workers)
 
 
 def notes_of(truncated: Sequence[str], frontier: datetime | None, end_us: int,

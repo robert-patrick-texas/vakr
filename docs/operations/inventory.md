@@ -38,7 +38,7 @@ credential = "network-v2c"    # a NAME in /etc/vakr/secrets/credentials.toml, ne
 tags = ["edge", "wan"]
 groups = ["routers"]
 comment = "Primary WAN router"
-# admin_state = "enabled"     # enabled | maintenance | disabled | retired
+# admin_state = "enabled"     # enabled | maintenance | ping | disabled | retired
 # interval = "60s"            # poll interval override, 30s to 1h
 # discovery_interval = "24h"  # rediscovery override, 30s to 30d
 # reachability = "icmp_gated" # icmp_gated | snmp_fallback | icmp_only | snmp_only
@@ -419,7 +419,7 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 | `site` | `--site` | A site in use: its name, code, path, or UUID ([naming a site](#naming-a-region-or-a-site), [sites by hand](#adding-and-changing-sites-by-hand)) |
 | `credential` | `--credential` | A name in the credentials file; without one, SNMP fails unless `reachability = "icmp_only"` (a warning, not an error) |
 | `tags`, `groups` | `--tags`, `--groups` | Comma-separated; missing ones are created. Policies select devices by these and by site |
-| `admin_state` | `--admin-state` | `enabled`, `maintenance`, or `disabled`; retiring is `remove` |
+| `admin_state` | `--admin-state` | `enabled`, `maintenance`, `ping`, or `disabled`; retiring is `remove` ([device states](#device-states)) |
 | `interval`, `discovery_interval` | `--interval`, `--discovery-interval` | Per-device overrides, such as `120s` or `6h` (30 s to 1 h; 30 s to 30 d) |
 | `reachability`, `address_family` | `--reachability`, `--address-family` | As in the file |
 | `comment` | `--comment` | Up to 4,096 characters |
@@ -433,6 +433,32 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 **Every change is audited** with who made it (`cli:<login>`, the web user, or `local:<account>` on the socket) and what changed (`device.create`, `device.update`, `device.retire`). A change based on an out-of-date copy is refused (DB-003): the web form says someone else changed the device and offers to reload it.
 
 **On a peer** (two positions), every change is refused, naming the primary; make it on the primary, and the peer copies it within a minute (MPOS-003).
+
+## Device states
+
+Each device has one state. A person sets it, and a person changes it back: no state ends by itself (META-025, [E.44](../../tool-blueprint.md#e44-device-states-and-trouble-details)).
+
+| State | Stored as | What vakr polls | Shown as |
+|---|---|---|---|
+| Active | `enabled` | ICMP and SNMP, by its reachability strategy | its status |
+| Maintenance | `maintenance` | the same; each poll is marked `MAINTENANCE` | "Maintenance (collection continues)", gray |
+| Ping | `ping` | ICMP alone: no SNMP and no discovery | "Ping: " and its ICMP result, such as "Ping: OK" or "Ping: Down" |
+| Disabled | `disabled` | nothing | "Disabled", gray |
+| Retired | `retired` | nothing; its history stays | "Retired", hidden unless you ask for it |
+
+- **Ping** polls a device as `icmp_only`, whatever its own strategy. Its SNMP data is missing on purpose: the SNMP column says "ICMP only: SNMP not polled", never zero and never down. vakr refuses a rediscovery.
+- **hirdir can stop a device too.** Where hirdir gives a state, the stricter one counts, in this order: Active, Maintenance, Ping, Disabled, Retired. Ping is vakr's own: hirdir never gives it. So a Ping device that hirdir puts in Maintenance stays Ping: its ICMP results count, and a Down shows red.
+- **No lost data.** The gaps report counts Maintenance, Ping (for SNMP) and Disabled as explained, never as a loss (MVP-ACC-10).
+
+**Many devices at once.** Select them on **Devices** and use **Set state**, or run `vakr device state`:
+
+```console
+$ sudo vakr device state ping edge1.example.net edge2.example.net
+ping: 2 changed, 0 had it already
+$ sudo vakr device state enabled edge1.example.net edge2.example.net   # back to Active
+```
+
+`POST /api/v1/devices/state` does the same ([API](api.md)). One change covers up to 500 devices, and is all or nothing. Each device that changes gets its own audit event. A device that `inventory.toml` or hirdir manages refuses the whole change: set its state in the file, or on its own page.
 
 ## Adding and changing sites by hand
 
@@ -526,7 +552,7 @@ The request answers at once; `vakr-collector` picks it up within about 5 seconds
 
 | Situation | What you see |
 |---|---|
-| The device is disabled or retired, has no SNMP credential, or is `icmp_only` | Refused with the reason (exit 1); nothing is queued |
+| The device is disabled, retired or in the Ping state, has no SNMP credential, or is `icmp_only` | Refused with the reason (exit 1); nothing is queued |
 | No collector has reported lately | The command says so; the request waits and expires after 1 hour: "no collector picked this up within 1 h; is vakr-collector running?" (`--wait` exits 3 at once) |
 | The agent does not answer | `failed: the agent did not answer` (exit 1) |
 | `--timeout` (default 300 s, at most 3600 s) passes | `--wait` exits 3; the operation goes on |

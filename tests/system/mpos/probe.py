@@ -19,8 +19,9 @@ shell to compare:
 - ``digest``: the replicated metadata's digest, as the replication state
   answers it (MPOS-T05's convergence), run as the ``vakr`` user;
 - ``tiers``: per interest class, ``interest interfaces`` (MPOS-T06),
-  ``port NAME``: the first interface of a device, by name, and
-  ``rates NAME PORT``: that interface's ``down_bps up_bps``.
+  ``port NAME``: the first interface of a device, by name,
+  ``rates NAME PORT``: that interface's ``down_bps up_bps``, and
+  ``state NAME``: a device's own admin state (from 0.9.0, metadata migration 0013).
 
 Dependencies:
     json, sqlite3, statistics, subprocess, uuid: Standard library.
@@ -58,6 +59,7 @@ QUERIES = {
             "WHERE d.name = ?",
     "rates": "SELECT i.down_bps, i.up_bps FROM interface i JOIN device d ON d.id = i.device_id "
              "WHERE d.name = ? AND i.if_name = ?",
+    "state": "SELECT own_admin_state FROM device WHERE name = ?",
 }  # fmt: skip
 """What MPOS-T06 reads of ``metadata.db``: plain SQL, which both releases answer."""
 
@@ -224,7 +226,7 @@ def main(argv: Sequence[str]) -> int:
 
     Args:
         argv: ``status``, ``latency NAME``, ``rows``, ``digest``, ``tiers``, ``port NAME``,
-            or ``rates NAME PORT``.
+            ``rates NAME PORT``, or ``state NAME``.
 
     Returns:
         int: The command's status; 2 for a usage error.
@@ -241,10 +243,10 @@ def main(argv: Sequence[str]) -> int:
             return print_rows()
         case ["digest"]:
             return print_digest()
-        case ["tiers" | "port" | "rates" as what, *values]:
+        case ["tiers" | "port" | "rates" | "state" as what, *values]:
             return print_metadata(QUERIES[what], *values)
     print("usage: probe.py status | latency NAME | rows | digest | tiers | port NAME"
-          " | rates NAME PORT", file=sys.stderr)  # fmt: skip
+          " | rates NAME PORT | state NAME", file=sys.stderr)  # fmt: skip
     return 2
 
 

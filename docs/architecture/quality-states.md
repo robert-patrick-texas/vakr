@@ -67,6 +67,8 @@ One collector's view of a device is decided by the table below. Rows are checked
 
 The *reason* in row 3 is the most specific one available, in this order: collector state ("collector overloaded"), "poll not attempted", "no fresh observation", then "no ICMP result" or "no SNMP result".
 
+**Ping.** A device in the Ping state is polled `icmp_only`, whatever its own strategy, and is judged as an `icmp_only` device below. Its label starts with "Ping: ", such as "Ping: OK" or "Ping: Down". Its SNMP data is missing by intent: never zero, never down. Its polls carry `PING` (E.44).
+
 **Strategies.** For `icmp_only` devices, SNMP is ignored: row 4 is simply "ICMP unreachable", and rows 5, 7, 9 and the SNMP part of row 8 never apply. For `snmp_only` devices, SNMP is the only reachability evidence: an SNMP timeout is "Down" (row 4), an SNMP error is "SNMP failing" (row 7) because the device did answer, and the ICMP rows 5 and 6 never apply.
 
 ### Two positions
@@ -208,6 +210,7 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 21 | `REQUEST_SIZE_REDUCED` | SNMP requests were made smaller after a tooBig error (SNMP-017). |
 | 22 | `RETRIED` | More than one SNMP attempt was needed (SNMP-018). |
 | 23 | `BASELINE_ELAPSED_INVALID` | No rate: identical or reversed timestamps. |
+| 24 | `PING` | Polled while the device was in the Ping state: ICMP only, SNMP missing by intent (E.44). |
 
 Flags 7 to 14 and 23 mean every rate of that sample is unavailable. On a single metric, the same flags explain why only that metric is missing.
 

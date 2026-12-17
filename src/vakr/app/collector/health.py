@@ -10,7 +10,9 @@ The state is the worst of three opinions (E.25 #7, E.24): the scheduler's
 (``OVERLOADED`` on capacity misses or a blocked queue; ``DEGRADED`` on loop
 lag, step errors, or draining), the spool's (``DEGRADED`` at CRITICAL fill
 or while the telemetry database refuses writes), and the steps' own count
-of collector-side failures (``DEGRADED``).
+of collector-side failures (``DEGRADED``). ``collector_reasons`` says, from the same
+inputs, why the state is not healthy, with counts (E.44 #10); every place
+that shows the state shows these words beside it.
 
 Dependencies:
     vakr.scheduler.health: The scheduler snapshot.
@@ -25,14 +27,15 @@ Example:
     'degraded'
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
+from vakr.app.collector.trouble import failures_text
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import CollectorId, ObservationId, WorkerId, new_id
 from vakr.domain.polls import CollectorHealthObservation
-from vakr.ingest import SpoolHealth, collector_state
+from vakr.ingest import CapacityState, SpoolHealth, collector_state
 from vakr.scheduler.health import LAG_DEGRADED_US, SchedulerSnapshot
 
 _RANK = {
@@ -129,3 +132,42 @@ def health_observation(
         active_interfaces=interfaces,
         **values,
     )
+
+
+def collector_reasons(
+    snapshot: SchedulerSnapshot, spool: SpoolHealth, faults: Mapping[str, int], period_s: float
+) -> tuple[str, ...]:
+    """Say why the collector is not healthy, with counts, from its health inputs (E.44 #10).
+
+    Args:
+        snapshot: Scheduler snapshot that closed the period.
+        spool: Spool and ingestion health.
+        faults: Collector-side failures in the period, by kind.
+        period_s: The period's length.
+
+    Returns:
+        tuple[str, ...]: One short text for each condition that makes the
+        state worse than healthy, worst first; empty when healthy.
+
+    Raises:
+        None
+    """
+    found: list[str] = []
+    if snapshot.period.capacity:
+        found.append(f"capacity missed {snapshot.period.capacity} polls")
+    if snapshot.producers_blocked:
+        found.append(f"output queue full ({snapshot.producers_blocked} waiting)")
+    if (lag := snapshot.loop_lag_us or 0) > LAG_DEGRADED_US:
+        found.append(f"event loop {lag / 1e6:.1f} s behind (limit {LAG_DEGRADED_US / 1e6:g} s)")
+    if faults:
+        found.append(failures_text(faults, period_s))
+    elif snapshot.period.step_errors:
+        found.append(f"{snapshot.period.step_errors} step errors in the last {period_s:.0f} s")
+    if spool.state in {CapacityState.CRITICAL, CapacityState.EXHAUSTED}:
+        paused = "; polling paused" if spool.state is CapacityState.EXHAUSTED else ""
+        found.append(f"spool {spool.state.value} ({spool.used_pct:.0f}% full){paused}")
+    if spool.storage_available is False:
+        found.append("telemetry database refuses writes")
+    if snapshot.draining:
+        found.append("stopping")
+    return tuple(found)

@@ -4,9 +4,9 @@ A collector asks four things of inventory (it calls them through
 ``asyncio.to_thread``, because each one is a blocking metadata read or
 write):
 
-- ``devices()``: what to poll. Every position polls every enabled or
-  maintenance device in the MVP (27.5); disabled and retired ones are never
-  polled (7.5).
+- ``devices()``: what to poll. Every position polls every enabled,
+  maintenance or Ping device in the MVP (27.5); disabled and retired ones
+  are never polled (7.5, E.44).
 - ``change_counter()``: whether anything that affects polling changed, so a
   collector reloads plans only when needed (6.2). It is read from the
   metadata store, so a ``vakr inventory apply`` in another process is seen.
@@ -46,10 +46,11 @@ from vakr.collectors.snmp.plan import PollPlan
 from vakr.discovery.model import DiscoveryResult
 from vakr.discovery.reconcile.persist import DiscoveryWrite, Persisted, persist_discovery
 from vakr.domain.control import AuditEvent
-from vakr.domain.enums import AdminState, AuditOutcome
+from vakr.domain.enums import AuditOutcome
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError
 from vakr.domain.ids import AuditEventId, CollectorId, DeviceId, new_id
 from vakr.domain.inventory import Device
+from vakr.domain.source import POLLED
 from vakr.inventory.discovery_report import CapabilityMemory, DiscoveryReport
 from vakr.inventory.planning import PlanInputs, build_plan
 from vakr.inventory.reads import all_devices
@@ -59,9 +60,6 @@ from vakr.policy.keywords import KeywordSet, packaged_keywords
 from vakr.policy.rules import Policy
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
-
-POLLED_STATES = frozenset({AdminState.ENABLED, AdminState.MAINTENANCE})
-"""Admin states a collector polls (7.5); maintenance keeps collecting with a label."""
 
 WRITE_ATTEMPTS = 3
 """Attempts for a discovery write that collides with another (E.26)."""
@@ -114,14 +112,14 @@ class InventoryService:
             None
 
         Returns:
-            tuple[Device, ...]: Enabled and maintenance devices.
+            tuple[Device, ...]: Enabled, maintenance and Ping devices.
 
         Raises:
             StorageError: If the store cannot be read.
         """
         with self._factory() as uow:
             stored = all_devices(uow, include_retired=False)
-        return tuple(d for d in stored if d.admin_state in POLLED_STATES)
+        return tuple(d for d in stored if d.admin_state in POLLED)
 
     def change_counter(self) -> int:
         """Return a number that grows whenever devices, interfaces, reviews, or policy change.

@@ -11,7 +11,11 @@ sample (ADR-005).
 ``stage2`` reads counters for exactly those interfaces, folds learned
 capabilities into the working plan (SNMP-010), derives rates against each
 interface's baseline (``vakr.app.collector.derive``), and returns the
-``InterfaceObservation`` values.
+``InterfaceObservation`` values. A sample the device sent with a value no
+observation can hold is dropped on its own: the poll is marked
+``MISSING_FIELDS``, a device-side flag (E.44 #21). A poll that drops a
+sample is one device-side problem, logged and listed with its first reason,
+unless the device is in maintenance (E.44 #13).
 
 Each stage opens its own short session; Stage 2 starts at the request size
 Stage 1 ended at (SNMP-017). A session that cannot open is collector
@@ -32,9 +36,10 @@ Example:
 """
 
 from dataclasses import replace
+from functools import partial
 
 from vakr.app.collector.baselines import BaselineStore
-from vakr.app.collector.derive import DeriveContext, RateSettings, derive_observation
+from vakr.app.collector.derive import DeriveContext, RateSettings, derive_all
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.snmp_parts import (
     Stage1Detail,
@@ -65,6 +70,8 @@ from vakr.ports.snmp import SnmpSessionError, SnmpSessionFactory
 from vakr.scheduler.steps import PollContext, SnmpResult, StepStatus
 
 UNKNOWN = UptimeContinuity.UNKNOWN
+DROPPED = "snmp_stage2 sample_dropped"
+"""The device-side kind of a dropped sample, in the log and the recent problems (E.44 #13)."""
 
 
 class CollectorSnmpStep:
@@ -132,7 +139,7 @@ class CollectorSnmpStep:
                 stage1 = await run_stage1(session, plan, clock)
                 size = session.max_varbinds
         except SnmpSessionError as exc:
-            self._tally.fault("snmp_session")
+            self._tally.fault("snmp_session", device.name)
             obs = collector_failure(
                 ctx, exc.error, started_at, started, clock.monotonic() - started
             )
@@ -195,7 +202,7 @@ class CollectorSnmpStep:
         if unresolved:
             quality |= Quality.BASELINE_IDENTITY_UNRESOLVED
         if obs.state is SnmpState.UNKNOWN:
-            self._tally.fault("snmp_transport")
+            self._tally.fault("snmp_transport", ctx.target.device.name)
             quality |= Quality.COLLECTOR_DEGRADED
         detail = replace(detail, continuity=continuity)
         # Status records go first, so they are stored no later than the SNMP observation that
@@ -233,7 +240,7 @@ class CollectorSnmpStep:
                     settings.abandon_after,
                 )
         except SnmpSessionError:
-            self._tally.fault("snmp_session")
+            self._tally.fault("snmp_session", raised=True)  # step_error counts it once
             raise
         self._plans.learn(device.id, found.changes)
         context = DeriveContext(
@@ -245,9 +252,9 @@ class CollectorSnmpStep:
             self._boot_id,
             self.rates,
         )
-        observations = tuple(
-            derive_observation(s, self._baselines, self._plans.capacity(device.id, iid), context)
-            for s in found.samples
-            if (iid := s.interface_id) is not None
-        )
-        return SnmpResult(stage2_status(found), observations=observations, quality=found.quality)
+        capacity = partial(self._plans.capacity, device.id)
+        observations, dropped = derive_all(found.samples, self._baselines, capacity, context)
+        if dropped and not ctx.target.maintenance:  # in maintenance, what it sends is no problem
+            self._tally.device_fault(DROPPED, device.name, dropped[0])
+        quality = found.quality | (Quality.MISSING_FIELDS if dropped else Quality.NONE)
+        return SnmpResult(stage2_status(found), observations=observations, quality=quality)

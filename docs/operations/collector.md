@@ -76,7 +76,7 @@ Interfaces: 52 in the poll plan, 10 sampled (up/up and collected)
 Verdict: OK (green, Appendix E.2 row 10)
 ```
 
-Its exit status follows the Nagios convention: 0 OK, 1 warning, 2 down, 3 unknown (a collector-side problem), and 78 when the configuration, database, or device name can't be used.
+Its exit status follows the Nagios convention: 0 OK, 1 warning, 2 down, 3 unknown (a collector-side problem), and 78 when the configuration, database, or device name can't be used. A step that failed on the collector's side gets a line of its own, such as `Failed: snmp_stage2 step (ValidationError); collector-side, not a device fault`.
 
 ## Where state lives
 
@@ -85,6 +85,7 @@ Its exit status follows the Nagios convention: 0 OK, 1 warning, 2 down, 3 unknow
 | `/var/lib/vakr/collector/identity.json` | This node's collector UUID. Every observation, the spool directory, and the collector's record in the metadata database use it. Don't delete it: a new UUID would start a new history. |
 | `/var/lib/vakr/collector/<UUID>/rate-baselines.json` | The latest counter sample of every interface, and each device's last uptime reading. It is rewritten atomically every minute and at stop, so a restart costs no rate interval. If it is missing or damaged, rates restart after two polls, and nothing is wrong. |
 | `/var/lib/vakr/spool/<UUID>/` | The spool. See [the spool guide](spool.md). |
+| `/var/lib/vakr/spool/<UUID>/trouble.json` | The collector's state, why it is not healthy, and its recent problems, rewritten at each health report. `vakr check health` and the web UI read it. |
 | `/var/lib/vakr/metadata.db`, `telemetry.db` | The databases. See [databases](database.md). |
 
 **Identity.** On first start the collector registers itself in the metadata database under `scheduler.collector_name` (the host's short name by default) and writes `identity.json`. If the state directory is lost but the metadata database survives, the collector adopts the registered UUID of its name again. If `identity.json` names one UUID but the metadata database has the same collector name under another UUID, the collector refuses to start (`identity`), because merging them would mix two histories. Restore the right `identity.json`, or give this node another `scheduler.collector_name`.
@@ -115,8 +116,29 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.checkpoint_failed` | The rate baselines could not be saved. A restart now would cost one rate interval. |
 | `collector.component_failed` | An internal part stopped unexpectedly, or failed during a stop. The collector shuts down cleanly, exits 1, and systemd restarts it (at most five times in ten minutes). Polls already running still get `scheduler.shutdown_grace`, and every poll that will not run is still recorded. |
 | `collector.stopped` | The graceful stop finished, and how long it took. |
+| `collector.state` | The collector's state changed, with the reasons. Logged once for each change. |
+| `collector.faults` | Collector-side failures in the last health period: the count by kind and at most five devices, "and N more". One line for each health report, whatever the number of devices. A health report comes every 60 s, or every poll interval when that is shorter. A second line, which says "device-side", counts what devices sent that vakr could not use, such as `snmp_stage2 sample_dropped`; it never makes the collector degraded. |
+| `collector.step_failed` | A step raised an exception: the step, the device, and the traceback. Logged for the first failure of each kind, then at most once an hour for that kind. |
+| `collector.sample_dropped` | A device sent a value that can't be stored, so the collector dropped that interface's sample: the device, the ifIndex, the field and the value. Logged at most once an hour. The collector stays healthy. |
 
 No log line ever contains a community or any other secret.
+
+## When the collector is degraded
+
+The collector is **degraded** or **overloaded** when it can't do its job well, never because a device is down. Its devices then read **Unknown** where the evidence is in doubt. To find out why:
+
+1. Run `sudo vakr check health`. Its `collector` part gives the reasons, such as `collector: degraded: 12 collector-side failures in the last 60 s (snmp_transport 12)`.
+2. Open the **Admin** page. It shows the same reasons, the recent problems newest first (device, what failed, when), and every check of `vakr check health`. The **Collectors** page shows the reasons beside the state.
+3. Read the journal: `journalctl -u vakr-collector | grep -E 'collector\.(state|faults|step_failed)'`. A `collector.step_failed` line holds the traceback to send with a bug report.
+4. Run `sudo -u vakr vakr collector once DEVICE` for one of the named devices. It names each step that failed.
+
+| Reason | What to do |
+|---|---|
+| `N collector-side failures in the last 60 s (KIND N, ...)` | The kind says what failed. `snmp_transport` and `snmp_session`: the collector could not open or use its SNMP session. A step and an exception type, such as `snmp_stage2 ValidationError`: a fault in vakr; send the `collector.step_failed` line. |
+| `capacity missed N polls`, `output queue full` | The collector has more work than workers. See the scheduler options in [configuration](configuration.md). |
+| `event loop N s behind` | The host is too busy. Check `uptime` and the memory. |
+| `spool critical`, `spool exhausted`, `telemetry database refuses writes` | See [the spool guide](spool.md). |
+| `stopping` | The collector is stopping. |
 
 ## Resource limits
 

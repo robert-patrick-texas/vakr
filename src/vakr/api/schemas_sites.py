@@ -32,7 +32,15 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
-from vakr.api.schemas_inventory import Comment, FieldNote, Name, Reference, notes, text_of
+from vakr.api.schemas_inventory import (
+    Comment,
+    FieldNote,
+    Name,
+    Reference,
+    Settable,
+    notes,
+    text_of,
+)
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.region_tree import RegionRef
 from vakr.inventory.decided import open_to_an_admin
@@ -137,6 +145,15 @@ class DeviceMove(BaseModel):
     model_config = _STRICT
     devices: DeviceIds
     site: Reference | None = Field(description="A site's name, code, path, or UUID; null: no site.")
+
+
+class DeviceStates(BaseModel):
+    """Body of ``POST /api/v1/devices/state``: give every device vakr's own state (E.44)."""
+
+    model_config = _STRICT
+    devices: DeviceIds
+    admin_state: Settable = Field(description="enabled (Active), maintenance, ping (ICMP "
+                                  "only), or disabled. Retire with /devices/retire.")  # fmt: skip
 
 
 class DeviceSelection(BaseModel):

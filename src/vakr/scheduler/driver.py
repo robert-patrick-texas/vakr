@@ -111,7 +111,7 @@ class Scheduler:
         recorded as not attempted.
 
         Args:
-            targets: Every device to schedule (enabled and maintenance).
+            targets: Every device to schedule (enabled, maintenance and Ping).
 
         Returns:
             ReplanSummary: What changed.

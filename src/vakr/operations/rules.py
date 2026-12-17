@@ -22,8 +22,7 @@ from vakr.domain.enums import AdminState, ReachabilityStrategy
 from vakr.domain.errors import DomainError
 from vakr.domain.inventory import Device
 from vakr.domain.operations import MAX_ACTOR_LENGTH, Operation
-
-DISCOVERED_STATES = frozenset({AdminState.ENABLED, AdminState.MAINTENANCE})
+from vakr.domain.source import SNMP_POLLED
 
 
 class RefusedError(DomainError):
@@ -72,7 +71,9 @@ def refusal(device: Device, default: ReachabilityStrategy) -> str | None:
     Raises:
         None
     """
-    if device.admin_state not in DISCOVERED_STATES:
+    if device.admin_state is AdminState.PING:
+        return f"{device.name} is in the Ping state: ICMP only, so there is nothing to discover"
+    if device.admin_state not in SNMP_POLLED:
         return (f"{device.name} is {device.admin_state.value}; rediscovery runs only for "
                 "enabled devices and devices in maintenance")  # fmt: skip
     if device.credential_ref is None:

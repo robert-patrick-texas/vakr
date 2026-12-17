@@ -27,9 +27,20 @@ from vakr.collectors.snmp.stage1 import InterfaceStatus, Stage1Result
 from vakr.collectors.snmp.stage2 import Stage2Result
 from vakr.config.loader import EffectiveConfig
 from vakr.discovery.model import DiscoveredInterface, DiscoveryResult, SystemFacts
-from vakr.domain.enums import CounterFamily, IfAdminStatus, IfOperStatus, SnmpState, SnmpVersion
+from vakr.domain.enums import (
+    CounterFamily,
+    IfAdminStatus,
+    IfOperStatus,
+    SnmpState,
+    SnmpVersion,
+    UptimeContinuity,
+)
 from vakr.domain.errors import ValidationError
 from vakr.domain.quality import Quality
+from vakr.logic.baseline import RateContext
+from vakr.logic.capacity import CapacityInputs
+from vakr.logic.counters import CounterSample
+from vakr.logic.rates import compute_rates
 from vakr.ports.snmp import SnmpError, SnmpErrorKind, SnmpStats, ValueKind, VarBind
 
 AT = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
@@ -143,6 +154,66 @@ def test_snmp_t06_packet_components_sum_exactly_and_are_not_kept() -> None:
         "discontinuity_ticks": 110,
     }  # fmt: skip
     assert len(counter_oids(InterfacePlan(4, hc_packets=False)).all()) == 5
+
+
+@pytest.mark.parametrize(
+    ("kind", "width"), [(ValueKind.COUNTER64, 64), (ValueKind.COUNTER32, 32)], ids=["HC", "32-bit"]
+)
+def test_e44_a_packet_total_wraps_at_its_width_and_its_rate_stays_true(
+    kind: ValueKind, width: int
+) -> None:
+    """E.44 #20, SNMP-008, RATE-005: the total is a sum modulo 2^width; the rate is the true one.
+
+    Three components near the top of their width sum past it, as a stack's
+    did on 2026-12-17. The total must still fit the width, and the change
+    between two polls must be the true change of the sum, across the wrap.
+
+    Args:
+        kind: The components' SNMP type.
+        width: Their width in bits.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    top = 1 << width
+    entry = InterfacePlan(4) if width == 64 else InterfacePlan(4, family=CounterFamily.LEGACY32)
+    oids = counter_oids(entry)
+
+    def poll(ucast: int) -> dict:
+        """Answer the outbound components with unicast at ``ucast``.
+
+        Args:
+            ucast: The unicast counter.
+
+        Returns:
+            dict: Varbinds by OID.
+
+        Raises:
+            None
+        """
+        got = _counters(entry, kind)
+        parts = (ucast, top - 100, top - 200)
+        got |= {o: VarBind(o, kind, v) for o, v in zip(oids.out_packets, parts, strict=True)}
+        return got
+
+    before = counter_values(oids, poll(250))["out_packets"]  # 250 + 2^w - 300: below 2^w
+    after = counter_values(oids, poll(1_250))  # 1250 + 2^w - 300: past 2^w
+    assert (before, after["out_packets"]) == (top - 50, 950)
+    family = entry.family
+    prev = CounterSample(family, out_packets=before)
+    curr = CounterSample(family, out_packets=after["out_packets"])
+    gig = CapacityInputs(if_high_speed_mbps=1000)
+    rates_ctx = RateContext(10.0, 10.0, UptimeContinuity.CONTINUOUS, gig)
+    rates = compute_rates(prev, curr, rates_ctx)
+    assert rates.out_packets.delta == 1_000
+    assert not rates.quality & Quality.BASELINE_DECREASE
+    wrap_flag = Quality.COUNTER_WRAP_32 if width == 32 else Quality.NONE
+    assert rates.out_packets.quality == wrap_flag
+    reset = compute_rates(CounterSample(family, out_packets=top // 3), curr, rates_ctx)
+    assert reset.out_packets.delta is None  # a reset is no wrap: impossible at line rate
 
 
 def test_counters_of_the_wrong_type_or_a_missing_component_are_missing() -> None:

@@ -29,14 +29,11 @@ from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
-from vakr.domain.enums import AdminState
 from vakr.domain.inventory import Device, Site
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import MAX_NAME_LENGTH, Region, fold_case
-from vakr.domain.source import HIRDIR
+from vakr.domain.source import HIRDIR, POLLED
 from vakr.inventory.source.draft import Draft
-
-POLLED = frozenset({AdminState.ENABLED, AdminState.MAINTENANCE})
 
 
 def keys_of(record: Region | Site | Device | None) -> dict[Hashable, str]:

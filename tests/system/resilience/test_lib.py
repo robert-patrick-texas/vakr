@@ -2,7 +2,7 @@
 
 The run log the accounting reads holds the times the harness stopped each
 collector run (``record_end``), read with ``now_us``. On 2026-12-03 it read
-``date +%s%6N``, and uutils date 0.10.0, Ubuntu 26.04's ``date``, drops the
+``date +%s%6N``, and uutils date 0.10, Ubuntu 26.04's ``date``, drops the
 leading zeros of ``%N`` before it cuts six digits. In the first 0.1 s of a
 second it therefore read up to 0.98 s late: S3's restart, made at
 1796320400.005 s, was logged at 1796320400.520 s, after a slot at .483 s that

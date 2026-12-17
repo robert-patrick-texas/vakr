@@ -4,7 +4,9 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.10.0 - 2026-12-16
+
+A circuit's rates now mean the same at both ends, and a blank rate takes the port speed. `vakr config edit` checks a file before it saves it, `vakr check health` warns of a mistake that waits for the next start, and names refuse characters that can't be seen. This release has breaking changes: read the Additional Notes before you update.
 
 ### New
 
@@ -48,6 +50,8 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
   - A name in `inventory.toml` may not hold a character that can't be seen, such as U+200B or U+202E. `sudo vakr config validate` names any such name.
 - The update changes the configuration to `config_version` 5 and `metadata.db` to schema 14 (configuration migration 4 to 5, metadata migration 0014, MIG-002). It leaves `telemetry.db` as it is. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
 - **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, keeps its last copy of the inventory, and goes on polling (MPOS-003).
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with 0.9.24. hirdir's pages still call download the rate toward the A side until its next release; vakr reads it as what each end receives.
+- **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-14). TypeScript 7.0 has no JavaScript API until 7.1. typescript-eslint 8.76.0 refuses it (lint), SvelteKit 3.5.3 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). None of them has moved since, so 7.0.2 was not tested again. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.9.0 - 2026-12-14
 

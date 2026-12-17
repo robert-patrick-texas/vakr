@@ -179,7 +179,7 @@ class Port:
 
 @dataclass(frozen=True, slots=True)
 class SourceCircuit:
-    """A circuit. The rates are the producer's: download is toward the A side.
+    """A circuit. Download is what each interface it lands on receives, upload what it sends.
 
     Attributes:
         id: The producer's key.
@@ -191,8 +191,8 @@ class SourceCircuit:
         carrier_hid: The carrier's key in hirdir.
         carrier_circuit_id: The carrier's ID for it.
         port_mbps: The speed of its port in Mb/s; 0 was read as blank.
-        down_mbps: The rate toward the A side; 0 was read as blank.
-        up_mbps: The rate away from the A side; 0 was read as blank.
+        down_mbps: The download rate; 0 was read as blank.
+        up_mbps: The upload rate; 0 was read as blank.
         a: The devices that the A side lands on.
         z: The devices that the Z side lands on.
         record_status: As for a region.

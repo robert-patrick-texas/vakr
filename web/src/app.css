@@ -273,6 +273,18 @@ dl.facts dd {
 	overflow-wrap: anywhere;
 }
 
+/* On a narrow screen a fact goes under its name, so a long value, such as a status, has the
+   whole width. */
+@media (max-width: 40rem) {
+	dl.facts {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	dl.facts dd + dt {
+		margin-top: 0.3rem;
+	}
+}
+
 .notice {
 	border: 1px solid var(--border);
 	border-left-width: 6px;

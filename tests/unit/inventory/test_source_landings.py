@@ -1,7 +1,8 @@
-"""A circuit from hirdir, as each interface sees it that it lands on (META-007, META-024, E.43).
+"""A circuit from hirdir, on each interface that it lands on (META-007, META-024, E.43).
 
-hirdir's download runs toward the A side. Traffic downloads into an interface
-in vakr, so the two rates change places on the Z side (E.41 #12, E.43 #25).
+hirdir's download is what an interface receives and its upload what it sends,
+at every end of a circuit. So each end takes the rates as given, and a blank
+one becomes the port's speed (the Architect, 2026-12-16; E.41 #12, E.43 #25).
 
 Dependencies:
     pytest; tests.unit.inventory.source_bundles; vakr.inventory.source.
@@ -13,11 +14,14 @@ Example:
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 import pytest
 
 from tests.unit.inventory.source_bundles import EXAMPLES, GONE, NEW, REPLACEMENT, STACK, changed
+from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.inventory.source.bundle import read_bundle
+from vakr.inventory.source.circuit_notes import annotation, interface_details
 from vakr.inventory.source.landings import Landing, Unplaced, landings
 from vakr.inventory.source.records import Port, SourceCircuit
 
@@ -61,8 +65,8 @@ def seen(landing: Landing) -> tuple[str, int | None, int | None, int | None]:
     return landing.device_id, landing.port_bps, landing.down_bps, landing.up_bps
 
 
-def test_meta007_unequal_rates_are_turned_to_each_side() -> None:
-    """META-007, E.43 #24, #25: what the A side downloads, the Z side uploads.
+def test_meta007_each_end_takes_the_rates_as_given() -> None:
+    """META-007, E.43 #24, #25: the A end and the Z end download at the same rate; no turn.
 
     Args:
         None
@@ -77,7 +81,7 @@ def test_meta007_unequal_rates_are_turned_to_each_side() -> None:
     assert waiting == ()
     assert [seen(one) for one in landed] == [
         (NEW, 1000 * M, 200 * M, 49_500_000),
-        (GONE, 1000 * M, 49_500_000, 200 * M),
+        (GONE, 1000 * M, 200 * M, 49_500_000),  # the Z end, not turned
         (NEW, 1000 * M, 1000 * M, 100 * M),  # a blank rate is the port's speed
         (STACK, 1000 * M, 1000 * M, 100 * M),  # beside the first, on the same side
     ]
@@ -117,28 +121,29 @@ def test_meta007_the_shared_example_of_a_stack_lands_on_every_device() -> None:
 
 
 @pytest.mark.parametrize(
-    ("rates", "on_a", "on_z", "given"),
+    ("rates", "wanted", "given"),
     [
-        ({"port_mbps": 100, "down_mbps": None, "up_mbps": None}, (100, 100), (100, 100), RATES),
-        ({"port_mbps": 100, "down_mbps": "1.54", "up_mbps": None}, (1.54, 100), (100, 1.54), RATES),
-        ({"port_mbps": None, "down_mbps": 5, "up_mbps": None}, (5, None), (None, 5), RATES),
-        ({"down_mbps": 5, "up_mbps": 7}, (5, 7), (7, 5), {"down_bps", "up_bps"}),
-        ({"port_mbps": 100}, (None, None), (None, None), {"port_bps"}),
-        ({}, (None, None), (None, None), set()),
+        ({"port_mbps": 100, "down_mbps": None, "up_mbps": None}, (100, 100), RATES),
+        ({"port_mbps": 1000, "down_mbps": 1000, "up_mbps": 40}, (1000, 40), RATES),
+        ({"port_mbps": 1000, "down_mbps": None, "up_mbps": 40}, (1000, 40), RATES),
+        ({"port_mbps": 100, "down_mbps": "1.54", "up_mbps": None}, (1.54, 100), RATES),
+        ({"port_mbps": None, "down_mbps": 5, "up_mbps": None}, (5, None), RATES),
+        ({"down_mbps": 5, "up_mbps": 7}, (5, 7), {"down_bps", "up_bps"}),
+        ({"port_mbps": 100}, (None, None), {"port_bps"}),
+        ({}, (None, None), set()),
     ],
 )
 def test_meta007_a_blank_rate_is_the_ports_and_one_left_out_stays_unsaid(
-    rates: dict[str, str | int | None],
-    on_a: tuple[float | None, ...],
-    on_z: tuple[float | None, ...],
-    given: set[str],
+    rates: dict[str, str | int | None], wanted: tuple[float | None, ...], given: set[str]
 ) -> None:
-    """E.43 #4, #25: ``null`` means the port's speed; a rate left out says nothing.
+    """E.43 #4, #25, RATE-008: ``null`` means the port's speed; a rate left out says nothing.
+
+    Port 1000 with download 1000 and upload 40 is the same as port 1000 with upload 40
+    alone. The Z end has what the A end has.
 
     Args:
         rates: What the bundle gives.
-        on_a: The rates in and out on the A side, in Mb/s.
-        on_z: The same on the Z side.
+        wanted: The rates in and out at both ends, in Mb/s.
         given: The rates that count as given.
 
     Returns:
@@ -148,14 +153,14 @@ def test_meta007_a_blank_rate_is_the_ports_and_one_left_out_stays_unsaid(
         AssertionError: If a rate differs.
     """
     (a, z), _ = landings([circuit("c1", Port("d1", "Gi1"), Port("d2", "Gi2"), **rates)])
-    for landing, wanted in ((a, on_a), (z, on_z)):
-        want = tuple(None if mbps is None else round(mbps * M) for mbps in wanted)
+    want = tuple(None if mbps is None else round(mbps * M) for mbps in wanted)
+    for landing in (a, z):
         assert (landing.down_bps, landing.up_bps) == want
         assert landing.given == given
 
 
-def test_meta007_a_rate_left_out_is_given_on_the_side_that_it_belongs_to() -> None:
-    """E.43 #4, #25: with the download alone given, the Z side is told of its upload alone.
+def test_meta007_a_rate_left_out_is_left_out_at_both_ends() -> None:
+    """E.43 #4, #25: with the download alone given, both ends are told of the download alone.
 
     Args:
         None
@@ -164,10 +169,10 @@ def test_meta007_a_rate_left_out_is_given_on_the_side_that_it_belongs_to() -> No
         None
 
     Raises:
-        AssertionError: If the names are not turned with the rates.
+        AssertionError: If an end is told of another rate.
     """
     (a, z), _ = landings([circuit("c1", Port("d1", "Gi1"), Port("d2", "Gi2"), down_mbps=5)])
-    assert (a.given, z.given) == ({"down_bps"}, {"up_bps"})
+    assert (a.given, z.given) == ({"down_bps"}, {"down_bps"})
 
 
 @pytest.mark.parametrize("zero", [0, 0.0])
@@ -239,3 +244,34 @@ def test_meta024_a_retired_circuit_leaves_the_interface_to_another() -> None:
     landed, waiting = landings([old, circuit("c2", Port("d1", "Gi1"))])
     assert [one.circuit.id for one in landed] == ["c2"]
     assert waiting == ()
+
+
+def test_meta007_the_first_pull_after_the_update_finds_no_false_change() -> None:
+    """META-007, E.41 #18, E.43 #25: what the older pull stored stays, but unequal rates at Z.
+
+    The older pull filled a blank rate with the port's speed, so it stored both rates,
+    which the migrations leave alone. Only a Z end whose rates differ changes: it was turned.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    hid = "0193a8e2-6c1f-7a10-8b2c-3d4e5f00c001"
+    one = circuit(hid, Port("d1", "Gi1"), Port("d2", "Gi2"), port_mbps=1000, down_mbps=None,
+                  up_mbps=40)  # fmt: skip
+    full = replace(one, up_mbps=None)
+    old = InterfaceAnnotation(is_wan_circuit=True, circuit_hid=UUID(hid), port_bps=1000 * M)
+    stored_a = replace(old, down_bps=1000 * M, up_bps=40 * M)
+    stored_z = replace(old, down_bps=40 * M, up_bps=1000 * M)  # turned by the older pull
+    (a, z), _ = landings([one])
+    assert interface_details(stored_a, annotation(stored_a, a)) == ()
+    assert interface_details(stored_z, annotation(stored_z, z)) == (
+        "down_mbps: 40 -> 1000", "up_mbps: 1000 -> 40")  # fmt: skip
+    (a, z), _ = landings([full])
+    flat = replace(old, down_bps=1000 * M, up_bps=1000 * M)
+    assert [interface_details(flat, annotation(flat, end)) for end in (a, z)] == [(), ()]

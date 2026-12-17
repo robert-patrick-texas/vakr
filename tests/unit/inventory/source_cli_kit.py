@@ -19,7 +19,7 @@ from tests.unit.inventory.source_bundles import raw, replacement
 from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
 from vakr.cli.main import main
 
-SETTINGS = """config_version = 4
+SETTINGS = """config_version = 5
 [inventory.source]
 kind = "hirdir"
 bundle = "{bundle}"
@@ -108,7 +108,7 @@ def before_hirdir(root: Path, capsys: pytest.CaptureFixture[str], text: str) -> 
         None
     """
     settings = (root / "etc/vakr/config.toml").read_text()
-    configure(root, "config_version = 4\n")
+    configure(root, "config_version = 5\n")
     write_inventory(root / "etc/vakr", text)
     code, out, _ = run(capsys, "apply", "--dev")
     assert (code, "inventory.toml: applied" in out) == (0, True)

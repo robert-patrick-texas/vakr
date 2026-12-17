@@ -42,6 +42,8 @@
 #   tables_from from, to       make one table of each different text under a key of
 #                              an array's elements, with the text as its name; not
 #                              when the file has such tables already
+#   fill        key, from      give a key that is not set the value of another key,
+#                              on the line below it; a key that is set stays
 #   clear_repeats key          remove a key from all elements of an array that have
 #                              the same value (both ignore case and outer spaces);
 #                              with `beside`, also where it is another element's
@@ -90,4 +92,15 @@ to = 4
 description = "Three tiers of interfaces: an interface annotation's interest = \"primary\" becomes \"high\", so today's marks stay High priority (META-011)"
 operations = [
     { op = "map_values", key = "interface_annotations[].interest", map = { primary = "high" } },
+]
+
+# Until version 5, one rate alone counted in both directions. Now a blank rate takes the
+# port speed, so the blank one gets the rate that counted for it (E.41 #12 and #18).
+[[migrations]]
+from = 4
+to = 5
+description = "A blank rate takes the circuit's port speed: where an interface annotation has only one of down_mbps and up_mbps, the other gets the same value, so utilization stays as it was (META-007)"
+operations = [
+    { op = "fill", key = "interface_annotations[].down_mbps", from = "interface_annotations[].up_mbps" },
+    { op = "fill", key = "interface_annotations[].up_mbps", from = "interface_annotations[].down_mbps" },
 ]

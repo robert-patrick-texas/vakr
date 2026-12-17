@@ -55,8 +55,9 @@ def parse_device(
     name = fields.name(r, "name", required=True)
     address = fields.address(r, family, required=not partial)
     entry = DeviceEntry(
-        at, name or "", address or "", site=fields.name(r, "site", limit=MAX_REFERENCE),
-        credential=fields.name(r, "credential"), tags=fields.labels(r, "tags"),
+        at, name or "", address or "",
+        site=fields.name(r, "site", limit=MAX_REFERENCE, refers=True),
+        credential=fields.name(r, "credential", refers=True), tags=fields.labels(r, "tags"),
         groups=fields.labels(r, "groups"), comment=fields.comment(r),
         admin_state=fields.enum_value(r, "admin_state", AdminState) or AdminState.ENABLED,
         interval_s=fields.seconds(r, "interval", "polling_interval"),

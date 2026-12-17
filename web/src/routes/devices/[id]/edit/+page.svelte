@@ -36,7 +36,7 @@ Retiring, the soft delete, asks for confirmation first.
 	<PageStatus state={shown} label="Device">
 		{#snippet children(d)}
 			<h1>Edit {d.name}</h1>
-			{#if saved}<SavedNotice record={saved} created={false} />{/if}
+			{#key saved}{#if saved}<SavedNotice record={saved} created={false} />{/if}{/key}
 			<OpenedForm record={d} read={() => record.refetch()}>
 				{#snippet children(opened, reload, open)}
 					<DeviceForm

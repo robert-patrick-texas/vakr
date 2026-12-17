@@ -59,6 +59,7 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 					quality markers; a break in a line is missing data, never zero.
 				</p>
 				<GraphDetails
+					{title}
 					series={view.series}
 					unit={view.unit}
 					window={view.window}

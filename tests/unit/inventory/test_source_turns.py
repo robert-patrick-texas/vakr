@@ -176,7 +176,7 @@ def test_cfg022_yes_is_no_answer_for_a_bundle_that_came_after_the_plan(
     [
         (AUTO + PEER, 0, "nothing to do: "),
         (AUTO.replace('"auto"', '"review"'), 0, "a person applies the changes"),
-        ("config_version = 4\n", 0, "nothing to do: no inventory source"),
+        ("config_version = 5\n", 0, "nothing to do: no inventory source"),
     ],
 )
 def test_e43_what_changes_during_a_pull_counts(

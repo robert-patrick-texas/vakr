@@ -143,10 +143,15 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await page.getByLabel('Download rate, in').fill('10.5');
 	await expect(page.locator('#ann-down_mbps-note')).toContainText('Traffic into this interface');
 	await page.getByLabel('vakr tags').fill('e2e-uplink');
+	// One rate alone needs the port speed (E.41 #12): the form names what to add.
+	await page.getByRole('button', { name: 'Save annotation' }).click();
+	await expect(page.locator('#ann-down_mbps-note')).toContainText('needs port_mbps or up_mbps');
+	await page.getByLabel('Circuit port speed').fill('100');
 	await page.getByRole('button', { name: 'Save annotation' }).click();
 	const saved = page.getByTestId('annotation-saved');
 	await expect(saved).toContainText('carrier: none -> E2E Carrier');
 	await expect(saved).toContainText('down_mbps: none -> 10.5');
+	await expect(saved).toContainText('port_mbps: none -> 100');
 	await expect(page.getByLabel('Upload rate, out')).toHaveValue(''); // blank stays blank
 	// The graphs on the same page measure against the new rate at once (RATE-008).
 	await expect(page.locator('[data-graph="traffic"] .refs')).toContainText('10.5 Mbit/s (circuit');
@@ -156,7 +161,8 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	// Put the seed back for the specs that follow.
 	const csrf = await adminCsrf(request);
 	const now = await (await request.get(`/api/v1/interfaces/${id}/annotation`)).json();
-	const blank = { carrier: null, circuit_type: null, enterprise_circuit_id: null, down_mbps: null };
+	const rates = { down_mbps: null, port_mbps: null };
+	const blank = { carrier: null, circuit_type: null, enterprise_circuit_id: null, ...rates };
 	const back = { version: now.version, ...blank, tags: [] };
 	const reset = await request.patch(`/api/v1/interfaces/${id}/annotation`, {
 		data: back,

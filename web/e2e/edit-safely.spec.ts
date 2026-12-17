@@ -37,6 +37,60 @@ for (const [kind, at, field, label, needs] of FORMS) {
 	});
 }
 
+for (const [kind, at, noun] of [
+	['regions', '/sites/regions', 'region'],
+	['sites', '/sites', 'site']
+] as const) {
+	test(`META-009, DB-003: Restore on a retired ${noun} keeps what was typed`, async ({
+		page,
+		request
+	}) => {
+		const csrf = await adminCsrf(request);
+		const record = await make(request, csrf, kind);
+		const retire = () => request.delete(`/api/v1/${kind}/${record.id}`, { headers: csrf });
+		expect((await retire()).ok()).toBe(true);
+		await signIn(page);
+		await page.goto(`${at}/${record.id}/edit`);
+		await settled(page);
+		const description = page.getByLabel('Description', { exact: true });
+		await description.fill('typed here');
+		await page.getByRole('button', { name: `Restore ${noun}` }).click();
+		const notice = page.getByTestId('place-saved');
+		await expect(notice).toContainText('retired');
+		await expect(notice).toBeFocused();
+		await expect(description).toHaveValue('typed here');
+		// The form is on the restored version, so the save is not taken for a stale one.
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(notice).toContainText('description');
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		expect((await retire()).ok()).toBe(true);
+	});
+}
+
+test('DB-003: Restore after someone else’s change opens the form on the newest version', async ({
+	page,
+	request
+}) => {
+	const csrf = await adminCsrf(request);
+	const region = await make(request, csrf, 'regions');
+	const retire = () => request.delete(`/api/v1/regions/${region.id}`, { headers: csrf });
+	const retired = (await (await retire()).json()) as { version: number };
+	await page.clock.install();
+	await signIn(page);
+	await page.goto(`/sites/regions/${region.id}/edit`);
+	await settled(page);
+	await page.getByLabel('Description', { exact: true }).fill('typed here');
+	await change(request, csrf, `regions/${region.id}`, { version: retired.version, code: 'NEW' });
+	await comeBack(page);
+	await expect(page.getByTestId('newer-version')).toBeVisible();
+	await page.getByRole('button', { name: 'Restore region' }).click();
+	// A form kept on its own values would send the old code back with the next save.
+	await expect(page.getByLabel('Code')).toHaveValue('NEW');
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByTestId('place-saved')).toContainText('Nothing to change');
+	expect((await retire()).ok()).toBe(true);
+});
+
 test('DB-003, META-009: a stale retirement of a region offers Reload, and then works', async ({
 	page,
 	request

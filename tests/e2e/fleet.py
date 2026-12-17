@@ -13,7 +13,8 @@ Playwright suite can name what it expects:
   circuits (``Gi0/0/1`` ACME with unequal rates, ``Gi0/0/2`` Globex with equal ones), one
   High priority (``Gi0/0/3``) and one Primary (``Gi0/0/4``), and 24
   ordinary ``Gi1/0/1`` to ``Gi1/0/24``;
-- ``edge-a``'s WAN circuit has one rate alone, which counts in both directions (E.41 #12);
+- ``edge-a``'s WAN circuit has a port speed of 1000 Mb/s and an upload rate of 40, so its
+  blank download rate is the port speed (E.41 #12);
 - ``dist1`` carries an open identity review for ``ifIndex`` 5.
 
 Addresses are documentation ranges (RFC 5737); names are invented.
@@ -51,6 +52,7 @@ class IfaceSpec:
         circuit: Circuit ID.
         enterprise: Enterprise circuit ID.
         circuit_type: What kind of circuit it is.
+        port_mbps: The circuit's port speed, Mbit/s.
         down_mbps: Download rate, into the interface, Mbit/s.
         up_mbps: Upload rate, out of the interface, Mbit/s.
         speed_mbps: ``ifHighSpeed``.
@@ -70,6 +72,7 @@ class IfaceSpec:
     circuit: str | None = None
     enterprise: str | None = None
     circuit_type: CircuitType | None = None
+    port_mbps: int | None = None
     down_mbps: int | None = None
     up_mbps: int | None = None
     speed_mbps: int = 1000
@@ -182,7 +185,7 @@ DIST1_INTERFACES = (
     *_small(("Gi0/0/1", "Gi0/0/2", "Gi0/0/3", "Gi0/0/4")),
 )
 EDGE_WAN = IfaceSpec("Gi0/0/0", 1, "Globex branch", wan=True, carrier="Globex", circuit="GLX-77",
-                     down_mbps=100, history_h=1)  # fmt: skip
+                     port_mbps=1000, up_mbps=40, history_h=1)  # fmt: skip
 
 DEVICES = (
     DeviceSpec("core1", "192.0.2.10", OK, "DAL1", ("core",), ("backbone",), _core1_interfaces()),

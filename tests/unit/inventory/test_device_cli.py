@@ -182,8 +182,10 @@ def test_meta013_interface_annotate_and_tag(root: Path, capsys: pytest.CaptureFi
     code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--carrier", "",
                      "--json")  # fmt: skip
     assert (code, json.loads(text)["carrier"], json.loads(text)["up_mbps"]) == (0, None, 1.54)
+    code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--up-mbps", "")
+    assert (code, "down_mbps: needs port_mbps or up_mbps" in text) == (1, True), text  # E.41 #12
     code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--up-mbps", "",
-                     "--circuit-type", "", "--json")  # fmt: skip
+                     "--port-mbps", "1000", "--circuit-type", "", "--json")  # fmt: skip
     cleared = json.loads(text)
     assert (cleared["up_mbps"], cleared["circuit_type"], cleared["down_mbps"]) == (None, None, 100)
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/0", "Gi0/0/1", "--add", "core")

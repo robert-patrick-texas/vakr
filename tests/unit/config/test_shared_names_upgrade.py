@@ -119,7 +119,7 @@ def _renamed(text: str) -> str:
     """
     for old, new in NEW_NAMES:
         text = text.replace(old, new)
-    return f"config_version = 4\n\n{text}"
+    return f"config_version = 5\n\n{text}"
 
 
 def test_files_of_the_previous_release_upgrade_in_one_run(
@@ -168,14 +168,14 @@ def test_files_of_the_previous_release_upgrade_in_one_run(
     before = read()
     assert {name: path.read_text() for name, path in paths.items()} == files
     assert main(["config", "upgrade"]) == 0
-    assert "upgraded 3 file(s) to config_version 4" in capsys.readouterr().out
-    assert paths["config.toml"].read_text() == CONFIG.replace("= 2 ", "= 4 ")
+    assert "upgraded 3 file(s) to config_version 5" in capsys.readouterr().out
+    assert paths["config.toml"].read_text() == CONFIG.replace("= 2 ", "= 5 ")
     regions = '[[regions]]\nname = "US-South"\n\n'
     assert paths["inventory.toml"].read_text() == _renamed(regions + INVENTORY)
     assert paths["policies.toml"].read_text() == _renamed(POLICIES)
     assert read() == before
     assert main(["config", "upgrade"]) == 0
-    assert "already at config_version 4" in capsys.readouterr().out
+    assert "already at config_version 5" in capsys.readouterr().out
 
 
 def test_e41_an_old_region_with_the_separator_is_advice_not_a_problem(
@@ -373,7 +373,7 @@ def test_a_rate_already_in_mbps_is_never_scaled(root: InstallPaths, version: str
     found = read_inventory(path)
     assert found is not None
     (entry,) = found.annotations
-    assert (entry.down_bps, entry.up_bps) == (100_000_000, None)
+    assert (entry.down_bps, entry.up_bps) == (100_000_000, 100_000_000)  # E.41 #18: 4 to 5
     assert main(["config", "upgrade"]) == 0
     assert "\ndown_mbps = 100\n" in path.read_text()
 

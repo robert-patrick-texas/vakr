@@ -55,7 +55,7 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dt>Circuit type</dt>
 			<dd>{circuitType(i.circuit_type)}</dd>
 			<dt>Circuit rate</dt>
-			<dd>{circuitRates(i.down_mbps, i.up_mbps)}</dd>
+			<dd>{circuitRates(i.down_mbps, i.up_mbps, i.port_mbps)}</dd>
 			<dt>Circuit port speed</dt>
 			<dd>{megabits(i.port_mbps)}</dd>
 			<dt>ifSpeed / ifHighSpeed</dt>

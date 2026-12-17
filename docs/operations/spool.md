@@ -41,7 +41,7 @@ Everything under the spool directory belongs to the `vakr` user. Don't edit, mov
 
 The reference MVP workload (100 devices, about 1,600 active interfaces, 60-second polling) produces about 1,900 observations a minute, roughly 108 MB of spool an hour. While the database keeps up, the spool holds well under one segment. When the database stops accepting writes, the spool grows at that rate, so the default 4 GiB covers about **40 hours** of database outage. To cover a long weekend, set `spool.max_size_mib` to about 108 MB per hour of outage you want to survive, scaled by your device count, and make sure the filesystem has that much free space. The health check warns when the filesystem has less free space than the spool may still use.
 
-All spool options need a service restart. `vakr config validate` checks each value. It doesn't check that the thresholds are in order, or that the limit holds at least four segments. A collector refuses to start on such a combination, and `vakr check health` reports it as CRITICAL.
+All spool options need a service restart. `vakr config validate` checks each value. It also checks that the thresholds are in order and that the limit holds at least four segments, and exits 78 when they don't. A collector refuses to start on such a combination, and `vakr check health` reports it as CRITICAL.
 
 ## When the database is unavailable
 

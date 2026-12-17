@@ -412,3 +412,27 @@ def test_piped_passwords_are_read_from_stdin_without_a_username_prompt(
     code, text = _run(capsys, "user", "add", "bob", "--role", "operator")
     assert (code, "cancelled" in text) == (1, True)
     assert _leaks(root, [pw]) == []
+
+
+@pytest.mark.usefixtures("root")
+def test_e41_19_a_display_name_with_a_direction_character_is_refused(
+    prompts: Prompts, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.41 #19, SEC-005: ``vakr user add --display-name`` refuses U+202E; no account is made.
+
+    Args:
+        prompts: The fake hidden prompt.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    typed = new_password()
+    prompts.answers = [typed, typed]
+    shown = f"Bob{chr(0x202E)}nimda"
+    code, text = _run(capsys, "user", "add", "bob", "--role", "operator", "--display-name", shown)
+    assert (code, "display_name must not contain U+202E" in text) == (1, True), text
+    assert "bob" not in _run(capsys, "user", "list")[1]

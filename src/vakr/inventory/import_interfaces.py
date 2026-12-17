@@ -23,7 +23,9 @@ Example:
     >>> annotation_changes(scope)  # doctest: +SKIP
 """
 
+from vakr.domain.circuits import RATE_FIELDS, lone_rate
 from vakr.domain.enums import ManagedByKind
+from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.inventory.import_checks import (
     LABEL_KEY,
     MISSING,
@@ -79,6 +81,28 @@ def _target(scope: Scope, a: AnnotationEntry) -> StoredInterface | Waiting | Non
     return found[0]
 
 
+def _lone_rate(a: AnnotationEntry, have: InterfaceAnnotation) -> tuple[str, str] | None:
+    """Judge the rates a row leaves, with the stored ones it keeps (E.41 #12).
+
+    A row without every rate column keeps the stored value of the others, which
+    the parser can't see.
+
+    Args:
+        a: The row.
+        have: The stored annotation.
+
+    Returns:
+        tuple[str, str] | None: The key and the problem, or ``None`` when the row
+        gives no rate or the rates are fine.
+
+    Raises:
+        None
+    """
+    if not a.given & set(RATE_FIELDS.values()):
+        return None
+    return lone_rate(*(getattr(a if f in a.given else have, f) for f in RATE_FIELDS.values()))
+
+
 def annotation_changes(scope: Scope) -> tuple[list[Change], tuple[Waiting, ...], int]:
     """Plan annotation rows: update, unchanged, waiting, or conflict.
 
@@ -111,6 +135,8 @@ def annotation_changes(scope: Scope) -> tuple[list[Change], tuple[Waiting, ...],
         elif decided := circuit_conflicts(a, target):
             why = f"hirdir decides the circuit of {a.device} {iface.if_name}: change it there"
             scope.problem(f"{a.at}.{decided[0]}", f"{why} (CONF-008)")
+        elif lone := _lone_rate(a, iface.annotation):
+            scope.problem(f"{a.at}.{lone[0]}", lone[1])
         elif changed := patch(interface_pairs(a, target), {ENTRY_LABEL.get(f, f) for f in a.given}):
             if iface.managed_by.kind is ManagedByKind.FILE:
                 why = file_conflict(

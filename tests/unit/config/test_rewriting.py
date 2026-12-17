@@ -104,8 +104,8 @@ def test_cfgm_t13_an_inventory_grouped_by_site_keeps_its_order() -> None:
         None
     """
     expected = BY_SITE.replace("timezone", "time_zone").replace("provider", "carrier")
-    assert upgraded(BY_SITE) == f"config_version = 4\n\n{expected}"
-    assert upgraded(expected) == f"config_version = 4\n\n{expected}"
+    assert upgraded(BY_SITE) == f"config_version = 5\n\n{expected}"
+    assert upgraded(expected) == f"config_version = 5\n\n{expected}"
 
 
 def same(text: str) -> st.SearchStrategy[Line]:
@@ -295,13 +295,13 @@ def test_cfgm_t13_only_the_lines_of_a_rename_change(
         None
     """
     stated = "config_version = {}  # kept by hand"
-    top = [(stated.format(version), stated.format(4))] if version else []
+    top = [(stated.format(version), stated.format(5))] if version else []
     lines = [*top, *root, *(line for block in tables for line in block)]
     before = "\n".join(old for old, _ in lines) + ("\n" if final and lines else "")
     kept = [new for _, new in regions_and_codes(lines) if new is not None]
     after = "\n".join(kept) + ("\n" if final and lines else "")
     if version is None:
-        after = f"config_version = 4\n\n{after}"
+        after = f"config_version = 5\n\n{after}"
         if end == "\r\n" and "\n" not in before:
             return  # no line end to tell the file's style by
     assert upgraded(before.replace("\n", end)) == after.replace("\n", end)
@@ -328,13 +328,13 @@ def test_cfg015_the_file_declares_its_regions_and_loses_repeated_codes() -> None
     expected = expected.replace(
         "# ---- Dallas", '[[regions]]\nname = "US-South"\n\n# ---- Dallas', 1
     )
-    assert upgraded(text) == f"config_version = 4\n\n{expected}"
+    assert upgraded(text) == f"config_version = 5\n\n{expected}"
     declared = f'[[regions]]\nname = "US-South"\nparent = "Americas"\n\n{expected}'
     for new in (
         declared,
         declared.replace('region = "US-South"', 'region = "Americas > US-South"'),
     ):
-        assert upgraded(new) == f"config_version = 4\n\n{new}"  # its own regions are never added to
+        assert upgraded(new) == f"config_version = 5\n\n{new}"  # its own regions are never added to
 
 
 def test_cfgm_t13_a_string_that_ends_like_a_comment_is_not_cut() -> None:
@@ -353,7 +353,7 @@ def test_cfgm_t13_a_string_that_ends_like_a_comment_is_not_cut() -> None:
     site = '# Dallas\n[[sites]]\nname = "dal1"\nregion = "US"\n'
     regions = '\n[[regions]]\nname = "US"\n\n'
     for above, below in ((device, site.removeprefix("# Dallas\n")), (device, site)):
-        assert upgraded(above + below) == f"config_version = 4\n\n{above}{regions}{below}"
+        assert upgraded(above + below) == f"config_version = 5\n\n{above}{regions}{below}"
 
 
 def test_cfgm_t13_new_lines_take_the_line_end_and_the_place_of_the_old_one() -> None:

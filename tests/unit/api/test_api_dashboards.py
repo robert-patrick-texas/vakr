@@ -224,3 +224,26 @@ def test_sec018_create_change_and_delete_are_audited_with_the_admin(
     over = admin.post(BOARDS, json=body(fleet, "two"), headers=csrf)
     assert over.status_code == 422
     assert "at most 1 dashboards" in over.json()["message"]
+
+
+def test_e41_19_a_dashboard_name_or_title_with_a_direction_character_is_refused() -> None:
+    """E.41 #19, UI-004: 422 for U+202E in a dashboard's name or a widget's title.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _kit, fleet, admin, csrf = setup()
+    named = admin.post(BOARDS, json=body(fleet, f"NOC{chr(0x202E)}"), headers=csrf)
+    assert (named.status_code, "name must not contain U+202E" in named.text) == (422, True)
+    titled = body(fleet)
+    titled["widgets"][0]["title"] = f"Up{chr(0x2066)}links"
+    refused = admin.post(BOARDS, json=titled, headers=csrf)
+    assert (refused.status_code, "widgets[0].title must not contain U+2066" in refused.text) == (
+        422, True)  # fmt: skip
+    assert admin.post(BOARDS, json=body(fleet), headers=csrf).status_code == 201

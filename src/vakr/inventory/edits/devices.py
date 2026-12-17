@@ -47,7 +47,7 @@ from vakr.inventory.edits.device_writes import (
     store_change,
     store_retire,
 )
-from vakr.inventory.edits.fields import changed_field, only_keys
+from vakr.inventory.edits.fields import changed_field, only_keys, over
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import DeviceRecord, audit, stored_device, stored_places
 from vakr.inventory.model import DeviceEntry
@@ -192,7 +192,7 @@ class DeviceEditor:
             places = stored_places(uow)
             sites = places.site_names
             stored = stored_device(uow, device, sites)
-            entry = parse_device(device_table(stored) | only_keys(changes, DEVICE_KEYS))
+            entry = parse_device(over(device_table(stored), only_keys(changes, DEVICE_KEYS)))
             entry = replace(entry, site=sites.same(entry.site))
             details = device_diff(entry, stored)
             labels = changed_labels(device.managed_by, device_pairs(entry, stored))

@@ -1521,18 +1521,18 @@
     "Circuit.up_mbps"
    ],
    "hirdir": [
-    "`port_mbps`, `down_mbps`, `up_mbps` (hundredths of Mb/s; API text \"1000.00\"; blank = port speed)",
+    "`port_mbps`, `down_mbps`, `up_mbps` (hundredths of Mb/s; API text \"1000.00\"; blank = port speed). Its text says down is the rate toward the A side; that changes in its next release",
     "I"
    ],
    "vakr": [
-    "`port_mbps`, `down_mbps`, `up_mbps`, as the interface sees them; stored in bit/s",
+    "`port_mbps`, `down_mbps`, `up_mbps`, read as hirdir gives them, with no turn at the Z end; a blank direction is the port speed; stored in bit/s. From vakr's next release",
     "I"
    ],
    "sunstone": [
     "`links[].speed_mbps` (integer)",
     "I"
    ],
-   "mapping": "Unit: vakr stores bit/s and shows Mb/s. Its one contracted_bps became down_mbps and up_mbps in 0.8.0. Decided 2026-12-12 (D-06): vakr measures utilization against these rates, in each direction; a circuit whose two rates differ must give its side.",
+   "mapping": "Unit: vakr stores bit/s and shows Mb/s. Its one contracted_bps became down_mbps and up_mbps in 0.8.0. Decided 2026-12-12 (D-06): vakr measures utilization against these rates, in each direction. Decided 2026-12-16 (D-19): a rate has no side. down_mbps is what the interface at each end receives, and up_mbps what it sends; a blank rate is the port speed.",
    "tags": [
     "unit",
     "lossy"
@@ -1569,7 +1569,7 @@
     "I"
    ],
    "vakr": [
-    "no side of its own: the circuit is written on the interface of each end, with the rates turned for the Z side",
+    "no side of its own: the circuit is written on the interface of each end, with the same rates at both. From vakr's next release",
     "I"
    ],
    "sunstone": [

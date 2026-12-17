@@ -1,9 +1,10 @@
 /**
  * A circuit's rates on the pages (META-007, RATE-008, 12.6, E.41 #12, #16): one capacity for each
- * direction where they differ, and one rate alone in both directions.
+ * direction where they differ, and a blank rate takes the port speed.
  *
- * The seed has both: `core1` `Gi0/0/1` (ACME-1001) has 500 Mb/s down and 50 up, and `edge-a`
- * `Gi0/0/0` (GLX-77) has 100 Mb/s down and no upload rate.
+ * The seed has: `core1` `Gi0/0/1` (ACME-1001) with 500 Mb/s down and 50 up, `core1` `Gi0/0/2`
+ * (GLX-2002) with 200 each way, and `edge-a` `Gi0/0/0` (GLX-77) with a port speed of 1000 Mb/s,
+ * no download rate and 40 up.
  *
  * @packageDocumentation
  */
@@ -43,7 +44,7 @@ test('META-007: the interface page says which direction each rate is', async ({ 
 	await expect(facts).toContainText('500 Mb/s down (in), 50 Mb/s up (out)');
 	await expect(facts).toContainText('Internet');
 	await openInterface(page, 'edge-a/Gi0/0/0');
-	await expect(facts).toContainText('100 Mb/s in both directions');
+	await expect(facts).toContainText('1,000 Mb/s down (in), 40 Mb/s up (out)');
 });
 
 test('RATE-008: lists name both capacities where they differ, and one where not', async ({
@@ -56,9 +57,12 @@ test('RATE-008: lists name both capacities where they differ, and one where not'
 		const unequal = page.getByRole('row', { name: /ACME-1001/ });
 		await expect(unequal).toContainText('in 500 Mb/s (circuit rate)');
 		await expect(unequal).toContainText('out 50.0 Mb/s (circuit rate)');
-		const alone = page.getByRole('row', { name: /GLX-77/ });
-		await expect(alone).toContainText('100 Mb/s (circuit rate)');
-		await expect(alone).not.toContainText('out 100 Mb/s');
+		const equal = page.getByRole('row', { name: /GLX-2002/ });
+		await expect(equal).toContainText('200 Mb/s (circuit rate)');
+		await expect(equal).not.toContainText('out 200 Mb/s');
+		const blank = page.getByRole('row', { name: /GLX-77/ });
+		await expect(blank).toContainText('(circuit port speed)');
+		await expect(blank).toContainText('out 40.0 Mb/s (circuit rate)');
 		await page.goto('/rankings?window=1h&wan=true');
 		await settled(page);
 		const ranked = page.getByRole('row', { name: /core1 Gi0\/0\/1 .*circuit rate/ });

@@ -9,7 +9,7 @@ The rules are in the blueprint, sections [11.1–11.4](../../tool-blueprint.md#1
 `/etc/vakr/inventory.toml` (moved by `VAKR_ROOT`, or set `inventory.file` to another absolute path) has four kinds of table. Every key is optional except where noted. Edit it with `sudo vakr config edit inventory.toml`, which [saves no mistake that would stop a service](updates.md#editing-a-configuration-file), and which also finds the file that `inventory.file` names.
 
 ```toml
-config_version = 4            # the format of this file; `vakr config upgrade` maintains it
+config_version = 5            # the format of this file; `vakr config upgrade` maintains it
 
 # Regions group sites. One may be inside another, at most 16 deep.
 [[regions]]
@@ -64,8 +64,8 @@ carrier_circuit_id = "CKT-0001"
 enterprise_circuit_id = "ENT-0001" # your own ID; both ends of a circuit may have the same one
 circuit_type = "internet"     # internet | mpls | point_to_point | dark_fiber | wavelength | voice | other
 down_mbps = 100               # Mb/s into the interface, at most two decimals
-up_mbps = 20                  # Mb/s out of it; leave one out if both are the same
-# port_mbps = 1000            # the circuit's port speed, used when it has no rate
+up_mbps = 20                  # Mb/s out of it
+# port_mbps = 1000            # the circuit's port speed: a blank rate takes it
 # capacity_override_bps = 1000000000 # bit/s; used before every rate above
 # display_rank = 10
 # tags = ["transit"]
@@ -104,6 +104,8 @@ When a release changes the format, you do not edit the file yourself:
 - **Every command still reads an older file.** `vakr inventory validate`, `plan`, `apply`, and `import` (TOML), and `vakr config validate`, convert it in memory and write nothing. A CSV file has no version and is not converted.
 - **`vakr config upgrade` rewrites the file**, and `vakr self-update` and the package's install script run that command. It changes only the lines it must, so your comments, their places, and the order of the tables stay; a comment at the end of a line that it removes goes with the line. It shows the change as a diff, and first copies the old file to `/var/lib/vakr/config-backups/<time>/`. `--dry-run` only shows the diff. If `config.toml`, a drop-in, `inventory.toml`, or `policies.toml` cannot be upgraded, none of them is changed.
 - **A file from a newer release is refused.** The message names its version and the newest one that this release reads.
+
+Version 5 gives a blank rate the circuit's port speed. In an older file, one rate alone counted in both directions, so the upgrade copies it into the blank direction: an entry with only `down_mbps = 100` gets `up_mbps = 100` too. State `config_version = 5` in a new file: without it, vakr copies one rate in the same way.
 
 Version 4 made three tiers of interfaces ([the three tiers](policies.md#the-three-tiers)). In an older file, `primary` was the High priority mark, so `interest = "primary"` of an annotation becomes `interest = "high"`. State `config_version = 4` in a new file: without it, vakr reads `interest = "primary"` as `high`. `interest = "secondary"` had no effect before; now it marks the interface Other, and a keyword in its description no longer counts.
 
@@ -151,7 +153,7 @@ inventory.toml: devices[3].credential: no SNMP credential named 'netwrok-v2c' in
 inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry from the file, which can't take this record over (CONF-008)
 ```
 
-`vakr config validate` also checks the installed `inventory.toml` when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
+`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. A name may not hold a character that changes the text direction, such as U+202E, because the name would then show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
 
 ### Who owns a record
 
@@ -467,10 +469,13 @@ The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit
 
 **A circuit's rates** are in Mb/s, as the interface sees them: traffic downloads into an interface and uploads out of it. vakr measures inbound traffic against `down_mbps` and outbound against `up_mbps`.
 
-- **If both directions have the same rate, set only one.** It then counts for both, and the other stays blank. If both are set, a change of one leaves the other as it was. Clear the other to have one rate for both directions.
+- **A blank rate takes the port speed.** A circuit runs at its port speed in both directions unless you set a rate. Example: `port_mbps = 1000` and `up_mbps = 40` measure inbound against 1000 Mb/s and outbound against 40. Setting `down_mbps = 1000` too gives the same.
+- **One rate needs the port speed, or the other rate.** Without either, the blank direction has nothing to take, so vakr refuses the entry and names what to add.
 - **Rates take 0.01 to 10,000,000 Mb/s with at most two decimals.** vakr refuses a third decimal and never rounds what you type. For an exact rate, such as a T1's 1,544,000 bit/s, use `capacity_override_bps`.
-- **`port_mbps` counts when the circuit has no rate.** With none of these, the interface's own speed counts ([which capacity is used](../architecture/quality-states.md#utilization)).
+- **With no rate and no port speed,** the interface's own speed counts ([which capacity is used](../architecture/quality-states.md#utilization)).
 - **To find a circuit,** search for either ID, or filter the API's lists by `enterprise_circuit_id`.
+
+In older releases, one rate alone counted in both directions. The update copies it into the blank direction, in storage and in `inventory.toml`, so the numbers stay. A CSV file has no version: add `port_mbps` or the other rate to a row with one rate.
 
 `contracted_bps`, in bit/s, was the only rate before. The update sets both rates from it, rounded to 0.01 Mb/s: 1544000 becomes 1.54. `vakr config upgrade` does the same in `inventory.toml`. A contracted rate above 10,000,000 Mb/s stops the upgrade of the file, because it can only be a typing error: correct it and run the command again.
 

@@ -12,6 +12,7 @@ Example: `<IdentityHistory interfaceId={id} zone="America/New_York" />`
 	import { createQuery } from '@tanstack/svelte-query';
 	import { formatZoned } from '#lib/format/time.ts';
 	import { identityHistoryQuery } from '#lib/query/reads.ts';
+	import { scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from './PageStatus.svelte';
 
@@ -27,7 +28,7 @@ Example: `<IdentityHistory interfaceId={id} zone="America/New_York" />`
 
 <PageStatus state={shown} label="Identity history" emptyText="No identity decision is recorded.">
 	{#snippet children(d)}
-		<div class="table-wrap">
+		<div class="table-wrap" {...scrollRegion(true, 'Identity decisions')}>
 			<table class="density-compact">
 				<caption class="sr-only">Identity decisions, oldest first</caption>
 				<thead>

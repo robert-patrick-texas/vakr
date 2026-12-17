@@ -9,13 +9,15 @@ nothing: when `inventory.toml` manages any selected device, or any device
 fails its checks, nothing changes and the refusal names the devices. A
 selection lasts across pages until it is applied or cleared. Retired sites
 are not offered, and a device from hirdir can't be selected (META-020): the
-page gives only the rows that can. Requests carry the CSRF token and are never retried.
+page gives only the rows that can. Requests carry the CSRF token and are never retried. Each
+press leaves the keyboard on what it brought: the question, the outcome, or the refusal (UI-011).
 
 Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} onClear={clear} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import type { BulkOut, DeviceRow } from '#lib/api/types.ts';
@@ -68,6 +70,16 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 	}
 
 	/**
+	 * Ask for the confirmation, or take the question back.
+	 *
+	 * @param on - Whether to ask.
+	 */
+	function ask(on: boolean): void {
+		asking = on;
+		void focusOn(on ? 'bulk-retire-yes' : 'bulk-retire-ask');
+	}
+
+	/**
 	 * Show what a change did, then refresh the lists and clear the selection.
 	 *
 	 * @param said - The outcome in words.
@@ -81,6 +93,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 			void client.invalidateQueries({ queryKey: [key] });
 		}
 		onClear();
+		void focusOn('bulk-devices-status');
 	}
 
 	/**
@@ -97,6 +110,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		outcome = null;
 		asking = false;
 		announce(summary);
+		void focusOn('bulk-devices-refused');
 	}
 
 	const move = createMutation(() => ({
@@ -146,12 +160,17 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 			Move {selected.length}
 		</button>
 		{#if asking}
-			<button type="button" onclick={() => retire.mutate()} disabled={retire.isPending}>
+			<button
+				id="bulk-retire-yes"
+				type="button"
+				onclick={() => retire.mutate()}
+				disabled={retire.isPending}
+			>
 				Yes, retire {selected.length} device(s)
 			</button>
-			<button type="button" onclick={() => (asking = false)}>Keep them</button>
+			<button type="button" onclick={() => ask(false)}>Keep them</button>
 		{:else}
-			<button type="button" onclick={() => (asking = true)} disabled={!ready}>
+			<button id="bulk-retire-ask" type="button" onclick={() => ask(true)} disabled={!ready}>
 				Retire {selected.length}
 			</button>
 		{/if}
@@ -163,12 +182,12 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		At most {MAX} devices per change, all or nothing. Retiring stops polling and keeps history. Devices
 		that inventory.toml manages change only in the file, and devices from hirdir only there.
 	</p>
-	<p role="status" data-testid="bulk-devices-status">
+	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
 		{selected.length} selected.{#if outcome}
 			{outcome}{/if}
 	</p>
 	{#if refused}
-		<div class="notice notice-red" role="alert">
+		<div id="bulk-devices-refused" class="notice notice-red" role="alert" tabindex="-1">
 			<strong>Not changed.</strong>
 			{refused.summary}
 			{#if refused.which.length}<ul>

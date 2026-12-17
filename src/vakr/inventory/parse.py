@@ -21,12 +21,13 @@ Example:
     ('192.0.2.1', 'enabled')
 """
 
+import functools
 from collections.abc import Callable, Mapping
 from typing import Any
 
 from vakr.domain.regions import MAX_REGIONS
 from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.model import DeviceEntry, InventoryFile
+from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse_annotations import parse_annotation
 from vakr.inventory.parse_devices import parse_device
 from vakr.inventory.parse_regions import parse_region
@@ -75,7 +76,8 @@ def parse_document(data: Mapping[str, Any], source: str, *, partial: bool = Fals
     Args:
         data: The top-level table from ``tomllib``.
         source: File name for messages.
-        partial: A TOML import (E.38), whose devices may leave out ``address``.
+        partial: A TOML import (E.38) or an edit: a device may leave out ``address``, and
+            the caller judges an annotation's rates with the stored ones.
 
     Returns:
         InventoryFile: Every entry, in file order.
@@ -85,27 +87,12 @@ def parse_document(data: Mapping[str, Any], source: str, *, partial: bool = Fals
     """
     issues: list[Issue] = []
     TableReader(data, "", issues, _TOP)
-
-    def device(table: object, at: str, found: list[Issue]) -> DeviceEntry | None:
-        """Parse a device table in this document's mode.
-
-        Args:
-            table: The table.
-            at: Its location.
-            found: Problems are appended here.
-
-        Returns:
-            DeviceEntry | None: The entry.
-
-        Raises:
-            None
-        """
-        return parse_device(table, at, found, partial=partial)
-
+    device = functools.partial(parse_device, partial=partial)
+    note = functools.partial(parse_annotation, partial=partial)
     regions = _entries(data, "regions", MAX_REGIONS, parse_region, issues)
     sites = _entries(data, "sites", MAX_SITES, parse_site, issues)
     devices = _entries(data, "devices", MAX_DEVICES, device, issues)
-    notes = _entries(data, "interface_annotations", MAX_ANNOTATIONS, parse_annotation, issues)
+    notes = _entries(data, "interface_annotations", MAX_ANNOTATIONS, note, issues)
     if issues:
         raise InventoryError(source, issues)
     return InventoryFile(source, sites, devices, notes, regions)

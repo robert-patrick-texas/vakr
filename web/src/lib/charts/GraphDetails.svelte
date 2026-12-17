@@ -8,18 +8,22 @@ native buckets, or rollup buckets). The zone line names the display zone
 and the site's zone. Marker stretches are listed with the API's reason, so
 a gap is explained instead of looking like zero. The summary table gives
 exact values for keyboard and screen-reader users; missing points are
-counted, never averaged in as zero. Exports are the API's bounded CSV and
-JSON files for the same window.
+counted, never averaged in as zero. On a narrow screen the table scrolls in
+a named box that the keyboard can reach, so the page never scrolls sideways
+(UI-011). Exports are the API's bounded CSV and JSON files for the same window.
 
-Example: `<GraphDetails series={view.series} unit={view.unit} window={view.window} exports={links} />`
+Example: `<GraphDetails title="Traffic" series={view.series} unit={view.unit} window={view.window} exports={links} />`
 -->
 <script lang="ts">
 	import type { Series, Unit, WindowView } from '#lib/api/types.ts';
 	import { formatInstant, zoneLabel } from '#lib/format/time.ts';
+	import { scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { MARKER_LETTER } from './uplot-options.ts';
 	import { formatValue, markerBands, resolutionText, summarize } from './series.ts';
 
 	interface Props {
+		/** The graph's name, which names the box of its summary table. */
+		title: string;
 		series: Series[];
 		unit: Unit;
 		/** The unit of one series, when the series differ (latency: RTT and loss). */
@@ -32,6 +36,7 @@ Example: `<GraphDetails series={view.series} unit={view.unit} window={view.windo
 	}
 
 	const {
+		title,
 		series,
 		unit,
 		unitFor,
@@ -82,33 +87,36 @@ Example: `<GraphDetails series={view.series} unit={view.unit} window={view.windo
 		</details>
 	{/if}
 
-	<table class="summary density-compact">
-		<caption class="sr-only">Summary of each series</caption>
-		<thead>
-			<tr>
-				<th scope="col">Series</th>
-				<th scope="col" class="num">Last</th>
-				<th scope="col">At</th>
-				<th scope="col" class="num">Min</th>
-				<th scope="col" class="num">Mean</th>
-				<th scope="col" class="num">Max</th>
-				<th scope="col" class="num">Points (missing)</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each summaries as s (s.label)}
+	<!-- The table holds no link, so its box is in the tab order on every page. -->
+	<div class="table-wrap" {...scrollRegion(true, `${title}: summary of each series`)}>
+		<table class="summary density-compact">
+			<caption class="sr-only">Summary of each series</caption>
+			<thead>
 				<tr>
-					<th scope="row">{s.label}</th>
-					<td class="num">{formatValue(s.last, s.display)}</td>
-					<td>{formatInstant(s.lastAt, zone)}</td>
-					<td class="num">{formatValue(s.min, s.display)}</td>
-					<td class="num">{formatValue(s.mean, s.display)}</td>
-					<td class="num">{formatValue(s.max, s.display)}</td>
-					<td class="num">{s.points} ({s.missing})</td>
+					<th scope="col">Series</th>
+					<th scope="col" class="num">Last</th>
+					<th scope="col">At</th>
+					<th scope="col" class="num">Min</th>
+					<th scope="col" class="num">Mean</th>
+					<th scope="col" class="num">Max</th>
+					<th scope="col" class="num">Points (missing)</th>
 				</tr>
-			{/each}
-		</tbody>
-	</table>
+			</thead>
+			<tbody>
+				{#each summaries as s (s.label)}
+					<tr>
+						<th scope="row">{s.label}</th>
+						<td class="num">{formatValue(s.last, s.display)}</td>
+						<td>{formatInstant(s.lastAt, zone)}</td>
+						<td class="num">{formatValue(s.min, s.display)}</td>
+						<td class="num">{formatValue(s.mean, s.display)}</td>
+						<td class="num">{formatValue(s.max, s.display)}</td>
+						<td class="num">{s.points} ({s.missing})</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 	{#if exports.length > 0}
 		<p class="row exports">
 			Download this window:

@@ -371,7 +371,7 @@ check "needrestart may restart vakr again, and self-update may start" \
 
 section "a mistake in a file at the current version, saved while the services run (CFGM-T15, UPD-T07)"
 collector=$(prop MainPID vakr-collector.service)
-printf 'config_version = 4\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\n
+printf 'config_version = 5\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\n
 [[interface_annotations]]\ndevice = "lab-rtr1"\nifname = "Gi0/0/0"\ndown_mbps = 20000000000\n' \
     >/etc/vakr/inventory.toml
 check "check health warns of it while collection goes on (OPS-T02)" \
@@ -422,7 +422,7 @@ echo oops >/etc/vakr/policies.toml
 systemctl restart vakr-collector.service 2>/dev/null || true
 check "the collector refused it and stays down" \
     equals "$(systemctl is-failed vakr-collector.service)" failed
-printf '#!/bin/sh\necho "config_version = 4" >"$1"\n' >/tmp/editor.sh
+printf '#!/bin/sh\necho "config_version = 5" >"$1"\n' >/tmp/editor.sh
 chmod 0755 /tmp/editor.sh
 check "the correction is saved" \
     bash -c 'EDITOR=/tmp/editor.sh vakr config edit policies.toml >/tmp/editor.log 2>&1'

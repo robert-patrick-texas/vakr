@@ -236,7 +236,7 @@ def _row(
     if kind == DEVICES:
         entry = parse_device(table, at, issues, keys=keys, partial=True)
     else:
-        entry = parse_annotation(table, at, issues, keys=keys)
+        entry = parse_annotation(table, at, issues, keys=keys, partial=True)
     if entry is None or len(issues) > before:
         return None
     return replace(entry, managed_by=owner) if isinstance(owner, ManagedBy) else entry

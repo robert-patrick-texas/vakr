@@ -314,7 +314,7 @@ def test_e43_wrong_settings_hold_back_hirdirs_half_alone(
     assert code == 1
     assert "inventory.toml: applied" in out
     assert "inventory.source.bundle: must be an absolute path" in err
-    configure(root, "config_version = 4\n")
+    configure(root, "config_version = 5\n")
     code, _, err = run(capsys, "pull")
     assert (code, "no inventory source" in err) == (1, True)
 
@@ -534,7 +534,7 @@ def test_cfg024_adopt_waits_until_hirdir_is_not_the_source(
     run(capsys, "apply", "--dev")
     code, _, err = run(capsys, "adopt")
     assert (code, "take [inventory.source] out of config.toml first" in err) == (1, True)
-    configure(root, "config_version = 4\n")
+    configure(root, "config_version = 5\n")
     code, out, _ = run(capsys, "adopt")
     assert (code, out) == (0, "vakr manages 2 regions, 2 sites, 2 devices again; "
                               "each device keeps its state\n")  # fmt: skip

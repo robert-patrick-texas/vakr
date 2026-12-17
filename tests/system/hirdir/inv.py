@@ -255,7 +255,7 @@ def _circuit(hirdir: Hirdir, carrier: str, name: str, rates: tuple[str, str],
         hirdir: The API.
         carrier: The key of its carrier.
         name: Its name, from which its IDs are made.
-        rates: The rates toward the A side and away from it, in Mb/s.
+        rates: The download and upload rates, in Mb/s: what each end receives and sends.
         sides: Per side, ``a`` or ``z``, the keys of the location and the item, and the interface.
 
     Returns:

@@ -18,6 +18,7 @@ import pytest
 
 from vakr.app.collector.preflight import check_config
 from vakr.cli.main import main
+from vakr.config import project
 from vakr.paths import InstallPaths
 
 OLD = '# one\n[[sites]]\nname = "dal1"\ntimezone = "UTC"  # kept\n'
@@ -125,7 +126,7 @@ def test_cfgm_t12_a_person_can_ask_for_it(
     (root.config_dir / "config.toml").write_text("config_version = 2  # main\n")
     assert main(["config", "upgrade", "--include-outside"]) == 0
     assert "note: " + str(outside) not in capsys.readouterr().out
-    assert outside.read_text() == f"config_version = 4\n\n{NEW}"
+    assert outside.read_text() == f"config_version = 5\n\n{NEW}"
     (backup,) = (root.state_dir / "config-backups").iterdir()
     assert (backup / outside.relative_to("/")).read_text() == OLD
     assert (backup / "config.toml").read_text() == "config_version = 2  # main\n"
@@ -134,9 +135,9 @@ def test_cfgm_t12_a_person_can_ask_for_it(
 @pytest.mark.parametrize(
     ("name", "old", "new"),
     [
-        ("inventory.toml", OLD, f"config_version = 4\n\n{NEW}"),
-        ("policies.toml", RULES, "config_version = 4\n\n" + RULES.replace("provider", "carrier")),
-        ("config.toml", "config_version = 2\n", "config_version = 4\n"),
+        ("inventory.toml", OLD, f"config_version = 5\n\n{NEW}"),
+        ("policies.toml", RULES, "config_version = 5\n\n" + RULES.replace("provider", "carrier")),
+        ("config.toml", "config_version = 2\n", "config_version = 5\n"),
     ],
 )
 def test_cfgm_t12_a_link_stays_and_only_a_file_inside_is_rewritten(
@@ -203,3 +204,59 @@ def test_config_validate_notes_old_files_of_records(
     assert main(["config", "validate"]) == 0
     assert "config_version 1" not in (after := capsys.readouterr().out)
     assert "config_version 2" not in after
+
+
+def test_config_upgrade_refuses_an_inventory_file_that_is_not_text(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CFGM-002, CONF-009: ``file = 5`` is refused with 78 and a message, never a traceback.
+
+    Args:
+        root: Relocated installation.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    version = project.catalog().config_version
+    drop_in = root.config_dir / "conf.d/10-inventory.toml"
+    drop_in.write_text(f"config_version = {version}\n[inventory]\nfile = 5\n")
+    assert main(["config", "validate"]) == 78
+    refused = capsys.readouterr().err
+    assert main(["config", "upgrade"]) == 78
+    err = capsys.readouterr().err
+    assert "config upgrade refused, operator files unchanged" in err
+    assert f"{drop_in}:3: inventory.file" in refused
+    assert f"{drop_in}:3: inventory.file" in err
+
+
+def test_config_validate_checks_the_inventory_of_the_folder_it_is_given(
+    root: InstallPaths, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CONF-009, E.26 #5: ``--config-dir DIR`` checks DIR's inventory, never the installed one.
+
+    Args:
+        root: Relocated installation.
+        tmp_path: Holds the other folder.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    denied = '[[devices]]\nname = "edge1"\naddress = "169.254.169.254"\n'
+    other = tmp_path / "candidate"
+    other.mkdir()
+    (other / "config.toml").write_text(project.template_text())
+    (root.config_dir / "inventory.toml").write_text(denied)
+    assert main(["config", "validate"]) == 78
+    assert main(["config", "validate", "--config-dir", str(other)]) == 0
+    (other / "inventory.toml").write_text(denied)
+    capsys.readouterr()
+    assert main(["config", "validate", "--config-dir", str(other)]) == 78
+    assert f"{other / 'inventory.toml'}: devices[0].address" in capsys.readouterr().err

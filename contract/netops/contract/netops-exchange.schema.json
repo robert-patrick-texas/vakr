@@ -3,8 +3,8 @@
   "$id": "netops/exchange/1",
   "title": "Network operations exchange bundle",
   "description": "One document of shared records from one producer: places, devices, interfaces, circuits, links and observations. For hirdir, vakr and sunstone, and open to karvi and lldp-runner. Times are UTC. A field that is left out means the producer says nothing about it; null means the producer knows there is no value.",
-  "x-version": "1.0.0",
-  "x-status": "draft: 1.0.0 is not accepted yet (docs/DECISIONS.md)",
+  "x-version": "1.0.1",
+  "x-status": "draft: not accepted yet (docs/DECISIONS.md)",
   "x-rules": {
     "missing": "A field left out, or a record left out of a full bundle, is never read as zero, as down or as deleted. Only a tombstone or record_status retired retires a record.",
     "keys": "id is the producer's own key, unique within its entity in the bundle. Every *_id reference in the bundle uses the producer's ids. hid is hirdir's key and is the preferred key across projects when it is known. Names and addresses are never keys.",
@@ -441,9 +441,9 @@
         "carrier_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The primary carrier's vendor record in hirdir.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
         "carrier_circuit_id": {"type": ["string", "null"], "maxLength": 200, "description": "The ID the primary carrier gives the circuit, as the carrier writes it (P-340).", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"], "examples": ["ABC/123456//XYZ"]},
         "carriers": {"type": "array", "items": {"$ref": "#/$defs/CircuitCarrier"}, "description": "The other carriers, each with its role, side and ID.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
-        "port_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The speed of the port the circuit is delivered on.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
-        "down_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The rate the circuit is limited to toward the A side. null: the port's speed.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
-        "up_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The rate the circuit is limited to away from the A side. null: the port's speed.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "port_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The speed of the port the circuit is delivered on. The circuit runs at it both ways unless down_mbps or up_mbps is set.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "down_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The download rate: the rate the circuit is limited to into the interface it lands on, at each end. null: the port's speed, port_mbps.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "up_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The upload rate: the rate the circuit is limited to out of the interface it lands on, at each end. null: the port's speed, port_mbps.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
         "a": {"$ref": "#/$defs/CircuitEnd", "description": "The A side."},
         "z": {"oneOf": [{"$ref": "#/$defs/CircuitEnd"}, {"type": "null"}], "description": "The Z side. null: nothing is on record for it. A circuit into a carrier network names it here, in carrier_network_id."}
       }
@@ -526,9 +526,9 @@
         "oper_status": {"enum": ["up", "down", "testing", "unknown", "dormant", "not_present", "lower_layer_down", null], "description": "ifOperStatus, in IF-MIB's terms.", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
         "in_bps": {"type": ["number", "null"], "minimum": 0, "description": "Inbound traffic in bit/s over the poll interval.", "x-unit": "bit/s", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
         "out_bps": {"type": ["number", "null"], "minimum": 0, "description": "Outbound traffic in bit/s over the poll interval.", "x-unit": "bit/s", "x-owner": "vakr", "x-source-kind": "observed", "x-placement": ["exchange", "api"]},
-        "in_capacity_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The inbound rate in_pct is measured against. For a circuit: its rate in that direction (down_mbps on the A side, up_mbps on the Z side); else the port's speed.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
-        "out_capacity_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The outbound rate out_pct is measured against, as in_capacity_mbps the other way round.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
-        "capacity_basis": {"enum": ["circuit", "override", "port", null], "description": "Where the capacities come from: the circuit's rates, a person's override in vakr, or the port's speed.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "in_capacity_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The inbound rate in_pct is measured against. For a circuit: its download rate, down_mbps, or port_mbps where that is null; else the port's speed.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "out_capacity_mbps": {"oneOf": [{"$ref": "#/$defs/Mbps"}, {"type": "null"}], "description": "The outbound rate out_pct is measured against, as in_capacity_mbps with the upload rate, up_mbps.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
+        "capacity_basis": {"enum": ["circuit", "override", "port", null], "description": "Where the capacities come from: the circuit (its rates, or port_mbps where a rate is null), a person's override in vakr, or the port's speed.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
         "in_pct": {"type": ["number", "null"], "minimum": 0, "description": "in_bps as a percent of in_capacity_mbps. May pass 100: a circuit can burst above its rate.", "x-unit": "%", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
         "out_pct": {"type": ["number", "null"], "minimum": 0, "description": "out_bps as a percent of out_capacity_mbps. May pass 100.", "x-unit": "%", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]},
         "stale": {"type": "boolean", "default": false, "description": "The reading is older than the producer's freshness limit.", "x-owner": "vakr", "x-source-kind": "derived", "x-placement": ["exchange", "api"]}

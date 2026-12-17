@@ -19,7 +19,12 @@ Example:
 
 from collections.abc import Collection
 
-from vakr.domain.circuits import MAX_CIRCUIT_TYPE, MAX_ENTERPRISE_CIRCUIT_ID, RATE_FIELDS
+from vakr.domain.circuits import (
+    MAX_CIRCUIT_TYPE,
+    MAX_ENTERPRISE_CIRCUIT_ID,
+    RATE_FIELDS,
+    lone_rate,
+)
 from vakr.domain.enums import InterestClass
 from vakr.inventory import parse_fields as fields
 from vakr.inventory.errors import Issue
@@ -54,9 +59,34 @@ def _interest(r: TableReader) -> InterestClass | None:
     return interest
 
 
+def _rates(r: TableReader, judge: bool) -> tuple[int | None, ...]:
+    """Read the port speed and the two rates; one rate alone needs the port speed (E.41 #12).
+
+    A blank rate takes the port speed, so without one the blank direction would have no
+    capacity. A rate that is wrong is not judged.
+
+    Args:
+        r: The table reader.
+        judge: Whether to judge one rate alone here. An import or an edit keeps the stored
+            rates it leaves out, so its caller judges them (``import_interfaces``, ``edited``).
+
+    Returns:
+        tuple[int | None, ...]: The port speed, download and upload rates, in bit/s.
+
+    Raises:
+        None
+    """
+    before = len(r.issues)
+    rates = tuple(r.mbps(key) for key in RATE_FIELDS)
+    if judge and len(r.issues) == before and (lone := lone_rate(*rates)):
+        r.problem(*lone)
+    return rates
+
+
 def parse_annotation(
-    table: object, at: str, issues: list[Issue], *, keys: Collection[str] | None = None
-) -> AnnotationEntry | None:
+    table: object, at: str, issues: list[Issue], *, keys: Collection[str] | None = None,
+    partial: bool = False,
+) -> AnnotationEntry | None:  # fmt: skip
     """Parse one ``[[interface_annotations]]`` table.
 
     Args:
@@ -64,6 +94,7 @@ def parse_annotation(
         at: Its location.
         issues: Problems are appended here.
         keys: Keys present, when the table omits empty values (a CSV row).
+        partial: The table changes only what it gives (an import or an edit).
 
     Returns:
         AnnotationEntry | None: The entry, or ``None`` when it has problems.
@@ -73,9 +104,10 @@ def parse_annotation(
     """
     before, r = len(issues), TableReader(table, at, issues, ANNOTATION_KEYS)
     device, ifname = (
-        fields.name(r, "device", required=True),
-        fields.name(r, "ifname", required=True),
+        fields.name(r, "device", required=True, refers=True),
+        fields.name(r, "ifname", required=True, refers=True),
     )
+    port, down, up = _rates(r, not partial)
     entry = AnnotationEntry(
         at, device or "", ifname or "", tags=fields.labels(r, "tags"), interest=_interest(r),
         wan_circuit=bool(r.boolean("wan_circuit")), sticky=bool(r.boolean("sticky")),
@@ -84,7 +116,7 @@ def parse_annotation(
         enterprise_circuit_id=fields.name(r, "enterprise_circuit_id",
                                           limit=MAX_ENTERPRISE_CIRCUIT_ID),
         circuit_type=fields.name(r, "circuit_type", limit=MAX_CIRCUIT_TYPE),
-        port_bps=r.mbps("port_mbps"), down_bps=r.mbps("down_mbps"), up_bps=r.mbps("up_mbps"),
+        port_bps=port, down_bps=down, up_bps=up,
         capacity_override_bps=r.integer("capacity_override_bps", 1),
         public_dashboard=bool(r.boolean("public_dashboard_eligible")),
         display_rank=r.integer("display_rank", 0, 1_000_000), comment=fields.comment(r),

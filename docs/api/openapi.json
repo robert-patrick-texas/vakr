@@ -144,7 +144,7 @@
                 "type": "null"
               }
             ],
-            "description": "Download rate (inbound), in Mb/s.",
+            "description": "Download rate (inbound), in Mb/s; null takes the port speed.",
             "title": "Down Mbps"
           },
           "editable": {
@@ -241,7 +241,7 @@
                 "type": "null"
               }
             ],
-            "description": "Upload rate (outbound), in Mb/s.",
+            "description": "Upload rate (outbound), in Mb/s; null takes the port speed.",
             "title": "Up Mbps"
           },
           "updated_at": {
@@ -372,6 +372,7 @@
                 "type": "null"
               }
             ],
+            "description": "Download rate (inbound); null takes the port speed.",
             "title": "Down Mbps"
           },
           "enterprise_circuit_id": {
@@ -422,6 +423,7 @@
                 "type": "null"
               }
             ],
+            "description": "The circuit's port speed. One rate alone needs it.",
             "title": "Port Mbps"
           },
           "sticky": {
@@ -465,6 +467,7 @@
                 "type": "null"
               }
             ],
+            "description": "Upload rate (outbound); null takes the port speed.",
             "title": "Up Mbps"
           },
           "version": {
@@ -3408,7 +3411,7 @@
         "type": "object"
       },
       "InterfaceOut": {
-        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    circuit_hid: The circuit's key in hirdir, if any (META-016).\n    carrier: Circuit carrier.\n    carrier_hid: The carrier's key in hirdir, if any.\n    carrier_circuit_id: Carrier circuit ID.\n    enterprise_circuit_id: The enterprise's own circuit ID.\n    circuit_type: What kind of circuit it is.\n    port_mbps: The circuit's port speed in Mb/s.\n    down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.\n    up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
+        "description": "An interface's identity and operator metadata (12.5, META-011).\n\nAttributes:\n    id: Persistent interface UUID, independent of ``ifIndex``.\n    device_id: Its device.\n    if_index: Current ``ifIndex``, or ``None`` when not seen.\n    if_name: ``ifName``.\n    if_descr: ``ifDescr``.\n    if_alias: ``ifAlias``.\n    if_type: IANAifType number.\n    mac: ``ifPhysAddress``.\n    if_speed: ``ifSpeed`` in bit/s.\n    if_high_speed: ``ifHighSpeed`` in Mbit/s.\n    addresses: IP interface addresses.\n    lifecycle: Lifecycle state (LIFE-001).\n    managed_by: ``file`` or ``api`` (META-008).\n    interest: The tier that counts: ``high``, ``primary``, or ``secondary`` (E.42).\n    sticky: Pinned to the top of lists.\n    is_wan_circuit: Marked as a WAN circuit.\n    circuit_hid: The circuit's key in hirdir, if any (META-016).\n    carrier: Circuit carrier.\n    carrier_hid: The carrier's key in hirdir, if any.\n    carrier_circuit_id: Carrier circuit ID.\n    enterprise_circuit_id: The enterprise's own circuit ID.\n    circuit_type: What kind of circuit it is.\n    port_mbps: The circuit's port speed in Mb/s.\n    down_mbps: Download rate (inbound) in Mb/s; ``null`` takes the port speed.\n    up_mbps: Upload rate (outbound) in Mb/s; ``null`` takes the port speed.\n    capacity_override_bps: Operator capacity override.\n    display_rank: Ordering hint, lower first.\n    comment: Operator comment.\n    created_at: When the identity was created.\n    updated_at: When the record last changed.",
         "properties": {
           "addresses": {
             "items": {

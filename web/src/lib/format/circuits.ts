@@ -2,12 +2,13 @@
  * A WAN circuit's type and rates in words (META-007, E.41 #12).
  *
  * Rates are as the interface sees them: traffic is downloaded into an
- * interface and uploaded out of it. One rate alone counts in both
- * directions; the API leaves the other one blank.
+ * interface and uploaded out of it. A blank rate takes the circuit's port
+ * speed; the API leaves it blank.
  *
  * @example
  * ```ts
- * circuitRates(500, 50); // '500 Mb/s down (in), 50 Mb/s up (out)'
+ * circuitRates(500, 50, null); // '500 Mb/s down (in), 50 Mb/s up (out)'
+ * circuitRates(null, 40, 1000); // '1,000 Mb/s down (in), 40 Mb/s up (out)'
  * ```
  *
  * @packageDocumentation
@@ -51,15 +52,17 @@ export function megabits(mbps: number | null): string {
 }
 
 /**
- * Say what a circuit is limited to, and in which direction.
+ * Say what a circuit carries in each direction: a blank rate takes the port speed (E.41 #12).
  *
  * @param down - Download rate in Mb/s, into the interface.
  * @param up - Upload rate in Mb/s, out of the interface.
+ * @param port - The circuit's port speed in Mb/s.
  * @returns Both rates with their directions, one for both directions, or `—`.
  */
-export function circuitRates(down: number | null, up: number | null): string {
-	const one = down ?? up;
-	if (one === null) return megabits(null);
-	if (down === null || up === null || down === up) return `${megabits(one)} in both directions`;
-	return `${megabits(down)} down (in), ${megabits(up)} up (out)`;
+export function circuitRates(down: number | null, up: number | null, port: number | null): string {
+	const into = down ?? port;
+	const out = up ?? port;
+	if (into === null && out === null) return megabits(null);
+	if (into === out) return `${megabits(into)} in both directions`;
+	return `${megabits(into)} down (in), ${megabits(out)} up (out)`;
 }

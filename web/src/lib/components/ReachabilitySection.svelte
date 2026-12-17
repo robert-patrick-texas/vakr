@@ -54,6 +54,7 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} />`
 					<LatencyChart {position} rtt={view.rtt_unit} window={view.window} />
 				{/if}
 				<GraphDetails
+					title="Latency from {position.position}"
 					series={[position.median, position.loss, position.jitter]}
 					unit={view.rtt_unit}
 					unitFor={(s) => (s.metric === 'loss_pct' ? view.loss_unit : view.rtt_unit)}

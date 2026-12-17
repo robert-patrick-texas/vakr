@@ -60,6 +60,7 @@ def _fleet() -> Fleet:
         carrier_circuit_id="CKT-77",
         enterprise_circuit_id="ENT-9",
         down_bps=50_000_000,
+        up_bps=50_000_000,
     )
     fleet.interface(
         core, "Gi0/1/0", if_type=6, if_high_speed=100, annotation=wan, if_alias="ACME uplink"

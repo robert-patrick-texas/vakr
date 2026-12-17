@@ -139,11 +139,12 @@ def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     Raises:
         None
     """
-    return InterfaceAnnotation(interest=spec.tier, sticky=spec.sticky, is_wan_circuit=spec.wan,
-                               carrier=spec.carrier, carrier_circuit_id=spec.circuit,
-                               enterprise_circuit_id=spec.enterprise,
-                               circuit_type=spec.circuit_type, down_bps=_bps(spec.down_mbps),
-                               up_bps=_bps(spec.up_mbps))  # fmt: skip
+    return InterfaceAnnotation(
+        interest=spec.tier, sticky=spec.sticky, is_wan_circuit=spec.wan, carrier=spec.carrier,
+        carrier_circuit_id=spec.circuit, enterprise_circuit_id=spec.enterprise,
+        circuit_type=spec.circuit_type, port_bps=_bps(spec.port_mbps),
+        down_bps=_bps(spec.down_mbps), up_bps=_bps(spec.up_mbps),
+    )  # fmt: skip
 
 
 def _interface(device: Device, spec: IfaceSpec) -> Interface:

@@ -392,7 +392,7 @@ def test_cfg020_a_claim_may_not_contradict_the_circuit() -> None:
     give_circuit(store, store.edge, "Gi0/0/2")
     text = SAMPLE_INVENTORY + (
         '\n[[interface_annotations]]\ndevice = "edge1.example.net"\nifname = "Gi0/0/2"\n'
-        'sticky = true\ncarrier = "Other"\nup_mbps = 1\n')  # fmt: skip
+        'sticky = true\ncarrier = "Other"\ndown_mbps = 100\nup_mbps = 1\n')  # fmt: skip
     with pytest.raises(ClaimError, match="take carrier, up_mbps out of the entry"):
         claim_interface(store.factory, toml_doc(text), "edge1.example.net", "Gi0/0/2",
                         "cli:netops", CLOCK)  # fmt: skip
@@ -667,7 +667,7 @@ def test_e43_with_a_source_a_file_adds_no_record() -> None:
         ("sites[1].name", "hirdir adds the sites, and a site comes with its first device"),
         ("devices[2].name", "hirdir adds the devices"),
     ]
-    rows = parse_import(f"config_version = 4\n{new}".encode(), "bulk.toml", None, None)
+    rows = parse_import(f"config_version = 5\n{new}".encode(), "bulk.toml", None, None)
     with pytest.raises(InventoryError) as info:
         apply_import(store, rows, joined, "cli:netops", CLOCK)
     assert sorted(i.path for i in info.value.issues) == [

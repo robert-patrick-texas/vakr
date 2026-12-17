@@ -84,7 +84,7 @@ $ sudo vakr config edit inventory.toml
 not saved: no service would start with this inventory.toml: 1 problem(s)
 Edit it again? No drops your changes. [Y/n]: y
 saved /etc/vakr/inventory.toml; the old file is in /var/lib/vakr/config-backups/20261215T091500-0600
-configuration valid: 2 operator file(s), config_version 4
+configuration valid: 2 operator file(s), config_version 5
 next: run `sudo vakr inventory plan`, then `sudo vakr inventory apply`
 ```
 

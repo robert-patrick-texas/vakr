@@ -27,7 +27,7 @@ from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import RegionId, new_id
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.regions import Region, join_path
-from vakr.inventory.edits.fields import only_keys
+from vakr.inventory.edits.fields import only_keys, over
 from vakr.inventory.edits.file_texts import file_advice, stored_snapshot
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit
@@ -153,7 +153,7 @@ class RegionEditor:
             names = RegionNames(before.tree)
             retired = bool(edits.pop("retired")) if "retired" in edits else region.retired
             stored = region_table(region, names.write(region.parent_id))
-            entry = parse_region_edit(stored | edits)
+            entry = parse_region_edit(over(stored, edits))
             details = region_details(region, entry, retired, names)
             fields = [d.split(":", 1)[0].removesuffix(" changed") for d in details]
             require_api_owner("region", region, fields, self._upstream)

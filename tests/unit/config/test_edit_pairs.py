@@ -18,7 +18,7 @@ from vakr.config.edit_check import OperatorFile, check_content, find_file
 from vakr.config.start_check import start_problem
 from vakr.paths import InstallPaths
 
-V = "config_version = 4\n"
+V = "config_version = 5\n"
 KEYWORDS = "[[interface_classification.keywords]]\n"
 MISTAKES = {
     "invalid TOML": "oops\n",

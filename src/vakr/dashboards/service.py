@@ -30,6 +30,7 @@ Example:
 from dataclasses import dataclass, replace
 
 from vakr.dashboards.references import check_references
+from vakr.domain.checks import direction_problem
 from vakr.domain.control import AuditEvent
 from vakr.domain.dashboard_widgets import Widget
 from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard, Visibility
@@ -56,6 +57,23 @@ class DashboardDraft:
     description: str
     refresh_s: int
     widgets: tuple[Widget, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a text-direction character in what an admin names (E.41 #19).
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            ValidationError: If the name or a widget's title has one.
+        """
+        titles = ((f"widgets[{i}].title", w.title) for i, w in enumerate(self.widgets))
+        for field, text in (("name", self.name), *titles):
+            if why := direction_problem(text):
+                raise ValidationError(f"{field} {why}", field=field)
 
 
 def _audit(uow: MetadataUnitOfWork, action: str, board: Dashboard, at: Dashboard | None,

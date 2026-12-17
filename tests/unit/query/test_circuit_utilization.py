@@ -166,19 +166,19 @@ def test_12_6_graphs_draw_two_lines_and_scale_each_direction(
 @pytest.mark.parametrize(
     ("note", "source"),
     [
-        (InterfaceAnnotation(down_bps=DOWN), "circuit rate"),
-        (InterfaceAnnotation(up_bps=DOWN), "circuit rate"),
-        (InterfaceAnnotation(port_bps=DOWN), "circuit port speed"),
+        (InterfaceAnnotation(down_bps=DOWN, up_bps=DOWN), ("circuit rate", "circuit rate")),
+        (InterfaceAnnotation(port_bps=DOWN), ("circuit port speed", "circuit port speed")),
+        (InterfaceAnnotation(port_bps=DOWN, up_bps=DOWN), ("circuit port speed", "circuit rate")),
     ],
 )
-def test_e41_one_stated_capacity_covers_both_directions(
-    note: InterfaceAnnotation, source: str
+def test_e41_a_blank_rate_takes_the_port_speed(
+    note: InterfaceAnnotation, source: tuple[str, str]
 ) -> None:
     """E.41 #12, #13: a full 100 Mb/s circuit on a 1 Gb/s port reads 100%; so does a tunnel's.
 
     Args:
-        note: A circuit with one stated rate.
-        source: The label the views show.
+        note: A circuit whose rates are 100 Mb/s each way, stated or from the port speed.
+        source: The labels the views show, in and out.
 
     Returns:
         None
@@ -196,4 +196,4 @@ def test_e41_one_stated_capacity_covers_both_directions(
         ("Gi0/0/2", 100.0, 10.0),
         ("Tu1", 100.0, 10.0),
     ]
-    assert {(r.in_capacity_source, r.out_capacity_source) for r in rows} == {(source, source)}
+    assert {(r.in_capacity_source, r.out_capacity_source) for r in rows} == {source}

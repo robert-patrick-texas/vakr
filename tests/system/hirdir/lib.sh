@@ -75,7 +75,7 @@ configure_source() {
     # configure_source NODE APPLY: [inventory.source], as docs/operations/inventory.md has it.
     # tee, because uutils install can't replace a file from /dev/stdin.
     on_in "$1" tee /etc/vakr/conf.d/60-hirdir.toml >/dev/null <<TOML || return 1
-config_version = 4
+config_version = 5
 
 [security]
 allowed_target_cidrs = ["${DEV_PREFIX}0/24"]

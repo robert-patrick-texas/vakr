@@ -354,9 +354,9 @@ def test_cred_002_logging_filter_redacts_records(install: Install, fake: FakeSec
     install.write(fake.file_text())
     provider = FileCredentialProvider(install.secrets_dir, policy=own_policy())
     provider.resolve(REF)
-    logger = logging.getLogger("vakr.test.credentials.corpus")
-    logger.propagate = False
-    logger.setLevel(logging.INFO)
+    # Outside the registry: pytest adds its own handler, which has no filter, to each
+    # registered logger that doesn't propagate, as this one is after its first run.
+    logger = logging.Logger("vakr.test.credentials.corpus", logging.INFO)
     capture = _Capture()
     capture.addFilter(RedactingFilter(provider.known_secrets))
     logger.addHandler(capture)
@@ -570,7 +570,7 @@ def test_ops_t02_a_secret_typed_in_the_wrong_place_does_not_reach_the_monitoring
     install.write((f'"{secret}" = "community"\n' if place == "key" else "") + fake.file_text())
     name = secret if place == "name" else "network-v2c"
     (config / "inventory.toml").write_text(
-        f'config_version = 4\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
+        f'config_version = 5\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
         f'credential = "{name}"\n'
     )
     if place == "option":

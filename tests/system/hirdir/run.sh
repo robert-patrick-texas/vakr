@@ -99,7 +99,7 @@ start_node() {
     boot "$1" "$2" "nftables iproute2 /tmp/vakr.deb" &&
         docker network connect --ip "$3" vakr-hirdir-dev "$(container_of "$1")" &&
         on_in "$1" install -D -m 0644 /dev/stdin /etc/vakr/conf.d/40-lab.toml \
-            <<<$'config_version = 4\n[polling]\ndefault_interval = "30s"' &&
+            <<<$'config_version = 5\n[polling]\ndefault_interval = "30s"' &&
         on "$1" install -m 0640 -o root -g vakr /work/fleet/credentials.toml \
             /etc/vakr/secrets/credentials.toml
 }

@@ -48,7 +48,8 @@ def test_mig002_a_devices_state_becomes_vakrs_own(tmp_path: Path) -> None:
     db = tmp_path / METADATA_FILE
     devices = [s.device(f"core-{state}", poll_address=f"{state}.example.net", own_admin_state=state)
                for state in AdminState]  # fmt: skip
-    circuit = InterfaceAnnotation(carrier="Example", circuit_type="mpls", down_bps=10**8)
+    circuit = InterfaceAnnotation(carrier="Example", circuit_type="mpls", down_bps=10**8,
+                                  up_bps=10**7)  # fmt: skip
     port, site = s.interface(devices[0].id, annotation=circuit), s.site()
 
     def fill(uow: MetadataUnitOfWork) -> None:

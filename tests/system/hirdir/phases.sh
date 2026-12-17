@@ -40,7 +40,7 @@ joining() {
     check "both nodes show vakr's own three devices Active" wait_until 300 all_active east
     check "somebody typed a circuit" wait_until 120 on east vakr interface annotate edge1 \
         GigabitEthernet0/0/0 --wan-circuit --carrier "Example Carrier" \
-        --carrier-circuit-id CKT/EXC-0002 --down-mbps 100
+        --carrier-circuit-id CKT/EXC-0002 --port-mbps 1000 --down-mbps 100
     edge=$(node east get edge1 id)
     joined=$(date +%s)
     for name in east west; do
@@ -73,9 +73,9 @@ polling_on() {
     check "west is cut off from lab-rtr-04" nft_drop west lab_west "${DEV_PREFIX}43"
     check "the circuit lands on both devices once they were discovered" \
         wait_until 240 lands CKT/EXC-0001
-    check "the A side has the rates as hirdir writes them" \
+    check "the A end has the rates as hirdir writes them" \
         says "CKT/EXC-0001 200 50" node east circuits lab-rtr-03
-    check "the Z side has them the other way round" says "CKT/EXC-0001 50 200" node east circuits lab-rtr-04
+    check "so has the Z end: no turn (E.43 #25)" says "CKT/EXC-0001 200 50" node east circuits lab-rtr-04
     check "the matched device missed no poll on either node" no_poll_missed "$edge" "$joined"
     check "west has the same inventory" wait_until 120 converged
 }

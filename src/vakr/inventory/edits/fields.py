@@ -25,9 +25,11 @@ Example:
 from collections.abc import Mapping
 from typing import Any
 
+from vakr.domain.checks import direction_problem
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document
+from vakr.inventory.parse_fields import Stored
 
 _RENAMES = {"interval_s": "interval", "discovery_interval_s": "discovery_interval",
             "is_wan_circuit": "wan_circuit", "public_dashboard": "public_dashboard_eligible",
@@ -49,6 +51,28 @@ def without_none(table: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in table.items() if v is not None}
 
 
+def over(stored: Mapping[str, Any], changes: Mapping[str, Any]) -> dict[str, Any]:
+    """Lay a change over a stored record's table.
+
+    A stored name that the change keeps is marked ``Stored``, so only a name the change
+    gives is judged for its text direction (E.41 #19), as only a new name is for ``>``
+    (E.41 #6). Otherwise such a name, which hirdir may decide, would refuse every edit.
+
+    Args:
+        stored: The record as a table.
+        changes: The fields that change; ``None`` clears a field.
+
+    Returns:
+        dict[str, Any]: The table to parse.
+
+    Raises:
+        None
+    """
+    merged = dict(stored) | dict(changes)
+    return {k: Stored(v) if isinstance(v, str) and v == stored.get(k) and direction_problem(v)
+            else v for k, v in merged.items()}  # fmt: skip
+
+
 def _issues(exc: InventoryError, prefix: str) -> InventoryError:
     """Re-root the parser's paths (``devices[0].address``) at the edit's own fields.
 
@@ -66,13 +90,16 @@ def _issues(exc: InventoryError, prefix: str) -> InventoryError:
     return InventoryError(exc.source, found)
 
 
-def parse_one(key: str, table: Mapping[str, Any], source: str) -> InventoryFile:
+def parse_one(
+    key: str, table: Mapping[str, Any], source: str, *, partial: bool = False
+) -> InventoryFile:
     """Parse one edit table as the only table of an inventory document.
 
     Args:
         key: The array it belongs to, such as ``sites``.
         table: The fields; ``None`` values are left out.
         source: Names the edit in messages.
+        partial: The caller judges an annotation's rates with what the change names.
 
     Returns:
         InventoryFile: The document, whose ``key`` entries hold just this one.
@@ -81,7 +108,7 @@ def parse_one(key: str, table: Mapping[str, Any], source: str) -> InventoryFile:
         InventoryError: Listing every problem by field.
     """
     try:
-        return parse_document({key: [without_none(table)]}, source)
+        return parse_document({key: [without_none(table)]}, source, partial=partial)
     except InventoryError as exc:
         raise _issues(exc, f"{key}[0].") from None
 

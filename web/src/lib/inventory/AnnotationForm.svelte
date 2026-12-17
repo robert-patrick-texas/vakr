@@ -19,14 +19,14 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		['sticky', 'Sticky', 'Keep monitoring when discovery stops seeing it.'],
 		['wan_circuit', 'WAN circuit', 'Lists it with the WAN circuits.']
 	] as const;
-	const ONE_RATE = 'One rate alone counts in both directions.';
+	const BLANK_RATE = 'Blank: the port speed.';
 	const TEXTS = [
 		['carrier', 'Carrier', 'The company that provides the circuit.'],
 		['carrier_circuit_id', 'Carrier circuit ID', 'As the carrier writes it.'],
 		['enterprise_circuit_id', 'Enterprise circuit ID', 'Your own ID for the circuit.'],
-		['down_mbps', 'Download rate, in (Mb/s)', `Traffic into this interface. ${ONE_RATE}`],
-		['up_mbps', 'Upload rate, out (Mb/s)', `Traffic out of this interface. ${ONE_RATE}`],
-		['port_mbps', 'Circuit port speed (Mb/s)', 'Counts in both directions when no rate is set.'],
+		['down_mbps', 'Download rate, in (Mb/s)', `Traffic into this interface. ${BLANK_RATE}`],
+		['up_mbps', 'Upload rate, out (Mb/s)', `Traffic out of this interface. ${BLANK_RATE}`],
+		['port_mbps', 'Circuit port speed (Mb/s)', 'Each way. One rate alone needs it.'],
 		[
 			'capacity_override_bps',
 			'Capacity override (b/s)',

@@ -94,6 +94,8 @@ A device's page (**Graphs**) and a dashboard show one small graph for each inter
 - Table headers that sort are buttons: **Enter** sorts, the header says its order to screen readers, and the change is announced ("Sorted by Name, A to Z").
 - Graph ranges are a group of buttons; the chosen one is marked pressed.
 - Each graph has a text description, a table of exact values, and the point-by-point slider.
+- On a narrow screen, such as a phone, no page scrolls sideways. A table wider than the screen scrolls in its own box, which **Tab** reaches and the arrow keys scroll.
+- After a save, a retirement, or a change to many devices, the focus goes to the message that says what happened, or to the next control. It never falls back to the top of the page.
 - Statuses are read as words ("Down", "Unknown — collector unavailable"); the icons are decorative.
 - With "reduce motion" set in the operating system, nothing animates.
 
@@ -132,7 +134,7 @@ An admin adds a site with **Sites** → **Add a site**, and changes, retires, or
 
 - **A site `inventory.toml` manages** opens read-only, naming the file.
 - **Retire site** is offered only while no device names the site, retired devices included. Otherwise the page says how many do and links to them, so you can move them first. A device that `inventory.toml` manages moves only in that file, even when it is disabled ([inventory](inventory.md#adding-and-changing-sites-by-hand)). A retired site keeps its name, and no device can name it: the device form and **Move to site** leave it out. Filters, links, and dashboards that already name it show `<name> (retired)`.
-- **Show retired sites and regions** on the Sites page lists retired ones too, marked "Retired". Open one and choose **Restore site** or **Restore region** to use it again.
+- **Show retired sites and regions** on the Sites page lists retired ones too, marked "Retired". Open one and choose **Restore site** or **Restore region** to use it again. What you typed in its form stays, so you can save it after the restore. When someone else changed the record meanwhile, the form shows the newest version instead, as **Reload** does.
 - **Two regions may each have a site of one name.** vakr saves the second one and says so in a warning. Wherever a site shows, its region's path shows with it, such as `Americas > Central`, and every choice of a site has the path too. A site code belongs to one site: a taken one is refused, and the message names the other site.
 
 ## Adding and changing regions
@@ -161,11 +163,11 @@ The circuit's fields describe the circuit on this interface:
 | Carrier | The company that provides the circuit |
 | Carrier circuit ID | The carrier's ID, as the carrier writes it |
 | Enterprise circuit ID | Your own ID for the circuit, at most 100 characters |
-| Download rate, in | The rate of traffic into this interface, in Mb/s |
-| Upload rate, out | The rate of traffic out of this interface, in Mb/s |
-| Circuit port speed | The speed of the circuit's port, in Mb/s |
+| Download rate, in | The rate of traffic into this interface, in Mb/s. Blank: the port speed |
+| Upload rate, out | The rate of traffic out of this interface, in Mb/s. Blank: the port speed |
+| Circuit port speed | The speed of the circuit's port, in Mb/s, in each direction |
 
-- **One rate is enough** when the circuit is as fast one way as the other: it counts in both directions, and the blank field stays blank.
+- **A blank rate takes the port speed.** A circuit with a port speed of 1000 Mb/s and an upload rate of 40 downloads at 1000. One rate alone needs the port speed, or the other rate: the form names what to add.
 - **Rates** are 0.01 to 10,000,000 Mb/s, with two decimals at most.
 - **Utilization** in each direction is measured against the first of these that is set: the capacity override, the circuit's rate in that direction, the circuit port speed, then the speed the device reports. Every page names the one it used. Lists, WAN circuits, and rankings show two capacities, **in** and **out**, when they differ.
 

@@ -125,7 +125,7 @@ An interface's circuit annotation becomes hirdir's block of circuit fields:
 | `circuit_type` | from hirdir's list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other`. A team can edit that list, so vakr keeps another type as hirdir writes it | (none) |
 | `carrier`, `carrier_hid` | the primary carrier: a vendor's name and HID | `provider` |
 | `carrier_circuit_id` | the ID the primary carrier gives the circuit, as the carrier writes it | `circuit_id` |
-| `port_mbps`, `down_mbps`, `up_mbps` | the port's speed, and the download and upload rates the circuit is limited to, in Mbps, as the interface sees them. One rate alone applies in both directions. With none, the port's speed counts | `contracted_bps` |
+| `port_mbps`, `down_mbps`, `up_mbps` | the port's speed, and the download and upload rates the circuit is limited to, in Mbps, as the interface sees them. A blank rate takes the port's speed (note of 2026-12-16 below) | `contracted_bps` |
 
 `is_wan_circuit` stays. `capacity_override_bps` stays, as vakr's own override of the rate
 it computes utilization against.
@@ -139,9 +139,16 @@ an interface and uploaded out of it. So inbound traffic is compared with `down_m
 outbound traffic with `up_mbps`, on every interface. vakr has no `side`: an annotation
 belongs to one interface, so its rates are already that interface's own.
 
-hirdir keeps one record for both ends of a circuit, so there `down_mbps` is the rate toward
-the A side, and a blank rate means the port's speed. The pull translates: for an interface
-on the Z side it swaps the two rates, and it fills a blank one with the port's speed.
+hirdir keeps one record for both ends of a circuit, and a blank rate there means the port's
+speed.
+
+**Note of 2026-12-16** (the Architect). Until then vakr read hirdir's `down_mbps` as the
+rate toward the A side, so the pull swapped the two rates for an interface on the Z side.
+The swap is gone. hirdir's download is what an interface receives at every end of a circuit, so the pull takes the rates as given at the A
+end and the Z end alike. A blank rate takes the port speed, in vakr too: one rate alone no
+longer counts in both directions, and one rate with no port speed is refused. Migrations
+keep today's numbers ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1)
+decisions 12 and 18, E.43 decision 25).
 
 **Utilization is measured against the circuit's rate, not the port's speed** (the
 Architect, 2026-12-12). A full 100 Mb/s circuit on a 1 Gb/s port shows 100%, not 10%.
@@ -441,8 +448,8 @@ the discovery interval, named here before, is a day.
   migration of `region` texts and codes.
 - The three cases of a site that differs (decision 4), a first match that a person
   confirms, one that is not unique, and a bundle that holds an unregistered record.
-- Utilization against a circuit's rate in each direction, and the swap of the two rates
-  when a pull reads an interface on a circuit's Z side.
+- Utilization against a circuit's rate in each direction, and the same rates at the A end
+  and the Z end of a circuit (no swap since 2026-12-16).
 - Each row of the table in decision 4, alone and with a source, in the API, the CLI and
   the web UI; and a running vakr that joins hirdir.
 - The interface-name vectors.

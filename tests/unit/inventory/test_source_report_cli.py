@@ -56,7 +56,7 @@ from vakr.query.text import display_zone, shown
 from vakr.replication.role_record import PARTNER_FILE, write_json
 from vakr.service.units import INVENTORY_SERVICE, INVENTORY_TIMER
 
-SETTINGS = """config_version = 4
+SETTINGS = """config_version = 5
 [security]
 allowed_target_cidrs = ["192.0.2.0/24"]
 [inventory.source]
@@ -512,7 +512,7 @@ def test_meta023_a_report_that_cannot_start(
             'primary_url = "https://east.example.net:8443"\n')  # fmt: skip
     address = f'address = "{https_server.base}"\n'
     for text, why in (
-        (good + peer, "east.example.net"), ("config_version = 4\n", "no inventory source"),
+        (good + peer, "east.example.net"), ("config_version = 5\n", "no inventory source"),
         (good.replace(address, ""), "inventory.source.address: say where the report goes"),
         (good.replace('"hirdir-report"', '"nope"'), "no entry named 'nope'"),
     ):  # fmt: skip

@@ -4,9 +4,11 @@ The edit page of a site or a region: the form and the retire card on the stored 
 what the last save did (META-006, META-008, META-009, META-014, DB-003, UI-011; admins only).
 
 The form opens on the stored record and its version, and opens again on the
-new version after a save or a restore (`OpenedForm`). After a conflict,
-Reload reads the newer version. The retire card follows the stored record,
-so it counts what is still in it. A record that `inventory.toml` manages is read-only.
+new version after a save (`OpenedForm`). A restore puts the form on the new
+version but keeps what was typed in it, unless someone else saved in between.
+After a conflict, Reload reads the newer version. The retire card follows the
+stored record, so it counts what is still in it. A record that `inventory.toml`
+manages is read-only.
 
 Example: `<EditPlace noun="site" {record} where={(r) => r.region && `In ${r.region.path}.`} {form} {retire} />`
 -->
@@ -51,12 +53,12 @@ Example: `<EditPlace noun="site" {record} where={(r) => r.region && `In ${r.regi
 			{#key last}{#if last}<PlaceSaved {...last} />{/if}{/key}
 			<OpenedForm record={d} read={() => record.refetch()} onReloaded={reloaded}>
 				{#snippet children(opened, reload, open)}
-					{@const onSaved = (answer: R) => {
+					{@const shown = (answer: R, keep: boolean) => {
 						last = { record: answer, reloaded: false };
-						open(answer);
+						open(answer, keep);
 					}}
-					{@render form(opened, onSaved, reload)}
-					{@render retire(d, onSaved, reload)}
+					{@render form(opened, (answer) => shown(answer, false), reload)}
+					{@render retire(d, (answer) => shown(answer, true), reload)}
 				{/snippet}
 			</OpenedForm>
 		{/snippet}

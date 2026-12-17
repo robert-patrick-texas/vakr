@@ -1,4 +1,4 @@
-r"""Value-changing migration operations: value maps, unit scaling, conversion, splits.
+r"""Value-changing migration operations: value maps, unit scaling, conversion, splits, fills.
 
 Releases sometimes change what a setting means rather than where it lives:
 an enum value is renamed, seconds become milliseconds, or an integer becomes
@@ -186,6 +186,24 @@ def split(root: Node, params: Mapping[str, Any]) -> None:
     transform(root, {"key": targets[0]}, lambda _: parts[0])
     for previous, target, part in zip(targets, targets[1:], parts[1:], strict=False):
         set_after(root, previous, target, part)
+
+
+def fill(root: Node, params: Mapping[str, Any]) -> None:
+    """Give a key that is not set the value of another key, on the line below that key.
+
+    Args:
+        root: Document or table.
+        params: ``key`` to fill, and ``from``, the key whose value it takes.
+
+    Returns:
+        None
+
+    Raises:
+        TypeError: If ``key`` lies inside a non-table.
+    """
+    found = locate(root, params["from"])
+    if found is not None and locate(root, params["key"]) is None:
+        set_after(root, params["from"], params["key"], plain(found[0][found[1]]))
 
 
 def _as_list(value: Any, separator: str | None) -> list[Any]:

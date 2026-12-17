@@ -49,7 +49,7 @@ def parse_region(
     before, r = len(issues), TableReader(table, at, issues, REGION_KEYS)
     name = fields.name(r, "name", required=True)
     code = fields.name(r, "code", limit=MAX_REGION_CODE)
-    parent = fields.name(r, "parent", limit=MAX_REFERENCE)
+    parent = fields.name(r, "parent", limit=MAX_REFERENCE, refers=True)
     description, uuid = (r.text("description") or "").strip(), fields.uuid_value(r, "uuid")
     if name is None or len(issues) > before:
         return None

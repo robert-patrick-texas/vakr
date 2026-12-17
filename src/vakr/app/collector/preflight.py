@@ -97,7 +97,7 @@ def check_config(config_dir: Path) -> EffectiveConfig:
     except OSError as exc:
         where = exc.filename or config_dir
         raise PreflightError("config", f"cannot read {where} ({exc.strerror})") from None
-    if (problem := first_problem(config)) is not None:
+    if (problem := first_problem(config, config_dir)) is not None:
         label, lines = problem
         raise PreflightError("config", f"{label}: {'; '.join(lines)}")
     return config

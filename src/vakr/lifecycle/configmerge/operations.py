@@ -35,7 +35,7 @@ from typing import Any
 
 from .arrays import clear_repeats, tables_from
 from .migrations import Migration, MigrationError, Operation
-from .transforms import converted, mapped, scaled, split, transform
+from .transforms import converted, fill, mapped, scaled, split, transform
 from .tree import Node, drop_if_empty, ensure_table, find_node, locate, move_key
 
 _PATH_PARAMS = ("from", "key")
@@ -230,4 +230,5 @@ _HANDLERS: Mapping[str, Callable[[Node, Mapping[str, Any]], None]] = {
     ),
     "convert": lambda root, p: transform(root, p, lambda v: converted(v, p)),
     "split": split,
+    "fill": fill,
 }

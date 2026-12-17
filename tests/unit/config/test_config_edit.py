@@ -33,7 +33,7 @@ from vakr.lifecycle.update.units import Unit
 from vakr.paths import InstallPaths
 from vakr.service.units import UNITS
 
-V = "config_version = 4\n"
+V = "config_version = 5\n"
 DEVICE = f'{V}[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
 V2C = '[credentials.{}]\nversion = "2c"\ncommunity = "{}"\n'
 FILES = {

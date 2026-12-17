@@ -75,7 +75,7 @@ def start_problem(
         config = EffectiveConfig(found.nested(), found.sources)
         if lines := _hidden(config, services):
             return "file hidden from the services by ProtectHome=yes", lines
-        if problem := first_problem(config):
+        if problem := first_problem(config, config_dir):
             return f"configuration invalid: {problem[0]}", problem[1]
     except OSError as exc:
         where = exc.filename or folder
@@ -98,10 +98,10 @@ def rule_problems(config: EffectiveConfig) -> dict[str, list[str]]:
     Raises:
         None
     """
-    from vakr.config.cross_checks import RULES  # the rules import vakr.config
+    from vakr.config.cross_checks import rules  # the rules import vakr.config
 
     found = {"hidden inventory": _hidden(config, _services(running_only=False, every=True))}
-    return found | {label: rule(config) for label, rule in RULES}
+    return found | {label: rule(config) for label, rule in rules()}
 
 
 def _hidden(config: EffectiveConfig, services: dict[str, Unit]) -> list[str]:

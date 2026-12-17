@@ -29,7 +29,7 @@ from vakr.paths import InstallPaths
 from vakr.policy.errors import PolicyError
 from vakr.service.units import UNITS
 
-DEVICE = 'config_version = 3\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
+DEVICE = 'config_version = 5\n[[devices]]\nname = "r1"\naddress = "192.0.2.1"\n'
 BAD_RATE = '[[interface_annotations]]\ndevice = "r1"\nifname = "Gi0/0"\ndown_mbps = 20000000000\n'
 BAD_FILES = {
     "inventory.toml": (DEVICE + BAD_RATE, "down_mbps: must be from 0.01 to 10,000,000 Mb/s"),
@@ -601,10 +601,10 @@ def test_e10_the_services_refuse_to_start_with_more_than_ten_years_of_retention(
         None
     """
     file = root.config_dir / "config.toml"
-    file.write_text(f"config_version = 4\n[telemetry]\n{key} = 3653\n")
+    file.write_text(f"config_version = 5\n[telemetry]\n{key} = 3653\n")
     assert check_config(root.config_dir).get(f"telemetry.{key}") == 3653
     assert main(["config", "validate"]) == 0
-    file.write_text(f"config_version = 4\n[telemetry]\n{key} = 3654\n")
+    file.write_text(f"config_version = 5\n[telemetry]\n{key} = 3654\n")
     problem = f"{file}:3: telemetry.{key}: must be at most 3653"
     with pytest.raises(PreflightError) as refused:
         check_config(root.config_dir)

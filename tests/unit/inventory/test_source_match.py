@@ -550,7 +550,7 @@ def test_e43_a_typed_circuit_that_differs_is_confirmed_by_itself() -> None:
     a, z = (world.note(p) for p in ends)
     assert (a.carrier, a.down_bps, a.up_bps, a.sticky, a.is_wan_circuit) == (
         "Example Carrier", 200_000_000, 100_000_000, True, True)  # fmt: skip
-    assert (z.down_bps, z.up_bps) == (100_000_000, 200_000_000)
+    assert (z.down_bps, z.up_bps) == (200_000_000, 100_000_000)  # E.43 #25: no turn at Z
 
 
 def test_cfg024_adopt_opens_every_field_and_stops_nothing() -> None:

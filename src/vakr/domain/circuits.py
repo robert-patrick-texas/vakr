@@ -119,6 +119,29 @@ def mbps_number(bps: int | None) -> float | None:
     return None if mbps is None else float(mbps)
 
 
+def lone_rate(
+    port_bps: int | None, down_bps: int | None, up_bps: int | None
+) -> tuple[str, str] | None:
+    """Find one rate with no port speed, which leaves the blank direction nothing (E.41 #12).
+
+    Args:
+        port_bps: The circuit's port speed.
+        down_bps: The download rate.
+        up_bps: The upload rate.
+
+    Returns:
+        tuple[str, str] | None: The key of the rate given alone and the message, or
+        ``None`` when the rates are fine.
+
+    Raises:
+        None
+    """
+    if port_bps is not None or (down_bps is None) == (up_bps is None):
+        return None
+    alone, other = ("down_mbps", "up_mbps") if up_bps is None else ("up_mbps", "down_mbps")
+    return alone, f"needs port_mbps or {other}: a blank rate takes the port speed"
+
+
 def require_rate(bps: object, field: str) -> None:
     """Require a stored rate that a person could have typed; ``None`` is blank.
 

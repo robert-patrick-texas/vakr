@@ -89,7 +89,7 @@ def test_cfgm002_only_an_annotation_changes(
     assert [a.interest for a in old.annotations] == MARKS  # read through the migration
     assert main(["config", "upgrade"]) == 0, capsys.readouterr().err
     now = {name: (root.config_dir / name).read_text() for name in files}
-    assert now == {name: text.replace("config_version = 3", "config_version = 4").replace(
+    assert now == {name: text.replace("config_version = 3", "config_version = 5").replace(
         'interest = "primary"  # our', 'interest = "high"  # our')
         for name, text in files.items()}  # fmt: skip
     new = parse_inventory(now["inventory.toml"].encode(), "inventory.toml")
@@ -110,7 +110,7 @@ def test_cfgm007_a_file_with_no_version_reads_primary_as_high() -> None:
     """
     body = INVENTORY.removeprefix("config_version = 3\n")
     bare = parse_inventory(body.encode(), "inventory.toml")
-    stated = parse_inventory(f"config_version = 4\n{body}".encode(), "inventory.toml")
+    stated = parse_inventory(f"config_version = 5\n{body}".encode(), "inventory.toml")
     assert bare.annotations[0].interest is InterestClass.HIGH
     assert stated.annotations[0].interest is InterestClass.PRIMARY
 

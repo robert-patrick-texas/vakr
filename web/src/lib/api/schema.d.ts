@@ -1310,7 +1310,7 @@ export interface components {
             device_id: string;
             /**
              * Down Mbps
-             * @description Download rate (inbound), in Mb/s.
+             * @description Download rate (inbound), in Mb/s; null takes the port speed.
              */
             down_mbps: number | null;
             /** Editable */
@@ -1349,7 +1349,7 @@ export interface components {
             tags: string[];
             /**
              * Up Mbps
-             * @description Upload rate (outbound), in Mb/s.
+             * @description Upload rate (outbound), in Mb/s; null takes the port speed.
              */
             up_mbps: number | null;
             /**
@@ -1376,7 +1376,10 @@ export interface components {
             circuit_type?: components["schemas"]["CircuitType"] | null;
             /** Comment */
             comment?: string | null;
-            /** Down Mbps */
+            /**
+             * Down Mbps
+             * @description Download rate (inbound); null takes the port speed.
+             */
             down_mbps?: number | null;
             /** Enterprise Circuit Id */
             enterprise_circuit_id?: string | null;
@@ -1387,7 +1390,10 @@ export interface components {
             high_priority?: boolean | null;
             /** @description The mark; null removes it. */
             interest?: components["schemas"]["InterestClass"] | null;
-            /** Port Mbps */
+            /**
+             * Port Mbps
+             * @description The circuit's port speed. One rate alone needs it.
+             */
             port_mbps?: number | null;
             /** Sticky */
             sticky?: boolean | null;
@@ -1396,7 +1402,10 @@ export interface components {
              * @description vakr tags; replaces the set.
              */
             tags?: string[] | null;
-            /** Up Mbps */
+            /**
+             * Up Mbps
+             * @description Upload rate (outbound); null takes the port speed.
+             */
             up_mbps?: number | null;
             /**
              * Version
@@ -2772,8 +2781,8 @@ export interface components {
          *         enterprise_circuit_id: The enterprise's own circuit ID.
          *         circuit_type: What kind of circuit it is.
          *         port_mbps: The circuit's port speed in Mb/s.
-         *         down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.
-         *         up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.
+         *         down_mbps: Download rate (inbound) in Mb/s; ``null`` takes the port speed.
+         *         up_mbps: Upload rate (outbound) in Mb/s; ``null`` takes the port speed.
          *         capacity_override_bps: Operator capacity override.
          *         display_rank: Ordering hint, lower first.
          *         comment: Operator comment.

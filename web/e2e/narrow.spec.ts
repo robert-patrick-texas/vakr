@@ -63,6 +63,36 @@ for (const width of [320, 375]) {
 	});
 }
 
+test('UI-011: the device and interface pages fit 375 px; a wide table scrolls in its own box', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.setViewportSize({ width: 375, height: 900 });
+	const { devices, interfaces } = fixtures();
+	const device = `/devices/${devices['core1']}`;
+	const wide: string[] = [];
+	for (const path of [
+		device,
+		`${device}?view=graphs`,
+		`/interfaces/${interfaces['core1/Gi0/0/1']}`
+	]) {
+		await page.goto(path);
+		await settled(page);
+		const by = await excess(page);
+		if (by > 0) wide.push(`${path}: ${by} px`);
+	}
+	expect(wide).toEqual([]);
+	// The interface page is open. Its traffic summary is wider than the screen: the table keeps
+	// its header, and the keyboard reaches its box and scrolls it.
+	const box = page.getByRole('region', { name: 'Traffic: summary of each series' });
+	await expect(box.getByRole('columnheader')).toHaveCount(7);
+	expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+	await expect(box).toHaveAttribute('tabindex', '0');
+	await box.focus();
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(() => box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('UI-011: the longest name fits a wide screen too', async ({ page, request }) => {
 	const csrf = await adminCsrf(request);
 	const name = unique('e2e-').padEnd(255, 'x');

@@ -37,7 +37,7 @@ from tests.system.mpos.simdata import REPO, SIM_WHEELS, locked_wheel
 SILENT = 200
 """From this last octet on, nothing answers."""
 
-_SITE = """config_version = 4
+_SITE = """config_version = 5
 
 [[regions]]
 name = "Lab"
@@ -88,7 +88,7 @@ def write_fleet(out: Path, prefix: str) -> None:
               for name, host in ours.items()}  # fmt: skip
     (out / "inventory.toml").write_text(_SITE + "".join(blocks.values()))
     # hirdir names the site from now on. By its code, the file finds it under both names.
-    (out / "after.toml").write_text("config_version = 4\n"
+    (out / "after.toml").write_text("config_version = 5\n"
                                     + blocks["solo-rtr"].replace('"Alpha"', '"LBA"'))  # fmt: skip
     wheels = [locked_wheel(REPO / "uv.lock", name) for name in SIM_WHEELS]
     (out / "wheels.txt").write_text("".join(f"{url} {digest}\n" for url, digest in wheels))

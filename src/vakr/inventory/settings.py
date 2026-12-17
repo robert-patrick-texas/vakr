@@ -10,8 +10,8 @@ cannot be read is reported, never guessed around.
 runs: when the inventory file exists, it must parse and pass every check
 that does not need the metadata database. ``vakr inventory validate`` also
 checks the file against storage (CONF-008). The rule looks for the file in
-the installed configuration directory (relocated by ``VAKR_ROOT``), or at
-``inventory.file`` when that is set.
+the configuration directory that is checked (the installed one, relocated by
+``VAKR_ROOT``, or ``--config-dir``), or at ``inventory.file`` when that is set.
 
 Dependencies:
     vakr.credentials: The provider, for names only.
@@ -188,11 +188,13 @@ def places_note(config: EffectiveConfig, config_dir: Path) -> list[str]:
             "database"]  # fmt: skip
 
 
-def inventory_problems(config: EffectiveConfig) -> list[str]:
-    """``vakr config validate`` rule: the inventory file, if any, is valid.
+def inventory_problems(config: EffectiveConfig, config_dir: Path | None = None) -> list[str]:
+    """``vakr config validate`` rule: the inventory file, if any, is valid (E.26 #5).
 
     Args:
         config: The effective configuration.
+        config_dir: The configuration directory that ``config`` came from;
+            ``None`` for the installed one. Credential names are the installed node's.
 
     Returns:
         list[str]: One ``file: path: reason`` line per problem, with the file's whole path.
@@ -201,7 +203,7 @@ def inventory_problems(config: EffectiveConfig) -> list[str]:
         None
     """
     paths = InstallPaths.from_environment()
-    path = configured_path(config, paths.config_dir)
+    path = configured_path(config, config_dir or paths.config_dir)
     try:
         inv = read_inventory(path)
         if inv is None:

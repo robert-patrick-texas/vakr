@@ -76,8 +76,9 @@ def register_edits(actions: Any) -> None:
         note.add_argument(f"--{flag}")
     note.add_argument("--circuit-type", choices=[*(t.value for t in CircuitType), ""],
                       metavar="TYPE", help=", ".join(CircuitType))  # fmt: skip
-    rates = (("port", "the circuit's port speed"), ("down", "download rate, for inbound traffic"),
-             ("up", "upload rate, for outbound traffic"))  # fmt: skip
+    rates = (("port", "the circuit's port speed; one rate alone needs it"),
+             ("down", "download rate, for inbound traffic; blank takes the port speed"),
+             ("up", "upload rate, for outbound traffic; blank takes the port speed"))  # fmt: skip
     for flag, what in rates:
         note.add_argument(f"--{flag}-mbps", metavar="MBPS", help=f"{what}, in Mb/s")
     note.add_argument("--capacity-override-bps", help="capacity to use instead of ifSpeed")

@@ -147,7 +147,7 @@ check "and is gone, with the editor's own backup" \
 echo '[credentials.lab' >/tmp/editor.next
 check "a mistake is refused" edit 78 credentials.toml
 check "and the file is as it was" grep -q not-a-real-one "$SECRETS"
-printf 'config_version = 4\n[scheduler]\nworkers = 20\n' >/tmp/editor.next
+printf 'config_version = 5\n[scheduler]\nworkers = 20\n' >/tmp/editor.next
 check "it changes config.toml" edit 0 config.toml
 check "which stays 0640 root:vakr" owner_mode "$CONFIG" "640 root vakr"
 check "the old config.toml is in the backup" \

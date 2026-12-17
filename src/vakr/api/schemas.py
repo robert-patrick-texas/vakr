@@ -240,8 +240,8 @@ class InterfaceOut:
         enterprise_circuit_id: The enterprise's own circuit ID.
         circuit_type: What kind of circuit it is.
         port_mbps: The circuit's port speed in Mb/s.
-        down_mbps: Download rate (inbound) in Mb/s; blank stays ``null``.
-        up_mbps: Upload rate (outbound) in Mb/s; blank stays ``null``.
+        down_mbps: Download rate (inbound) in Mb/s; ``null`` takes the port speed.
+        up_mbps: Upload rate (outbound) in Mb/s; ``null`` takes the port speed.
         capacity_override_bps: Operator capacity override.
         display_rank: Ordering hint, lower first.
         comment: Operator comment.

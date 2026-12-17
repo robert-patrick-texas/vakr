@@ -16,11 +16,13 @@ Safety:
     Read-only. Messages name options and values, never secrets.
 
 Example:
-    >>> [label for label, _ in RULES][:2]
+    >>> [label for label, _ in rules()][:2]
     ['unsafe or invalid interface keyword', 'inconsistent scheduler settings']
 """
 
 from collections.abc import Callable
+from functools import partial
+from pathlib import Path
 
 from vakr.api.settings import api_problems
 from vakr.auth.settings import auth_problems
@@ -32,24 +34,42 @@ from vakr.inventory.settings import inventory_problems
 from vakr.inventory.source.settings import source_problems
 from vakr.scheduler.settings import scheduler_problems
 
-RULES: tuple[tuple[str, Callable[[EffectiveConfig], list[str]]], ...] = (
-    ("unsafe or invalid interface keyword", keyword_problems),
-    ("inconsistent scheduler settings", scheduler_problems),
-    ("inconsistent spool settings", spool_problems),
-    ("invalid inventory file", inventory_problems),
-    ("inconsistent inventory source settings", source_problems),
-    ("inconsistent auth settings", auth_problems),
-    ("invalid api settings", api_problems),
-    ("invalid node settings", node_problems),
-)
-"""``(what is wrong, rule)`` pairs, run in order; the first failing rule is reported."""
+type Rule = Callable[[EffectiveConfig], list[str]]
 
 
-def first_problem(config: EffectiveConfig) -> tuple[str, list[str]] | None:
+def rules(config_dir: Path | None = None) -> tuple[tuple[str, Rule], ...]:
+    """List the rules as ``(what is wrong, rule)`` pairs, in the order they run.
+
+    Args:
+        config_dir: The configuration directory whose inventory file is
+            checked (E.26 #5); ``None`` for the installed one.
+
+    Returns:
+        tuple[tuple[str, Rule], ...]: The pairs; the first failing rule is reported.
+
+    Raises:
+        None
+    """
+    return (
+        ("unsafe or invalid interface keyword", keyword_problems),
+        ("inconsistent scheduler settings", scheduler_problems),
+        ("inconsistent spool settings", spool_problems),
+        ("invalid inventory file", partial(inventory_problems, config_dir=config_dir)),
+        ("inconsistent inventory source settings", source_problems),
+        ("inconsistent auth settings", auth_problems),
+        ("invalid api settings", api_problems),
+        ("invalid node settings", node_problems),
+    )
+
+
+def first_problem(
+    config: EffectiveConfig, config_dir: Path | None = None
+) -> tuple[str, list[str]] | None:
     """Run the rules and return the first one that finds problems.
 
     Args:
         config: The effective configuration, already valid option by option.
+        config_dir: The configuration directory it came from; ``None`` for the installed one.
 
     Returns:
         tuple[str, list[str]] | None: What is wrong and one line per
@@ -58,7 +78,7 @@ def first_problem(config: EffectiveConfig) -> tuple[str, list[str]] | None:
     Raises:
         None
     """
-    for label, rule in RULES:
+    for label, rule in rules(config_dir):
         if problems := rule(config):
             return label, problems
     return None

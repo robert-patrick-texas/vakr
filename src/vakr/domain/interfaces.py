@@ -109,7 +109,7 @@ class InterfaceAnnotation:
         port_bps: The circuit's port speed, bits per second.
         down_bps: Download rate, for inbound traffic, bits per second.
         up_bps: Upload rate, for outbound traffic, bits per second. A blank rate
-            stays blank here; views read the other one (E.41 decision 12).
+            stays blank here; views take the port speed (E.41 decision 12).
         capacity_override_bps: Capacity to use instead of ``ifSpeed``.
         site_override: Site for this interface when it differs from the device's.
         public_dashboard: Eligible for public dashboards (invariant 12).

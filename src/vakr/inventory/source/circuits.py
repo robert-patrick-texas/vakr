@@ -1,7 +1,7 @@
 """Read a bundle's circuits, as hirdir has them (META-007, META-017, blueprint E.43).
 
-A circuit in hirdir is one record for both ends. ``landings`` turns it to the
-side of each interface that it lands on.
+A circuit in hirdir is one record for both ends. ``landings`` finds each
+interface that it lands on.
 
 Dependencies:
     vakr.inventory.source.places, records, rows, values: Bounds, records and reads.

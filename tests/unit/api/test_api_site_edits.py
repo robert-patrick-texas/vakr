@@ -14,15 +14,20 @@ Example:
     $ uv run pytest tests/unit/api/test_api_site_edits.py
 """
 
+from uuid import uuid7
+
 from fastapi.testclient import TestClient
 
 from tests.contract import contract_samples as samples
 from tests.unit.api.test_api_inventory_edits import fields_of, setup
 from vakr.api.schemas_sites import BulkOut, SiteRecordOut
 from vakr.config.node import NodeSettings
-from vakr.domain.enums import AdminState
+from vakr.domain.enums import AdminState, DeviceForm
+from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.paging import PageRequest
+from vakr.domain.source import HIRDIR, FromSource
 from vakr.inventory.model import FILE_OWNER
+from vakr.inventory.upstream import Upstream
 
 SITES, MOVE, RETIRE = "/api/v1/sites", "/api/v1/devices/move", "/api/v1/devices/retire"
 
@@ -177,3 +182,71 @@ def test_mpos003_a_peer_refuses_site_and_bulk_writes() -> None:
         assert (answer.status_code, answer.json()["code"]) == (409, "peer_read_only"), url
         assert "vakr-east.example.net" in answer.json()["message"]
     assert admin.get(f"{SITES}/{site.id}").status_code == 200
+
+
+def test_e41_19_a_name_with_a_direction_character_is_refused() -> None:
+    """E.41 #19, META-008: 422 for U+202E in a new name; a stored one stays and blocks no edit.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    stored = kit.fleet.add("sites", samples.site(f"dal{chr(0x202E)}1"))
+    bad = admin.post(SITES, json={"name": f"fra{chr(0x2067)}1"}, headers=csrf)
+    assert (bad.status_code, fields_of(bad)) == (422, ["body.name"])
+    assert "U+2067" in bad.text
+    assert admin.get(f"{SITES}/{stored.id}").status_code == 200
+    there = kit.fleet.add("devices", samples.device("edge9", site_id=stored.id,
+                                                    credential_ref="network-v2c"))  # fmt: skip
+    kept = admin.patch(f"/api/v1/devices/{there.id}", json={"version": 1, "comment": "x"},
+                       headers=csrf)  # fmt: skip
+    assert kept.status_code == 200, kept.text  # a reference only names what is stored
+    edit = admin.patch(f"{SITES}/{stored.id}", json={"version": 1, "name": stored.name,
+                                                     "description": "x"}, headers=csrf)  # fmt: skip
+    assert (edit.status_code, edit.json()["name"]) == (200, stored.name), edit.text
+    worse = admin.patch(f"{SITES}/{stored.id}", json={"version": 2, "code": f"D{chr(0x202E)}"},
+                        headers=csrf)  # fmt: skip
+    assert (worse.status_code, fields_of(worse)) == (422, ["body.code"])
+    fixed = admin.patch(f"{SITES}/{stored.id}", json={"version": 2, "name": "dal1"}, headers=csrf)
+    assert (fixed.status_code, fixed.json()["name"]) == (200, "dal1")
+
+
+def test_e41_19_a_stored_name_that_hirdir_decides_blocks_no_edit() -> None:
+    """E.41 #19, E.43, META-008: an edit judges only the names it gives.
+
+    hirdir decides a device's name and its circuit's carrier, and the pull doesn't check
+    them. So a stored U+202E there must not refuse a credential or a tier.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    kit.context.upstream = Upstream("https://hirdir.example.net")
+    name = f"edge{chr(0x202E)}1"
+    said = FromSource(name, "edge1.example.net", uuid7(), "Example Ops", DeviceForm.STACK,
+                      AdminState.ENABLED)  # fmt: skip
+    theirs = kit.fleet.device(name, managed_by=HIRDIR, hid=uuid7(), from_source=said)
+    note = InterfaceAnnotation(
+        is_wan_circuit=True, carrier=f"Example{chr(0x202E)}ISP", circuit_hid=uuid7(),
+        carrier_hid=uuid7(), port_bps=10**9,
+    )  # fmt: skip
+    port = kit.fleet.interface(theirs, "Gi0/0/0", annotation=note)
+    body = {"version": 1, "credential": "network-v2c"}
+    device = admin.patch(f"/api/v1/devices/{theirs.id}", json=body, headers=csrf)
+    assert device.status_code == 200, device.text
+    url = f"/api/v1/interfaces/{port.id}/annotation"
+    version = admin.get(url).json()["version"]
+    tier = admin.patch(url, json={"version": version, "interest": "high"}, headers=csrf)
+    assert tier.status_code == 200, tier.text

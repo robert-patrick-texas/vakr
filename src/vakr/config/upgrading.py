@@ -162,6 +162,7 @@ def run_upgrade(args: argparse.Namespace) -> int:
     Raises:
         None
     """
+    from vakr.config.edit_records import sound_config  # it imports this module
     from vakr.query.settings import read_zone  # vakr.query imports vakr.config
 
     paths = InstallPaths.from_environment()
@@ -169,8 +170,8 @@ def run_upgrade(args: argparse.Namespace) -> int:
     catalog = project.catalog()
     now = datetime.now(read_zone(layout.config_dir)[0])  # the backup's name (ADR-039)
     try:
-        # An invalid configuration locates nothing, and the upgrade refuses it first.
-        config = EffectiveConfig(project.inspect(layout.config_dir).nested())
+        # A wrong inventory.file locates the default file, and the upgrade refuses it first.
+        config = sound_config(project.inspect(layout.config_dir))
         result = upgrade(catalog, project.migrations(), layout, project.backup_root(paths),
                          records=record_files(config, layout.config_dir), dry_run=args.dry_run,
                          include_outside=args.include_outside, now=now)  # fmt: skip

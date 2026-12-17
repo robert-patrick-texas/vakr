@@ -136,7 +136,7 @@ Error counters are always 32-bit, because IF-MIB defines no 64-bit error counter
 Utilization is a rate divided by a capacity. Inbound and outbound traffic each have their own. The capacity comes from the first available source in this order (RATE-008, Appendix E.41), and the UI names the one used:
 
 1. the capacity override;
-2. the circuit's rate in that direction: the download rate for inbound traffic, and the upload rate for outbound. One rate alone applies in both directions;
+2. the circuit's rate in that direction: the download rate for inbound traffic, and the upload rate for outbound. A blank rate takes the port speed, the next item;
 3. the circuit's port speed;
 4. `ifHighSpeed`, converted from Mb/s;
 5. `ifSpeed`.

@@ -7,7 +7,7 @@ that waits at the interface that it is on stays there.
 
 Dependencies:
     vakr.inventory.interface_names: How names compare (META-024).
-    vakr.inventory.source.landings: Each place, with its rates turned.
+    vakr.inventory.source.landings: Each place, with its rates.
     vakr.inventory.source.circuit_notes: An annotation with and without a circuit.
 
 Safety:
@@ -134,7 +134,7 @@ def _put(draft: Draft, landing: Landing, port: Interface, name: str) -> str | No
 
     Args:
         draft: The plan in the making.
-        landing: The circuit, turned to the interface.
+        landing: The circuit, landed on the interface.
         port: The interface.
         name: The device's name in hirdir.
 

@@ -258,7 +258,8 @@ def test_meta011_annotations_merge_with_the_alias_and_keep_description_tags() ->
     _, notes = editors(fleet)
     made = notes.annotate(iface.id, {"high_priority": True, "wan_circuit": True,
                                      "carrier": "Example Carrier", "down_mbps": 100,
-                                     "tags": ["uplink"]}, version=1, actor="alice")  # fmt: skip
+                                     "port_mbps": 1000, "tags": ["uplink"]},
+                          version=1, actor="alice")  # fmt: skip
     a = made.interface.annotation
     assert (a.interest, a.is_wan_circuit, a.carrier, a.down_bps) == (
         InterestClass.HIGH, True, "Example Carrier", 10**8)  # fmt: skip

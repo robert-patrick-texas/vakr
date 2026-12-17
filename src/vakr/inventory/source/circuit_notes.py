@@ -2,7 +2,7 @@
 
 Dependencies:
     vakr.domain.interfaces, decides: The annotation, and the fields that are a circuit's.
-    vakr.inventory.source.landings: A circuit, turned to the interface.
+    vakr.inventory.source.landings: A circuit, landed on the interface.
 
 Safety:
     Pure. A text that vakr can't store raises, so that its circuit waits alone.
@@ -61,7 +61,7 @@ def annotation(had: InterfaceAnnotation, landing: Landing) -> InterfaceAnnotatio
 
     Args:
         had: The stored annotation.
-        landing: The circuit, turned to this interface.
+        landing: The circuit, landed on this interface.
 
     Returns:
         InterfaceAnnotation: vakr's own fields with hirdir's circuit. A field that the

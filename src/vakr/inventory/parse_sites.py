@@ -48,7 +48,8 @@ def parse_site(
     """
     before, r = len(issues), TableReader(table, at, issues, SITE_KEYS)
     name, code = fields.name(r, "name", required=True), fields.name(r, "code")
-    region, zone = fields.name(r, "region", limit=MAX_REFERENCE), fields.name(r, "time_zone")
+    region = fields.name(r, "region", limit=MAX_REFERENCE, refers=True)
+    zone = fields.name(r, "time_zone")
     if zone is not None and not known_zone(zone):  # never localtime, the host's own zone
         r.problem("time_zone", f"{zone!r} is not an IANA timezone")
     description, uuid = (r.text("description") or "").strip(), fields.uuid_value(r, "uuid")

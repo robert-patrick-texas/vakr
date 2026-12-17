@@ -190,3 +190,26 @@ def test_e19_claim_and_review_commands(root: Path, capsys: pytest.CaptureFixture
     assert code == 0
     assert "no open identity reviews" in text
     assert _run(capsys, "interface", "review")[0] == 2
+
+
+def test_e41_19_a_name_with_a_direction_character_is_refused_in_the_file(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.41 #19, CONF-009: U+202E in a name is refused by its path, as the services refuse it.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    write_inventory(root / "etc/vakr", f'[[sites]]\nname = "dal{chr(0x202E)}1"\n')
+    why = "sites[0].name: must not contain U+202E, which changes the text direction"
+    code, text = _run(capsys, "inventory", "validate", "--dev")
+    assert (code, why in text) == (1, True), text
+    code, text = _run(capsys, "config", "validate")
+    assert (code, why in text) == (78, True), text

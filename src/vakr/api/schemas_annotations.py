@@ -55,9 +55,15 @@ class AnnotationPatch(BaseModel):
     carrier_circuit_id: Name | None = None
     enterprise_circuit_id: EnterpriseCircuitId | None = None
     circuit_type: CircuitType | None = None
-    port_mbps: Mbps | None = None
-    down_mbps: Mbps | None = None
-    up_mbps: Mbps | None = None
+    port_mbps: Mbps | None = Field(
+        default=None, description="The circuit's port speed. One rate alone needs it."
+    )
+    down_mbps: Mbps | None = Field(
+        default=None, description="Download rate (inbound); null takes the port speed."
+    )
+    up_mbps: Mbps | None = Field(
+        default=None, description="Upload rate (outbound); null takes the port speed."
+    )
     capacity_override_bps: Rate | None = None
     comment: Comment | None = None
     tags: Labels | None = Field(default=None, description="vakr tags; replaces the set.")
@@ -87,8 +93,12 @@ class AnnotationOut(BaseModel):
     enterprise_circuit_id: str | None
     circuit_type: str | None = Field(description="A type of vakr's list, or hirdir's own text.")
     port_mbps: float | None = Field(description="The circuit's port speed, in Mb/s.")
-    down_mbps: float | None = Field(description="Download rate (inbound), in Mb/s.")
-    up_mbps: float | None = Field(description="Upload rate (outbound), in Mb/s.")
+    down_mbps: float | None = Field(
+        description="Download rate (inbound), in Mb/s; null takes the port speed."
+    )
+    up_mbps: float | None = Field(
+        description="Upload rate (outbound), in Mb/s; null takes the port speed."
+    )
     capacity_override_bps: int | None
     comment: str
     tags: list[str] = Field(description="Tags added in vakr.")

@@ -41,6 +41,7 @@ from vakr.inventory.edits.checks import device_findings
 from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change, store_retire
 from vakr.inventory.edits.devices import ChecksSource
+from vakr.inventory.edits.fields import over
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.records import stored_device, stored_places
 from vakr.inventory.errors import InventoryError, Issue
@@ -156,7 +157,7 @@ def _moves(uow: MetadataUnitOfWork, found: list[Device], site: str | None, check
             same.append(device.id)
             continue
         try:
-            entry = parse_device(device_table(stored) | {"site": site})
+            entry = parse_device(over(device_table(stored), {"site": site}))
         except InventoryError as exc:
             problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in exc.issues]
             continue

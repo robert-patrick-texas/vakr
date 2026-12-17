@@ -139,12 +139,18 @@ TUNNEL = CapacityInputs(if_speed_bps=100_000, link_speed=False)
         pytest.param(GIG, CircuitRates(10**8, 2 * 10**7, 5 * 10**8),
                      (10**8, "circuit rate"), (2 * 10**7, "circuit rate"),
                      id="RATE-T08 inbound is the download, outbound the upload"),
+        pytest.param(GIG, CircuitRates(10**9, 4 * 10**7, 10**9),
+                     (10**9, "circuit rate"), (4 * 10**7, "circuit rate"),
+                     id="RATE-T08 port 1000, download 1000, upload 40"),
+        pytest.param(GIG, CircuitRates(up_bps=4 * 10**7, port_bps=10**9),
+                     (10**9, "circuit port speed"), (4 * 10**7, "circuit rate"),
+                     id="RATE-T08 a blank download takes the port speed: port 1000, upload 40"),
+        pytest.param(GIG, CircuitRates(down_bps=10**8, port_bps=5 * 10**8),
+                     (10**8, "circuit rate"), (5 * 10**8, "circuit port speed"),
+                     id="RATE-T08 a blank upload takes the port speed, not the download"),
         pytest.param(GIG, CircuitRates(down_bps=10**8),
-                     (10**8, "circuit rate"), (10**8, "circuit rate"),
-                     id="RATE-T08 a download rate alone covers both directions"),
-        pytest.param(GIG, CircuitRates(up_bps=10**8, port_bps=5 * 10**8),
-                     (10**8, "circuit rate"), (10**8, "circuit rate"),
-                     id="RATE-T08 an upload rate alone covers both, before the port speed"),
+                     (10**8, "circuit rate"), (10**9, "ifHighSpeed"),
+                     id="RATE-T08 one rate and no port speed: the other goes down the order"),
         pytest.param(GIG, CircuitRates(port_bps=5 * 10**8),
                      (5 * 10**8, "circuit port speed"), (5 * 10**8, "circuit port speed"),
                      id="RATE-T08 the circuit's port speed before ifHighSpeed"),
@@ -183,6 +189,22 @@ def test_rate_t08_each_direction(
     assert found is not None
     assert (found.inbound.bps, found.inbound.label) == inbound
     assert (found.outbound.bps, found.outbound.label) == outbound
+
+
+def test_rate_t08_one_rate_with_nothing_for_the_other_direction_is_no_capacity() -> None:
+    """RATE-008, E.41 #12: both directions are known, or neither; input refuses this case.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert utilization_capacity(TUNNEL, CircuitRates(down_bps=10**8)) is None
+    assert utilization_capacity(TUNNEL, CircuitRates(up_bps=10**8)) is None
 
 
 def test_rate_t10_the_collector_never_sees_a_circuit_rate() -> None:

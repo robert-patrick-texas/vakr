@@ -12,9 +12,11 @@ Example:
 """
 
 from dataclasses import replace
+from uuid import uuid7
 
 import pytest
 
+from tests.unit.api.test_api_inventory_edits import setup
 from tests.unit.inventory.bulk_fixtures import Seeded, apply_raw, plan_of, seeded, toml_doc
 from vakr.domain.enums import CircuitType
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
@@ -26,6 +28,7 @@ from vakr.inventory.export_render import export_csv, export_toml
 from vakr.inventory.import_file import parse_import
 from vakr.inventory.plan_interfaces import wanted_annotation
 from vakr.inventory.reads import device_interfaces
+from vakr.inventory.upstream import Upstream
 from vakr.ports.clock import SystemClock
 
 ROW = '[[interface_annotations]]\ndevice = "core9"\nifname = "Te1/0/1"\n'
@@ -133,7 +136,7 @@ def test_cfg014_every_way_in_refuses_the_same_values(key: str, value: str, why: 
 
 
 def test_cfg014_a_blank_rate_stays_blank_and_changes_read_in_mbps() -> None:
-    """CFG-014, E.41 #12: an edit of one rate never fills the other; changes say Mb/s.
+    """CFG-014, E.41 #12: an edit of one rate never fills the other in storage; changes say Mb/s.
 
     Args:
         None
@@ -145,15 +148,17 @@ def test_cfg014_a_blank_rate_stays_blank_and_changes_read_in_mbps() -> None:
         None
     """
     store, editor = with_editor()
-    made = editor.annotate(port_of(store).id, {"down_mbps": 50}, version=1, actor="alice")
-    assert made.changes == ("down_mbps: none -> 50",)
-    assert port_of(store).annotation == InterfaceAnnotation(down_bps=50_000_000)
+    made = editor.annotate(port_of(store).id, {"down_mbps": 50, "port_mbps": 100}, version=1,
+                           actor="alice")  # fmt: skip
+    assert made.changes == ("port_mbps: none -> 100", "down_mbps: none -> 50")
+    assert port_of(store).annotation == InterfaceAnnotation(port_bps=10**8, down_bps=50_000_000)
     again = editor.annotate(port_of(store).id, {"down_mbps": 1.54, "circuit_type": "mpls"},
                             version=2, actor="alice")  # fmt: skip
     assert again.changes == ("circuit_type: none -> mpls", "down_mbps: 50 -> 1.54")
     plan = apply_raw(store.factory, b"device,ifname,down_mbps\ncore9,Te1/0/1,\n", "n.csv")
     assert [c.details for c in plan.changes] == [("down_mbps: 1.54 -> none",)]
-    assert port_of(store).annotation == InterfaceAnnotation(circuit_type=CircuitType.MPLS)
+    assert port_of(store).annotation == InterfaceAnnotation(circuit_type=CircuitType.MPLS,
+                                                            port_bps=10**8)  # fmt: skip
 
 
 @pytest.mark.parametrize("kind", ["toml", "csv"])
@@ -170,7 +175,7 @@ def test_cfg014_an_export_reads_back_as_the_same_circuit(kind: str) -> None:
         None
     """
     store, _ = with_editor()
-    for note in (CIRCUIT, replace(CIRCUIT, up_bps=None, port_bps=None)):
+    for note in (CIRCUIT, replace(CIRCUIT, up_bps=None)):
         port = port_of(store)
         with store.factory() as uow:
             uow.interfaces.update(replace(port, annotation=note), writer=API_MANAGED)
@@ -182,3 +187,93 @@ def test_cfg014_an_export_reads_back_as_the_same_circuit(kind: str) -> None:
         (entry,) = parse_import(text.encode(), f"notes.{kind}", None, None).annotations
         assert wanted_annotation(entry) == note
         assert apply_raw(store.factory, text.encode(), f"notes.{kind}").changes == ()
+
+
+def test_meta007_one_rate_needs_the_port_speed_or_the_other_rate() -> None:
+    """META-007, CFG-014, E.41 #12: a blank rate takes the port speed, so one rate needs one.
+
+    A file, a CSV import and an edit (the API, the command line, the web UI) refuse it alike,
+    and name what to add. A CSV row without every rate column is judged with the stored rates.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store, editor = with_editor()
+    why = "down_mbps: needs port_mbps or up_mbps: a blank rate takes the port speed"
+    alone = "device,ifname,down_mbps\ncore9,Te1/0/1,100\n"  # nothing stored for the rest
+    for name, text in (("n.toml", f"config_version = 5\n{ROW}down_mbps = 100\n"),
+                       ("n.csv", "device,ifname,port_mbps,down_mbps,up_mbps\n"
+                                 "core9,Te1/0/1,,100,\n"), ("n.csv", alone)):  # fmt: skip
+        with pytest.raises(InventoryError, match=why):
+            plan_of(store.factory, text.encode(), name)
+    with pytest.raises(InventoryError, match="needs port_mbps or down_mbps") as caught:
+        editor.annotate(port_of(store).id, {"up_mbps": 40}, version=1, actor="alice")
+    assert [i.path for i in caught.value.issues] == ["up_mbps"]
+    made = editor.annotate(port_of(store).id, {"port_mbps": 1000, "up_mbps": 40}, version=1,
+                           actor="alice")  # fmt: skip
+    assert made.interface.annotation == InterfaceAnnotation(port_bps=10**9, up_bps=4 * 10**7)
+    assert apply_raw(store.factory, alone.encode(), "n.csv").changes  # the stored port speed counts
+    assert port_of(store).annotation == InterfaceAnnotation(port_bps=10**9, down_bps=10**8,
+                                                            up_bps=4 * 10**7)  # fmt: skip
+
+
+def test_meta007_an_import_judges_one_rate_with_the_stored_rates() -> None:
+    """META-007, CFG-014, E.38, E.41 #12: a TOML import and a CSV import judge one rate alike.
+
+    An import keeps the stored rates that a row leaves out, so a stored port speed covers
+    one rate in either format. A mistyped rate is named once, with no false lone-rate problem.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store, editor = with_editor()
+    editor.annotate(port_of(store).id, {"port_mbps": 1000, "up_mbps": 40}, version=1, actor="alice")
+    for name, text in (("n.toml", f"config_version = 5\n{ROW}up_mbps = 60\n"),
+                       ("n.csv", "device,ifname,up_mbps\ncore9,Te1/0/1,50\n")):  # fmt: skip
+        assert apply_raw(store.factory, text.encode(), name).changes, name
+    assert port_of(store).annotation == InterfaceAnnotation(port_bps=10**9, up_bps=5 * 10**7)
+    typo = b"device,ifname,port_mbps,down_mbps,up_mbps\ncore9,Te1/0/1,abc,100,\n"
+    with pytest.raises(InventoryError) as caught:
+        parse_import(typo, "n.csv", None, None)
+    assert [i.path for i in caught.value.issues] == ["row 2, column port_mbps"]
+
+
+def test_meta007_a_stored_rate_alone_blocks_no_other_field() -> None:
+    """META-007, E.41 #12, E.43: one rate alone is judged only when an edit names a rate.
+
+    hirdir decides a circuit's rates, so vakr can't fix one stored alone. It must not
+    refuse a change of the interface's tier.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    kit.context.upstream = Upstream("https://hirdir.example.net")
+    note = InterfaceAnnotation(is_wan_circuit=True, carrier="Example ISP", circuit_hid=uuid7(),
+                               carrier_hid=uuid7(), down_bps=10**8)  # fmt: skip
+    port = kit.fleet.interface(kit.fleet.device("lab1"), "Gi0/0/0", annotation=note)
+    url = f"/api/v1/interfaces/{port.id}/annotation"
+    version = admin.get(url).json()["version"]
+    tier = admin.patch(url, json={"version": version, "interest": "high"}, headers=csrf)
+    assert tier.status_code == 200, tier.text
+    rate = admin.patch(url, json={"version": tier.json()["version"], "port_mbps": 1000},
+                       headers=csrf)  # fmt: skip
+    assert rate.status_code == 409, rate.text  # hirdir decides the circuit

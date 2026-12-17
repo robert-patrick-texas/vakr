@@ -36,7 +36,7 @@ from vakr.inventory.source.kept import keep_record, read_record
 from vakr.lifecycle.configmerge import Issue, Origin
 from vakr.replication.role_record import PARTNER_FILE, ROLE_FILE, append_change, write_json
 
-AUTO = """config_version = 4
+AUTO = """config_version = 5
 [security]
 allowed_target_cidrs = ["192.0.2.0/24"]
 [inventory.source]
@@ -289,7 +289,7 @@ def test_cfg022_a_promotion_and_a_return_need_a_person_again(
     assert "since this node became the primary" in (read_record(state).held or "")
     append_change(state / ROLE_FILE, {"action": "promote", "at": "2020-01-01T00:00:00Z"})
     assert run(capsys, "sync", "--unattended")[0] == 0
-    configure(auto, "config_version = 4\n")
+    configure(auto, "config_version = 5\n")
     keep_record(state, held="something")
     assert run(capsys, "adopt")[0] == 0
     assert read_record(state).held is None
@@ -317,7 +317,7 @@ def test_e43_the_timer_does_nothing_on_a_peer_or_without_a_source(
     peer = ('[node]\nposition = "west"\nrole = "peer"\n'
             'primary_url = "https://east.example.net:8443"\n')  # fmt: skip
     for settings, why in ((AUTO.format(bundle=root / "bundle.json") + peer, "east.example.net"),
-                          ("config_version = 4\n", "no inventory source")):  # fmt: skip
+                          ("config_version = 5\n", "no inventory source")):  # fmt: skip
         configure(root, settings)
         code, out, err = run(capsys, "sync", "--unattended")
         assert (code, out.startswith("nothing to do: "), err) == (0, True, "")

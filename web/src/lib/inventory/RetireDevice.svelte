@@ -7,7 +7,8 @@ and identity history stay, and setting the admin state back to Enabled
 restores it. The first button only asks; the second, which names the
 device, sends `DELETE` with the version the page shows (DB-003). A
 refusal (a file manages the device, a peer node, a newer version) is said
-in words and announced. When a device from hirdir ends is for hirdir to say, so
+in words and announced. Each press leaves the keyboard on what it brought,
+as `RetirePlace` does (UI-011). When a device from hirdir ends is for hirdir to say, so
 there is no button for one, but a link (META-020).
 
 Example: `<RetireDevice record={record} />`
@@ -16,6 +17,7 @@ Example: `<RetireDevice record={record} />`
 	import { goto } from '$app/navigation';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
@@ -34,6 +36,16 @@ Example: `<RetireDevice record={record} />`
 	let asking = $state(false);
 	let refused = $state<Refusal | null>(null);
 
+	/**
+	 * Ask for the confirmation, or take the question back.
+	 *
+	 * @param on - Whether to ask.
+	 */
+	function ask(on: boolean): void {
+		asking = on;
+		void focusOn(on ? 'retire-yes' : 'retire-ask');
+	}
+
 	const retire = createMutation(() => ({
 		mutationFn: () =>
 			unwrap(
@@ -41,16 +53,18 @@ Example: `<RetireDevice record={record} />`
 					params: { path: { device_uuid: record.id }, query: { version: record.version } }
 				})
 			),
-		onSuccess: (answer: DeviceRecordOut) => {
+		onSuccess: async (answer: DeviceRecordOut) => {
 			for (const key of ['devices', 'device', 'device-record']) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}
 			announce(`Retired ${answer.name}.`);
-			void goto(deviceHref(answer.id));
+			await goto(deviceHref(answer.id));
+			await focusOn('main');
 		},
 		onError: (error: unknown) => {
 			refused = refusalOf(error, 'device');
 			announce(`Not saved. ${refused.summary}`);
+			void focusOn('retire-refused');
 		}
 	}));
 </script>
@@ -78,18 +92,23 @@ Example: `<RetireDevice record={record} />`
 			can restore it later.
 		</p>
 		{#if asking}
-			<button type="button" onclick={() => retire.mutate()} disabled={retire.isPending}>
+			<button
+				id="retire-yes"
+				type="button"
+				onclick={() => retire.mutate()}
+				disabled={retire.isPending}
+			>
 				Yes, retire {record.name}
 			</button>
-			<button type="button" onclick={() => (asking = false)}>Keep it</button>
+			<button type="button" onclick={() => ask(false)}>Keep it</button>
 		{:else}
-			<button type="button" onclick={() => (asking = true)} disabled={!record.editable}>
+			<button id="retire-ask" type="button" onclick={() => ask(true)} disabled={!record.editable}>
 				Retire device
 			</button>
 		{/if}
 	{/if}
 	{#if refused}
-		<div class="notice notice-red" role="alert">
+		<div id="retire-refused" class="notice notice-red" role="alert" tabindex="-1">
 			<strong>Not saved.</strong>
 			{refused.summary}
 			{#if refused.conflict}

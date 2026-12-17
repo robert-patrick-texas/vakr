@@ -37,7 +37,7 @@ from vakr.domain.ids import SiteId, new_id
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.edits.device_writes import Author
-from vakr.inventory.edits.fields import only_keys
+from vakr.inventory.edits.fields import only_keys, over
 from vakr.inventory.edits.file_texts import stored_snapshot
 from vakr.inventory.edits.ownership import require_api_owner
 from vakr.inventory.edits.records import audit
@@ -169,7 +169,7 @@ class SiteEditor:
             retired = bool(edits.pop("retired")) if "retired" in edits else site.retired
             regions = load_region_names(uow)
             region = regions.write(site.region_id)
-            entry = parse_site(site_table(site, region) | edits)
+            entry = parse_site(over(site_table(site, region), edits))
             details = site_details(site, entry, retired, regions)
             fields = [d.split(":", 1)[0].removesuffix(" changed") for d in details]
             require_api_owner("site", site, fields, self._upstream)

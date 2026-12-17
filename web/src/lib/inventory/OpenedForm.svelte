@@ -10,8 +10,13 @@ that Reload; a stale save is refused and offers it too. When the read fails,
 the form stays, and the page's own "Stale" notice says why.
 
 `children` gets the version the form is on, `reload`, and `open` to put the
-form on another version, such as a saved one. After a Reload the keyboard
-goes to the form, or where `onReloaded` puts it.
+form on another version, such as a saved one. `open(record, true)` keeps the
+form and what was typed in it, for a change that touched none of its fields,
+such as a restore. It keeps them only when that change is the one write since
+the form opened; otherwise the form opens anew, as Reload does (DB-003). The
+form must then read the version from its record as it changes, as the site and
+region forms do. After a Reload the keyboard goes to the form, or where
+`onReloaded` puts it.
 
 Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children(opened, reload, open)}…`
 -->
@@ -27,7 +32,7 @@ Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children
 		read: () => Promise<{ data: R | undefined; isSuccess: boolean }>;
 		/** The newest version was read, and the form is on it. */
 		onReloaded?: (record: R) => void;
-		children: Snippet<[opened: R, reload: () => void, open: (record: R) => void]>;
+		children: Snippet<[opened: R, reload: () => void, open: (record: R, keep?: boolean) => void]>;
 	}
 
 	const { record, read, onReloaded, children }: Props = $props();
@@ -39,13 +44,15 @@ Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children
 	let box: HTMLElement;
 
 	/**
-	 * Open the form anew.
+	 * Put the form on another version.
 	 *
-	 * @param version - The version to open it on.
+	 * @param version - The version to put it on.
+	 * @param keep - Keep the form and what was typed, instead of making it anew.
 	 */
-	function open(version: R): void {
+	function open(version: R, keep = false): void {
+		// After someone else's write as well, a kept form would send their values back as its own.
+		if (!keep || version.version !== opened.version + 1) times += 1;
 		opened = version;
-		times += 1;
 	}
 
 	/**

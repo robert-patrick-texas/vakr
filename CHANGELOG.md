@@ -52,6 +52,7 @@ A circuit's rates now mean the same at both ends, and a blank rate takes the por
 - **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, keeps its last copy of the inventory, and goes on polling (MPOS-003).
 - **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with 0.9.24. hirdir's pages still call download the rate toward the A side until its next release; vakr reads it as what each end receives.
 - **TypeScript 7.0.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-14). TypeScript 7.0 has no JavaScript API until 7.1. typescript-eslint 8.76.0 refuses it (lint), SvelteKit 3.5.3 reports `typescript_unsupported` and asks for TypeScript 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). None of them has moved since, so 7.0.2 was not tested again. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
+- **Node.js 26.15.1 is held back; the web UI is built with Node.js 26.15.0** (TOOLS-004, recorded 2026-12-17). This holds Node (web/.node-version) and Node (installed). 26.15.1 came out on the day of this release, before its official Docker image, in which the package builds the web UI. It is a regular patch release, not a security one, and the package never ships Node.js. It is applied as soon as the image is published.
 
 ## 0.9.0 - 2026-12-14
 

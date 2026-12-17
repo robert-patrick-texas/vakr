@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 from tests.unit.api.api_testkit import ApiKit
 from tests.unit.query.dashboard_testkit import DashboardFleet, dashboard_fleet
 from vakr.api.schemas_dashboards import DashboardOut
+from vakr.dashboards.service import DashboardDraft
 from vakr.domain.paging import PageRequest
 from vakr.domain.users import Role
 
@@ -247,3 +248,34 @@ def test_e41_19_a_dashboard_name_or_title_with_a_direction_character_is_refused(
     assert (refused.status_code, "widgets[0].title must not contain U+2066" in refused.text) == (
         422, True)  # fmt: skip
     assert admin.post(BOARDS, json=body(fleet), headers=csrf).status_code == 201
+
+
+def test_e41_19_a_dashboard_edit_judges_only_new_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """E.41 #19, UI-004: an edit judges a name or title only where it differs from the stored one.
+
+    A dashboard saved before the rule may hold U+200B in its name and a title. A change of
+    its refresh still goes through, while a new name with U+200B, or a stored title moved
+    into the name, is refused.
+
+    Args:
+        monkeypatch: Turns the check off for the one save from before the rule.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _kit, fleet, admin, csrf = setup()
+    hidden, title = f"NOC{chr(0x200B)}", f"Up{chr(0x200B)}links"
+    old = body(fleet, hidden)
+    old["widgets"][0]["title"] = title
+    with monkeypatch.context() as before_the_rule:
+        before_the_rule.setattr(DashboardDraft, "refuse_hidden", lambda *_args: None)
+        made = admin.post(BOARDS, json=old, headers=csrf).json()
+    url = f"{BOARDS}/{made['id']}"
+    kept = admin.patch(url, json={"version": 1, "refresh_s": 120}, headers=csrf)
+    assert kept.status_code == 200, kept.text
+    for name in (f"WAN{chr(0x200B)}", title):
+        moved = admin.patch(url, json={"version": 2, "name": name}, headers=csrf)
+        assert (moved.status_code, "name must not contain U+200B" in moved.text) == (422, True)

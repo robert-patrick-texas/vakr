@@ -153,7 +153,7 @@ inventory.toml: devices[3].credential: no SNMP credential named 'netwrok-v2c' in
 inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry from the file, which can't take this record over (CONF-008)
 ```
 
-`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. A name may not hold a character that changes the text direction, such as U+202E, because the name would then show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
+`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. A name may not hold a character that can't be seen, such as U+200B or U+202E, because two names would then look the same, or a name would show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
 
 ### Who owns a record
 

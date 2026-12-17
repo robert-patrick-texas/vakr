@@ -35,7 +35,6 @@ from uuid import UUID
 from vakr.domain.errors import ValidationError
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_DIRECTION = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")  # E.41 #19
 
 
 def require_uuid(value: object, field: str, *, optional: bool = False) -> None:
@@ -101,23 +100,6 @@ def require_name(value: object, field: str, *, optional: bool = False) -> None:
         raise ValidationError(f"{field} must not start or end with whitespace", field=field)
     if _CONTROL.search(value):
         raise ValidationError(f"{field} must not contain control characters", field=field)
-
-
-def direction_problem(text: str) -> str | None:
-    """Say why a name that a person types may not hold a text-direction character (E.41 #19).
-
-    Args:
-        text: The name as typed. Records do not check it, so a stored name still loads.
-
-    Returns:
-        str | None: The reason, or ``None`` when the name has none.
-
-    Raises:
-        None
-    """
-    if found := _DIRECTION.search(text):
-        return f"must not contain U+{ord(found[0]):04X}, which changes the text direction"
-    return None
 
 
 def require_text(value: object, field: str) -> None:

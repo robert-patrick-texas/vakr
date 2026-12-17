@@ -30,12 +30,12 @@ Example:
 from dataclasses import dataclass, replace
 
 from vakr.dashboards.references import check_references
-from vakr.domain.checks import direction_problem
 from vakr.domain.control import AuditEvent
 from vakr.domain.dashboard_widgets import Widget
 from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard, Visibility
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.errors import NotFoundError, ValidationError
+from vakr.domain.hidden import hidden_problem
 from vakr.domain.ids import AuditEventId, DashboardId, new_id
 from vakr.domain.ownership import API_MANAGED
 from vakr.ports.clock import Clock
@@ -58,21 +58,29 @@ class DashboardDraft:
     refresh_s: int
     widgets: tuple[Widget, ...]
 
-    def __post_init__(self) -> None:
-        """Refuse a text-direction character in what an admin names (E.41 #19).
+    def refuse_hidden(self, stored: Dashboard | None = None) -> None:
+        """Refuse a character that can't be seen in what an admin names (E.41 #19).
+
+        A name or title that the stored dashboard has already is not judged again, as
+        for inventory edits: a dashboard saved before the rule can still be changed.
 
         Args:
-            None
+            stored: The dashboard as stored, whose own name and titles are kept;
+                ``None`` for a new one.
 
         Returns:
             None
 
         Raises:
-            ValidationError: If the name or a widget's title has one.
+            ValidationError: If a new name or widget title has one.
         """
-        titles = ((f"widgets[{i}].title", w.title) for i, w in enumerate(self.widgets))
-        for field, text in (("name", self.name), *titles):
-            if why := direction_problem(text):
+        kept = {w.title for w in stored.widgets} if stored else set()
+        titles = [
+            (f"widgets[{i}].title", w.title, w.title in kept) for i, w in enumerate(self.widgets)
+        ]
+        same_name = stored is not None and self.name == stored.name
+        for field, text, was in (("name", self.name, same_name), *titles):
+            if not was and (why := hidden_problem(text)):
                 raise ValidationError(f"{field} {why}", field=field)
 
 
@@ -167,6 +175,7 @@ class DashboardService:
             DuplicateError: The name is taken (409).
             StorageError: If the metadata store fails.
         """
+        draft.refuse_hidden()
         now = self._clock.now_utc()
         board = Dashboard(new_id(DashboardId), draft.name, draft.description, draft.widgets,
                           draft.refresh_s, API_MANAGED, Visibility.PRIVATE, actor, now, actor,
@@ -204,6 +213,7 @@ class DashboardService:
             stored = uow.dashboards.get(dashboard_id)
             if stored is None:
                 raise NotFoundError("dashboard", dashboard_id)
+            draft.refuse_hidden(stored)
             changed = replace(stored, name=draft.name, description=draft.description,
                               refresh_s=draft.refresh_s, widgets=draft.widgets,
                               updated_by=actor, updated_at=self._clock.now_utc(),

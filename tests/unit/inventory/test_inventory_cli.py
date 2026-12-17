@@ -208,7 +208,7 @@ def test_e41_19_a_name_with_a_direction_character_is_refused_in_the_file(
         None
     """
     write_inventory(root / "etc/vakr", f'[[sites]]\nname = "dal{chr(0x202E)}1"\n')
-    why = "sites[0].name: must not contain U+202E, which changes the text direction"
+    why = "sites[0].name: must not contain U+202E, a character that can't be seen"
     code, text = _run(capsys, "inventory", "validate", "--dev")
     assert (code, why in text) == (1, True), text
     code, text = _run(capsys, "config", "validate")

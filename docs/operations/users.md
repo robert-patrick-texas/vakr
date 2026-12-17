@@ -32,7 +32,7 @@ sudo vakr setup
 | Option | Meaning |
 |---|---|
 | `--username NAME` | Skip the username question. |
-| `--display-name TEXT` | A longer name for this account. API v1 does not return it yet, so the web UI shows the username. It may not hold a character that changes the text direction, such as U+202E. |
+| `--display-name TEXT` | A longer name for this account. API v1 does not return it yet, so the web UI shows the username. It may not hold a character that can't be seen, such as U+200B or U+202E. |
 | `--add-admin` | Create another admin even though one exists. |
 
 Once an enabled admin exists, `vakr setup` refuses to run again, so a second run cannot quietly create an administrator. Use `vakr user add` for more accounts, or pass `--add-admin` if another admin really is what you want.

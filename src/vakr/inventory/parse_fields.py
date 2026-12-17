@@ -29,10 +29,10 @@ from enum import StrEnum
 from uuid import UUID
 
 from vakr.domain.addressing import require_poll_address
-from vakr.domain.checks import direction_problem
 from vakr.domain.circuits import RATE_FIELDS
 from vakr.domain.enums import AddressFamily
 from vakr.domain.errors import ValidationError
+from vakr.domain.hidden import hidden_problem
 from vakr.domain.ids import parse_uuid
 from vakr.domain.regions import MAX_NAME_LENGTH
 from vakr.lifecycle.configmerge.values import parse_duration
@@ -54,7 +54,7 @@ _FIELD = {"interval": "interval_s", "discovery_interval": "discovery_interval_s"
 class Stored(str):
     """A name read back from storage that an edit keeps; it is not judged again (E.41 #19).
 
-    Records don't check the text direction, so such a name still loads, and a source
+    Records don't check for characters that can't be seen, so such a name still loads, and a source
     such as hirdir may decide it. Only a name that a person gives now is judged.
     """
 
@@ -90,7 +90,7 @@ def name(
         required: Whether the key must be present.
         limit: Most characters.
         refers: The value names another record, which may be stored with a
-            text-direction character (E.41 #19), so the value may hold one too.
+            character that can't be seen (E.41 #19), so the value may hold one too.
 
     Returns:
         str | None: The name, or ``None`` when absent or invalid.
@@ -103,7 +103,7 @@ def name(
     if raw is not None and (not value or len(value) > limit or _CONTROL.search(value)):
         r.problem(key, f"must be 1-{limit} characters on one line")
         return None
-    if value and not refers and not isinstance(raw, Stored) and (why := direction_problem(value)):
+    if value and not refers and not isinstance(raw, Stored) and (why := hidden_problem(value)):
         r.problem(key, why)
         return None
     return value

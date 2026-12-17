@@ -25,7 +25,7 @@ Example:
 from collections.abc import Mapping
 from typing import Any
 
-from vakr.domain.checks import direction_problem
+from vakr.domain.hidden import hidden_problem
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document
@@ -55,7 +55,7 @@ def over(stored: Mapping[str, Any], changes: Mapping[str, Any]) -> dict[str, Any
     """Lay a change over a stored record's table.
 
     A stored name that the change keeps is marked ``Stored``, so only a name the change
-    gives is judged for its text direction (E.41 #19), as only a new name is for ``>``
+    gives is judged for characters that can't be seen (E.41 #19), as only a new name is for ``>``
     (E.41 #6). Otherwise such a name, which hirdir may decide, would refuse every edit.
 
     Args:
@@ -69,7 +69,7 @@ def over(stored: Mapping[str, Any], changes: Mapping[str, Any]) -> dict[str, Any
         None
     """
     merged = dict(stored) | dict(changes)
-    return {k: Stored(v) if isinstance(v, str) and v == stored.get(k) and direction_problem(v)
+    return {k: Stored(v) if isinstance(v, str) and v == stored.get(k) and hidden_problem(v)
             else v for k, v in merged.items()}  # fmt: skip
 
 

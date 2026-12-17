@@ -18,8 +18,9 @@ shell to compare:
   duplicate UUIDs);
 - ``digest``: the replicated metadata's digest, as the replication state
   answers it (MPOS-T05's convergence), run as the ``vakr`` user;
-- ``tiers``: per interest class, ``interest interfaces`` (MPOS-T06), and
-  ``port NAME``: the first interface of a device, by name.
+- ``tiers``: per interest class, ``interest interfaces`` (MPOS-T06),
+  ``port NAME``: the first interface of a device, by name, and
+  ``rates NAME PORT``: that interface's ``down_bps up_bps``.
 
 Dependencies:
     json, sqlite3, statistics, subprocess, uuid: Standard library.
@@ -55,6 +56,8 @@ QUERIES = {
     "tiers": "SELECT interest, count(*) FROM interface GROUP BY 1 ORDER BY 1",
     "port": "SELECT min(i.if_name) FROM interface i JOIN device d ON d.id = i.device_id "
             "WHERE d.name = ?",
+    "rates": "SELECT i.down_bps, i.up_bps FROM interface i JOIN device d ON d.id = i.device_id "
+             "WHERE d.name = ? AND i.if_name = ?",
 }  # fmt: skip
 """What MPOS-T06 reads of ``metadata.db``: plain SQL, which both releases answer."""
 
@@ -220,7 +223,8 @@ def main(argv: Sequence[str]) -> int:
     """Run one probe command.
 
     Args:
-        argv: ``status``, ``latency NAME``, ``rows``, ``digest``, ``tiers``, or ``port NAME``.
+        argv: ``status``, ``latency NAME``, ``rows``, ``digest``, ``tiers``, ``port NAME``,
+            or ``rates NAME PORT``.
 
     Returns:
         int: The command's status; 2 for a usage error.
@@ -237,10 +241,10 @@ def main(argv: Sequence[str]) -> int:
             return print_rows()
         case ["digest"]:
             return print_digest()
-        case ["tiers" | "port" as what, *values]:
+        case ["tiers" | "port" | "rates" as what, *values]:
             return print_metadata(QUERIES[what], *values)
-    print("usage: probe.py status | latency NAME | rows | digest | tiers | port NAME",
-          file=sys.stderr)  # fmt: skip
+    print("usage: probe.py status | latency NAME | rows | digest | tiers | port NAME"
+          " | rates NAME PORT", file=sys.stderr)  # fmt: skip
     return 2
 
 

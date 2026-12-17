@@ -3,8 +3,8 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "markdown-it-py==4.3.0",
-#     "mdit-py-plugins==0.7.0",
+#     "markdown-it-py==4.4.0",
+#     "mdit-py-plugins==0.8.0",
 # ]
 # ///
 """Build a static HTML site from every Markdown file in a directory tree.

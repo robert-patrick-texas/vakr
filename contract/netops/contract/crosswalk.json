@@ -2,7 +2,7 @@
  "about": "One row per concept that two or more projects use or would exchange. The state at the reviewed commits; a project updates its cells when it changes a field. Paths under lab-evidence/ are in the data-sharing review of 2026-12-11, which is kept outside this repository. Cells are [field path, status]. Status: I implemented (test or lab), T implemented, untested, D documented only, P planned, V derived, U unverified. A missing cell is absent. canonical names fields of contract/netops-exchange.schema.json as Entity.field; an empty list means the concept stays project-specific. Tags: alias, homonym, lossy, unit, identity, constraint, gap, local.",
  "reviewed": {
   "hirdir": "release-0.9.20 @ 8445eec",
-  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789",
+  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2",
   "sunstone": "main @ 1e437de",
   "karvi": "main @ 5b7a1c6",
   "lldp-runner": "main @ 7f74a82"
@@ -1543,9 +1543,10 @@
     "lab-evidence/vakr/42-api-interface-wan-current.json",
     "sunstone@1e437de:backend/src/sunstone/model.py:300",
     "vakr@e72b2de:src/vakr/logic/capacity.py:168",
-    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:139-143",
+    "vakr@6d4f9b2:docs/adr/ADR-037-inventory-from-hirdir.md:145-151",
     "vakr@0734789:src/vakr/domain/circuits.py:38",
-    "vakr@0734789:src/vakr/query/interface_capacity.py:77"
+    "vakr@6d4f9b2:src/vakr/logic/circuit_capacity.py:92-135",
+    "vakr@6d4f9b2:src/vakr/inventory/source/landings.py:152-178"
    ]
   },
   {
@@ -1585,7 +1586,7 @@
     "hirdir@8445eec:src/hirdir/db/models.py:1079-1096",
     "lab-evidence/hirdir/02-api-circuit.json",
     "lab-evidence/sunstone/02c-link-circuit-before.json",
-    "vakr@0734789:src/vakr/inventory/source/landings.py:155"
+    "vakr@6d4f9b2:src/vakr/inventory/source/landings.py:152-178"
    ]
   },
   {
@@ -1825,8 +1826,8 @@
     "vakr@e72b2de:src/vakr/query/interface_capacity.py:54-78",
     "lab-evidence/vakr/42-api-interface-wan-current.json",
     "sunstone@1e437de:backend/src/sunstone/live.py:58-67",
-    "vakr@5e14ed7:docs/adr/ADR-037-inventory-from-hirdir.md:139-143",
-    "vakr@0734789:src/vakr/query/interface_capacity.py:77"
+    "vakr@6d4f9b2:docs/adr/ADR-037-inventory-from-hirdir.md:145-151",
+    "vakr@6d4f9b2:src/vakr/logic/circuit_capacity.py:92-135"
    ]
   },
   {

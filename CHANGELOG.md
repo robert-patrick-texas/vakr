@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.11.0 - 2026-12-17
 
 A device can be put in a new state, Ping: vakr polls it with ICMP alone, and its SNMP polling and discovery stop until you change it back. A collector that is not healthy now says why, on the Admin and Collectors pages, in `vakr check health` and in its log. Three faults are fixed: a stack's packet counters, one bad value that cost a device all its counters, and a quick restart of vakr that left a gap unexplained.
 
@@ -33,7 +33,10 @@ A device can be put in a new state, Ping: vakr polls it with ICMP alone, and its
 
 ### Additional Notes
 
-- The update changes `metadata.db` to schema 15 (metadata migration 0015, MIG-002), so that vakr's own state can be `ping`. No device changes. It leaves the configuration and `telemetry.db` as they are.
+- The update changes `metadata.db` to schema 15 (metadata migration 0015, MIG-002), so that vakr's own state can be `ping`. No device changes. It leaves the configuration and `telemetry.db` as they are. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
+- **With two positions:** update the primary, then the peer right after it. Until both run this release, the peer refuses the primary's metadata, keeps its last copy of the inventory, and goes on polling (MPOS-003).
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with 0.9.26.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.10.0 - 2026-12-16
 

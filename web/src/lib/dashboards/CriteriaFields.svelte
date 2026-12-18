@@ -11,7 +11,7 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 -->
 <script lang="ts">
 	import type { DeviceCriteriaIn, InterfaceCriteriaIn } from '#lib/api/types.ts';
-	import { TIER_VALUES, TIERS } from '#lib/format/tiers.ts';
+	import { GRAPHED_TIERS, TIERS } from '#lib/format/tiers.ts';
 	import type { FilterOptions } from '#lib/state/filters.ts';
 
 	interface Props {
@@ -79,11 +79,11 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 			value={iface.interest ?? ''}
 			onchange={(e) => {
 				const v = e.currentTarget.value;
-				setIface({ interest: TIER_VALUES.find((tier) => tier === v) ?? null });
+				setIface({ interest: GRAPHED_TIERS.find((tier) => tier === v) ?? null });
 			}}
 		>
 			<option value="">Any</option>
-			{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
+			{#each GRAPHED_TIERS as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
 		</select>
 		<label class="check">
 			<input

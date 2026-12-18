@@ -181,7 +181,7 @@ def test_meta016_a_device_is_found_by_its_hid(served: Served) -> None:
     served.kit.fleet.device("new1", poll_address="192.0.2.61", managed_by=HIRDIR, hid=ended.hid)
     assert rows(served.client, "devices", hid=str(ended.hid)) == ["new1"]  # the one in use
     facts = dict(served.client.get(f"/api/v1/devices/{served.theirs.id}").json()["facts"])
-    assert facts["Admin state"]["text"] == "disabled (hirdir decides)"
+    assert facts["Admin state"]["text"] == "disabled (by hirdir)"
     assert (facts["Operator"]["text"], facts["FQDN"]["text"]) == (
         "Example Ops", "edge1.example.net")  # fmt: skip
     own = dict(served.client.get(f"/api/v1/devices/{served.mine.id}").json()["facts"])

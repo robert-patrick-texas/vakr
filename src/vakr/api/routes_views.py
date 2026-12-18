@@ -18,7 +18,7 @@
   interfaces, regions, sites, carriers, circuits, tags, and groups; interface hits
   carry the UUIDs that open full history (UI-017).
 
-All need the operator role.
+All need the viewer role, which every role has.
 
 Dependencies:
     fastapi: Routing.

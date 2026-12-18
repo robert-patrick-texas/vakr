@@ -181,7 +181,7 @@ Guide: [two positions](operations/two-positions.md).
 
 Guides: [users](operations/users.md), [credentials](operations/credentials.md).
 
-- **Local accounts** with two roles. An admin manages accounts, inventory, policies, dashboards, kiosk tokens, rediscovery, and identity reviews. An operator reads everything and changes nothing.
+- **Local accounts** with three roles. An admin manages accounts, inventory, policies, dashboards, kiosk tokens, rediscovery, and identity reviews. An operator reads everything and sets a device's state, on any device, at any hour. A viewer, like a kiosk display, reads everything and changes nothing.
 - **Passwords** hashed with Argon2id, at least 15 characters (NIST SP 800-63B), and never accepted as command arguments.
 - **Sessions** end after 30 minutes idle or 12 hours in all. Failed logins are throttled per account and address.
 - **Audit records** of every change, with the operator who made it.
@@ -250,7 +250,7 @@ vakr was built to take over the jobs of [MRTG](https://oss.oetiker.ch/mrtg/) and
 | Several vantage points | One poller | A master with any number of slaves | Two complete positions that replicate each other |
 | Graphs | Fixed daily, weekly, monthly, and yearly images | Preset ranges, zoom, and multi-host graphs | Any range from 1 hour to 400 days, quality markers, exact-value tables, and CSV and JSON downloads |
 | Web interface | Static HTML pages and images rebuilt each run | A CGI program | A web application with search, filtering, rankings, dashboards, and kiosk displays |
-| Sign-in and roles | None (left to the web server) | None (left to the web server) | Local accounts with admin and operator roles, sessions, throttled logins, and audit records |
+| Sign-in and roles | None (left to the web server) | None (left to the web server) | Local accounts with admin, operator and viewer roles, sessions, throttled logins, and audit records |
 | Terminal UI | No | No | `vakr tui` and `vakr status` |
 | API | No | No | JSON API version 1 with an OpenAPI document |
 | Alerting | Thresholds (`ThreshMaxI` and others) that run a program | Built-in alert patterns that send mail or run a program | None built in, by design; `vakr check health` and Prometheus metrics feed CheckMK, Nagios, or Prometheus |

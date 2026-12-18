@@ -7,16 +7,17 @@ Offline/Retired. Filters, sort, page size, and density live in the URL; a
 change starts again at the first page. Browsing by region, site, tag, group,
 carrier, or admin state is the same list with that filter (UI-009), named
 at the top. `/devices?hid=`, the address that hirdir links to, opens the
-device with that key (META-016). The list refreshes every 30 s in place. Admins can select
-devices, on any page, and move them to a site or retire them at once (E.37). With
-hirdir as the inventory source, it adds the devices, and those can't be selected
-(META-020).
+device with that key (META-016). The list refreshes every 30 s in place. Operators and
+admins can select devices, on any page, and set their state at once (ADR-040); admins
+can also move them to a site or retire them (E.37). With hirdir as the inventory
+source, it adds the devices; those take a state, but a move or a retirement is
+hirdir's (META-020).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { canSetState, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
 	import AddedThere from '#lib/inventory/AddedThere.svelte';
 	import BulkDevices from '#lib/inventory/BulkDevices.svelte';
@@ -139,13 +140,13 @@ hirdir as the inventory source, it adds the devices, and those can't be selected
 			<span>Active: <strong>{d.counts.active}</strong></span>
 			<span>Offline/Retired: <strong>{d.counts.offline}</strong></span>
 		</p>
-		{@const own = d.rows.filter((r) => !r.source)}
-		{#if isAdmin() && (own.length > 0 || selected.length > 0)}
+		{#if canSetState() && (d.rows.length > 0 || selected.length > 0)}
 			<BulkDevices
-				rows={own}
+				rows={d.rows}
 				{selected}
 				{labels}
-				onSelectPage={(on) => own.forEach((r) => select(r, on))}
+				admin={isAdmin()}
+				onSelectPage={(on) => d.rows.forEach((r) => select(r, on))}
 				onClear={() => (selected = [])}
 			/>
 		{/if}
@@ -155,7 +156,7 @@ hirdir as the inventory source, it adds the devices, and those can't be selected
 			{compact}
 			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact)}
 			{selected}
-			onSelect={isAdmin() ? select : undefined}
+			onSelect={canSetState() ? select : undefined}
 		/>
 		<Pager
 			page={d.page}

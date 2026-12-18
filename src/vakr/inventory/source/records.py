@@ -256,6 +256,7 @@ class Bundle:
         tombstones: What has ended.
         unknown: At most 20 names of fields that the format doesn't have, such as
             ``devices.platform``, safe to log.
+        contract_version: The version of the format that the producer wrote, such as ``1.1.0``.
     """
 
     producer: str
@@ -270,3 +271,4 @@ class Bundle:
     circuits: tuple[SourceCircuit, ...] = ()
     tombstones: tuple[Tombstone, ...] = ()
     unknown: tuple[str, ...] = ()
+    contract_version: str = "1.0.0"

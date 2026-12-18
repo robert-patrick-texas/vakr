@@ -98,6 +98,7 @@ def test_mig001_fresh_install_creates_the_fixed_schema(tmp_path: Path) -> None:
         "ranking_projection",
         "replication",
         "interface_status",
+        "health_measures",
     ]
     assert manager.status().state is SchemaState.CURRENT
     assert raw(path, "PRAGMA application_id") == [(TELEMETRY_APPLICATION_ID,)]
@@ -156,8 +157,9 @@ def test_column_lists_match_the_migrated_ddl(tmp_path: Path) -> None:
     for family in NATIVE_FAMILIES:
         hot, day = f"{family}_hot", f"{family}_d20261001"
         assert _columns(store.path, hot) == list(all_columns(family))
-        if family in KEPT_FAMILIES:  # schema 4: never moved, keyed for per-interface reads
-            assert _primary_key(store.path, hot) == list(KEY_COLUMNS)
+        if family in KEPT_FAMILIES:  # never moved: status (schema 4), health (schema 5)
+            first = KEY_COLUMNS[:3] if family == "obs_ifstat" else ("ts_us", *KEY_COLUMNS[:2])
+            assert _primary_key(store.path, hot) == [*first, "observation_uuid"]
             assert not _columns(store.path, day)
             continue
         assert _columns(store.path, day) == list(KEY_COLUMNS + COLUMNS[family])

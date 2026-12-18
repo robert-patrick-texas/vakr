@@ -26,6 +26,7 @@ from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import (
     tables_named,
     write,
 )
+from vakr.adapters.sqlite.encoding import encode_time
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry, retention_policy
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import ObservationType
@@ -130,8 +131,12 @@ def test_ret001_whole_days_drop_behind_the_horizon(tmp_path: Path) -> None:
     assert report.native_cutoff == at(3, 12)
     assert report.native_removed == 35  # days 0-2 whole (30 rows) and day 3's 06:00 rows (5)
     assert backend.retention.native_horizon() == at(3, 12)
-    for family in ("iface", "icmp", "snmp", "poll", "health"):
+    for family in ("iface", "icmp", "snmp", "poll"):
         assert tables_named(store.path, f"obs_{family}_d") == [f"obs_{family}_d20261004"]
+    assert tables_named(store.path, "obs_health_d") == []  # kept in staging (E.45 #38)
+    kept = [r[0] for r in raw(store.path, "SELECT ts_us FROM obs_health_hot")]
+    assert kept
+    assert min(kept) >= encode_time(at(3, 12))  # retention deleted the older ones
     _catalog_matches_schema(store.path)
     assert raw(store.path, "PRAGMA freelist_count")[0][0] > 0  # pages freed for reuse, no VACUUM
     page = backend.query.read_raw(ObservationType.ICMP, dev, EVERYTHING, PageRequest())

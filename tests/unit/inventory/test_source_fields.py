@@ -162,6 +162,29 @@ def test_cfg020_a_device_takes_what_is_vakrs_own() -> None:
         ("admin_state", "saved, but the device stays maintenance, as hirdir says")]  # fmt: skip
 
 
+def test_e45_maintenance_on_a_ping_device_says_the_mark_holds() -> None:
+    """META-021, E.45 #1: hirdir says Ping; vakr's Maintenance still gives the mark.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    said = FromSource(hostname="edge1", admin_state=AdminState.PING)
+    device = from_hirdir(fleet, from_source=said)
+    editor = DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS)
+    done = editor.update(device.id, {"admin_state": "maintenance"}, version=1, actor="alice")
+    now = done.stored.device
+    assert (now.admin_state, now.in_maintenance) == (AdminState.PING, True)
+    mark = "saved: it has the Maintenance mark, but the device stays ping, as hirdir says"
+    assert [w.reason for w in done.warnings if w.path == "admin_state"] == [mark]
+
+
 def test_cfg020_a_device_of_hirdir_is_neither_retired_nor_moved_in_vakr() -> None:
     """CFG-020, META-009: alone or in bulk, one such device refuses the whole change.
 

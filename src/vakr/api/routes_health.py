@@ -7,11 +7,15 @@
   inventory and current-state pages still work (13.4); 503 ``not_ready``
   when metadata cannot be read. Anonymous callers see component names and
   states only. ``vakr check health`` probes this over the local socket.
-- ``GET /api/v1/health/detail`` (operator): the same with reasons, the
+- ``GET /api/v1/health/detail`` (viewer): the same with reasons, the
   release, the start time, and every collector's latest self-report.
   Collector and storage trouble is reported here as their own condition,
   never as targets being down (invariant 2).
-- ``GET /api/v1/version`` (operator): the release and API version.
+- ``GET /api/v1/version`` (viewer): the release and API version.
+- ``GET /api/v1/health/performance?range=1h|24h|7d`` (viewer): graphs of the
+  collectors' CPU and memory beside the host's, event-loop lag, polls late
+  and missed, and spool use; the slowest devices; and this API's slowest
+  recent requests (E.45 #41 to #43). A gap stays a gap, never zero.
 
 Dependencies:
     fastapi: Routing.
@@ -25,9 +29,10 @@ Example:
     ['/version', '/health/live']
 """
 
-from typing import Annotated
+import dataclasses
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
@@ -36,6 +41,7 @@ from vakr.api.responses import view_response
 from vakr.api.schemas import CheckInfo, HealthInfo, VersionInfo
 from vakr.domain.errors import StorageError
 from vakr.query import DeviceListRequest
+from vakr.query.health_perf import HealthPerfView
 from vakr.version import get_version
 
 router = APIRouter(tags=["health"])
@@ -44,10 +50,10 @@ Context = Annotated[ApiContext, Depends(get_context)]
 
 @router.get("/version", response_model=VersionInfo, summary="Running release")
 async def version(_: Viewer, context: Context) -> JSONResponse:
-    """Return the running release (operator).
+    """Return the running release (viewer).
 
     Args:
-        _: The caller (operator or admin).
+        _: The caller (any role).
         context: The services (this node's role and position).
 
     Returns:
@@ -143,12 +149,12 @@ async def ready(context: Context) -> JSONResponse:
     return view_response(HealthInfo(word, bare), status)
 
 
-@router.get("/health/detail", response_model=HealthInfo, summary="Component health (operator)")
+@router.get("/health/detail", response_model=HealthInfo, summary="Component health (viewer)")
 async def detail(_: Viewer, context: Context) -> JSONResponse:
     """Report every component with reasons and the collectors' self-reports.
 
     Args:
-        _: The caller (operator or admin).
+        _: The caller (any role).
         context: The services.
 
     Returns:
@@ -169,3 +175,30 @@ async def detail(_: Viewer, context: Context) -> JSONResponse:
     auth = CheckInfo("auth", "ok", "sessions, kiosk tokens, and CSRF keys loaded")
     info = HealthInfo(word, (*checks, auth), get_version(), context.started_at, collectors)
     return view_response(info, status)
+
+
+@router.get(
+    "/health/performance", response_model=HealthPerfView,
+    summary="The collectors' measures and the slowest work (viewer)",
+)  # fmt: skip
+async def performance(
+    _: Viewer,
+    context: Context,
+    range: Annotated[Literal["1h", "24h", "7d"], Query()] = "1h",  # noqa: A002
+) -> JSONResponse:
+    """Return the Health page's graphs, slowest devices, and slowest requests.
+
+    Args:
+        _: The caller (any role).
+        context: The services.
+        range: The graphs' range.
+
+    Returns:
+        JSONResponse: ``HealthPerfView``; 503 when a store cannot be read.
+
+    Raises:
+        StorageError: If a store cannot be read (answered 503).
+    """
+    view = await call(context.history.health.perf, range)
+    slow = context.metrics.requests.slowest(context.clock.now_utc())
+    return view_response(dataclasses.replace(view, requests=slow))

@@ -152,20 +152,16 @@ test('CFG-020: a circuit from hirdir is closed, and the rest of the annotation i
 	await expect(page.getByTestId('annotation-saved')).toContainText('comment changed');
 });
 
-test('E.43 #20: a device from hirdir can’t be selected for a move or a retirement', async ({
+test('E.45 #3: a device from hirdir can be selected, to set its state', async ({
 	page,
 	joined
 }) => {
 	await signIn(page, 'e2e-admin', joined.url);
-	await page.goto(`${joined.url}/devices`);
-	await settled(page);
-	await expect(page.getByRole('row').filter({ hasText: 'core1' })).toBeVisible();
-	await expect(page.getByLabel('Select core1')).toHaveCount(0);
-	await page.getByLabel('Select all 8 on this page').check();
-	await expect(page.getByTestId('bulk-devices-status')).toContainText('8 selected.');
 	await page.goto(`${joined.url}/devices?search=core1`);
 	await settled(page);
-	await expect(page.locator('section.bulk')).toHaveCount(0); // nothing here can be changed so
+	await page.getByLabel('Select core1', { exact: true }).check();
+	await expect(page.getByTestId('bulk-devices-status')).toContainText('1 selected.');
+	await expect(page.getByLabel('Set state')).toBeVisible(); // a move or a retirement is hirdir's
 });
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -118,12 +118,14 @@ class InterestClass(StrEnum):
 
     ``HIGH`` is High priority, for the few that everyone watches. ``PRIMARY``
     is the uplinks and transit of a device. ``SECONDARY`` is Other, the
-    default. All three are collected identically.
+    default. These three are collected identically. ``IGNORED`` is a
+    person's choice: vakr polls nothing of it (E.45 #17).
     """
 
     HIGH = "high"
     PRIMARY = "primary"
     SECONDARY = "secondary"
+    IGNORED = "ignored"
 
 
 class CircuitType(StrEnum):

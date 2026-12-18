@@ -40,6 +40,7 @@ from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.graph_build import interface_graph_view, unavailable_graph
+from vakr.query.health_perf import HealthQueries
 from vakr.query.history_context import (
     Subject,
     choose_collectors,
@@ -87,6 +88,7 @@ class HistoryQueries:
         self._telemetry = telemetry
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
+        self.health = HealthQueries(metadata, telemetry, self._settings, self._clock)  # E.45
 
     def _subject(
         self, interface_id: InterfaceId | None, device_id: DeviceId | None

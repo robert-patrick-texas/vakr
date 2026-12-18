@@ -39,7 +39,8 @@ from vakr.query.acceptance_causes import (
     refine,
     runs,
 )
-from vakr.query.acceptance_evidence import CollectorEvidence, DeviceEvidence
+from vakr.query.acceptance_collector import CollectorEvidence
+from vakr.query.acceptance_evidence import DeviceEvidence
 from vakr.query.acceptance_limits import US
 from vakr.query.acceptance_slots import (
     DEVICE_GAP_KINDS,

@@ -1,0 +1,71 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.1.0",
+  "producer": {
+    "system": "vakr",
+    "version": "0.12.0",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-17T15:01:00Z",
+  "mode": "full",
+  "sites": [
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000010",
+      "code": "exa",
+      "name": "exa",
+      "time_zone": "America/Chicago"
+    }
+  ],
+  "devices": [
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001",
+      "name": "exa-rtr-01",
+      "site_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000010",
+      "admin_state": "ping",
+      "management_addresses": [
+        {
+          "address": "192.0.2.10",
+          "primary": true
+        }
+      ],
+      "updated_at": "2026-12-17T14:00:00Z"
+    },
+    {
+      "id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001002",
+      "name": "exa-sw-01",
+      "site_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a000010",
+      "admin_state": "maintenance",
+      "management_addresses": [
+        {
+          "address": "192.0.2.11",
+          "primary": true
+        }
+      ],
+      "updated_at": "2026-12-17T14:00:00Z"
+    }
+  ],
+  "device_observations": [
+    {
+      "device_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001",
+      "observed_at": "2026-12-17T15:00:00Z",
+      "observed_status": "online",
+      "own_admin_state": "ping",
+      "positions": [
+        {
+          "position": "primary",
+          "reachable": true,
+          "rtt_ms": 1.8,
+          "loss_pct": 0
+        }
+      ],
+      "stale": false
+    },
+    {
+      "device_id": "0193a8f0-1d2e-7b30-9c4d-5e6f7a001002",
+      "observed_at": "2026-12-17T15:00:00Z",
+      "own_admin_state": "maintenance",
+      "stale": false
+    }
+  ]
+}

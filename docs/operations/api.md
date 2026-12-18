@@ -71,17 +71,17 @@ The installation key `/var/lib/vakr/auth.key` is created on the first start if `
 
 ## Who may do what
 
-There are two roles ([users](users.md)). Every endpoint checks the caller's role itself (blueprint 3.1); hiding a button is never the only control.
+There are three roles: viewer, operator and admin ([users](users.md), [ADR-040](../adr/ADR-040-device-state-runtime.md)). Every endpoint checks the caller's role itself (blueprint 3.1); hiding a button is never the only control. In the tables below, *viewer* means every role, and *operator* means operator or admin.
 
 | Caller | How it authenticates | Role |
 |---|---|---|
 | Anyone | nothing | Only `health/live`, `health/ready`, and `auth/login` |
 | A signed-in user | the session cookie from `POST /api/v1/auth/login` | The account's role |
-| A kiosk display | the kiosk cookie from `POST /api/v1/auth/kiosk`, or `Authorization: Bearer vkk_...` | operator, always |
-| A process on the node | the Unix socket | By account: root and members of `vakr-admin` are admin, members of `vakr-view` and `vakr` are operator, anyone else is refused on every endpoint |
+| A kiosk display | the kiosk cookie from `POST /api/v1/auth/kiosk`, or `Authorization: Bearer vkk_...` | viewer, always |
+| A process on the node | the Unix socket | By account: root and members of `vakr-admin` are admin, members of `vakr` are operator, members of `vakr-view` are viewer, anyone else is refused on every endpoint |
 | The partner node of a two-position pair | `Authorization: Bearer vkr_...`, a replication token this node issued (`sudo vakr replication token create`) | none: only `/api/v1/replication/*`, and 403 `replication_only` everywhere else ([two positions](two-positions.md)) |
 
-Operators read everything the API offers. Admins can also change things: sites, devices and interface annotations, identity-review decisions, rediscovery, dashboards, and kiosk tokens. On a peer node every change but sign-in and kiosk tokens is refused with 409 `peer_read_only`, naming the primary ([two positions](two-positions.md#what-a-peer-refuses)). An anonymous request to a protected endpoint gets 401, and a role that lacks the permission gets 403. Both use the error envelope below.
+Viewers read everything the API offers. Operators also set a device's state: `POST /api/v1/devices/state`, and a `PATCH` of a device that changes `admin_state` alone, on any device; a body that changes more gets 403. Admins can also change everything else: sites, devices and interface annotations, identity-review decisions, rediscovery, dashboards, and kiosk tokens. On a peer node every change but sign-in and kiosk tokens is refused with 409 `peer_read_only`, naming the primary ([two positions](two-positions.md#what-a-peer-refuses)). An anonymous request to a protected endpoint gets 401, and a role that lacks the permission gets 403. Both use the error envelope below.
 
 ## The local socket
 
@@ -158,17 +158,18 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 
 ## Endpoints
 
-"Operator" means operator or admin. The OpenAPI document has every parameter and answer shape.
+"Viewer" means every role, and "operator" means operator or admin. The OpenAPI document has every parameter and answer shape.
 
 | Method and path | Role | Answer |
 |---|---|---|
 | `GET /api/v1/health/live` | anyone | `{"status": "ok"}`; touches no database |
 | `GET /api/v1/health/ready` | anyone | `ready`, `degraded` (telemetry unavailable), or 503 `not_ready`; component names and states only |
-| `GET /api/v1/health/detail` | operator | Components with reasons, the release, the start time, every collector's self-report |
+| `GET /api/v1/health/detail` | viewer | Components with reasons, the release, the start time, every collector's self-report |
 | `GET /api/v1/health/checks` | admin | Every check of `vakr check health` but `api`, with its status and sentence, run as the API's account |
-| `GET /api/v1/trouble` | operator | Each collector on this node with a report at most 180 s old: its state and the reasons for it. Then the recent problems (device, what failed, when), newest first |
-| `GET /api/v1/version` | operator | `{"version": "<release>", "api": "v1"}` |
-| `GET /api/v1/metrics` | operator | vakr's self-metrics in Prometheus text format (`text/plain; version=0.0.4`): the API, the collector, the inventory, and the databases. See [self-metrics](metrics.md) |
+| `GET /api/v1/health/performance?range=1h\|24h\|7d` | viewer | The Health page's Performance part (E.45): graph views of the collectors' CPU and memory against the host's, event-loop lag, polls late and missed, and spool use (at most 720 points a series); the 20 slowest devices by their latest poll; this API's 20 slowest requests of the last 24 hours (route group, method, status, time, duration; never a path or query string) |
+| `GET /api/v1/trouble` | viewer | Each collector on this node with a report at most 180 s old: its state and the reasons for it. Then the recent problems (device, what failed, when), newest first |
+| `GET /api/v1/version` | viewer | `{"version": "<release>", "api": "v1"}` |
+| `GET /api/v1/metrics` | viewer | vakr's self-metrics in Prometheus text format (`text/plain; version=0.0.4`): the API, the collector, the inventory, and the databases. See [self-metrics](metrics.md) |
 | `POST /api/v1/auth/login` | anyone | The session (`kind`, `name`, `role`, `timezone`, `csrf_token`, `expires_at`, `idle_timeout_s`); sets the cookie |
 | `POST /api/v1/auth/logout` | a session | 204; clears the cookie |
 | `GET /api/v1/auth/session` | any caller | Who you are, your role, the master time zone (`timezone`, ADR-039), and for users the CSRF token and expiry; for a kiosk display the token's expiry |
@@ -177,62 +178,64 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/kiosk-tokens` | admin | Kiosk token records by label (label, creator, expiry, last use, `live`), never the tokens; paged |
 | `POST /api/v1/kiosk-tokens` | admin | `{"label": "noc-wall", "lifetime": "90d"}` (lifetime optional, 1 to 365 days): 201 with the record and the token, which no other answer ever holds; 409 for a taken label |
 | `DELETE /api/v1/kiosk-tokens/{kiosk_uuid}` | admin | 204; revokes the token, and every display holding it is refused from its next request |
-| `GET /api/v1/overview` | operator | The overview dashboard: device counts, health, high-priority and WAN rows, top utilization and errors, event feeds, filter choices (`window`) |
-| `GET /api/v1/devices` | operator | The device list in Attention, Active, Offline order, with counts and health; `search`, `bucket` (repeatable), `freshness` (repeatable: `fresh`, `stale`, `never`), `collector` (devices that position has evidence for), `sort` (`status`, `name`, `site`, `age`), `include_retired`, and `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` and `operator` (both compared whole), `circuit_hid`, `admin_state` to browse by grouping; `hid` finds one device by its key in hirdir; paged |
-| `GET /api/v1/devices/{device_uuid}` | operator | The device screen: facts, every position's verdict, warnings, the interface table |
-| `GET /api/v1/device-lookup?key=` | operator | The same device screen for an exact display name, else a device UUID, else a `hid`, as `vakr status DEVICE` takes it; `key` is 1 to 1,024 characters; 404 `not_found` when nothing matches |
-| `GET /api/v1/devices/{device_uuid}/interfaces` | operator | The device's interfaces, High priority first, then Primary; `search`, `sort`, `interest` (`high`; `primary`, which finds `high` too; or `secondary`), `unclassified` (not yet classified, META-013), `collector`; paged |
-| `GET /api/v1/devices/{device_uuid}/record` | operator | The device's editable record: the `[[devices]]` fields, `managed_by`, `managed_by_source`, `editable`, `closed_fields`, `version`, and what hirdir says of it (below) |
+| `GET /api/v1/overview` | viewer | The overview dashboard: device counts, health, high-priority and WAN rows, top utilization and errors, event feeds, filter choices (`window`) |
+| `GET /api/v1/devices` | viewer | The device list in Attention, Active, Offline order, with counts and health; `search`, `bucket` (repeatable), `freshness` (repeatable: `fresh`, `stale`, `never`), `collector` (devices that position has evidence for), `sort` (`status`, `name`, `site`, `age`), `include_retired`, and `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` and `operator` (both compared whole), `circuit_hid`, `admin_state` to browse by grouping; `hid` finds one device by its key in hirdir; paged |
+| `GET /api/v1/devices/{device_uuid}` | viewer | The device screen: facts, every position's verdict, warnings, the interface table |
+| `GET /api/v1/device-lookup?key=` | viewer | The same device screen for an exact display name, else a device UUID, else a `hid`, as `vakr status DEVICE` takes it; `key` is 1 to 1,024 characters; 404 `not_found` when nothing matches |
+| `GET /api/v1/devices/{device_uuid}/interfaces` | viewer | The device's interfaces, High priority first, then Primary; `search`, `sort`, `interest` (`high`; `primary`, which finds `high` too; `secondary`; or `ignored`, the only way to list Ignored interfaces, E.45), `unclassified` (not yet classified, META-013), `collector`; paged. Each row gives the `if_index` of the last discovery, for display only |
+| `GET /api/v1/devices/{device_uuid}/record` | viewer | The device's editable record: the `[[devices]]` fields, `managed_by`, `managed_by_source`, `editable`, `closed_fields`, `version`, and what hirdir says of it (below) |
 | `POST /api/v1/devices` | admin | Add a device (below): 201 with the record and any `warnings`; 422 naming each field |
-| `PATCH /api/v1/devices/{device_uuid}` | admin | `{"version": N, ...}` with the fields that change, `null` to clear one; 409 `managed_by_file` for a device the file manages or a field that hirdir decides, 409 `conflict` for a stale version |
+| `PATCH /api/v1/devices/{device_uuid}` | admin; operator for `admin_state` alone | `{"version": N, ...}` with the fields that change, `null` to clear one; 409 `managed_by_file` for a field that the file or hirdir decides (`admin_state` is open on every device, ADR-040), 409 `conflict` for a stale version; 422 when an operator names a retired device |
 | `DELETE /api/v1/devices/{device_uuid}` | admin | Retire the device (the soft delete): 200 with the retired record; optional `version` |
 | `POST /api/v1/devices/move` | admin | `{"devices": [...], "site": "dal1"}` (`null` for no site): give 1 to 500 devices one site, all or nothing; answers `changed` and `unchanged` |
-| `POST /api/v1/devices/state` | admin | `{"devices": [...], "admin_state": "ping"}`: give 1 to 500 devices vakr's own state (`enabled`, `maintenance`, `ping` or `disabled`), all or nothing; answers `changed` and `unchanged` |
+| `POST /api/v1/devices/state` | operator | `{"devices": [...], "admin_state": "ping"}`: give 1 to 500 devices of any source vakr's own state (`enabled`, `maintenance`, `ping` or `disabled`), all or nothing; answers `changed` and `unchanged`; only an admin names a retired device |
 | `POST /api/v1/devices/retire` | admin | `{"devices": [...]}`: retire 1 to 500 devices, all or nothing; answers `changed` and `unchanged` |
-| `GET /api/v1/devices/{device_uuid}/history/reachability` | operator | Latency, loss, jitter, and the per-probe smoke, one set per position (graph parameters below) |
-| `GET /api/v1/interfaces` | operator | Every interface; `search`, `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` and `operator` (both compared whole), `circuit_hid`, `wan`, `interest` (as above), `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
-| `GET /api/v1/interfaces/{interface_uuid}` | operator | Identity and annotations (names, `ifIndex`, speeds, addresses, lifecycle, and the circuit: `circuit_hid`, `carrier`, `carrier_hid`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`) plus current values from one position |
-| `GET /api/v1/interfaces/{interface_uuid}/history/traffic` | operator | Inbound and outbound bit/s per position, with the capacity as one reference line, or one for each direction when they differ |
-| `GET /api/v1/interfaces/{interface_uuid}/history/packets` | operator | Packets per second |
-| `GET /api/v1/interfaces/{interface_uuid}/history/errors` | operator | Errors per second |
-| `GET /api/v1/interfaces/{interface_uuid}/history/utilization` | operator | Percent of capacity; `available: false` for tunnels and other interfaces without a capacity; `notes` name the capacity |
-| `GET /api/v1/interfaces/{interface_uuid}/history/status` | operator | Admin and oper state as segments, last 7 days of the range |
-| `GET /api/v1/interfaces/{interface_uuid}/identity-history` | operator | Every identity decision, oldest first; paged |
+| `POST /api/v1/devices/batch` | admin | Add 1 to 500 devices from a list of names and addresses, with fields they share (below); `check_only` checks and adds nothing |
+| `GET /api/v1/devices/{device_uuid}/history/reachability` | viewer | Latency, loss, jitter, and the per-probe smoke, one set per position (graph parameters below) |
+| `GET /api/v1/interfaces` | viewer | Every interface; `search`, `site`, `region`, `tag`, `group`, `carrier`, `enterprise_circuit_id` and `operator` (both compared whole), `circuit_hid`, `wan`, `interest` (as above), `lifecycle`, `include_retired`, `unclassified`, `sort` (`priority`, `name`, `traffic`, `utilization`), `collector`; paged |
+| `GET /api/v1/interfaces/{interface_uuid}` | viewer | Identity and annotations (names, `ifIndex`, speeds, addresses, lifecycle, and the circuit: `circuit_hid`, `carrier`, `carrier_hid`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`) plus current values from one position |
+| `GET /api/v1/interfaces/{interface_uuid}/history/traffic` | viewer | Inbound and outbound bit/s per position, with the capacity as one reference line, or one for each direction when they differ |
+| `GET /api/v1/interfaces/{interface_uuid}/history/packets` | viewer | Packets per second |
+| `GET /api/v1/interfaces/{interface_uuid}/history/errors` | viewer | Errors per second |
+| `GET /api/v1/interfaces/{interface_uuid}/history/utilization` | viewer | Percent of capacity; `available: false` for tunnels and other interfaces without a capacity; `notes` name the capacity |
+| `GET /api/v1/interfaces/{interface_uuid}/history/status` | viewer | Admin and oper state as segments, last 7 days of the range |
+| `GET /api/v1/interfaces/{interface_uuid}/identity-history` | viewer | Every identity decision, oldest first; paged |
 | `POST /api/v1/interfaces/{interface_uuid}/identity-resolution` | admin | Answers an identity review (below) |
-| `GET /api/v1/interfaces/{interface_uuid}/annotation` | operator | The annotation: `interest` (the mark, or `null`), `keyword_interest` (what its description gives), `effective_interest` (the tier that counts), sticky, WAN, the circuit (as above), `capacity_override_bps`, comment, vakr `tags` apart from `description_tags`, `classified`, owner, `version` |
-| `PATCH /api/v1/interfaces/{interface_uuid}/annotation` | admin | `{"version": N, ...}` with the fields that change; `interest` is `high`, `primary`, `secondary`, or `null` for not marked; `high_priority` `true` means `high`, and `false` moves `high` to `primary` (META-011). Circuit rates are numbers in Mb/s with at most two decimals, such as `1.54`; `null` clears a field |
+| `GET /api/v1/interfaces/{interface_uuid}/annotation` | viewer | The annotation: `interest` (the mark, or `null`), `keyword_interest` (what its description gives), `effective_interest` (the tier that counts), sticky, WAN, the circuit (as above), `capacity_override_bps`, comment, vakr `tags` apart from `description_tags`, `classified`, owner, `version` |
+| `PATCH /api/v1/interfaces/{interface_uuid}/annotation` | admin | `{"version": N, ...}` with the fields that change; `interest` is `high`, `primary`, `secondary`, `ignored` (refused for an interface with a circuit), or `null` for not marked; `high_priority` `true` means `high`, and `false` moves `high` to `primary` (META-011). Circuit rates are numbers in Mb/s with at most two decimals, such as `1.54`; `null` clears a field |
 | `POST /api/v1/interfaces/tags` | admin | `{"interfaces": [...], "add": [...], "remove": [...]}`: vakr tags on 1 to 500 interfaces, all or nothing; answers `changed` and `unchanged` |
+| `POST /api/v1/devices/{device_uuid}/interfaces/tier` | admin | `{"interfaces": [...], "tier": "ignored"}`: one tier (`high`, `primary`, `secondary` or `ignored`) on 1 to 1,000 interfaces of the device, all or nothing; `"tier": null` takes Ignore away, back to the tier the description gives. An interface that `inventory.toml` governs is refused with 409 `managed_by_file`, and one with a circuit that the change would ignore with 422, each by `interfaces[n]`. Answers `changed` and `unchanged` (E.45) |
 | `POST /api/v1/devices/{device_uuid}/rediscovery` | admin | A manual rediscovery (below): 202 with the queued operation and `Location`, or 200 with the one already queued or running; 409 `refused` with the reason |
-| `GET /api/v1/operations` | operator | Admin operations newest first; `device`, `state` (repeatable); paged |
-| `GET /api/v1/operations/{operation_uuid}` | operator | One operation: state, requester, times, collector, and the result or the reason |
-| `GET /api/v1/identity-reviews` | operator | Open reviews with candidates, oldest first; `device`; paged |
-| `GET /api/v1/sites`, `/regions`, `/tags`, `/groups` | operator | Name-ordered pages; their UUIDs are the `site`, `region`, `tag`, `group` filters. Every site and region is listed, with `retired`. `/sites` takes `region` |
-| `GET /api/v1/sites/{site_uuid}` | operator | The site's editable record: the `[[sites]]` fields, `retired`, `devices` (how many devices name it, retired ones included), `managed_by`, `managed_by_source`, `editable`, `version` |
+| `GET /api/v1/operations` | viewer | Admin operations newest first; `device`, `state` (repeatable); paged |
+| `GET /api/v1/operations/{operation_uuid}` | viewer | One operation: state, requester, times, collector, and the result or the reason |
+| `GET /api/v1/identity-reviews` | viewer | Open reviews with candidates, oldest first; `device`; paged |
+| `GET /api/v1/sites`, `/regions`, `/tags`, `/groups` | viewer | Name-ordered pages; their UUIDs are the `site`, `region`, `tag`, `group` filters. Every site and region is listed, with `retired`. `/sites` takes `region` |
+| `GET /api/v1/sites/{site_uuid}` | viewer | The site's editable record: the `[[sites]]` fields, `retired`, `devices` (how many devices name it, retired ones included), `managed_by`, `managed_by_source`, `editable`, `version` |
 | `POST /api/v1/sites` | admin | Add a site (below): 201 with the record; 422 naming each field |
 | `PATCH /api/v1/sites/{site_uuid}` | admin | `{"version": N, ...}` with the fields that change, `null` to clear one; `"retired": false` restores a retired site; 409 `managed_by_file`, `conflict`, or `refused` |
 | `DELETE /api/v1/sites/{site_uuid}` | admin | Retire the site (the soft delete): 200 with the retired record; optional `version`; 409 `refused` while any device names it |
-| `GET /api/v1/regions/{region_uuid}` | operator | The region's editable record: the fields of the list, and `changes` and `warnings`, which are empty for a read |
+| `GET /api/v1/regions/{region_uuid}` | viewer | The region's editable record: the fields of the list, and `changes` and `warnings`, which are empty for a read |
 | `POST /api/v1/regions`, `PATCH` and `DELETE /api/v1/regions/{region_uuid}` | admin | Add, change, retire or restore a region (below) |
-| `GET /api/v1/collectors` | operator | Each polling position with its latest health report and spool level; paged |
-| `GET /api/v1/collectors/{collector_uuid}/health` | operator | One collector |
-| `GET /api/v1/rankings/utilization` | operator | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with the capacity in each direction (`in_capacity_bps`, `in_capacity_source`, `out_capacity_bps`, `out_capacity_source`), coverage and excluded interfaces |
-| `GET /api/v1/rankings/errors` | operator | Top N by valid error deltas, with errors per million packets when known |
-| `GET /api/v1/high-priority` | operator | The High priority interfaces in list order; paged |
-| `GET /api/v1/wan-circuits` | operator | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
-| `GET /api/v1/search?q=` | operator | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
-| `GET /api/v1/exports/interfaces/{interface_uuid}/history/{kind}` | operator | The graph as a CSV or JSON file (`format`); same parameters as the graph |
-| `GET /api/v1/exports/devices/{device_uuid}/history/reachability` | operator | Latency and loss as a file |
-| `GET /api/v1/exports/rankings/{utilization\|errors}` | operator | A ranking as a file |
+| `GET /api/v1/collectors` | viewer | Each polling position with its latest health report and spool level; paged |
+| `GET /api/v1/collectors/{collector_uuid}/health` | viewer | One collector |
+| `GET /api/v1/rankings/utilization` | viewer | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with the capacity in each direction (`in_capacity_bps`, `in_capacity_source`, `out_capacity_bps`, `out_capacity_source`), coverage and excluded interfaces |
+| `GET /api/v1/rankings/errors` | viewer | Top N by valid error deltas, with errors per million packets when known |
+| `GET /api/v1/high-priority` | viewer | The High priority interfaces in list order; paged |
+| `GET /api/v1/wan-circuits` | viewer | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
+| `GET /api/v1/search?q=` | viewer | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
+| `GET /api/v1/exports/interfaces/{interface_uuid}/history/{kind}` | viewer | The graph as a CSV or JSON file (`format`); same parameters as the graph |
+| `GET /api/v1/exports/devices/{device_uuid}/history/reachability` | viewer | Latency and loss as a file |
+| `GET /api/v1/exports/rankings/{utilization\|errors}` | viewer | A ranking as a file |
 | `GET /api/v1/replication/metadata/state` | replication token | The replicated metadata's schema version, digest, and row counts, and this node's role, position, and newest promotion (`{at, fork_at}` or `null`, E.39) (MPOS-003) |
 | `GET /api/v1/replication/metadata?kind=&cursor=&limit=` | replication token | One page (1 to 1,000 rows) of one replicated table, `kind`, in key order; pages carry password hashes, so nothing else may read them |
 | `GET /api/v1/replication/observations/state` | replication token | This node's role, position, and newest promotion, and each of its own collectors with the oldest and newest sequence number its replication log holds (MPOS-004) |
 | `GET /api/v1/replication/observations?collector=&after=&limit=` | replication token | Up to 10,000 of a local collector's observations logged after `after`, oldest first, as checksummed envelopes, and at most 6 MiB; `next_after`, `has_more`, `oldest_seq`, `newest_seq`, and `missing` (observations retention removed before they were asked for). Another node's collector is 404 |
-| `GET /api/v1/dashboards` | operator | Custom dashboards by name (name, description, widget count, refresh, last change, version); paged |
+| `GET /api/v1/dashboards` | viewer | Custom dashboards by name (name, description, widget count, refresh, last change, version); paged |
 | `POST /api/v1/dashboards` | admin | `{"name", "description", "refresh_s", "widgets": [...]}`: 201 with the definition; 409 for a taken name; 422 naming the field (such as `widgets[1].criteria.site_id`) for a bound or an interface, site, region, tag, or group that does not exist |
-| `GET /api/v1/dashboards/{dashboard_uuid}` | operator | The definition: widgets in the [dashboards](dashboards.md#the-widget-format) JSON, `version`, who changed it last |
+| `GET /api/v1/dashboards/{dashboard_uuid}` | viewer | The definition: widgets in the [dashboards](dashboards.md#the-widget-format) JSON, `version`, who changed it last |
 | `PATCH /api/v1/dashboards/{dashboard_uuid}` | admin | `{"version": N, ...}` with the fields that change; 409 `conflict` when someone saved since version N (reload and apply the change again) |
 | `DELETE /api/v1/dashboards/{dashboard_uuid}` | admin | 204; kiosk displays showing it say so at their next refresh |
-| `GET /api/v1/dashboards/{dashboard_uuid}/view` | operator | Every widget resolved with current values from one position (`collector`), in one bounded answer: pinned interfaces in order (retired or missing ones keep their place with a `note`), selection rows with `total` and `more`, rankings |
+| `GET /api/v1/dashboards/{dashboard_uuid}/view` | viewer | Every widget resolved with current values from one position (`collector`), in one bounded answer: pinned interfaces in order (retired or missing ones keep their place with a `note`), selection rows with `total` and `more`, rankings |
 
 **Graph parameters.** `range` is a preset: `1h`, `6h`, `24h` (the default), `7d`, `30d`, `90d`, or `400d`. Or give `start` and `end` in ISO 8601 with a timezone; a custom range is 1 minute to 400 days and may end at most 5 minutes in the future. `source` is `auto` (the default: rollups beyond 30 days), `native`, or `rollup`. `max_points` is 1 to 1,200 per series. `collector` asks for one position. A range out of bounds is refused with 422; nothing is silently widened (API-006). Each series says what it rests on: `resolutions` (the source and bucket width of each part of the window), `gaps`, `markers` (restart, discontinuity, baseline, partial, collector, over capacity, gap), and `truncated`. `window.timezone` is the master time zone and `window.site_timezone` the subject's site zone. The [query services guide](../architecture/queries.md) explains the source choice and the markers.
 
@@ -265,9 +268,24 @@ $ curl -s --unix-socket /run/vakr/api.sock -X POST http://localhost/api/v1/devic
 - With hirdir as the inventory source, a `POST` of a device, a site or a region is 409 `refused`, because hirdir adds them. `GET /api/v1/auth/session` then has `inventory_source`: its `name`, and `pages`, the address of each kind of record's page in hirdir, to which you add the record's `hid`. A device's kind is its `form`. A device in a list has `source`, which is `hirdir` when hirdir manages it, and `form`.
 - `circuit_type` can be a type that your team added to hirdir's list. A type sent to vakr still comes from vakr's list.
 
-**Moving, setting the state of, and retiring many devices.** `POST /api/v1/devices/move`, `POST /api/v1/devices/state` and `POST /api/v1/devices/retire` take 1 to 500 distinct device UUIDs and change all of them or none. A state change gives each device `admin_state`: `enabled` (Active), `maintenance`, `ping` (ICMP alone) or `disabled`; `retired` is refused with 422, because retiring has its own endpoint ([device states](inventory.md#device-states)). A move gives each device the site that `site` names by its name, code, path, or UUID, which must be in use, or no site with `null`; retired devices may be moved. Each device is checked as its own `PATCH` would be, and a problem is named by its position, such as `body.devices[2].credential`. A device `inventory.toml` manages refuses the whole change with 409 `managed_by_file` and `body.devices[n]`. None carries a version: a move or a state change touches one field, and retiring is the same however often it is done. Each device that changes gets its own audit event (`device.update` or `device.retire`).
+**Moving, setting the state of, and retiring many devices.** `POST /api/v1/devices/move`, `POST /api/v1/devices/state` and `POST /api/v1/devices/retire` take 1 to 500 distinct device UUIDs and change all of them or none. A state change gives each device `admin_state`: `enabled` (Active), `maintenance`, `ping` (ICMP alone) or `disabled`; `retired` is refused with 422, because retiring has its own endpoint ([device states](inventory.md#device-states)). A move gives each device the site that `site` names by its name, code, path, or UUID, which must be in use, or no site with `null`; retired devices may be moved. Each device is checked as its own `PATCH` would be, and a problem is named by its position, such as `body.devices[2].credential`. In a move or a retirement, a device that `inventory.toml` or hirdir manages refuses the whole change with 409 `managed_by_file` and `body.devices[n]`. A state change takes every device: vakr's own state is a running status (ADR-040). None carries a version: a move or a state change touches one field, and retiring is the same however often it is done. Each device that changes gets its own audit event (`device.update` or `device.retire`).
 
 **Manual rediscovery.** `POST /api/v1/devices/{device_uuid}/rediscovery` (no body) answers at once and never waits for SNMP (DISC-010): 202 with an operation in state `queued` and `Location: /api/v1/operations/{id}`. Follow that address: `running` once a collector claimed it, then `succeeded` with `result` (`interfaces`, `new`, `renumbered`, `missing`, `reviews_opened`, `capability_changes`, `partial`, `duration_ms`), or `failed` or `expired` with `error`. A request for a device that already has one queued or running answers 200 with that operation. A device no collector would discover (disabled, retired, in the Ping state, no SNMP credential, `icmp_only`) and a full queue (1,000 active operations) answer 409 `refused` with the reason. Each request is audited with the admin's name; the bounds are in Appendix E.32 of the blueprint. `vakr inventory rediscover` does the same on the node ([inventory](inventory.md#rediscovering-a-device-now)).
+
+### Adding many devices at once
+
+`POST /api/v1/devices/batch` takes `devices`, a list of 1 to 500 `{"name": ..., "address": ...}`, and the fields every device gets: `site`, `credential`, `tags`, `groups`, `comment`, `admin_state` (vakr's own state), `interval` and `reachability`, as in `POST /api/v1/devices` ([E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120)). The checks are those of `vakr inventory import`, and a name in use is a problem, never an update.
+
+- With `"check_only": true` it adds nothing and answers 200: `devices` (each line's `name`, `address`, and `id` `null`), `problems` and `warnings`. A line's problem is at `body.devices[n].<field>`; a shared field's is once at `body.<field>`, such as `body.site`.
+- Without it, it adds every device in one change and answers 201 with `added` and each new `id` in line order, or adds none and answers 422 naming each problem the same way.
+
+The devices are API-managed (`api:import`). Each gets an `inventory.import.device.create` audit event with the admin's name, and the list one `inventory.import` event. With hirdir as the source the answer is 409 `refused`. The body also stays within `api.max_body_bytes`.
+
+```json
+{"check_only": true, "site": "dal1", "credential": "network-v2c", "tags": ["lab"],
+ "devices": [{"name": "core-1.example.net", "address": "192.0.2.1"},
+             {"name": "edge-2.example.net", "address": "2001:db8::2"}]}
+```
 
 ## Not in this release
 

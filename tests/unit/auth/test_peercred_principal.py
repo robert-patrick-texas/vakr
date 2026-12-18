@@ -39,16 +39,17 @@ GROUPS = LocalGroups(admin_gid=990, operator_gid=991, viewer_gid=992)
         (1000, (), GROUPS, None),
         (1000, (990, 991), LocalGroups(None, None), None),
         (1000, (991,), LocalGroups(admin_gid=None, operator_gid=991), Role.OPERATOR),
-        (1000, (992,), GROUPS, Role.OPERATOR),
+        (1000, (992,), GROUPS, Role.VIEWER),
+        (1000, (992, 991), GROUPS, Role.OPERATOR),
         (1000, (992, 990), GROUPS, Role.ADMIN),
-        (1000, (992,), LocalGroups(None, None, viewer_gid=992), Role.OPERATOR),
+        (1000, (992,), LocalGroups(None, None, viewer_gid=992), Role.VIEWER),
         (1000, (992,), LocalGroups(None, None), None),
     ],
 )
 def test_e12_peer_role_mapping(
     uid: int, gids: tuple[int, ...], groups: LocalGroups, role: Role | None
 ) -> None:
-    """E.12: root and vakr-admin are admin, vakr-view and vakr operator, others refused.
+    """E.12, E.45 #6: root, vakr-admin: admin; vakr: operator; vakr-view: viewer; others refused.
 
     Args:
         uid: Peer UID.
@@ -129,15 +130,18 @@ def test_read_peer_credentials_refuses_a_non_unix_socket() -> None:
 
 
 @pytest.mark.parametrize(
-    ("role", "view", "administer"),
-    [(Role.ADMIN, True, True), (Role.OPERATOR, True, False), (None, False, False)],
-)
-def test_auth001_authorization_matrix(role: Role | None, view: bool, administer: bool) -> None:
-    """AUTH-001, SEC-006: operators view, admins view and administer, anonymous gets nothing.
+    ("role", "view", "set_state", "administer"),
+    [(Role.ADMIN, True, True, True), (Role.OPERATOR, True, True, False),
+     (Role.VIEWER, True, False, False), (None, False, False, False)],
+)  # fmt: skip
+def test_auth001_authorization_matrix(role: Role | None, view: bool, set_state: bool,
+                                      administer: bool) -> None:  # fmt: skip
+    """AUTH-001, SEC-006, ADR-040: viewers view, operators also set a state, admins do all.
 
     Args:
         role: Caller role, or ``None`` for anonymous.
         view: Expected VIEW decision.
+        set_state: Expected SET_STATE decision.
         administer: Expected ADMINISTER decision.
 
     Returns:
@@ -147,4 +151,5 @@ def test_auth001_authorization_matrix(role: Role | None, view: bool, administer:
         None
     """
     assert allows(role, Permission.VIEW) is view
+    assert allows(role, Permission.SET_STATE) is set_state
     assert allows(role, Permission.ADMINISTER) is administer

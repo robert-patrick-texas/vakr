@@ -38,6 +38,7 @@ from vakr.domain.interfaces import Interface
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_tags
 from vakr.inventory.edits.annotation_fields import ANNOTATION_KEYS, edited
+from vakr.inventory.edits.annotation_tiers import tier_action
 from vakr.inventory.edits.bulk import TagOutcome, check_bulk, labels, require_api_managed
 from vakr.inventory.edits.fields import changed_field, only_keys
 from vakr.inventory.edits.ownership import require_api_owner, require_open_circuit
@@ -147,8 +148,8 @@ class AnnotationEditor:
                 tags=ensure_tags(uow, entry.tags, API_MANAGED, FROM_VAKR),
                 version=iface.version if version is None else version,
             ), writer=API_MANAGED)  # fmt: skip
-            audit(uow, at, actor, "interface.annotate", ("interface", new.id),
-                  f"{name}: {'; '.join(details)}", request_id)  # fmt: skip
+            audit(uow, at, actor, tier_action(have.interest, want.interest),
+                  ("interface", new.id), f"{name}: {'; '.join(details)}", request_id)  # fmt: skip
             record = annotation_record(uow, new, details)
             uow.commit()
         return record

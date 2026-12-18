@@ -5,7 +5,8 @@ device, site (the interface's override, else its device's), region (that of
 the site, every region inside it included, META-014), tag (the
 interface's operator or description tags, or its device's tags), device
 group, carrier (case-insensitive exact name), WAN circuits only, interest
-class (the tier that counts; ``primary`` finds High priority too, E.42),
+class (the tier that counts; ``primary`` finds High priority too, E.42;
+Ignored interfaces only when asked for, so no list, ranking or graph shows them, E.45 #18),
 lifecycle, and "not yet classified" (META-013: no interest, sticky, or WAN
 annotation, no vakr tag, and no description-keyword tag). Retired
 interfaces and interfaces of retired devices are left
@@ -28,7 +29,7 @@ from uuid import UUID
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
-from vakr.domain.interest import interest_found
+from vakr.domain.interest import interest_listed
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
@@ -52,7 +53,8 @@ class InterfaceScope:
         carrier: Only circuits of this carrier (case-insensitive).
         enterprise_circuit_id: Only circuits with this ID, compared whole (case-insensitive).
         wan_only: Only WAN circuits.
-        interest: Only this tier; ``PRIMARY`` finds ``HIGH`` too (E.42 #5).
+        interest: Only this tier; ``PRIMARY`` finds ``HIGH`` too (E.42 #5); ``None``
+            every tier but ``IGNORED`` (E.45 #18).
         lifecycle: Only this lifecycle state; overrides ``include_retired``.
         include_retired: Include retired interfaces and retired devices.
         unclassified: Only interfaces not yet classified (META-013).
@@ -143,7 +145,7 @@ class InterfaceScope:
                 return False
         elif not self.include_retired and iface.lifecycle is InterfaceLifecycle.RETIRED:
             return False
-        if not interest_found(self.interest, iface.interest):
+        if not interest_listed(self.interest, iface.interest):
             return False
         return self._annotation_ok(iface) and self._inventory_ok(index, iface, sites)
 

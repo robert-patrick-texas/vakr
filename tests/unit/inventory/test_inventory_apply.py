@@ -28,6 +28,7 @@ from vakr.domain.inventory import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.claim import ClaimError, claim_interface
+from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.model import FILE_OWNER, InventoryFile
@@ -295,3 +296,38 @@ def test_claim_refusals_explain_themselves() -> None:
     apply_inventory(factory, doc(), CHECKS, "cli:netops", CLOCK)
     with pytest.raises(ClaimError, match="not discovered yet"):
         claim_interface(factory, doc(), "edge1.example.net", "Gi0/0/0", "cli:netops", CLOCK)
+
+
+def test_mvp_acc10_a_claim_and_a_release_that_clear_ignore_say_so() -> None:
+    """MVP-ACC-10, E.45 #25: the gaps report reads ``interface.unignore``, whoever clears Ignore.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory = memory_uow_factory()
+    bare = SAMPLE_INVENTORY.split("[[interface_annotations]]")[0]
+    entry = '[[interface_annotations]]\ndevice = "edge1.example.net"\nifname = "Gi0/0/1"\n'
+    apply_inventory(factory, doc(bare), CHECKS, "cli:netops", CLOCK)
+    with factory() as uow:
+        edge = uow.devices.get_by_name("edge1.example.net")
+    assert edge is not None
+    service = InventoryService(factory, new_id(CollectorId), Policy(), CLOCK)
+    service.record_discovery(edge.id, discovery([row(1, "Gi0/0/0"), row(2, "Gi0/0/1")]), T0)
+    with factory() as uow:
+        (port,) = [i for i in device_interfaces(uow, edge.id) if i.if_name == "Gi0/0/1"]
+    set_tiers(factory, CLOCK, edge.id, [port.id], InterestClass.IGNORED, actor="adam")
+    claim_interface(factory, doc(bare + entry), "edge1.example.net", "Gi0/0/1", "cli:a", CLOCK)
+    ignored = doc(bare + entry + 'interest = "ignored"\n')
+    apply_inventory(factory, ignored, CHECKS, "cli:a", CLOCK)
+    apply_inventory(factory, doc(bare), CHECKS, "cli:a", CLOCK)  # the release clears it
+    with factory() as uow:
+        audit = uow.audit.list_page(PageRequest(), AuditFilter(object_id=port.id)).items
+    assert sorted(a.action for a in audit) == [
+        "interface.claim", "interface.ignore", "interface.unignore", "interface.unignore",
+        "inventory.interface.release", "inventory.interface.update"]  # fmt: skip

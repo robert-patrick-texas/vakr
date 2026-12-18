@@ -263,6 +263,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check or add many devices (admin; all or nothing)
+         * @description Check a list of devices, or add them all in one change (E.45).
+         */
+        post: operations["add_many_api_v1_devices_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/move": {
         parameters: {
             query?: never;
@@ -313,7 +333,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Set vakr's own state of many devices (admin; all or nothing)
+         * Set vakr's own state of many devices (operator; all or nothing)
          * @description Give 1 to 500 devices one state in one change: Active, Maintenance, Ping or Disabled (E.44).
          */
         post: operations["set_states_api_v1_devices_state_post"];
@@ -345,7 +365,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a device (admin; carries its version)
+         * Change a device (admin, or operator for its state alone)
          * @description Change a device, if a file does not manage it and nobody changed it since ``version``.
          */
         patch: operations["change_api_v1_devices__device_uuid__patch"];
@@ -385,6 +405,26 @@ export interface paths {
         get: operations["device_interfaces_api_v1_devices__device_uuid__interfaces_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_uuid}/interfaces/tier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the tier of many interfaces, or clear Ignore (admin)
+         * @description Set one tier on up to 1,000 interfaces of a device, all or nothing (E.45 #20).
+         */
+        post: operations["tier_api_v1_devices__device_uuid__interfaces_tier_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -539,7 +579,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Component health (operator)
+         * Component health (viewer)
          * @description Report every component with reasons and the collectors' self-reports.
          */
         get: operations["detail_api_v1_health_detail_get"];
@@ -563,6 +603,26 @@ export interface paths {
          * @description Say the process is alive; touches no database.
          */
         get: operations["live_api_v1_health_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The collectors' measures and the slowest work (viewer)
+         * @description Return the Health page's graphs, slowest devices, and slowest requests.
+         */
+        get: operations["performance_api_v1_health_performance_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1272,7 +1332,7 @@ export interface paths {
         };
         /**
          * Running release
-         * @description Return the running release (operator).
+         * @description Return the running release (viewer).
          */
         get: operations["version_api_v1_version_get"];
         put?: never;
@@ -1386,7 +1446,7 @@ export interface components {
             id: string;
             /** If Name */
             if_name: string;
-            /** @description The mark; null: not marked. */
+            /** @description The mark; null: not marked. ignored: vakr polls nothing of it. */
             interest: components["schemas"]["InterestClass"] | null;
             /** @description What a description keyword gives. */
             keyword_interest: components["schemas"]["InterestClass"] | null;
@@ -1448,7 +1508,7 @@ export interface components {
              * @description true marks High priority; false moves High to Primary.
              */
             high_priority?: boolean | null;
-            /** @description The mark; null removes it. */
+            /** @description The mark: high, primary, secondary (Other) or ignored; null removes it. An interface with a circuit can't be ignored. */
             interest?: components["schemas"]["InterestClass"] | null;
             /**
              * Port Mbps
@@ -1474,6 +1534,34 @@ export interface components {
             version: number;
             /** Wan Circuit */
             wan_circuit?: boolean | null;
+        };
+        /**
+         * BatchDeviceOut
+         * @description One line of the answer.
+         */
+        BatchDeviceOut: {
+            /** Address */
+            address: string;
+            /**
+             * Id
+             * @description The new device; null for a check or a refusal.
+             */
+            id: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BatchLine
+         * @description One device of the list: its name and its poll address.
+         */
+        BatchLine: {
+            /**
+             * Address
+             * @description IP literal or DNS name.
+             */
+            address: string;
+            /** Name */
+            name: string;
         };
         /**
          * BucketCounts
@@ -1891,6 +1979,67 @@ export interface components {
             widgets: components["schemas"]["WidgetView"][];
         };
         /**
+         * DeviceBatchIn
+         * @description Body of ``POST /api/v1/devices/batch``: the list and what each device takes.
+         */
+        DeviceBatchIn: {
+            /**
+             * Admin State
+             * @description vakr's own state.
+             */
+            admin_state?: ("enabled" | "maintenance" | "ping" | "disabled") | null;
+            /**
+             * Check Only
+             * @description Check the list and add nothing.
+             * @default false
+             */
+            check_only: boolean;
+            /** Comment */
+            comment?: string | null;
+            /**
+             * Credential
+             * @description SNMP credential name, not secret.
+             */
+            credential?: string | null;
+            /** Devices */
+            devices: components["schemas"]["BatchLine"][];
+            /** Groups */
+            groups?: string[] | null;
+            /**
+             * Interval
+             * @description Poll interval override.
+             */
+            interval?: string | null;
+            reachability?: components["schemas"]["ReachabilityStrategy"] | null;
+            /**
+             * Site
+             * @description A site's name, code, path, or UUID.
+             */
+            site?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /**
+         * DeviceBatchOut
+         * @description What a bulk add would do, or did.
+         */
+        DeviceBatchOut: {
+            /**
+             * Added
+             * @description Devices added: 0 for a check.
+             */
+            added: number;
+            /** Devices */
+            devices: components["schemas"]["BatchDeviceOut"][];
+            /**
+             * Problems
+             * @description At body.devices[n].<field>, or a shared field such as body.site; any one refuses all.
+             */
+            problems: components["schemas"]["FieldNote"][];
+            /** Warnings */
+            warnings: components["schemas"]["FieldNote"][];
+        };
+        /**
          * DeviceCreate
          * @description Body of ``POST /api/v1/devices``.
          */
@@ -2093,7 +2242,7 @@ export interface components {
             /** Address */
             address: string;
             address_family: components["schemas"]["AddressFamily"] | null;
-            /** @description The state that counts: the stricter of the two. */
+            /** @description The state that counts: the most restrictive polling of the two layers (ADR-040). */
             admin_state: components["schemas"]["AdminState"];
             /**
              * Changes
@@ -2143,6 +2292,11 @@ export interface components {
             id: string;
             /** Interval */
             interval: string | null;
+            /**
+             * Maintenance
+             * @description The Maintenance mark: either layer says maintenance.
+             */
+            maintenance: boolean;
             managed_by: components["schemas"]["ManagedByKind"];
             /**
              * Managed By Source
@@ -2158,14 +2312,14 @@ export interface components {
             operator: string | null;
             /** Operator Hid */
             operator_hid: string | null;
-            /** @description vakr's own state, which an edit sets. ping: ICMP only, vakr's alone (E.44). */
+            /** @description vakr's own state, a running status that an operator sets on any device (ADR-040). */
             own_admin_state: components["schemas"]["AdminState"];
             reachability: components["schemas"]["ReachabilityStrategy"] | null;
             /** Site */
             site: string | null;
             /** Site Id */
             site_id: string | null;
-            /** @description hirdir's, never ping; null: it gives none. */
+            /** @description The source's: inventory.toml's or hirdir's (ping from contract 1.1.0, E.45); null: it gives none. */
             source_admin_state: components["schemas"]["AdminState"] | null;
             /** Tags */
             tags: string[];
@@ -2645,6 +2799,28 @@ export interface components {
             version?: string | null;
         };
         /**
+         * HealthPerfView
+         * @description The performance part of the Health page.
+         *
+         *     Attributes:
+         *         window: The range and the master time zone.
+         *         graphs: CPU, memory, lag, polls, and spool, one series a collector and measure.
+         *         devices: The slowest devices, slowest first.
+         *         requests: The API's slowest recent requests, slowest first.
+         */
+        HealthPerfView: {
+            /** Devices */
+            devices: components["schemas"]["SlowDevice"][];
+            /** Graphs */
+            graphs: components["schemas"]["GraphView"][];
+            /**
+             * Requests
+             * @default []
+             */
+            requests: components["schemas"]["SlowRequest"][];
+            window: components["schemas"]["WindowView"];
+        };
+        /**
          * HealthView
          * @description Storage and collector health shown above every list (13.2, 13.4).
          *
@@ -2734,10 +2910,11 @@ export interface components {
          *
          *     ``HIGH`` is High priority, for the few that everyone watches. ``PRIMARY``
          *     is the uplinks and transit of a device. ``SECONDARY`` is Other, the
-         *     default. All three are collected identically.
+         *     default. These three are collected identically. ``IGNORED`` is a
+         *     person's choice: vakr polls nothing of it (E.45 #17).
          * @enum {string}
          */
-        InterestClass: "high" | "primary" | "secondary";
+        InterestClass: "high" | "primary" | "secondary" | "ignored";
         /**
          * InterfaceCriteriaIn
          * @description Which interfaces a selection or ranking covers; absent fields do not filter.
@@ -2829,11 +3006,15 @@ export interface components {
          *         ref: The interface.
          *         current: Current values from the shown position (rates, utilization, age).
          *         addresses: IP interface addresses.
+         *         if_index: The ``ifIndex`` from the last discovery, for display only: it can
+         *             change after a device restarts and is never identity (invariant 6, E.45 #22).
          */
         InterfaceListRow: {
             /** Addresses */
             addresses: string[];
             current: components["schemas"]["InterfaceRow"];
+            /** If Index */
+            if_index?: number | null;
             ref: components["schemas"]["InterfaceRef"];
         };
         /**
@@ -4420,7 +4601,7 @@ export interface components {
          *         kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or
          *             ``local`` (socket).
          *         name: Username, ``kiosk:<label>``, or ``local:<account>``.
-         *         role: ``admin`` or ``operator``.
+         *         role: ``admin``, ``operator`` or ``viewer``.
          *         timezone: The master time zone's IANA name: the browser shows every time
          *             in it (TIME-003, ADR-039).
          *         csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).
@@ -4615,6 +4796,64 @@ export interface components {
             warnings: components["schemas"]["FieldNote"][];
         };
         /**
+         * SlowDevice
+         * @description One device's latest poll, as the slowest-devices list shows it.
+         *
+         *     Attributes:
+         *         device_id: The device.
+         *         name: Its name.
+         *         state: Its admin state.
+         *         position: The collector's position.
+         *         seconds: How long the poll took.
+         *         at: When it ended (UTC).
+         */
+        SlowDevice: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: string;
+            /** Seconds */
+            seconds: number;
+            /** State */
+            state: string;
+        };
+        /**
+         * SlowRequest
+         * @description One slow answer, without anything the caller sent.
+         *
+         *     Attributes:
+         *         group: The route group, such as ``history``.
+         *         method: The HTTP method, or ``other``.
+         *         status: The status label, as ``vakr_api_requests_total`` has it.
+         *         at: When the answer ended (UTC).
+         *         seconds: How long it took.
+         */
+        SlowRequest: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Group */
+            group: string;
+            /** Method */
+            method: string;
+            /** Seconds */
+            seconds: number;
+            /** Status */
+            status: string;
+        };
+        /**
          * SmokeMode
          * @description Which RTT distribution a latency view carries.
          * @enum {string}
@@ -4764,6 +5003,19 @@ export interface components {
             changed: string[];
             /** Unchanged */
             unchanged: string[];
+        };
+        /**
+         * TierChange
+         * @description Body of ``POST /api/v1/devices/{uuid}/interfaces/tier``: one tier for many interfaces.
+         */
+        TierChange: {
+            /**
+             * Interfaces
+             * @description Interfaces of this device.
+             */
+            interfaces: string[];
+            /** @description high, primary, secondary (Other) or ignored. null clears Ignore: the tier goes back to the description's keyword, else Other; other marks stay. */
+            tier: components["schemas"]["InterestClass"] | null;
         };
         /**
          * TimelineView
@@ -6042,6 +6294,75 @@ export interface operations {
             };
         };
     };
+    add_many_api_v1_devices_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceBatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceBatchOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description hirdir adds, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     move_api_v1_devices_move_post: {
         parameters: {
             query?: never;
@@ -6636,6 +6957,86 @@ export interface operations {
             };
             /** @description no such device */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    tier_api_v1_devices__device_uuid__interfaces_tier_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TierChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagChangeOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such interface */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7265,6 +7666,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthInfo"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    performance_api_v1_health_performance_get: {
+        parameters: {
+            query?: {
+                range?: "1h" | "24h" | "7d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthPerfView"];
                 };
             };
             /** @description not signed in */

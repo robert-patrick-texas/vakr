@@ -31,7 +31,7 @@ That suits a node_exporter text-file collector or any agent that reads a Unix so
 
 ## Scraping through the reverse proxy
 
-A Prometheus server elsewhere scrapes through the HTTPS reverse proxy ([web access](web-access.md)) with a **kiosk token** as its bearer credential. Kiosk tokens are read-only operator credentials ([kiosk displays](kiosk.md)); create one labelled for the scraper and store it in a file only Prometheus can read:
+A Prometheus server elsewhere scrapes through the HTTPS reverse proxy ([web access](web-access.md)) with a **kiosk token** as its bearer credential. Kiosk tokens are read-only viewer credentials ([kiosk displays](kiosk.md)); create one labelled for the scraper and store it in a file only Prometheus can read:
 
 ```console
 $ sudo vakr kiosk create prometheus --lifetime 365d

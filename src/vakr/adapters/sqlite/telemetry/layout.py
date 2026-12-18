@@ -43,6 +43,12 @@ DAY_US = 86_400_000_000
 KEY_COLUMNS = ("series_key", "collector_key", "ts_us", "observation_uuid")
 """Leading columns of every native table, in clustering order."""
 
+HEALTH_MEASURES = (
+    "boot_id", "process_cpu_pct", "host_cpu_pct", "process_rss_bytes", "host_memory_used_bytes",
+    "host_memory_total_bytes",
+)  # fmt: skip
+"""Columns schema 5 added to ``obs_health_hot`` alone (E.45 #38); a day partition lacks them."""
+
 COLUMNS: dict[str, tuple[str, ...]] = {
     "obs_iface": (
         "poll_uuid", "device_key", "ifindex_observed", "admin_status", "oper_status",
@@ -72,7 +78,7 @@ COLUMNS: dict[str, tuple[str, ...]] = {
         "state", "software_version", "worker_uuid", "clock_offset_us", "event_loop_lag_us",
         "queue_depth", "queue_capacity", "polls_completed", "polls_late", "polls_missed",
         "spool_bytes", "spool_used_pct", "active_devices", "active_interfaces",
-        "quality_flags",
+        "quality_flags", *HEALTH_MEASURES,
     ),
     "obs_ifstat": (
         "poll_uuid", "device_key", "ifindex_observed", "admin_status", "oper_status", "baseline",
@@ -82,10 +88,13 @@ COLUMNS: dict[str, tuple[str, ...]] = {
 """Columns after ``KEY_COLUMNS`` for each native family, in table order."""
 
 NATIVE_FAMILIES = tuple(COLUMNS)
-KEPT_FAMILIES = ("obs_ifstat",)
-"""Families that live in their ``_hot`` table for good (schema 4): never moved to day
-partitions, because a new partition template is breaking (E.14); retention deletes their rows
-behind the native horizon instead."""
+KEPT_FAMILIES = ("obs_ifstat", "obs_health")
+"""Families that live in their ``_hot`` table for good (schema 4; ``obs_health`` from schema 5):
+never moved to day partitions, because a new partition template is breaking (E.14); retention
+deletes their rows behind the native horizon instead. The day partitions ``obs_health`` had
+before keep their rows until retention drops them."""
+HOT_ONLY: dict[str, tuple[str, ...]] = {"obs_health": HEALTH_MEASURES}
+"""Columns a family's staging table has and its day partitions lack; they read as NULL there."""
 MOVED_FAMILIES = tuple(f for f in NATIVE_FAMILIES if f not in KEPT_FAMILIES)
 """Families the staging mover drains into day partitions (E.21)."""
 ROLLUP_FAMILIES = ("roll_iface", "roll_icmp")
@@ -155,6 +164,23 @@ def all_columns(family: str) -> tuple[str, ...]:
         KeyError: If ``family`` is not a native family.
     """
     return KEY_COLUMNS + COLUMNS[family]
+
+
+def select_list(family: str, table: str) -> str:
+    """Return the full column list to read from one table of a family.
+
+    Args:
+        family: A native family.
+        table: Its staging table or one of its day partitions.
+
+    Returns:
+        str: Every column, keys first; a column the table lacks (``HOT_ONLY``) is ``NULL``.
+
+    Raises:
+        KeyError: If ``family`` is not native.
+    """
+    lacks = () if table == f"{family}_hot" else HOT_ONLY.get(family, ())
+    return ", ".join("NULL" if c in lacks else c for c in all_columns(family))
 
 
 def hot_table(family: str) -> str:

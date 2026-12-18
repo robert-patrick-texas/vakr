@@ -10,6 +10,11 @@ an answer counts as ``none``.
 Sign-in failures and throttling are ``group="login"`` with codes ``401``
 and ``429``; a full sign-in queue is ``429`` too (E.30).
 
+The slowest recent answers are kept too, for the Health page (E.45 #43):
+at most ``SLOWEST_REQUESTS``, each for ``SLOWEST_KEEP_S``, with the route
+group, the method, the status, the time, and the duration. Never a path,
+a query string, a header, or a body.
+
 Dependencies:
     vakr.metrics.catalog, window: Families and summaries.
 
@@ -22,6 +27,8 @@ Example:
 """
 
 from collections import Counter
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from vakr.logic.window import WINDOW, Summary
 from vakr.metrics.catalog import build, summary
@@ -42,6 +49,30 @@ _PREFIXES = (
 )
 _WINDOW = WINDOW // 4
 """Duration samples kept per group: twelve groups stay under 50,000 floats."""
+SLOWEST_REQUESTS = 20
+"""Rows of the slowest-requests list (E.45 #43)."""
+SLOWEST_KEEP_S = 86_400
+"""How long one row stays in that list."""
+_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
+
+
+@dataclass(frozen=True, slots=True)
+class SlowRequest:
+    """One slow answer, without anything the caller sent.
+
+    Attributes:
+        group: The route group, such as ``history``.
+        method: The HTTP method, or ``other``.
+        status: The status label, as ``vakr_api_requests_total`` has it.
+        at: When the answer ended (UTC).
+        seconds: How long it took.
+    """
+
+    group: str
+    method: str
+    status: str
+    at: datetime
+    seconds: float
 
 
 def route_group(path: str) -> str:
@@ -103,14 +134,19 @@ class RequestStats:
         """
         self._counts: Counter[tuple[str, str]] = Counter()
         self._durations = {group: Summary(_WINDOW) for group in sorted(ROUTE_GROUPS)}
+        self._slowest: list[SlowRequest] = []
 
-    def observe(self, path: str, status: int, seconds: float) -> None:
-        """Count one answer.
+    def observe(
+        self, path: str, status: int, seconds: float, method: str = "", at: datetime | None = None
+    ) -> None:
+        """Count one answer, and keep it when it is among the slowest.
 
         Args:
             path: The request path.
             status: Its status (0 when the client went away first).
             seconds: How long it took.
+            method: The HTTP method.
+            at: When it ended; now by default.
 
         Returns:
             None
@@ -118,9 +154,30 @@ class RequestStats:
         Raises:
             None
         """
-        group = route_group(path)
-        self._counts[group, status_code(status)] += 1
+        group, code = route_group(path), status_code(status)
+        self._counts[group, code] += 1
         self._durations[group].observe(seconds)
+        verb = method if method in _METHODS else "other"
+        entry = SlowRequest(group, verb, code, at or datetime.now(UTC), seconds)
+        kept = self.slowest(entry.at)
+        if len(kept) < SLOWEST_REQUESTS or seconds > kept[-1].seconds:
+            kept = (*kept, entry)
+        self._slowest = sorted(kept, key=lambda e: -e.seconds)[:SLOWEST_REQUESTS]
+
+    def slowest(self, now: datetime) -> tuple[SlowRequest, ...]:
+        """Return the slowest answers of the last ``SLOWEST_KEEP_S``, slowest first.
+
+        Args:
+            now: The current time (UTC).
+
+        Returns:
+            tuple[SlowRequest, ...]: At most ``SLOWEST_REQUESTS``.
+
+        Raises:
+            None
+        """
+        cutoff = now - timedelta(seconds=SLOWEST_KEEP_S)
+        return tuple(e for e in self._slowest if e.at >= cutoff)
 
     def families(self) -> list[Family]:
         """Return the request families.

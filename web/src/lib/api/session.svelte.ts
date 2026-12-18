@@ -3,7 +3,7 @@
  *
  * The session cookie is `HttpOnly`, so scripts never see it. What the UI
  * knows comes from `GET /api/v1/auth/session` and the sign-in answer: the
- * name, the role (`admin` or `operator`), the CSRF token for writes, and
+ * name, the role (`admin`, `operator` or `viewer`; ADR-040), the CSRF token for writes, and
  * the absolute expiry. When any request answers 401, the session has ended
  * (expired, idle, revoked, or signed out elsewhere): `ended` records why,
  * the layout sends the user to the sign-in page with the current location,
@@ -168,4 +168,13 @@ export function masterZone(): string {
  */
 export function isAdmin(): boolean {
 	return session.info?.role === 'admin';
+}
+
+/**
+ * Tell whether the signed-in user may set a device's state (ADR-040; the API checks again).
+ *
+ * @returns True for the operator and admin roles; false for a viewer and a kiosk display.
+ */
+export function canSetState(): boolean {
+	return session.info?.role === 'admin' || session.info?.role === 'operator';
 }

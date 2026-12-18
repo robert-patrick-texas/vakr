@@ -37,7 +37,7 @@ from vakr.domain.envelope import (
 )
 from vakr.domain.errors import ValidationError
 from vakr.domain.json_values import MAX_JSON_DEPTH, canonical_json, parse_json_object, require_json
-from vakr.domain.observations import observation_type
+from vakr.domain.observations import CollectorHealthObservation, observation_type
 from vakr.domain.quality import Quality
 from vakr.domain.timestamps import from_epoch_us, is_utc, require_utc, to_epoch_us
 
@@ -61,6 +61,25 @@ def test_golden_fixtures_are_reproduced_byte_for_byte(name: str) -> None:
     assert open_envelope(envelope) == GOLDEN[name]
     assert envelope.batch_id == GOLDEN_BATCH
     assert envelope_to_bytes(envelope) == on_disk
+
+
+def test_e45_a_health_report_of_0_11_still_reads() -> None:
+    """E.45 #39, ARCH-002: a health envelope without the six added keys reads them as missing.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    old = (FIXTURE_DIR.parent / "observations_0_11" / "collector_health.json").read_bytes()
+    observation = open_envelope(envelope_from_bytes(old))
+    assert observation == GOLDEN["collector_health"]
+    assert isinstance(observation, CollectorHealthObservation)
+    assert observation.boot_id is None
 
 
 def test_golden_set_covers_every_type_and_nothing_else() -> None:

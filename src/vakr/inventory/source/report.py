@@ -1,9 +1,10 @@
-"""What vakr tells hirdir of the devices that it watches (META-023, blueprint E.43 #30, #31).
+"""What vakr tells hirdir of the devices that it watches (META-023, E.43 #30, #31, E.45 #13).
 
 hirdir takes the report as two files: one of items, and one of device groups
 for the stacks and clusters. Each row names a device by both keys, and says what
 vakr sees of it, if a position has a fresh reading. A row without a status only
 says that vakr still watches the device. Missing data is never sent as down.
+A row also gives vakr's own state of the device, once hirdir takes it.
 
 Dependencies:
     vakr.query.positions: What vakr sees of each device.
@@ -23,7 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from vakr.domain.enums import DeviceForm
+from vakr.domain.enums import AdminState, DeviceForm
 from vakr.inventory.source.kept import stamp
 from vakr.inventory.source.records import Bundle, SourceDevice
 from vakr.inventory.source.status import RETIRED, WATCHED
@@ -36,6 +37,9 @@ ITEMS, GROUPS = "items", "device_groups"
 _GROUP_FORMS = frozenset({DeviceForm.STACK, DeviceForm.CLUSTER})
 _BY_ROW = {5: DEGRADED, 6: DEGRADED, 7: ONLINE, 8: ONLINE, 9: ONLINE, 10: ONLINE}
 """hirdir's word for each row of E.2 that has a device answer."""
+OWN_STATE_FROM = (1, 1, 0)
+"""The first version of the format that has vakr's own state (D-20). hirdir 0.9.27 and earlier
+refuse a whole file with a column that they don't know, so vakr waits for such a bundle."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +52,7 @@ class Row:
         id: Its key in vakr, hirdir's ``external_id``.
         status: hirdir's word for what vakr sees, if a reading is fresh.
         observed_at: When vakr saw it.
+        own: vakr's own state of it; ``None`` while hirdir doesn't take it.
     """
 
     name: str
@@ -55,6 +60,7 @@ class Row:
     id: str
     status: str | None = None
     observed_at: datetime | None = None
+    own: AdminState | None = None
 
     @property
     def record(self) -> dict[str, str]:
@@ -72,6 +78,8 @@ class Row:
         said = {"hid": self.hid, "external_id": self.id}
         if self.status is not None and self.observed_at is not None:
             said |= {"observed_status": self.status, "observed_at": stamp(self.observed_at)}
+        if self.own is not None:
+            said["own_admin_state"] = self.own.value
         return said
 
 
@@ -144,18 +152,35 @@ def report_files(bundle: Bundle, audience: str, sights: Iterable[Sight]) -> tupl
     by_id = {str(s.device.id): s for s in joined}
     given = [one for one in bundle.devices if _watched(one, audience)]
     live = {one.id for one in given}
+    own = takes_own_state(bundle)
     rows: dict[str, list[Row]] = {ITEMS: [], GROUPS: []}
     for one in given:
         if (sight := by_hid.get(one.id)) is not None:
-            status = observed_status(sight.found)
-            row = Row(sight.device.name, one.id, str(sight.device.id), status, sight.observed_at)
+            status, at = observed_status(sight.found), sight.observed_at
         elif (sight := by_id.get(_known_as(one, audience))) and str(sight.device.hid) not in live:
             # New hardware for a device of vakr's, which no apply has taken yet (E.43 #31).
-            row = Row(sight.device.name, one.id, str(sight.device.id))
+            status, at = None, None
         else:
             continue
+        state = sight.device.own_admin_state if own else None
+        row = Row(sight.device.name, one.id, str(sight.device.id), status, at, state)
         rows[_file_of(one, sight)].append(row)
     return tuple(ReportFile(entity, tuple(found)) for entity, found in rows.items() if found)
+
+
+def takes_own_state(bundle: Bundle) -> bool:
+    """Tell whether hirdir takes vakr's own state in a report (E.45 #13).
+
+    Args:
+        bundle: The last bundle. Its version of the format says what hirdir knows.
+
+    Returns:
+        bool: ``True`` from version 1.1.0 of the format.
+
+    Raises:
+        None
+    """
+    return tuple(int(part) for part in bundle.contract_version.split(".")) >= OWN_STATE_FROM
 
 
 def _watched(one: SourceDevice, audience: str) -> bool:

@@ -5,7 +5,9 @@ without a password: the kernel tells the server who connected
 (``SO_PEERCRED``), and the role follows from that account's groups:
 
 - root, or a member of ``vakr-admin``: admin;
-- a member of ``vakr-view`` or ``vakr``: operator (read-only, SEC-006);
+- a member of ``vakr``, the service group: operator (views and sets a
+  device's state, ADR-040, E.45 #6);
+- a member of ``vakr-view``: viewer (read-only, SEC-006);
 - anyone else: refused.
 
 ``vakr-view`` exists for people and monitoring agents that only look:
@@ -29,8 +31,10 @@ Safety:
 
 Example:
     >>> groups = LocalGroups(admin_gid=990, operator_gid=991, viewer_gid=992)
-    >>> role_for_peer(0, (), groups), role_for_peer(1000, (992,), groups)
+    >>> role_for_peer(0, (), groups), role_for_peer(1000, (991,), groups)
     (<Role.ADMIN: 'admin'>, <Role.OPERATOR: 'operator'>)
+    >>> role_for_peer(1000, (992,), groups)
+    <Role.VIEWER: 'viewer'>
     >>> role_for_peer(1000, (100,), groups) is None
     True
 """
@@ -129,7 +133,8 @@ def role_for_peer(uid: int, gids: Iterable[int], groups: LocalGroups) -> Role | 
 
     Returns:
         Role | None: ``ADMIN`` for root or ``vakr-admin`` members, ``OPERATOR``
-        for ``vakr-view`` or ``vakr`` members, ``None`` (refuse) for everyone else.
+        for ``vakr`` members, ``VIEWER`` for ``vakr-view`` members, ``None``
+        (refuse) for everyone else.
 
     Raises:
         None
@@ -139,9 +144,9 @@ def role_for_peer(uid: int, gids: Iterable[int], groups: LocalGroups) -> Role | 
     member = set(gids)
     if groups.admin_gid is not None and groups.admin_gid in member:
         return Role.ADMIN
-    readers = (groups.operator_gid, groups.viewer_gid)
-    if any(gid is not None and gid in member for gid in readers):
-        return Role.OPERATOR
+    for gid, role in ((groups.operator_gid, Role.OPERATOR), (groups.viewer_gid, Role.VIEWER)):
+        if gid is not None and gid in member:
+            return role
     return None
 
 

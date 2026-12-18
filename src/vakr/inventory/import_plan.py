@@ -99,6 +99,9 @@ def _devices(scope: Scope) -> tuple[list[Change], int]:
     """
     changes, same, seen = [], 0, {}
     for d in sorted(scope.imp.devices, key=lambda e: e.name):
+        if scope.creates_only and scope.snapshot.device_named(d.name) is not None:
+            scope.problem(f"{d.at}.name", "already in use; names are unique, retired devices too")
+            continue
         stored, conflict = locate_device(d, scope.snapshot.device_named)
         if conflict:
             scope.problem(f"{d.at}.{'uuid' if d.uuid else 'name'}", conflict)
@@ -144,13 +147,14 @@ def still_stopped(scope: Scope, d: DeviceEntry, device: Device) -> None:
     """
     counts = stricter(d.admin_state, device.from_source.admin_state)
     if "admin_state" in d.given and counts is not d.admin_state:
-        why = f"saved, but the device stays {counts.value}, as hirdir says"
+        why = f"saved, but the device stays {counts.value}, as {device.managed_by.label} says"
         scope.warnings.append(Issue(f"{d.at}.admin_state", why))
 
 
 def plan_import(
-    imp: InventoryFile, snapshot: Snapshot, checks: Checks, placed: Placed | None = None
-) -> tuple[InventoryPlan, Findings]:
+    imp: InventoryFile, snapshot: Snapshot, checks: Checks, placed: Placed | None = None,
+    *, creates_only: bool = False,
+) -> tuple[InventoryPlan, Findings]:  # fmt: skip
     """Validate an import against storage and compute what it would change.
 
     Args:
@@ -158,6 +162,7 @@ def plan_import(
         snapshot: Stored records, from ``import_snapshot``.
         checks: Credential names and target guardrails.
         placed: The import laid over the snapshot, when the caller has it.
+        creates_only: Refuse a device row whose name is in use (a bulk add, E.45 #28).
 
     Returns:
         tuple[InventoryPlan, Findings]: The plan and its warnings.
@@ -167,7 +172,7 @@ def plan_import(
             import must not be applied.
     """
     placed = placed or place(imp, snapshot, IMPORT_OWNER)
-    scope = Scope(imp, snapshot, checks, placed)
+    scope = Scope(imp, snapshot, checks, placed, creates_only=creates_only)
     unique_problems(imp, scope.problems)
     scope.problems += [p for p in placed.problems if p.path not in scope.sites]
     scope.warnings += placed.warnings

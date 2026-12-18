@@ -5,15 +5,7 @@
  */
 import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
-const NAV = [
-	'Overview',
-	'Devices',
-	'Interfaces',
-	'Sites',
-	'Dashboards',
-	'Collectors/Health',
-	'Search'
-];
+const NAV = ['Overview', 'Devices', 'Interfaces', 'Sites', 'Dashboards', 'Health', 'Search'];
 
 test('12.1: the navigation has every item, Admin for admins only, and the release', async ({
 	page
@@ -82,7 +74,7 @@ test('UI-008: rankings, high priority, and WAN circuits', async ({ page }) => {
 
 test('UI-001: collector health names the healthy and the silent collector', async ({ page }) => {
 	await signIn(page);
-	await page.goto('/collectors');
+	await page.goto('/health');
 	await settled(page);
 	await expect(page.locator('tr[data-collector="east"] [data-status]')).toHaveAttribute(
 		'data-status',

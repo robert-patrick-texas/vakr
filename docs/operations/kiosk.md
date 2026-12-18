@@ -129,7 +129,7 @@ revoked kiosk token noc-wall; displays holding it are signed out
 
 ## Security
 
-- A kiosk token is the **operator** role: it reads everything an operator can, and changes nothing. Someone at the display's keyboard can reach the normal pages; give a display only to a screen in a place you would trust with read access.
+- A kiosk token is the **viewer** role: it reads everything a viewer can, and changes nothing, not even a device's state (ADR-040). Someone at the display's keyboard can reach the normal pages; give a display only to a screen in a place you would trust with read access.
 - The browser keeps the token in an `HttpOnly`, `SameSite=Strict` cookie that page script cannot read. vakr keeps only its SHA-256 digest. The token is shown once, on creation, and never appears in logs, audit records, or field bundles.
 - If a person signs in on the same browser, their session wins over the display's cookie until they sign out.
 - Programs that are not browsers can send the token as `Authorization: Bearer vkk_...` ([API](api.md#who-may-do-what)).

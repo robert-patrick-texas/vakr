@@ -21,6 +21,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from tests.contract import contract_samples as s
 from vakr.adapters.memory import MemoryTelemetryStore, memory_telemetry_factory, memory_uow_factory
@@ -266,7 +267,7 @@ class Fleet:
 
     def health(self, start: datetime, minutes: int, *, gaps: tuple[tuple[int, int], ...] = (),
                spool_pct: Callable[[int], float] = lambda _k: 1.0,
-               worker: WorkerId | None = None) -> None:  # fmt: skip
+               worker: WorkerId | None = None, boot: UUID | None = None) -> None:  # fmt: skip
         """Write one collector-health report a minute, except inside ``gaps``.
 
         Args:
@@ -275,6 +276,7 @@ class Fleet:
             gaps: ``(from, to)`` minute ranges with no report.
             spool_pct: Spool fill by minute.
             worker: The worker that wrote them (one collector run).
+            boot: The kernel boot they ran in (E.45 #40).
 
         Returns:
             None
@@ -284,7 +286,8 @@ class Fleet:
         """
         rows: list[Observation] = [
             s.health(self.collector.id, start + k * MINUTE, spool_used_pct=spool_pct(k),
-                     active_interfaces=1600, active_devices=100, worker_id=worker)
+                     active_interfaces=1600, active_devices=100, worker_id=worker,
+                     boot_id=boot)
             for k in range(minutes) if not any(a <= k < b for a, b in gaps)
         ]  # fmt: skip
         self.write(rows)

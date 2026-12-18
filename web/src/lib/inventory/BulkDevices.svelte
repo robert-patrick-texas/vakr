@@ -1,20 +1,21 @@
 <!--
 @component
-Move, set the state of, or retire the selected devices on the device list (META-006, META-009,
-E.37, E.44; admins only).
+Set the state of, move, or retire the selected devices on the device list (META-006, META-009,
+E.37, E.44, ADR-040).
 
-The admin ticks devices in the table (or every one on the page), then
-moves them to one site (or to no site), gives them one state (Active,
-Maintenance, Ping or Disabled), or retires them after one more
-confirmation. One change covers at most 500 devices and is all or
-nothing: when `inventory.toml` manages any selected device, or any device
-fails its checks, nothing changes and the refusal names the devices. A
-selection lasts across pages until it is applied or cleared. Retired sites
-are not offered, and a device from hirdir can't be selected (META-020): the
-page gives only the rows that can. Requests carry the CSRF token and are never retried. Each
-press leaves the keyboard on what it brought: the question, the outcome, or the refusal (UI-011).
+An operator or an admin ticks devices in the table (or every one on the page),
+then gives them one state: Active, Maintenance, Ping or Disabled. That is vakr's
+own state, open on every device, whatever its source; a stricter state of the
+source still counts. An admin also moves them to one site (or to no site), or
+retires them after one more confirmation. One change covers at most 500
+devices and is all or nothing: when a move or a retirement names a device that
+`inventory.toml` or hirdir manages, or any device fails its checks, nothing
+changes and the refusal names the devices. A selection lasts across pages
+until it is applied or cleared. Retired sites are not offered. Requests carry
+the CSRF token and are never retried. Each press leaves the keyboard on what it
+brought: the question, the outcome, or the refusal (UI-011).
 
-Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} onClear={clear} />`
+Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={all} onClear={clear} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
@@ -38,13 +39,15 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		selected: string[];
 		/** Device UUID to name, for the rows seen so far. */
 		labels: Record<string, string>;
+		/** Offer Move and Retire too: an admin. An operator sets the state alone (ADR-040). */
+		admin: boolean;
 		/** Select or clear every row on this page. */
 		onSelectPage: (on: boolean) => void;
 		/** Clear the selection. */
 		onClear: () => void;
 	}
 
-	const { rows, selected, labels, onSelectPage, onClear }: Props = $props();
+	const { rows, selected, labels, admin, onSelectPage, onClear }: Props = $props();
 	const client = useQueryClient();
 	const options = filterOptions();
 	/** Sites a device may be moved to: every one that is not retired. */
@@ -148,7 +151,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		class="row"
 		onsubmit={(e) => {
 			e.preventDefault();
-			if (ready && target) move.mutate();
+			if (admin && ready && target) move.mutate();
 		}}
 	>
 		<label>
@@ -160,17 +163,19 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 			/>
 			Select all {rows.length} on this page
 		</label>
-		<label>
-			Move to site
-			<select bind:value={target} aria-describedby="bulk-devices-note">
-				<option value="" disabled>Choose a site</option>
-				<option value={NO_SITE}>No site</option>
-				{#each open as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-			</select>
-		</label>
-		<button type="submit" disabled={!ready || !target || move.isPending}>
-			Move {selected.length}
-		</button>
+		{#if admin}
+			<label>
+				Move to site
+				<select bind:value={target} aria-describedby="bulk-devices-note">
+					<option value="" disabled>Choose a site</option>
+					<option value={NO_SITE}>No site</option>
+					{#each open as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+				</select>
+			</label>
+			<button type="submit" disabled={!ready || !target || move.isPending}>
+				Move {selected.length}
+			</button>
+		{/if}
 		<label>
 			Set state
 			<select bind:value={chosen} aria-describedby="bulk-devices-note">
@@ -185,7 +190,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		>
 			Set {selected.length}
 		</button>
-		{#if asking}
+		{#if admin && asking}
 			<button
 				id="bulk-retire-yes"
 				type="button"
@@ -195,7 +200,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 				Yes, retire {selected.length} device(s)
 			</button>
 			<button type="button" onclick={() => ask(false)}>Keep them</button>
-		{:else}
+		{:else if admin}
 			<button id="bulk-retire-ask" type="button" onclick={() => ask(true)} disabled={!ready}>
 				Retire {selected.length}
 			</button>
@@ -205,9 +210,10 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} onSelectPage={all} o
 		</button>
 	</form>
 	<p id="bulk-devices-note" class="muted note">
-		At most {MAX} devices per change, all or nothing. Ping polls ICMP alone. Retiring stops polling and
-		keeps history. Devices that inventory.toml manages change only in the file, and devices from hirdir
-		only there.
+		At most {MAX} devices per change, all or nothing. Set state works on every device; a stricter state
+		of the device's source still counts. Ping polls ICMP alone.{#if admin}
+			Retiring stops polling and keeps history. Devices that inventory.toml or hirdir manages move
+			and retire only there.{/if}
 	</p>
 	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
 		{selected.length} selected.{#if outcome}

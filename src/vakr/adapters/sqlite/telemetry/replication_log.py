@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
-from vakr.adapters.sqlite.telemetry.layout import all_columns, day_table, hot_table
+from vakr.adapters.sqlite.telemetry.layout import KEPT_FAMILIES, day_table, hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 
 FAMILY_CODE = {"obs_iface": 1, "obs_icmp": 2, "obs_snmp": 3, "obs_poll": 4, "obs_health": 5}
@@ -177,16 +177,19 @@ def _follow(
     seq, code, series, ts_us, uuid = entry
     family = FAMILY_OF_CODE[code]
     # The mover changes the boundary in the transaction that moves rows, so one snapshot
-    # tells exactly where a row is: staging at or after the boundary, its day before it.
-    table = hot_table(family) if ts_us >= boundary else day_table(family, ts_us)
+    # tells exactly where a row is: staging at or after the boundary, its day before it. A
+    # kept family's row stays in staging, unless an older schema moved it (E.45 #38).
+    names = [hot_table(family)] if ts_us >= boundary or family in KEPT_FAMILIES else []
     if ts_us < boundary:
         known = present.setdefault(family, set(tables(conn, family, -(1 << 62), boundary)))
-        if table not in known:
-            return LoggedRow(seq, family, None)
-    sql = (f"SELECT {', '.join(all_columns(family))} FROM {table} WHERE series_key = ? "
-           "AND collector_key = ? AND ts_us = ? AND observation_uuid = ?")  # fmt: skip
-    row = conn.execute(sql, (series, collector_key, ts_us, uuid)).fetchone()
-    return LoggedRow(seq, family, None if row is None else tuple(row))
+        names += [t for t in (day_table(family, ts_us),) if t in known]
+    for table in names:
+        sql = (f"SELECT {select_list(family, table)} FROM {table} WHERE series_key = ? "
+               "AND collector_key = ? AND ts_us = ? AND observation_uuid = ?")  # fmt: skip
+        row = conn.execute(sql, (series, collector_key, ts_us, uuid)).fetchone()
+        if row is not None:
+            return LoggedRow(seq, family, tuple(row))
+    return LoggedRow(seq, family, None)
 
 
 def purge_log(conn: sqlite3.Connection, horizon_us: int | None) -> int:

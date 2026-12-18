@@ -136,6 +136,12 @@ GOLDEN: dict[str, Observation] = {
         event_loop_lag_us=1500, queue_depth=0, queue_capacity=4096, polls_completed=98,
         polls_late=2, polls_missed=0, spool_bytes=0, spool_used_pct=12.5,
     ),
+    "collector_health_measures": CollectorHealthObservation(
+        _oid(11), COLLECTOR, AT, CollectorState.HEALTHY, "0.0.0-gölden", worker_id=WORKER,
+        boot_id=UUID("01929b4a-0000-7000-8000-00000000b007"), process_cpu_pct=3.25,
+        host_cpu_pct=41.5, process_rss_bytes=88_080_384, host_memory_used_bytes=6_442_450_944,
+        host_memory_total_bytes=16_777_216_000,
+    ),
     "interface_status_down": InterfaceStatusObservation(
         _oid(10), POLL, COLLECTOR, DEVICE, INTERFACE, AT, 3, IfAdminStatus.UP,
         IfOperStatus.LOWER_LAYER_DOWN, baseline=True, quality=Quality.MAINTENANCE,

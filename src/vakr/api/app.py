@@ -37,6 +37,7 @@ from vakr.api import (
     routes_catalog,
     routes_dashboards,
     routes_devices,
+    routes_devices_batch,
     routes_export,
     routes_health,
     routes_identity,
@@ -53,11 +54,11 @@ from vakr.api import (
     routes_views,
 )
 from vakr.api.context import ApiContext
+from vakr.api.csrf import csrf_guard
 from vakr.api.error_handlers import install_handlers
 from vakr.api.errors import ErrorEnvelope, Responses
 from vakr.api.middleware import ApiMiddleware
 from vakr.api.openapi import ANONYMOUS_PATHS, describe_security
-from vakr.api.principals import csrf_guard
 from vakr.api.replication_auth import peer_guard
 from vakr.api.settings import ApiSettings
 from vakr.api.unknown_parameters import refuse_unknown_parameters
@@ -73,9 +74,9 @@ DESCRIPTION = (
     "Browsers authenticate with the session cookie from `POST /api/v1/auth/login` and send "
     "`X-CSRF-Token` (from `GET /api/v1/auth/session`) on every state-changing request. "
     "Kiosk displays exchange their token once at `POST /api/v1/auth/kiosk` for an `HttpOnly` "
-    "kiosk cookie, or send `Authorization: Bearer vkk_...` (operator, read-only). "
+    "kiosk cookie, or send `Authorization: Bearer vkk_...` (viewer, read-only). "
     "On the monitoring node, the Unix socket `/run/vakr/api.sock` authorizes by the "
-    "connecting account (root and vakr-admin: admin; vakr-view and vakr: operator). "
+    "connecting account (root and vakr-admin: admin; vakr: operator; vakr-view: viewer). "
     "Errors use one envelope: `code`, `message`, `request_id`, `fields`. "
     "A query parameter that the endpoint does not list is refused with 422, which names it. "
     "Lists page with `limit` and `cursor` and answer `page.next_cursor`. "
@@ -103,7 +104,7 @@ _ROUTERS = (routes_health, routes_auth, routes_kiosk, routes_devices, routes_inv
             routes_interfaces, routes_annotations, routes_identity, routes_catalog, routes_regions,
             routes_sites, routes_views, routes_export, routes_dashboards, routes_operations,
             routes_metrics, routes_replication, routes_replication_obs,
-            routes_trouble)  # fmt: skip
+            routes_trouble, routes_devices_batch)  # fmt: skip
 
 
 def create_app(context: ApiContext | None = None, *, web: WebMount | None = None) -> FastAPI:

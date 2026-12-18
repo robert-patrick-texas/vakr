@@ -47,6 +47,25 @@ def database_before(db: Path, migration: str) -> int:
     return cut
 
 
+def migrate_through(db: Path, migration: str) -> tuple[str, ...]:
+    """Migrate a database up to and including one migration, and no further.
+
+    Args:
+        db: The database.
+        migration: The last migration to apply, such as ``ping_state``.
+
+    Returns:
+        tuple[str, ...]: The names of the migrations applied.
+
+    Raises:
+        StopIteration: If no migration has that name.
+    """
+    full = metadata_family()
+    end = next(i for i, m in enumerate(full.migrations) if m.name == migration) + 1
+    upto = SchemaFamily(full.name, full.application_id, full.migrations[:end])
+    return tuple(m.name for m in SqliteMigrationManager(db, upto).migrate())
+
+
 def copy_rows(source: Path, target: Path, *tables: str) -> None:
     """Copy tables into an older database, parents before children.
 

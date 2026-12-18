@@ -101,7 +101,7 @@ class PollTarget:
         Raises:
             None
         """
-        return self.device.admin_state is AdminState.MAINTENANCE
+        return self.device.in_maintenance  # either layer, also on a Ping device (E.45 #1)
 
     @property
     def ping(self) -> bool:

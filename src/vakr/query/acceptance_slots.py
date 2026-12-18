@@ -29,7 +29,8 @@ from typing import NamedTuple
 from vakr.domain.enums import ObservationType, PollExecution
 from vakr.domain.quality import Quality
 from vakr.ports.telemetry.acceptance import PollMark
-from vakr.query.acceptance_evidence import CollectorEvidence, DeviceEvidence
+from vakr.query.acceptance_collector import CollectorEvidence
+from vakr.query.acceptance_evidence import DeviceEvidence
 from vakr.query.acceptance_limits import DEFAULT_INTERVAL_S, GAP_FACTOR, US
 
 
@@ -50,6 +51,7 @@ class GapCause(StrEnum):
     INTERFACE_NOT_UP = "interface_not_up"
     INTERFACE_DOWN = "interface_down"
     INVENTORY_CHANGE = "inventory_change"
+    HOST_RESTARTED = "host_restarted"
     UNEXPLAINED = "unexplained"
 
 
@@ -174,6 +176,25 @@ def slot_index(times: Sequence[int], at_us: int) -> int:
     return bisect_right(times, at_us) - 1
 
 
+def _stopped(collector: CollectorEvidence, at_us: int, period_us: int) -> GapCause:
+    """Name a stop: a host restart when the boot ID changed across it, else the collector's.
+
+    Args:
+        collector: The collector's evidence.
+        at_us: The slot's time.
+        period_us: The slot's poll interval.
+
+    Returns:
+        GapCause: ``host_restarted`` or ``collector_stopped`` (E.45 #40).
+
+    Raises:
+        None
+    """
+    if collector.rebooted(at_us, period_us):
+        return GapCause.HOST_RESTARTED
+    return GapCause.COLLECTOR_STOPPED
+
+
 def _recorded_cause(slot: Slot, collector: CollectorEvidence) -> GapCause:
     """Explain a slot whose record says the poll overran, failed, or was not attempted.
 
@@ -196,7 +217,9 @@ def _recorded_cause(slot: Slot, collector: CollectorEvidence) -> GapCause:
         return GapCause.COLLECTOR_FAULT if degraded else GapCause.DEVICE_UNREACHABLE
     if collector.spool_full(at, period):
         return GapCause.STORAGE
-    return GapCause.COLLECTOR_STOPPED if collector.stopping(at, period) else GapCause.COLLECTOR_BUSY
+    if collector.stopping(at, period):
+        return _stopped(collector, at, period)
+    return GapCause.COLLECTOR_BUSY
 
 
 def device_cause(slot: Slot, collector: CollectorEvidence, device: DeviceEvidence) -> GapCause:
@@ -226,7 +249,7 @@ def device_cause(slot: Slot, collector: CollectorEvidence, device: DeviceEvidenc
         cause = GapCause.TELEMETRY_LOSS
     elif collector.stopping(at, slot.interval_s * US):
         lagging = not collector.local and collector.silent_to_end(at)
-        cause = GapCause.STORAGE if lagging else GapCause.COLLECTOR_STOPPED
+        cause = GapCause.STORAGE if lagging else _stopped(collector, at, slot.interval_s * US)
     else:
         cause = GapCause.UNEXPLAINED
     return cause

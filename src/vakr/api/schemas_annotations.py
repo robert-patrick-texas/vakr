@@ -1,4 +1,4 @@
-"""Shapes of the annotation endpoints: an interface's owned fields, and bulk tag changes (27.4).
+"""Shapes of the annotation endpoints: an interface's owned fields, bulk tags and tiers (27.4).
 
 Bodies use the keys of an ``[[interface_annotations]]`` table, as those of
 ``vakr.api.schemas_inventory`` use the keys of ``[[devices]]``. An absent
@@ -29,6 +29,7 @@ from vakr.api.schemas_inventory import Comment, Labels, Name, text_of
 from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID, MAX_MBPS, MIN_MBPS, mbps_number
 from vakr.domain.enums import CircuitType, InterestClass, ManagedByKind
 from vakr.inventory.decided import closed_circuit
+from vakr.inventory.edits.annotation_tiers import MAX_TIER_INTERFACES
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
 from vakr.inventory.edits.records import AnnotationRecord
 from vakr.query.jsonable import iso_utc
@@ -45,7 +46,11 @@ class AnnotationPatch(BaseModel):
 
     model_config = _STRICT
     version: int = Field(ge=1, description="The version this change is based on (DB-003).")
-    interest: InterestClass | None = Field(default=None, description="The mark; null removes it.")
+    interest: InterestClass | None = Field(
+        default=None,
+        description="The mark: high, primary, secondary (Other) or ignored; null removes it. "
+        "An interface with a circuit can't be ignored.",
+    )
     high_priority: bool | None = Field(
         default=None, description="true marks High priority; false moves High to Primary."
     )
@@ -81,7 +86,8 @@ class AnnotationOut(BaseModel):
     managed_by_source: str
     editable: bool
     closed_fields: list[str] = Field(description="Fields that hirdir decides (META-020).")
-    interest: InterestClass | None = Field(description="The mark; null: not marked.")
+    interest: InterestClass | None = Field(description="The mark; null: not marked. "
+                                           "ignored: vakr polls nothing of it.")  # fmt: skip
     keyword_interest: InterestClass | None = Field(description="What a description keyword gives.")
     effective_interest: InterestClass = Field(description="The tier that counts (E.42).")
     sticky: bool
@@ -116,6 +122,18 @@ class TagChange(BaseModel):
     interfaces: list[UUID] = Field(min_length=1, max_length=MAX_BULK_INTERFACES)
     add: Labels = Field(default_factory=list)
     remove: Labels = Field(default_factory=list)
+
+
+class TierChange(BaseModel):
+    """Body of ``POST /api/v1/devices/{uuid}/interfaces/tier``: one tier for many interfaces."""
+
+    model_config = _STRICT
+    interfaces: list[UUID] = Field(min_length=1, max_length=MAX_TIER_INTERFACES,
+                                   description="Interfaces of this device.")  # fmt: skip
+    tier: InterestClass | None = Field(
+        description="high, primary, secondary (Other) or ignored. null clears Ignore: the tier "
+        "goes back to the description's keyword, else Other; other marks stay."
+    )
 
 
 class TagChangeOut(BaseModel):

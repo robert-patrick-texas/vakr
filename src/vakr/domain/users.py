@@ -2,7 +2,8 @@
 
 vakr ships its own accounts so a monitoring host works without a directory
 service: an *admin* manages users, inventory, and policy; an *operator*
-reads monitoring state only (3.1). ``User`` holds the Argon2id hash of the
+reads monitoring state and sets a device's state; a *viewer* reads only
+(3.1, ADR-040). ``User`` holds the Argon2id hash of the
 password, never the password. ``LoginFailure`` counts consecutive failed
 logins for one account and one client address, so the login service can
 delay the next attempt (Appendix E.12).
@@ -52,7 +53,8 @@ class Role(StrEnum):
     """What a signed-in principal may do (3.1, SEC-005, SEC-006)."""
 
     ADMIN = "admin"
-    OPERATOR = "operator"
+    OPERATOR = "operator"  # views, and sets a device's state (ADR-040)
+    VIEWER = "viewer"  # views only: kiosk displays, and people who only look (ADR-040)
 
 
 def canonical_username(text: object) -> str:

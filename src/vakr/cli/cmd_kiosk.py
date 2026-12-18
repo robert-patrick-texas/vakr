@@ -5,7 +5,7 @@ prints it once, with the setup steps: open ``/kiosk/setup`` on the display
 and paste it. ``list`` shows every token's label, state, expiry, last use,
 and ID, never the token. ``revoke ID|LABEL`` ends a token at once: every
 display that holds it is signed out at its next request. A kiosk token
-grants the operator role only and expires after ``auth.kiosk_token_lifetime``
+grants the viewer role only and expires after ``auth.kiosk_token_lifetime``
 (30 days) unless ``--lifetime`` says otherwise (1 to 365 days). Every
 change is audited with the invoking OS user.
 

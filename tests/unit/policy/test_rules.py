@@ -245,6 +245,8 @@ def test_annotation_alias_conflict_and_duplicates_are_reported() -> None:
     )
     assert 'rules[0].annotations.high_priority: contradicts interest = "primary"' in found[0]
     assert found[1] == "interface_policy.rules[2].name: duplicate rule name (also rule #2)"
+    (ignored,) = _problems({"name": "c", "annotations": {"interest": "ignored"}})  # E.45 #17
+    assert 'rules[0].annotations.interest: a rule never gives "ignored"' in ignored
     (low,) = rules({"name": "a", "annotations": {"high_priority": False}}).rules
     assert low.annotations.interest is InterestClass.SECONDARY
     both = {"interest": "primary", "high_priority": False}  # Primary is not High priority: agrees

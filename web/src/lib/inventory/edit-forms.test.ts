@@ -26,6 +26,7 @@ const RECORD: DeviceRecordOut = {
 	groups: [],
 	comment: 'lab',
 	admin_state: 'enabled',
+	maintenance: false,
 	interval: '120s',
 	discovery_interval: null,
 	reachability: null,

@@ -1,11 +1,12 @@
 # Users, sessions, and sign-in
 
-vakr's web UI and API sign people in with **local accounts** stored in the metadata database. There are two roles:
+vakr's web UI and API sign people in with **local accounts** stored in the metadata database. There are three roles ([ADR-040](../adr/ADR-040-device-state-runtime.md)):
 
 | Role | May do |
 |---|---|
 | **admin** | Everything an operator can, plus manage accounts, inventory, policies, dashboards, kiosk tokens, rediscovery, and identity reviews. |
-| **operator** | Read monitoring state, graphs, dashboards, inventory, and collector health. Nothing that changes configuration (SEC-006). |
+| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device. Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
+| **viewer** | Read monitoring state, graphs, dashboards, inventory, and collector health. Nothing that changes anything. A kiosk display is a viewer. |
 
 Permissions are checked in the application, not just by hiding buttons (blueprint 3.1). Accounts sign in to the JSON API of the `vakr-api` service ([API](api.md)); the web pages built on it arrive in a later release.
 
@@ -48,11 +49,11 @@ All `vakr user` commands are admin operations. Run them with `sudo` on the monit
 | Command | What it does |
 |---|---|
 | `vakr user list [--json]` | Lists accounts with role, state, and last login, in the master time zone (`--json`: UTC). JSON output never includes a password hash. |
-| `vakr user add NAME --role admin\|operator [--display-name TEXT]` | Creates an account. Asks for the password twice. |
+| `vakr user add NAME --role admin\|operator\|viewer [--display-name TEXT]` | Creates an account. Asks for the password twice. |
 | `vakr user passwd NAME` | Sets a new password. Asks twice. Ends all of that account's sessions. |
 | `vakr user disable NAME` | Locks the account and ends its sessions. |
 | `vakr user enable NAME` | Unlocks the account. |
-| `vakr user role NAME admin\|operator` | Changes the role and ends the account's sessions, so the new role applies from the next sign-in. |
+| `vakr user role NAME admin\|operator\|viewer` | Changes the role and ends the account's sessions, so the new role applies from the next sign-in. |
 | `vakr user revoke-sessions NAME` | Signs the account out everywhere. |
 
 Accounts are disabled, never deleted, so audit records always name a real account. The last enabled admin cannot be disabled or demoted. Make another account admin first.
@@ -113,7 +114,7 @@ The options `auth.login_throttle_after` (5), `auth.login_throttle_max_delay` (30
 
 A NOC wall screen cannot type a password every 30 minutes. An admin creates a **kiosk token** for it instead (`sudo vakr kiosk create LABEL`, or **Admin** → **Kiosk tokens** in the web UI), and pastes it into the display's browser once at `/kiosk/setup`. A kiosk token:
 
-- has the **operator** role only, so it can view and never change anything;
+- has the **viewer** role only, so it can view and never change anything, not even a device's state;
 - has no idle expiry, and expires 30 days after creation (`auth.kiosk_token_lifetime`), or after its own `--lifetime` of 1 to 365 days;
 - is shown once at creation and stored only as a digest; the display keeps it in a cookie page script cannot read;
 - can be revoked at any time with `sudo vakr kiosk revoke LABEL`, with immediate effect.
@@ -144,11 +145,11 @@ On the monitoring node itself, `vakr status` and `vakr tui` talk to the API over
 | Connecting account | Role |
 |---|---|
 | root, or a member of `vakr-admin` | admin |
-| a member of `vakr-view` | operator |
 | a member of `vakr` | operator |
+| a member of `vakr-view` | viewer |
 | anyone else | refused |
 
-Operators only read (SEC-006). Give people who only look `vakr-view`: it grants the socket and nothing else. `vakr` is the service group, which can also read the SNMP credentials file and `metadata.db`. A `vakr-view` member needs `vakr-api` running, because the group cannot read the databases directly.
+Viewers only read; operators also set a device's state (SEC-006, E.45 #6). Give people who only look `vakr-view`: it grants the socket and nothing else. `vakr` is the service group, which can also read the SNMP credentials file and `metadata.db`. A `vakr-view` member needs `vakr-api` running, because the group cannot read the databases directly.
 
 Group membership is that of the *connecting process*, the same rule the kernel uses for file access. After `sudo usermod -aG vakr-admin alice`, Alice must log out and in again before the new group counts. Members of `vakr-admin` and `vakr-view` need not also be in `vakr`: the socket is reachable by every account (mode 0666 in `/run/vakr`, mode 0751), and `vakr-api` refuses everyone else itself. `vakr-api` serves the socket ([API](api.md#the-local-socket)). When it is not running, `vakr status` and `vakr tui` read the databases directly instead, as described in [status and TUI](status-and-tui.md#where-the-data-comes-from).
 

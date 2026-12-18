@@ -130,6 +130,8 @@ def test_ui004_an_admin_creates_reads_and_views_a_dashboard() -> None:
          "widgets[2].criteria.region_id"),
         (lambda b: b["widgets"][2].update(criteria={}), "widgets[2].criteria"),
         (lambda b: b["widgets"][1]["criteria"].update(colour="red"), "widgets.1"),
+        (lambda b: b["widgets"][1]["criteria"].update(interest="ignored"),
+         "widgets[1].criteria"),  # E.45 #18: Ignored interfaces have no graphs
         (lambda b: b.update(refresh_s=5), "refresh_s"),
         (lambda b: b["widgets"].extend([b["widgets"][3]] * 2), "widgets"),
         (lambda b: b.update(widgets=b["widgets"] * 4), "widgets"),

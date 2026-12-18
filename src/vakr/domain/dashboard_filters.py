@@ -41,7 +41,8 @@ class InterfaceCriteria:
         group_id: Interfaces of devices in this group.
         carrier: Circuits of this carrier (case-insensitive).
         wan_only: Only WAN circuits.
-        interest: Only this tier; ``PRIMARY`` finds High priority too (E.42 #5).
+        interest: Only this tier; ``PRIMARY`` finds High priority too (E.42 #5). Never
+            ``IGNORED``: vakr doesn't poll those, so they have no graphs (E.45 #18).
     """
 
     site_id: SiteId | None = None
@@ -62,7 +63,8 @@ class InterfaceCriteria:
             None
 
         Raises:
-            ValidationError: If a field has the wrong type or the carrier is too long.
+            ValidationError: If a field has the wrong type, the carrier is too long, or
+                the tier is Ignored.
         """
         for name in ID_FILTERS:
             require_uuid(getattr(self, name), name, optional=True)
@@ -73,6 +75,8 @@ class InterfaceCriteria:
             )
         require_bool(self.wan_only, "wan_only")
         require_enum(self.interest, InterestClass, "interest", optional=True)
+        if self.interest is InterestClass.IGNORED:
+            raise ValidationError("a dashboard can't show Ignored interfaces", field="interest")
 
 
 @dataclass(frozen=True, slots=True)

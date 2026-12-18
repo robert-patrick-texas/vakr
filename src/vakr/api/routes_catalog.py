@@ -12,7 +12,7 @@
   is older than its E.3 threshold reads as ``unavailable`` (E.29 #4).
 - ``GET /api/v1/collectors/{collector_uuid}/health``: one collector.
 
-All need the operator role.
+All need the viewer role, which every role has.
 
 Dependencies:
     fastapi: Routing.

@@ -33,6 +33,7 @@ Example:
 
 from collections.abc import Sequence
 
+from vakr.domain.enums import AdminState
 from vakr.domain.source import POLLED
 from vakr.inventory.model import (
     FILE_OWNER,
@@ -119,12 +120,15 @@ def site_changes(entries: Sequence[SiteEntry], placed: Placed) -> tuple[list[Cha
     return changes, same
 
 
-def device_pairs(entry: DeviceEntry, stored: StoredDevice) -> list[tuple[str, object, object]]:
+def device_pairs(entry: DeviceEntry, stored: StoredDevice, *, said: bool = False
+                 ) -> list[tuple[str, object, object]]:  # fmt: skip
     """Pair each device field's stored value with the entry's; labels are entry field names.
 
     Args:
         entry: The file or import entry.
         stored: The stored device.
+        said: Compare the state with the source layer, which ``inventory.toml`` writes
+            (E.45 #2); else with vakr's own, which an edit or an import writes.
 
     Returns:
         list[tuple[str, object, object]]: ``(field, stored, wanted)`` in a fixed order.
@@ -133,11 +137,12 @@ def device_pairs(entry: DeviceEntry, stored: StoredDevice) -> list[tuple[str, ob
         None
     """
     d = stored.device
+    held = d.from_source.admin_state if said else d.own_admin_state
     return [
         ("name", d.name, entry.name), ("address", d.poll_address, entry.address),
         ("site", stored.site, entry.site), ("credential", d.credential_ref, entry.credential),
         ("tags", stored.tags, entry.tags), ("groups", stored.groups, entry.groups),
-        ("admin_state", d.own_admin_state.value, entry.admin_state.value),
+        ("admin_state", held and held.value, entry.admin_state.value),
         ("interval_s", d.poll_interval_s, entry.interval_s),
         ("discovery_interval_s", d.discovery_interval_s, entry.discovery_interval_s),
         ("reachability", d.reachability, entry.reachability),
@@ -146,12 +151,14 @@ def device_pairs(entry: DeviceEntry, stored: StoredDevice) -> list[tuple[str, ob
     ]  # fmt: skip
 
 
-def device_diff(entry: DeviceEntry, stored: StoredDevice) -> tuple[str, ...]:
+def device_diff(entry: DeviceEntry, stored: StoredDevice, *, said: bool = False
+                ) -> tuple[str, ...]:  # fmt: skip
     """List the fields in which a stored device differs from its entry.
 
     Args:
         entry: The file entry.
         stored: The stored device.
+        said: Compare the state with the source layer (``device_pairs``).
 
     Returns:
         tuple[str, ...]: Changed fields; empty when they match.
@@ -159,7 +166,7 @@ def device_diff(entry: DeviceEntry, stored: StoredDevice) -> tuple[str, ...]:
     Raises:
         None
     """
-    return diff(device_pairs(entry, stored))
+    return diff(device_pairs(entry, stored, said=said))
 
 
 def _device_changes(
@@ -187,13 +194,15 @@ def _device_changes(
             changes.append(Change(Action.CREATE, "device", d.name, None, (where,), d))
             continue
         kept.add(stored.device.id)
-        found = device_diff(wanted, stored)
+        found = device_diff(wanted, stored, said=True)
         if found:
             changes.append(Change(Action.UPDATE, "device", d.name, stored.device.id, found, d))
         same += not found
     for stored in sorted(snapshot.devices, key=lambda s: s.device.name):
         dev = stored.device
-        if stored.file_managed and dev.id not in kept and dev.admin_state in POLLED:
+        # The file's own layer, not what counts: a person's stop must not keep it open (E.45 #2).
+        said = dev.from_source.admin_state or AdminState.ENABLED
+        if stored.file_managed and dev.id not in kept and said in POLLED:
             why = (f"no longer in {inv.source}; polling stops, history is kept",)
             changes.append(Change(Action.DISABLE, "device", dev.name, dev.id, why))
     return changes, same

@@ -29,7 +29,7 @@ FORGET = "/api/v1/auth/kiosk/forget"
 SESSION = "/api/v1/auth/session"
 
 
-def test_ui013_exchange_sets_a_strict_kiosk_cookie_for_an_operator_display() -> None:
+def test_ui013_exchange_sets_a_strict_kiosk_cookie_for_a_viewer_display() -> None:
     """UI-013, SEC-010: HttpOnly, SameSite=Strict, Path=/, Max-Age = the token's remaining life.
 
     Args:
@@ -55,11 +55,11 @@ def test_ui013_exchange_sets_a_strict_kiosk_cookie_for_an_operator_display() -> 
     assert answer.headers["cache-control"] == "no-store"
     assert answer.json()["kind"] == "kiosk"
     who = client.get(SESSION).json()
-    assert (who["kind"], who["name"], who["role"]) == ("kiosk", "kiosk:noc-wall", "operator")
+    assert (who["kind"], who["name"], who["role"]) == ("kiosk", "kiosk:noc-wall", "viewer")
     assert who["expires_at"] is not None
     assert who["csrf_token"] is None
     assert client.get("/api/v1/devices").status_code == 200
-    assert client.get("/api/v1/kiosk-tokens").status_code == 403  # operator: no admin reads
+    assert client.get("/api/v1/kiosk-tokens").status_code == 403  # viewer: no admin reads
 
 
 def test_e30_17_https_gets_the_secure_cookie_and_remote_plain_http_none() -> None:

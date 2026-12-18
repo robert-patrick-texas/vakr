@@ -8,7 +8,7 @@ verdict, and a confirmed outage beats a degraded one:
 Row   Condition                                                   Result
 ====  ==========================================================  ===========
 1     Admin state DISABLED or RETIRED                             gray
-2     Admin state MAINTENANCE                                     gray
+2     Admin state MAINTENANCE, or the Maintenance mark (E.45)     gray
 3     Stale, NOT_ATTEMPTED, unhealthy collector, or no result     amber
 4     ICMP UNREACHABLE and SNMP did not answer                    red "Down"
 5     ICMP UNREACHABLE and SNMP answered (``snmp_fallback``)      amber
@@ -24,11 +24,9 @@ the target was reachable (SNMP-013), so a partial reply is never "Down".
 ``icmp_only`` devices ignore SNMP: row 4 is ICMP UNREACHABLE alone, and rows
 5, 7, 9 and the SNMP part of row 8 never match. ``snmp_only`` devices have
 only SNMP as reachability evidence: row 4 is an SNMP TIMEOUT, row 7 an SNMP
-ERROR, and rows 5 and 6 never match. Row 3 also covers a missing
-reachability result, so a device is never green without evidence (UI-015).
-A Ping device is judged as an ``icmp_only`` one (``vakr.logic.status``, E.44).
-
-``vakr.logic.status`` evaluates these rows in order.
+ERROR, and rows 5 and 6 never match. Row 3 also covers a missing result, so a
+device is never green without evidence (UI-015). A Ping device is judged as an
+``icmp_only`` one (E.44). ``vakr.logic.status`` evaluates these rows in order.
 
 Dependencies:
     dataclasses, datetime: Immutable evidence; aware times.
@@ -77,7 +75,8 @@ class StatusEvidence:
         icmp: ICMP state of the newest observation.
         snmp: SNMP state of the newest observation.
         observed_at: When it was made; None if never.
-        admin: Operator-set device state.
+        admin: Operator-set device state: the state that counts.
+        maintenance: The Maintenance mark of either layer, also on a Ping device (E.45 #1).
         strategy: Reachability strategy (ICMP-006..014).
         collector: Health of the collector.
         not_attempted: True when the last poll was ``NOT_ATTEMPTED``.
@@ -92,6 +91,7 @@ class StatusEvidence:
     snmp: SnmpState
     observed_at: datetime | None
     admin: AdminState = AdminState.ENABLED
+    maintenance: bool = False
     strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED
     collector: CollectorState = CollectorState.HEALTHY
     not_attempted: bool = False
@@ -148,7 +148,8 @@ def _maintenance(f: Facts) -> str | None:
     Raises:
         None
     """
-    return "Maintenance (collection continues)" if f.e.admin is AdminState.MAINTENANCE else None
+    on = f.e.maintenance or f.e.admin is AdminState.MAINTENANCE
+    return "Maintenance (collection continues)" if on else None
 
 
 def _unknown(f: Facts) -> str | None:

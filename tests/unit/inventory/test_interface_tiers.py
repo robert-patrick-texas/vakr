@@ -32,7 +32,7 @@ from vakr.policy.rules import Policy
 from vakr.ports.clock import SystemClock
 from vakr.query.catalog_scope import classified
 
-HIGH, PRIMARY, OTHER = InterestClass
+HIGH, PRIMARY, OTHER = InterestClass.HIGH, InterestClass.PRIMARY, InterestClass.SECONDARY
 BACKUP = [{"keyword": "BACKUP", "tag": "backup", "interest": "secondary", "sticky": True}]
 
 

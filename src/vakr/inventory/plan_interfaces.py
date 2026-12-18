@@ -27,8 +27,8 @@ Example:
 from dataclasses import fields
 from uuid import UUID
 
-from vakr.domain.enums import CircuitType, InterfaceLifecycle
-from vakr.domain.interfaces import InterfaceAnnotation
+from vakr.domain.enums import CircuitType, InterestClass, InterfaceLifecycle
+from vakr.domain.interfaces import IGNORE_REFUSED, InterfaceAnnotation
 from vakr.inventory.decided import CIRCUIT_EDITS, closed_circuit, keep_circuit
 from vakr.inventory.errors import Issue
 from vakr.inventory.interface_names import same_interface
@@ -160,6 +160,9 @@ def circuit_problems(inv: InventoryFile, snapshot: Snapshot) -> list[Issue]:
     found = [(a, resolve(a, inv, snapshot)) for a in inv.annotations if a.device in declared]
     typed = [Issue(f"{a.at}.circuit_type", why) for a, target in found
              if (why := type_problem(a, stored_annotation(target)))]  # fmt: skip
+    typed += [Issue(f"{a.at}.interest", f"{a.device} {a.ifname}: {IGNORE_REFUSED}")
+              for a, target in found if a.interest is InterestClass.IGNORED
+              and (have := stored_annotation(target)) and have.circuit_hid]  # fmt: skip
     why = "take this line out of the file, or change the circuit in hirdir (CONF-008)"
     return typed + [Issue(f"{a.at}.{key}", f"hirdir decides the circuit of {a.device} {a.ifname}: "
                                            f"{why}")

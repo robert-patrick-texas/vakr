@@ -141,7 +141,9 @@ def register(subparsers: SubParsers) -> None:
     show.add_argument("device", metavar="DEVICE", help="device name or UUID")
     _common(show)
     show.set_defaults(func=run_show)
-    state = actions.add_parser("state", help="set the state of devices; ping: ICMP only")
+    state = actions.add_parser(
+        "state", help="set vakr's state of devices of any source; ping: ICMP only"
+    )
     cmd_device_state.add_arguments(state)
     _common(state)
     state.set_defaults(func=cmd_device_state.run_state)

@@ -1,4 +1,4 @@
-"""``vakr interface annotate`` and ``vakr interface tag``: classify interfaces in vakr (META-013).
+"""``vakr interface annotate``, ``tag`` and ``tier``: classify interfaces in vakr (META-013).
 
 ``annotate DEVICE IFNAME`` sets an interface's annotation: interest
 (``--high-priority`` is the same as ``--interest high``, META-011),
@@ -6,6 +6,9 @@ sticky, WAN circuit, the circuit's carrier, IDs, type and rates (in Mb/s,
 E.41), capacity override, comment, and vakr tags. An option given as ``""`` clears its
 field. ``tag DEVICE IFNAME... --add T --remove T`` adds and removes vakr
 tags on several interfaces of one device at once, all or nothing.
+``tier DEVICE IFNAME... --tier TIER`` sets one tier on several interfaces of
+one device, ``ignored`` included, and ``--unignore`` clears Ignore, all or
+nothing (E.45 #24).
 
 Both write through the same service as the web UI
 (``vakr.inventory.edits.annotations``), audited as ``cli:<login>``. vakr
@@ -39,6 +42,7 @@ from vakr.domain.circuits import RATE_FIELDS, mbps_from_text
 from vakr.domain.enums import CircuitType, InterestClass
 from vakr.domain.errors import NotFoundError
 from vakr.domain.interfaces import Interface
+from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.edits.annotations import AnnotationEditor
 from vakr.inventory.edits.records import find_device, find_interface
 from vakr.ports.clock import SystemClock
@@ -91,6 +95,30 @@ def register_edits(actions: Any) -> None:
     tag.add_argument("--add", action="append", default=[], metavar="TAG", help="tag to add")
     tag.add_argument("--remove", action="append", default=[], metavar="TAG", help="tag to remove")
     tag.set_defaults(func=run_tag)
+    _register_tier(actions)
+
+
+def _register_tier(actions: Any) -> None:
+    """Add ``tier`` to ``vakr interface`` (E.45 #24).
+
+    Args:
+        actions: The ``interface`` sub-parser collection.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    tier = actions.add_parser("tier", help="set the tier of interfaces, or clear Ignore (E.45)")
+    tier.add_argument("device", metavar="DEVICE", help="device name or UUID")
+    tier.add_argument("ifnames", metavar="IFNAME", nargs="+", help="interface names")
+    which = tier.add_mutually_exclusive_group(required=True)
+    which.add_argument("--tier", choices=[c.value for c in InterestClass], metavar="TIER",
+                       help=", ".join(InterestClass))  # fmt: skip
+    which.add_argument("--unignore", action="store_true",
+                       help="clear Ignore: the description's tier, else Other")  # fmt: skip
+    tier.set_defaults(func=run_tier)
 
 
 def _changes(args: argparse.Namespace) -> dict[str, Any]:
@@ -191,4 +219,31 @@ def run_tag(args: argparse.Namespace) -> int:
     finally:
         store.close()
     print(f"tagged {len(done.changed)} interface(s), {len(done.unchanged)} already so")
+    return EXIT_OK
+
+
+@guarded
+@refused_on_peer
+def run_tier(args: argparse.Namespace) -> int:
+    """Set one tier on interfaces of one device, or clear Ignore (E.45 #24).
+
+    Args:
+        args: ``device``, ``ifnames``, and ``tier`` or ``unignore``.
+
+    Returns:
+        int: Exit status.
+
+    Raises:
+        DomainError, InventoryError, StorageUnavailableError: Translated by ``guarded``.
+    """
+    store = require_store()
+    try:
+        factory = sqlite_uow_factory(store)
+        found = _interfaces(factory, args.device, args.ifnames)
+        tier = None if args.unignore else InterestClass(args.tier)
+        done = set_tiers(factory, SystemClock(), found[0].device_id, [i.id for i in found], tier,
+                         actor=local_actor())  # fmt: skip
+    finally:
+        store.close()
+    print(f"set {len(done.changed)} interface(s), {len(done.unchanged)} already so")
     return EXIT_OK

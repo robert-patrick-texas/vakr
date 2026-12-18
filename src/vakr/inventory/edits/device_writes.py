@@ -9,7 +9,9 @@ whichever path made it (one set of rules, E.37 decision 1):
   device as the edit leaves it, and refuses the edit by field;
 - ``store_change`` writes the merged record with its ``device.update`` event;
 - ``store_retire`` retires the device, the soft delete (META-009), with
-  its ``device.retire`` event.
+  its ``device.retire`` event;
+- ``require_not_retired`` keeps a state change from taking up a retired
+  device, for a caller who is not an admin (ADR-040).
 
 After a write moves a device to a site, the site is read again by UUID
 inside the write transaction, which sees every committed change: a site an
@@ -28,6 +30,7 @@ Example:
     ['actor', 'now', 'request_id']
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -174,8 +177,31 @@ def store_change(
     return DeviceRecord(stored_device(uow, new, sites), details, (*warnings, *_held(device, new)))
 
 
+def require_not_retired(found: Sequence[Device], *, many: bool = True) -> None:
+    """Refuse a state change of a retired device: only an admin takes one up again (ADR-040).
+
+    Args:
+        found: The devices the change names, in request order.
+        many: Name each problem by position (``devices[n]``), as a bulk change does.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: At ``devices[n].admin_state``, or ``admin_state`` (422).
+    """
+    problems = [Issue(f"devices[{n}].admin_state" if many else "admin_state",
+                      f"{d.name} is retired; an admin takes it up again")
+                for n, d in enumerate(found) if d.admin_state is AdminState.RETIRED]  # fmt: skip
+    if problems:
+        raise InventoryError("state", problems)
+
+
 def _held(was: Device, now: Device) -> tuple[Issue, ...]:
-    """Say that a saved state has no effect yet, because hirdir's is stricter (META-021).
+    """Say that a saved state is held back, because the source's is stricter (META-021).
+
+    Maintenance in vakr's own layer always gives the Maintenance mark, so the
+    note says that it holds (E.45 #1).
 
     Args:
         was: The device before the edit.
@@ -189,8 +215,10 @@ def _held(was: Device, now: Device) -> tuple[Issue, ...]:
     """
     if now.own_admin_state in (was.own_admin_state, now.admin_state):
         return ()
-    why = f"saved, but the device stays {now.admin_state.value}, as hirdir says"
-    return (Issue("admin_state", why),)
+    stays = f"the device stays {now.admin_state.value}, as {now.managed_by.label} says"
+    if now.own_admin_state is AdminState.MAINTENANCE and now.in_maintenance:
+        return (Issue("admin_state", f"saved: it has the Maintenance mark, but {stays}"),)
+    return (Issue("admin_state", f"saved, but {stays}"),)
 
 
 def store_retire(uow: MetadataUnitOfWork, device: Device, author: Author, *,

@@ -3,7 +3,7 @@
 A NOC wall display cannot type a password every 30 minutes. An
 administrator creates a kiosk token instead, labelled for the display,
 and pastes it into the display's browser once. The token grants the
-operator role only (view, never change), has no idle expiry, and expires
+viewer role only (view, never change; ADR-040), has no idle expiry, and expires
 absolutely after 30 days by default. Use is recorded at most once per
 touch interval.
 
@@ -133,7 +133,7 @@ class KioskService:
         return IssuedKiosk(kiosk, token)
 
     def validate(self, token: Secret) -> Principal | None:
-        """Resolve a presented kiosk token to an operator principal.
+        """Resolve a presented kiosk token to a viewer principal.
 
         Args:
             token: The presented token.

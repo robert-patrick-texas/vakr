@@ -283,8 +283,9 @@ def _insert(
         # series first for a day partition.
         hot = table.endswith("_hot")
         part.sort(key=(lambda r: (r[2], r[0], r[1], r[3])) if hot else (lambda r: r[:4]))
-        # Kept families are not logged: repl_log admits families 1 to 5, so a status record
-        # replicates attached to its poll's SNMP device observation instead (E.35).
+        # repl_log admits families 1 to 5: a status record is not logged, and replicates
+        # attached to its poll's SNMP device observation instead (E.35). Health is kept and
+        # logged (E.45 #38).
         logged = log if family in FAMILY_CODE else None
         stored = store_part(conn, insert_sql(table, family), part, FAMILY_CODE.get(family, 0),
                             logged)  # fmt: skip

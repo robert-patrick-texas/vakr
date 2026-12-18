@@ -26,8 +26,9 @@ port_of() { on east "${PROBE[@]}" port "$1"; }
 rates_of() { on "$1" "${PROBE[@]}" rates "$2" "$3"; }
 state_of() { on "$1" "${PROBE[@]}" state "$2"; }
 set_ping() {
-    # set_ping DEVICE: Ping on east through inventory.toml, which manages the fleet: the file
-    # decides the state of a device that it manages (E.37, E.44 #6).
+    # set_ping DEVICE: Ping on east through inventory.toml, which manages the fleet. The file
+    # writes its own layer of the state from 0.12.0 on, and vakr's own before (E.45 #2), so the
+    # probe reads the state that counts.
     on_sh east "sed -i '/^name = \"$1\"$/a admin_state = \"ping\"' /etc/vakr/inventory.toml" &&
         on east vakr inventory apply >/dev/null
 }

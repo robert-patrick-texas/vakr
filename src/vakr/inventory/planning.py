@@ -6,7 +6,8 @@ A device's plan lists every interface with a current ``ifIndex``:
   policy decision (POLICY-*, DISC-007: suppressed interfaces stay in
   inventory and in the plan for status, without counters). ``STALE``
   interfaces drop status checks to the discovery cadence (LIFE-004), and
-  ``RETIRED`` ones leave the plan;
+  ``RETIRED`` and Ignored ones leave the plan: no counters and no status
+  records (E.45 #17);
 - a row waiting for identity review is planned with ``interface_id=None``,
   and its candidates are left out entirely, so neither old nor new identity
   receives observations until an administrator decides (IFID-004). The
@@ -37,7 +38,7 @@ from dataclasses import dataclass
 
 from vakr.collectors.snmp.plan import InterfacePlan, PollPlan
 from vakr.discovery.facts import DeviceContext, is_physical
-from vakr.domain.enums import CounterFamily, InterfaceLifecycle
+from vakr.domain.enums import CounterFamily, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
@@ -218,6 +219,8 @@ def build_plan(
     for i in interfaces:
         if i.if_index is None or i.lifecycle is InterfaceLifecycle.RETIRED or i.id in held:
             continue
+        if i.interest is InterestClass.IGNORED:
+            continue  # a person said vakr need not poll it (E.45 #17)
         facts = stored_facts(ctx, i, names.of(i.tags))
         monitored = decide(facts, inputs.policy, inputs.keywords).monitored
         check = i.lifecycle is not InterfaceLifecycle.STALE

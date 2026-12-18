@@ -915,10 +915,33 @@ def test_e43_on_a_return_hirdir_retires_nothing_and_says_what_stays_stopped() ->
         world.adopt()
         bundle = doc(devices=[device(1, "r1", R1)])
         plan = world.apply(bundle)
-        assert f"vakr's own state keeps it {word}; an admin can change that in vakr" in [
+        assert f"vakr's own state keeps it {word}; an operator can change that in vakr" in [
             n.text for n in plan.notes]  # fmt: skip
         assert world.device("r1").admin_state.value == state
         assert all("own state" not in n.text for n in world.plan(bundle).notes)
+
+
+def test_e45_hirdir_takes_a_device_from_the_file_and_its_stop_stays() -> None:
+    """META-026, E.45 #12: the file's Disabled becomes vakr's own when hirdir takes the device.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world, _, bundle = running(managed_by=FILE_OWNER,
+                               from_source=FromSource(admin_state=AdminState.DISABLED))  # fmt: skip
+    world.match(bundle)
+    assert world.match(bundle, H(1), "edge1") == ["device 'edge1' = exa-rtr-01"]
+    world.apply(bundle)
+    taken = world.device("exa-rtr-01")
+    assert (taken.managed_by, taken.own_admin_state, taken.from_source.admin_state) == (
+        HIRDIR, AdminState.DISABLED, None)  # fmt: skip
+    assert taken.admin_state is AdminState.DISABLED
 
 
 def test_cfg024_hirdir_has_nothing_to_say_of_an_adopted_circuit() -> None:

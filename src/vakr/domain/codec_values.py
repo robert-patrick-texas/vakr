@@ -38,12 +38,15 @@ class Field:
         kind: Wire kind (see the module table).
         optional: Whether ``null`` is allowed.
         enum: Enum class for ``enum`` fields.
+        added: A key added to schema version 1 later (0.12.0): a reader takes its
+            absence as ``null``, so records of an older producer still read (E.45 #39).
     """
 
     attr: str
     kind: str
     optional: bool = False
     enum: type[Enum] | None = None
+    added: bool = False
 
     @property
     def key(self) -> str:

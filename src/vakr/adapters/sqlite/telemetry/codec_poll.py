@@ -34,6 +34,7 @@ from vakr.adapters.sqlite.telemetry.codec_rows import (
     rebuild,
     stored_int,
 )
+from vakr.adapters.sqlite.telemetry.layout import HEALTH_MEASURES
 from vakr.adapters.sqlite.telemetry.vocab import code_of, member_of
 from vakr.domain.enums import CollectorState, PollExecution, ReachabilityStrategy
 from vakr.domain.ids import CollectorId, DeviceId, ObservationId, PollId, WorkerId
@@ -45,6 +46,7 @@ _HEALTH_COUNTS = (
     "polls_late", "polls_missed", "spool_bytes", "spool_used_pct", "active_devices",
     "active_interfaces",
 )  # fmt: skip
+_HEALTH_MEASURES = HEALTH_MEASURES[1:]  # after boot_id, which is a blob (schema 5, E.45 #38)
 
 
 def _offset(moment: datetime | None, base: datetime) -> int | None:
@@ -151,6 +153,7 @@ def encode_health(o: CollectorHealthObservation) -> EncodedRow:
     values = (
         code_of(o.state), o.software_version, optional_bytes(o.worker_id),
         *(getattr(o, name) for name in _HEALTH_COUNTS), int(o.quality),
+        optional_bytes(o.boot_id), *(getattr(o, name) for name in _HEALTH_MEASURES),
     )  # fmt: skip
     return EncodedRow(
         "obs_health", "collector", o.collector_id, o.collector_id, encode_time(o.timestamp),
@@ -173,6 +176,7 @@ def decode_health(row: Sequence[object], uuid_of: UuidOf) -> CollectorHealthObse
     """
     worker = optional_uuid(row[6])
     counts = {name: row[7 + i] for i, name in enumerate(_HEALTH_COUNTS)}
+    counts |= {name: row[20 + i] for i, name in enumerate(_HEALTH_MEASURES)}
     return rebuild(
         CollectorHealthObservation,
         observation_id=ObservationId(blob_to_uuid(row[3])),
@@ -182,5 +186,6 @@ def decode_health(row: Sequence[object], uuid_of: UuidOf) -> CollectorHealthObse
         software_version=row[5],
         quality=Quality(stored_int(row[18])),
         worker_id=None if worker is None else WorkerId(worker),
+        boot_id=optional_uuid(row[19]),
         **counts,
     )

@@ -21,8 +21,16 @@ Example:
 
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
-from vakr.domain.checks import require_enum, require_int, require_name, require_order, require_uuid
+from vakr.domain.checks import (
+    require_enum,
+    require_float,
+    require_int,
+    require_name,
+    require_order,
+    require_uuid,
+)
 from vakr.domain.enums import CollectorState, PollExecution, ReachabilityStrategy
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, ObservationId, PollId, WorkerId
@@ -155,6 +163,12 @@ class CollectorHealthObservation:
         spool_used_pct: Spool fill level, 0 to 100.
         active_devices: Devices the collector is scheduling.
         active_interfaces: Interfaces the collector is sampling.
+        boot_id: The kernel boot the collector runs in; a new one is a host restart (E.45 #40).
+        process_cpu_pct: The collector's CPU over the period, in percent of one processor.
+        host_cpu_pct: The host's CPU over the period, in percent of all its processors.
+        process_rss_bytes: The collector's resident memory.
+        host_memory_used_bytes: The host's memory in use (total less available).
+        host_memory_total_bytes: The host's memory.
     """
 
     observation_id: ObservationId
@@ -175,6 +189,12 @@ class CollectorHealthObservation:
     spool_used_pct: float | None = None
     active_devices: int | None = None
     active_interfaces: int | None = None
+    boot_id: UUID | None = None
+    process_cpu_pct: float | None = None
+    host_cpu_pct: float | None = None
+    process_rss_bytes: int | None = None
+    host_memory_used_bytes: int | None = None
+    host_memory_total_bytes: int | None = None
 
     def __post_init__(self) -> None:
         """Validate the snapshot.
@@ -199,8 +219,17 @@ class CollectorHealthObservation:
         for name in (
             "event_loop_lag_us", "queue_depth", "queue_capacity", "polls_completed",
             "polls_late", "polls_missed", "spool_bytes", "active_devices", "active_interfaces",
+            "process_rss_bytes", "host_memory_used_bytes", "host_memory_total_bytes",
         ):  # fmt: skip
             require_int(getattr(self, name), name, minimum=0, optional=True)
+        require_uuid(self.boot_id, "boot_id", optional=True)
+        require_float(self.process_cpu_pct, "process_cpu_pct", optional=True)
+        require_float(self.host_cpu_pct, "host_cpu_pct", optional=True)
+        if self.host_cpu_pct is not None and self.host_cpu_pct > 100.0:
+            raise ValidationError("host_cpu_pct must be at most 100", field="host_cpu_pct")
+        used, total = self.host_memory_used_bytes, self.host_memory_total_bytes
+        if used is not None and total is not None:
+            require_int(used, "host_memory_used_bytes", maximum=total)
         if self.queue_depth is not None and self.queue_capacity is not None:
             require_int(self.queue_depth, "queue_depth", maximum=self.queue_capacity)
         pct = self.spool_used_pct

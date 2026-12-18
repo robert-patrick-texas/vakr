@@ -74,11 +74,14 @@ class InterfaceListRow:
         ref: The interface.
         current: Current values from the shown position (rates, utilization, age).
         addresses: IP interface addresses.
+        if_index: The ``ifIndex`` from the last discovery, for display only: it can
+            change after a device restarts and is never identity (invariant 6, E.45 #22).
     """
 
     ref: InterfaceRef
     current: InterfaceRow
     addresses: tuple[str, ...]
+    if_index: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

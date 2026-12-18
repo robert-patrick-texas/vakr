@@ -178,7 +178,7 @@ async def refuse_peer(scope: Scope, receive: Receive, send: Send, rid: str) -> N
         None
     """
     message = ("this account may not use the local API socket: only root and members of "
-               "vakr-admin (admin), vakr-view, or vakr (operator) may")  # fmt: skip
+               "vakr-admin (admin), vakr (operator), or vakr-view (viewer) may")  # fmt: skip
     await envelope_response(403, "peer_refused", message, rid)(scope, receive, send)
 
 
@@ -226,4 +226,4 @@ def record_request(scope: Scope, status: int, elapsed: float) -> None:
     context = getattr(getattr(scope.get("app"), "state", None), "vakr", None)
     metrics = getattr(context, "metrics", None)
     if metrics is not None and scope.get("type") == "http":
-        metrics.requests.observe(scope.get("path", ""), status, elapsed)
+        metrics.requests.observe(scope.get("path", ""), status, elapsed, scope.get("method", ""))

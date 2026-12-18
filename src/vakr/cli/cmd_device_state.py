@@ -2,7 +2,8 @@
 
 The command line's side of the device list's "Set state", through the same
 bulk editor (``vakr.inventory.edits.device_bulk``): Active (``enabled``),
-Maintenance, Ping or Disabled, for 1 to 500 devices in one change, all or
+Maintenance, Ping or Disabled, for 1 to 500 devices of any source in one
+change (ADR-040: a stricter state of the source still counts), all or
 nothing, with the checks of an edit and one audit event for each device
 that changes (``cli:<login>``). Ping polls a device with ICMP alone: SNMP
 polling and discovery stop. ``vakr device remove`` retires a device.

@@ -34,7 +34,7 @@ MAX_BULK_INTERFACES = 500
 
 @dataclass(frozen=True, slots=True)
 class TagOutcome:
-    """What a bulk tag change did.
+    """What a bulk tag change, or a tier change of many interfaces (E.45 #20), did.
 
     Attributes:
         changed: Interfaces whose vakr tags changed, in request order.

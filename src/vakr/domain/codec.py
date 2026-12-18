@@ -11,7 +11,9 @@ line (blueprint 24). Wire rules:
 - enums are their stored values: strings for state enums, integers for the
   IF-MIB status enums; ``Quality`` is its integer bit set;
 - ICMP RTTs are an array of integers with ``null`` for no reply;
-- a missing value is ``null``; every key is always present.
+- a missing value is ``null``; every key is always present. A key added to
+  version 1 later (``Field.added``, the health measures of 0.12.0) may be absent
+  in an older producer's record, and reads as ``null``.
 
 Every observation has the header keys ``observation_id``, ``collector_id``,
 ``poll_id`` (``null`` for collector health), ``timestamp_us`` and
@@ -103,8 +105,9 @@ def decode_observation(
             rebuilt record breaks a domain invariant.
     """
     spec = SPECS[kind]
-    _require_keys(payload, {f.key for f in spec.payload}, f"{kind} payload")
-    kwargs: dict[str, Any] = {f.attr: decode_value(f, payload[f.key]) for f in spec.payload}
+    added = {f.key for f in spec.payload if f.added}
+    _require_keys(payload, {f.key for f in spec.payload}, f"{kind} payload", added)
+    kwargs: dict[str, Any] = {f.attr: decode_value(f, payload.get(f.key)) for f in spec.payload}
     if spec.has_poll != (poll_id is not None):
         state = "requires" if spec.has_poll else "must not have"
         raise ValidationError(f"a {kind} observation {state} a poll_id", field="poll_id")
@@ -236,13 +239,16 @@ def decode_quality(value: object) -> Quality:
     return Quality(value)
 
 
-def _require_keys(data: Mapping[str, Any], expected: set[str], what: str) -> None:
+def _require_keys(
+    data: Mapping[str, Any], expected: set[str], what: str, may_miss: set[str] | None = None
+) -> None:
     """Require exactly the expected keys, naming any that are missing or unknown.
 
     Args:
         data: Mapping to check.
         expected: Keys that must be present, and the only ones allowed.
         what: Description for the error message.
+        may_miss: Expected keys an older producer leaves out (``Field.added``).
 
     Returns:
         None
@@ -250,7 +256,7 @@ def _require_keys(data: Mapping[str, Any], expected: set[str], what: str) -> Non
     Raises:
         ValidationError: If keys are missing or unknown.
     """
-    missing, unknown = expected - data.keys(), data.keys() - expected
+    missing, unknown = expected - data.keys() - (may_miss or set()), data.keys() - expected
     if missing or unknown:
         raise ValidationError(
             f"{what}: missing keys {sorted(missing)}, unknown keys {sorted(unknown)}"

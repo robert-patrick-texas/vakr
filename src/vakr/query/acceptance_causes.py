@@ -50,6 +50,7 @@ CAUSE_TEXT = {
     GapCause.INTERFACE_NOT_UP: "interface not up/up (lifecycle not active)",
     GapCause.INTERFACE_DOWN: "interface not up/up at Stage 1 (status record)",
     GapCause.INVENTORY_CHANGE: "inventory change (device added, removed, or edited)",
+    GapCause.HOST_RESTARTED: "host restarted (a new boot ID between two health reports)",
     GapCause.UNEXPLAINED: "no recorded evidence explains the gap",
 }
 """Operator text of each cause (E.35)."""

@@ -3,7 +3,7 @@
 Global navigation, global search, and the signed-in user (12.1).
 
 The items are those of 12.1: Overview, Devices, Interfaces, Sites,
-Dashboards, Collectors/Health, Search, and Admin for admins only (the API
+Dashboards, Health, Search, and Admin for admins only (the API
 still checks every admin request; hiding the link is not the control). The
 current page is marked with `aria-current="page"`. The search box submits
 to the search page; any interface's full history is two interactions away
@@ -34,7 +34,7 @@ Example: `<AppNav current="/devices" />`
 		{ href: '/interfaces', label: 'Interfaces' },
 		{ href: '/sites', label: 'Sites' },
 		{ href: '/dashboards', label: 'Dashboards' },
-		{ href: '/collectors', label: 'Collectors/Health' },
+		{ href: '/health', label: 'Health' },
 		{ href: '/search', label: 'Search' },
 		...(isAdmin() ? [{ href: '/admin', label: 'Admin' }] : [])
 	]);

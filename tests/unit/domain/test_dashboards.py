@@ -32,6 +32,7 @@ from vakr.domain.dashboard_widgets import (
     RankingWidget,
 )
 from vakr.domain.dashboards import MAX_WIDGETS, WIDGET_SCHEMA
+from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId, SiteId, new_id
 from vakr.inventory.parse_fields import MAX_NAME
@@ -65,6 +66,7 @@ def pins(n: int) -> tuple[InterfaceId, ...]:
         lambda: InterfaceSelection("x", InterfaceCriteria()),
         lambda: InterfaceSelection("x", InterfaceCriteria(site_id=SITE), MAX_SELECTION_ROWS + 1),
         lambda: InterfaceSelection("x", InterfaceCriteria(carrier="p" * 256)),
+        lambda: InterfaceCriteria(interest=InterestClass.IGNORED),  # E.45 #18
         lambda: DeviceSelection("x", DeviceCriteria()),
         lambda: RankingWidget("x", RankingKind.ERRORS, window="2h"),
         lambda: RankingWidget("x", RankingKind.ERRORS, limit=26),

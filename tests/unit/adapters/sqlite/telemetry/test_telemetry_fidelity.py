@@ -23,6 +23,7 @@ from tests.contract import contract_samples as s
 from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import T0, open_store, raw, write
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry
 from vakr.adapters.sqlite.telemetry.codec_probe import probe_columns, probes_from
+from vakr.adapters.sqlite.telemetry.layout import FAMILY_OF, KEPT_FAMILIES
 from vakr.adapters.sqlite.telemetry.vocab import from_signed64, to_signed64
 from vakr.domain.enums import (
     AddressFamily,
@@ -66,8 +67,9 @@ def _round_trip(tmp_path: Path, rows: Sequence[Observation], *, moved: bool) -> 
     store = open_store(tmp_path)
     backend = SqliteTelemetry(store)
     assert write(backend, rows).inserted == len(rows)
-    if moved:
-        assert backend.maintain(T0 + timedelta(hours=1)).moved == len(rows)
+    if moved:  # kept families stay in staging (E.35, E.45 #38)
+        movable = [o for o in rows if FAMILY_OF[observation_type(o)] not in KEPT_FAMILIES]
+        assert backend.maintain(T0 + timedelta(hours=1)).moved == len(movable)
     out = []
     for o in rows:
         page = backend.query.read_raw(observation_type(o), observation_subject(o), WINDOW,

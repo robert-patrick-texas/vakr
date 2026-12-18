@@ -1,32 +1,28 @@
 """``DeviceBulkEditor``: move, set the state of, or retire many devices at once (E.37, E.44).
 
 The device list's selection in the web UI, three API endpoints, and
-``vakr device state`` use it.
-Both are standalone-mode features (the owner's decision of 2026-11-26);
-vakr has no mode setting, and today's behaviour is the standalone one.
+``vakr device state`` use it: standalone-mode features (2026-11-26).
 
 - ``move`` gives 1 to 500 devices one site, or no site, in one unit of
   work. The site must exist and not be retired. Each device is checked
   with the rules its own edit would meet, and any problem refuses the
   whole change, named by its position (``devices[n].credential``).
-- ``set_state`` gives 1 to 500 devices vakr's own state: Active
-  (``enabled``), Maintenance, Ping or Disabled, with the checks of a move
-  (E.44). Retiring stays its own action.
+- ``set_state`` gives 1 to 500 devices of any source vakr's own state:
+  Active (``enabled``), Maintenance, Ping or Disabled, with the checks of a
+  move (E.44, ADR-040). Only an admin takes up a retired device again.
 - ``retire`` retires 1 to 500 devices: the soft delete (META-009).
 
 None carries a version, for the reason E.37 gives bulk tags: a move or a
-state changes one field and merges over the stored record, so it cannot
-undo another admin's change to another field, and retiring twice is the
-same as once. A device ``inventory.toml`` manages refuses the whole change
-(409 ``managed_by_file``, fields ``devices[n]``). Each device that changes
-gets its own audit event, ``device.update`` or ``device.retire``.
+state changes one field and merges over the stored record, and retiring
+twice is the same as once. In a move or a retirement, a device that a file
+or hirdir manages refuses the whole change (409 ``managed_by_file``,
+``devices[n]``). Each device that changes gets its own audit event.
 
 Dependencies:
     vakr.inventory.edits: Fields, checks, ownership, records, the shared device writes.
 
 Safety:
-    Bounded: at most ``MAX_BULK_DEVICES`` devices. Synchronous: the API calls it
-    in a worker thread.
+    Bounded: at most ``MAX_BULK_DEVICES`` devices. The API calls it in a worker thread.
 
 Example:
     >>> MAX_BULK_DEVICES
@@ -44,7 +40,12 @@ from vakr.domain.inventory import Device
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
 from vakr.inventory.edits.checks import device_findings
 from vakr.inventory.edits.device_fields import device_table, parse_device
-from vakr.inventory.edits.device_writes import Author, store_change, store_retire
+from vakr.inventory.edits.device_writes import (
+    Author,
+    require_not_retired,
+    store_change,
+    store_retire,
+)
 from vakr.inventory.edits.devices import ChecksSource
 from vakr.inventory.edits.fields import over
 from vakr.inventory.edits.ownership import FileManagedError
@@ -81,14 +82,15 @@ class BulkOutcome:
     unchanged: tuple[DeviceId, ...]
 
 
-def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId], upstream: Upstream | None
-           ) -> list[Device]:  # fmt: skip
+def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId], upstream: Upstream | None,
+           *, any_owner: bool = False) -> list[Device]:  # fmt: skip
     """Check the selection's bounds and read every device it names.
 
     Args:
         uow: The open unit of work.
         device_ids: The selection.
         upstream: The inventory source, if there is one.
+        any_owner: Take devices of every owner: a change of vakr's own state (ADR-040).
 
     Returns:
         list[Device]: The devices, in request order.
@@ -96,7 +98,7 @@ def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId], upstream: Up
     Raises:
         ValidationError: Fewer than 1 or more than ``MAX_BULK_DEVICES``, or a repeat (422).
         NotFoundError: A device does not exist (404).
-        FileManagedError: ``inventory.toml`` manages some of them (409), listing ``devices[n]``.
+        FileManagedError: A file or hirdir manages some of them (409), listing ``devices[n]``.
     """
     if not 1 <= len(device_ids) <= MAX_BULK_DEVICES:
         raise ValidationError(f"name 1 to {MAX_BULK_DEVICES} devices", field="devices")
@@ -108,7 +110,8 @@ def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId], upstream: Up
         if device is None:
             raise NotFoundError("device", device_id)
         found.append(device)
-    owned = [(n, d) for n, d in enumerate(found) if d.managed_by.kind is not ManagedByKind.API]
+    owned = [(n, d) for n, d in enumerate(found)
+             if d.managed_by.kind is not ManagedByKind.API and not any_owner]  # fmt: skip
     if owned:
         first = owned[0][1]
         name = first.name + (f" and {len(owned) - 1} more" if len(owned) > 1 else "")
@@ -233,14 +236,15 @@ class DeviceBulkEditor:
         return BulkOutcome(tuple(m[0].device.id for m in moves), tuple(same))
 
     def set_state(self, device_ids: Sequence[DeviceId], state: AdminState, *, actor: str,
-                  request_id: str | None = None) -> BulkOutcome:  # fmt: skip
-        """Give every named device vakr's own state; all or nothing (E.44).
+                  request_id: str | None = None, restore: bool = True) -> BulkOutcome:  # fmt: skip
+        """Give every named device vakr's own state, whatever its source; all or nothing (E.44).
 
         Args:
             device_ids: 1 to ``MAX_BULK_DEVICES`` distinct devices.
             state: Any state but ``retired``: retiring is its own action.
             actor: Who sets it.
             request_id: The API request, if any.
+            restore: Whether the caller may take up a retired device again: an admin.
 
         Returns:
             BulkOutcome: Which devices changed and which had the state already.
@@ -248,14 +252,15 @@ class DeviceBulkEditor:
         Raises:
             ValidationError: ``retired``, too few or too many devices, or a repeat (422).
             NotFoundError: A device does not exist (404).
-            FileManagedError: ``inventory.toml`` manages some of them (409).
-            InventoryError: Any device's check, by field (422).
+            InventoryError: Any device's check, or a retired one without ``restore`` (422).
         """
         if state is AdminState.RETIRED:
             raise ValidationError("retire devices with their own action", field="admin_state")
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            found = _found(uow, device_ids, self._upstream)
+            found = _found(uow, device_ids, self._upstream, any_owner=True)
+            if not restore:
+                require_not_retired(found)
             places = stored_places(uow)
             changes, same = _moves(uow, found, {"admin_state": state.value}, self._checks(),
                                    places, "state")  # fmt: skip

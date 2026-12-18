@@ -25,7 +25,7 @@ function pages(): string[] {
 		'/rankings',
 		'/high-priority',
 		'/wan',
-		'/collectors',
+		'/health',
 		'/identity-reviews',
 		'/admin',
 		'/search?q=core'

@@ -1,7 +1,7 @@
 """Retention for the kept families: rows behind the native horizon, deleted in bounded batches.
 
-Kept families (``layout.KEPT_FAMILIES``, interface status records from
-schema 4) live in one table for good, so retention cannot drop a day
+Kept families (``layout.KEPT_FAMILIES``: interface status records from
+schema 4, health reports from schema 5) live in one table for good, so retention cannot drop a day
 partition for them. Each retention pass deletes their rows older than the
 native horizon instead, at most ``KEPT_PURGE_ROWS`` per family, oldest
 first; reads already ignore those rows, exactly as for expired partitions.

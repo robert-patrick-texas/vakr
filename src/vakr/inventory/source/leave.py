@@ -109,6 +109,25 @@ def undo(factory: MetadataUnitOfWorkFactory, hid: UUID, actor: str, clock: Clock
     return None
 
 
+def folded(device: Device) -> dict[str, Any]:
+    """Fold the source's state into vakr's own, when hirdir takes a device or lets it go (E.45 #12).
+
+    The stricter of the two layers becomes vakr's own, so no device polls more
+    than before. The source's Maintenance mark goes with its layer (E.45 #12).
+
+    Args:
+        device: The device.
+
+    Returns:
+        dict[str, Any]: The fields to change.
+
+    Raises:
+        None
+    """
+    return {"own_admin_state": device.admin_state,
+            "from_source": replace(device.from_source, admin_state=None)}  # fmt: skip
+
+
 def _take(uow: MetadataUnitOfWork, kind: str, record: Any, actor: str, now: datetime, *,
           forget: bool = False) -> None:  # fmt: skip
     """Give one record to vakr.
@@ -132,9 +151,9 @@ def _take(uow: MetadataUnitOfWork, kind: str, record: Any, actor: str, now: date
     at = max(now, getattr(record, "updated_at", now))
     fields: dict[str, Any] = {"hid": None} if forget else {}
     if isinstance(record, Device):
-        # The stricter state becomes vakr's own.
-        rest = FromSource() if forget else replace(record.from_source, admin_state=None)
-        fields |= {"own_admin_state": record.admin_state, "from_source": rest, "updated_at": at}
+        fields |= folded(record) | {"updated_at": at}
+        if forget:
+            fields["from_source"] = FromSource()
         said = f"{said}; {record.admin_state.value}"
     if record.managed_by != HIRDIR:  # adopted before: only hirdir may write what is its own
         record = store.transfer_owner(record.id, HIRDIR, expected_version=record.version, at=at)

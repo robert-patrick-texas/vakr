@@ -1015,6 +1015,29 @@ def test_meta021_a_new_device_that_hirdir_stopped() -> None:
     assert world.names()["devices"] == ["r1"]
 
 
+def test_meta021_hirdirs_ping_is_the_sources_state() -> None:
+    """META-021, E.45 #11: hirdir's ``ping`` is stored as its state, and vakr's own stays.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world = World(credential="lab")
+    (change,) = world.apply(doc(devices=[device(1, "r1", R1, admin_state="ping")])).changes
+    assert change.details == (R1, "no site", "hirdir's state: ping")
+    found = world.device("r1")
+    assert (found.from_source.admin_state, found.own_admin_state, found.admin_state) == (
+        AdminState.PING, AdminState.ENABLED, AdminState.PING)  # fmt: skip
+    (change,) = world.apply(doc(devices=[device(1, "r1", R1, admin_state="enabled")])).changes
+    assert "hirdir's state: ping -> enabled" in change.details
+    assert world.device("r1").admin_state is AdminState.ENABLED
+
+
 def test_meta021_a_stop_from_every_side_counts() -> None:
     """META-021, E.43 #17: R2 and R3 both replace R1, and hirdir disabled both.
 

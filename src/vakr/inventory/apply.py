@@ -103,9 +103,11 @@ def _device_record(run: _Run, entry: DeviceEntry, base: Device) -> Device:
     Raises:
         ValidationError: If the address contradicts the address family.
     """
+    # The file's state is the source layer; vakr's own state stays as a person set it (ADR-040).
+    said = replace(base.from_source, admin_state=entry.admin_state)
     return replace(
         base, name=entry.name, poll_address=entry.address, address_family=entry.address_family,
-        site_id=run.placed.device_sites[entry.at], own_admin_state=entry.admin_state,
+        site_id=run.placed.device_sites[entry.at], from_source=said,
         poll_interval_s=entry.interval_s, discovery_interval_s=entry.discovery_interval_s,
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(run.uow, entry.tags, FILE_OWNER, FROM_FILE),
@@ -139,7 +141,7 @@ def _device(run: _Run, change: Change, entry: DeviceEntry) -> UUID:
 
 
 def _disable(run: _Run, change: Change) -> UUID:
-    """Disable a device the file no longer declares (11.2, META-009).
+    """Disable a device the file no longer declares, in the file's layer (11.2, META-009, E.45 #2).
 
     Args:
         run: The apply.
@@ -153,9 +155,9 @@ def _disable(run: _Run, change: Change) -> UUID:
     """
     key = DeviceId(found(change.record_id, "device", None))
     stored = found(run.uow.devices.get(key), "device", key)
-    at = max(run.now, stored.updated_at)
-    run.uow.devices.set_admin_state(key, AdminState.DISABLED, expected_version=stored.version,
-                                    writer=FILE_OWNER, at=at)  # fmt: skip
+    said = replace(stored.from_source, admin_state=AdminState.DISABLED)
+    changed = replace(stored, from_source=said, updated_at=max(run.now, stored.updated_at))
+    run.uow.devices.update(changed, writer=FILE_OWNER)
     return key
 
 
@@ -174,7 +176,7 @@ def _interface(run: _Run, change: Change) -> UUID:
     """
     entry = change.entry if isinstance(change.entry, AnnotationEntry) else None
     key = InterfaceId(found(change.record_id, "interface", None))
-    stored = annotate(run.uow, key, entry, run.now)
+    stored = annotate(run.uow, key, entry, run.now, run.actor)
     if change.action is Action.RELEASE:
         run.uow.interfaces.transfer_owner(key, API_MANAGED, expected_version=stored.version,
                                           at=stored.updated_at)  # fmt: skip

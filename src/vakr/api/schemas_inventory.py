@@ -106,11 +106,14 @@ class DeviceRecordOut(BaseModel):
     tags: list[str]
     groups: list[str]
     comment: str
-    admin_state: AdminState = Field(description="The state that counts: the stricter of the two.")
-    own_admin_state: AdminState = Field(description="vakr's own state, which an edit sets. "
-                                        "ping: ICMP only, vakr's alone (E.44).")  # fmt: skip
-    source_admin_state: AdminState | None = Field(description="hirdir's, never ping; null: it "
-                                                  "gives none.")  # fmt: skip
+    admin_state: AdminState = Field(description="The state that counts: the most restrictive "
+                                    "polling of the two layers (ADR-040).")  # fmt: skip
+    maintenance: bool = Field(description="The Maintenance mark: either layer says maintenance.")
+    own_admin_state: AdminState = Field(description="vakr's own state, a running status that an "
+                                        "operator sets on any device (ADR-040).")  # fmt: skip
+    source_admin_state: AdminState | None = Field(description="The source's: inventory.toml's or "
+                                                  "hirdir's (ping from contract 1.1.0, E.45); "
+                                                  "null: it gives none.")  # fmt: skip
     hid: UUID | None = Field(description="The device's key in hirdir (META-016).")
     hostname: str | None = Field(description="From hirdir, as are `fqdn`, `operator` and `form`.")
     fqdn: str | None
@@ -182,7 +185,8 @@ def device_json(record: DeviceRecord) -> dict[str, Any]:
         "address_family": d.address_family, "site": record.stored.site,
         "site_id": str(d.site_id) if d.site_id else None, "credential": d.credential_ref,
         "tags": list(record.stored.tags), "groups": list(record.stored.groups),
-        "comment": d.comment, "admin_state": d.admin_state, "own_admin_state": d.own_admin_state,
+        "comment": d.comment, "admin_state": d.admin_state, "maintenance": d.in_maintenance,
+        "own_admin_state": d.own_admin_state,
         "source_admin_state": said.admin_state, "hid": text_of(d.hid), "hostname": said.hostname,
         "fqdn": said.fqdn, "operator_hid": text_of(said.operator_hid), "operator": said.operator,
         "form": said.form, "interval": interval,

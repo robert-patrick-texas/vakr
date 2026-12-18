@@ -62,7 +62,8 @@ Each row carries one cause. Only `unexplained` fails the report; unexplained row
 
 | Cause | Evidence |
 |---|---|
-| `collector_stopped` | No collector health report for more than 150 s (one is written every 60 s while the collector runs); two reports in a row from different workers, which means the collector restarted between them, however quickly (each start makes a new worker); a poll cancelled by shutdown; or a poll not attempted, or with no record, just before the reports stopped. A clean stop ends new polls at once and writes its last report as it ends, so a poll due in between has no record. A host restart and a service restart both read this way |
+| `collector_stopped` | No collector health report for more than 150 s (one is written every 60 s while the collector runs); two reports in a row from different workers, which means the collector restarted between them, however quickly (each start makes a new worker); a poll cancelled by shutdown; or a poll not attempted, or with no record, just before the reports stopped. A clean stop ends new polls at once and writes its last report as it ends, so a poll due in between has no record. A stop across which the kernel boot ID changed is `host_restarted` instead |
+| `host_restarted` | As `collector_stopped`, but the two health reports around the stop come from different kernel boots: the host restarted (E.45 #40). Reports stored before 0.12.0 have no boot ID and read as `collector_stopped` |
 | `collector_busy` | The poll record says not attempted, with no sign of a full spool or a stop |
 | `collector_fault` | A failed poll, or a missing ICMP result, flagged `COLLECTOR_DEGRADED`; or an SNMP result unknown for a collector-side reason |
 | `storage` | Not attempted while a health report showed the spool at least 95% full; or, for the partner's collector, a silence that lasts to the end of the window (not replicated yet) |

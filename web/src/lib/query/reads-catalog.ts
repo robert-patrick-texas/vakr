@@ -103,6 +103,20 @@ export function healthQuery() {
 }
 
 /**
+ * The Health page's graphs over a range, the slowest devices, and the slowest requests (E.45).
+ *
+ * @param range - `1h`, `24h`, or `7d`.
+ * @returns Query options.
+ */
+export function perfQuery(range: '1h' | '24h' | '7d') {
+	return {
+		queryKey: ['health-performance', range] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/health/performance', { params: { query: { range } } })),
+		refetchInterval: REFRESH.graph
+	};
+}
+
+/**
  * Each local collector's state with its reasons, and the recent problems (E.44).
  *
  * @returns Query options.

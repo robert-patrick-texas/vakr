@@ -70,6 +70,8 @@ class Scope:
             ``None`` for one it creates.
         polled: Stored devices that are not retired, by lower-cased address.
         sites: Why a device row's site can't be used, by its path, reported with its row.
+        creates_only: Each device row must create a device; a name in use is a
+            problem, not an update (a bulk add, E.45 #28).
     """
 
     imp: InventoryFile
@@ -81,6 +83,7 @@ class Scope:
     targets: dict[str, StoredDevice | None] = field(default_factory=dict)
     polled: dict[str, StoredDevice] = field(default_factory=dict)
     sites: dict[str, str] = field(default_factory=dict)
+    creates_only: bool = False
 
     def __post_init__(self) -> None:
         """Index stored devices that are not retired by poll address.

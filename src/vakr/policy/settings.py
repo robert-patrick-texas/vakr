@@ -232,8 +232,11 @@ def parse_annotations(value: object, path: str, issues: list[PolicyIssue]) -> An
     """
     keys = ("interest", "high_priority", "sticky", "wan_circuit")
     reader = TableReader(value, path, issues, keys)
+    interest = read_interest(reader)
+    if interest is InterestClass.IGNORED:  # only a mark ignores an interface (E.45 #17)
+        reader.problem("interest", 'a rule never gives "ignored": mark the interface instead')
     return AnnotationAction(
-        interest=read_interest(reader),
+        interest=interest,
         sticky=reader.boolean("sticky"),
         wan_circuit=reader.boolean("wan_circuit"),
     )

@@ -1,8 +1,9 @@
 """Local authentication below the HTTP layer (SEC-005..012, SEC-018, Appendix E.12).
 
 vakr's web UI and API sign people in with local accounts: admins manage
-users, inventory, and policy; operators view. This package holds every
-decision about that and no HTTP: Argon2id passwords with transparent
+users, inventory, and policy; operators view and set a device's state;
+viewers view (ADR-040). This package holds every decision about that and no
+HTTP: Argon2id passwords with transparent
 rehash, a login service with per-account-and-address throttling, opaque
 server-side sessions with idle and absolute expiry, kiosk tokens for wall
 displays, CSRF tokens bound to sessions, and the Unix-socket peer

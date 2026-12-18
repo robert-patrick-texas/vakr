@@ -87,7 +87,8 @@ class Hirdir:
                                       pick([None, *rows["regions"]]))  # fmt: skip
         elif kind == "devices":
             status = pick(["registered"] * 6 + ["pending", "removed", "asleep", None])
-            extra = {"admin_state": pick(["disabled", "maintenance"])} if not pick(range(6)) else {}
+            said = pick(["disabled", "maintenance", "ping"])
+            extra = {"admin_state": said} if not pick(range(6)) else {}
             rows[kind][number] = device(number, name, pick(ADDRESSES), pick([None, *rows["sites"]]),
                                         status, replaces, **extra)  # fmt: skip
         elif rows["devices"]:

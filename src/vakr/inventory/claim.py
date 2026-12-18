@@ -108,7 +108,7 @@ def claim_interface(
         moved = uow.interfaces.transfer_owner(
             before.id, FILE_OWNER, expected_version=before.version, at=now
         )
-        claimed = annotate(uow, moved.id, entry, now)
+        claimed = annotate(uow, moved.id, entry, now, actor)
         head = f"{device} {before.if_name}: {before.managed_by} -> {FILE_OWNER}"
         summary = "; ".join((head, *changes))[:1000]
         event = AuditEvent(new_id(AuditEventId), now, actor, "interface.claim", "interface",

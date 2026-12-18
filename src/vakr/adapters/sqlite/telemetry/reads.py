@@ -35,7 +35,7 @@ from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.codec import decode
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key, find_uuid
-from vakr.adapters.sqlite.telemetry.layout import all_columns, hot_table
+from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import HORIZON, state, tables
 from vakr.domain.observations import Observation
 
@@ -161,16 +161,20 @@ def decoder(
     return lambda row: decode(family, row, uuid_of)
 
 
-def full_columns(family: str) -> str:
-    """Return a native family's column list for ``SELECT``.
+def full_union(family: str, names: list[str], where: str) -> str:
+    """Join one full-row ``SELECT`` per table with ``UNION ALL``, each with its own columns.
 
     Args:
         family: A native family.
+        names: Checked table names of that family.
+        where: Condition with named parameters.
 
     Returns:
-        str: Comma-separated column names, keys first.
+        str: The compound ``SELECT``.
 
     Raises:
         KeyError: If ``family`` is not native.
     """
-    return ", ".join(all_columns(family))
+    return " UNION ALL ".join(
+        f"SELECT {select_list(family, name)} FROM {name} WHERE {where}" for name in names
+    )

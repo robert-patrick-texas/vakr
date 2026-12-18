@@ -29,7 +29,7 @@ describe('TIME-T06: masterZone', () => {
 		session.info = { kind: 'user', name: 'alice', role: 'operator', timezone: NEW_YORK };
 		expect(masterZone()).toBe(NEW_YORK);
 		expect(fetchedAt(Date.UTC(2026, 11, 10, 19, 3, 22))).toBe('14:03:22 EST');
-		session.info = { kind: 'kiosk', name: 'kiosk:wall', role: 'operator', timezone: 'Asia/Tokyo' };
+		session.info = { kind: 'kiosk', name: 'kiosk:wall', role: 'viewer', timezone: 'Asia/Tokyo' };
 		expect(masterZone()).toBe('Asia/Tokyo');
 	});
 });

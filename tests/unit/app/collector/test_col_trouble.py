@@ -465,7 +465,7 @@ def test_obs006_vakr_status_points_to_the_reasons() -> None:
         return HealthView(ok, ok, (collector,))
 
     lines = status_render._health(health("degraded"), "vakr-api socket")
-    assert lines[1:] == ["why: sudo vakr check health, or the Admin page", "data: vakr-api socket"]
+    assert lines[1:] == ["why: sudo vakr check health, or the Health page", "data: vakr-api socket"]
     assert len(status_render._health(health("healthy"), "")) == 1
 
 

@@ -110,6 +110,24 @@ class MetadataSourceContract:
             assert uow.sites.get(site.id) == site
         assert device.admin_state is AdminState.MAINTENANCE  # the stricter of the two (META-021)
 
+    def test_e45_hirdirs_ping_is_kept(self, metadata_uow_factory: Factory) -> None:
+        """META-021, E.45 #11: a source's ``ping`` comes back as stored, beside vakr's own state.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        device = known(from_source=replace(SAID, admin_state=AdminState.PING))
+        add(metadata_uow_factory, device)
+        with metadata_uow_factory() as uow:
+            assert uow.devices.get(device.id) == device
+        assert (device.own_admin_state, device.admin_state) == (AdminState.ENABLED, AdminState.PING)
+
     def test_meta016_a_key_is_unique_among_the_records_in_use(self, metadata_uow_factory: Factory
                                                               ) -> None:  # fmt: skip
         """META-016: two devices in use never share a key; a retired one may keep it.

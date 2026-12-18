@@ -557,14 +557,14 @@
     "I"
    ],
    "vakr": [
-    "`device.admin_state` (`enabled`, `maintenance`, `disabled`, `retired`): the stricter of `own_admin_state` and `source_admin_state`",
+    "`device.admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), worked out from `own_admin_state` and `source_admin_state`. `source_admin_state` takes `ping` from vakr's next release",
     "I"
    ],
    "sunstone": [
     "`devices[].priority: ignored` is the nearest",
     "I"
    ],
-   "mapping": "vakr's names. hirdir's intent maps by the table on its Integrations page; sunstone shows a device that is not enabled as ignored.",
+   "mapping": "vakr's names. hirdir's intent maps by the table on its Integrations page; sunstone shows a device that is not enabled as ignored. Decided 2026-12-17 (D-20): `ping` watches by ICMP alone, with SNMP polling stopped; hirdir's table gains an intent for it in its next release. A tool's own state goes in DeviceObservation.own_admin_state.",
    "tags": [
     "alias",
     "lossy"
@@ -573,7 +573,32 @@
     "hirdir@8445eec:docs/integrations.md:316-322",
     "vakr@e72b2de:src/vakr/api/schemas_inventory.py:100",
     "sunstone@1e437de:docs/DECISIONS.md:248-249",
-    "vakr@0734789:src/vakr/domain/inventory.py:141"
+    "vakr@0734789:src/vakr/domain/inventory.py:141",
+    "vakr@0facc7a:src/vakr/domain/enums.py:27-34"
+   ]
+  },
+  {
+   "id": "device.own_admin_state",
+   "concept": "The monitor's own state for a device",
+   "canonical": [
+    "DeviceObservation.own_admin_state"
+   ],
+   "hirdir": [
+    "none yet: its next release reads it from vakr's report and shows it beside its own intent",
+    "P"
+   ],
+   "vakr": [
+    "`device.own_admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), set in vakr by its people. vakr's report to hirdir sends it from vakr's next release, once hirdir's bundle is 1.1.0 or later",
+    "I"
+   ],
+   "mapping": "vakr's names. Decided 2026-12-17 (D-20): a person in vakr sets the device's state, whatever its source, and vakr reports it, so hirdir shows all five. It never changes hirdir's record. hirdir 0.9.27 and earlier refuse a report file with a column they don't know, so vakr sends it only when hirdir's bundle says 1.1.0 or later.",
+   "tags": [
+    "gap"
+   ],
+   "evidence": [
+    "vakr@0facc7a:src/vakr/adapters/sqlite/metadata/sql/0015_ping_state.sql:29-30",
+    "vakr@0facc7a:src/vakr/inventory/source/report.py:60-75",
+    "hirdir@19f4bec7:src/hirdir/io/files.py:68-80"
    ]
   },
   {

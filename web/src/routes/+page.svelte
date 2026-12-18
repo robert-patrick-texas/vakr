@@ -49,7 +49,7 @@ state; it never turns into devices being down (UI-014, UI-015).
 			<section class="card" aria-labelledby="health-h">
 				<h2 id="health-h">Collectors, spool, and databases</h2>
 				<HealthPanel health={o.health} />
-				<p><a href="/collectors">Collector details</a></p>
+				<p><a href="/health">Collector details</a></p>
 			</section>
 		</div>
 

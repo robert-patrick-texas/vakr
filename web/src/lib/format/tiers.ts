@@ -1,8 +1,9 @@
 /**
- * The three tiers of interfaces in words (META-011, Appendix E.42).
+ * The four tiers of interfaces in words (META-011, Appendix E.42, E.45).
  *
  * A mark by a person or the file decides first, then a keyword in the
- * interface's description, else the interface is Other.
+ * interface's description, else the interface is Other. Only a mark makes an
+ * interface Ignored: vakr polls nothing of it.
  *
  * @example
  * ```ts
@@ -18,13 +19,22 @@ import type { AnnotationOut } from '#lib/api/types.ts';
 export type Tier = AnnotationOut['effective_interest'];
 
 /** The tiers as the API names them, in list order. */
-export const TIER_VALUES = ['high', 'primary', 'secondary'] as const satisfies readonly Tier[];
+export const TIER_VALUES = [
+	'high',
+	'primary',
+	'secondary',
+	'ignored'
+] as const satisfies readonly Tier[];
+
+/** The tiers that have graphs, for a dashboard's filter: all but Ignored (E.45 #18). */
+export const GRAPHED_TIERS = TIER_VALUES.filter((t) => t !== 'ignored');
 
 /** What the pages call each tier. */
 export const TIERS: Record<Tier, string> = {
 	high: 'High priority',
 	primary: 'Primary',
-	secondary: 'Other'
+	secondary: 'Other',
+	ignored: 'Ignored'
 };
 
 const MARKERS: Record<string, string> = { ...TIERS, sticky: 'Sticky' };
@@ -32,7 +42,7 @@ const MARKERS: Record<string, string> = { ...TIERS, sticky: 'Sticky' };
 /**
  * A list row's label in words.
  *
- * @param marker - `sticky`, `WAN`, `high`, or `primary`.
+ * @param marker - `sticky`, `WAN`, `high`, `primary`, or `ignored`.
  * @returns The word to show.
  */
 export function markerWord(marker: string): string {

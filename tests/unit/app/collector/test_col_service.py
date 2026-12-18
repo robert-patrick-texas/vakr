@@ -52,6 +52,7 @@ from vakr.app.collector.identity import (
 )
 from vakr.app.collector.preflight import PreflightError
 from vakr.app.collector.ranking_projector import RankingProjector
+from vakr.app.collector.resources import parse_boot_id
 from vakr.app.collector.rollup_job import RollupJob
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import EX_PREFLIGHT, ServiceTimings
@@ -62,7 +63,7 @@ from vakr.domain.enums import (
     PollExecution,
     ReachabilityStrategy,
 )
-from vakr.domain.observations import Observation
+from vakr.domain.observations import CollectorHealthObservation, Observation
 from vakr.domain.paging import PageRequest
 from vakr.domain.polls import DevicePoll
 from vakr.domain.series import TimeWindow
@@ -588,6 +589,14 @@ def test_registration_and_health_cadence(tmp_path: Path) -> None:
     store.close()
     times = [o.timestamp for o in page.items]
     assert len(times) >= 4
+    # E.45 #37, #40: each report carries this boot; a CPU share needs a second reading.
+    reports = [o for o in page.items if isinstance(o, CollectorHealthObservation)]
+    boot = parse_boot_id(service.parts.boot_id)
+    assert boot is not None
+    assert [r.boot_id for r in reports] == [boot] * len(times)
+    assert reports[0].process_cpu_pct is None
+    assert reports[1].process_cpu_pct is not None
+    assert reports[-1].process_rss_bytes is not None
     assert times[0] - began < timedelta(seconds=0.5)  # written at start, not a minute later
     gaps = [(b - a).total_seconds() for a, b in itertools.pairwise(times)]
     assert max(gaps) < 0.9

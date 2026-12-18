@@ -33,7 +33,8 @@ from vakr.domain.observations import CollectorHealthObservation
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.acceptance import AcceptanceBackend
-from vakr.query.acceptance_evidence import CollectorEvidence, LossRange
+from vakr.query.acceptance_collector import CollectorEvidence
+from vakr.query.acceptance_evidence import LossRange
 from vakr.query.acceptance_limits import (
     DEFAULT_ROWS,
     MAX_HEALTH_REPORTS,
@@ -92,7 +93,7 @@ def evidence_of(
     backend: AcceptanceBackend, collector: Collector, window: tuple[int, int],
     losses: Sequence[LossRange], *, local: bool,
 ) -> CollectorEvidence:  # fmt: skip
-    """Read one collector's health reports, with their workers, and loss incidents.
+    """Read one collector's health reports, with their workers and boots, and loss incidents.
 
     Args:
         backend: The telemetry backend.
@@ -119,8 +120,9 @@ def evidence_of(
         if r.spool_used_pct is not None and r.spool_used_pct >= SPOOL_FULL_PCT
     ]
     kept = list(losses)[-MAX_LOSS_INCIDENTS:]
-    workers = [r.worker_id for r in health]
-    return CollectorEvidence.build(times, full, kept, window=window, local=local, workers=workers)
+    workers, boots = [r.worker_id for r in health], [r.boot_id for r in health]
+    return CollectorEvidence.build(times, full, kept, window=window, local=local, workers=workers,
+                                   boots=boots)  # fmt: skip
 
 
 def notes_of(truncated: Sequence[str], frontier: datetime | None, end_us: int,

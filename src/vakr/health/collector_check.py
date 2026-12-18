@@ -2,7 +2,7 @@
 
 The collector writes ``trouble.json`` beside its spool at every health tick:
 its state, why it is not healthy, and its recent problems. This check reads
-it, so ``vakr check health`` says what the Collectors page says:
+it, so ``vakr check health`` says what the Health page says:
 
 - OK: not an installed node, no report yet, a healthy collector, one that
   stopped cleanly, or a report older than ``STALE_S`` (the spool check

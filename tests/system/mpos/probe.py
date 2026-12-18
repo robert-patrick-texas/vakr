@@ -21,7 +21,7 @@ shell to compare:
 - ``tiers``: per interest class, ``interest interfaces`` (MPOS-T06),
   ``port NAME``: the first interface of a device, by name,
   ``rates NAME PORT``: that interface's ``down_bps up_bps``, and
-  ``state NAME``: a device's own admin state (from 0.9.0, metadata migration 0013).
+  ``state NAME``: a device's admin state, the one that counts, which every release stores.
 
 Dependencies:
     json, sqlite3, statistics, subprocess, uuid: Standard library.
@@ -59,7 +59,7 @@ QUERIES = {
             "WHERE d.name = ?",
     "rates": "SELECT i.down_bps, i.up_bps FROM interface i JOIN device d ON d.id = i.device_id "
              "WHERE d.name = ? AND i.if_name = ?",
-    "state": "SELECT own_admin_state FROM device WHERE name = ?",
+    "state": "SELECT admin_state FROM device WHERE name = ?",  # what counts, in every release
 }  # fmt: skip
 """What MPOS-T06 reads of ``metadata.db``: plain SQL, which both releases answer."""
 

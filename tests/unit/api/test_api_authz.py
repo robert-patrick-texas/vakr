@@ -1,8 +1,10 @@
-"""AUTH-001: the role authorization matrix of every API v1 route (SEC-005, SEC-006, E.12, 3.1).
+"""AUTH-001: the role authorization matrix of every API v1 route (SEC-005, SEC-006, E.12, ADR-040).
 
-Every route is called by every kind of caller: anonymous, an operator and
-an admin signed in with a cookie, a kiosk display with a bearer token, and
-Unix-socket peers mapped to admin, operator, or refused. The expected
+Every route is called by every kind of caller: anonymous, a viewer, an
+operator and an admin signed in with a cookie, a kiosk display with a bearer
+token, and Unix-socket peers mapped to admin, operator, viewer, or refused.
+A viewer and a kiosk view; an operator also sets a device's state; an admin
+does everything (ADR-040). The expected
 decision comes from ``LEVELS``, which lists every route explicitly, so a
 route added without a declared access level fails here. "Allowed" means
 the request got past authorization: any answer but 401 and 403 (an unknown
@@ -23,7 +25,7 @@ from tests.unit.api.api_testkit import ApiKit
 from tests.unit.auth.auth_testkit import new_password
 from vakr.domain.users import Role
 
-ANON, VIEW, ADMIN = "anonymous", "operator", "admin"
+ANON, VIEW, STATE, ADMIN = "anonymous", "viewer", "operator", "admin"
 REPL = "replication"  # MPOS-006: a vkr_ token only, and nothing else reaches it
 LEVELS = {
     ("GET", "/api/v1/version"): VIEW,
@@ -32,6 +34,7 @@ LEVELS = {
     ("GET", "/api/v1/health/detail"): VIEW,
     ("GET", "/api/v1/health/checks"): ADMIN,  # E.44 #18
     ("GET", "/api/v1/trouble"): VIEW,  # E.44 #15
+    ("GET", "/api/v1/health/performance"): VIEW,  # E.45 #45
     ("GET", "/api/v1/metrics"): VIEW,  # OBS-005, OBS-T02: never anonymous
     ("GET", "/api/v1/replication/metadata/state"): REPL,
     ("GET", "/api/v1/replication/metadata"): REPL,
@@ -57,7 +60,8 @@ LEVELS = {
     ("DELETE", "/api/v1/devices/{device_uuid}"): ADMIN,
     ("POST", "/api/v1/devices/move"): ADMIN,
     ("POST", "/api/v1/devices/retire"): ADMIN,
-    ("POST", "/api/v1/devices/state"): ADMIN,
+    ("POST", "/api/v1/devices/state"): STATE,  # ADR-040
+    ("POST", "/api/v1/devices/batch"): ADMIN,  # E.45 #33
     ("GET", "/api/v1/operations"): VIEW,
     ("GET", "/api/v1/operations/{operation_uuid}"): VIEW,
     ("GET", "/api/v1/interfaces"): VIEW,
@@ -72,6 +76,7 @@ LEVELS = {
     ("GET", "/api/v1/interfaces/{interface_uuid}/annotation"): VIEW,
     ("PATCH", "/api/v1/interfaces/{interface_uuid}/annotation"): ADMIN,
     ("POST", "/api/v1/interfaces/tags"): ADMIN,
+    ("POST", "/api/v1/devices/{device_uuid}/interfaces/tier"): ADMIN,
     ("GET", "/api/v1/identity-reviews"): VIEW,
     ("GET", "/api/v1/sites"): VIEW,
     ("GET", "/api/v1/sites/{site_uuid}"): VIEW,
@@ -117,21 +122,26 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/dashboards": {"name": "matrix board"},
         "/api/v1/dashboards/{dashboard_uuid}": {"version": 1},
         "/api/v1/devices": {"name": "matrix-device", "address": "192.0.2.200"},
-        "/api/v1/devices/{device_uuid}": {"version": 1},
+        "/api/v1/devices/{device_uuid}": {"version": 1, "comment": "more than the state"},
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
         "/api/v1/devices/state": {"devices": [str(uuid.uuid4())], "admin_state": "ping"},
+        "/api/v1/devices/batch": {"check_only": True,
+                                  "devices": [{"name": "matrix-b", "address": "192.0.2.201"}]},
         "/api/v1/sites": {"name": "matrix-site"},
         "/api/v1/regions": {"name": "matrix-region"},
         "/api/v1/regions/{region_uuid}": {"version": 1},
         "/api/v1/sites/{site_uuid}": {"version": 1},
         "/api/v1/interfaces/{interface_uuid}/annotation": {"version": 1},
         "/api/v1/interfaces/tags": {"interfaces": [str(uuid.uuid4())], "add": ["matrix"]},
+        "/api/v1/devices/{device_uuid}/interfaces/tier": {"interfaces": [str(uuid.uuid4())],
+                                                          "tier": "ignored"},
         }  # fmt: skip
 OWN_SESSION = ("/api/v1/auth/logout", "/api/v1/auth/login", "/api/v1/auth/kiosk",
                "/api/v1/auth/kiosk/forget")  # fmt: skip
-CALLERS = ("anonymous", "operator", "admin", "kiosk", "socket-admin", "socket-operator",
-           "socket-refused", "replication")  # fmt: skip
+CALLERS = ("anonymous", "viewer", "operator", "admin", "kiosk", "socket-admin",
+           "socket-operator", "socket-viewer", "socket-refused", "replication")  # fmt: skip
+USERS = {"viewer": "vera", "operator": "olivia", "admin": "adam"}
 
 
 def concrete(path: str) -> str:
@@ -155,7 +165,7 @@ def expected(level: str, caller: str) -> bool:
     """Decide whether a caller may pass a route of ``level``.
 
     Args:
-        level: ``anonymous``, ``operator``, or ``admin``.
+        level: ``anonymous``, ``viewer``, ``operator``, or ``admin``.
         caller: One of ``CALLERS``.
 
     Returns:
@@ -170,16 +180,16 @@ def expected(level: str, caller: str) -> bool:
         return caller == "replication"  # MPOS-006: only a vkr_ token
     if caller == "replication":
         return level == ANON  # the token reaches nothing outside /api/v1/replication
-    if level == ANON:
-        return True
-    if level == VIEW:
-        return caller != "anonymous"
+    if level in (ANON, VIEW):
+        return level == ANON or caller != "anonymous"
+    if level == STATE:
+        return caller in ("operator", "admin", "socket-operator", "socket-admin")
     return caller in ("admin", "socket-admin")
 
 
 @pytest.fixture(scope="module")
 def kit() -> ApiKit:
-    """Build one app with an operator, an admin, and a kiosk token.
+    """Build one app with a viewer, an operator, an admin, and a kiosk token.
 
     Args:
         None
@@ -191,6 +201,7 @@ def kit() -> ApiKit:
         None
     """
     built = ApiKit.create()
+    built.add_user("vera", Role.VIEWER)
     built.add_user("olivia", Role.OPERATOR)
     built.add_user("adam", Role.ADMIN)
     return built
@@ -229,17 +240,19 @@ def test_auth001_authorization_matrix(kit: ApiKit, caller: str) -> None:
     """
     headers: dict[str, str] = {}
     if caller.startswith("socket"):
-        role = {"socket-admin": Role.ADMIN, "socket-operator": Role.OPERATOR}.get(caller)
+        role = {"socket-admin": Role.ADMIN, "socket-operator": Role.OPERATOR,
+                "socket-viewer": Role.VIEWER}.get(caller)  # fmt: skip
         client = kit.socket_client(role)
     else:
         client = kit.client()
-        if caller in ("operator", "admin"):
-            name = "olivia" if caller == "operator" else "adam"
-            assert kit.login(client, name).status_code == 200
+        if caller in USERS:
+            assert kit.login(client, USERS[caller]).status_code == 200
             headers["X-CSRF-Token"] = client.get("/api/v1/auth/session").json()["csrf_token"]
         elif caller == "kiosk":
             headers["Authorization"] = f"Bearer {kit.kiosk_token(f'wall-{uuid.uuid4().hex[:8]}')}"
         elif caller == "replication":
+            for old in kit.auth.replication.tokens():  # at most 10 exist; --count repeats this
+                kit.auth.replication.revoke(old.id, actor="test")
             made = kit.auth.replication.create(f"peer-{uuid.uuid4().hex[:8]}", actor="test")
             headers["Authorization"] = f"Bearer {made.token.reveal()}"
     for (method, template), level in LEVELS.items():
@@ -254,8 +267,8 @@ def test_auth001_authorization_matrix(kit: ApiKit, caller: str) -> None:
             assert set(response.json()) == {"code", "message", "request_id", "fields"}
 
 
-def test_auth001_kiosk_is_operator_and_session_route_names_each_caller(kit: ApiKit) -> None:
-    """AUTH-001, E.12: who-am-I answers each kind of caller with its kind and role.
+def test_auth001_kiosk_is_viewer_and_session_route_names_each_caller(kit: ApiKit) -> None:
+    """AUTH-001, E.12, ADR-040: who-am-I answers each kind of caller with its kind and role.
 
     Args:
         kit: The app.
@@ -266,10 +279,10 @@ def test_auth001_kiosk_is_operator_and_session_route_names_each_caller(kit: ApiK
     Raises:
         None
     """
-    token = kit.kiosk_token("lobby")
+    token = kit.kiosk_token(f"lobby-{uuid.uuid4().hex[:8]}")
     kiosk = kit.client().get("/api/v1/auth/session", headers={"Authorization": f"Bearer {token}"})
     assert (kiosk.json()["kind"], kiosk.json()["role"], kiosk.json()["csrf_token"]) == (
-        "kiosk", "operator", None)  # fmt: skip
+        "kiosk", "viewer", None)  # fmt: skip
     local = kit.socket_client(Role.ADMIN).get("/api/v1/auth/session").json()
     assert (local["kind"], local["role"], local["name"]) == ("local", "admin", "local:tester")
     assert kit.client().get("/api/v1/auth/session").status_code == 401

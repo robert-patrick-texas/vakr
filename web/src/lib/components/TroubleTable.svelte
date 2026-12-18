@@ -1,6 +1,6 @@
 <!--
 @component
-Trouble on the Admin page (OBS-002, E.44): each local collector's state with
+Trouble on the Health page, for every role (OBS-002, E.44, E.45 #44, #45): each local collector's state with
 its reasons, and the recent problems, newest first. The API leaves out a
 report older than 180 s, as `vakr check health` does: a collector killed
 without a clean stop leaves its last state behind.

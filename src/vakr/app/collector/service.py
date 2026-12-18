@@ -48,6 +48,7 @@ from vakr.app.collector.ranking_projector import collector_projector
 from vakr.app.collector.reload import reload_service
 from vakr.app.collector.replan import Replanner
 from vakr.app.collector.replication_loop import replication_loops
+from vakr.app.collector.resources import ResourceSampler
 from vakr.app.collector.rollup_job import collector_job
 from vakr.app.collector.shutdown import shut_down
 from vakr.app.collector.snmp_step import CollectorSnmpStep
@@ -74,6 +75,7 @@ class CollectorService:
         parts: What the preflight opened.
         scheduler, discovery, ingester, pump, upkeep, replanner, operations: The parts at work.
         plans, baselines, tally: Shared working state.
+        resources: Reads the CPU and memory of each health report.
         failed: Name of a component that stopped unexpectedly, if any.
     """
 
@@ -103,6 +105,7 @@ class CollectorService:
         self.clock = clock = clock or SystemClock()
         self.ids = SchedulerIds(parts.collector.id, new_id(WorkerId))
         self.tally, self.plans, self.baselines = FaultTally(), PlanBook(), parts.baselines
+        self.resources = ResourceSampler(parts.boot_id)  # E.45 #37
         self.icmp_step = CollectorIcmpStep(IcmpCollector(parts.prober, parts.icmp), self.tally)
         self.icmp_step.on_permission_lost = self._ping_refused
         self.snmp_step = CollectorSnmpStep(parts.snmp_factory, parts.snmp, self.plans,

@@ -103,6 +103,6 @@ test('UI-014: empty and permission-denied states', async ({ page }) => {
 	await page.route('**/api/v1/collectors?**', (route) =>
 		route.fulfill({ status: 403, json: { ...ENVELOPE, code: 'forbidden', message: 'no' } })
 	);
-	await page.goto('/collectors');
+	await page.goto('/health');
 	await expect(page.locator('[data-state="denied"]').first()).toContainText('Permission denied');
 });

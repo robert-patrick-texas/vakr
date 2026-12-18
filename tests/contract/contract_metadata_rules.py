@@ -31,6 +31,7 @@ from vakr.domain.interest import FromDescription
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import API_MANAGED, Device, ManagedBy
 from vakr.domain.paging import PageRequest
+from vakr.domain.source import FromSource
 from vakr.ports.metadata import (
     AuditFilter,
     DeviceFilter,
@@ -215,7 +216,9 @@ class MetadataRulesContract:
     def test_meta008_ownership_is_enforced(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory
     ) -> None:
-        """META-008, 11.2: the API cannot edit file records; a file cannot overwrite API records.
+        """META-008, 11.2, ADR-040: the API edits only vakr's own state of a file record.
+
+        A file cannot overwrite API records, and writes its own layer of the state.
 
         Args:
             metadata_uow_factory: Opens units of work on one store.
@@ -236,15 +239,26 @@ class MetadataRulesContract:
             assert "devices.toml" in str(caught.value)
             with pytest.raises(OwnershipError):
                 uow.devices.update(replace(file_dev, comment="x"), writer=other_file)
-            with pytest.raises(OwnershipError):
-                uow.devices.set_admin_state(file_dev.id, AdminState.MAINTENANCE, expected_version=1,
+            with pytest.raises(OwnershipError):  # only the file retires its device
+                uow.devices.set_admin_state(file_dev.id, AdminState.RETIRED, expected_version=1,
                                             writer=API_MANAGED, at=s.T0)  # fmt: skip
+            said = FromSource(admin_state=AdminState.DISABLED)
+            with pytest.raises(OwnershipError):  # the file's layer is the file's
+                uow.devices.update(replace(file_dev, from_source=said), writer=API_MANAGED)
             with pytest.raises(OwnershipError):
                 uow.devices.update(replace(api_dev, comment="x"), writer=s.FILE_OWNER)
             with pytest.raises(OwnershipError):  # ownership is checked before the version
-                uow.devices.update(replace(file_dev, version=7), writer=API_MANAGED)
+                uow.devices.update(replace(file_dev, comment="y", version=7), writer=API_MANAGED)
             stored = uow.devices.update(replace(file_dev, comment="ok"), writer=s.FILE_OWNER)
             assert stored.version == 2
+            held = uow.devices.set_admin_state(file_dev.id, AdminState.MAINTENANCE,
+                                               expected_version=2, writer=API_MANAGED,
+                                               at=stored.updated_at)  # fmt: skip
+            said = FromSource(admin_state=AdminState.PING)
+            filed = uow.devices.update(replace(held, from_source=said), writer=s.FILE_OWNER)
+            assert (filed.own_admin_state, filed.admin_state, filed.in_maintenance) == (
+                AdminState.MAINTENANCE, AdminState.PING, True)  # fmt: skip
+            stored = filed
             with pytest.raises(ValidationError):
                 uow.devices.update(replace(stored, managed_by=API_MANAGED), writer=s.FILE_OWNER)
             with pytest.raises(ValidationError):

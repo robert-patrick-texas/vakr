@@ -185,7 +185,7 @@
                 "type": "null"
               }
             ],
-            "description": "The mark; null: not marked."
+            "description": "The mark; null: not marked. ignored: vakr polls nothing of it."
           },
           "keyword_interest": {
             "anyOf": [
@@ -410,7 +410,7 @@
                 "type": "null"
               }
             ],
-            "description": "The mark; null removes it."
+            "description": "The mark: high, primary, secondary (Other) or ignored; null removes it. An interface with a circuit can't be ignored."
           },
           "port_mbps": {
             "anyOf": [
@@ -493,6 +493,62 @@
           "version"
         ],
         "title": "AnnotationPatch",
+        "type": "object"
+      },
+      "BatchDeviceOut": {
+        "description": "One line of the answer.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new device; null for a check or a refusal.",
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "id"
+        ],
+        "title": "BatchDeviceOut",
+        "type": "object"
+      },
+      "BatchLine": {
+        "additionalProperties": false,
+        "description": "One device of the list: its name and its poll address.",
+        "properties": {
+          "address": {
+            "description": "IP literal or DNS name.",
+            "maxLength": 255,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ],
+        "title": "BatchLine",
         "type": "object"
       },
       "BucketCounts": {
@@ -1292,6 +1348,189 @@
         "title": "DashboardView",
         "type": "object"
       },
+      "DeviceBatchIn": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/devices/batch``: the list and what each device takes.",
+        "properties": {
+          "admin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enabled",
+                  "maintenance",
+                  "ping",
+                  "disabled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "vakr's own state.",
+            "title": "Admin State"
+          },
+          "check_only": {
+            "default": false,
+            "description": "Check the list and add nothing.",
+            "title": "Check Only",
+            "type": "boolean"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SNMP credential name, not secret.",
+            "title": "Credential"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/BatchLine"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Devices",
+            "type": "array"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 256,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "description": "Such as 60s, 5m, 1h.",
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Poll interval override.",
+            "title": "Interval"
+          },
+          "reachability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReachabilityStrategy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "site": {
+            "anyOf": [
+              {
+                "maxLength": 4383,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A site's name, code, path, or UUID.",
+            "title": "Site"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 256,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "DeviceBatchIn",
+        "type": "object"
+      },
+      "DeviceBatchOut": {
+        "description": "What a bulk add would do, or did.",
+        "properties": {
+          "added": {
+            "description": "Devices added: 0 for a check.",
+            "title": "Added",
+            "type": "integer"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/BatchDeviceOut"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "problems": {
+            "description": "At body.devices[n].<field>, or a shared field such as body.site; any one refuses all.",
+            "items": {
+              "$ref": "#/components/schemas/FieldNote"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/FieldNote"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "devices",
+          "problems",
+          "warnings"
+        ],
+        "title": "DeviceBatchOut",
+        "type": "object"
+      },
       "DeviceCreate": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/devices``.",
@@ -1903,7 +2142,7 @@
           },
           "admin_state": {
             "$ref": "#/components/schemas/AdminState",
-            "description": "The state that counts: the stricter of the two."
+            "description": "The state that counts: the most restrictive polling of the two layers (ADR-040)."
           },
           "changes": {
             "description": "What this write changed; empty for a read.",
@@ -2026,6 +2265,11 @@
             ],
             "title": "Interval"
           },
+          "maintenance": {
+            "description": "The Maintenance mark: either layer says maintenance.",
+            "title": "Maintenance",
+            "type": "boolean"
+          },
           "managed_by": {
             "$ref": "#/components/schemas/ManagedByKind"
           },
@@ -2064,7 +2308,7 @@
           },
           "own_admin_state": {
             "$ref": "#/components/schemas/AdminState",
-            "description": "vakr's own state, which an edit sets. ping: ICMP only, vakr's alone (E.44)."
+            "description": "vakr's own state, a running status that an operator sets on any device (ADR-040)."
           },
           "reachability": {
             "anyOf": [
@@ -2108,7 +2352,7 @@
                 "type": "null"
               }
             ],
-            "description": "hirdir's, never ping; null: it gives none."
+            "description": "The source's: inventory.toml's or hirdir's (ping from contract 1.1.0, E.45); null: it gives none."
           },
           "tags": {
             "items": {
@@ -2146,6 +2390,7 @@
           "groups",
           "comment",
           "admin_state",
+          "maintenance",
           "own_admin_state",
           "source_admin_state",
           "hid",
@@ -3017,6 +3262,43 @@
         "title": "HealthInfo",
         "type": "object"
       },
+      "HealthPerfView": {
+        "description": "The performance part of the Health page.\n\nAttributes:\n    window: The range and the master time zone.\n    graphs: CPU, memory, lag, polls, and spool, one series a collector and measure.\n    devices: The slowest devices, slowest first.\n    requests: The API's slowest recent requests, slowest first.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/SlowDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "graphs": {
+            "items": {
+              "$ref": "#/components/schemas/GraphView"
+            },
+            "title": "Graphs",
+            "type": "array"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SlowRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/WindowView"
+          }
+        },
+        "required": [
+          "window",
+          "graphs",
+          "devices"
+        ],
+        "title": "HealthPerfView",
+        "type": "object"
+      },
       "HealthView": {
         "description": "Storage and collector health shown above every list (13.2, 13.4).\n\nAttributes:\n    metadata: Whether inventory could be read.\n    telemetry: Whether telemetry could be read, and why not.\n    collectors: Each collector's latest self-report.\n    replication: Replication with the other position (27.5 item 7, MPOS-006);\n        ``None`` on a node without a partner.",
         "properties": {
@@ -3179,11 +3461,12 @@
         "type": "object"
       },
       "InterestClass": {
-        "description": "The tier of an interface: how often operators look at it (META-011, E.42).\n\n``HIGH`` is High priority, for the few that everyone watches. ``PRIMARY``\nis the uplinks and transit of a device. ``SECONDARY`` is Other, the\ndefault. All three are collected identically.",
+        "description": "The tier of an interface: how often operators look at it (META-011, E.42).\n\n``HIGH`` is High priority, for the few that everyone watches. ``PRIMARY``\nis the uplinks and transit of a device. ``SECONDARY`` is Other, the\ndefault. These three are collected identically. ``IGNORED`` is a\nperson's choice: vakr polls nothing of it (E.45 #17).",
         "enum": [
           "high",
           "primary",
-          "secondary"
+          "secondary",
+          "ignored"
         ],
         "title": "InterestClass",
         "type": "string"
@@ -3404,7 +3687,7 @@
         "type": "object"
       },
       "InterfaceListRow": {
-        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values from the shown position (rates, utilization, age).\n    addresses: IP interface addresses.",
+        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values from the shown position (rates, utilization, age).\n    addresses: IP interface addresses.\n    if_index: The ``ifIndex`` from the last discovery, for display only: it can\n        change after a device restarts and is never identity (invariant 6, E.45 #22).",
         "properties": {
           "addresses": {
             "items": {
@@ -3415,6 +3698,17 @@
           },
           "current": {
             "$ref": "#/components/schemas/InterfaceRow"
+          },
+          "if_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Index"
           },
           "ref": {
             "$ref": "#/components/schemas/InterfaceRef"
@@ -6291,7 +6585,7 @@
         "type": "object"
       },
       "SessionInfo": {
-        "description": "Who the caller is (``GET /api/v1/auth/session`` and the login answer).\n\nAttributes:\n    kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or\n        ``local`` (socket).\n    name: Username, ``kiosk:<label>``, or ``local:<account>``.\n    role: ``admin`` or ``operator``.\n    timezone: The master time zone's IANA name: the browser shows every time\n        in it (TIME-003, ADR-039).\n    csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).\n    expires_at: Absolute expiry of the session, or of a kiosk display's token.\n    idle_timeout_s: The session ends after this long without a request (users only).\n    user_id: The account (users only).\n    inventory_source: Who adds the records; ``None`` when vakr works alone, and for a kiosk.",
+        "description": "Who the caller is (``GET /api/v1/auth/session`` and the login answer).\n\nAttributes:\n    kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or\n        ``local`` (socket).\n    name: Username, ``kiosk:<label>``, or ``local:<account>``.\n    role: ``admin``, ``operator`` or ``viewer``.\n    timezone: The master time zone's IANA name: the browser shows every time\n        in it (TIME-003, ADR-039).\n    csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).\n    expires_at: Absolute expiry of the session, or of a kiosk display's token.\n    idle_timeout_s: The session ends after this long without a request (users only).\n    user_id: The account (users only).\n    inventory_source: Who adds the records; ``None`` when vakr works alone, and for a kiosk.",
         "properties": {
           "csrf_token": {
             "anyOf": [
@@ -6774,6 +7068,82 @@
         "title": "SiteRecordOut",
         "type": "object"
       },
+      "SlowDevice": {
+        "description": "One device's latest poll, as the slowest-devices list shows it.\n\nAttributes:\n    device_id: The device.\n    name: Its name.\n    state: Its admin state.\n    position: The collector's position.\n    seconds: How long the poll took.\n    at: When it ended (UTC).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "state",
+          "position",
+          "seconds",
+          "at"
+        ],
+        "title": "SlowDevice",
+        "type": "object"
+      },
+      "SlowRequest": {
+        "description": "One slow answer, without anything the caller sent.\n\nAttributes:\n    group: The route group, such as ``history``.\n    method: The HTTP method, or ``other``.\n    status: The status label, as ``vakr_api_requests_total`` has it.\n    at: When the answer ended (UTC).\n    seconds: How long it took.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "method",
+          "status",
+          "at",
+          "seconds"
+        ],
+        "title": "SlowRequest",
+        "type": "object"
+      },
       "SmokeMode": {
         "description": "Which RTT distribution a latency view carries.",
         "enum": [
@@ -7063,6 +7433,40 @@
           "unchanged"
         ],
         "title": "TagChangeOut",
+        "type": "object"
+      },
+      "TierChange": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/devices/{uuid}/interfaces/tier``: one tier for many interfaces.",
+        "properties": {
+          "interfaces": {
+            "description": "Interfaces of this device.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterestClass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "high, primary, secondary (Other) or ignored. null clears Ignore: the tier goes back to the description's keyword, else Other; other marks stay."
+          }
+        },
+        "required": [
+          "interfaces",
+          "tier"
+        ],
+        "title": "TierChange",
         "type": "object"
       },
       "TimelineView": {
@@ -7397,13 +7801,13 @@
     },
     "securitySchemes": {
       "kioskCookie": {
-        "description": "Set by POST /api/v1/auth/kiosk over HTTPS (vakr_kiosk over loopback HTTP) for a kiosk display: operator role, read-only. A session cookie wins over it.",
+        "description": "Set by POST /api/v1/auth/kiosk over HTTPS (vakr_kiosk over loopback HTTP) for a kiosk display: viewer role, read-only. A session cookie wins over it.",
         "in": "cookie",
         "name": "__Host-vakr_kiosk",
         "type": "apiKey"
       },
       "kioskToken": {
-        "description": "A kiosk token (vkk_...) created by an admin: operator role, read-only.",
+        "description": "A kiosk token (vkk_...) created by an admin: viewer role, read-only.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -7421,7 +7825,7 @@
     }
   },
   "info": {
-    "description": "JSON API of vakr, the network performance and reachability monitor. Browsers authenticate with the session cookie from `POST /api/v1/auth/login` and send `X-CSRF-Token` (from `GET /api/v1/auth/session`) on every state-changing request. Kiosk displays exchange their token once at `POST /api/v1/auth/kiosk` for an `HttpOnly` kiosk cookie, or send `Authorization: Bearer vkk_...` (operator, read-only). On the monitoring node, the Unix socket `/run/vakr/api.sock` authorizes by the connecting account (root and vakr-admin: admin; vakr-view and vakr: operator). Errors use one envelope: `code`, `message`, `request_id`, `fields`. A query parameter that the endpoint does not list is refused with 422, which names it. Lists page with `limit` and `cursor` and answer `page.next_cursor`. Times are UTC ISO 8601 with `Z`; a missing value is `null`, never 0.",
+    "description": "JSON API of vakr, the network performance and reachability monitor. Browsers authenticate with the session cookie from `POST /api/v1/auth/login` and send `X-CSRF-Token` (from `GET /api/v1/auth/session`) on every state-changing request. Kiosk displays exchange their token once at `POST /api/v1/auth/kiosk` for an `HttpOnly` kiosk cookie, or send `Authorization: Bearer vkk_...` (viewer, read-only). On the monitoring node, the Unix socket `/run/vakr/api.sock` authorizes by the connecting account (root and vakr-admin: admin; vakr: operator; vakr-view: viewer). Errors use one envelope: `code`, `message`, `request_id`, `fields`. A query parameter that the endpoint does not list is refused with 422, which names it. Lists page with `limit` and `cursor` and answer `page.next_cursor`. Times are UTC ISO 8601 with `Z`; a missing value is `null`, never 0.",
     "title": "vakr API",
     "version": "1"
   },
@@ -9036,6 +9440,88 @@
         ]
       }
     },
+    "/api/v1/devices/batch": {
+      "post": {
+        "description": "Check a list of devices, or add them all in one change (E.45).",
+        "operationId": "add_many_api_v1_devices_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceBatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceBatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "hirdir adds, or a peer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Check or add many devices (admin; all or nothing)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
     "/api/v1/devices/move": {
       "post": {
         "description": "Move 1 to 500 devices to one site in one change (META-006, E.37).",
@@ -9306,7 +9792,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Set vakr's own state of many devices (admin; all or nothing)",
+        "summary": "Set vakr's own state of many devices (operator; all or nothing)",
         "tags": [
           "devices"
         ]
@@ -9603,7 +10089,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Change a device (admin; carries its version)",
+        "summary": "Change a device (admin, or operator for its state alone)",
         "tags": [
           "devices"
         ]
@@ -9986,6 +10472,110 @@
         "summary": "A device's interfaces, High priority first",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/v1/devices/{device_uuid}/interfaces/tier": {
+      "post": {
+        "description": "Set one tier on up to 1,000 interfaces of a device, all or nothing (E.45 #20).",
+        "operationId": "tier_api_v1_devices__device_uuid__interfaces_tier_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TierChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such interface"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "managed by a file, a stale version, or a peer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Set the tier of many interfaces, or clear Ignore (admin)",
+        "tags": [
+          "interfaces"
         ]
       }
     },
@@ -11121,7 +11711,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Component health (operator)",
+        "summary": "Component health (viewer)",
         "tags": [
           "health"
         ]
@@ -11185,6 +11775,85 @@
         },
         "security": [],
         "summary": "Liveness (anyone)",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/health/performance": {
+      "get": {
+        "description": "Return the Health page's graphs, slowest devices, and slowest requests.",
+        "operationId": "performance_api_v1_health_performance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "default": "1h",
+              "enum": [
+                "1h",
+                "24h",
+                "7d"
+              ],
+              "title": "Range",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthPerfView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "The collectors' measures and the slowest work (viewer)",
         "tags": [
           "health"
         ]
@@ -16166,7 +16835,7 @@
     },
     "/api/v1/version": {
       "get": {
-        "description": "Return the running release (operator).",
+        "description": "Return the running release (viewer).",
         "operationId": "version_api_v1_version_get",
         "responses": {
           "200": {

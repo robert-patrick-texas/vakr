@@ -24,7 +24,7 @@ test('TIME-T08: single times name the master time zone, never the browser’s', 
 	await expect(page.locator('article.review').first()).toContainText(
 		new RegExp(`Opened ${ZONED.source}`)
 	);
-	await page.goto('/collectors');
+	await page.goto('/health');
 	await settled(page);
 	await expect(page.getByText(/running since/)).toContainText(ZONED);
 	await expect(page.getByText(/running since/)).not.toContainText(/JST|UTC/);

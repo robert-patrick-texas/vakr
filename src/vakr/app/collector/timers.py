@@ -156,6 +156,7 @@ async def health_tick(service: CollectorService, *, stopping: bool = False) -> N
     snapshot = service.scheduler.snapshot(close_period=True)
     service.tally.state = probe_state(snapshot)
     spool, period = service.ingester.health(), service.tally.take_period()
+    measures = await asyncio.to_thread(service.resources.sample, service.clock.monotonic())
     observation = health_observation(
         service.ids.collector_id,
         service.ids.worker_id,
@@ -166,6 +167,7 @@ async def health_tick(service: CollectorService, *, stopping: bool = False) -> N
         period.total,
         len(service.plans.interface_ids()),
     )
+    observation = dataclasses.replace(observation, **dataclasses.asdict(measures))  # E.45 #37
     if stopping:  # devices read "collector unavailable" while it is stopped, not "degraded"
         observation = dataclasses.replace(observation, state=CollectorState.UNAVAILABLE)
     reasons = collector_reasons(snapshot, spool, period.counts, service.health_interval_s())

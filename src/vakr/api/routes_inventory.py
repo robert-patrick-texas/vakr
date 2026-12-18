@@ -5,14 +5,17 @@
 - ``POST /api/v1/devices`` (admin): create an API-managed device; 201.
 - ``PATCH /api/v1/devices/{uuid}`` (admin): change it; the body carries the
   ``version`` it is based on, and a stale one is 409 ``conflict`` (DB-003).
+  A body that changes ``admin_state`` alone needs the operator role, and
+  works on every device, whatever its source (ADR-040).
 - ``DELETE /api/v1/devices/{uuid}`` (admin): retire it, the soft delete
   (META-009): polling stops, history stays; ``PATCH`` with
   ``admin_state = "enabled"`` restores it. An optional ``version`` query
   parameter guards it like a change.
-- ``POST /api/v1/devices/move``, ``/devices/state`` and ``/devices/retire``
-  (admin): give 1 to 500 devices one site or one state, or retire them, all
-  or nothing and without a version (E.37, E.44); a device the file manages
-  refuses the whole change.
+- ``POST /api/v1/devices/move`` and ``/devices/retire`` (admin), and
+  ``/devices/state`` (operator): give 1 to 500 devices one site or one
+  state, or retire them, all or nothing and without a version (E.37, E.44).
+  A move or a retirement of a device that a file or hirdir manages refuses
+  the whole change; vakr's own state is open on every device (ADR-040).
 
 A change to a device ``inventory.toml`` manages is 409 ``managed_by_file``
 naming the file and each field (META-008). On a peer every write is 409
@@ -42,10 +45,11 @@ from fastapi.responses import JSONResponse
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.edit_calls import edit_call
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
-from vakr.api.principals import Admin, Viewer
+from vakr.api.principals import Admin, Operator, Viewer, require_admin
 from vakr.api.routes_identity import principal_actor
 from vakr.api.schemas_inventory import DeviceCreate, DevicePatch, DeviceRecordOut, device_json
 from vakr.api.schemas_sites import BulkOut, DeviceMove, DeviceSelection, DeviceStates, bulk_json
+from vakr.auth import Permission, allows
 from vakr.domain.enums import AdminState
 from vakr.domain.ids import DeviceId
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
@@ -124,9 +128,9 @@ async def create(
 
 
 @router.patch("/devices/{device_uuid}", response_model=DeviceRecordOut, responses=WRITES,
-              summary="Change a device (admin; carries its version)")  # fmt: skip
+              summary="Change a device (admin, or operator for its state alone)")  # fmt: skip
 async def change(
-    request: Request, device_uuid: UUID, body: DevicePatch, principal: Admin, context: Context
+    request: Request, device_uuid: UUID, body: DevicePatch, principal: Operator, context: Context
 ) -> JSONResponse:
     """Change a device, if a file does not manage it and nobody changed it since ``version``.
 
@@ -134,7 +138,7 @@ async def change(
         request: The request.
         device_uuid: The device.
         body: ``version`` and the fields that change; ``null`` clears one.
-        principal: The administrator.
+        principal: An admin; an operator when only ``admin_state`` changes (ADR-040).
         context: The services.
 
     Returns:
@@ -143,12 +147,16 @@ async def change(
     Raises:
         NotFoundError: An unknown device (404).
         ConflictError: A stale version (409).
-        ApiError: 409 ``managed_by_file`` or 422, naming each field.
+        ApiError: 403 for an operator who changes more than the state; 409
+            ``managed_by_file`` or 422, naming each field.
     """
     changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version"})
+    if set(changes) - {"admin_state"}:
+        require_admin(principal)
     made = await edit_call(_editor(context).update, DeviceId(device_uuid), changes,
                            version=body.version, actor=principal_actor(principal),
-                           request_id=request_id_of(request))  # fmt: skip
+                           request_id=request_id_of(request),
+                           restore=allows(principal.role, Permission.ADMINISTER))  # fmt: skip
     return JSONResponse(device_json(made))
 
 
@@ -210,15 +218,15 @@ async def move(request: Request, body: DeviceMove, principal: Admin, context: Co
 
 
 @router.post("/devices/state", response_model=BulkOut, responses=WRITES,
-             summary="Set vakr's own state of many devices (admin; all or nothing)")  # fmt: skip
-async def set_states(request: Request, body: DeviceStates, principal: Admin, context: Context
-                     ) -> JSONResponse:  # fmt: skip
+             summary="Set vakr's own state of many devices (operator; all or nothing)")  # fmt: skip
+async def set_states(request: Request, body: DeviceStates, principal: Operator,
+                     context: Context) -> JSONResponse:  # fmt: skip
     """Give 1 to 500 devices one state in one change: Active, Maintenance, Ping or Disabled (E.44).
 
     Args:
         request: The request.
         body: The devices and the state.
-        principal: The administrator.
+        principal: An operator or an admin (ADR-040).
         context: The services.
 
     Returns:
@@ -233,7 +241,8 @@ async def set_states(request: Request, body: DeviceStates, principal: Admin, con
                               context.upstream)  # fmt: skip
     done = await edit_call(editor.set_state, [DeviceId(i) for i in body.devices],
                            AdminState(body.admin_state), actor=principal_actor(principal),
-                           request_id=request_id_of(request))  # fmt: skip
+                           request_id=request_id_of(request),
+                           restore=allows(principal.role, Permission.ADMINISTER))  # fmt: skip
     return JSONResponse(bulk_json(done))
 
 

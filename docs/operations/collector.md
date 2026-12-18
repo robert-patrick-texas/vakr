@@ -128,7 +128,7 @@ No log line ever contains a community or any other secret.
 The collector is **degraded** or **overloaded** when it can't do its job well, never because a device is down. Its devices then read **Unknown** where the evidence is in doubt. To find out why:
 
 1. Run `sudo vakr check health`. Its `collector` part gives the reasons, such as `collector: degraded: 12 collector-side failures in the last 60 s (snmp_transport 12)`.
-2. Open the **Admin** page. It shows the same reasons, the recent problems newest first (device, what failed, when), and every check of `vakr check health`. The **Collectors** page shows the reasons beside the state.
+2. Open the **Health** page. It shows the reasons beside the state, the recent problems newest first (device, what failed, when), and for admins every check of `vakr check health`. Its Performance part graphs the collector's CPU and memory against the host's, from each health report (E.45).
 3. Read the journal: `journalctl -u vakr-collector | grep -E 'collector\.(state|faults|step_failed)'`. A `collector.step_failed` line holds the traceback to send with a bug report.
 4. Run `sudo -u vakr vakr collector once DEVICE` for one of the named devices. It names each step that failed.
 

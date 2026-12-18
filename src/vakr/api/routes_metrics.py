@@ -1,6 +1,6 @@
 """``GET /api/v1/metrics``: vakr's self-metrics in Prometheus text format (OBS-005, E.33).
 
-The endpoint needs the operator role, so it is never anonymous: on the
+The endpoint needs the viewer role, so it is never anonymous: on the
 node, scrapers use the Unix socket (root, ``vakr-view``, or ``vakr``);
 through the HTTPS reverse proxy, Prometheus sends a kiosk token as a
 bearer credential. Being under ``/api/``, it carries ``Cache-Control:

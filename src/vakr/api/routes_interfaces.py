@@ -15,7 +15,7 @@
 - ``GET /api/v1/interfaces/{interface_uuid}/history/status``: the admin/oper
   timeline of the last 7 days of the range (12.5).
 
-All need the operator role.
+All need the viewer role, which every role has.
 
 Dependencies:
     fastapi: Routing.

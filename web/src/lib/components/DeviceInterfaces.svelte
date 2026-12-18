@@ -1,20 +1,27 @@
 <!--
 @component
-A device's interfaces: Primary interfaces in full, other interfaces on demand, or graph cards
-(UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11).
+A device's interfaces: Primary interfaces in full, other and Ignored interfaces on demand, or
+graph cards (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11; E.45).
 
-- Table view: the Primary interfaces, High priority ones first among them
+- Table view: three sections. The Primary interfaces, High priority ones first among them
   (META-011, E.42), are listed in full; the other interfaces load only
   when asked for, in pages of 25, searchable, sticky and WAN circuits
-  first, optionally only those not yet classified (META-013).
+  first, optionally only those not yet classified (META-013); the Ignored
+  interfaces load when asked for, in pages of 25. Each row shows its
+  `ifIndex`, for display only (E.45 #22). An admin ticks rows, or all
+  shown in a section, and changes their tier in one step (E.45 #20).
 - Graph view: one compact traffic card per interface, in the same order
   (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
-  page, each loading its graph only when it scrolls into view.
+  page, each loading its graph only when it scrolls into view. Ignored
+  interfaces have no card: vakr doesn't poll them (E.45 #18).
 
 Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="table" />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
+	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import InterfaceTierActions from '#lib/inventory/InterfaceTierActions.svelte';
 	import { deviceInterfacesQuery } from '#lib/query/reads.ts';
 	import type { GraphParams } from '#lib/query/reads-history.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
@@ -36,11 +43,24 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 
 	const { deviceId, view, range }: Props = $props();
 	let showOther = $state(false);
+	let showIgnored = $state(false);
 	let search = $state('');
 	let applied = $state('');
 	let unclassified = $state(false);
 	const other = new CursorTrail();
+	const ignoredTrail = new CursorTrail();
 	const cards = new CursorTrail();
+	const admin = $derived(isAdmin());
+	let selected = $state<string[]>([]);
+	const labels: Record<string, string> = {};
+
+	function select(row: InterfaceListRow, on: boolean): void {
+		const id = row.ref.interface_id;
+		labels[id] = row.ref.name;
+		selected = on ? [...new Set([...selected, id])] : selected.filter((s) => s !== id);
+	}
+	const allOf = (rows: InterfaceListRow[]) =>
+		rows.length > 0 && rows.every((r) => selected.includes(r.ref.interface_id));
 
 	const primary = createQuery(() =>
 		deviceInterfacesQuery(deviceId, { interest: 'primary', limit: 500 })
@@ -55,6 +75,14 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		}),
 		enabled: view === 'table' && showOther
 	}));
+	const ignored = createQuery(() => ({
+		...deviceInterfacesQuery(deviceId, {
+			interest: 'ignored',
+			limit: OTHER_PAGE,
+			cursor: ignoredTrail.cursor
+		}),
+		enabled: view === 'table' && showIgnored
+	}));
 	const cardPage = createQuery(() => ({
 		...deviceInterfacesQuery(deviceId, { limit: CARDS_PER_PAGE, cursor: cards.cursor }),
 		enabled: view === 'graphs'
@@ -62,7 +90,33 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	const isEmpty = (d: { rows: unknown[] }) => d.rows.length === 0;
 </script>
 
+{#snippet section(rows: InterfaceListRow[], caption: string)}
+	{#if admin}
+		<label class="all">
+			<input
+				type="checkbox"
+				checked={allOf(rows)}
+				disabled={rows.length === 0}
+				onchange={(e) => rows.forEach((r) => select(r, e.currentTarget.checked))}
+			/>
+			Select all {rows.length}
+			{caption.toLowerCase()} shown
+		</label>
+	{/if}
+	<InterfaceTable
+		{caption}
+		hideCaption
+		{rows}
+		showIfIndex
+		{selected}
+		onSelect={admin ? select : undefined}
+	/>
+{/snippet}
+
 {#if view === 'table'}
+	{#if admin}
+		<InterfaceTierActions {deviceId} {selected} {labels} onClear={() => (selected = [])} />
+	{/if}
 	<h3>Primary interfaces</h3>
 	<PageStatus
 		state={pageState(primary, { isEmpty })}
@@ -70,7 +124,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		emptyText="This device has no Primary interfaces."
 	>
 		{#snippet children(d)}
-			<InterfaceTable caption="Primary interfaces" hideCaption rows={d.rows} />
+			{@render section(d.rows, 'Primary interfaces')}
 		{/snippet}
 	</PageStatus>
 
@@ -106,7 +160,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 			emptyText="No other interface matches."
 		>
 			{#snippet children(d)}
-				<InterfaceTable caption="Other interfaces" hideCaption rows={d.rows} />
+				{@render section(d.rows, 'Other interfaces')}
 				<Pager
 					page={d.page}
 					shown={d.rows.length}
@@ -115,6 +169,30 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 					onNext={other.next}
 					onPrevious={other.previous}
 					onFirst={other.reset}
+				/>
+			{/snippet}
+		</PageStatus>
+	{/if}
+
+	<h3>Ignored interfaces</h3>
+	{#if !showIgnored}
+		<button type="button" onclick={() => (showIgnored = true)}>Show ignored interfaces</button>
+	{:else}
+		<PageStatus
+			state={pageState(ignored, { isEmpty })}
+			label="Ignored interfaces"
+			emptyText="This device has no Ignored interfaces."
+		>
+			{#snippet children(d)}
+				{@render section(d.rows, 'Ignored interfaces')}
+				<Pager
+					page={d.page}
+					shown={d.rows.length}
+					pageNumber={ignoredTrail.number}
+					noun="interfaces"
+					onNext={ignoredTrail.next}
+					onPrevious={ignoredTrail.previous}
+					onFirst={ignoredTrail.reset}
 				/>
 			{/snippet}
 		</PageStatus>
@@ -135,3 +213,12 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		{/snippet}
 	</PageStatus>
 {/if}
+
+<style>
+	.all {
+		display: inline-flex;
+		gap: 0.3rem;
+		align-items: center;
+		margin: 0.3rem 0;
+	}
+</style>

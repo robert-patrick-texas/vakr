@@ -4,7 +4,7 @@ A browser that signs in receives an opaque random token in a cookie; the
 server keeps only the token's SHA-256 digest, so a copy of the database
 cannot be replayed as a login. A ``Session`` ends at whichever comes first:
 ``idle`` time after ``last_seen_at`` or the absolute ``expires_at``. A
-``KioskToken`` is the same idea for an unattended wall display: operator
+``KioskToken`` is the same idea for an unattended wall display: viewer
 role only, no idle expiry, and a long absolute lifetime (30 days by
 default), created and revoked by an administrator.
 
@@ -125,7 +125,7 @@ class Session:
 
 @dataclass(frozen=True, slots=True)
 class KioskToken:
-    """A read-only token for an unattended display (E.12): operator role, no idle expiry.
+    """A read-only token for an unattended display (E.12): viewer role, no idle expiry.
 
     Attributes:
         id: UUID.
@@ -174,18 +174,18 @@ class KioskToken:
 
     @property
     def role(self) -> Role:
-        """The role a kiosk token grants: always operator (E.12).
+        """The role a kiosk token grants: always viewer (E.12, ADR-040).
 
         Args:
             None
 
         Returns:
-            Role: ``Role.OPERATOR``.
+            Role: ``Role.VIEWER``.
 
         Raises:
             None
         """
-        return Role.OPERATOR
+        return Role.VIEWER
 
     def is_live(self, now: datetime) -> bool:
         """Tell whether the token is valid at ``now``.

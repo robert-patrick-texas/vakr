@@ -56,7 +56,7 @@ interval = "120s"
 [[interface_annotations]]
 device = "edge1.example.net"  # required: a [[devices]] entry in this file
 ifname = "Gi0/0/0"            # required: ifName as the device reports it
-interest = "high"             # high | primary | secondary; leave it out for "not marked"
+interest = "high"             # high | primary | secondary | ignored; leave it out for "not marked"
 wan_circuit = true
 sticky = true                 # list it first in its group
 carrier = "Example Carrier"
@@ -302,6 +302,8 @@ reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status
 | No position reaches it, and the readings are fresh | unreachable |
 | No fresh reading, or the device is stopped or in maintenance | what it showed before, with its time |
 
+**vakr's own state goes too:** Active, Maintenance, Ping, Disabled or Retired, as set in vakr, so hirdir can show it beside its own. vakr sends it only when hirdir's last bundle is format 1.1.0 or later, because an older hirdir refuses the whole file. Until then `--dry-run` ends with "vakr's own states are left out: hirdir takes them from format 1.1.0".
+
 **Missing data is never reported as down.** When vakr has no fresh reading, it says only that it still watches the device. The same holds for the first two minutes after a change of the device in vakr, such as a new address or new hardware: what vakr saw before was the old one.
 
 **Which devices are in it.** Every device that the last bundle gives vakr and that vakr has. A device whose box you cleared in hirdir is not in it.
@@ -434,9 +436,24 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 
 **On a peer** (two positions), every change is refused, naming the primary; make it on the primary, and the peer copies it within a minute (MPOS-003).
 
+### Adding many devices at once
+
+On **Devices** → **Add a device**, choose **Several devices** ([E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120)). Type or paste the devices into the **Devices** box, one per line: a name, then a poll address. A tab, a comma or spaces may separate them, so a copy of two columns from a spreadsheet works, and so does a CSV file with a `name,address` header. The fields beside the box (site, SNMP credential, tags, groups, state, poll interval, reachability and comment) go to every device.
+
+```text
+core-1.example.net	192.0.2.1
+edge-2.example.net, 2001:db8::2
+"lab switch 3" 192.0.2.3
+```
+
+1. **Check** lists each line with "Ready" or its problem, and adds nothing. The checks are those of an [import](#bulk-import-and-export): a name already in use (retired devices too), a name or an address twice in the box, an address that is not an address or that the [target guardrails](#target-guardrails) refuse, a site or a credential that does not exist. A problem with a shared field shows once, beside that field.
+2. **Add N devices** shows once a check finds no problem. It adds every device or none. If something changed since the check, such as a name that someone took, nothing is added and the table shows why.
+
+At most 500 devices go in one list. The devices are API-managed (`api:import`), as after an import, and each gets its own audit event. The state you choose is vakr's own state for each device ([device states](#device-states)). With hirdir as the source, hirdir adds the devices, and the page says so. The API is `POST /api/v1/devices/batch` ([API](api.md#adding-many-devices-at-once)).
+
 ## Device states
 
-Each device has one state. A person sets it, and a person changes it back: no state ends by itself (META-025, [E.44](../../tool-blueprint.md#e44-device-states-and-trouble-details)).
+Each device has one state. A person sets it, and a person changes it back: no state ends by itself (META-025, [E.44](../../tool-blueprint.md#e44-device-states-and-trouble-details)). The state is a running status: an operator or an admin sets it on any device, whatever its source, and it stays across restarts and reboots (META-026, [ADR-040](../adr/ADR-040-device-state-runtime.md), [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120)).
 
 | State | Stored as | What vakr polls | Shown as |
 |---|---|---|---|
@@ -447,7 +464,10 @@ Each device has one state. A person sets it, and a person changes it back: no st
 | Retired | `retired` | nothing; its history stays | "Retired", hidden unless you ask for it |
 
 - **Ping** polls a device as `icmp_only`, whatever its own strategy. Its SNMP data is missing on purpose: the SNMP column says "ICMP only: SNMP not polled", never zero and never down. vakr refuses a rediscovery.
-- **hirdir can stop a device too.** Where hirdir gives a state, the stricter one counts, in this order: Active, Maintenance, Ping, Disabled, Retired. Ping is vakr's own: hirdir never gives it. So a Ping device that hirdir puts in Maintenance stays Ping: its ICMP results count, and a Down shows red.
+- **Two layers.** vakr's own state is the one a person sets. The device's source gives a second one: `admin_state` in `inventory.toml`, or hirdir's state. Neither undoes the other: `vakr inventory apply` and a hirdir pull write only the source's layer.
+- **What counts has two parts.** What is polled: the layer that stops more wins (all, then ICMP only, then nothing). And a Maintenance mark: it holds when either layer says Maintenance. So a Ping device that hirdir puts in Maintenance gets ICMP alone, its polls are marked `MAINTENANCE`, and it shows "Ping: Maintenance (collection continues)". Retired, in either layer, ends the device.
+- **You can't make a device less strict than its source.** If `inventory.toml` says Disabled, Active in vakr changes nothing: change the file. The device's page shows both layers and which one counts, such as "Disabled (by hirdir)". vakr saves your state, and it counts again when the source lets go.
+- **Ping in the file.** `inventory.toml` may say `admin_state = "ping"`. hirdir can give Ping too, from its release with contract 1.1.0.
 - **No lost data.** The gaps report counts Maintenance, Ping (for SNMP) and Disabled as explained, never as a loss (MVP-ACC-10).
 
 **Many devices at once.** Select them on **Devices** and use **Set state**, or run `vakr device state`:
@@ -458,7 +478,9 @@ ping: 2 changed, 0 had it already
 $ sudo vakr device state enabled edge1.example.net edge2.example.net   # back to Active
 ```
 
-`POST /api/v1/devices/state` does the same ([API](api.md)). One change covers up to 500 devices, and is all or nothing. Each device that changes gets its own audit event. A device that `inventory.toml` or hirdir manages refuses the whole change: set its state in the file, or on its own page.
+`POST /api/v1/devices/state` does the same ([API](api.md)). One change covers up to 500 devices, and is all or nothing. Each device that changes gets its own audit event, with who made it. It works on every device, also one that `inventory.toml` or hirdir manages. On one device, use the **State** box on its page.
+
+**Who may set it.** An operator or an admin ([users](users.md)). A viewer and a kiosk display only look. Only an admin retires a device or takes a retired one up again.
 
 ## Adding and changing sites by hand
 
@@ -482,15 +504,19 @@ $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --high-priority --wan-c
     --carrier "Example Carrier" --carrier-circuit-id CKT-0001 --down-mbps 100 --up-mbps 20
 $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --carrier ""     # clear it
 $ sudo vakr interface tag edge1.example.net Gi0/0/4 Gi0/0/5 --add uplink --remove legacy
+$ sudo vakr interface tier edge1.example.net Gi1/0/7 Gi1/0/8 --tier ignored
+$ sudo vakr interface tier edge1.example.net Gi1/0/7 --unignore
 tagged 2 interface(s), 0 already so
 ```
 
 The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
 
-**The tier** is `interest`: `high`, `primary` or `secondary`, which the pages call High priority, Primary and Other ([the three tiers](policies.md#the-three-tiers)).
+**The tier** is `interest`: `high`, `primary`, `secondary` or `ignored`, which the pages call High priority, Primary, Other and Ignored ([the three tiers](policies.md#the-three-tiers), [Ignored interfaces](policies.md#ignored-interfaces)).
 
 - `--high-priority` is the same as `--interest high`. `--no-high-priority` moves a High priority interface to Primary and leaves any other as it is.
 - `--interest ""` removes the mark. Then the description's keyword decides, and without one the interface is Other.
+- `--interest ignored` stops all polling of the interface. vakr refuses it for an interface that carries a circuit: one marked a WAN circuit, or with a carrier, a circuit ID, a circuit type or a rate. The same holds in `inventory.toml`, in an import, in the API and in the web UI.
+- `vakr interface tier DEVICE IFNAME... --tier TIER` sets one tier on several interfaces of one device, all or nothing, and `--unignore` takes Ignore away from them. Each interface that changes gets its own audit event.
 - In `inventory.toml`, leave `interest` out for "not marked". `high_priority = true` means `interest = "high"`, and `false` alone means not marked.
 
 **A circuit's rates** are in Mb/s, as the interface sees them: traffic downloads into an interface and uploads out of it. vakr measures inbound traffic against `down_mbps` and outbound against `up_mbps`.

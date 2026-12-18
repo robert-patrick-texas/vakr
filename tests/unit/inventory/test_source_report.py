@@ -32,7 +32,8 @@ from vakr.domain.enums import (
 )
 from vakr.domain.inventory import Device
 from vakr.domain.source import FromSource
-from vakr.inventory.source.report import report_files
+from vakr.inventory.source.report import ReportFile, Row, report_files
+from vakr.inventory.source.report_text import NO_OWN_STATE, row_lines
 from vakr.query.positions import TooManyDevicesError
 from vakr.query.settings import QueryLimits
 
@@ -492,3 +493,76 @@ def test_meta023_a_report_never_leaves_some_out_unseen() -> None:
     assert len(fleet.queries(limits=QueryLimits(max_devices=3)).sights().devices) == 3
     with pytest.raises(TooManyDevicesError, match="more than 2 devices"):
         fleet.queries(limits=QueryLimits(max_devices=2)).sights()
+
+
+@pytest.mark.parametrize(
+    ("version", "takes"), [("1.0.0", False), ("1.0.9", False), ("1.1.0", True), ("1.10.0", True)]
+)
+def test_e45_vakrs_own_state_goes_to_a_hirdir_that_takes_it(version: str, takes: bool) -> None:
+    """META-023, E.45 #13: a row gives vakr's own state once hirdir's bundle is 1.1.0 or later.
+
+    hirdir 0.9.27 and earlier refuse a whole file with a column that they don't know. A Ping
+    device that nobody polled yet has no status, and its state goes all the same.
+
+    Args:
+        version: The version of the format that hirdir's bundle has.
+        takes: Whether the row gives the state.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    one = joined(fleet, own_admin_state=AdminState.PING)
+    bundle = pulled(doc(devices=[device(1, "r1", "192.0.2.1")]) | {"contract_version": version})
+    files = report_files(bundle, "vakr", fleet.queries().sights().devices)
+    row = {"hid": H(1), "external_id": str(one.id)}
+    assert [r.record for f in files for r in f.rows] == [
+        row | {"own_admin_state": "ping"} if takes else row]  # fmt: skip
+
+
+def test_e45_the_report_gives_vakrs_own_layer_not_the_state_that_counts() -> None:
+    """META-023, META-026, E.45 #1, #13: hirdir's Ping counts; the row says vakr's own state.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    one = joined(fleet, own_admin_state=AdminState.MAINTENANCE,
+                 from_source=FromSource(admin_state=AdminState.PING))  # fmt: skip
+    assert (one.admin_state, one.in_maintenance) == (AdminState.PING, True)
+    bundle = pulled(doc(devices=[device(1, "r1", "192.0.2.1")]) | {"contract_version": "1.1.0"})
+    files = report_files(bundle, "vakr", fleet.queries().sights().devices)
+    assert [r.record.get("own_admin_state") for f in files for r in f.rows] == ["maintenance"]
+
+
+def test_e45_a_dry_run_shows_the_state_or_says_why_not() -> None:
+    """E.45 #13: ``--dry-run`` gives each device's own state, or one line on why there is none.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    bare = Row("r1", H(1), "k1")
+    assert row_lines((ReportFile("items", (bare,)),), None, str) == [
+        "the report would have 1 device(s); nothing was sent",
+        "  r1: no status",
+        NO_OWN_STATE,
+    ]
+    stated = replace(bare, own=AdminState.MAINTENANCE)
+    assert row_lines((ReportFile("items", (stated,)),), None, str)[1:] == [
+        "  r1: no status; state maintenance"
+    ]

@@ -198,6 +198,37 @@ test('E.44, META-025: Set state gives the selected devices one state', async ({
 	await expect(status).toContainText('Retired 2 device(s)');
 });
 
+test('META-026, SEC-006: an operator sets a state on the list and on the page, and nothing else', async ({
+	page,
+	request
+}) => {
+	const prefix = unique('e2e-op-state');
+	const csrf = await adminCsrf(request);
+	const id = await addDevice(request, csrf, `${prefix}-a`, '192.0.2.233');
+	await signIn(page, OPERATOR);
+	await page.goto('/devices');
+	await settled(page);
+	await listDevices(page, prefix);
+	await page.getByLabel('Select all 1 on this page').check();
+	await expect(page.getByLabel('Move to site')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Retire 1' })).toHaveCount(0);
+	await page.getByLabel('Set state').selectOption('Maintenance');
+	await page.getByRole('button', { name: 'Set 1' }).click();
+	const status = page.getByTestId('bulk-devices-status');
+	await expect(status).toContainText('Set 1 device(s) to Maintenance; 0 had it already.');
+	await page.goto(`/devices/${id}`);
+	await settled(page);
+	await expect(page.getByTestId('state-in-force')).toHaveText('Maintenance');
+	await expect(page.getByRole('link', { name: 'Edit device' })).toHaveCount(0);
+	await page.getByLabel('vakr state').selectOption('Active');
+	await page.getByRole('button', { name: 'Set state' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Set to Active.' })).toBeVisible();
+	await expect(page.getByTestId('state-in-force')).toHaveText('Active');
+	// Leave the device retired for the specs that follow.
+	const gone = await request.delete(`/api/v1/devices/${id}`, { headers: csrf });
+	expect(gone.ok()).toBe(true);
+});
+
 test('E.37: a retired site keeps its name where something refers to it', async ({
 	page,
 	request
@@ -241,7 +272,7 @@ test('META-008: a site inventory.toml manages is read-only', async ({ page }) =>
 	await expect(page.getByTestId('site-holds')).toContainText('name this site');
 });
 
-test('SEC-006: operators see sites and devices without edit controls', async ({ page }) => {
+test('SEC-006: operators see sites, and devices with Set state alone', async ({ page }) => {
 	await signIn(page, OPERATOR);
 	await page.goto('/sites');
 	await settled(page);
@@ -250,8 +281,11 @@ test('SEC-006: operators see sites and devices without edit controls', async ({ 
 	await expect(page.getByRole('link', { name: /^Edit / })).toHaveCount(0);
 	await page.goto('/devices');
 	await settled(page);
-	await expect(page.getByRole('heading', { name: 'Change selected devices' })).toHaveCount(0);
-	await expect(page.getByLabel('Select core1')).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Change selected devices' })).toBeVisible();
+	await expect(page.getByLabel('Select core1')).toBeVisible(); // a state is open to operators (ADR-040)
+	await expect(page.getByLabel('Set state')).toBeVisible();
+	await expect(page.getByLabel('Move to site')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /^Retire/ })).toHaveCount(0);
 	await page.goto('/sites/new');
 	await expect(page.getByText('Only an admin can add sites.')).toBeVisible();
 });

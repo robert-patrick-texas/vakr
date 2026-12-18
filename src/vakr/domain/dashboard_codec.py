@@ -122,7 +122,8 @@ def _interface_criteria(value: Json, where: str) -> InterfaceCriteria:
     """
     obj = _object({} if value is None else value, where, _INTERFACE_KEYS)
     interest = obj.get("interest")
-    if interest is not None and interest not in {c.value for c in InterestClass}:
+    graphed = {c.value for c in InterestClass if c is not InterestClass.IGNORED}  # E.45 #18
+    if interest is not None and interest not in graphed:
         raise ValidationError(f"{where}.interest must be high, primary, or secondary", field=where)
     return InterfaceCriteria(
         **_ids(obj, where),

@@ -22,6 +22,7 @@ Example:
 from vakr.api.context import ApiContext
 from vakr.api.schemas import InterfaceDetail, InterfaceOut
 from vakr.domain.circuits import mbps_number
+from vakr.domain.enums import InterestClass
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import MAX_PAGE_LIMIT
@@ -79,7 +80,9 @@ def _find_row(
         StorageError: If the metadata store cannot be read.
     """
     needle = (iface.if_name or iface.if_descr)[:SEARCH_TEXT_MAX]
-    scope = InterfaceScope(device_id=iface.device_id, include_retired=True)
+    # A list shows an Ignored interface only when asked, and its own page still needs its row.
+    ignored = InterestClass.IGNORED if iface.interest is InterestClass.IGNORED else None
+    scope = InterfaceScope(device_id=iface.device_id, include_retired=True, interest=ignored)
     offset = 0
     while True:
         request = InterfaceListRequest(needle, scope, InterfaceSort.NAME, offset,

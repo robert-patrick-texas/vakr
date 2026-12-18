@@ -19,9 +19,9 @@ from uuid import uuid7
 import pytest
 
 from tests.contract import contract_samples as s
-from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before, migrate_through
 from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
-from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
+from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.domain.enums import AdminState
 from vakr.domain.source import HIRDIR, FromSource
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -92,10 +92,10 @@ def test_mig002_ping_state_keeps_every_device_and_runs_once(tmp_path: Path) -> N
     before = raw_rows(db, f"{STATES} ORDER BY name")
     columns = raw_rows(db, "SELECT name FROM pragma_table_info('device')")
 
-    applied = metadata_migrations(db).migrate()
-    again = metadata_migrations(db).migrate()
+    applied = migrate_through(db, "ping_state")
+    again = migrate_through(db, "ping_state")
 
-    assert [m.name for m in applied] == ["ping_state"]
+    assert applied == ("ping_state",)
     assert again == ()
     assert raw_rows(db, f"{STATES} ORDER BY name") == before
     assert ("edge-hirdir", "disabled", "maintenance", "disabled", 1) in before
@@ -104,7 +104,7 @@ def test_mig002_ping_state_keeps_every_device_and_runs_once(tmp_path: Path) -> N
 
 
 def test_mig002_ping_is_vakrs_own_state_only(tmp_path: Path) -> None:
-    """STATE-001, E.44 #4: vakr's own state takes ping; hirdir's keeps its four values.
+    """STATE-001, E.44 #4: vakr's own state takes ping; the source's keeps four values until 0016.
 
     Args:
         tmp_path: Directory for the databases.
@@ -117,7 +117,7 @@ def test_mig002_ping_is_vakrs_own_state_only(tmp_path: Path) -> None:
     """
     db = tmp_path / METADATA_FILE
     _at_schema_14(db)
-    metadata_migrations(db).migrate()
+    migrate_through(db, "ping_state")
 
     raw_write(db, "UPDATE device SET own_admin_state = 'ping' WHERE name = 'edge-enabled'")
 

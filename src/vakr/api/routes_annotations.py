@@ -9,6 +9,9 @@
 - ``POST /api/v1/interfaces/tags`` (admin): add and remove vakr tags on up
   to 500 interfaces at once, all or nothing: the web UI's bulk
   select-and-tag (META-013).
+- ``POST /api/v1/devices/{uuid}/interfaces/tier`` (admin): set the tier of up
+  to 1,000 interfaces of one device, or clear Ignore, all or nothing: the
+  check boxes of a device's page (E.45 #20).
 
 An interface ``inventory.toml`` governs (claimed, E.19) is refused with 409
 ``managed_by_file`` naming the file and each field (META-008); a peer
@@ -20,11 +23,11 @@ Dependencies:
     vakr.inventory.edits.annotations: ``AnnotationEditor``.
 
 Safety:
-    Bounded: one interface, or at most 500 in one unit of work.
+    Bounded: one interface, or at most 500 (tags) or 1,000 (tiers) in one unit of work.
 
 Example:
-    >>> sorted({r.path for r in router.routes})
-    ['/interfaces/tags', '/interfaces/{interface_uuid}/annotation']
+    >>> sorted({r.path for r in router.routes})[0]
+    '/devices/{device_uuid}/interfaces/tier'
 """
 
 from typing import Annotated
@@ -43,9 +46,11 @@ from vakr.api.schemas_annotations import (
     AnnotationPatch,
     TagChange,
     TagChangeOut,
+    TierChange,
     annotation_json,
 )
-from vakr.domain.ids import InterfaceId
+from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.edits.annotations import AnnotationEditor
 
 router = APIRouter(tags=["interfaces"])
@@ -147,6 +152,36 @@ async def tag(request: Request, body: TagChange, principal: Admin, context: Cont
     """
     done = await edit_call(_editor(context).tag, [InterfaceId(i) for i in body.interfaces],
                            add=body.add, remove=body.remove, actor=principal_actor(principal),
+                           request_id=request_id_of(request))  # fmt: skip
+    return JSONResponse({"changed": [str(i) for i in done.changed],
+                         "unchanged": [str(i) for i in done.unchanged]})  # fmt: skip
+
+
+@router.post("/devices/{device_uuid}/interfaces/tier", response_model=TagChangeOut,
+             responses=WRITES,
+             summary="Set the tier of many interfaces, or clear Ignore (admin)")  # fmt: skip
+async def tier(request: Request, device_uuid: UUID, body: TierChange, principal: Admin,
+               context: Context) -> JSONResponse:  # fmt: skip
+    """Set one tier on up to 1,000 interfaces of a device, all or nothing (E.45 #20).
+
+    Args:
+        request: The request.
+        device_uuid: The device.
+        body: The interfaces and the tier; a null tier clears Ignore.
+        principal: The administrator.
+        context: The services.
+
+    Returns:
+        JSONResponse: ``TagChangeOut``.
+
+    Raises:
+        NotFoundError: An unknown device, or an interface not of it (404).
+        ValidationError: An interface named twice (422).
+        ApiError: 409 ``managed_by_file`` or 422 for a circuit, naming ``interfaces[n]``.
+    """
+    done = await edit_call(set_tiers, context.metadata, context.clock, DeviceId(device_uuid),
+                           [InterfaceId(i) for i in body.interfaces], body.tier,
+                           actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
     return JSONResponse({"changed": [str(i) for i in done.changed],
                          "unchanged": [str(i) for i in done.unchanged]})  # fmt: skip

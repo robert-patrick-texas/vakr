@@ -109,7 +109,7 @@ class SessionInfo:
         kind: ``user`` (session cookie), ``kiosk`` (kiosk cookie or bearer token), or
             ``local`` (socket).
         name: Username, ``kiosk:<label>``, or ``local:<account>``.
-        role: ``admin`` or ``operator``.
+        role: ``admin``, ``operator`` or ``viewer``.
         timezone: The master time zone's IANA name: the browser shows every time
             in it (TIME-003, ADR-039).
         csrf_token: Send as ``X-CSRF-Token`` on every state-changing request (users only).

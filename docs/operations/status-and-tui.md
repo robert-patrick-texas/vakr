@@ -76,7 +76,7 @@ vakr status [DEVICE] [--json] [--bucket attention|active|offline ...] [--search 
             [--local]
 ```
 
-Without `DEVICE`, it prints a summary line (counts per bucket), a health line (databases and each collector's latest report), the `data:` line, and the device table. When a collector is degraded or overloaded, a `why:` line under the health line says where to read the reasons: `sudo vakr check health` or the Admin page ([when the collector is degraded](collector.md#when-the-collector-is-degraded)). With `DEVICE`, which is the exact display name or the device UUID, it prints the device's summary, its quality warnings, its interface table (High priority first, then Primary), and the reason for every "—".
+Without `DEVICE`, it prints a summary line (counts per bucket), a health line (databases and each collector's latest report), the `data:` line, and the device table. When a collector is degraded or overloaded, a `why:` line under the health line says where to read the reasons: `sudo vakr check health` or the Health page ([when the collector is degraded](collector.md#when-the-collector-is-degraded)). With `DEVICE`, which is the exact display name or the device UUID, it prints the device's summary, its quality warnings, its interface table (High priority first, then Primary), and the reason for every "—".
 
 `--search` matches part of the name, poll address, site, tags, collector, or status label, ignoring case: `--search down` finds the red devices. `--bucket` can be repeated. A page holds 100 devices by default and 500 at most.
 

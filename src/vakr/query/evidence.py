@@ -222,6 +222,7 @@ def judge(
         snmp=snmp.state if snmp is not None else SnmpState.UNKNOWN,
         observed_at=state.observed_at if state is not None else None,
         admin=device.admin_state,
+        maintenance=device.in_maintenance,
         strategy=strategy,
         collector=collector,
         not_attempted=poll is not None and poll.execution in _CUT_SHORT,

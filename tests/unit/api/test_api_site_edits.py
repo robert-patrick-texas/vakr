@@ -155,7 +155,7 @@ def test_e37_bulk_device_changes_are_all_or_nothing() -> None:
 
 
 def test_meta025_bulk_state_sets_each_device_with_its_audit_record() -> None:
-    """META-025, E.44 #6, SEC-018: Ping for two, then Active; the file refuses; retiring is apart.
+    """META-025, E.44 #6, ADR-040, SEC-018: Ping for two, then the file's device too; Active.
 
     Args:
         None
@@ -176,9 +176,9 @@ def test_meta025_bulk_state_sets_each_device_with_its_audit_record() -> None:
     assert BulkOut.model_validate(done.json()) == BulkOut(changed=[a.id], unchanged=[b.id])
     listed = admin.get("/api/v1/devices", params={"admin_state": "ping"}).json()["rows"]
     assert sorted(r["name"] for r in listed) == ["a", "b"]
-    owned = admin.post(STATE, json={"devices": [*both, str(filed.id)], "admin_state": "enabled"},
-                       headers=csrf)  # fmt: skip
-    assert (owned.status_code, fields_of(owned)) == (409, ["body.devices[2]"])
+    mixed = admin.post(STATE, json={"devices": [*both, str(filed.id)],
+                                    "admin_state": "maintenance"}, headers=csrf)  # fmt: skip
+    assert BulkOut.model_validate(mixed.json()).changed == [a.id, b.id, filed.id]  # E.45 #3
     retired = admin.post(STATE, json={"devices": both, "admin_state": "retired"}, headers=csrf)
     assert retired.status_code == 422
     back = admin.post(STATE, json={"devices": both, "admin_state": "enabled"}, headers=csrf)
@@ -188,7 +188,7 @@ def test_meta025_bulk_state_sets_each_device_with_its_audit_record() -> None:
         audit = [e for e in uow.audit.list_page(PageRequest(50)).items
                  if e.action == "device.update"]  # fmt: skip
     assert states == [AdminState.ENABLED, AdminState.ENABLED]
-    assert len(audit) == 3
+    assert len(audit) == 6
     assert all("admin_state" in e.summary and e.actor == "adam" for e in audit)
 
 

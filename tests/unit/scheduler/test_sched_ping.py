@@ -20,9 +20,8 @@ import pytest
 from tests.unit.app.collector.col_fakes import CID, T0, make_device
 from vakr.app.collector.discovery_due import discoverable
 from vakr.domain.enums import AdminState, ReachabilityStrategy, strategy_in_force
-from vakr.domain.errors import ValidationError
 from vakr.domain.quality import Quality
-from vakr.domain.source import POLLED, SNMP_POLLED, SOURCE_STATES, FromSource, stricter
+from vakr.domain.source import POLLED, SNMP_POLLED, FromSource, stricter
 from vakr.inventory.source.records import Registration, SourceDevice
 from vakr.inventory.source.status import case_of
 from vakr.operations.rules import refusal
@@ -55,7 +54,7 @@ def test_meta021_ping_sits_between_maintenance_and_disabled() -> None:
 
 
 def test_meta025_the_sets_of_states_each_name_ping_once() -> None:
-    """META-025, E.44 #2: Ping is polled, without SNMP; hirdir's four states leave it out.
+    """META-025, E.44 #2, E.45 #11: Ping is polled, without SNMP; a source may give it too.
 
     Args:
         None
@@ -70,8 +69,6 @@ def test_meta025_the_sets_of_states_each_name_ping_once() -> None:
     assert AdminState.PING not in SNMP_POLLED
     assert SNMP_POLLED < POLLED
     assert frozenset(AdminState) - POLLED == {AdminState.DISABLED, AdminState.RETIRED}
-    assert AdminState.PING not in SOURCE_STATES
-    assert len(SOURCE_STATES) == 4
 
 
 @pytest.mark.parametrize("own", list(ReachabilityStrategy))
@@ -168,8 +165,8 @@ def test_disc003_a_ping_device_is_not_rediscovered() -> None:
                    ReachabilityStrategy.ICMP_GATED) is None  # fmt: skip
 
 
-def test_meta021_hirdir_never_gives_ping() -> None:
-    """META-021, E.44 #4: a source's ping is refused; hirdir's word ping is one vakr doesn't know.
+def test_meta021_hirdir_gives_ping() -> None:
+    """META-021, E.45 #11: hirdir's word ``ping`` is the source's Ping state; it replaces E.44 #4.
 
     Args:
         None
@@ -180,12 +177,10 @@ def test_meta021_hirdir_never_gives_ping() -> None:
     Raises:
         None
     """
-    with pytest.raises(ValidationError, match="vakr's own state"):
-        FromSource(admin_state=AdminState.PING)
+    assert FromSource(admin_state=AdminState.PING).admin_state is AdminState.PING
     one = SourceDevice("d1", None, "edge1", admin_state="ping",
                        registrations=(Registration("vakr", "registered"),))  # fmt: skip
 
     case = case_of(one, "vakr")
 
-    assert case.state is None
-    assert case.problem is not None
+    assert (case.state, case.problem) == (AdminState.PING, None)

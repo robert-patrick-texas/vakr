@@ -29,6 +29,7 @@ reviews. Facts from stale evidence say so.
 	import RediscoverPanel from '#lib/components/RediscoverPanel.svelte';
 	import ReadingText from '#lib/components/ReadingText.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
+	import DeviceState from '#lib/inventory/DeviceState.svelte';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 
 	const id = $derived(page.params['id'] ?? '');
@@ -130,6 +131,8 @@ reviews. Facts from stale evidence say so.
 			</dl>
 			{#each d.notes as n (n)}<p class="muted note">{n}</p>{/each}
 		</section>
+
+		<DeviceState deviceId={id} />
 
 		{#if isAdmin()}
 			<p><a href="/devices/{id}/edit">Edit device</a></p>

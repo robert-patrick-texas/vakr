@@ -1,6 +1,6 @@
 <!--
 @component
-The self-checks on the Admin page (OPS-001, E.44): every check of
+The self-checks on the Health page, for admins (OPS-001, E.44, E.45 #44): every check of
 `vakr check health` with its status and sentence, run as the API's account.
 The `api` check is left out: this page loading shows the API answers.
 

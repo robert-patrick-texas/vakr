@@ -1,10 +1,10 @@
 /**
- * The three tiers in words (META-011, E.42).
+ * The four tiers in words (META-011, E.42, E.45).
  *
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { markerWord, tierSource } from './tiers.ts';
+import { GRAPHED_TIERS, TIERS, markerWord, tierSource } from './tiers.ts';
 
 describe('META-011, E.42: tiers in words', () => {
 	it('says which tier counts and where it comes from', () => {
@@ -21,11 +21,17 @@ describe('META-011, E.42: tiers in words', () => {
 	});
 
 	it('names every label of a row', () => {
-		expect(['sticky', 'WAN', 'high', 'primary'].map(markerWord)).toEqual([
+		expect(['sticky', 'WAN', 'high', 'primary', 'ignored'].map(markerWord)).toEqual([
 			'Sticky',
 			'WAN',
 			'High priority',
-			'Primary'
+			'Primary',
+			'Ignored'
 		]);
+	});
+
+	it('keeps Ignored out of the tiers that have graphs (E.45 #18)', () => {
+		expect(GRAPHED_TIERS).toEqual(['high', 'primary', 'secondary']);
+		expect(TIERS.ignored).toBe('Ignored');
 	});
 });

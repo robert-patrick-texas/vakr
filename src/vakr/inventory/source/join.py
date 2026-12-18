@@ -33,6 +33,7 @@ from vakr.domain.ownership import ManagedBy
 from vakr.domain.source import HIRDIR
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.reads import device_interfaces
+from vakr.inventory.source.leave import folded
 from vakr.inventory.source.pick import Pick, by_hand, proposed
 from vakr.inventory.source.plan_model import SourceProposal
 from vakr.inventory.source.planner import make_source_plan
@@ -117,7 +118,8 @@ def _join(uow: MetadataUnitOfWork, match: SourceProposal, actor: str, now: datet
     else:
         store: Any = getattr(uow, f"{match.kind}s")
         moved = store.transfer_owner(record.id, HIRDIR, expected_version=record.version, at=at)
-        store.update(replace(moved, hid=UUID(match.hid)), writer=HIRDIR)
+        layers = folded(moved) if isinstance(moved, Device) else {}  # the file's stop stays
+        store.update(replace(moved, hid=UUID(match.hid), **layers), writer=HIRDIR)
         if isinstance(record, Device):
             _release(uow, record, now)
     how = f"the same {match.agrees}" if match.agrees else "paired by hand"

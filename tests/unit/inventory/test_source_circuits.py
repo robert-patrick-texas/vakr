@@ -16,10 +16,12 @@ import pytest
 from tests.contract import contract_samples as samples
 from tests.unit.inventory.source_small import H, Row, circuit, device, doc, tomb
 from tests.unit.inventory.source_worlds import World, waits
-from vakr.domain.enums import InterfaceLifecycle
+from vakr.domain.enums import InterestClass, InterfaceLifecycle
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.ownership import API_MANAGED
+from vakr.domain.paging import PageRequest
 from vakr.inventory.reads import device_interfaces
+from vakr.ports.metadata import AuditFilter
 
 R1, R2 = device(1, "r1", "192.0.2.1"), device(2, "r2", "192.0.2.2")
 EMPTY = InterfaceAnnotation()
@@ -382,3 +384,27 @@ def test_cfg018_a_circuit_ends_wherever_it_is() -> None:
     done = world.apply(doc(devices=[*heirs, R2], tombstones=[tomb("circuit", 9)]))
     assert world.note(port) == EMPTY
     assert not any(n.kind == "interface" for n in done.notes)
+
+
+def test_mvp_acc10_a_circuit_that_takes_back_an_ignore_says_so() -> None:
+    """MVP-ACC-10, E.45 #19, #25: the gaps report sees hirdir's circuit clear an Ignore.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    world = World()
+    world.apply(doc(devices=[R1, R2]))
+    note = InterfaceAnnotation(interest=InterestClass.IGNORED)
+    port = world.port("r1", "GigabitEthernet0/0/1", annotation=note)
+    world.apply(doc(devices=[R1, R2], circuits=[circuit(9, (1, "Gi0/0/1"))]))
+    assert world.note(port).interest is None
+    with world.uow() as uow:
+        audit = uow.audit.list_page(PageRequest(), AuditFilter(object_id=port.id)).items
+    assert sorted(a.action for a in audit) == ["interface.unignore",
+                                               "inventory.source.interface.update"]  # fmt: skip

@@ -45,12 +45,12 @@ async function answerTrouble(page: Page, more: object[] = []): Promise<void> {
 	);
 }
 
-test('E.44: the Admin page shows the reasons, the recent problems, and the checks', async ({
+test('E.44, E.45: the Health page shows the reasons, the recent problems, and the checks', async ({
 	page
 }) => {
 	await signIn(page);
 	await answerTrouble(page);
-	await page.goto('/admin');
+	await page.goto('/health');
 	await settled(page);
 	await expect(page.getByTestId('collector-reasons')).toContainText(`degraded: ${REASON}`);
 	const row = page.getByTestId('problems').locator('tbody tr');
@@ -63,7 +63,7 @@ test('E.44: the Admin page shows the reasons, the recent problems, and the check
 	await expect(checks.locator('tr[data-check="api"]')).toHaveCount(0);
 });
 
-test('E.44: the Collectors page shows the reasons beside a degraded state', async ({ page }) => {
+test('E.44: the Health page shows the reasons beside a degraded state', async ({ page }) => {
 	await signIn(page);
 	// West reads unavailable; its last report, from before a crash, must not explain that.
 	const old = {
@@ -85,7 +85,7 @@ test('E.44: the Collectors page shows the reasons beside a degraded state', asyn
 		}
 		await route.fulfill({ response: answer, json: body });
 	});
-	await page.goto('/collectors');
+	await page.goto('/health');
 	await settled(page);
 	await expect(page.locator('tr[data-collector="east"] [data-testid="reasons"]')).toHaveText(
 		REASON
@@ -93,11 +93,17 @@ test('E.44: the Collectors page shows the reasons beside a degraded state', asyn
 	await expect(page.locator('tr[data-collector="west"] [data-testid="reasons"]')).toHaveCount(0);
 });
 
-test('E.44: an operator gets no health checks, from the page or the API', async ({ page }) => {
+test('E.44, E.45: an operator sees the recent problems but not the health checks', async ({
+	page
+}) => {
 	await signIn(page, OPERATOR);
-	await page.goto('/admin');
+	await answerTrouble(page);
+	await page.goto('/health');
 	await settled(page);
-	await expect(page.getByRole('alert')).toContainText('Permission denied.');
+	await expect(page.getByRole('heading', { name: 'Collectors' })).toBeVisible();
+	const row = page.getByTestId('problems').locator('tbody tr');
+	await expect(row).toHaveCount(1);
+	await expect(row).toContainText('core1');
 	await expect(page.getByTestId('checks')).toHaveCount(0);
 	const answer = await page.request.get('/api/v1/health/checks');
 	expect(answer.status()).toBe(403);

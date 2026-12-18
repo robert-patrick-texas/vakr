@@ -8,7 +8,9 @@ The rows come in the API's order: High priority first, then Primary
 utilization. Every value is the API's `Reading`: a missing rate says why
 ("first sample; a rate needs two"), never 0. Indicators are words, not
 only icons. `showDevice` adds the device column for the global list; `onSelect` adds a
-labelled checkbox per row for bulk tagging (META-013).
+labelled checkbox per row for bulk tagging (META-013) or bulk tiers (E.45). `showIfIndex`
+adds the `ifIndex` of the last discovery, for display only: it can change after a device
+restarts, and vakr never uses it as identity (invariant 6, E.45 #22).
 
 Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} showDevice />`
 -->
@@ -28,6 +30,8 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		sort?: string | null;
 		onSort?: (key: string) => void;
 		showDevice?: boolean;
+		/** Adds the ifIndex column (a device's page). */
+		showIfIndex?: boolean;
 		compact?: boolean;
 		hideCaption?: boolean;
 		/** Extra query parameters kept on links to the detail page (WEB-T03: filters survive). */
@@ -44,6 +48,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		sort = null,
 		onSort,
 		showDevice = false,
+		showIfIndex = false,
 		compact = false,
 		hideCaption = false,
 		keep = {},
@@ -76,6 +81,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 			{[r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(' · ')}
 		</div>{/if}
 {/snippet}
+{#snippet ifIndex(r: InterfaceListRow)}{r.if_index ?? '—'}{/snippet}
 {#snippet state(r: InterfaceListRow)}<ReadingText reading={r.current.state} compact />{/snippet}
 {#snippet lifecycle(r: InterfaceListRow)}{r.current.lifecycle}{/snippet}
 {#snippet inRate(r: InterfaceListRow)}<ReadingText reading={r.current.in_rate} compact />{/snippet}
@@ -124,6 +130,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 			sortDirection: 'ascending',
 			sortWords: 'A to Z'
 		},
+		...(showIfIndex ? [{ id: 'ifindex', header: 'ifIndex', cell: ifIndex, numeric: true }] : []),
 		{ id: 'state', header: 'Admin/oper', cell: state },
 		{ id: 'lifecycle', header: 'Lifecycle', cell: lifecycle },
 		{

@@ -5,9 +5,10 @@ Stage 1 reads every planned interface's admin and oper status each poll.
 persistent UUID, never by ``ifIndex``) and, for each poll, returns an
 ``InterfaceStatusObservation`` for every interface whose pair changed, and
 for every interface at its device's first Stage 1 after the collector
-started (``baseline``). So a link that goes down and comes back while its
-device answers leaves two small records, and the acceptance gap report can
-say why the interface had no samples (MVP-ACC-10).
+started, or after it comes back to the plan (``baseline``). So a link that
+goes down and comes back while its device answers leaves two small records,
+and the acceptance gap report can say why the interface had no samples
+(MVP-ACC-10).
 
 The same changes are lifecycle evidence (E.6: an interface is ``active``
 while up/up at the last Stage 1). They are kept per interface, newest
@@ -65,7 +66,7 @@ class StatusTracker:
         Raises:
             None
         """
-        self._last: dict[InterfaceId, tuple[int | None, int | None]] = {}
+        self._last: dict[DeviceId, dict[InterfaceId, tuple[int | None, int | None]]] = {}
         self._waiting: dict[InterfaceId, StatusEvidence] = {}
 
     @property
@@ -101,9 +102,13 @@ class StatusTracker:
         Raises:
             None
         """
-        if not stage1.answered:
-            return ()
-        statuses, found = stage1.by_index(), []
+        if not stage1.answered or not plan.interfaces:
+            return ()  # a fallback poll plans no interface, so what was recorded stays
+        statuses, found, had = stage1.by_index(), [], self._last.get(ids[2], {})
+        # Only planned interfaces are remembered: one that leaves the plan (retired, held for
+        # review, Ignored) gets a baseline again when it comes back (E.45 #26).
+        planned = {e.interface_id for e in plan.interfaces}
+        self._last[ids[2]] = last = {i: pair for i, pair in had.items() if i in planned}
         for entry in plan.interfaces:
             status = statuses.get(entry.if_index)
             iid = entry.interface_id
@@ -113,10 +118,10 @@ class StatusTracker:
             if admin is None and oper is None:
                 continue
             pair = (None if admin is None else int(admin), None if oper is None else int(oper))
-            previous = self._last.get(iid)
+            previous = last.get(iid)
             if previous == pair:
                 continue
-            self._last[iid] = pair
+            last[iid] = pair
             found.append(InterfaceStatusObservation(
                 new_id(ObservationId), ids[0], ids[1], ids[2], iid, stage1.sampled_at,
                 entry.if_index, admin, oper, baseline=previous is None, quality=quality,

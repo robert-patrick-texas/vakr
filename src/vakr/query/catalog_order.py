@@ -116,6 +116,7 @@ def list_rows(
                 interface_row(i, states.get(i.id), position, down.get(i.id),
                               ping=pinged(index.devices.get(i.device_id))),
                 i.addresses,
+                i.if_index,
             )
             for i in interfaces
         ]  # fmt: skip

@@ -171,7 +171,7 @@ The `vakr-view` group is enough for [`vakr status`](status-and-tui.md#exit-statu
 
 **The `collector` check** gives the collector's own state and the reasons for it. It is WARNING for a degraded or overloaded collector, such as `collector: degraded: 12 collector-side failures in the last 60 s (snmp_transport 12)`, and never CRITICAL, because collection goes on. [When the collector is degraded](collector.md#when-the-collector-is-degraded) says what each reason means.
 
-**The web UI and the API** show a dead collector from its own last report: **Unavailable** at once after a clean stop, and after a crash once the report is 150 seconds old. Its devices show **Unknown**, never **Down**. The Admin page runs these checks too, as the `vakr` account and without `api`, so a check that needs root can read otherwise. The page can't show that `vakr-api` itself is dead, because then no page loads. So let your monitoring run the command.
+**The web UI and the API** show a dead collector from its own last report: **Unavailable** at once after a clean stop, and after a crash once the report is 150 seconds old. Its devices show **Unknown**, never **Down**. The Health page runs these checks too, for admins, as the `vakr` account and without `api`, so a check that needs root can read otherwise. The page can't show that `vakr-api` itself is dead, because then no page loads. So let your monitoring run the command.
 
 ## Automatic updates
 

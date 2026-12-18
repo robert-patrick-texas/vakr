@@ -91,6 +91,13 @@ INTERFACE_FIXED_FIELDS = (
 INACTIVE_STATES = frozenset({InterfaceLifecycle.INACTIVE, InterfaceLifecycle.STALE})
 """States with a running or expired stale clock, so with an ``inactive_since``."""
 
+CIRCUIT_MARKS = ("is_wan_circuit", "carrier", "carrier_circuit_id", "enterprise_circuit_id",
+                 "circuit_type", "port_bps", "down_bps", "up_bps", "circuit_hid")  # fmt: skip
+"""Fields of an annotation that say the interface carries a circuit (E.45 #19)."""
+
+IGNORE_REFUSED = "it carries a circuit, so it can't be ignored: the WAN rates need it"
+"""Why an interface with a circuit stays polled (E.45 #19)."""
+
 
 @dataclass(frozen=True, slots=True)
 class InterfaceAnnotation:
@@ -146,7 +153,7 @@ class InterfaceAnnotation:
             None
 
         Raises:
-            ValidationError: If a field breaks its rule.
+            ValidationError: If a field breaks its rule, or it is ignored and carries a circuit.
         """
         require_enum(self.interest, InterestClass, "interest", optional=True)
         require_bool(self.sticky, "sticky")
@@ -166,6 +173,23 @@ class InterfaceAnnotation:
         require_uuid(self.carrier_hid, "carrier_hid", optional=True)
         if self.carrier_hid is not None and self.circuit_hid is None:
             raise ValidationError("a carrier's key needs its circuit's", field="carrier_hid")
+        if self.interest is InterestClass.IGNORED and self.carries_circuit:
+            raise ValidationError(IGNORE_REFUSED, field="interest")
+
+    @property
+    def carries_circuit(self) -> bool:
+        """Whether it is a WAN circuit or holds a circuit's fields (E.45 #19).
+
+        Args:
+            None
+
+        Returns:
+            bool: ``True`` when any of ``CIRCUIT_MARKS`` is set.
+
+        Raises:
+            None
+        """
+        return any(getattr(self, name) not in (None, False) for name in CIRCUIT_MARKS)
 
 
 @dataclass(frozen=True, slots=True)

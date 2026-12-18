@@ -3,7 +3,7 @@
 vakr decides three things for every interface it discovers:
 
 - **Is it graphed?** Performance collection is on (monitored) or off (suppressed). A suppressed interface stays in the inventory, keeps its history, and is still rediscovered. Only collection stops ([DISC-007](../../tool-blueprint.md#83-discovery-requirements)).
-- **How closely do you look at it?** Each interface is in one of [three tiers](#the-three-tiers): High priority, Primary or Other. High priority is listed first, then Primary. All three are collected and kept in the same way.
+- **How closely do you look at it?** Each interface is in one of [three tiers](#the-three-tiers): High priority, Primary or Other. High priority is listed first, then Primary. All three are collected and kept in the same way. You can also mark an interface [Ignored](#ignored-interfaces): then vakr doesn't poll it.
 - **Which settings apply?** Poll interval, SNMP timeout, and the other settings in [Settings and their limits](#settings-and-their-limits).
 
 Two inputs drive those decisions:
@@ -31,6 +31,16 @@ Every list has one order:
 4. Other.
 
 Inside each group, sticky interfaces come first, then WAN circuits, then the rest by `display_rank` and name. A filter for Primary finds High priority interfaces too. The rules are in Appendix [E.42](../../tool-blueprint.md#e42-three-tiers-of-interfaces-meta-007-meta-011-meta-012-meta-013) of the blueprint.
+
+### Ignored interfaces
+
+Mark an interface Ignored (`interest = "ignored"`) when nobody needs its data, such as an unused port. vakr then polls nothing of it: no traffic, no errors, no status. No list, ranking, dashboard or graph shows it. The acceptance reports expect nothing from it. The interface stays on its device's page, in the **Ignored interfaces** section, with its last name and description, so you can take it back.
+
+- Only a mark ignores an interface. A keyword in its description never does.
+- An interface that carries a circuit can't be ignored: it is a WAN circuit or has a circuit field, and the WAN rates need it.
+- **Stop ignoring** takes the mark away. The interface goes back to the tier its description gives, else Other. Its history starts again: its graphs show no data for the time it was ignored, never zero, and its first rate comes one poll after its first sample.
+
+The rules are in Appendix [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120), decisions 17 to 26.
 
 ## Classification from descriptions
 

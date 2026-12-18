@@ -1,4 +1,4 @@
-"""Kiosk tokens: operator role, no idle expiry, 30-day absolute expiry, revocation (E.12).
+"""Kiosk tokens: viewer role (ADR-040), no idle expiry, 30-day absolute expiry, revocation (E.12).
 
 Dependencies:
     pytest; tests.unit.auth.auth_testkit.
@@ -21,8 +21,8 @@ from vakr.domain.users import Role
 US = timedelta(microseconds=1)
 
 
-def test_e12_kiosk_token_is_operator_without_idle_expiry() -> None:
-    """E.12: a kiosk token views only, survives 29 idle days, and ends at exactly 30 days.
+def test_e12_kiosk_token_is_viewer_without_idle_expiry() -> None:
+    """E.12, ADR-040: a kiosk token views only, survives 29 idle days, and ends at exactly 30 days.
 
     Args:
         None
@@ -38,9 +38,10 @@ def test_e12_kiosk_token_is_operator_without_idle_expiry() -> None:
     principal = kit.services.authenticate(issued.token)
     assert principal is not None
     assert (principal.kind, principal.name, principal.role) == (
-        PrincipalKind.KIOSK, "kiosk:noc-wall", Role.OPERATOR
+        PrincipalKind.KIOSK, "kiosk:noc-wall", Role.VIEWER
     )  # fmt: skip
     assert not allows(principal.role, Permission.ADMINISTER)
+    assert not allows(principal.role, Permission.SET_STATE)  # a wall display sets no state
     kit.clock.advance(timedelta(days=30) - US)
     assert kit.services.authenticate(issued.token) is not None  # no idle expiry
     kit.clock.advance(US)

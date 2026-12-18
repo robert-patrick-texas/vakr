@@ -3,9 +3,10 @@
 Every authenticated request resolves to a ``Principal``: a signed-in user,
 a kiosk display, or a local process on the Unix socket. Authorization is a
 decision on the principal's role in the application layer, never just a
-hidden UI control (3.1). In v1 the matrix is small: operators and kiosks
-view; admins view and administer; anonymous callers get nothing here
-(public dashboards, deferred past the MVP, have their own allowlist).
+hidden UI control (3.1). The matrix is small (ADR-040): viewers and kiosks
+view; operators view and set a device's state; admins do everything;
+anonymous callers get nothing here (public dashboards, deferred past the
+MVP, have their own allowlist).
 
 Dependencies:
     dataclasses, enum: The principal record and permission names.
@@ -15,7 +16,9 @@ Safety:
     A principal carries no token, hash, or password, so it is safe to log.
 
 Example:
-    >>> allows(Role.OPERATOR, Permission.VIEW), allows(Role.OPERATOR, Permission.ADMINISTER)
+    >>> allows(Role.OPERATOR, Permission.SET_STATE), allows(Role.OPERATOR, Permission.ADMINISTER)
+    (True, False)
+    >>> allows(Role.VIEWER, Permission.VIEW), allows(Role.VIEWER, Permission.SET_STATE)
     (True, False)
     >>> allows(None, Permission.VIEW)
     False
@@ -40,12 +43,14 @@ class Permission(StrEnum):
     """What a protected use case needs (SEC-006)."""
 
     VIEW = "view"
+    SET_STATE = "set_state"  # vakr's own state of a device: Active, Maintenance, Ping, Disabled
     ADMINISTER = "administer"
 
 
 _GRANTS = {
-    Role.ADMIN: frozenset({Permission.VIEW, Permission.ADMINISTER}),
-    Role.OPERATOR: frozenset({Permission.VIEW}),
+    Role.ADMIN: frozenset(Permission),
+    Role.OPERATOR: frozenset({Permission.VIEW, Permission.SET_STATE}),
+    Role.VIEWER: frozenset({Permission.VIEW}),
 }
 
 

@@ -43,6 +43,7 @@ from vakr.inventory.edits.device_writes import (
     Author,
     checked,
     record_of,
+    require_not_retired,
     require_open_site,
     store_change,
     store_retire,
@@ -165,8 +166,11 @@ class DeviceEditor:
         return record
 
     def update(self, device_id: DeviceId, changes: Mapping[str, Any], *, version: int | None,
-               actor: str, request_id: str | None = None) -> DeviceRecord:  # fmt: skip
-        """Change a device, if it is API-managed and still at ``version`` (DB-003).
+               actor: str, request_id: str | None = None, restore: bool = True
+               ) -> DeviceRecord:  # fmt: skip
+        """Change a device, if its owner leaves the fields open and it is at ``version`` (DB-003).
+
+        vakr's own state is open on every device (ADR-040); a file decides every other field.
 
         Args:
             device_id: The device.
@@ -174,6 +178,7 @@ class DeviceEditor:
             version: The version the change is based on; ``None`` is the stored one (CLI).
             actor: Who changes it.
             request_id: The API request, if any.
+            restore: Whether the caller may take up a retired device again: an admin.
 
         Returns:
             DeviceRecord: The device, one version later unless nothing changed.
@@ -182,13 +187,15 @@ class DeviceEditor:
             NotFoundError: No such device (404).
             FileManagedError: A file manages it (409 ``managed_by_file``).
             ConflictError: Someone changed it since ``version`` (409).
-            InventoryError: A field or check problem (422).
+            InventoryError: A field or check problem, or a retired device without ``restore`` (422).
         """
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
             device = uow.devices.get(device_id)
             if device is None:
                 raise NotFoundError("device", device_id)
+            if not restore:
+                require_not_retired([device], many=False)
             places = stored_places(uow)
             sites = places.site_names
             stored = stored_device(uow, device, sites)
@@ -232,8 +239,7 @@ class DeviceEditor:
             sites = load_site_names(uow)
             if device.admin_state is AdminState.RETIRED:
                 return DeviceRecord(stored_device(uow, device, sites))
-            state = "retired" if device.managed_by.is_source else "admin_state"
-            require_api_owner("device", device, [state], self._upstream)
+            require_api_owner("device", device, ["retired"], self._upstream)  # its owner retires it
             record = store_retire(uow, device, author, sites=sites, version=version)
             uow.commit()
         return record

@@ -88,7 +88,7 @@ def _health(health: HealthView, source: str) -> list[str]:
         None
     """
     trouble = any(c.state.value in TROUBLED for c in health.collectors)
-    why = ["why: sudo vakr check health, or the Admin page"] if trouble else []
+    why = ["why: sudo vakr check health, or the Health page"] if trouble else []
     return [health_line(health), *why, *([f"data: {source}"] if source else [])]
 
 

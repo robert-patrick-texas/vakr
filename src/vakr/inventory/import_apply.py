@@ -70,12 +70,14 @@ class _Run:
         actor: Who imports, for audit.
         now: Import time (UTC).
         placed: Where the import's regions, sites and devices are.
+        request_id: The API request, if any (AUDIT-001).
     """
 
     uow: MetadataUnitOfWork
     actor: str
     now: datetime
     placed: Placed
+    request_id: str | None = None
 
 
 def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: str) -> None:
@@ -95,7 +97,7 @@ def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: s
         DuplicateError: Never in practice; IDs are new.
     """
     event = AuditEvent(new_id(AuditEventId), run.now, run.actor, action, kind, object_id,
-                       AuditOutcome.SUCCESS, summary[:MAX_SUMMARY])  # fmt: skip
+                       AuditOutcome.SUCCESS, summary[:MAX_SUMMARY], run.request_id)  # fmt: skip
     run.uow.audit.append(event)
 
 
@@ -211,8 +213,9 @@ def _execute(run: _Run, plan: InventoryPlan) -> None:
 
 
 def apply_import(
-    factory: MetadataUnitOfWorkFactory, imp: InventoryFile, checks: Checks, actor: str, clock: Clock
-) -> tuple[InventoryPlan, Findings]:
+    factory: MetadataUnitOfWorkFactory, imp: InventoryFile, checks: Checks, actor: str,
+    clock: Clock, *, creates_only: bool = False, request_id: str | None = None,
+) -> tuple[InventoryPlan, Findings]:  # fmt: skip
     """Plan an import against storage and apply it atomically.
 
     Args:
@@ -221,6 +224,8 @@ def apply_import(
         checks: Credential names and target guardrails.
         actor: Who imports, such as ``cli:netops`` (SEC-018).
         clock: Time source.
+        creates_only: Refuse a device row whose name is in use (a bulk add, E.45 #28).
+        request_id: The API request, if any, for each audit event (AUDIT-001).
 
     Returns:
         tuple[InventoryPlan, Findings]: What was applied, and the warnings.
@@ -234,9 +239,9 @@ def apply_import(
     with factory() as uow:
         snapshot = import_snapshot(uow, imp)
         placed = place(imp, snapshot, IMPORT_OWNER)
-        plan, findings = plan_import(imp, snapshot, checks, placed)
+        plan, findings = plan_import(imp, snapshot, checks, placed, creates_only=creates_only)
         if plan.changes:
-            run = _Run(uow, actor, clock.now_utc(), placed)
+            run = _Run(uow, actor, clock.now_utc(), placed, request_id)
             _execute(run, plan)
             require_open_places(uow, plan, placed)  # retired or moved since the snapshot
             uow.commit()

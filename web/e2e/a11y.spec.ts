@@ -30,7 +30,7 @@ function pages(): string[] {
 		`/interfaces/${fx.interfaces['core1/Gi0/0/1']}?range=6h`,
 		'/rankings',
 		'/wan',
-		'/collectors',
+		'/health',
 		'/identity-reviews',
 		'/search?q=core'
 	];

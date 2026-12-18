@@ -1,7 +1,7 @@
 """CFG-016: reading a bundle of the shared format, and refusing one (META-017, E.43).
 
 Each valid example of the shared format is read. Each invalid one is refused
-with the place and the reason, but for five that vakr lets in, each for a
+with the place and the reason, but for six that vakr lets in, each for a
 reason that ``LET_IN`` gives.
 
 Dependencies:
@@ -32,6 +32,7 @@ from tests.unit.inventory.source_bundles import (
     raw,
     replacement,
 )
+from vakr.domain.enums import AdminState
 from vakr.inventory.source import bundle as bundle_module
 from vakr.inventory.source import circuits, devices, places
 from vakr.inventory.source.bundle import MAX_BUNDLE_BYTES, check_pull, read_bundle
@@ -45,6 +46,7 @@ from vakr.inventory.source.records import (
     SourceSite,
     Tombstone,
 )
+from vakr.inventory.source.report import OWN_STATE_FROM
 from vakr.inventory.source.rows import BundleError, Row
 
 VALID = sorted((EXAMPLES / "valid").glob("*.json"))
@@ -97,6 +99,7 @@ REFUSED = {
 
 LET_IN = {
     "name-key-not-the-rule": "it is about interfaces, which vakr discovers and doesn't take",
+    "own-admin-state-unknown": "it is about what a tool saw, which vakr writes and doesn't take",
     "stack-with-one-unit-twice": "it is about the units of a group, which vakr passes over",
     "stack-with-two-masters": "it is about the units of a group, which vakr passes over",
     "unknown-field": "a reader ignores a field that it doesn't know (E.43 #3)",
@@ -195,6 +198,7 @@ def test_cfg016_every_kept_field_of_a_valid_bundle_is_read(path: Path) -> None:
     assert (read.producer, read.version) == tuple(given["producer"][n] for n in SYSTEM)
     assert (read.mode, read.audience) == (given["mode"], given.get("audience"))
     assert read.generated_at == datetime.fromisoformat(given["generated_at"])
+    assert read.contract_version == given["contract_version"]
     assert read.unknown == ()
     labels = {one["id"]: one["label"] for one in given.get("operators", [])}
     for name, (kind, entity) in KINDS.items():
@@ -319,6 +323,25 @@ def test_cfg016_the_fields_vakr_knows_are_the_shared_ones() -> None:
     assert set(SCHEMA["properties"]) == bundle_module.TOP_FIELDS
 
 
+def test_e45_the_format_names_vakrs_five_states() -> None:
+    """E.45 #11, #13: vakr's copy of the format has its five states, in order, in both places.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If the copy is older than 1.1.0 or names other states.
+    """
+    words = [state.value for state in AdminState]
+    found = SCHEMA["$defs"]
+    assert found["Device"]["properties"]["admin_state"]["enum"] == words
+    assert found["DeviceObservation"]["properties"]["own_admin_state"]["enum"] == words
+    assert tuple(int(n) for n in SCHEMA["x-version"].split(".")) >= OWN_STATE_FROM
+
+
 def test_meta017_a_full_bundle_with_a_replacement_is_read_and_may_be_pulled() -> None:
     """META-016, META-017: a router replaced, one removed, and a new stack.
 
@@ -411,7 +434,7 @@ def test_cfg016_a_pull_refuses_what_is_not_for_vakr(path: str, value: object, me
 
 
 def test_cfg016_a_pull_takes_one_shared_example_alone() -> None:
-    """CFG-016: of the nine valid examples, one is full, hirdir's, and written for vakr.
+    """CFG-016, E.45 #11: of the eleven valid examples, two are full, hirdir's, and for vakr.
 
     Args:
         None
@@ -430,7 +453,7 @@ def test_cfg016_a_pull_takes_one_shared_example_alone() -> None:
         except BundleError:
             continue
         taken.append(path.stem)
-    assert taken == ["04-hirdir-after-join"]
+    assert taken == ["04-hirdir-after-join", "10-hirdir-ping"]
 
 
 @pytest.mark.parametrize(

@@ -56,7 +56,7 @@ def test_mig001_0004_is_additive_with_its_compat_header() -> None:
 
 
 def test_e14_a_schema_3_release_reads_schema_4(tmp_path: Path) -> None:
-    """E.14, MIG-002: a schema-3 release's family calls a schema-4 file current and readable.
+    """E.14, MIG-002: a schema-3 release's family calls a schema-4 (or newer additive) file current.
 
     Args:
         tmp_path: Directory for the file.
@@ -72,7 +72,7 @@ def test_e14_a_schema_3_release_reads_schema_4(tmp_path: Path) -> None:
     new = telemetry_family()
     older = SchemaFamily(new.name, new.application_id, new.migrations[:3], new.compat_from)
     status = SqliteMigrationManager(path, older).status()
-    assert (status.state, status.version) == (SchemaState.CURRENT, 4)
+    assert (status.state, status.version) == (SchemaState.CURRENT, len(new.migrations))
     assert SqliteMigrationManager(path, older).migrate() == ()
 
 

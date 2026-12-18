@@ -83,6 +83,30 @@ def test_e35_baseline_then_only_changes_keyed_by_identity() -> None:
         (A, 2, UP), (B, 1, DOWN)]  # fmt: skip
 
 
+def test_e45_an_interface_back_in_the_plan_gets_a_baseline_again() -> None:
+    """E.45 #26, MVP-ACC-10: one that left the plan, such as an Ignored one, starts afresh.
+
+    A fallback poll plans no interface, and forgets none.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    tracker = StatusTracker()
+    assert len(tracker.observe(IDS, PLAN, stage1(0, DOWN, UP))) == 2
+    assert tracker.observe(IDS, PollPlan(()), stage1(1, DOWN, UP)) == ()
+    assert tracker.observe(IDS, PLAN, stage1(2, DOWN, UP)) == ()
+    without_a = PollPlan((InterfacePlan(2, B),))  # A is Ignored: out of the plan
+    assert tracker.observe(IDS, without_a, stage1(3, DOWN, UP)) == ()
+    (back,) = tracker.observe(IDS, PLAN, stage1(4, DOWN, UP))
+    assert (back.interface_id, back.oper_status, back.baseline) == (A, DOWN, True)
+
+
 def test_e6_lifecycle_follows_stage1_without_rediscovery() -> None:
     """E.6, LIFE-001: down at Stage 1 is inactive at once; up again is active; views agree.
 

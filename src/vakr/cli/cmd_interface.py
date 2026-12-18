@@ -11,8 +11,8 @@ rediscovery (IFID-004): ``list`` shows each open case with its candidates,
 history continues), and ``new REVIEW`` gives the row a new identity. Each
 decision is recorded in identity history and audited.
 
-``annotate`` and ``tag`` (classifying interfaces in vakr, META-013) are
-registered here from ``vakr.cli.cmd_interface_edit``.
+``annotate``, ``tag`` and ``tier`` (classifying interfaces in vakr, META-013,
+E.45) are registered here from ``vakr.cli.cmd_interface_edit``.
 
 Exit status: 0 success; 1 refused (the message says why); 2 usage error;
 4 the metadata database is unavailable.
@@ -72,7 +72,7 @@ def register(subparsers: SubParsers) -> None:
     Raises:
         None
     """
-    parser = subparsers.add_parser("interface", help="annotate, tag, claim; identity reviews")
+    parser = subparsers.add_parser("interface", help="annotate, tag, tier, claim; identity reviews")
     parser.set_defaults(func=lambda _args: _usage(parser))
     actions = parser.add_subparsers(title="subcommands", metavar="SUBCOMMAND")
     claim = actions.add_parser("claim", help="let inventory.toml govern a discovered interface")

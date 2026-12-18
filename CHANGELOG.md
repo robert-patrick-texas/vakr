@@ -4,6 +4,49 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+A device's state is now a running status that a NOC operator sets on any device, whatever its source, and hirdir can put a device in Ping and see vakr's own state. An admin can add many devices at once, change the tier of many interfaces of a device at once, and mark interfaces Ignored so that vakr stops polling them. The Collectors page is now Health: it holds Trouble and the health checks, moved from the Admin page, and graphs of vakr's own CPU and memory against the host's.
+
+### New
+
+- **Set a device's state on any device, at any hour** (META-026, ADR-040, Appendix E.45 decisions 1 to 10). vakr's own state is a running status: Active, Maintenance, Ping or Disabled. It stays across restarts and reboots. [The guide](docs/operations/inventory.md#device-states) has the details.
+  - **Set state** on the device list, the new **State** box on a device's page, `sudo vakr device state STATE DEVICE...` and `POST /api/v1/devices/state` now take every device: one that `inventory.toml` manages and one from hirdir too. Before, they took only devices added in vakr.
+  - The state of `inventory.toml` and of hirdir is a second layer. The polling that stops most counts (all, ICMP only, nothing), and the device is in Maintenance when either layer says so. A Ping device that hirdir puts in Maintenance now gets ICMP alone and the Maintenance mark; before, it lost the mark.
+  - A person can't make a device less strict than its source says: that change belongs at the source. The device page shows vakr's state, the source's state, and which one counts, such as "Disabled (by hirdir)".
+  - Retiring and taking a device up again stay with its source and the admin.
+- **A new role, `viewer`, that only looks** (SEC-006, ADR-040). `sudo vakr user add NAME --role viewer` makes one. Members of the `vakr-view` group are viewers on the local socket.
+- **hirdir can put a device in the Ping state, and can show vakr's own state** (META-021, META-023, Appendix E.45 decisions 11 to 16). The shared format, now contract 1.1.0, adds `ping` to hirdir's state of a device. The pull stores it as hirdir's state, beside vakr's own. The report to hirdir gives each device's state as set in vakr, once hirdir's bundle is format 1.1.0 or later: hirdir 0.9.27 and earlier refuse a report with a column they don't know. `vakr inventory report --dry-run` shows each state, or says why it is left out.
+- **Ignored interfaces** (META-011, Appendix E.45 decisions 17 to 26). Mark an interface Ignored when nobody needs its data, such as an unused port. vakr then polls nothing of it: no traffic, errors or status. No list, ranking, dashboard or graph shows it, and the acceptance reports expect nothing from it. It stays on its device's page, in a new **Ignored interfaces** section, so you can take it back. Its history starts again then: its graphs show no data for the time it was ignored, never zero. [The guide](docs/operations/policies.md#ignored-interfaces) has the details.
+  - An interface that carries a circuit can't be ignored: the WAN rates need it. The web UI, the API, the command line and `inventory.toml` all refuse it and say why. When hirdir puts a circuit on an Ignored interface, the Ignore goes.
+  - `inventory.toml`, an import, the API and `vakr interface annotate` take `interest = "ignored"`.
+- **Change many interfaces of a device at once** (UI-017, Appendix E.45 decisions 20, 21, 23 and 24). On a device's page, an admin ticks interfaces, or **Select all** in a section, and sets High priority, Primary or Other, ignores them, or stops ignoring them. One change covers up to 1,000 interfaces of the device and is all or nothing. `sudo vakr interface tier DEVICE IFNAME... --tier TIER` (or `--unignore`) and `POST /api/v1/devices/{uuid}/interfaces/tier` do the same. Each interface that changes gets its own audit event: `interface.ignore`, `interface.unignore` or `interface.annotate`.
+- **An `ifIndex` column on a device's page** (UI-017, Appendix E.45 decision 22): the number the device gave each interface at its last discovery, to compare with other tools. It can change after the device restarts, and vakr never uses it to tell interfaces apart. The API's interface lists give it as `if_index`.
+- **Add several devices at once in the web UI** (META-010, Appendix E.45 decisions 27 to 36). On **Add a device**, choose **Several devices** and paste a list of names and poll addresses, one per line, from a spreadsheet or a CSV file. The site, SNMP credential, tags, groups, state, poll interval, reachability and comment beside the list go to every device. [The guide](docs/operations/inventory.md#adding-many-devices-at-once) has the details.
+  - **Check** shows each line's problem, with the checks of `vakr inventory import`, and adds nothing. A name already in use is a problem, never an update.
+  - **Add N devices** adds them all or none, up to 500 at once, with an audit event for each device. The page then links to each device added.
+  - `POST /api/v1/devices/batch` does the same for an admin, with `check_only` for a check.
+- **One Health page** (OBS-001, OBS-004, Appendix E.45 decisions 37 to 46). The Collectors page is now **Health**, at `/health`; `/collectors` still opens it. It holds the collectors and their reasons, the recent problems, now for every role, and, for admins, the checks of `vakr check health`. Both move there from the Admin page. A new part, Performance, draws over 1 h, 24 h or 7 d the collector's CPU against the host's, the collector's memory against the host's, event-loop lag, polls late and missed, and spool use. It lists the slowest devices by poll time and the API's slowest requests. A gap in the data shows as a gap, never as zero. `GET /api/v1/health/performance` answers it.
+- **Each health report carries the kernel boot ID, CPU and memory** (OBS-001, Appendix E.45 decisions 37 to 39). vakr reads them from `/proc`, with no new dependency. A measure that can't be read is missing, never zero. Telemetry migration `0005_health_measures.sql` adds six columns to `obs_health_hot`. It is additive: 0.11.0 keeps reading and writing the file.
+
+### Changed
+
+- **Three roles: viewer, operator and admin** (SEC-005, SEC-006, ADR-040). A viewer only looks. An operator also sets a device's state. An admin does everything, as before.
+- **An operator now sets a device's state** (SEC-006, ADR-040). The `operator` role views, and sets Active, Maintenance, Ping and Disabled, on the list, on a device's page, and through `PATCH /api/v1/devices/{uuid}` with `admin_state` alone. It doesn't retire a device, take up a retired one, or change anything else: that needs `admin`. Each change keeps its audit event, with the operator's name.
+- **A kiosk token is now a `viewer`: it can no longer set a state** (E.12, ADR-040). It views as before. No stored token changes.
+- **`inventory.toml`'s `admin_state` writes the file's layer, not vakr's own state** (Appendix E.45 decision 2). A file that says `retired` still retires the device, and a device left out of the file is still disabled. `vakr inventory export --owner file` writes the file's state, so its output still plans as no change.
+- Members of the `vakr` group are operators on the local socket; members of `vakr-view` are viewers (Appendix E.45 decision 6).
+- **A device's page lists its interfaces in three sections:** Primary interfaces (High priority first), Other interfaces and Ignored interfaces. The last two load when you ask for them. For an admin, each row starts with a check box.
+- **The gaps report tells a host restart from a service restart** (MVP-ACC-10, Appendix E.45 decision 40). A stop across which the boot ID changed is now `host_restarted`. Reports stored before the update have no boot ID, and read as `collector_stopped`, as before.
+- **Health reports stay in their staging table** (Appendix E.45 decision 38), as interface status records do. Retention deletes them after the native retention days.
+
+### Additional Notes
+
+- The update changes `metadata.db` to schema 16 (metadata migration 0016, MIG-002). For each device that `inventory.toml` manages, it moves the state into the file's layer and sets vakr's own state to Active, so no device changes what is polled. No version moves.
+- The update then changes `metadata.db` to schema 17 (metadata migration 0017, MIG-002), so that an interface's mark can be `ignored`. No interface changes.
+- hirdir takes `ping` and vakr's own state in its next release. Until then nothing changes there.
+- **Update both nodes of a pair.** A health report from 0.12.0 holds six new keys, which 0.11.0 refuses. Between the two updates, the node still on 0.11.0 copies no observations from the updated node. It catches up after its own update (Appendix E.45 decision 39).
+
 ## 0.11.0 - 2026-12-17
 
 A device can be put in a new state, Ping: vakr polls it with ICMP alone, and its SNMP polling and discovery stop until you change it back. A collector that is not healthy now says why, on the Admin and Collectors pages, in `vakr check health` and in its log. Three faults are fixed: a stack's packet counters, one bad value that cost a device all its counters, and a quick restart of vakr that left a gap unexplained.

@@ -1,4 +1,4 @@
-"""The three tiers of interfaces: which one counts, its rank, and what a filter finds (E.42).
+"""The four tiers of interfaces: which one counts, its rank, and what a filter finds (E.42, E.45).
 
 Dependencies:
     pytest; vakr.domain.interest.
@@ -7,16 +7,18 @@ Example:
     $ uv run pytest tests/unit/domain/test_interest.py
 """
 
+from typing import Any
+
 import pytest
 
 from tests.contract import contract_samples as s
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, new_id
-from vakr.domain.interest import FromDescription, interest_found, interest_rank
+from vakr.domain.interest import FromDescription, interest_found, interest_listed, interest_rank
 from vakr.domain.interfaces import InterfaceAnnotation
 
-HIGH, PRIMARY, OTHER = InterestClass
+HIGH, PRIMARY, OTHER, IGNORED = InterestClass
 
 
 @pytest.mark.parametrize(
@@ -29,6 +31,7 @@ HIGH, PRIMARY, OTHER = InterestClass
         (HIGH, OTHER, HIGH),
         (PRIMARY, OTHER, PRIMARY),
         (OTHER, PRIMARY, OTHER),  # a person says no to a keyword
+        (IGNORED, PRIMARY, IGNORED),  # only a mark ignores (E.45 #17)
     ],
 )
 def test_meta012_the_mark_counts_then_the_keyword_then_other(
@@ -64,12 +67,14 @@ def test_a_keyword_never_gives_high_priority() -> None:
     Raises:
         None
     """
-    with pytest.raises(ValidationError, match="never gives high priority"):
+    with pytest.raises(ValidationError, match="never gives high"):
         FromDescription(HIGH)
+    with pytest.raises(ValidationError, match="never gives ignored"):  # E.45 #17
+        FromDescription(IGNORED)
 
 
-def test_life_t03_the_four_ranks() -> None:
-    """E.42 #4: High priority 1; Primary 2 when sticky or WAN, else 3; Other 4 in any case.
+def test_life_t03_the_five_ranks() -> None:
+    """E.42 #4, E.45 #18: High 1; Primary 2 when sticky or WAN, else 3; Other 4; Ignored 5.
 
     Args:
         None
@@ -82,7 +87,8 @@ def test_life_t03_the_four_ranks() -> None:
     """
     ranks = {(t, p): interest_rank(t, pinned=p) for t in InterestClass for p in (True, False)}
     assert ranks == {(HIGH, True): 1, (HIGH, False): 1, (PRIMARY, True): 2, (PRIMARY, False): 3,
-                     (OTHER, True): 4, (OTHER, False): 4}  # fmt: skip
+                     (OTHER, True): 4, (OTHER, False): 4, (IGNORED, True): 5,
+                     (IGNORED, False): 5}  # fmt: skip
 
 
 def test_ui017_a_filter_finds_what_the_pages_show() -> None:
@@ -98,5 +104,45 @@ def test_ui017_a_filter_finds_what_the_pages_show() -> None:
         None
     """
     found = {w: [t for t in InterestClass if interest_found(w, t)] for w in (None, *InterestClass)}
-    assert found == {None: [HIGH, PRIMARY, OTHER], HIGH: [HIGH], PRIMARY: [HIGH, PRIMARY],
-                     OTHER: [OTHER]}  # fmt: skip
+    assert found == {None: [HIGH, PRIMARY, OTHER, IGNORED], HIGH: [HIGH],
+                     PRIMARY: [HIGH, PRIMARY], OTHER: [OTHER], IGNORED: [IGNORED]}  # fmt: skip
+
+
+def test_meta011_lists_show_ignored_only_when_asked() -> None:
+    """META-011, E.45 #18: no list, ranking or graph shows Ignored unless it asks for it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    shown = {w: [t for t in InterestClass if interest_listed(w, t)] for w in (None, *InterestClass)}
+    assert shown == {None: [HIGH, PRIMARY, OTHER], HIGH: [HIGH], PRIMARY: [HIGH, PRIMARY],
+                     OTHER: [OTHER], IGNORED: [IGNORED]}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "circuit",
+    [{"is_wan_circuit": True}, {"carrier": "Example Carrier"}, {"down_bps": 100_000_000},
+     {"enterprise_circuit_id": "ENT-0001"}],
+)  # fmt: skip
+def test_meta011_an_interface_with_a_circuit_is_never_ignored(circuit: dict[str, Any]) -> None:
+    """META-011, E.45 #19: the record itself refuses it, whatever way the change came in.
+
+    Args:
+        circuit: One field that says the interface carries a circuit.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with pytest.raises(ValidationError, match="carries a circuit, so it can't be ignored"):
+        InterfaceAnnotation(interest=IGNORED, **circuit)
+    assert InterfaceAnnotation(interest=OTHER, **circuit).carries_circuit
+    assert not InterfaceAnnotation(interest=IGNORED, sticky=True).carries_circuit

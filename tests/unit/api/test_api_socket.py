@@ -58,7 +58,7 @@ def test_e12_peer_principal_from_a_socketpair() -> None:
         assert admin.role is Role.ADMIN
         viewer, _ = peer_principal(right, LocalGroups(None, None, os.getgid()), account_name)
         assert viewer is not None
-        assert viewer.role is (Role.ADMIN if ROOT else Role.OPERATOR)
+        assert viewer.role is (Role.ADMIN if ROOT else Role.VIEWER)
     with socket.socket(socket.AF_INET) as tcp:
         assert peer_principal(tcp, mine, account_name) == (None, None)
 
@@ -99,7 +99,7 @@ def test_e12_real_socket_roles_and_refusal(tmp_path: Path) -> None:
 
 
 def test_e12_vakr_view_reads_but_changes_nothing(tmp_path: Path) -> None:
-    """E.12, SEC-006: a vakr-view member is an operator on the socket: reads, never admin writes.
+    """E.12, SEC-006, ADR-040: a vakr-view member is a viewer on the socket: reads, never writes.
 
     Args:
         tmp_path: Directory for the socket.
@@ -121,7 +121,7 @@ def test_e12_vakr_view_reads_but_changes_nothing(tmp_path: Path) -> None:
     ):  # fmt: skip
         assert client.get("/api/v1/devices").status_code == 200
         if not ROOT:
-            assert client.get("/api/v1/auth/session").json()["role"] == "operator"
+            assert client.get("/api/v1/auth/session").json()["role"] == "viewer"
             answer = client.post(resolve, json={"review_id": str(uuid.uuid4()), "decision": "new"})
             assert (answer.status_code, answer.json()["code"]) == (403, "forbidden")
 

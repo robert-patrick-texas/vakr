@@ -48,14 +48,14 @@ SECURITY_SCHEMES = {
     "kioskToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "A kiosk token (vkk_...) created by an admin: operator role, read-only.",
+        "description": "A kiosk token (vkk_...) created by an admin: viewer role, read-only.",
     },
     "kioskCookie": {
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-vakr_kiosk",
         "description": "Set by POST /api/v1/auth/kiosk over HTTPS (vakr_kiosk over loopback "
-        "HTTP) for a kiosk display: operator role, read-only. A session cookie wins over it.",
+        "HTTP) for a kiosk display: viewer role, read-only. A session cookie wins over it.",
     },
     "replicationToken": {
         "type": "http",

@@ -38,11 +38,10 @@ import sqlite3
 from datetime import timedelta
 from uuid import UUID
 
-from vakr.adapters.sqlite.telemetry.layout import hot_table
+from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import tables
 from vakr.adapters.sqlite.telemetry.reads import (
     NOT_ATTEMPTED_BIT,
-    full_columns,
     native_start,
     sources,
 )
@@ -96,7 +95,7 @@ def newest(
     flag = _EVIDENCE if evidence else ""
     for table in _newest_first(conn, family):
         row = conn.execute(
-            f"SELECT {full_columns(family)} FROM {table} WHERE series_key = ? "
+            f"SELECT {select_list(family, table)} FROM {table} WHERE series_key = ? "
             f"AND collector_key = ? AND ts_us >= ?{flag} "
             "ORDER BY ts_us DESC, observation_uuid DESC LIMIT 1",
             (series, collector, since),

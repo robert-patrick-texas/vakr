@@ -146,6 +146,23 @@ def _site_pairs(s: Site, region: str | None) -> list[tuple[str, object]]:
             ("time_zone", s.time_zone), ("description", s.description)]  # fmt: skip
 
 
+def _state(stored: StoredDevice) -> AdminState:
+    """Return the state a device's writer sets: the file's layer, or vakr's own (E.45 #2).
+
+    Args:
+        stored: The device.
+
+    Returns:
+        AdminState: What ``inventory.toml`` says of a device it manages; else vakr's own state.
+
+    Raises:
+        None
+    """
+    d = stored.device
+    said = d.from_source.admin_state or AdminState.ENABLED
+    return said if stored.file_managed else d.own_admin_state
+
+
 def _device_pairs(stored: StoredDevice) -> list[tuple[str, object]]:
     """Return a device's TOML keys; the CSV columns use the same values.
 
@@ -159,7 +176,7 @@ def _device_pairs(stored: StoredDevice) -> list[tuple[str, object]]:
         None
     """
     d = stored.device
-    state = None if d.own_admin_state is AdminState.ENABLED else d.own_admin_state.value
+    state = None if _state(stored) is AdminState.ENABLED else _state(stored).value
     return [
         ("name", d.name), ("uuid", str(d.id)), ("address", d.poll_address), ("site", stored.site),
         ("credential", d.credential_ref), ("admin_state", state),
@@ -271,7 +288,7 @@ def export_csv(found: ExportSet, kind: str) -> str:
     if kind == DEVICES:
         header = list(DEVICE_COLUMNS)
         records = [dict(_device_pairs(d)) | {"managed_by": str(d.managed_by),
-                                             "admin_state": d.device.own_admin_state.value}
+                                             "admin_state": _state(d).value}
                    for d in found.devices]  # fmt: skip
     else:
         header = [c for c in ANNOTATION_COLUMNS if c != "high_priority"]

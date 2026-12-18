@@ -116,7 +116,8 @@ def test_mover_lag_and_wal_size_warn(state: Path, monkeypatch: pytest.MonkeyPatc
     store = SqliteTelemetryStore(path)
     now = datetime.fromtimestamp(int(time.time()), UTC)
     old = now - timedelta(minutes=45)
-    write(SqliteTelemetry(store), [s.health(new_id(CollectorId), old)])
+    # Health reports stay in staging from schema 5 (E.45 #38); an ICMP row is moved.
+    write(SqliteTelemetry(store), [s.icmp(s.device().id, new_id(CollectorId), old)])
     lagging = check_telemetry_db()
     assert lagging.status is Status.WARNING
     assert "staged rows older than 30 min" in lagging.summary

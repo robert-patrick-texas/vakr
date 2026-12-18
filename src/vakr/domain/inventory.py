@@ -49,7 +49,7 @@ from vakr.domain.checks import (
 from vakr.domain.enums import AddressFamily, AdminState, ReachabilityStrategy
 from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.ownership import API_MANAGED, RECORD_FIXED_FIELDS, ManagedBy, require_record
-from vakr.domain.source import FromSource, stricter
+from vakr.domain.source import FromSource, marked, stricter
 from vakr.domain.timestamps import require_utc
 
 __all__ = [
@@ -138,7 +138,7 @@ class Device:
         updated_at: When the record last changed (UTC).
         address_family: Preferred family when a name resolves to both.
         site_id: Site the device belongs to, if any.
-        own_admin_state: The scheduling state an admin or a file set in vakr (7.5).
+        own_admin_state: vakr's own state, a running status that a person sets (7.5, ADR-040).
             ``admin_state`` is the one that counts (META-021).
         poll_interval_s: Per-device poll interval override, in seconds.
         discovery_interval_s: Per-device rediscovery interval override, in seconds.
@@ -206,7 +206,7 @@ class Device:
 
     @property
     def admin_state(self) -> AdminState:
-        """The state that counts: the stricter of vakr's own and the source's (META-021).
+        """The state that counts: the most restrictive polling of the two layers (ADR-040).
 
         Args:
             None
@@ -218,3 +218,18 @@ class Device:
             None
         """
         return stricter(self.own_admin_state, self.from_source.admin_state)
+
+    @property
+    def in_maintenance(self) -> bool:
+        """The Maintenance mark: either layer says Maintenance (E.45 #1).
+
+        Args:
+            None
+
+        Returns:
+            bool: Whether polls carry the ``MAINTENANCE`` flag and the status says Maintenance.
+
+        Raises:
+            None
+        """
+        return marked(self.own_admin_state, self.from_source.admin_state)

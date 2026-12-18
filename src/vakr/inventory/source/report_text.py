@@ -23,6 +23,8 @@ from vakr.inventory.source.send import Delivered
 NOTHING = "nothing to report: vakr has no device that the last bundle gives it"
 NO_STATUS = "no status"
 """A device that is stopped, in maintenance, or has no fresh reading."""
+NO_OWN_STATE = "vakr's own states are left out: hirdir takes them from format 1.1.0"
+"""Why no row gives vakr's own state (E.45 #13)."""
 
 
 def _counts(files: tuple[ReportFile, ...]) -> dict[str, int]:
@@ -97,7 +99,7 @@ def row_lines(files: tuple[ReportFile, ...], unread: str | None,
         when: Writes a time in the master time zone (TIME-002).
 
     Returns:
-        list[str]: A line for each device.
+        list[str]: A line for each device, then why no state is shown, if none is.
 
     Raises:
         None
@@ -109,8 +111,9 @@ def row_lines(files: tuple[ReportFile, ...], unread: str | None,
              *unread_lines(unread)]  # fmt: skip
     for row in rows:
         seen = f", seen {when(row.observed_at)}" if row.status and row.observed_at else ""
-        lines.append(plain(f"  {row.name}: {row.status or NO_STATUS}{seen}"))
-    return lines
+        own = f"; state {row.own.value}" if row.own else ""
+        lines.append(plain(f"  {row.name}: {row.status or NO_STATUS}{seen}{own}"))
+    return lines + ([NO_OWN_STATE] if all(row.own is None for row in rows) else [])
 
 
 def report_dict(done: Delivered) -> dict[str, Any]:

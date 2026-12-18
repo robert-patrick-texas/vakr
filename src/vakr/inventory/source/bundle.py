@@ -84,7 +84,7 @@ def read_bundle(data: bytes) -> Bundle:
     """
     seen = Seen()
     top = Row(_parsed(data), "", seen)
-    _require_version(top)
+    version = _require_version(top)
     top.note_unknown(TOP_FIELDS)
     mode = harmless(top.required("mode", MAX_ID))
     if mode == CHANGES:
@@ -109,6 +109,7 @@ def read_bundle(data: bytes) -> Bundle:
         circuits=read_circuits(top),
         tombstones=read_tombstones(top),
         unknown=tuple(seen.unknown),
+        contract_version=version,
     )
 
 
@@ -172,14 +173,14 @@ def _no_number(_: str) -> NoReturn:
     raise ValueError
 
 
-def _require_version(top: Row) -> None:
+def _require_version(top: Row) -> str:
     """Refuse what is not a bundle of version 1.x of the shared format.
 
     Args:
         top: The bundle.
 
     Returns:
-        None
+        str: The exact version, such as ``1.1.0``.
 
     Raises:
         BundleError: If it is something else, or another major version.
@@ -189,8 +190,9 @@ def _require_version(top: Row) -> None:
         raise top.error("contract", "is not the shared format netops/exchange/1")
     if int(contract[1]) != 1:
         raise top.error("contract", f"is version {int(contract[1])} of the format; vakr reads 1")
-    if not _VERSION.fullmatch(top.required("contract_version", MAX_ID)):
+    if not _VERSION.fullmatch(version := top.required("contract_version", MAX_ID)):
         raise top.error("contract_version", "is not a version 1.x.y of the format")
+    return version
 
 
 def _read_keys(top: Row) -> None:

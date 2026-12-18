@@ -746,7 +746,7 @@ max = 31536000
 default = "30d"
 since = "0.3.0"
 reload = "restart"
-description = "How long a kiosk token for an unattended display stays valid after an admin creates it (Appendix E.12). Kiosk tokens have the operator role and no idle expiry."
+description = "How long a kiosk token for an unattended display stays valid after an admin creates it (Appendix E.12). Kiosk tokens have the viewer role and no idle expiry."
 
 [[options]]
 key = "auth.login_throttle_after"
@@ -815,7 +815,7 @@ type = "str"
 default = ""
 since = "0.3.0"
 reload = "restart"
-description = "Unix socket for vakr tui and the CLI on this node. Empty means /run/vakr/api.sock. Each connection gets the role of the connecting account (SO_PEERCRED): root and members of vakr-admin are admins, members of vakr-view and vakr are operators (read-only), and everyone else is refused (Appendix E.12)."
+description = "Unix socket for vakr tui and the CLI on this node. Empty means /run/vakr/api.sock. Each connection gets the role of the connecting account (SO_PEERCRED): root and members of vakr-admin are admins, members of vakr are operators (they view and set a device's state), members of vakr-view are viewers (read-only), and everyone else is refused (Appendix E.12, E.45)."
 
 [[options]]
 key = "api.trusted_proxies"

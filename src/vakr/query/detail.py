@@ -27,7 +27,7 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
-from vakr.domain.enums import InterfaceLifecycle
+from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
@@ -188,20 +188,21 @@ def _snmp_facts(j: Judgement) -> list[tuple[str, Reading]]:
 
 
 def _state(device: Device) -> Reading:
-    """Show the state that counts, and say so when hirdir decides it (META-021).
+    """Show the state that counts, its mark, and the source when it decides (META-021, ADR-040).
 
     Args:
         device: The device record.
 
     Returns:
-        Reading: Such as ``disabled (hirdir decides)``.
+        Reading: Such as ``disabled (by hirdir)`` or ``ping, maintenance``.
 
     Raises:
         None
     """
     state = device.admin_state
-    stopped = state is not device.own_admin_state
-    return Reading(f"{state.value} (hirdir decides)" if stopped else state.value, state.value)
+    mark = ", maintenance" if device.in_maintenance and state is not AdminState.MAINTENANCE else ""
+    by = f" (by {device.managed_by.label})" if state is not device.own_admin_state else ""
+    return Reading(f"{state.value}{mark}{by}", state.value)
 
 
 def _source_facts(device: Device) -> tuple[tuple[str, Reading], ...]:

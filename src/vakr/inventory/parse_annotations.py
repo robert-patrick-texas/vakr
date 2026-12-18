@@ -2,7 +2,8 @@
 
 Interest and its alias ``high_priority``, the circuit fields, the capacity
 override, and the kiosk flags. CSV import rows go through the same parser
-(E.38).
+(E.38). An entry that ignores an interface and gives it a circuit is refused
+(E.45 #19).
 
 Dependencies:
     vakr.inventory.parse_fields: Field readers.
@@ -26,6 +27,7 @@ from vakr.domain.circuits import (
     lone_rate,
 )
 from vakr.domain.enums import InterestClass
+from vakr.domain.interfaces import IGNORE_REFUSED
 from vakr.inventory import parse_fields as fields
 from vakr.inventory.errors import Issue
 from vakr.inventory.model import AnnotationEntry
@@ -122,4 +124,23 @@ def parse_annotation(
         display_rank=r.integer("display_rank", 0, 1_000_000), comment=fields.comment(r),
         uuid=fields.uuid_value(r, "uuid"), given=fields.given_fields(table, keys, ANNOTATION_KEYS),
     )  # fmt: skip
+    if entry.interest is InterestClass.IGNORED and _carries_circuit(entry):
+        r.problem("interest", IGNORE_REFUSED)
     return None if len(issues) > before else entry
+
+
+def _carries_circuit(entry: AnnotationEntry) -> bool:
+    """Tell whether an entry marks a WAN circuit or gives a circuit's fields (E.45 #19).
+
+    Args:
+        entry: The parsed entry.
+
+    Returns:
+        bool: ``True`` when it does, so it can't be ignored.
+
+    Raises:
+        None
+    """
+    texts = (entry.carrier, entry.carrier_circuit_id, entry.enterprise_circuit_id,
+             entry.circuit_type, entry.port_bps, entry.down_bps, entry.up_bps)  # fmt: skip
+    return entry.wan_circuit or any(t is not None for t in texts)

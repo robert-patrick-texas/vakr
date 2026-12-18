@@ -2,7 +2,7 @@
 
 ``list`` shows accounts, roles, states, and last logins; ``add`` creates an
 account; ``passwd`` sets a new password; ``disable``/``enable`` lock and
-unlock an account; ``role`` makes an account admin or operator;
+unlock an account; ``role`` makes an account admin, operator or viewer;
 ``revoke-sessions`` signs an account out everywhere. Passwords are asked
 for twice at a hidden prompt. A password change, a role change, and
 disabling all end the account's sessions. The last enabled admin cannot
@@ -71,7 +71,12 @@ def register(subparsers: SubParsers) -> None:
     listing.set_defaults(func=run_list)
     add = actions.add_parser("add", help="create an account (asks for the password)")
     add.add_argument("username")
-    add.add_argument("--role", choices=_ROLES, required=True, help="admin or operator")
+    add.add_argument(
+        "--role",
+        choices=_ROLES,
+        required=True,
+        help="admin, operator (also sets a device's state) or viewer (only looks)",
+    )
     add.add_argument("--display-name", default="", help="name shown in the web UI")
     add.set_defaults(func=run_add)
     simple = (

@@ -24,6 +24,7 @@ from typing import Any
 from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.ids import AuditEventId, new_id
+from vakr.domain.interfaces import Interface
 from vakr.domain.source import HIRDIR
 from vakr.inventory.source.plan_model import SourceChange, SourcePlan
 from vakr.inventory.source.planner import make_source_plan
@@ -31,6 +32,7 @@ from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.settle import keys_of
 from vakr.inventory.source.stored import in_use, load_stored
 from vakr.inventory.source.terms import Terms
+from vakr.inventory.writes import note_unignore
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -96,6 +98,8 @@ def _write(uow: MetadataUnitOfWork, plan: SourcePlan, actor: str, now: datetime)
             if hasattr(record, "updated_at"):  # a region and a site have none
                 fields["updated_at"] = max(now, record.updated_at)
             store.update(replace(record, **fields), writer=HIRDIR)
+            if isinstance(change.stored, Interface):  # a circuit takes an Ignore back (E.45 #19)
+                note_unignore(uow, change.stored, record, actor, now)
         _audit(uow, actor, now, f"inventory.source.{change.kind}.{change.step.value}", change)
     _audit(uow, actor, now, "inventory.source.apply", None, f"{plan.source}: {plan.summary}")
 

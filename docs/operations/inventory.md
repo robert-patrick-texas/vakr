@@ -438,7 +438,7 @@ $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 
 ### Adding many devices at once
 
-On **Devices** → **Add a device**, choose **Several devices** ([E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120)). Type or paste the devices into the **Devices** box, one per line: a name, then a poll address. A tab, a comma or spaces may separate them, so a copy of two columns from a spreadsheet works, and so does a CSV file with a `name,address` header. The fields beside the box (site, SNMP credential, tags, groups, state, poll interval, reachability and comment) go to every device.
+On **Devices** → **Add a device**, choose **Several devices** ([E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page)). Type or paste the devices into the **Devices** box, one per line: a name, then a poll address. A tab, a comma or spaces may separate them, so a copy of two columns from a spreadsheet works, and so does a CSV file with a `name,address` header. The fields beside the box (site, SNMP credential, tags, groups, state, poll interval, reachability and comment) go to every device.
 
 ```text
 core-1.example.net	192.0.2.1
@@ -453,7 +453,7 @@ At most 500 devices go in one list. The devices are API-managed (`api:import`), 
 
 ## Device states
 
-Each device has one state. A person sets it, and a person changes it back: no state ends by itself (META-025, [E.44](../../tool-blueprint.md#e44-device-states-and-trouble-details)). The state is a running status: an operator or an admin sets it on any device, whatever its source, and it stays across restarts and reboots (META-026, [ADR-040](../adr/ADR-040-device-state-runtime.md), [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120)).
+Each device has one state. A person sets it, and a person changes it back: no state ends by itself (META-025, [E.44](../../tool-blueprint.md#e44-device-states-and-trouble-details)). The state is a running status: an operator or an admin sets it on any device, whatever its source, and it stays across restarts and reboots (META-026, [ADR-040](../adr/ADR-040-device-state-runtime.md), [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page)).
 
 | State | Stored as | What vakr polls | Shown as |
 |---|---|---|---|

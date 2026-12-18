@@ -274,7 +274,7 @@ $ curl -s --unix-socket /run/vakr/api.sock -X POST http://localhost/api/v1/devic
 
 ### Adding many devices at once
 
-`POST /api/v1/devices/batch` takes `devices`, a list of 1 to 500 `{"name": ..., "address": ...}`, and the fields every device gets: `site`, `credential`, `tags`, `groups`, `comment`, `admin_state` (vakr's own state), `interval` and `reachability`, as in `POST /api/v1/devices` ([E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120)). The checks are those of `vakr inventory import`, and a name in use is a problem, never an update.
+`POST /api/v1/devices/batch` takes `devices`, a list of 1 to 500 `{"name": ..., "address": ...}`, and the fields every device gets: `site`, `credential`, `tags`, `groups`, `comment`, `admin_state` (vakr's own state), `interval` and `reachability`, as in `POST /api/v1/devices` ([E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page)). The checks are those of `vakr inventory import`, and a name in use is a problem, never an update.
 
 - With `"check_only": true` it adds nothing and answers 200: `devices` (each line's `name`, `address`, and `id` `null`), `problems` and `warnings`. A line's problem is at `body.devices[n].<field>`; a shared field's is once at `body.<field>`, such as `body.site`.
 - Without it, it adds every device in one change and answers 201 with `added` and each new `id` in line order, or adds none and answers 422 naming each problem the same way.

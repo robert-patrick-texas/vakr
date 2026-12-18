@@ -154,7 +154,7 @@ SPECS: dict[ObservationType, Spec] = {
                "polls_completed", "polls_late", "polls_missed", "spool_bytes"),
         Field("spool_used_pct", "float", optional=True),
         *_many("int", "active_devices", "active_interfaces"),
-        # Added in 0.12.0 (E.45 #39): an older producer leaves them out.
+        # Added by E.45 #39: an older producer leaves them out.
         Field("boot_id", "uuid", optional=True, added=True),
         Field("process_cpu_pct", "float", optional=True, added=True),
         Field("host_cpu_pct", "float", optional=True, added=True),

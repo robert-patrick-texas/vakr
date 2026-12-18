@@ -40,7 +40,7 @@ Mark an interface Ignored (`interest = "ignored"`) when nobody needs its data, s
 - An interface that carries a circuit can't be ignored: it is a WAN circuit or has a circuit field, and the WAN rates need it.
 - **Stop ignoring** takes the mark away. The interface goes back to the tier its description gives, else Other. Its history starts again: its graphs show no data for the time it was ignored, never zero, and its first rate comes one poll after its first sample.
 
-The rules are in Appendix [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page-0120), decisions 17 to 26.
+The rules are in Appendix [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page), decisions 17 to 26.
 
 ## Classification from descriptions
 

@@ -27,7 +27,7 @@ rates_of() { on "$1" "${PROBE[@]}" rates "$2" "$3"; }
 state_of() { on "$1" "${PROBE[@]}" state "$2"; }
 set_ping() {
     # set_ping DEVICE: Ping on east through inventory.toml, which manages the fleet. The file
-    # writes its own layer of the state from 0.12.0 on, and vakr's own before (E.45 #2), so the
+    # writes its own layer of the state from metadata schema 16 on, and vakr's own before (E.45 #2), so the
     # probe reads the state that counts.
     on_sh east "sed -i '/^name = \"$1\"$/a admin_state = \"ping\"' /etc/vakr/inventory.toml" &&
         on east vakr inventory apply >/dev/null

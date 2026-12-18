@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.12.0 - 2026-12-18
 
 A device's state is now a running status that a NOC operator sets on any device, whatever its source, and hirdir can put a device in Ping and see vakr's own state. An admin can add many devices at once, change the tier of many interfaces of a device at once, and mark interfaces Ignored so that vakr stops polling them. The Collectors page is now Health: it holds Trouble and the health checks, moved from the Admin page, and graphs of vakr's own CPU and memory against the host's.
 
@@ -43,9 +43,11 @@ A device's state is now a running status that a NOC operator sets on any device,
 ### Additional Notes
 
 - The update changes `metadata.db` to schema 16 (metadata migration 0016, MIG-002). For each device that `inventory.toml` manages, it moves the state into the file's layer and sets vakr's own state to Active, so no device changes what is polled. No version moves.
-- The update then changes `metadata.db` to schema 17 (metadata migration 0017, MIG-002), so that an interface's mark can be `ignored`. No interface changes.
+- The update then changes `metadata.db` to schema 17 (metadata migration 0017, MIG-002), so that an interface's mark can be `ignored`. No interface changes. It changes `telemetry.db` to schema 5 (telemetry migration 0005), which only adds columns. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
 - hirdir takes `ping` and vakr's own state in its next release. Until then nothing changes there.
-- **Update both nodes of a pair.** A health report from 0.12.0 holds six new keys, which 0.11.0 refuses. Between the two updates, the node still on 0.11.0 copies no observations from the updated node. It catches up after its own update (Appendix E.45 decision 39).
+- **With two positions:** update the primary, then the peer right after it. Until both run this release, the node still on 0.11.0 keeps its last copy of the inventory, copies no observations from the updated node, says why, and goes on polling. A health report from 0.12.0 holds six new keys, which 0.11.0 refuses. Each node catches up after its own update (MPOS-003, Appendix E.45 decision 39).
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with 0.9.26.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.11.0 - 2026-12-17
 

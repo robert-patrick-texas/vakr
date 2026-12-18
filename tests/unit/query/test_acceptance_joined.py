@@ -1,4 +1,4 @@
-"""The gaps report's three parts after the 0.12.0 join: device, interface, collector (MVP-ACC-10).
+"""The gaps report's three parts after the E.45 join: device, interface, collector (MVP-ACC-10).
 
 The states, interfaces and health work each changed one part of the gaps
 report: a device's Maintenance mark from either layer (E.45 #10), an Ignored

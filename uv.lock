@@ -681,14 +681,14 @@ wheels = [
 
 [[package]]
 name = "pysnmp"
-version = "7.1.37"
+version = "7.1.38"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyasn1" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/84/29e2d1a08d356fb22eeefe195d9dc7e9872ae83ab73bfdc48569ccecbc56/pysnmp-7.1.37.tar.gz", hash = "sha256:d13f18a695d192fd6120fe7b9caa5151aa1687717a21f79e6d013fbfea4c4b1d", size = 272468, upload-time = "2026-12-16T00:33:55.25Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/8b/87c4266f57f6c1ab2d6e8ba76933bfa7eedd86dcaf2f4d27bfbda44c9b7c/pysnmp-7.1.38.tar.gz", hash = "sha256:ff70ec2f264bf267607cb041b548d1f9fa5f762a2192f73fa7dac00ddab9c081", size = 286430, upload-time = "2026-12-18T06:39:57.779Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0a/d5/a222560d2ca2029899e14bc2a71425d3e5117f61f7d2d5ab9464319295b0/pysnmp-7.1.37-py3-none-any.whl", hash = "sha256:c7e42f6ba4eae0d3b17514600d64f5c66c97ff3d4a68f68905cd24c4629d31a7", size = 359231, upload-time = "2026-12-16T00:33:54.115Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/aa/19e46d59a7b6482e94d4e6ce4994e740263b66fed1ac555d84d7cd7114da/pysnmp-7.1.38-py3-none-any.whl", hash = "sha256:215a8351169ece2b45f26f9d46e6c91f54bcc3ff4b498e9e11c745d95e0b0d5e", size = 373660, upload-time = "2026-12-18T06:39:56.316Z" },
 ]
 
 [[package]]

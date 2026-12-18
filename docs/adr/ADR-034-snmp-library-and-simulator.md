@@ -23,7 +23,7 @@ Reading PySNMP's v1arch code found five places where the community or a failure 
 
 1. `CommunityData.__repr__` prints the community.
 2. The `pysnmp.debug` and `pyasn1.debug` loggers hexdump raw packets, which contain the community.
-3. An undecodable datagram raises inside an asyncio callback. The loop's exception report includes the callback's arguments, which are the raw bytes, and a reply echoes the community.
+3. An undecodable datagram raises inside an asyncio callback. The loop's exception report includes the callback's arguments, which are the raw bytes, and a reply echoes the community. From 7.1.38, PySNMP drops such a datagram itself and returns `None`; vakr's guard still counts it and logs one fixed line (2026-12-18).
 4. Replies are matched by request ID only, from any source address.
 5. The client socket is opened in a background future. If that fails, requests silently time out, which would look like the device being down (invariant 2).
 

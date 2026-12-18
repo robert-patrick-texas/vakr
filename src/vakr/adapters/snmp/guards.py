@@ -9,7 +9,8 @@ closes the gaps found while building the adapter (ADR-034):
   the community; ``quiet_library_debug`` turns them off before every session.
 - An undecodable datagram would surface as an asyncio callback error whose
   report includes the raw bytes; ``GuardedDispatcher`` catches it, counts
-  it, and logs a fixed message.
+  it, and logs a fixed message. From 7.1.38, PySNMP drops such a datagram
+  itself and returns ``None``; the guard counts and logs that the same way.
 - PySNMP matches replies by request ID only; ``GuardedDispatcher`` also
   drops datagrams that do not come from the polled agent's address and port.
 
@@ -149,13 +150,17 @@ class GuardedDispatcher(SnmpDispatcher):
             _LOG.debug("ignored an SNMP datagram that did not come from %s", self._label)
             return None
         try:
-            return super()._recv_callback(snmpEngine, transportDomain, transportAddress, wholeMsg)
+            rest = super()._recv_callback(snmpEngine, transportDomain, transportAddress, wholeMsg)
         except _DECODE_ERRORS:
             # The datagram may echo the community, so neither it nor the
             # exception text (which can quote it) is logged.
+            rest = None
+        # PySNMP 7.1.38 and later drop an undecodable datagram themselves and
+        # return None; a decoded one returns what is left, b"". Count both kinds.
+        if rest is None:
             self.malformed += 1
             _LOG.warning("discarded an undecodable SNMP answer from %s", self._label)
-            return None
+        return rest
 
 
 def close_dispatcher(dispatcher: SnmpDispatcher) -> None:

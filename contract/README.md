@@ -2,7 +2,7 @@
 
 `contract/netops/` is a copy, word for word, of three things from [netops-contract](https://github.com/robert-patrick-texas/netops-contract): `contract/`, `tools/contract.py` and `LICENSE.md`.
 
-**The copy is contract 1.1.0** (netops-contract D-20: `ping`, and vakr's own state in its report). The format is still a draft there, and has no release yet.
+**The copy is contract 1.1.0, from commit `c34d045`** (netops-contract D-20: `ping`, and vakr's own state in its report). The format is still a draft there, and has no release yet.
 
 hirdir writes its inventory in this format, and vakr reads it. The rules are in the blueprint, [Appendix E.43](../tool-blueprint.md#e43-inventory-from-hirdir-adr-037-part-2).
 

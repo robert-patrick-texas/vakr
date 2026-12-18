@@ -2,7 +2,7 @@
  "about": "One row per concept that two or more projects use or would exchange. The state at the reviewed commits; a project updates its cells when it changes a field. Paths under lab-evidence/ are in the data-sharing review of 2026-12-11, which is kept outside this repository. Cells are [field path, status]. Status: I implemented (test or lab), T implemented, untested, D documented only, P planned, V derived, U unverified. A missing cell is absent. canonical names fields of contract/netops-exchange.schema.json as Entity.field; an empty list means the concept stays project-specific. Tags: alias, homonym, lossy, unit, identity, constraint, gap, local.",
  "reviewed": {
   "hirdir": "release-0.9.20 @ 8445eec",
-  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2",
+  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2; device states and its own state in the report: main @ 3ab69ab",
   "sunstone": "main @ 1e437de",
   "karvi": "main @ 5b7a1c6",
   "lldp-runner": "main @ 7f74a82"
@@ -574,7 +574,8 @@
     "vakr@e72b2de:src/vakr/api/schemas_inventory.py:100",
     "sunstone@1e437de:docs/DECISIONS.md:248-249",
     "vakr@0734789:src/vakr/domain/inventory.py:141",
-    "vakr@0facc7a:src/vakr/domain/enums.py:27-34"
+    "vakr@3ab69ab:src/vakr/domain/enums.py:27-34",
+    "vakr@3ab69ab:src/vakr/adapters/sqlite/metadata/sql/0016_state_layers.sql:34"
    ]
   },
   {
@@ -596,8 +597,10 @@
     "gap"
    ],
    "evidence": [
-    "vakr@0facc7a:src/vakr/adapters/sqlite/metadata/sql/0015_ping_state.sql:29-30",
-    "vakr@0facc7a:src/vakr/inventory/source/report.py:60-75",
+    "vakr@3ab69ab:src/vakr/adapters/sqlite/metadata/sql/0016_state_layers.sql:32",
+    "vakr@3ab69ab:src/vakr/inventory/source/report.py:40-42",
+    "vakr@3ab69ab:src/vakr/inventory/source/report.py:66-83",
+    "vakr@3ab69ab:src/vakr/inventory/source/report.py:171-183",
     "hirdir@19f4bec7:src/hirdir/io/files.py:68-80"
    ]
   },

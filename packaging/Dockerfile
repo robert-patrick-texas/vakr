@@ -17,12 +17,12 @@ FROM golang:1.27.5@sha256:136941523eae697a27517a6ecc060bdb3638096779dc6159a0760e
 RUN CGO_ENABLED=0 GOBIN=/out go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 
 # uv 0.13.17, pinned by image digest.
-FROM ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # Node.js 26.15.0 and its npm 11.21.3, pinned by image digest: the LTS line of
 # web/.node-version. They only build the web UI (ADR-035); the package ships
 # the built files and never Node. Change with web/.node-version and engines.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS node
+FROM node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS node
 
 FROM ${BASE_IMAGE}
 # binutils provides readelf for the glibc symbol-version gate in build.sh.

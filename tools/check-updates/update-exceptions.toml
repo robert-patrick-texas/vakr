@@ -46,29 +46,13 @@
 # The unit tests and the build pass.
 # Retested 2026-12-14 with SvelteKit 3.5.3, Svelte 5.61.0 and typescript-eslint
 # 8.76.0: the same three failures. The unit tests and the build pass.
+# Retested 2026-12-17 with TypeScript 7.1.2, the first 7.x with the new API:
+# typescript-eslint 8.76.0 still refuses TS 7 (lint), and openapi-typescript
+# 7.13.0 still crashes (check:api, "reading 'createKeywordTypeNode'"). svelte-check
+# 4.8.1 runs its experimental TS 7 support, but checks no Svelte file until the
+# tsconfig names @sveltejs/ts-content-mapper. The unit tests and the build pass.
 [[exception]]
 item = "typescript"
-version = "7.0.2"
-reason = "TS 7.0 has no JavaScript API until 7.1: typescript-eslint 8.76.0 refuses it (lint), SvelteKit 3.5.3 reports typescript_unsupported and asks for 7.1 or later (svelte-check), and openapi-typescript 7.13.0 crashes (check:api); 6.0.3 passes all"
-recorded = 2026-12-14
-
-# Node.js 26.15.1 (LTS) came out on 2026-12-17 with no official Docker image:
-# node:26.15.1-trixie-slim is not on Docker Hub yet, and node:26-trixie-slim and
-# lts-trixie-slim still give 26.15.0. The package builder and the browser tests
-# build the web UI in that image, and test_package_spec.py keeps it equal to
-# web/.node-version, so the package can't be built with 26.15.1: a release that
-# can't be built counts as failed (docs/development/updates.md). The installed
-# Node stays with web/.node-version, as the release preflight requires. 26.15.1
-# is a regular patch release, not a security one, and the package never ships
-# Node. Retest as soon as the image is published.
-[[exception]]
-item = "Node (web/.node-version)"
-version = "26.15.1"
-reason = "no official Docker image node:26.15.1-trixie-slim yet, so the package builder and the browser tests can't build the web UI with it; 26.15.0 builds and passes"
-recorded = 2026-12-17
-
-[[exception]]
-item = "Node (installed)"
-version = "26.15.1"
-reason = "held with Node (web/.node-version), which the release preflight requires node to equal; that hold waits for the official Docker image of 26.15.1"
+version = "7.1.2"
+reason = "typescript-eslint 8.76.0 refuses TS 7 (lint) and openapi-typescript 7.13.0 crashes (check:api); svelte-check 4.8.1 checks no Svelte file without @sveltejs/ts-content-mapper; 6.0.3 passes all"
 recorded = 2026-12-17

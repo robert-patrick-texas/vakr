@@ -8,16 +8,16 @@ You need Docker with privileged containers, uv, curl, outbound HTTPS to the Ubun
 
 ```console
 $ make hirdir-test HIRDIR_DEB=../../hirdir/hirdir/dist/hirdir_<version>_amd64.deb
-$ make hirdir-test HIRDIR_DEB=... DEB=dist/vakr_<version>_amd64.deb    # about 14 minutes
+$ make hirdir-test HIRDIR_DEB=... DEB=dist/vakr_<version>_amd64.deb    # about 17 minutes
 ```
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIRDIR_DEB` | none; required | hirdir's package |
+| `HIRDIR_DEB` | none; required | hirdir's package: its newest release |
 | `DEB` | build one into `dist/hirdir-test` | The package of vakr to test |
 | `HIRDIR_KEEP` | 0 | 1 keeps the containers afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<pid>`. Remove both by name when done |
 
-Run it when a change touches `[inventory.source]`, when hirdir has a new release, and before a release of vakr that changed either. Each check prints `PASS` or `FAIL`. A check that looks for a text shows what the command said instead. Any `FAIL` makes the run exit 1, and puts the logs of every container in `dist/hirdir-test/logs/`.
+Run it when a change touches `[inventory.source]`, when hirdir has a new release, and before a release of vakr that changed either. Use hirdir's newest release. Test an older one only when someone asks for it. Each check prints `PASS` or `FAIL`. A check that looks for a text shows what the command said instead. Any `FAIL` makes the run exit 1, and puts the logs of every container in `dist/hirdir-test/logs/`.
 
 ## What it builds
 

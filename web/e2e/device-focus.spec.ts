@@ -86,11 +86,12 @@ test('UI-011, WEB-T08: each step on many devices leaves the keyboard on what it 
 		await press('Retire 1');
 		await press('Yes, retire 1 device(s)');
 		await expect(outcome).toBeFocused();
-		// Read the result first: with the selection cleared and nothing left to change,
-		// the list hides the whole panel once it reloads.
 		if (outcome === status) {
+			// A change that worked clears the selection itself. With nothing left to change,
+			// the list then hides the whole panel once it reloads, so read the result and stop.
 			await expect(status).toContainText('Retired 1 device(s)');
+		} else {
+			await press('Clear selection');
 		}
-		await press('Clear selection');
 	}
 });

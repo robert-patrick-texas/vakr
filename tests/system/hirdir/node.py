@@ -8,10 +8,15 @@ The harness runs it in the node with the package's own interpreter,
 - ``circuits NAME``: the interfaces of a device that have a circuit, each
   ``ifname ID down up key``, with the rates in Mb/s;
 - ``gap ID SINCE``: the longest time since a Unix time, in seconds, that this
-  node's own collector did not poll a device.
+  node's own collector did not poll a device;
+- ``polled ID SINCE``: what this node's own collector did with a device since a
+  Unix time, ``ping marked snmp counters``: its polls that carry ``PING``, those
+  of them that also carry ``MAINTENANCE``, the SNMP records that sent a request,
+  and the interface records with a counter (E.45 #1).
 
 Dependencies:
     vakr.adapters.sqlite.telemetry.vocab: The code of a poll that ran.
+    vakr.domain.quality: The flags of a Ping poll and of the Maintenance mark.
 
 Safety:
     Read-only.
@@ -32,6 +37,7 @@ from typing import Any
 
 from vakr.adapters.sqlite.telemetry.vocab import code_of
 from vakr.domain.enums import PollExecution
+from vakr.domain.quality import Quality
 
 TELEMETRY = "/var/lib/vakr/telemetry.db"
 METADATA = "/var/lib/vakr/metadata.db"
@@ -130,6 +136,65 @@ def gap(device_id: str, since: float) -> float:
     return max(two - one for one, two in itertools.pairwise(moments))
 
 
+def union(family: str, columns: str) -> str:
+    """Write a query of every table of one family, the partitions and the hot table.
+
+    Args:
+        family: A native family, such as ``obs_poll``.
+        columns: The columns to select.
+
+    Returns:
+        str: The query.
+
+    Raises:
+        sqlite3.Error: If the catalog can't be read.
+    """
+    catalog = "SELECT table_name FROM partition_catalog WHERE family = ?"
+    tables = [row["table_name"] for row in rows(TELEMETRY, catalog, family)]
+    # The names come from the database's own catalog.
+    return " UNION ALL ".join(f"SELECT {columns} FROM {table}"  # noqa: S608
+                              for table in [*tables, f"{family}_hot"])  # fmt: skip
+
+
+def polled(device_id: str, since: float) -> tuple[int, int, int, int]:
+    """Count what this node's own collector did with a device since a time (E.45 #1).
+
+    Args:
+        device_id: vakr's ID of it.
+        since: From when to count, as Unix time.
+
+    Returns:
+        tuple[int, int, int, int]: Its polls that carry ``PING``, those of them that also
+        carry ``MAINTENANCE``, the SNMP records that sent a request, and the interface
+        records with a counter.
+
+    Raises:
+        sqlite3.Error: If a database can't be read.
+        IndexError: If this node has no collector, or the device has no key yet.
+    """
+    own = rows(METADATA, "SELECT id FROM collector WHERE name = ?", socket.gethostname())[0]["id"]
+    keys = rows(TELEMETRY, """
+        SELECT (SELECT device_key FROM dict_device WHERE device_uuid = ?) AS device,
+               (SELECT collector_key FROM dict_collector WHERE collector_uuid = ?) AS collector""",
+        uuid.UUID(device_id).bytes, own)[0]  # fmt: skip
+    where = "collector_key = ? AND ts_us >= ?"
+    found = (keys["device"], keys["collector"], int(since * 1_000_000))
+    polls = union("obs_poll", "series_key, collector_key, ts_us, quality_flags")
+    requests = union("obs_snmp", "series_key, collector_key, ts_us, request_count")
+    samples = union("obs_iface", "device_key, collector_key, ts_us, in_octets")
+    flags = [row[0] for row in rows(TELEMETRY, f"""
+        SELECT quality_flags FROM ({polls}) WHERE series_key = ? AND {where}""", *found)]  # noqa: S608  # fmt: skip
+    snmp = rows(TELEMETRY, f"""
+        SELECT count(*) FROM ({requests})
+        WHERE series_key = ? AND {where} AND request_count > 0""", *found)  # noqa: S608  # fmt: skip
+    counters = rows(TELEMETRY, f"""
+        SELECT count(*) FROM ({samples})
+        WHERE device_key = ? AND {where} AND in_octets IS NOT NULL""", *found)  # noqa: S608  # fmt: skip
+    ping = [flag for flag in flags if flag & Quality.PING]
+    marked = [flag for flag in ping if flag & Quality.MAINTENANCE]
+    return len(ping), len(marked), snmp[0][0], counters[0][0]
+
+
 def main(argv: Sequence[str]) -> int:
     """Run one command.
 
@@ -154,6 +219,8 @@ def main(argv: Sequence[str]) -> int:
                 print(row["if_name"], row["carrier_circuit_id"], *rates, plain(row["circuit_hid"]))
         case ["gap", device_id, since]:
             print(f"{gap(device_id, float(since)):.0f}")
+        case ["polled", device_id, since]:
+            print(*polled(device_id, float(since)))
         case _:
             print(__doc__, file=sys.stderr)
             return 2

@@ -10,10 +10,12 @@ harness made, and asks hirdir's API on the loopback address:
   lines of ``[secrets]``;
 - ``tick NAME``, ``untick NAME``: vakr's box on a device;
 - ``rename NAME NEW``, ``retire NAME``: a change of a device;
+- ``watch NAME full|ping``: how a tool is to watch a device (hirdir 0.9.27 on);
 - ``replace NAME ADDRESS``: other hardware takes the place of a device, at
   another address;
 - ``seen``: per registration with vakr, tab-separated, ``name form status
-  external_id observed_status observed_at``;
+  external_id observed_status observed_at own_admin_state``; the last is
+  vakr's own state, ``None`` where hirdir has none or keeps none (before 0.9.27);
 - ``hid NAME``: the key of a device, a circuit, a site or a region in use;
 - ``interrupt``: wait until hirdir applies an import, and kill the process that does.
 
@@ -344,7 +346,8 @@ def seen(hirdir: Hirdir) -> None:
         print("\t".join(str(value) for value in (
             record.get("hostname") or record.get("name") or record["hid"],
             "stack" if one["group_hid"] else "single", one["status"], one["external_id"],
-            record["observed_status"], record["observed_at"])))  # fmt: skip
+            record["observed_status"], record["observed_at"],
+            one.get("own_admin_state"))))  # fmt: skip
 
 
 def interrupt() -> int:
@@ -389,10 +392,11 @@ def main(argv: Sequence[str]) -> int:
         case ["tick" | "untick" as what, *names] if names:
             for name in names:
                 tick(hirdir, name, what == "tick")
-        case ["rename", name, new]:
+        case ["rename" | "watch" as what, name, value]:
             route, record = hirdir.find(name)
+            field = "hostname" if what == "rename" else "watch"
             hirdir.ask("PATCH", f"{route}/{record['hid']}",
-                       {"row_version": record["row_version"], "hostname": new})  # fmt: skip
+                       {"row_version": record["row_version"], field: value})  # fmt: skip
         case ["retire", name]:
             route, record = hirdir.find(name)
             hirdir.ask("POST", f"{route}/{record['hid']}/retire",

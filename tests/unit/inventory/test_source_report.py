@@ -501,7 +501,7 @@ def test_meta023_a_report_never_leaves_some_out_unseen() -> None:
 def test_e45_vakrs_own_state_goes_to_a_hirdir_that_takes_it(version: str, takes: bool) -> None:
     """META-023, E.45 #13: a row gives vakr's own state once hirdir's bundle is 1.1.0 or later.
 
-    hirdir 0.9.27 and earlier refuse a whole file with a column that they don't know. A Ping
+    hirdir 0.9.26 and earlier refuse a whole file with a column that they don't know. A Ping
     device that nobody polled yet has no status, and its state goes all the same.
 
     Args:

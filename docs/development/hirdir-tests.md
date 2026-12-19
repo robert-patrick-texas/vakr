@@ -40,6 +40,7 @@ The phases run in this order, each from the state that the last one left (`tests
 | Joining | vakr polls three devices of its `inventory.toml`, one with a circuit that somebody typed. A person confirms the matches, pairs a region by hand, and applies the plan. Each device keeps its ID, credential and comment |
 | Polling | The new devices are polled, and the circuit between two of them lands on both ends. The matched device missed no poll |
 | Reporting | hirdir shows one device online, one unreachable, and one degraded because only east reaches it. It shows the stack as one device, and nothing of a device that only vakr has |
+| Ping and Maintenance | hirdir watches a device by ping only, and a person in vakr puts it in Maintenance. Ping counts on both nodes: each polls it by ICMP alone, with the Maintenance mark, and sends no SNMP request. hirdir holds vakr's Maintenance on the registration. Both are then set back, and SNMP polling starts again. Skipped with hirdir before 0.9.27 |
 | The timer | The hourly unit does nothing on west. With `review` it leaves the plan to a person. With `auto` the timer applies a new name by itself. The test lets it run each minute |
 | Replacing | Other hardware takes the place of a device, at another address. The old hardware answers no more. The device keeps its ID, graphs and circuit. No reading of the old hardware is reported for the new one |
 | Clearing a box | The device stops, and the report does not register it again. With the box ticked again, it goes on |

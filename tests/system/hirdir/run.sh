@@ -141,6 +141,7 @@ done
 joining
 polling_on
 reporting
+watching_by_ping
 by_the_timer
 replacing
 clearing

@@ -38,7 +38,7 @@ _GROUP_FORMS = frozenset({DeviceForm.STACK, DeviceForm.CLUSTER})
 _BY_ROW = {5: DEGRADED, 6: DEGRADED, 7: ONLINE, 8: ONLINE, 9: ONLINE, 10: ONLINE}
 """hirdir's word for each row of E.2 that has a device answer."""
 OWN_STATE_FROM = (1, 1, 0)
-"""The first version of the format that has vakr's own state (D-20). hirdir 0.9.27 and earlier
+"""The first version of the format that has vakr's own state (D-20). hirdir 0.9.26 and earlier
 refuse a whole file with a column that they don't know, so vakr waits for such a bundle."""
 
 

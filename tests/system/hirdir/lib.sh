@@ -58,7 +58,7 @@ says_quietly() { says "$@" 3>/dev/null; }  # for a wait: the text is missing at 
 fails() { ! "$@"; }
 in_hirdir() {
     # in_hirdir NAME FIELD VALUE: what hirdir shows of a device's registration with vakr.
-    # FIELD is 2 form, 3 status, 4 vakr's ID, 5 observed status, 6 its time.
+    # FIELD is 2 form, 3 status, 4 vakr's ID, 5 observed status, 6 its time, 7 vakr's own state.
     [ -n "$3" ] && [ "$(hirdir seen | awk -F'\t' -v name="$1" -v field="$2" '$1 == name {print $field}' | tail -1)" = "$3" ]
 }
 sync_once() {

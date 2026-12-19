@@ -33,6 +33,27 @@ reports() {
     # reports NODE NAME STATUS: send one, and look at the device in hirdir.
     on "$1" vakr inventory report && in_hirdir "$2" 5 "$3"
 }
+reports_state() {
+    # reports_state NODE NAME STATE: send one; hirdir holds vakr's own state on the registration.
+    on "$1" vakr inventory report && in_hirdir "$2" 7 "$3"
+}
+pinged() {
+    # pinged NODE ID SINCE: the node's collector polled the device by ICMP alone once since then.
+    local ping
+    read -r ping _ < <(node "$1" polled "$2" "$3") && [ "$ping" -ge 1 ]
+}
+icmp_alone() {
+    # icmp_alone NODE ID SINCE: two polls or more since then, each by ICMP alone and with the
+    # Maintenance mark, and not one SNMP request or interface counter.
+    local ping marked snmp counters
+    read -r ping marked snmp counters < <(node "$1" polled "$2" "$3") &&
+        [ "$ping" -ge 2 ] && [ "$marked" = "$ping" ] && [ "$snmp" = 0 ] && [ "$counters" = 0 ]
+}
+snmp_again() {
+    # snmp_again NODE ID SINCE: the node's collector sent the device an SNMP request since then.
+    local snmp
+    read -r _ _ snmp _ < <(node "$1" polled "$2" "$3") && [ "$snmp" -ge 1 ]
+}
 
 joining() {
     section "a vakr that runs already joins hirdir (META-019, #8 to #12, #28)"
@@ -93,6 +114,44 @@ reporting() {
     check "west reaches lab-rtr-04 again" nft_clear west lab_west
 }
 
+watching_by_ping() {
+    section "hirdir watches a device by ping only, and vakr puts it in Maintenance (META-021, META-023, E.45 #1, #11, #13)"
+    local id since version
+    version=$(dpkg-deb -f "$work/hirdir.deb" Version)
+    if dpkg --compare-versions "$version" lt 0.9.27; then
+        skip "the two states end to end" "hirdir $version has no Watch and refuses vakr's own state"
+        return 0
+    fi
+    id=$(node east get lab-rtr-01 id)
+    check "hirdir watches lab-rtr-01 by ping only" hirdir watch lab-rtr-01 ping
+    check "the plan is applied" applies east
+    check "vakr holds ping as hirdir's state" has east lab-rtr-01 source_admin_state ping
+    check "a person in vakr puts it in Maintenance" on east vakr device state maintenance lab-rtr-01
+    check "vakr's own state is Maintenance" has east lab-rtr-01 own_admin_state maintenance
+    check "Ping counts, the stricter of the two (#1)" has east lab-rtr-01 admin_state ping
+    since=$(date +%s)
+    for name in east west; do
+        check "$name: its collector takes the change" wait_until 180 pinged "$name" "$id" "$since"
+    done
+    since=$(date +%s)
+    for name in east west; do
+        check "$name: ICMP alone, with the Maintenance mark, no SNMP request" \
+            wait_until 120 icmp_alone "$name" "$id" "$since"
+    done
+    check "the report gives vakr's own state (#13)" \
+        on_sh east "vakr inventory report --dry-run | grep -qE '^  lab-rtr-01: .*; state maintenance\$'"
+    check "hirdir holds it on the registration" wait_until 60 reports_state east lab-rtr-01 maintenance
+    check "hirdir watches lab-rtr-01 in full again" hirdir watch lab-rtr-01 full
+    check "the plan is applied again" applies east
+    check "a person in vakr sets it Active again" on east vakr device state enabled lab-rtr-01
+    check "it is polled in full" has east lab-rtr-01 admin_state enabled
+    since=$(date +%s)
+    for name in east west; do
+        check "$name: SNMP polling starts again" wait_until 180 snmp_again "$name" "$id" "$since"
+    done
+    check "hirdir holds vakr's state as Active" wait_until 60 reports_state east lab-rtr-01 enabled
+}
+
 by_the_timer() {
     section "the hourly unit, under its hardening (META-022, #14, #19)"
     check "on west it does nothing, and succeeds" sync_once west
@@ -122,7 +181,7 @@ replacing() {
     check "hirdir replaces lab-rtr-03, at another address" hirdir replace lab-rtr-03 "${DEV_PREFIX}44"
     check "the old hardware answers no more" on sim ip addr del "${DEV_PREFIX}42/24" dev eth0
     check "before the apply, the report confirms it without a status" \
-        on_sh east "vakr inventory pull && vakr inventory report --dry-run | grep -qx '  lab-rtr-03: no status'"
+        on_sh east "vakr inventory pull && vakr inventory report --dry-run | grep -qxE '  lab-rtr-03: no status(; state enabled)?'"
     check "the unit applies it" sync_once east
     check "the device keeps its ID" same_device east lab-rtr-03 "$id"
     check "it has the key of the new hardware" has east lab-rtr-03 hid "$(hirdir hid lab-rtr-03)"

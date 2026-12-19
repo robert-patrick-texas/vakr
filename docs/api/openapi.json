@@ -1348,6 +1348,214 @@
         "title": "DashboardView",
         "type": "object"
       },
+      "DeclaredMemberOut": {
+        "description": "A member of a stack as hirdir records it.\n\nAttributes:\n    hid: The unit's key in hirdir.\n    position: Its number in the stack.\n    role: The role meant for it.\n    serial_number: Its serial number on record.\n    pid: Its product ID on record.\n    name: Its own name.",
+        "properties": {
+          "hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          }
+        },
+        "required": [
+          "hid",
+          "position",
+          "role",
+          "serial_number",
+          "pid",
+          "name"
+        ],
+        "title": "DeclaredMemberOut",
+        "type": "object"
+      },
+      "DeclaredOut": {
+        "description": "What hirdir declares of the hardware; read-only, ``null`` where hirdir gives none.\n\nAttributes:\n    vendor: The maker's name.\n    pid: The product ID.\n    model_name: The model's name for people.\n    catalog_entry_hid: The model's catalog entry in hirdir.\n    kind: What sort of thing the model is.\n    type: The model's type, such as ``switch``.\n    function: What the device does, such as ``access``.\n    serial_number: The serial number on record.\n    expected_members: For a stack: how many members it should have.\n    members: For a stack: its members on record.",
+        "properties": {
+          "catalog_entry_hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Entry Hid"
+          },
+          "expected_members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Members"
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "vendor",
+          "pid",
+          "model_name",
+          "catalog_entry_hid",
+          "kind",
+          "type",
+          "function",
+          "serial_number",
+          "expected_members",
+          "members"
+        ],
+        "title": "DeclaredOut",
+        "type": "object"
+      },
       "DeviceBatchIn": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/devices/batch``: the list and what each device takes.",
@@ -2416,7 +2624,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.",
         "properties": {
           "address": {
             "title": "Address",
@@ -2494,6 +2702,36 @@
               }
             ],
             "title": "Observed At"
+          },
+          "observed_pid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_serial_number": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "operator": {
             "anyOf": [
@@ -2764,6 +3002,137 @@
           "more"
         ],
         "title": "DeviceWidgetView",
+        "type": "object"
+      },
+      "EntryOut": {
+        "description": "One chassis(3) or stack(11) entry of ENTITY-MIB's physical table.\n\nAttributes:\n    index: ``entPhysicalIndex``: where the row is now, never identity.\n    entity_class: ``chassis`` or ``stack``.\n    descr: ``entPhysicalDescr``.\n    name: ``entPhysicalName``.\n    model_name: ``entPhysicalModelName``: on Cisco, the PID.\n    serial_number: ``entPhysicalSerialNum``.\n    software_rev: ``entPhysicalSoftwareRev``.\n    hardware_rev: ``entPhysicalHardwareRev``.\n    mfg_name: ``entPhysicalMfgName``.\n    contained_in: The parent's index; 0 for none.\n    position: The position in the parent; -1 for none.\n    reasons: Why each ``null`` text field is missing.",
+        "properties": {
+          "contained_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contained In"
+          },
+          "descr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descr"
+          },
+          "entity_class": {
+            "title": "Entity Class",
+            "type": "string"
+          },
+          "hardware_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardware Rev"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "mfg_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mfg Name"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "software_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Software Rev"
+          }
+        },
+        "required": [
+          "index",
+          "entity_class",
+          "descr",
+          "name",
+          "model_name",
+          "serial_number",
+          "software_rev",
+          "hardware_rev",
+          "mfg_name",
+          "contained_in",
+          "position",
+          "reasons"
+        ],
+        "title": "EntryOut",
         "type": "object"
       },
       "ErrorEnvelope": {
@@ -3209,6 +3578,245 @@
         "title": "GraphView",
         "type": "object"
       },
+      "HardwareChangeOut": {
+        "description": "One change of one value that a device reported.\n\nAttributes:\n    id: The change's ID; time-ordered.\n    set_name: The object set, such as ``entity-physical``.\n    object_name: The object, such as ``serial_num``.\n    row_index: Where the row was then (``0`` for a scalar); never identity.\n    old_value: The value before; ``null`` when it appeared.\n    new_value: The value after; ``null`` when it went.\n    source: What read it, such as ``discovery``.\n    changed_at: When the read that saw it ended (UTC).",
+        "properties": {
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "object_name": {
+            "title": "Object Name",
+            "type": "string"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "row_index": {
+            "title": "Row Index",
+            "type": "string"
+          },
+          "set_name": {
+            "title": "Set Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "set_name",
+          "object_name",
+          "row_index",
+          "old_value",
+          "new_value",
+          "source",
+          "changed_at"
+        ],
+        "title": "HardwareChangeOut",
+        "type": "object"
+      },
+      "HardwareDifference": {
+        "description": "One value that hirdir declares and the device reports otherwise (E.46).\n\nAttributes:\n    field: ``form``, ``pid``, ``serial_number`` or ``members`` (the count of members).\n    member: The stack member's number, or ``null`` for the device.\n    declared: What hirdir says.\n    observed: What the device reports.",
+        "properties": {
+          "declared": {
+            "title": "Declared",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "member",
+          "declared",
+          "observed"
+        ],
+        "title": "HardwareDifference",
+        "type": "object"
+      },
+      "HardwareHistory": {
+        "description": "``GET /api/v1/devices/{uuid}/hardware/history``: a device's changes, newest first.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    changes: At most 200 (E.46); empty for a device whose values never changed.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/HardwareChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "changes"
+        ],
+        "title": "HardwareHistory",
+        "type": "object"
+      },
+      "HardwareView": {
+        "description": "``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    source: The inventory source that declares its hardware, such as ``hirdir``;\n        ``null`` when none does.\n    form: The form hirdir declares.\n    observed_form: The form the device reports.\n    system: The system group.\n    entries: The chassis and stack entries, by index.\n    members: A stack's members, by switch number; empty without the switch table.\n    stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.\n    identity: The observed vendor, PID and serial number.\n    declared: hirdir's declared hardware.\n    differences: Each value declared and reported otherwise. A missing value\n        differs from nothing (E.46 #48 to #50).\n    reads: The last read of each set, by set name.\n    reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.",
+        "properties": {
+          "declared": {
+            "$ref": "#/components/schemas/DeclaredOut"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/HardwareDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "identity": {
+            "$ref": "#/components/schemas/IdentityOut"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "observed_form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reads": {
+            "items": {
+              "$ref": "#/components/schemas/SetReadOut"
+            },
+            "title": "Reads",
+            "type": "array"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "stack_ports": {
+            "items": {
+              "$ref": "#/components/schemas/StackPortOut"
+            },
+            "title": "Stack Ports",
+            "type": "array"
+          },
+          "system": {
+            "$ref": "#/components/schemas/SystemOut"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "source",
+          "form",
+          "observed_form",
+          "system",
+          "entries",
+          "members",
+          "stack_ports",
+          "identity",
+          "declared",
+          "differences",
+          "reads",
+          "reasons"
+        ],
+        "title": "HardwareView",
+        "type": "object"
+      },
       "HealthInfo": {
         "description": "``health/live``, ``health/ready``, and ``health/detail`` (SVC-004).\n\nAttributes:\n    status: ``ok``, ``ready``, ``degraded``, or ``not_ready``.\n    checks: Components; names and states only for anonymous callers.\n    version: The release (``health/detail`` only).\n    started_at: When the process became ready (``health/detail`` only).\n    collectors: Each collector's latest self-report (``health/detail`` only).",
         "properties": {
@@ -3458,6 +4066,67 @@
           "page"
         ],
         "title": "IdentityHistoryPage",
+        "type": "object"
+      },
+      "IdentityOut": {
+        "description": "What the device says it is: from its chassis, or a stack's active member.\n\nAttributes:\n    vendor: The maker's name (``entPhysicalMfgName``).\n    pid: The model name (``entPhysicalModelName``).\n    serial_number: The serial number (``entPhysicalSerialNum``).\n    enterprise_number: The arc after ``1.3.6.1.4.1.`` in ``sysObjectID``.\n    reasons: Why each ``null`` field is missing.",
+        "properties": {
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Number"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "vendor",
+          "pid",
+          "serial_number",
+          "enterprise_number",
+          "reasons"
+        ],
+        "title": "IdentityOut",
         "type": "object"
       },
       "InterestClass": {
@@ -4702,6 +5371,116 @@
         "title": "MarkerView",
         "type": "object"
       },
+      "MemberOut": {
+        "description": "One member switch of a stack: an entry of the device, never a device.\n\nAttributes:\n    switch_number: Its number; on Cisco the first number of its interfaces' names.\n    entity_index: Its chassis row in ENTITY-MIB.\n    role: ``master``, ``standby``, ``member`` or ``not_member``.\n    state: Its state, such as ``ready`` or ``provisioned``.\n    active: Whether it is the active switch: the master.\n    model: Its chassis's model name (the PID).\n    serial_number: Its chassis's serial number.\n    vendor: Its chassis's maker name.\n    mac: Its MAC address, colon-separated hex.\n    reasons: Why each ``null`` field is missing.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "entity_index": {
+            "title": "Entity Index",
+            "type": "integer"
+          },
+          "mac": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mac"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StackRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwitchState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "switch_number": {
+            "title": "Switch Number",
+            "type": "integer"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "switch_number",
+          "entity_index",
+          "role",
+          "state",
+          "active",
+          "model",
+          "serial_number",
+          "vendor",
+          "mac",
+          "reasons"
+        ],
+        "title": "MemberOut",
+        "type": "object"
+      },
+      "MissingReason": {
+        "description": "Why a value is ``None`` (DISC-008): never an empty string or a zero in its place.",
+        "enum": [
+          "not_read",
+          "unsupported",
+          "read_failed",
+          "blank",
+          "not_found"
+        ],
+        "title": "MissingReason",
+        "type": "string"
+      },
       "OperationOut": {
         "description": "One admin operation (API-011).\n\nAttributes:\n    id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.\n    kind: ``rediscovery``.\n    device_id: The device.\n    device_name: Its current display name; ``null`` if it cannot be read.\n    state: ``queued``, ``running``, ``succeeded``, ``failed``, or ``expired``.\n    requested_by: Username, ``local:<account>``, or ``cli:<login>``.\n    requested_at: When it was asked for (UTC).\n    started_at: When a collector claimed it.\n    finished_at: When it ended.\n    collector_id: The collector that ran it.\n    result: What a succeeded rediscovery found and changed.\n    error: Why a failed or expired operation did not succeed.",
         "properties": {
@@ -5166,6 +5945,16 @@
         ],
         "title": "PointView",
         "type": "object"
+      },
+      "PortState": {
+        "description": "A stack port's state (CISCO-STACKWISE-MIB ``cswStackPortOperStatus``, 1 to 3).",
+        "enum": [
+          "up",
+          "down",
+          "forced_down"
+        ],
+        "title": "PortState",
+        "type": "string"
       },
       "PositionLatency": {
         "description": "One position's latency evidence; positions are never merged (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    smoke_mode: What the distribution is (see the module docstring).\n    probes: Per-poll probes in ``probes`` mode, else empty.\n    probes_truncated: True when more polls existed than were returned.\n    median: Median RTT series (``us``), with the envelope when bucketed.\n    loss: Loss percentage series.\n    jitter: Jitter series (``us``).",
@@ -5646,6 +6435,17 @@
         "title": "ReachabilityStrategy",
         "type": "string"
       },
+      "ReadOutcome": {
+        "description": "How the last read of a set on a device went.",
+        "enum": [
+          "complete",
+          "partial",
+          "unsupported",
+          "failed"
+        ],
+        "title": "ReadOutcome",
+        "type": "string"
+      },
       "Reading": {
         "description": "One displayed value.\n\nAttributes:\n    text: What to print, such as ``\"12.3 Mb/s\"`` or ``\"—\"``.\n    value: Machine value behind the text; ``None`` when missing.\n    reason: Why the value is missing or unusable, in operator words.\n    stale: True when the value comes from stale evidence (E.3).",
         "properties": {
@@ -5677,6 +6477,12 @@
           "text"
         ],
         "title": "Reading",
+        "type": "object"
+      },
+      "Reasons": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/MissingReason"
+        },
         "type": "object"
       },
       "ReferenceView": {
@@ -6669,6 +7475,30 @@
         "title": "SessionInfo",
         "type": "object"
       },
+      "SetReadOut": {
+        "description": "When discovery last read one set from the device, and how it went.\n\nAttributes:\n    set_name: ``system``, ``entity-physical`` or ``cisco-stackwise``.\n    read_at: When the read began (UTC).\n    outcome: ``complete``, ``partial``, ``unsupported`` or ``failed``.",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/ReadOutcome"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "set_name": {
+            "title": "Set Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set_name",
+          "read_at",
+          "outcome"
+        ],
+        "title": "SetReadOut",
+        "type": "object"
+      },
       "SiteCreate": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/sites``.",
@@ -7218,6 +8048,70 @@
         "title": "SourceChoice",
         "type": "string"
       },
+      "StackPortOut": {
+        "description": "One stack port of a Cisco stack and its state (CISCO-STACKWISE-MIB, E.46 #65).\n\nAttributes:\n    if_index: How the device keys the port: never identity (invariant 6).\n    interface: The name of the interface with this ``ifIndex`` in vakr's last\n        discovery, for display only.\n    member: The switch number that the interface's name gives (E.46 #12).\n    state: ``up``, ``down`` or ``forced_down``.\n    reasons: Why each ``null`` field is missing.",
+        "properties": {
+          "if_index": {
+            "title": "If Index",
+            "type": "integer"
+          },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interface"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "if_index",
+          "interface",
+          "member",
+          "state",
+          "reasons"
+        ],
+        "title": "StackPortOut",
+        "type": "object"
+      },
+      "StackRole": {
+        "description": "A switch's role in a Cisco stack (CISCO-STACKWISE-MIB ``cswSwitchRole``).",
+        "enum": [
+          "master",
+          "member",
+          "not_member",
+          "standby"
+        ],
+        "title": "StackRole",
+        "type": "string"
+      },
       "StateCount": {
         "description": "How many devices show one status label (E.2).\n\nAttributes:\n    label: Status text, such as ``Down`` or ``Unknown — collector unavailable``.\n    bucket: ``attention``, ``active``, or ``offline``.\n    color: Display colour; never shown without the label and icon (12.8).\n    icon: Shape that differs per meaning.\n    count: Devices with this label.",
         "properties": {
@@ -7365,6 +8259,97 @@
           "severity"
         ],
         "title": "StatusView",
+        "type": "object"
+      },
+      "SwitchState": {
+        "description": "A stack member's state (CISCO-STACKWISE-MIB ``cswSwitchState``, 1 to 11).",
+        "enum": [
+          "waiting",
+          "progressing",
+          "added",
+          "ready",
+          "sdm_mismatch",
+          "ver_mismatch",
+          "feature_mismatch",
+          "new_master_init",
+          "provisioned",
+          "invalid",
+          "removed"
+        ],
+        "title": "SwitchState",
+        "type": "string"
+      },
+      "SystemOut": {
+        "description": "The system group as discovery last read it (DISC-004).\n\nAttributes:\n    descr: ``sysDescr``.\n    object_id: ``sysObjectID``, dotted decimal.\n    name: ``sysName``.\n    contact: ``sysContact``.\n    location: ``sysLocation``.\n    reasons: Why each ``null`` field is missing.",
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "descr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descr"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          }
+        },
+        "required": [
+          "descr",
+          "object_id",
+          "name",
+          "contact",
+          "location",
+          "reasons"
+        ],
+        "title": "SystemOut",
         "type": "object"
       },
       "TagChange": {
@@ -10090,6 +11075,174 @@
           }
         },
         "summary": "Change a device (admin, or operator for its state alone)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/api/v1/devices/{device_uuid}/hardware": {
+      "get": {
+        "description": "Return what the device reports of its hardware, beside what hirdir declares.",
+        "operationId": "hardware_api_v1_devices__device_uuid__hardware_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such device"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "A device's hardware, observed and declared",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/api/v1/devices/{device_uuid}/hardware/history": {
+      "get": {
+        "description": "Return the changes of what the device reports, newest first (E.46 #63).\n\nThe history has a route of its own: the view stays small for each refresh\nof the device page, and only a reader that asks gets up to 200 changes.",
+        "operationId": "hardware_history_api_v1_devices__device_uuid__hardware_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such device"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "A device's hardware changes, newest first",
         "tags": [
           "devices"
         ]

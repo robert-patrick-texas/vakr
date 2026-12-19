@@ -69,6 +69,8 @@ LIST_OF = {
     "Site": "sites",
     "Location": "locations",
     "Operator": "operators",
+    "Vendor": "vendors",
+    "CatalogEntry": "catalog_entries",
     "DeviceGroup": "device_groups",
     "Device": "devices",
     "Interface": "interfaces",
@@ -460,6 +462,7 @@ def check_values(bundle: Json, table: list[Json]) -> list[str]:
     errors += check_places(bundle)
     errors += check_sides(bundle)
     errors += check_members(bundle)
+    errors += check_catalog(bundle)
     errors += check_times(bundle)
     errors += check_rates(bundle)
     errors += check_addresses(bundle)
@@ -553,6 +556,50 @@ def check_members(bundle: Json) -> list[str]:
             errors.append(f"member: two units of group {group['id']!r} have one id")
         if dig(group, ("members", "role")).count("master") > 1:
             errors.append(f"member: group {group['id']!r} has two masters")
+    return errors
+
+
+def check_catalog(bundle: Json) -> list[str]:
+    """Check the rules of the catalog that JSON Schema cannot express (D-21, hirdir's P-337).
+
+    Args:
+        bundle: The bundle.
+
+    Returns:
+        One line per error.
+
+    Raises:
+        None.
+    """
+    errors: list[str] = []
+    numbers: dict[int, str] = {}
+    vendors = {v.get("id"): v for v in bundle.get("vendors", [])}
+    for vendor in vendors.values():
+        number = vendor.get("enterprise_number")
+        if number is not None and number in numbers:
+            errors.append(
+                f"catalog: vendors {numbers[number]!r} and {vendor['id']!r} have one enterprise number"
+            )
+        numbers.setdefault(number, vendor["id"])
+    held: dict[str, str] = {}
+    spelled: dict[tuple[str, str], str] = {}
+    for entry in bundle.get("catalog_entries", []):
+        number = vendors.get(entry.get("vendor_id"), {}).get("enterprise_number")
+        for identifier in entry.get("sys_object_ids", []):
+            if identifier in held:
+                errors.append(f"catalog: entries {held[identifier]!r} and {entry['id']!r} hold {identifier}")
+            held.setdefault(identifier, entry["id"])
+            if number is not None and not identifier.startswith(f"1.3.6.1.4.1.{number}."):
+                errors.append(
+                    f"catalog: entry {entry['id']!r} holds {identifier}, outside its vendor's number"
+                )
+        for name in [entry.get("pid", ""), *entry.get("pid_aliases", [])]:
+            key = (entry.get("vendor_id", ""), name.casefold())
+            if key in spelled and spelled[key] != entry["id"]:
+                errors.append(
+                    f"catalog: entries {spelled[key]!r} and {entry['id']!r} of one vendor share {name!r}"
+                )
+            spelled.setdefault(key, entry["id"])
     return errors
 
 

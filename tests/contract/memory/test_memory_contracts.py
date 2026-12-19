@@ -12,6 +12,8 @@ from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_dashboards import DashboardsContract
 from tests.contract.contract_interface_status import InterfaceStatusContract
+from tests.contract.contract_inventory_drop import InventoryDropContract
+from tests.contract.contract_inventory_values import InventoryValuesContract
 from tests.contract.contract_metadata_crud import MetadataCrudContract
 from tests.contract.contract_metadata_identity import MetadataIdentityContract
 from tests.contract.contract_metadata_lifecycle import MetadataLifecycleContract
@@ -97,3 +99,11 @@ class TestMemoryAcceptance(AcceptanceContract):
 
 class TestMemoryInterfaceStatus(InterfaceStatusContract):
     """E.6, E.35 interface status records on the in-memory telemetry store."""
+
+
+class TestMemoryInventoryValues(InventoryValuesContract):
+    """ADR-038, META-001, DISC-008: object-set values in memory."""
+
+
+class TestMemoryInventoryDrop(InventoryDropContract):
+    """ADR-038, E.46: dropping a set a device no longer takes, in memory."""

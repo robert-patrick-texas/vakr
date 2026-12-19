@@ -25,7 +25,7 @@ Run it when a change touches `[inventory.source]`, when hirdir has a new release
 |---|---|
 | `vakr-hirdir-hirdir` | hirdir's package behind nginx, at `https://hirdir.example.net/inventory`, as hirdir's install guide says |
 | `vakr-hirdir-east`, `vakr-hirdir-west` | vakr's package on a primary and its peer, booted with systemd, as in the [two-position tests](two-position-tests.md) |
-| `vakr-hirdir-sim` | snmpsim, for seven IOS XE devices. All have one community, so each can be a new device with the default credential |
+| `vakr-hirdir-sim` | snmpsim, for seven IOS XE devices. All have one community, so each can be a new device with the default credential. `lab-stk-01` is a Catalyst 9300 stack of three, and `lab-rtr-01` a router with ENTITY-MIB; the others have no ENTITY-MIB |
 
 The networks are `172.29.74.0/24` between the nodes and `172.29.75.0/24` to the devices. The test CA, the HTTPS in front of `vakr-api` and the node helpers come from the two-position harness.
 
@@ -40,6 +40,7 @@ The phases run in this order, each from the state that the last one left (`tests
 | Joining | vakr polls three devices of its `inventory.toml`, one with a circuit that somebody typed. A person confirms the matches, pairs a region by hand, and applies the plan. Each device keeps its ID, credential and comment |
 | Polling | The new devices are polled, and the circuit between two of them lands on both ends. The matched device missed no poll |
 | Reporting | hirdir shows one device online, one unreachable, and one degraded because only east reaches it. It shows the stack as one device, and nothing of a device that only vakr has |
+| Hardware | hirdir holds what vakr read from the devices (P-336): the PID and serial number of `lab-rtr-01`, each switch of the stack with its position and role, and no PID or serial number for a router with no ENTITY-MIB. `tests/system/hirdir/fleet.py` writes what hirdir is to show in `dist/hirdir-test/fleet/seen/` |
 | Ping and Maintenance | hirdir watches a device by ping only, and a person in vakr puts it in Maintenance. Ping counts on both nodes: each polls it by ICMP alone, with the Maintenance mark, and sends no SNMP request. hirdir holds vakr's Maintenance on the registration. Both are then set back, and SNMP polling starts again. Skipped with hirdir before 0.9.27 |
 | The timer | The hourly unit does nothing on west. With `review` it leaves the plan to a person. With `auto` the timer applies a new name by itself. The test lets it run each minute |
 | Replacing | Other hardware takes the place of a device, at another address. The old hardware answers no more. The device keeps its ID, graphs and circuit. No reading of the old hardware is reported for the new one |

@@ -386,8 +386,8 @@
     "I"
    ],
    "vakr": [
-    "observed chassis serial (ADR-038)",
-    "P"
+    "the declared serial number, read-only from hirdir's bundle; the observed chassis serial from ENTITY-MIB, sent to hirdir as observed_serial_number (ADR-038 phase 1a)",
+    "T"
    ],
    "sunstone": [
     "members' `serial_number` only (SI-06)",
@@ -445,8 +445,8 @@
     "I"
    ],
    "vakr": [
-    "catalog copy and observed model (ADR-038)",
-    "P"
+    "the declared vendor, PID, model name and catalog entry, read-only from hirdir's bundle; the observed PID from ENTITY-MIB, sent to hirdir as observed_pid (ADR-038 phase 1a). The catalog's copy comes in phase 1b",
+    "T"
    ],
    "sunstone": [
     "`devices[].platform` holds the model as free text",
@@ -529,8 +529,8 @@
     "I"
    ],
    "vakr": [
-    "the model's `kind` and `type`, matched by collection policies (ADR-038)",
-    "P"
+    "the declared `kind`, `type` and `function`, read-only from hirdir's bundle and matched by collection policies and object sets (ADR-038 phase 1a)",
+    "T"
    ],
    "sunstone": [
     "`kind`, `type` (SI-04)",
@@ -544,6 +544,43 @@
     "hirdir@8445eec:src/hirdir/db/models.py:265-266",
     "vakr@e72b2de:docs/adr/ADR-038-observed-hardware-and-object-sets.md:114",
     "sunstone@1e437de:docs/DECISIONS.md:178-181"
+   ]
+  },
+  {
+   "id": "device.catalog",
+   "concept": "The catalog: vendors, models, and how a tool recognizes a model",
+   "canonical": [
+    "Vendor.name",
+    "Vendor.aliases",
+    "Vendor.enterprise_number",
+    "CatalogEntry.vendor_id",
+    "CatalogEntry.pid",
+    "CatalogEntry.pid_aliases",
+    "CatalogEntry.model_name",
+    "CatalogEntry.kind",
+    "CatalogEntry.type",
+    "CatalogEntry.function",
+    "CatalogEntry.sys_object_ids"
+   ],
+   "hirdir": [
+    "`vendors` {`name`, `aliases`, `enterprise_number`}; `catalog_entries` {`pid`, `pid_aliases`, `model_name`, `kind`, `type`, `function`, `sys_object_ids`} (P-337); the bundle's catalog is planned",
+    "P"
+   ],
+   "vakr": [
+    "a copy in `metadata.db`, and the model recognized from it (ADR-038 phase 1b); a hand-written `/etc/vakr/catalog.toml` where there is no hirdir",
+    "P"
+   ],
+   "sunstone": [
+    "`kind`, `type` from the catalog (SI-04)",
+    "P"
+   ],
+   "mapping": "Decided 2026-12-17 (D-21): the catalog comes in the bundle, not from hirdir's API. hirdir's exporter writes it whole, every vendor and model in use, also for one audience: a device may be seen as a model that its record does not name. A consumer that reads no catalog passes it over.",
+   "tags": [
+    "gap"
+   ],
+   "evidence": [
+    "hirdir@8445eec:docs/decisions.md:548",
+    "vakr@e72b2de:docs/adr/ADR-038-observed-hardware-and-object-sets.md:56-74"
    ]
   },
   {
@@ -592,7 +629,7 @@
     "`device.own_admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), set in vakr by its people. vakr's report to hirdir sends it from vakr's next release, once hirdir's bundle is 1.1.0 or later",
     "I"
    ],
-   "mapping": "vakr's names. Decided 2026-12-17 (D-20): a person in vakr sets the device's state, whatever its source, and vakr reports it, so hirdir shows all five. It never changes hirdir's record. hirdir 0.9.27 and earlier refuse a report file with a column they don't know, so vakr sends it only when hirdir's bundle says 1.1.0 or later.",
+   "mapping": "vakr's names. Decided 2026-12-17 (D-20): a person in vakr sets the device's state, whatever its source, and vakr reports it, so hirdir shows all five. It never changes hirdir's record. hirdir 0.9.26 and earlier refuse a report file with a column they don't know, and 0.9.27 takes it. So vakr sends it only when hirdir's bundle says 1.1.0 or later.",
    "tags": [
     "gap"
    ],
@@ -762,8 +799,8 @@
     "I"
    ],
    "vakr": [
-    "members as seen, within the stack's device (ADR-038)",
-    "P"
+    "the units on record, read-only from hirdir's bundle; the members seen, within the stack's device, sent to hirdir as observed_members (ADR-038 phase 1a)",
+    "T"
    ],
    "sunstone": [
     "`groups[].members` (SI-06)",
@@ -829,13 +866,17 @@
     "`catalog_entries.sys_object_ids` (P-337)",
     "P"
    ],
-   "mapping": "Observed, never a key. A sysName that differs from the record's hostname is a finding: the switch that still sends its old name is one of sunstone's simulated drifts. vakr's diagnostic `vakr snmp discover` prints sysName and sysObjectID; nothing in vakr stores or serves them.",
+   "mapping": "Observed, never a key. A sysName that differs from the record's hostname is a finding: the switch that still sends its old name is one of sunstone's simulated drifts. vakr keeps sysName and sysObjectID from discovery, and compares sysName at the first match: its first label with the host name and the whole name with the FQDN, a proposal that a person confirms (ADR-038).",
    "tags": [
     "gap"
    ],
    "evidence": [
     "vakr@e72b2de:src/vakr/query/detail.py:10-12",
     "lldp-runner@7f74a82:src/lldp_runner/state.py:216"
+   ],
+   "vakr": [
+    "the system group, kept with its history; sysName compared at the first match (ADR-038 phase 1a)",
+    "T"
    ]
   },
   {

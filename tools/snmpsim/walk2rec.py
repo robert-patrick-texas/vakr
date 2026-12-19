@@ -18,7 +18,8 @@ prints enumerations as numbers):
 - ``STRING: text`` -> ``4``, or ``4x`` when the text cannot sit on one
   ``.snmprec`` line (newlines, ``|``, non-ASCII); ``""`` -> empty ``4``
 - ``STRING: 2:5e:1:0:0:1`` under a ``--hex-hint`` OID -> ``4x`` octets,
-  because a MIB DISPLAY-HINT (``ifPhysAddress``) printed the bytes as text
+  because a MIB DISPLAY-HINT (``ifPhysAddress``, ``cswSwitchMacAddress``)
+  printed the bytes as text
 - ``Hex-STRING:``, ``BITS:`` -> ``4x``; ``OID:`` -> ``6``; ``IpAddress:`` -> ``64``
 - ``Counter32:``, ``Gauge32:``, ``Counter64:`` -> ``65``, ``66``, ``70``
 - ``Timeticks: (123) 0:00:01.23`` or a bare number -> ``67``
@@ -48,7 +49,8 @@ from pathlib import Path
 
 from walk2rec_values import ConversionError, convert
 
-DEFAULT_HEX_HINTS = (".1.3.6.1.2.1.2.2.1.6",)  # ifPhysAddress (PhysAddress, hint "1x:")
+# ifPhysAddress (PhysAddress) and cswSwitchMacAddress (MacAddress), both with the hint "1x:".
+DEFAULT_HEX_HINTS = (".1.3.6.1.2.1.2.2.1.6", ".1.3.6.1.4.1.9.9.500.1.2.1.1.7")
 _RECORD = re.compile(r"^(\.?[0-9]+(?:\.[0-9]+)+) = (?:([A-Za-z][A-Za-z0-9 -]*?): ?)?(.*)$")
 
 
@@ -163,7 +165,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("-o", "--output", type=Path, help="output .snmprec (default: stdout)")
     parser.add_argument(
         "--hex-hint", action="append", default=None, metavar="OID",
-        help="OID prefix whose STRING values are colon-hex octets (default: ifPhysAddress)",
+        help="OID prefix whose STRING values are colon-hex octets "
+             "(default: ifPhysAddress and cswSwitchMacAddress)",
     )  # fmt: skip
     parser.add_argument("--strict", action="store_true", help="fail if any record is skipped")
     args = parser.parse_args(argv)

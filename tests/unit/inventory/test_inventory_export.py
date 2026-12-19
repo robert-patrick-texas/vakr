@@ -150,7 +150,8 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
     devices = exported(store, "csv", "devices")
     assert devices.splitlines()[0] == ("name,uuid,managed_by,address,site,credential,admin_state,"
                                        "interval,discovery_interval,reachability,address_family,"
-                                       "tags,groups,comment")  # fmt: skip
+                                       "tags,groups,comment,observed_vendor,observed_pid,"
+                                       "observed_serial_number")  # fmt: skip
     assert devices.splitlines()[2].startswith(
         f"edge1.example.net,{store.edge.id},file:inventory.toml,"
     )

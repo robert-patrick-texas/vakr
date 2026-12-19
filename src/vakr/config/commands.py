@@ -240,7 +240,11 @@ def write_defaults(args: argparse.Namespace) -> int:
     }
     if args.markdown:
         outputs["configuration.md"] = project.reference_markdown()
-    args.output.mkdir(parents=True, exist_ok=True)
+    from vakr.policy.object_sets_file import OBJECTS_DIR, packaged_set_files  # no import cycle
+
+    for name, text in packaged_set_files().items():  # the packaged object sets (ADR-038)
+        outputs[f"{OBJECTS_DIR}/{name}"] = text
+    (args.output / OBJECTS_DIR).mkdir(parents=True, exist_ok=True)
     for name, text in outputs.items():
         (args.output / name).write_text(text, encoding="utf-8")
         print(args.output / name)

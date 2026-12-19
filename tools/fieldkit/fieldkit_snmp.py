@@ -3,9 +3,10 @@
 """The ``snmp`` profile: bounded walks of the MIBs vakr discovers (FIELD-002).
 
 Discovery and simulator fixtures need real agent behaviour: what the
-system group says, how IF-MIB and ifXTable look on each platform, and which
+system group says, how IF-MIB and ifXTable look on each platform, which
 IP-MIB table (``ipAddressTable`` or the deprecated ``ipAddrTable``) the
-agent fills. For each listed device this profile runs one
+agent fills, and what ENTITY-MIB and CISCO-STACKWISE-MIB say of a chassis
+or a switch stack (ADR-038). For each listed device this profile runs one
 ``snmpbulkwalk -v2c -On -Ot -Oe -Cr10`` per subtree, then samples
 ``sysUpTime`` a second time at least ``--uptime-gap`` seconds after the
 first, so development can check the agent's tick rate (uptime
@@ -14,12 +15,16 @@ classification, section 8.8).
 Dependencies:
     fieldkit_snmpconf: Private net-snmp configuration holding the community.
     fieldkit_context: Run context, step log, and bundle.
+    fieldkit_walk: One walk, bounded in records and in time.
 
 Safety:
     Devices are walked one at a time with at most one request in flight,
-    with ``--device-pause`` between devices and a per-walk timeout, to
-    protect weak control planes. The community reaches net-snmp only
-    through the private ``snmp.conf``; it is never an argument.
+    with ``--device-pause`` between devices, to protect weak control
+    planes. Each walk stops at ``--max-walk-records`` records or
+    ``--walk-timeout`` seconds: the kit stops the walk program, so the
+    device gets no more requests. Only GET and GETBULK requests are sent.
+    The community reaches net-snmp only through the private
+    ``snmp.conf``; it is never an argument.
 
 Example:
     >>> parse_ticks(".1.3.6.1.2.1.1.3.0 = 214")
@@ -34,6 +39,7 @@ from typing import Any
 from fieldkit_context import Context
 from fieldkit_run import run_command
 from fieldkit_snmpconf import private_snmp_env
+from fieldkit_walk import bounded_walk
 
 WALKS = (
     ("system", "1.3.6.1.2.1.1"),
@@ -41,6 +47,9 @@ WALKS = (
     ("ifXTable", "1.3.6.1.2.1.31.1.1"),
     ("ipAddressTable", "1.3.6.1.2.1.4.34"),
     ("ipAddrTable", "1.3.6.1.2.1.4.20"),
+    # A chassis, and a switch stack's members (ADR-038): RFC 6933 and CISCO-STACKWISE-MIB.
+    ("entPhysicalTable", "1.3.6.1.2.1.47.1.1.1"),
+    ("cswStackInfo", "1.3.6.1.4.1.9.9.500.1.2"),
 )
 SYS_UPTIME = "1.3.6.1.2.1.1.3.0"
 _TICKS_RE = re.compile(r"= (?:Timeticks: )?\(?(\d+)\)?")
@@ -120,15 +129,20 @@ def _walk(
         None
     """
     name, oid = walk
+    member = f"snmp/{label}/{name}.txt"
     with ctx.steps.step(f"snmp.{label}.{name}") as record:
         argv = ["snmpbulkwalk", *_snmp_options(ctx), "-Cr10", device, oid]
-        result = run_command(argv, ctx.args.walk_timeout, env=env)
+        result = bounded_walk(argv, ctx.args.walk_timeout, ctx.args.max_walk_records, env)
         record["returncode"] = result.returncode
         record["records"] = sum(1 for line in result.stdout.splitlines() if line.startswith("."))
-        if not result.ok:
+        if result.truncated and not result.error:
+            # A limit, not a failure: the records before it are good fixtures.
+            record["note"] = f"stopped at {record['records']} records"
+            ctx.bundle.notes.append(f"{member}: stopped at {record['records']} records")
+        elif not result.ok:
             record["error"] = result.error or result.stderr.strip()[:200] or "no output"
         if result.stdout:
-            ctx.bundle.add_text(f"snmp/{label}/{name}.txt", result.stdout, kind="snmpwalk")
+            ctx.bundle.add_text(member, result.stdout, kind="snmpwalk")
 
 
 def _device(ctx: Context, device: str, env: dict[str, str]) -> None:

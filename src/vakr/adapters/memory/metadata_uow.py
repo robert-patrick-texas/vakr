@@ -28,6 +28,7 @@ from vakr.adapters.memory.metadata_interfaces import (
     MemoryAuditRepository,
     MemoryInterfaceRepository,
 )
+from vakr.adapters.memory.metadata_inventory_values import MemoryInventoryValueRepository
 from vakr.adapters.memory.metadata_kiosk import MemoryKioskTokenRepository
 from vakr.adapters.memory.metadata_operations import MemoryOperationRepository
 from vakr.adapters.memory.metadata_repos import MemoryDeviceRepository, MemoryTable
@@ -64,6 +65,7 @@ class MemoryUnitOfWork:
         replication_tokens: Partner nodes' pull tokens (E.13).
         dashboards: Custom dashboards.
         operations: Admin operations (E.32).
+        inventory_values: Object-set values, their reads and history (ADR-038).
     """
 
     def __init__(self, store: MemoryMetadataStore) -> None:
@@ -100,6 +102,7 @@ class MemoryUnitOfWork:
         self.replication_tokens = MemoryKioskTokenRepository(self._tx, "replication_token")
         self.dashboards = MemoryDashboardRepository(self._tx)
         self.operations = MemoryOperationRepository(self._tx)
+        self.inventory_values = MemoryInventoryValueRepository(self._tx)
 
     def change_counter(self) -> int:
         """Return the metadata change counter; see ``MetadataUnitOfWork``.

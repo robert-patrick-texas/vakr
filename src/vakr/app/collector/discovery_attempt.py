@@ -1,7 +1,8 @@
 """One discovery attempt: walk the agent, record the result, say what happened (DISC-001, DISC-009).
 
 ``attempt`` opens an SNMP session, runs ``vakr.discovery.discover``, and
-hands an answered result to inventory in a worker thread. It answers with
+hands an answered result to inventory in a worker thread. On the primary,
+the same session then reads the device's object sets (ADR-038). It answers with
 an ``Attempt``: ``ok`` with the new plan and, when inventory reports it,
 what the write changed; ``failed`` with the reason in operator words; or
 ``gone`` when inventory no longer knows the device. A manual rediscovery
@@ -29,6 +30,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, runtime_checkable
 
+from vakr.app.collector.discovery_sets import SetReadingInventory, read_sets
 from vakr.app.collector.inventory import InventorySource
 from vakr.app.collector.snmp_parts import snmp_target
 from vakr.collectors.snmp.config import SnmpConfig
@@ -126,8 +128,13 @@ async def attempt(
     try:
         async with factory.open(snmp_target(device, config.port), config.settings) as session:
             found = await discover(session, clock, config.settings.abandon_after)
+            if found.answered and isinstance(inventory, SetReadingInventory):  # the primary
+                reprobe = config.capability_reprobe_interval
+                await read_sets(inventory, session, clock, reprobe, device, found)
     except SnmpSessionError as exc:
         return Attempt(FAILED, exc.error.message)
+    except NotFoundError:
+        return Attempt(GONE, "removed from inventory")
     if not found.answered:
         return Attempt(FAILED, "the agent did not answer", found)
     now = clock.now_utc()

@@ -7,9 +7,10 @@ hold everything. Whether a bundle is older than the last one applied is for the
 pull to say, from ``Bundle.generated_at``.
 
 What vakr takes is checked, and so is every reference in it. What vakr passes
-over (locations, groups and their units, interfaces, links, observations) is
+over (locations, clusters, interfaces, links, observations, the catalog) is
 not, but for the keys that other records name: a mistake there changes nothing
-in vakr, so it stops no pull.
+in vakr, so it stops no pull. A stack's group is read: its units are the
+device's (ADR-038).
 
 Dependencies:
     decimal, json, re: Parsing, with each rate exactly as written.
@@ -62,8 +63,9 @@ NAMED = (
 TOP_FIELDS = frozenset({
     "contract", "contract_version", "producer", "generated_at", "mode", "audience", "since",
     "cursor", *NAMED, "interfaces", "links", "device_observations", "interface_observations",
-    "neighbor_observations", "tombstones",
+    "neighbor_observations", "tombstones", "vendors", "catalog_entries",
 })  # fmt: skip
+"""The bundle's own fields. vakr reads no catalog yet (ADR-038 phase 1b): it passes it over."""
 PRODUCER_FIELDS = frozenset({"system", "version", "instance", "time_zone"})
 
 _CONTRACT = re.compile(r"netops/exchange/([0-9]{1,9})")

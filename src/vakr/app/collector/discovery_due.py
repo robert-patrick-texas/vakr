@@ -22,9 +22,18 @@ The rules, in the order ``DiscoveryRunner`` applies them:
    Unix epoch, with ``offset`` from the E.11 hash. Rediscoveries are spread
    evenly over the interval and land at the same time of day across
    restarts, the way polling slots do (E.25 #1).
+5. **A device with a new address or a new hirdir key** (``replaced``) is
+   discovered within ``discovery_spread_s``, as a new device is, before the
+   rules above. It may be new hardware: what vakr read of it before no longer
+   counts for the report to hirdir, and its next slot may be a day away
+   (E.46 #60). A device that the first match joins to hirdir gets a key, so it
+   is discovered at once too, and so is one whose match is undone. The runner
+   compares with the device as it last knew it, which it keeps while the
+   device is out of discovery (the Ping state, no credential).
 
 Outcomes are kept in memory only. After a restart the grid and the
-first-discovery spread take over again.
+first-discovery spread take over again, so a change made while the
+collector was stopped waits for the device's slot.
 
 Dependencies:
     math: Ceiling division for the next slot.
@@ -84,6 +93,22 @@ def discoverable(target: PollTarget) -> bool:
     """
     no_snmp = target.strategy is ReachabilityStrategy.ICMP_ONLY
     return not no_snmp and target.device.credential_ref is not None
+
+
+def replaced(walked: Device, now: Device) -> bool:
+    """Tell whether a device has a new address or a new hirdir key since it was walked (rule 5).
+
+    Args:
+        walked: The device as discovery last knew it.
+        now: The device as inventory has it now.
+
+    Returns:
+        bool: True when the poll address or the hirdir key differs.
+
+    Raises:
+        None
+    """
+    return walked.polled_as != now.polled_as
 
 
 def clamp_discovery_interval(seconds: int) -> int:

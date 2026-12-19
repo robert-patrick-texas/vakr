@@ -155,7 +155,7 @@ def test_new_options_uses_previous_release_and_annotates(
 
 @pytest.mark.usefixtures("root")
 def test_defaults_template_and_usage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """``defaults`` renders the package set (CFGM-001), ``template`` the starter file (CFGM-005).
+    """``defaults`` renders the package set (CFGM-001, E.46), ``template`` the starter (CFGM-005).
 
     Args:
         tmp_path: Temporary directory.
@@ -175,9 +175,12 @@ def test_defaults_template_and_usage(tmp_path: Path, capsys: pytest.CaptureFixtu
         "config.toml.template",
         "configuration.md",
         "defaults.toml",
+        "objects",
         "options.toml",
     ]
     assert (out_dir / "defaults.toml").read_text() == project.defaults_text()
+    objects = sorted(p.name for p in (out_dir / "objects").iterdir())
+    assert objects == ["cisco-stackwise.toml", "entity-physical.toml"]
     capsys.readouterr()
     assert main(["config", "defaults", "--markdown"]) == 0
     assert capsys.readouterr().out == project.reference_markdown()

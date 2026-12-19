@@ -7,10 +7,11 @@ not enough: IP-MIB tables carry addresses inside the OID index
 (``ipAddrTable`` ``...4.20.1.<col>.a.b.c.d`` and ``ipAddressTable``
 ``...4.34.1.<col>.<type>.<len>.<bytes>``) and inside OID-valued pointers
 (``ipAddressPrefix``). This module parses ``snmpbulkwalk -On -Ot -Oe``
-records and rewrites indexes, pointers, ``ifPhysAddress``, and ``sysName``
+records and rewrites indexes, pointers, MAC addresses, and ``sysName``
 consistently; the free-text columns ``sysContact``, ``sysLocation``, and
-``ifAlias`` keep only classification keywords (META-012). Other strings,
-``sysDescr`` included, get the generic scrub.
+``ifAlias`` keep only classification keywords (META-012), and so do
+ENTITY-MIB's serial number, alias, asset ID, URIs and UUID (ADR-038). Other
+strings, ``sysDescr`` and ``entPhysicalName`` included, get the generic scrub.
 
 Dependencies:
     fieldkit_scrub: Generic text scrubbing and the host-name registry.
@@ -37,6 +38,11 @@ SYS_NAME = ".1.3.6.1.2.1.1.5.0"
 FREE_TEXT_EXACT = (".1.3.6.1.2.1.1.4.0", ".1.3.6.1.2.1.1.6.0")  # sysContact, sysLocation
 IF_ALIAS = ".1.3.6.1.2.1.31.1.1.1.18."
 IF_PHYS = ".1.3.6.1.2.1.2.2.1.6."
+ENT_ENTRY = ".1.3.6.1.2.1.47.1.1.1.1."  # entPhysicalEntry (RFC 6933)
+# entPhysicalSerialNum, Alias, AssetID, Uris and UUID name one unit, or hold what a person typed.
+FREE_TEXT_PREFIXES = (IF_ALIAS, *(f"{ENT_ENTRY}{column}." for column in (11, 14, 15, 18, 19)))
+MAC_PREFIXES = (IF_PHYS, ".1.3.6.1.4.1.9.9.500.1.2.1.1.7.")  # and cswSwitchMacAddress
+KEPT_PREFIXES = (f"{ENT_ENTRY}17.",)  # entPhysicalMfgDate: a date, whose octets text would break
 IP_ADDR_ENTRY = ".1.3.6.1.2.1.4.20.1."
 IP_ADDRESS_ENTRY = ".1.3.6.1.2.1.4.34.1."
 IP_PREFIX_ENTRY = ".1.3.6.1.2.1.4.32.1."
@@ -178,7 +184,7 @@ def _as_text(vtype: str, value: str, transform: Callable[[str], str]) -> tuple[s
 
 
 def _mac_value(s: Scrubber, vtype: str, value: str) -> tuple[str, str]:
-    """Pseudonymize an ``ifPhysAddress`` value in STRING or Hex-STRING form.
+    """Pseudonymize a MAC address value in STRING or Hex-STRING form.
 
     Args:
         s: The run's scrubber.
@@ -224,10 +230,12 @@ def _scrub_string(s: Scrubber, oid: str, vtype: str, value: str) -> tuple[str, s
     """
     if oid == SYS_NAME:
         return _as_text(vtype, value, s.p.hostname)
-    if oid in FREE_TEXT_EXACT or oid.startswith(IF_ALIAS):
+    if oid in FREE_TEXT_EXACT or oid.startswith(FREE_TEXT_PREFIXES):
         return _as_text(vtype, value, s.p.free_text)
-    if oid.startswith(IF_PHYS):
+    if oid.startswith(MAC_PREFIXES):
         return _mac_value(s, vtype, value)
+    if oid.startswith(KEPT_PREFIXES):
+        return vtype, value
     return _as_text(vtype, value, s.text)
 
 

@@ -14,7 +14,7 @@ The operator guide is [docs/operations/field-data.md](../../docs/operations/fiel
 | `fieldkit.toml` | Every project-specific value (names, version file, recipient, keywords, reachability URLs, application profile, inbox paths) |
 | `fieldkit.py` | Field kit entry point and command line |
 | `fieldkit_plan.py`, `fieldkit_collect.py` | Preflight, profile run, manifest, encryption, final line |
-| `fieldkit_host.py`, `fieldkit_snmp.py`, `fieldkit_paths.py`, `fieldkit_app.py` | The `host`, `snmp`, `paths`, and application profiles |
+| `fieldkit_host.py`, `fieldkit_snmp.py`, `fieldkit_walk.py`, `fieldkit_paths.py`, `fieldkit_app.py` | The `host`, `snmp`, `paths`, and application profiles; one walk, bounded in records and time |
 | `fieldkit_snmpconf.py` | Community handling: protected file or prompt, private `snmp.conf`, device and OID validation |
 | `fieldkit_mrtg.py`, `fieldkit_mrtgcfg.py`, `fieldkit_mrtgmodel.py`, `fieldkit_mrtgtarget.py` | The `mrtg` profile: MRTG configuration, `Target[]` forms, and MRTG's `.log` or RRD data |
 | `fieldkit_smokeping.py`, `fieldkit_smokecfg.py`, `fieldkit_smokemodel.py` | The `smokeping` profile: the Targets tree, probes, and RRD data |
@@ -47,7 +47,9 @@ The tests generate throwaway keys with `openssl`, put stand-ins for `snmpbulkwal
 - extraction rejects absolute paths, `..`, links, and devices;
 - a tampered bundle fails to decrypt;
 - pseudonyms are stable and keep the keywords;
-- no MRTG community, SNMPv3 credential, SmokePing probe password, or URL credential from the redaction corpus reaches a bundle, and pseudonymized MRTG and application tables still join.
+- no MRTG community, SNMPv3 credential, SmokePing probe password, or URL credential from the redaction corpus reaches a bundle, and pseudonymized MRTG and application tables still join;
+- the `snmp` profile walks ENTITY-MIB and CISCO-STACKWISE-MIB with GET and GETBULK alone, and each walk stops at `--max-walk-records` records and at `--walk-timeout`;
+- serial numbers, asset IDs, and stack switches' MAC addresses are pseudonymized, and a pseudonymized stack walk still converts with `tools/snmpsim/walk2rec.py` into the same OIDs and tags (`tests/simulators/snmp/test_stack_capture.py`).
 
 ## Reuse in another project
 

@@ -143,7 +143,7 @@ def test_community_never_in_argv_environment_or_bundle(snmp_env: dict[str, Path]
     assert code == 0
     assert all(TEST_COMMUNITY not in a for a in argv)
     calls = [json.loads(line) for line in snmp_env["log"].read_text().splitlines()]
-    assert len(calls) == 2 * (5 + 2)  # five walks and two uptime samples per device
+    assert len(calls) == 2 * (7 + 2)  # seven walks and two uptime samples per device
     for call in calls:
         assert all(TEST_COMMUNITY not in a for a in call["argv"])
         assert "-c" not in call["argv"]

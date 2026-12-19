@@ -103,6 +103,8 @@ class Rule:
         settings: Settings to apply, in ``SETTING_LIMITS`` order.
         annotations: Annotations to assign.
         description: Operator note.
+        object_sets_exclude: Object sets the rule leaves out of the devices it
+            matches (ADR-038).
     """
 
     name: str
@@ -114,6 +116,7 @@ class Rule:
     settings: tuple[tuple[str, SettingValue], ...]
     annotations: AnnotationAction
     description: str = ""
+    object_sets_exclude: tuple[str, ...] = ()
 
     @property
     def tier(self) -> Tier:

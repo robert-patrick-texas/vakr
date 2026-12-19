@@ -233,6 +233,9 @@ def interface_where(where: InterfaceFilter | None) -> Clause:
         parts.append(Clause(member, (w.tag_id.bytes,)))
     if w.is_wan_circuit is not None:
         parts.append(Clause("is_wan_circuit = ?", (int(w.is_wan_circuit),)))
+    if w.if_indexes is not None:
+        marks = ", ".join("?" * len(w.if_indexes))
+        parts.append(Clause(f"if_index IN ({marks})", tuple(sorted(w.if_indexes))))
     return every(parts)
 
 

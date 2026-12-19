@@ -11,7 +11,10 @@ Example:
 import asyncio
 import contextlib
 from collections.abc import AsyncGenerator
-from datetime import datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import cast
+from uuid import UUID
 
 import pytest
 
@@ -20,6 +23,7 @@ from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import FAST, lab
 from tests.unit.app.collector.col_fakes import make_device, make_target
 from vakr.app.collector.discovery import DiscoveryRunner
+from vakr.app.collector.discovery_attempt import OK
 from vakr.app.collector.discovery_due import (
     clamp_discovery_interval,
     discoverable,
@@ -27,6 +31,7 @@ from vakr.app.collector.discovery_due import (
     first_delay_s,
     next_slot_s,
     rediscovery_at_s,
+    replaced,
     retry_delay_s,
 )
 from vakr.app.collector.plans import PlanBook
@@ -38,7 +43,7 @@ from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
-from vakr.ports.clock import SystemClock
+from vakr.ports.clock import ManualClock, SystemClock
 from vakr.ports.snmp import SnmpSession, SnmpSessionFactory, SnmpSettings, SnmpTarget
 
 DAY = 86_400
@@ -299,3 +304,112 @@ def test_timings_refuse_spinning_cadences() -> None:
         ServiceTimings(discovery_concurrency=0)
     with pytest.raises(ValueError, match="override"):
         ServiceTimings(poll_interval_override_s=0)
+
+
+def _planned_runner() -> tuple[DiscoveryRunner, Device]:
+    """Build a runner for one device that has a plan from an earlier run, and place it.
+
+    Args:
+        None
+
+    Returns:
+        tuple: The runner, and the device as it placed it.
+
+    Raises:
+        None
+    """
+    clock, device = ManualClock(datetime(2026, 12, 1, tzinfo=UTC)), make_device(1)
+    plans = PlanBook()
+    plans.adopt(device.id, PollPlan(()), clock.now_utc())
+    factory = cast("SnmpSessionFactory", None)  # replan and settle open no session
+    runner = DiscoveryRunner(LabInventory([device]), factory, plans, clock, ServiceTimings(), "lab")
+    runner.replan([make_target(device)])
+    return runner, device
+
+
+@pytest.mark.parametrize("change", [{"poll_address": "192.0.2.99"}, {"hid": UUID(int=7)}],
+                         ids=["address", "key"])  # fmt: skip
+def test_e46_a_new_address_or_key_is_discovered_soon(change: dict) -> None:
+    """E.46 #60, DISC-002: maybe new hardware: walked within the spread, not at its next slot.
+
+    A read made at the old address or with the old key no longer counts for the report
+    to hirdir (E.46 #39), and the next slot may be a day away. A rename keeps the slot.
+
+    Args:
+        change: The new address, or hirdir's new key.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    spread = ServiceTimings().discovery_spread_s
+    runner, device = _planned_runner()
+    slot = runner.due_in(device.id)
+    assert slot is not None
+    assert slot > spread  # the grid of rule 4
+    runner.replan([make_target(replace(device, name="dev-renamed"))])
+    assert runner.due_in(device.id) == slot
+    new = replace(device, **change)
+    assert replaced(device, new)
+    runner.replan([make_target(new)])
+    soon = runner.due_in(device.id)
+    assert soon is not None
+    assert 0 <= soon < spread
+    runner.replan([make_target(new)])  # the next re-plan keeps it
+    assert runner.due_in(device.id) == soon
+
+
+def test_e46_a_key_changed_while_out_of_discovery_is_seen_on_return() -> None:
+    """E.46 #60, ICMP-014: a device back from the Ping state with a new key is walked soon.
+
+    hirdir may watch a device by ping alone while its unit is replaced. Back with
+    the same key, the device keeps its slot; back with a new one, it is rule 5.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    spread = ServiceTimings().discovery_spread_s
+    runner, device = _planned_runner()
+    slot = runner.due_in(device.id)
+    runner.replan([make_target(device, ReachabilityStrategy.ICMP_ONLY)])
+    assert runner.due_in(device.id) is None
+    runner.replan([make_target(device)])
+    assert runner.due_in(device.id) == slot
+    new = replace(device, hid=UUID(int=7))
+    runner.replan([make_target(new, ReachabilityStrategy.ICMP_ONLY)])
+    runner.replan([make_target(new)])
+    soon = runner.due_in(device.id)
+    assert soon is not None
+    assert 0 <= soon < spread
+
+
+def test_e46_a_walk_of_the_old_address_that_ends_late_keeps_the_new_one_soon() -> None:
+    """E.46 #60: a discovery that ran while the device changed leaves it due soon.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    spread = ServiceTimings().discovery_spread_s
+    runner, device = _planned_runner()
+    new = replace(device, hid=UUID(int=7))
+    runner.replan([make_target(new)])
+    runner._settle(make_target(device), OK, "")  # the walk of the old one ends after the re-plan
+    left = runner.due_in(device.id)
+    assert left is not None
+    assert 0 <= left < spread
+    runner._settle(make_target(new), OK, "")  # the walk of the new one
+    assert runner.due_in(device.id) == DAY

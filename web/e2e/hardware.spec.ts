@@ -1,0 +1,148 @@
+/**
+ * A device's Hardware part: what the device reports beside what hirdir declares (ADR-038,
+ * META-001, DISC-008, E.46).
+ *
+ * Every test uses the `hirdir` server. `core1` is a stack of three from hirdir, which records
+ * switch 2 with another serial number; its switch 3 went and came back (30 changes), and its
+ * interface `StackPort1/1` has a stack port's ifIndex. `edge-a` is a router with one chassis;
+ * `edge-b` answers no ENTITY-MIB (`tests/e2e/hardware.py`). The serial numbers are made up.
+ *
+ * @packageDocumentation
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+test('META-001, ADR-038: a stack shows its members and marks the one difference', async ({
+	page,
+	joined
+}) => {
+	await signIn(page, OPERATOR, joined.url);
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
+	await settled(page);
+	const part = page.getByTestId('hardware');
+	await expect(part.getByRole('heading', { name: 'Hardware' })).toBeVisible();
+	const compare = part.getByTestId('hardware-compare');
+	await expect(compare.locator('thead')).toContainText('hirdir');
+	const form = compare.locator('[data-row="Form"] td');
+	await expect(form.nth(0)).toHaveText('stack');
+	await expect(form.nth(1)).toHaveText('stack');
+	await expect(compare.locator('[data-row="Vendor"] td').nth(0)).toHaveText('— (left blank)');
+	await expect(compare.locator('[data-row="Vendor"] td').nth(1)).toHaveText('Cisco');
+	await expect(compare.locator('[data-row="Serial"]')).toContainText('FOC0000A101');
+	await expect(compare.getByText('Differs')).toHaveCount(0); // the stack itself agrees
+	const members = part.getByTestId('hardware-members');
+	await expect(members.locator('tbody tr')).toHaveCount(3);
+	await expect(members.locator('[data-member="1"]')).toContainText('master');
+	await expect(members.locator('[data-member="1"]')).toContainText('Yes');
+	const two = members.locator('[data-member="2"]');
+	await expect(two).toContainText('FOC0000A102');
+	await expect(two).toContainText('Differs');
+	await expect(two).toContainText('(hirdir: FOC0000Z102)');
+	await expect(members.getByText('Differs')).toHaveCount(1);
+	await expect(part.getByTestId('hardware-system')).toContainText('stack-1.example.net');
+	const scan = await new AxeBuilder({ page }).include('[data-testid="hardware"]').withTags(TAGS);
+	expect((await scan.analyze()).violations).toEqual([]);
+});
+
+test('DISC-008: a device with no ENTITY-MIB shows a dash and the reason, never a blank', async ({
+	page,
+	joined
+}) => {
+	await signIn(page, OPERATOR, joined.url);
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['edge-b']}`);
+	await settled(page);
+	const compare = page.getByTestId('hardware-compare');
+	await expect(compare.locator('thead')).not.toContainText('hirdir'); // vakr's own device
+	for (const row of ['Form', 'Vendor', 'PID', 'Serial']) {
+		await expect(compare.locator(`[data-row="${row}"] td`).first()).toHaveText('— (not supported)');
+	}
+	await expect(compare.locator('[data-row="Members"]')).toContainText('—');
+	await expect(page.getByTestId('hardware-members')).toHaveCount(0);
+	const contact = page.getByTestId('hardware-system').locator('dt:text-is("Contact") + dd');
+	await expect(contact).toHaveText('— (not found)');
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['edge-a']}`);
+	await settled(page);
+	await expect(page.getByTestId('hardware-compare').locator('[data-row="PID"]')).toContainText(
+		'C8300-1N1S-6T'
+	);
+});
+
+test('META-001, E.46 #65: a stack port is named by its interface, else by its ifIndex', async ({
+	page,
+	joined
+}) => {
+	await signIn(page, OPERATOR, joined.url);
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
+	await settled(page);
+	const ports = page.getByTestId('hardware-ports');
+	await expect(ports.getByText('Stack ports')).toBeVisible();
+	await expect(ports.locator('tbody tr')).toHaveCount(6);
+	const named = ports.locator('[data-port="63"]');
+	await expect(named.locator('th')).toHaveText('StackPort1/1');
+	await expect(named.locator('td').nth(0)).toHaveText('1');
+	await expect(named.locator('td').nth(1)).toHaveText('up');
+	const other = ports.locator('[data-port="64"]');
+	await expect(other.locator('th')).toHaveText('ifIndex 64');
+	await expect(other.locator('td').nth(0)).toHaveText('— (not found)');
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['edge-a']}`);
+	await settled(page);
+	await expect(page.getByTestId('hardware-compare')).toBeVisible();
+	await expect(page.getByTestId('hardware-ports')).toHaveCount(0);
+});
+
+test('E.46 #64: the changes show the newest 10, then all', async ({ page, joined }) => {
+	await signIn(page, OPERATOR, joined.url);
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
+	await settled(page);
+	const changes = page.getByTestId('hardware-changes');
+	await expect(changes.locator('tbody tr')).toHaveCount(10);
+	await expect(changes.locator('tbody tr').first()).toContainText('2026-12-0');
+	const serial = changes.locator('tbody tr', { hasText: 'serial_num' }).first();
+	await expect(serial.locator('td').nth(4)).toHaveText('—'); // it came back: no value before
+	await expect(serial.locator('td').nth(5)).toHaveText('FOC0000A103');
+	await page.getByRole('button', { name: 'Show all 30' }).click();
+	await expect(changes.locator('tbody tr')).toHaveCount(30);
+	await expect(changes.getByText('— (left blank)')).toHaveCount(2); // the stack's blank maker
+	const scan = await new AxeBuilder({ page }).include('[data-testid="hardware"]').withTags(TAGS);
+	expect((await scan.analyze()).violations).toEqual([]);
+	await page.getByRole('button', { name: 'Show the newest 10' }).click();
+	await expect(changes.locator('tbody tr')).toHaveCount(10);
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['edge-a']}`);
+	await settled(page);
+	await expect(page.getByTestId('hardware-changes-none')).toHaveText('None yet.');
+});
+
+test('E.46 #67: the device list shows the hardware columns when asked', async ({
+	page,
+	joined
+}) => {
+	await signIn(page, OPERATOR, joined.url);
+	await page.goto(`${joined.url}/devices`);
+	await settled(page);
+	const headers = page.locator('table thead th');
+	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(0); // off at first
+	await page.getByLabel('Show hardware').check();
+	await expect(page).toHaveURL(/columns=hardware/);
+	await settled(page);
+	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(1);
+	const at = async (header: string) =>
+		(await headers.allTextContents()).findIndex((h) => h.trim() === header) + 1;
+	const row = (name: string) => page.locator('table tbody tr', { hasText: name }).first();
+	await expect(row('core1').locator(`td:nth-child(${await at('PID')})`)).toHaveText('C9300-48P');
+	await expect(row('core1').locator(`td:nth-child(${await at('Serial')})`)).toHaveText(
+		'FOC0000A101'
+	);
+	await expect(row('core1').locator(`td:nth-child(${await at('Vendor')})`)).toHaveText(
+		/^—\s*\(left blank\)$/
+	);
+	await expect(row('edge-b').locator(`td:nth-child(${await at('PID')})`)).toHaveText(
+		/^—\s*\(not supported\)$/
+	);
+	await expect(page.getByTestId('ignored-parameters')).toHaveCount(0);
+	const scan = await new AxeBuilder({ page }).include('table').withTags(TAGS);
+	expect((await scan.analyze()).violations).toEqual([]);
+	await page.getByLabel('Show hardware').uncheck();
+	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(0);
+});

@@ -7,7 +7,8 @@ peer applies them in one transaction with deferred foreign keys:
   included, and an unchanged row is not touched (so the closed-review and
   never-deleted triggers stay quiet: nothing is ever deleted from them,
   here or on the primary);
-- membership tables (tags, groups) and dashboards mirror the snapshot:
+- membership tables (tags, groups), dashboards and the object-set store
+  (ADR-038: reads, values and their pruned history) mirror the snapshot:
   rows it no longer holds are removed;
 - regions are upserted, and a region the snapshot lacks is removed: the
   primary never deletes one, so it can only be left over from the peer's own
@@ -32,7 +33,7 @@ Safety:
 
 Example:
     >>> TABLES[0], len(TABLES)
-    (('tag', 'upsert'), 16)
+    (('tag', 'upsert'), 19)
 """
 
 import hashlib

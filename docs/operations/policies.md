@@ -340,6 +340,23 @@ How to read it:
 
 `--json` prints the same information as `{"explanations": [...]}`: `interface`, `decision`, `classification`, `rules` (with `decided_by` and every condition), and `values`. Durations are given in seconds.
 
+## Object sets: what vakr reads of a device's hardware
+
+An object set is a named list of SNMP objects that discovery reads from the devices it matches (ADR-038, Appendix E.46). vakr ships two: `entity-physical` (every device) and `cisco-stackwise` (a Cisco stack). [The SNMP guide](snmp.md#object-sets) says what each reads.
+
+A set matches on the facts of the device: `device`, `device_address`, `site`, `device_tags`, `device_groups`, and the hardware facts `vendor`, `enterprise_number`, `pid`, `catalog_entry_hid`, `kind`, `type`, `function`, `form`, `observed_form` and `sys_object_id`. Any rule may match on these facts too. The declared facts (`vendor`, `pid`, `catalog_entry_hid`, `kind`, `type`, `function`, `form`) come from hirdir alone; without hirdir they are unknown and match nothing.
+
+To stop vakr reading a set from some devices, add `object_sets_exclude` to a rule. Such a rule matches on device facts only:
+
+```toml
+[[interface_policy.rules]]
+name = "lab-no-stackwise"
+sites = ["lab-*"]
+object_sets_exclude = ["cisco-stackwise"]
+```
+
+At its next discovery the device's stored copy of that set is dropped; its history stays. `vakr policy explain` lists, after the interfaces of each device, each set and why the device takes it or not.
+
 ## Worked examples
 
 These follow the NetOps convention of labelling interfaces of interest `ISP`, `WAN`, or `UPLINK` in their descriptions.

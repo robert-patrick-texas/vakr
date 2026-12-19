@@ -1,8 +1,9 @@
 <!--
 @component
 The device list's controls (12.3): search; status, freshness, region, site, tag, group, collector,
-carrier, operator, and admin-state filters; retired devices; page size; density. Operators come
-from hirdir, so their filter shows only where a device has one (META-016).
+carrier, operator, and admin-state filters; retired devices; page size; density; and the
+hardware columns, off at first (E.46 #67). Operators come from hirdir, so their filter shows only
+where a device has one (META-016).
 
 Every control is a labelled native form control, so it is reachable and
 operable by keyboard. A change calls `onChange` with the whole filter set;
@@ -23,12 +24,14 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 		filters: DeviceQuery;
 		options: FilterOptions;
 		compact: boolean;
+		/** Shows the vendor, PID and serial number that each device reports. */
+		hardware: boolean;
 		/** The operators that run devices; hirdir gives them. */
 		operators: string[];
-		onChange: (next: DeviceQuery, compact: boolean) => void;
+		onChange: (next: DeviceQuery, compact: boolean, hardware: boolean) => void;
 	}
 
-	const { filters, options, compact, operators, onChange }: Props = $props();
+	const { filters, options, compact, hardware, operators, onChange }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let search = $state(filters.search ?? '');
 	// The address follows a moment later: Enter in a box changes that field, then submits the form.
@@ -55,7 +58,7 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 	 */
 	function set(patch: Partial<DeviceQuery>): void {
 		chosen = { ...chosen, ...patch };
-		onChange(chosen, compact);
+		onChange(chosen, compact, hardware);
 	}
 
 	/**
@@ -175,8 +178,15 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 			<input
 				type="checkbox"
 				checked={compact}
-				onchange={(e) => onChange(chosen, e.currentTarget.checked)}
+				onchange={(e) => onChange(chosen, e.currentTarget.checked, hardware)}
 			/> Compact rows
+		</label>
+		<label>
+			<input
+				type="checkbox"
+				checked={hardware}
+				onchange={(e) => onChange(chosen, compact, e.currentTarget.checked)}
+			/> Show hardware
 		</label>
 	</div>
 </form>

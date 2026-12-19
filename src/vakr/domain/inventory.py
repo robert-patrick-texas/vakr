@@ -233,3 +233,18 @@ class Device:
             None
         """
         return marked(self.own_admin_state, self.from_source.admin_state)
+
+    @property
+    def polled_as(self) -> tuple[str, UUID | None]:
+        """The address and the hirdir key: a new one of either may be new hardware (E.46 #39).
+
+        Args:
+            None
+
+        Returns:
+            tuple[str, UUID | None]: ``(poll_address, hid)``.
+
+        Raises:
+            None
+        """
+        return self.poll_address, self.hid

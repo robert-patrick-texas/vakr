@@ -7,7 +7,8 @@ collector and latest poll age, admin state, each position's own verdict.
 Summary: every fact the API gives (ICMP, latency and jitter, SNMP, agent
 uptime with its disclaimer, intervals, discovery, quality), warnings, and
 notes. Then, for admins only, "Rediscover now" with the newest manual
-rediscovery's progress or outcome (DISC-003). Then the reachability graph,
+rediscovery's progress or outcome (DISC-003). The Hardware part shows what the device
+reports beside what hirdir declares (ADR-038). Then the reachability graph,
 the interfaces (table or graph cards), and the device's open identity
 reviews. Facts from stale evidence say so.
 -->
@@ -22,6 +23,7 @@ reviews. Facts from stale evidence say so.
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
 	import { healthNotes, pageState } from '#lib/state/page-state.ts';
 	import { devicesHref, query as qs } from '#lib/links.ts';
+	import DeviceHardware from '#lib/components/DeviceHardware.svelte';
 	import DeviceInterfaces from '#lib/components/DeviceInterfaces.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import RangePicker from '#lib/components/RangePicker.svelte';
@@ -133,6 +135,8 @@ reviews. Facts from stale evidence say so.
 		</section>
 
 		<DeviceState deviceId={id} />
+
+		<DeviceHardware deviceId={id} {zone} />
 
 		{#if isAdmin()}
 			<p><a href="/devices/{id}/edit">Edit device</a></p>

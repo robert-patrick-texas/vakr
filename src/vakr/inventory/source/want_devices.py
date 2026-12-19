@@ -101,7 +101,8 @@ def _compare(draft: Draft, here: list[One]) -> None:
     asked = draft.matches.to_compare("device", draft.terms.fresh)
     new = [one.said for one in here if one.said.id in asked]
     ids = [found.id if (found := said.registration(draft.terms.audience)) else None for said in new]
-    found = devices_that_fit(zip(new, ids, strict=True), draft.free("device"))
+    found = devices_that_fit(zip(new, ids, strict=True), draft.free("device"),
+                             draft.stored.sys_names)  # fmt: skip
     draft.matches.compare("device", found)
 
 

@@ -22,6 +22,8 @@ Modules:
     snapshot: Bounded reads of inventory and current state.
     evidence: One collector's state to E.2 evidence and status.
     device_rows, interface_rows, detail: Rows and device-screen facts.
+    hardware, hardware_views: A device's hardware, observed and declared (ADR-038).
+    hardware_ports, hardware_history: A stack's ports by interface name, and the changes.
     views, detail_views: The view models.
     labels, text: Operator words and number formats.
     settings: Defaults and bounds (E.29).

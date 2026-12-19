@@ -16,7 +16,8 @@ Scenarios:
   telemetry view answers ``available: false`` and devices read "Unknown —
   telemetry unavailable", never Down (UI-014, UI-015, WEB-T07).
 - ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
-  few of its records (``tests.e2e.joined``, META-020).
+  few of its records (``tests.e2e.joined``, META-020), and the hardware of
+  three devices (``tests.e2e.hardware``, ADR-038).
 
 Dependencies:
     vakr.adapters.sqlite: Migrations and stores.
@@ -37,6 +38,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tests.e2e.hardware import seed_hardware
 from tests.e2e.joined import CONFIG as JOINED
 from tests.e2e.joined import join_hirdir
 from tests.e2e.metadata import Seeded, seed_metadata
@@ -186,6 +188,7 @@ def build_install(
     seeded = seed_metadata(paths.state_dir, anchor)
     if scenario == "hirdir":
         join_hirdir(paths.state_dir, seeded)
+        seed_hardware(paths.state_dir, seeded)
     create_accounts(paths, passwords, hashing or Passwords())
     collector = None
     if scenario != "no-telemetry":

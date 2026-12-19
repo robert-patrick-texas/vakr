@@ -29,11 +29,14 @@ Example:
     (True, False)
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
 from vakr.domain.enums import InterfaceLifecycle, ManagedByKind
+from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Site
+from vakr.domain.observed_identity import HARDWARE_SETS, device_hardware
 from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
@@ -45,6 +48,7 @@ from vakr.inventory.parse_fields import MAX_NAME
 from vakr.inventory.places import RegionNames, SiteNames
 from vakr.inventory.reads import all_devices, all_regions, all_sites, device_interfaces
 from vakr.inventory.snapshot import StoredDevice, StoredInterface
+from vakr.inventory.source.seen import stored_sets
 from vakr.ports.metadata import MetadataUnitOfWork
 
 __all__ = ["API_MANAGED", "OWNERS", "ExportError", "ExportSet", "keeps", "load_export"]
@@ -67,6 +71,8 @@ class ExportSet:
         interfaces: Interfaces by device name, then interface name.
         regions: Regions, parents before the regions inside them.
         names: The names of every stored region.
+        observed: Each device's observed vendor, PID and serial number, for the CSV's
+            information columns; ``None`` where the device reports none (ADR-038).
     """
 
     owner: str
@@ -75,6 +81,7 @@ class ExportSet:
     interfaces: tuple[StoredInterface, ...]
     regions: tuple[Region, ...]
     names: RegionNames
+    observed: Mapping[DeviceId, dict[str, str | None]] = field(default_factory=dict)
 
 
 def keeps(owner: str, managed_by: ManagedBy) -> bool:
@@ -147,6 +154,31 @@ def _device(
     return keeps(owner, d.managed_by), rows
 
 
+def _observed(uow: MetadataUnitOfWork, devices: Sequence[StoredDevice]
+              ) -> dict[DeviceId, dict[str, str | None]]:  # fmt: skip
+    """Read what the devices report of their hardware: one read for each 1,000 (E.46).
+
+    Args:
+        uow: The open unit of work.
+        devices: The exported devices: at most 5,000 (E.26).
+
+    Returns:
+        dict[DeviceId, dict[str, str | None]]: ``observed_vendor``, ``observed_pid`` and
+        ``observed_serial_number`` of each device.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    ids = [d.device.id for d in devices]
+    stored = stored_sets(uow, ids, HARDWARE_SETS)
+    found: dict[DeviceId, dict[str, str | None]] = {}
+    for device_id in ids:
+        i = device_hardware(stored.get(device_id, {})).identity
+        found[device_id] = {"observed_vendor": i.vendor, "observed_pid": i.pid,
+                            "observed_serial_number": i.serial_number}  # fmt: skip
+    return found
+
+
 def load_export(uow: MetadataUnitOfWork, owner: str, *, unannotated: bool = False) -> ExportSet:
     """Read and order everything one export lists.
 
@@ -182,4 +214,4 @@ def load_export(uow: MetadataUnitOfWork, owner: str, *, unannotated: bool = Fals
             why = f"more than {MAX_DEVICES} devices or {MAX_ANNOTATIONS} interfaces"
             raise ExportError(f"{why}; one import file holds no more (E.26); narrow with --owner")
     return ExportSet(owner, tuple(sites), tuple(devices), tuple(interfaces), tuple(regions),
-                     RegionNames(tree))  # fmt: skip
+                     RegionNames(tree), _observed(uow, devices))  # fmt: skip

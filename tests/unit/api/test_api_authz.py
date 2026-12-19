@@ -55,6 +55,8 @@ LEVELS = {
     ("GET", "/api/v1/devices/{device_uuid}/history/reachability"): VIEW,
     ("POST", "/api/v1/devices/{device_uuid}/rediscovery"): ADMIN,
     ("GET", "/api/v1/devices/{device_uuid}/record"): VIEW,
+    ("GET", "/api/v1/devices/{device_uuid}/hardware"): VIEW,
+    ("GET", "/api/v1/devices/{device_uuid}/hardware/history"): VIEW,
     ("POST", "/api/v1/devices"): ADMIN,
     ("PATCH", "/api/v1/devices/{device_uuid}"): ADMIN,
     ("DELETE", "/api/v1/devices/{device_uuid}"): ADMIN,

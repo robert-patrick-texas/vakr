@@ -126,6 +126,25 @@ def test_render_sorts_numerically(tmp_path: Path) -> None:
     assert walk2rec.main([str(SAMPLE / "ifXTable.txt"), "-o", str(out), "--strict"]) == 1
 
 
+def test_field002_stackwise_mac_is_octets_by_default(tmp_path: Path) -> None:
+    """A stack switch's MAC printed by its DISPLAY-HINT becomes octets with no option (E.46 #57).
+
+    Args:
+        tmp_path: Walk directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    walk = tmp_path / "cswStackInfo.txt"
+    walk.write_text(".1.3.6.1.4.1.9.9.500.1.2.1.1.7.1000 = STRING: 0:0:5e:0:53:1\n")
+    found, problems = walk2rec.convert_files([walk], HINTS)
+    assert problems == []
+    assert found == {"1.3.6.1.4.1.9.9.500.1.2.1.1.7.1000": ("4x", "00005e005301")}
+
+
 @pytest.mark.parametrize(
     ("kind", "value"),
     [("INTEGER", "up"), ("", "0:00:01.23"), ("Hex-STRING", "0G"), ("Weird", "x")],

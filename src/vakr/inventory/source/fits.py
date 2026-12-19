@@ -2,8 +2,10 @@
 
 Compared once, for records that don't carry each other's key yet (E.43 #8): a
 region by its path, else its name; a site by its code, else its name; a device
-by vakr's ID in hirdir's registration, else by its names and by its address.
-Capitals don't count. vakr's retired records are compared too.
+by vakr's ID in hirdir's registration, else by its names, its address and the
+``sysName`` that it reported: the first label with hirdir's host name, and the
+whole name with the FQDN (ADR-038 decision 5). Capitals don't count. vakr's
+retired records are compared too.
 
 The stronger key decides: a record of vakr's that one of hirdir's has by its
 path, its code or its ID is not compared by its name with the others (E.43 #9).
@@ -29,6 +31,7 @@ from vakr.domain.inventory import Device, Site
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
 from vakr.inventory.source.records import SourceDevice, SourceSite
+from vakr.inventory.source.seen import first_label
 
 type Found = dict[str, dict[UUID, str]]
 """By the key in hirdir of each new record: what agrees, by the record of vakr's that fits."""
@@ -83,7 +86,9 @@ def sites_that_fit(new: Iterable[SourceSite], free: Sequence[Site]) -> Found:
 
 
 def devices_that_fit(
-    new: Iterable[tuple[SourceDevice, str | None]], free: Sequence[Device]
+    new: Iterable[tuple[SourceDevice, str | None]],
+    free: Sequence[Device],
+    sys_names: Mapping[UUID, str] | None = None,
 ) -> Found:
     """Find the devices of vakr's that may be one of hirdir's.
 
@@ -91,23 +96,42 @@ def devices_that_fit(
         new: The devices of hirdir's that vakr has no record of, each with vakr's ID in
             hirdir's registration, if hirdir has one.
         free: vakr's devices that have no match yet.
+        sys_names: The ``sysName`` of vakr's devices, in small letters; none when absent.
 
     Returns:
-        Found: What agrees: the ID, else the names, the address, or both.
+        Found: What agrees: the ID, else the names, the address, ``sysName``, or several.
 
     Raises:
         None
     """
-    said = list(new)
+    said, reported = list(new), sys_names or {}
     strong = _agree({one.id: [("ID", known_as.lower())] for one, known_as in said if known_as},
                     {d.id: [("ID", str(d.id))] for d in free})  # fmt: skip
     return _then(strong, {one.id: list(_device_keys(one)) for one, _ in said},
-                 {d.id: [("name", d.name.casefold()), ("address", d.poll_address.casefold())]
-                  for d in free})  # fmt: skip
+                 {d.id: [("name", d.name.casefold()), ("address", d.poll_address.casefold()),
+                         *_sys_name_keys(reported.get(d.id))] for d in free})  # fmt: skip
+
+
+def _sys_name_keys(name: str | None) -> _Keys:
+    """List what a device's ``sysName`` is compared by (ADR-038 decision 5).
+
+    Args:
+        name: The ``sysName`` in small letters, or ``None``.
+
+    Yields:
+        tuple[str, object]: Its first label, for hirdir's host name, and the whole name, for
+        the FQDN.
+
+    Raises:
+        None
+    """
+    if name:
+        yield "sysName", ("host", first_label(name))
+        yield "sysName", ("fqdn", name)
 
 
 def _device_keys(one: SourceDevice) -> _Keys:
-    """List the names and the places of a device in hirdir.
+    """List the names and the places of a device in hirdir, and what a ``sysName`` meets.
 
     Args:
         one: The device.
@@ -122,6 +146,10 @@ def _device_keys(one: SourceDevice) -> _Keys:
         yield "name", name
     for place in {a.casefold() for a in (one.address, one.fqdn, one.hostname) if a}:
         yield "address", place
+    if one.hostname:
+        yield "sysName", ("host", one.hostname.casefold())
+    if one.fqdn:
+        yield "sysName", ("fqdn", one.fqdn.casefold().rstrip("."))
 
 
 def _agree(said: Mapping[str, Iterable[tuple[str, object]]],

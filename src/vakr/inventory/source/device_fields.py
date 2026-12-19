@@ -18,6 +18,7 @@ from vakr.domain.enums import AdminState, DeviceForm
 from vakr.domain.ids import DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.source import HIRDIR, FromSource
+from vakr.inventory.source.declared import declared
 from vakr.inventory.source.records import SourceDevice
 
 _FORMS = {form.value: form for form in DeviceForm}
@@ -47,6 +48,8 @@ def new_device(known_as: UUID | None, credential: str | None, now: datetime) -> 
 def from_source(one: SourceDevice, had: FromSource, state: AdminState | None) -> FromSource:
     """Return what hirdir alone says of a device (E.43 #4: a field left out keeps its value).
 
+    That includes the hardware that hirdir declares (ADR-038, E.46 #31).
+
     Args:
         one: The device in hirdir.
         had: What vakr has of it so far.
@@ -67,4 +70,5 @@ def from_source(one: SourceDevice, had: FromSource, state: AdminState | None) ->
         *(operator if "operator_id" in one.given else (had.operator_hid, had.operator)),
         form,
         state,
+        declared(one.hardware, had.hardware),
     )

@@ -24,6 +24,7 @@ from vakr.adapters.sqlite.metadata.audit import SqliteAuditRepository
 from vakr.adapters.sqlite.metadata.dashboards import SqliteDashboardRepository
 from vakr.adapters.sqlite.metadata.devices import SqliteDeviceRepository
 from vakr.adapters.sqlite.metadata.interfaces import SqliteInterfaceRepository
+from vakr.adapters.sqlite.metadata.inventory_values import SqliteInventoryValueRepository
 from vakr.adapters.sqlite.metadata.kiosk import SqliteKioskTokenRepository
 from vakr.adapters.sqlite.metadata.login_failures import SqliteLoginFailureRepository
 from vakr.adapters.sqlite.metadata.operations import SqliteOperationRepository
@@ -67,6 +68,7 @@ class SqliteUnitOfWork:
         replica: The replicated tables, exported and applied (MPOS-003).
         dashboards: Custom dashboards.
         operations: Admin operations (E.32).
+        inventory_values: Object-set values, their reads and history (ADR-038).
     """
 
     def __init__(self, pool: ConnectionPool, gate: WriterGate) -> None:
@@ -107,6 +109,7 @@ class SqliteUnitOfWork:
         self.replica = SqliteMetadataReplica(self._tx)
         self.dashboards = SqliteDashboardRepository(self._tx)
         self.operations = SqliteOperationRepository(self._tx)
+        self.inventory_values = SqliteInventoryValueRepository(self._tx)
 
     def change_counter(self) -> int:
         """Return the metadata change counter; see ``MetadataUnitOfWork``.

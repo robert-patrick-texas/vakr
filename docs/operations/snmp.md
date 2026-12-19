@@ -137,6 +137,20 @@ These are the standard objects of blueprint 9.4, from SNMPv2-MIB (RFC 3418), IF-
 | `ipAddressIfIndex`, `ipAddressType`, `ipAddressPrefix` | 1.3.6.1.2.1.4.34.1.3, .4, .5 | Integer, enum, OID | Discovery | IPv4 and IPv6; prefix length from the pointer into `ipAddressPrefixTable` (1.3.6.1.2.1.4.32); broadcast rows ignored | router `Gi0/0/0` (one IPv4, two IPv6) |
 | `ipAdEntIfIndex`, `ipAdEntNetMask` | 1.3.6.1.2.1.4.20.1.2, .3 | Integer, IpAddress | Discovery | IPv4 fallback when `ipAddressTable` has no IPv4 | `rtr-sim-009` (legacy variant) |
 
+## Object sets
+
+Each discovery on the primary also reads the device's object sets (ADR-038, Appendix E.46), in the same session:
+
+- **`system`**: the system group that discovery reads already. A blank value is kept as the device gave it, and shown as missing.
+- **`entity-physical`**: ENTITY-MIB's `entPhysicalTable` (RFC 6933), for every device. vakr walks the class column, keeps the chassis(3) and stack(11) rows, and reads the other columns of those rows by GET: name, description, model, serial number, maker, hardware and software revisions.
+- **`cisco-stackwise`**: CISCO-STACKWISE-MIB, for a Cisco device (`enterprise_number` 9) whose form, declared or seen, is `stack`. vakr walks the switch numbers, reads each switch's role, state and MAC address by GET, and walks the stack ports' states. Nothing else is read unless the switch table answers.
+
+The files are in `/opt/vakr/share/defaults/objects/`, read-only. [The policy guide](policies.md#object-sets-what-vakr-reads-of-a-devices-hardware) shows how to leave a set out.
+
+**Limits** (Appendix E.46): 32 objects in a set, 16 sets a device, 256 rows kept of each table object, 1,024 characters a value. A longer value is cut, and the read is marked partial. A walk stops at `snmp.max_walk_rows` (10,000 by default); that object then keeps the values it had, and the read is marked partial. A timeout does the same. If the walk that stops is of the class column or the switch numbers, which find the rows, vakr reads nothing more of the set. It keeps every value it had and marks the read failed. It does the same when the device doesn't answer a GET of those rows' other columns, so a switch never shows its new serial number beside its old model.
+
+**Capability memory** (DISC-009): when a device does not answer a set at all, such as a router with no stack table or a device with no ENTITY-MIB, vakr does not ask again until `snmp.capability_reprobe_interval` (7 days by default) has passed.
+
 ## The simulator, for development
 
 The repository includes a synthetic fleet shaped like the MVP reference workload: 80 IOS XE-like routers and 20 Catalyst-like switches, 1,600 up/up interfaces. It uses only documentation addresses (RFC 5737, RFC 3849) and `example.net` names. Communities are generated for every run and never stored in the repository.

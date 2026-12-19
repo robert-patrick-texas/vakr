@@ -8,7 +8,8 @@ name (7.7). Sortable headers ask the API for its other orders (name, site,
 age). Values from stale evidence say "(stale)" in text; a missing value
 says why. `onSelect` adds a labelled checkbox per row for bulk changes
 (E.37): every device takes a state (ADR-040); the API refuses a move or a
-retirement of a device that a file or hirdir manages (META-020).
+retirement of a device that a file or hirdir manages (META-020). `hardware` adds the vendor,
+PID and serial number that the device reports (ADR-038, E.46 #67).
 
 Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 -->
@@ -31,6 +32,8 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		selected?: string[];
 		/** Adds the selection column; called when a row's checkbox changes. */
 		onSelect?: (row: DeviceRow, on: boolean) => void;
+		/** Adds the vendor, PID and serial number that the device reports. */
+		hardware?: boolean;
 	}
 
 	const {
@@ -40,7 +43,8 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		compact = false,
 		caption = 'Devices',
 		selected = [],
-		onSelect
+		onSelect,
+		hardware = false
 	}: Props = $props();
 </script>
 
@@ -85,60 +89,78 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 {#snippet collector(r: DeviceRow)}<ReadingText reading={r.collector} compact />{/snippet}
 {#snippet tags(r: DeviceRow)}{r.tags.join(', ') || '—'}{/snippet}
 {#snippet interval(r: DeviceRow)}<ReadingText reading={r.interval} compact />{/snippet}
+{#snippet observed(reading: DeviceRow['observed_pid'])}
+	{#if reading}<span class="seen" title={reading.value === null ? undefined : reading.text}>
+			<ReadingText {reading} compact />
+		</span>{:else}—{/if}
+{/snippet}
+{#snippet vendor(r: DeviceRow)}{@render observed(r.observed_vendor)}{/snippet}
+{#snippet pid(r: DeviceRow)}{@render observed(r.observed_pid)}{/snippet}
+{#snippet serial(r: DeviceRow)}{@render observed(r.observed_serial_number)}{/snippet}
 
-<DataTable
-	{caption}
-	{rows}
-	{sort}
-	{onSort}
-	{compact}
-	rowKey={(r) => r.device_id}
-	columns={[
-		...(onSelect ? [{ id: 'select', header: 'Select', cell: pick }] : []),
-		{
-			id: 'status',
-			header: 'State',
-			cell: status,
-			sortKey: 'status',
-			sortDirection: 'ascending',
-			sortWords: 'Attention first, then Active, then Offline'
-		},
-		{
-			id: 'name',
-			header: 'Name',
-			cell: name,
-			sortKey: 'name',
-			sortDirection: 'ascending',
-			sortWords: 'A to Z'
-		},
-		{ id: 'address', header: 'Poll address', cell: address },
-		{
-			id: 'site',
-			header: 'Site',
-			cell: site,
-			sortKey: 'site',
-			sortDirection: 'ascending',
-			sortWords: 'A to Z, devices without a site last'
-		},
-		{ id: 'icmp', header: 'ICMP / loss', cell: icmp },
-		{ id: 'snmp', header: 'SNMP', cell: snmp },
-		{ id: 'uptime', header: 'Agent uptime', cell: uptime, numeric: true },
-		{ id: 'interfaces', header: 'Interfaces active/total', cell: interfaces, numeric: true },
-		{ id: 'last', header: 'Last poll', cell: lastPoll },
-		{
-			id: 'age',
-			header: 'Evidence age',
-			cell: age,
-			numeric: true,
-			sortKey: 'age',
-			sortDirection: 'descending',
-			sortWords: 'never observed and oldest first'
-		},
-		{ id: 'collector', header: 'Collector', cell: collector },
-		{ id: 'tags', header: 'Tags', cell: tags },
-		{ id: 'interval', header: 'Interval', cell: interval, numeric: true }
-	] satisfies Column<DeviceRow>[]}
-/>
+<!-- The table builds its columns once, so a change of `hardware` builds a new one. -->
+{#key hardware}
+	<DataTable
+		{caption}
+		{rows}
+		{sort}
+		{onSort}
+		{compact}
+		rowKey={(r) => r.device_id}
+		columns={[
+			...(onSelect ? [{ id: 'select', header: 'Select', cell: pick }] : []),
+			{
+				id: 'status',
+				header: 'State',
+				cell: status,
+				sortKey: 'status',
+				sortDirection: 'ascending',
+				sortWords: 'Attention first, then Active, then Offline'
+			},
+			{
+				id: 'name',
+				header: 'Name',
+				cell: name,
+				sortKey: 'name',
+				sortDirection: 'ascending',
+				sortWords: 'A to Z'
+			},
+			{ id: 'address', header: 'Poll address', cell: address },
+			...(hardware
+				? [
+						{ id: 'vendor', header: 'Vendor', cell: vendor },
+						{ id: 'pid', header: 'PID', cell: pid },
+						{ id: 'serial', header: 'Serial', cell: serial }
+					]
+				: []),
+			{
+				id: 'site',
+				header: 'Site',
+				cell: site,
+				sortKey: 'site',
+				sortDirection: 'ascending',
+				sortWords: 'A to Z, devices without a site last'
+			},
+			{ id: 'icmp', header: 'ICMP / loss', cell: icmp },
+			{ id: 'snmp', header: 'SNMP', cell: snmp },
+			{ id: 'uptime', header: 'Agent uptime', cell: uptime, numeric: true },
+			{ id: 'interfaces', header: 'Interfaces active/total', cell: interfaces, numeric: true },
+			{ id: 'last', header: 'Last poll', cell: lastPoll },
+			{
+				id: 'age',
+				header: 'Evidence age',
+				cell: age,
+				numeric: true,
+				sortKey: 'age',
+				sortDirection: 'descending',
+				sortWords: 'never observed and oldest first'
+			},
+			{ id: 'collector', header: 'Collector', cell: collector },
+			{ id: 'tags', header: 'Tags', cell: tags },
+			{ id: 'interval', header: 'Interval', cell: interval, numeric: true }
+		] satisfies Column<DeviceRow>[]}
+	/>
+{/key}
 
 <style>
 	.small {
@@ -147,5 +169,14 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	.positions {
 		display: grid;
 		margin-top: 0.15rem;
+	}
+	/* Text from a device: a long one is cut with "…" on screen, and kept whole in the title. */
+	.seen {
+		display: inline-block;
+		max-width: 16rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		vertical-align: top;
 	}
 </style>

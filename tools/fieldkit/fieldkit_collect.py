@@ -120,7 +120,10 @@ def _parameters(args: argparse.Namespace, plan: Plan) -> dict[str, Any]:
         "strict_x509": not args.no_strict_x509,
         "egress_test": not args.no_egress,
         "limits": {k: getattr(args, k) for k in ("time_budget", "max_bytes", "max_member_bytes")},
-        "snmp": {k: getattr(args, k) for k in ("walk_timeout", "device_pause", "snmp_timeout")},
+        "snmp": {
+            k: getattr(args, k)
+            for k in ("walk_timeout", "max_walk_records", "device_pause", "snmp_timeout")
+        },
         "compare": {
             k: getattr(args, k) for k in ("compare_hours", "max_targets", "acceptance_max_rows")
         },

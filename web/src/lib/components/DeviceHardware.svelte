@@ -1,0 +1,234 @@
+<!--
+@component
+A device's hardware on its page (ADR-038, META-001, DISC-008): what the device reports beside
+what hirdir declares, each difference marked, a stack's members and stack ports as tables, the
+system group, and the changes (E.46 #64). A missing value shows "—" and a short reason, never an
+empty cell. A stack port is named by the interface that has its ifIndex in the last discovery,
+for display only, else "ifIndex N" (E.46 #65).
+
+Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
+-->
+<script lang="ts">
+	import { createQuery } from '@tanstack/svelte-query';
+	import type { HardwareView, MissingReason } from '#lib/api/types.ts';
+	import { hardwareQuery } from '#lib/query/reads.ts';
+	import HardwareChanges from './HardwareChanges.svelte';
+	import StatusBadge from './StatusBadge.svelte';
+
+	interface Props {
+		/** The device's UUID. */
+		deviceId: string;
+		/** The master time zone, for the changes. */
+		zone: string;
+	}
+
+	/** Each reason in a few words: the words of `vakr.query.hardware.REASON_WORDS`. */
+	const REASONS: Record<MissingReason, string> = {
+		not_read: 'not read yet',
+		unsupported: 'not supported',
+		read_failed: 'read failed',
+		blank: 'left blank',
+		not_found: 'not found'
+	};
+
+	const SYSTEM = [
+		['Name', 'name'],
+		['Description', 'descr'],
+		['Object ID', 'object_id'],
+		['Contact', 'contact'],
+		['Location', 'location']
+	] as const;
+
+	const { deviceId, zone }: Props = $props();
+	const hw = createQuery(() => hardwareQuery(deviceId));
+
+	/**
+	 * Say why a value is missing.
+	 *
+	 * @param reasons - The reasons of a part of the answer.
+	 * @param key - The field.
+	 * @returns Such as "left blank", or `null` when there is no reason.
+	 */
+	function why(reasons: Partial<Record<string, MissingReason>>, key: string): string | null {
+		const reason = reasons[key];
+		return reason ? REASONS[reason] : null;
+	}
+
+	/**
+	 * Find what hirdir declares otherwise than the device reports.
+	 *
+	 * @param v - The answer.
+	 * @param field - `form`, `pid`, `serial_number` or `members`.
+	 * @param member - The member's switch number, or `null` for the device.
+	 * @returns The declared value, or `null` when the two agree or one is missing.
+	 */
+	function differs(v: HardwareView, field: string, member: number | null): string | null {
+		return v.differences.find((d) => d.field === field && d.member === member)?.declared ?? null;
+	}
+
+	/**
+	 * The rows that compare the two sides.
+	 *
+	 * @param v - The answer.
+	 * @returns Label, observed value, its reason, declared value, and the field compared.
+	 */
+	function rows(v: HardwareView) {
+		const i = v.identity;
+		const seen = v.members.filter((m) => m.role !== 'not_member').length;
+		return [
+			['Form', v.observed_form, why(v.reasons, 'observed_form'), v.form, 'form'],
+			['Vendor', i.vendor, why(i.reasons, 'vendor'), v.declared.vendor, null],
+			['PID', i.pid, why(i.reasons, 'pid'), v.declared.pid, 'pid'],
+			[
+				'Serial',
+				i.serial_number,
+				why(i.reasons, 'serial_number'),
+				v.declared.serial_number,
+				'serial_number'
+			],
+			[
+				'Members',
+				v.members.length ? String(seen) : null,
+				null,
+				v.declared.expected_members?.toString() ?? null,
+				'members'
+			]
+		] as const;
+	}
+</script>
+
+{#snippet value(text: string | null | undefined, reason: string | null)}
+	{#if text !== null && text !== undefined}{text}{:else if reason}<span class="muted">
+			— ({reason})
+		</span>{:else}—{/if}
+{/snippet}
+
+{#snippet mark(declared: string | null)}
+	{#if declared !== null}
+		<StatusBadge small color="amber" icon="▲" label="Differs" />
+	{/if}
+{/snippet}
+
+{#if hw.data}
+	{@const v = hw.data}
+	<section class="card" aria-labelledby="hardware-h" data-testid="hardware">
+		<h2 id="hardware-h">Hardware</h2>
+		<div class="table-wrap">
+			<table class="density-compact" data-testid="hardware-compare">
+				<caption class="sr-only">
+					What the device reports{v.source ? `, beside ${v.source}` : ''}
+				</caption>
+				<thead>
+					<tr>
+						<th scope="col"><span class="sr-only">Value</span></th>
+						<th scope="col">Device</th>
+						{#if v.source}<th scope="col">{v.source}</th>{/if}
+						<th scope="col"><span class="sr-only">Difference</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each rows(v) as [label, seen, reason, said, field] (label)}
+						{@const other = field ? differs(v, field, null) : null}
+						<tr data-row={label} class:differs={other !== null}>
+							<th scope="row">{label}</th>
+							<td>{@render value(seen, reason)}</td>
+							{#if v.source}<td>{@render value(said, null)}</td>{/if}
+							<td>{@render mark(other)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+
+		{#if v.members.length}
+			<div class="table-wrap">
+				<table class="density-compact" data-testid="hardware-members">
+					<caption>Stack members</caption>
+					<thead>
+						<tr>
+							<th scope="col">Switch</th>
+							<th scope="col">Role</th>
+							<th scope="col">State</th>
+							<th scope="col">Model</th>
+							<th scope="col">Serial</th>
+							<th scope="col">Active</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each v.members as m (m.switch_number)}
+							{@const pid = differs(v, 'pid', m.switch_number)}
+							{@const serial = differs(v, 'serial_number', m.switch_number)}
+							<tr data-member={m.switch_number}>
+								<th scope="row">{m.switch_number}</th>
+								<td>{@render value(m.role, why(m.reasons, 'role'))}</td>
+								<td>{@render value(m.state, why(m.reasons, 'state'))}</td>
+								<td>
+									{@render value(m.model, why(m.reasons, 'model'))}
+									{#if pid !== null}{@render mark(pid)}
+										<span class="muted">({v.source}: {pid})</span>{/if}
+								</td>
+								<td>
+									{@render value(m.serial_number, why(m.reasons, 'serial_number'))}
+									{#if serial !== null}{@render mark(serial)}
+										<span class="muted">({v.source}: {serial})</span>{/if}
+								</td>
+								<td>{m.active ? 'Yes' : 'No'}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+
+		{#if v.stack_ports.length}
+			<div class="table-wrap">
+				<table class="density-compact" data-testid="hardware-ports">
+					<caption>Stack ports</caption>
+					<thead>
+						<tr>
+							<th scope="col">Switch</th>
+							<th scope="col">Port</th>
+							<th scope="col">State</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each v.stack_ports as p (p.if_index)}
+							<tr data-port={p.if_index}>
+								<td>{@render value(p.member?.toString(), why(p.reasons, 'member'))}</td>
+								<th scope="row">{p.interface ?? `ifIndex ${p.if_index}`}</th>
+								<td>{@render value(p.state, why(p.reasons, 'state'))}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+
+		<h3 class="sub">System</h3>
+		<dl class="facts" data-testid="hardware-system">
+			{#each SYSTEM as [label, key] (key)}
+				<dt>{label}</dt>
+				<dd>{@render value(v.system[key], why(v.system.reasons, key))}</dd>
+			{/each}
+		</dl>
+		{#key deviceId}
+			<HardwareChanges {deviceId} {zone} />
+		{/key}
+	</section>
+{/if}
+
+<style>
+	.differs th,
+	.differs td {
+		background: var(--amber-bg);
+	}
+	.sub {
+		font-size: 1rem;
+		margin: 0.8rem 0 0.3rem;
+	}
+	caption {
+		text-align: left;
+		font-weight: 600;
+		padding: 0.6rem 0 0.2rem;
+	}
+</style>

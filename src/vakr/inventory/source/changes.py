@@ -22,6 +22,7 @@ from vakr.domain.inventory import Device, Site
 from vakr.domain.source import HIRDIR, POLLED
 from vakr.inventory.plan_model import diff
 from vakr.inventory.source.circuit_notes import interface_details
+from vakr.inventory.source.declared import declared_pairs
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.plan_model import SourceChange, Step
 from vakr.inventory.source.want_places import region_path
@@ -174,6 +175,7 @@ def _device(draft: Draft, record: Device) -> SourceChange | None:
         ("operator", had.operator, said.operator), ("form", had.form, said.form),
         ("hirdir's state", had.admin_state, said.admin_state),
         ("vakr's state", stored.own_admin_state, record.own_admin_state), _owner(stored, record),
+        *declared_pairs(had.hardware, said.hardware),
     ])  # fmt: skip
     return SourceChange(_step(stored, record), "device", record.name, record, stored, details)
 

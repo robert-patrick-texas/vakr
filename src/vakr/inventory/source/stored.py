@@ -3,9 +3,12 @@
 Every region, site and device is read, retired ones too, because a record that
 ended may come back, and because its name is still taken. Of the interfaces
 only those of the devices with a key in hirdir are read: circuits land there.
+Of the devices that are vakr's own, the ``sysName`` that each reported is read,
+for the first match (E.43 #8).
 
 Dependencies:
     vakr.inventory.reads: Bounded lists.
+    vakr.inventory.source.seen: What discovery stored, a page at a time.
 
 Safety:
     Reads only, inside the caller's unit of work.
@@ -25,6 +28,7 @@ from vakr.domain.inventory import Device, Site
 from vakr.domain.regions import Region
 from vakr.domain.source import HIRDIR
 from vakr.inventory.reads import all_devices, all_regions, all_sites, device_interfaces
+from vakr.inventory.source.seen import sys_names
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
@@ -37,12 +41,14 @@ class Stored:
         sites: The sites.
         devices: The devices.
         interfaces: The interfaces in use of each device that has a key in hirdir.
+        sys_names: The ``sysName`` of each device that is vakr's own, in small letters.
     """
 
     regions: dict[UUID, Region] = field(default_factory=dict)
     sites: dict[UUID, Site] = field(default_factory=dict)
     devices: dict[UUID, Device] = field(default_factory=dict)
     interfaces: dict[UUID, tuple[Interface, ...]] = field(default_factory=dict)
+    sys_names: dict[UUID, str] = field(default_factory=dict)
 
 
 def in_use(record: Region | Site | Device) -> bool:
@@ -99,5 +105,6 @@ def load_stored(uow: MetadataUnitOfWork) -> Stored:
                     if i.lifecycle is not InterfaceLifecycle.RETIRED)
         for d in devices if d.hid is not None
     }  # fmt: skip
+    own = [d.id for d in devices if d.managed_by != HIRDIR]
     return Stored({r.id: r for r in all_regions(uow)}, {s.id: s for s in all_sites(uow)},
-                  {d.id: d for d in devices}, interfaces)  # fmt: skip
+                  {d.id: d for d in devices}, interfaces, dict(sys_names(uow, own)))  # fmt: skip

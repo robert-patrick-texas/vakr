@@ -9,9 +9,16 @@ Example:
 """
 
 from tests.unit.policy.policy_fixtures import defaults, edge, rules
-from vakr.domain.enums import IfOperStatus, InterestClass
+from vakr.domain.enums import DeviceForm, IfOperStatus, InterestClass
 from vakr.policy.engine import decide, explain
-from vakr.policy.facts import Annotations, Circuit, InterfaceFacts, MatchField, field_values
+from vakr.policy.facts import (
+    Annotations,
+    Circuit,
+    HardwareFacts,
+    InterfaceFacts,
+    MatchField,
+    field_values,
+)
 from vakr.policy.keywords import KeywordSet
 from vakr.policy.resolve import resolve
 from vakr.policy.rules import Policy
@@ -299,6 +306,18 @@ def test_every_match_field_reads_its_fact() -> None:
         physical=None,
         annotations=Annotations(tags=("carrier-x",)),
         circuit=Circuit(carrier="Carrier-X", carrier_circuit_id="ABC12345"),
+        hardware=HardwareFacts(
+            "Cisco",
+            9,
+            "C8300-1N1S-6T",
+            "h1",
+            "hardware",
+            "router",
+            "edge",
+            DeviceForm.SINGLE,
+            DeviceForm.SINGLE,
+            "1.3.6.1.4.1.9.1.2734",
+        ),
     )
     expected = {
         MatchField.DEVICE: ("edge-rtr1",),
@@ -319,6 +338,16 @@ def test_every_match_field_reads_its_fact() -> None:
         MatchField.OPER_STATUS: ("up",),
         MatchField.CARRIER: ("Carrier-X",),
         MatchField.CARRIER_CIRCUIT_ID: ("ABC12345",),
+        MatchField.VENDOR: ("Cisco",),
+        MatchField.ENTERPRISE_NUMBER: ("9",),
+        MatchField.PID: ("C8300-1N1S-6T",),
+        MatchField.CATALOG_ENTRY_HID: ("h1",),
+        MatchField.KIND: ("hardware",),
+        MatchField.TYPE: ("router",),
+        MatchField.FUNCTION: ("edge",),
+        MatchField.FORM: ("single",),
+        MatchField.OBSERVED_FORM: ("single",),
+        MatchField.SYS_OBJECT_ID: ("1.3.6.1.4.1.9.1.2734",),
     }
     assert {f: field_values(facts, f, ("isp",)) for f in MatchField} == expected
     assert field_values(edge("Vlan100"), MatchField.PHYSICAL) == ("false",)

@@ -12,7 +12,7 @@ Example:
 """
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -112,8 +112,27 @@ def row_lines(files: tuple[ReportFile, ...], unread: str | None,
     for row in rows:
         seen = f", seen {when(row.observed_at)}" if row.status and row.observed_at else ""
         own = f"; state {row.own.value}" if row.own else ""
-        lines.append(plain(f"  {row.name}: {row.status or NO_STATUS}{seen}{own}"))
+        lines.append(plain(f"  {row.name}: {row.status or NO_STATUS}{seen}{own}"
+                           f"{_hardware(row.seen)}"))  # fmt: skip
     return lines + ([NO_OWN_STATE] if all(row.own is None for row in rows) else [])
+
+
+def _hardware(seen: Mapping[str, Any]) -> str:
+    """Say in short what a row gives of the hardware that vakr saw (P-336).
+
+    Args:
+        seen: The row's columns of what was seen.
+
+    Returns:
+        str: Such as ``; seen C9300-48P FOC0000A101`` or ``; seen 3 members``; empty for none.
+
+    Raises:
+        None
+    """
+    if members := seen.get("observed_members"):
+        return f"; seen {len(members)} members"
+    found = [seen[name] for name in ("observed_pid", "observed_serial_number") if name in seen]
+    return f"; seen {' '.join(found)}" if found else ""
 
 
 def report_dict(done: Delivered) -> dict[str, Any]:

@@ -1,7 +1,8 @@
 """Read a bundle's devices and tombstones (META-016, META-017, blueprint E.43).
 
-vakr takes of a device what it polls, shows and reports. The format's other
-fields, such as its model and its serial number, are known and passed over.
+vakr takes of a device what it polls, shows and reports, and what hirdir
+declares of its hardware (ADR-038). The format's other fields, such as its
+asset tag, are known and passed over.
 
 Dependencies:
     ipaddress: The one way to write an address.
@@ -21,6 +22,7 @@ Example:
 from collections.abc import Mapping
 from ipaddress import ip_address
 
+from vakr.inventory.source.declared import read_hardware, read_stacks
 from vakr.inventory.source.places import COMMON, MAX_NAME
 from vakr.inventory.source.records import Registration, SourceDevice, Tombstone
 from vakr.inventory.source.rows import Row, harmless
@@ -58,15 +60,18 @@ def read_devices(top: Row, labels: Mapping[str, str]) -> tuple[SourceDevice, ...
     Raises:
         BundleError: At the first field that breaks the format.
     """
-    return tuple(_device(row, labels) for row in top.rows("devices"))
+    stacks = read_stacks(top)
+    return tuple(_device(row, labels, stacks) for row in top.rows("devices"))
 
 
-def _device(row: Row, labels: Mapping[str, str]) -> SourceDevice:
+def _device(row: Row, labels: Mapping[str, str], stacks: Mapping[str, tuple[Row, frozenset[str]]]
+            ) -> SourceDevice:  # fmt: skip
     """Read one device.
 
     Args:
         row: The device.
         labels: The label of each operator, by its key.
+        stacks: The device group of each stack, by its key, which is its device's.
 
     Returns:
         SourceDevice: The record.
@@ -81,8 +86,9 @@ def _device(row: Row, labels: Mapping[str, str]) -> SourceDevice:
     given = row.given(_MAY_BE_LEFT_OUT)
     if "management_addresses" in given:
         given = given - {"management_addresses"} | {"address"}
+    key = row.required("id", MAX_ID)
     return SourceDevice(
-        id=row.required("id", MAX_ID),
+        id=key,
         hid=hid(row),
         name=row.required("name", MAX_NAME),
         hostname=row.text("hostname", MAX_HOSTNAME),
@@ -97,6 +103,7 @@ def _device(row: Row, labels: Mapping[str, str]) -> SourceDevice:
         replaces=hids(row, "replaces"),
         record_status=word(row, "record_status"),
         given=given,
+        hardware=read_hardware(row, stacks.get(key)),
     )
 
 

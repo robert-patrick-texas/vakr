@@ -149,6 +149,7 @@ def _interface_matches(interface: Interface, where: InterfaceFilter | None) -> b
         and interest_found(w.interest, interface.interest)
         and (w.tag_id is None or w.tag_id in tags)
         and (w.is_wan_circuit is None or wan is w.is_wan_circuit)
+        and (w.if_indexes is None or interface.if_index in w.if_indexes)
     )
 
 

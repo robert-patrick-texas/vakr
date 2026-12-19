@@ -1,7 +1,7 @@
 """CFG-016: reading a bundle of the shared format, and refusing one (META-017, E.43).
 
 Each valid example of the shared format is read. Each invalid one is refused
-with the place and the reason, but for six that vakr lets in, each for a
+with the place and the reason, but for those that vakr lets in, each for a
 reason that ``LET_IN`` gives.
 
 Dependencies:
@@ -34,8 +34,9 @@ from tests.unit.inventory.source_bundles import (
 )
 from vakr.domain.enums import AdminState
 from vakr.inventory.source import bundle as bundle_module
-from vakr.inventory.source import circuits, devices, places
+from vakr.inventory.source import circuits, declared, devices, places
 from vakr.inventory.source.bundle import MAX_BUNDLE_BYTES, check_pull, read_bundle
+from vakr.inventory.source.declared import SourceHardware, SourceMember
 from vakr.inventory.source.records import (
     Port,
     Registration,
@@ -100,8 +101,13 @@ REFUSED = {
 LET_IN = {
     "name-key-not-the-rule": "it is about interfaces, which vakr discovers and doesn't take",
     "own-admin-state-unknown": "it is about what a tool saw, which vakr writes and doesn't take",
-    "stack-with-one-unit-twice": "it is about the units of a group, which vakr passes over",
-    "stack-with-two-masters": "it is about the units of a group, which vakr passes over",
+    "stack-with-one-unit-twice": "vakr copies a stack's units as hirdir has them, for people",
+    "stack-with-two-masters": "vakr copies a stack's units as hirdir has them, for people",
+    "catalog-enterprise-number-twice": "it is about the catalog, which vakr reads from ADR-038 1b",
+    "catalog-pid-alias-twice": "it is about the catalog, which vakr reads from ADR-038 1b",
+    "catalog-sys-object-id-outside-vendor": "it is about the catalog, which vakr reads from 1b",
+    "catalog-sys-object-id-twice": "it is about the catalog, which vakr reads from ADR-038 1b",
+    "catalog-vendor-unknown": "it is about the catalog, which vakr reads from ADR-038 1b",
     "unknown-field": "a reader ignores a field that it doesn't know (E.43 #3)",
     "unknown-registration-status": "the plan lists the record, and the rest is applied (E.43 #3)",
 }
@@ -143,7 +149,35 @@ def ports(side: dict[str, Any] | None) -> tuple[Port, ...]:
                  for one in [*first, *side.get("other_devices", [])])  # fmt: skip
 
 
-def should_be(kind: Any, entity: str, row: dict[str, Any], labels: dict[str, str]) -> Any:
+def declared_of(row: dict[str, Any], stacks: dict[str, Any]) -> SourceHardware:
+    """Build what a device declares of its hardware, by another way than the reader (ADR-038).
+
+    Args:
+        row: The device in JSON.
+        stacks: The device group of each stack in JSON, by its ``id``.
+
+    Returns:
+        SourceHardware: The fields, and those that the bundle gives.
+
+    Raises:
+        None
+    """
+    names = {*declared.TEXTS, "catalog_entry_hid"}
+    given, count, units = set(row) & names, None, ()
+    if (group := stacks.get(row["id"])) is not None:
+        given |= set(group) & set(declared.STACK)
+        count = group.get("expected_members")
+        units = tuple(SourceMember(*(one.get(n) for n in ("hid", "position", "role",
+                                                          "serial_number", "pid", "name")))
+                      for one in group.get("members", []))  # fmt: skip
+    elif "form" in row and row["form"] != "stack":
+        given |= set(declared.STACK)
+    return SourceHardware(**{n: row.get(n) for n in names}, expected_members=count,
+                          members=units, given=frozenset(given))  # fmt: skip
+
+
+def should_be(kind: Any, entity: str, row: dict[str, Any], labels: dict[str, str],
+              stacks: dict[str, Any]) -> Any:  # fmt: skip
     """Build the record that a JSON object should give, by another way than the reader.
 
     Args:
@@ -151,6 +185,7 @@ def should_be(kind: Any, entity: str, row: dict[str, Any], labels: dict[str, str
         entity: Its name in the schema.
         row: The JSON object.
         labels: The label of each operator, by its key.
+        stacks: The device group of each stack, by its ``id``.
 
     Returns:
         Any: The record.
@@ -169,6 +204,8 @@ def should_be(kind: Any, entity: str, row: dict[str, Any], labels: dict[str, str
         "retired_at": datetime.fromisoformat(row.get("retired_at", "2026-12-13T00:00:00Z")),
     } | {name: Decimal(str(row[name])) if row.get(name) else None
          for name in ("port_mbps", "down_mbps", "up_mbps")}  # fmt: skip
+    if entity == "Device":
+        built["hardware"] = declared_of(row, stacks)
     names = {one.name for one in fields(kind)}
     kept = names - {"given"}
     values = {name: built[name] if name in built else row.get(name) for name in kept}
@@ -202,7 +239,9 @@ def test_cfg016_every_kept_field_of_a_valid_bundle_is_read(path: Path) -> None:
     assert read.unknown == ()
     labels = {one["id"]: one["label"] for one in given.get("operators", [])}
     for name, (kind, entity) in KINDS.items():
-        wanted = tuple(should_be(kind, entity, row, labels) for row in given.get(name, []))
+        stacks = {g["id"]: g for g in given.get("device_groups", []) if g["type"] == "stack"}
+        wanted = tuple(should_be(kind, entity, row, labels, stacks)
+                       for row in given.get(name, []))  # fmt: skip
         assert getattr(read, name) == wanted
 
 
@@ -280,7 +319,7 @@ def test_cfg016_an_invalid_example_is_refused_with_place_and_reason(name: str) -
 
 @pytest.mark.parametrize("name", LET_IN)
 def test_cfg016_what_vakr_passes_over_or_does_not_know_refuses_nothing(name: str) -> None:
-    """CFG-016, E.43 #3: the five examples that ``LET_IN`` explains are read.
+    """CFG-016, E.43 #3: the examples that ``LET_IN`` explains are read.
 
     Args:
         name: The example.
@@ -316,7 +355,8 @@ def test_cfg016_the_fields_vakr_knows_are_the_shared_ones() -> None:
         "Device": devices.DEVICE_FIELDS, "Registration": devices.REGISTRATION_FIELDS,
         "ManagementAddress": devices.ADDRESS_FIELDS, "Tombstone": devices.TOMBSTONE_FIELDS,
         "Circuit": circuits.CIRCUIT_FIELDS, "CircuitEnd": circuits.SIDE_FIELDS,
-        "CircuitDevice": circuits.OTHER_DEVICE_FIELDS,
+        "CircuitDevice": circuits.OTHER_DEVICE_FIELDS, "DeviceGroup": declared.GROUP_FIELDS,
+        "GroupMember": declared.MEMBER_FIELDS,
     }  # fmt: skip
     for name, names in known.items():
         assert names == set(SCHEMA["$defs"][name]["properties"]), name

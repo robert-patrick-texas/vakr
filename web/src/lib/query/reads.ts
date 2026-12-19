@@ -77,6 +77,44 @@ export function deviceQuery(id: string) {
 }
 
 /**
+ * A device's hardware: what it reports, beside what hirdir declares (ADR-038).
+ *
+ * @param id - Device UUID.
+ * @returns Query options.
+ */
+export function hardwareQuery(id: string) {
+	return {
+		queryKey: ['device-hardware', id] as const,
+		queryFn: () =>
+			unwrap(
+				api.GET('/api/v1/devices/{device_uuid}/hardware', {
+					params: { path: { device_uuid: id } }
+				})
+			),
+		refetchInterval: REFRESH.detail
+	};
+}
+
+/**
+ * A device's hardware changes, newest first: at most 200 (ADR-038, E.46 #63).
+ *
+ * @param id - Device UUID.
+ * @returns Query options.
+ */
+export function hardwareHistoryQuery(id: string) {
+	return {
+		queryKey: ['device-hardware-history', id] as const,
+		queryFn: () =>
+			unwrap(
+				api.GET('/api/v1/devices/{device_uuid}/hardware/history', {
+					params: { path: { device_uuid: id } }
+				})
+			),
+		refetchInterval: REFRESH.detail
+	};
+}
+
+/**
  * One page of a device's interfaces, High priority first, then Primary (UI-006, UI-017).
  *
  * @param id - Device UUID.

@@ -16,6 +16,9 @@ harness made, and asks hirdir's API on the loopback address:
 - ``seen``: per registration with vakr, tab-separated, ``name form status
   external_id observed_status observed_at own_admin_state``; the last is
   vakr's own state, ``None`` where hirdir has none or keeps none (before 0.9.27);
+- ``hardware NAME``: the hardware that hirdir holds as seen on a device (P-336):
+  for an item ``pid serial_number``, and for a stack a line ``position
+  serial_number pid role`` for each member seen, by position; ``None`` for no value;
 - ``hid NAME``: the key of a device, a circuit, a site or a region in use;
 - ``interrupt``: wait until hirdir applies an import, and kill the process that does.
 
@@ -350,6 +353,43 @@ def seen(hirdir: Hirdir) -> None:
             one.get("own_admin_state"))))  # fmt: skip
 
 
+def hardware(hirdir: Hirdir, name: str) -> None:
+    """Print the hardware that hirdir holds as seen on a device (P-336).
+
+    Args:
+        hirdir: The API.
+        name: The host name of an item, or the name of a stack.
+
+    Returns:
+        None
+
+    Raises:
+        SystemExit: If hirdir refuses a request, or nothing has the name.
+    """
+    route, record = hirdir.find(name)
+    if route == "/items":
+        print(record.get("observed_pid"), record.get("observed_serial_number"))
+        return
+    for one in sorted(record.get("observed_members") or [], key=lambda m: m["position"]):
+        print(one["position"], one["serial_number"], one["pid"], one["role"])
+
+
+def key(hirdir: Hirdir, name: str) -> None:
+    """Print the key of a device or a place in use.
+
+    Args:
+        hirdir: The API.
+        name: Its name, as ``Hirdir.find`` takes it.
+
+    Returns:
+        None
+
+    Raises:
+        SystemExit: If hirdir refuses a request, or nothing has the name.
+    """
+    print(hirdir.find(name)[1]["hid"])
+
+
 def interrupt() -> int:
     """Kill hirdir's background work in the middle of an apply, within a minute.
 
@@ -405,8 +445,8 @@ def main(argv: Sequence[str]) -> int:
             replace(hirdir, name, address)
         case ["seen"]:
             seen(hirdir)
-        case ["hid", name]:
-            print(hirdir.find(name)[1]["hid"])
+        case ["hardware" | "hid" as what, name]:
+            (hardware if what == "hardware" else key)(hirdir, name)
         case ["interrupt"]:
             return interrupt()
         case _:

@@ -3,7 +3,8 @@
 NetOps asks "why is this interface (not) graphed?" and "will this rule do
 what I think before I reload?". ``vakr policy explain`` answers the first
 for interfaces described in a facts file, naming every rule considered and
-which source decided each value (CFG-009). Explaining interfaces straight
+which source decided each value (CFG-009), then which object sets each
+device takes and why (ADR-038). Explaining interfaces straight
 from inventory arrives with M3/M4. ``vakr policy validate`` checks a
 policies file and the configured description keywords (CFG-005).
 
@@ -35,6 +36,9 @@ from vakr.policy.engine import explain
 from vakr.policy.errors import PolicyError
 from vakr.policy.files import POLICIES_FILE, load_facts_file, load_policy_file
 from vakr.policy.keywords import KeywordSet, keywords_from_config
+from vakr.policy.object_sets_file import packaged_sets
+from vakr.policy.object_sets_match import choose_sets
+from vakr.policy.object_sets_render import sets_dict, sets_text
 from vakr.policy.render import render_text, to_dict
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
@@ -179,10 +183,21 @@ def run_explain(args: argparse.Namespace) -> int:
     except (PolicyError, ConfigError) as exc:
         return _report(exc.issues)
     explanations = [explain(item, policy, keywords) for item in facts]
+    devices = {item.device_name: item for item in facts}  # one choice of sets per device
+    sets = {name: choose_sets(item, packaged_sets(), policy) for name, item in devices.items()}
     if args.json:
-        print(json.dumps({"explanations": [to_dict(e) for e in explanations]}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "explanations": [to_dict(e) for e in explanations],
+                    "object_sets": [sets_dict(n, c) for n, c in sets.items()],
+                },
+                indent=2,
+            )
+        )
     else:
         print("\n".join(render_text(e) for e in explanations), end="")
+        print("".join(sets_text(n, c) for n, c in sets.items()), end="")
     return 0
 
 
@@ -214,4 +229,8 @@ def run_validate(args: argparse.Namespace) -> int:
     print(f"policies valid: {rules} rule(s) in {args.file}; {keywords} description keyword(s)")
     for note in unapplied_settings(policy):  # Option A: the MVP polls whole devices
         print(f"warning: {note}")
+    known = {r.object_set.name for r in packaged_sets()}
+    for rule in policy.rules:
+        for name in sorted(set(rule.object_sets_exclude) - known):
+            print(f"warning: rule {rule.name} leaves out object set {name}, which no set file has")
     return 0

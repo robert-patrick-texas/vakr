@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from tests.contract import contract_samples as s
-from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before, migrate_through
 from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
 from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
 from vakr.domain.enums import InterestClass
@@ -80,10 +80,10 @@ def test_mig002_ignored_tier_keeps_every_mark_and_runs_once(tmp_path: Path) -> N
     _before_0017(db)
     before = raw_rows(db, MARKS)
 
-    applied = metadata_migrations(db).migrate()
-    again = metadata_migrations(db).migrate()
+    applied = migrate_through(db, "ignored_tier")
+    again = migrate_through(db, "ignored_tier")
 
-    assert [m.name for m in applied] == ["ignored_tier"]
+    assert applied == ("ignored_tier",)  # 0018 follows it
     assert again == ()
     assert raw_rows(db, MARKS) == before
     assert before == [("Gi0/0/0", "high", "high", 1), ("Gi0/0/1", "primary", "primary", 1),

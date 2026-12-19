@@ -371,6 +371,49 @@ export interface paths {
         patch: operations["change_api_v1_devices__device_uuid__patch"];
         trace?: never;
     };
+    "/api/v1/devices/{device_uuid}/hardware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A device's hardware, observed and declared
+         * @description Return what the device reports of its hardware, beside what hirdir declares.
+         */
+        get: operations["hardware_api_v1_devices__device_uuid__hardware_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_uuid}/hardware/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A device's hardware changes, newest first
+         * @description Return the changes of what the device reports, newest first (E.46 #63).
+         *
+         *     The history has a route of its own: the view stays small for each refresh
+         *     of the device page, and only a reader that asks gets up to 200 changes.
+         */
+        get: operations["hardware_history_api_v1_devices__device_uuid__hardware_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{device_uuid}/history/reachability": {
         parameters: {
             query?: never;
@@ -1979,6 +2022,70 @@ export interface components {
             widgets: components["schemas"]["WidgetView"][];
         };
         /**
+         * DeclaredMemberOut
+         * @description A member of a stack as hirdir records it.
+         *
+         *     Attributes:
+         *         hid: The unit's key in hirdir.
+         *         position: Its number in the stack.
+         *         role: The role meant for it.
+         *         serial_number: Its serial number on record.
+         *         pid: Its product ID on record.
+         *         name: Its own name.
+         */
+        DeclaredMemberOut: {
+            /** Hid */
+            hid: string | null;
+            /** Name */
+            name: string | null;
+            /** Pid */
+            pid: string | null;
+            /** Position */
+            position: number | null;
+            /** Role */
+            role: string | null;
+            /** Serial Number */
+            serial_number: string | null;
+        };
+        /**
+         * DeclaredOut
+         * @description What hirdir declares of the hardware; read-only, ``null`` where hirdir gives none.
+         *
+         *     Attributes:
+         *         vendor: The maker's name.
+         *         pid: The product ID.
+         *         model_name: The model's name for people.
+         *         catalog_entry_hid: The model's catalog entry in hirdir.
+         *         kind: What sort of thing the model is.
+         *         type: The model's type, such as ``switch``.
+         *         function: What the device does, such as ``access``.
+         *         serial_number: The serial number on record.
+         *         expected_members: For a stack: how many members it should have.
+         *         members: For a stack: its members on record.
+         */
+        DeclaredOut: {
+            /** Catalog Entry Hid */
+            catalog_entry_hid: string | null;
+            /** Expected Members */
+            expected_members: number | null;
+            /** Function */
+            function: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Members */
+            members: components["schemas"]["DeclaredMemberOut"][];
+            /** Model Name */
+            model_name: string | null;
+            /** Pid */
+            pid: string | null;
+            /** Serial Number */
+            serial_number: string | null;
+            /** Type */
+            type: string | null;
+            /** Vendor */
+            vendor: string | null;
+        };
+        /**
          * DeviceBatchIn
          * @description Body of ``POST /api/v1/devices/batch``: the list and what each device takes.
          */
@@ -2363,6 +2470,10 @@ export interface components {
          *         operator: The label of the operator that runs it, from hirdir, if any.
          *         source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).
          *         form: What it is made of, from hirdir, if any.
+         *         observed_vendor: The maker the device reports: its chassis's, or a stack's active
+         *             member's (ADR-038). ``None`` where the answer does not read the hardware.
+         *         observed_pid: The model name (PID) the device reports, likewise.
+         *         observed_serial_number: The serial number the device reports, likewise.
          */
         DeviceRow: {
             /** Address */
@@ -2389,6 +2500,9 @@ export interface components {
             name: string;
             /** Observed At */
             observed_at: string | null;
+            observed_pid?: components["schemas"]["Reading"] | null;
+            observed_serial_number?: components["schemas"]["Reading"] | null;
+            observed_vendor?: components["schemas"]["Reading"] | null;
             /** Operator */
             operator?: string | null;
             /**
@@ -2517,6 +2631,49 @@ export interface components {
             title: string;
             /** Total */
             total: number;
+        };
+        /**
+         * EntryOut
+         * @description One chassis(3) or stack(11) entry of ENTITY-MIB's physical table.
+         *
+         *     Attributes:
+         *         index: ``entPhysicalIndex``: where the row is now, never identity.
+         *         entity_class: ``chassis`` or ``stack``.
+         *         descr: ``entPhysicalDescr``.
+         *         name: ``entPhysicalName``.
+         *         model_name: ``entPhysicalModelName``: on Cisco, the PID.
+         *         serial_number: ``entPhysicalSerialNum``.
+         *         software_rev: ``entPhysicalSoftwareRev``.
+         *         hardware_rev: ``entPhysicalHardwareRev``.
+         *         mfg_name: ``entPhysicalMfgName``.
+         *         contained_in: The parent's index; 0 for none.
+         *         position: The position in the parent; -1 for none.
+         *         reasons: Why each ``null`` text field is missing.
+         */
+        EntryOut: {
+            /** Contained In */
+            contained_in: number | null;
+            /** Descr */
+            descr: string | null;
+            /** Entity Class */
+            entity_class: string;
+            /** Hardware Rev */
+            hardware_rev: string | null;
+            /** Index */
+            index: number;
+            /** Mfg Name */
+            mfg_name: string | null;
+            /** Model Name */
+            model_name: string | null;
+            /** Name */
+            name: string | null;
+            /** Position */
+            position: number | null;
+            reasons: components["schemas"]["Reasons"];
+            /** Serial Number */
+            serial_number: string | null;
+            /** Software Rev */
+            software_rev: string | null;
         };
         /**
          * ErrorEnvelope
@@ -2770,6 +2927,133 @@ export interface components {
             window: components["schemas"]["WindowView"];
         };
         /**
+         * HardwareChangeOut
+         * @description One change of one value that a device reported.
+         *
+         *     Attributes:
+         *         id: The change's ID; time-ordered.
+         *         set_name: The object set, such as ``entity-physical``.
+         *         object_name: The object, such as ``serial_num``.
+         *         row_index: Where the row was then (``0`` for a scalar); never identity.
+         *         old_value: The value before; ``null`` when it appeared.
+         *         new_value: The value after; ``null`` when it went.
+         *         source: What read it, such as ``discovery``.
+         *         changed_at: When the read that saw it ended (UTC).
+         */
+        HardwareChangeOut: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** New Value */
+            new_value: string | null;
+            /** Object Name */
+            object_name: string;
+            /** Old Value */
+            old_value: string | null;
+            /** Row Index */
+            row_index: string;
+            /** Set Name */
+            set_name: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * HardwareDifference
+         * @description One value that hirdir declares and the device reports otherwise (E.46).
+         *
+         *     Attributes:
+         *         field: ``form``, ``pid``, ``serial_number`` or ``members`` (the count of members).
+         *         member: The stack member's number, or ``null`` for the device.
+         *         declared: What hirdir says.
+         *         observed: What the device reports.
+         */
+        HardwareDifference: {
+            /** Declared */
+            declared: string;
+            /** Field */
+            field: string;
+            /** Member */
+            member: number | null;
+            /** Observed */
+            observed: string;
+        };
+        /**
+         * HardwareHistory
+         * @description ``GET /api/v1/devices/{uuid}/hardware/history``: a device's changes, newest first.
+         *
+         *     Attributes:
+         *         device_id: The device.
+         *         name: Its display name.
+         *         changes: At most 200 (E.46); empty for a device whose values never changed.
+         */
+        HardwareHistory: {
+            /** Changes */
+            changes: components["schemas"]["HardwareChangeOut"][];
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HardwareView
+         * @description ``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.
+         *
+         *     Attributes:
+         *         device_id: The device.
+         *         name: Its display name.
+         *         source: The inventory source that declares its hardware, such as ``hirdir``;
+         *             ``null`` when none does.
+         *         form: The form hirdir declares.
+         *         observed_form: The form the device reports.
+         *         system: The system group.
+         *         entries: The chassis and stack entries, by index.
+         *         members: A stack's members, by switch number; empty without the switch table.
+         *         stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.
+         *         identity: The observed vendor, PID and serial number.
+         *         declared: hirdir's declared hardware.
+         *         differences: Each value declared and reported otherwise. A missing value
+         *             differs from nothing (E.46 #48 to #50).
+         *         reads: The last read of each set, by set name.
+         *         reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.
+         */
+        HardwareView: {
+            declared: components["schemas"]["DeclaredOut"];
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Differences */
+            differences: components["schemas"]["HardwareDifference"][];
+            /** Entries */
+            entries: components["schemas"]["EntryOut"][];
+            form: components["schemas"]["DeviceForm"] | null;
+            identity: components["schemas"]["IdentityOut"];
+            /** Members */
+            members: components["schemas"]["MemberOut"][];
+            /** Name */
+            name: string;
+            observed_form: components["schemas"]["DeviceForm"] | null;
+            /** Reads */
+            reads: components["schemas"]["SetReadOut"][];
+            reasons: components["schemas"]["Reasons"];
+            /** Source */
+            source: string | null;
+            /** Stack Ports */
+            stack_ports: components["schemas"]["StackPortOut"][];
+            system: components["schemas"]["SystemOut"];
+        };
+        /**
          * HealthInfo
          * @description ``health/live``, ``health/ready``, and ``health/detail`` (SVC-004).
          *
@@ -2903,6 +3187,28 @@ export interface components {
             /** Items */
             items: components["schemas"]["IdentityEntryOut"][];
             page: components["schemas"]["PageInfo"];
+        };
+        /**
+         * IdentityOut
+         * @description What the device says it is: from its chassis, or a stack's active member.
+         *
+         *     Attributes:
+         *         vendor: The maker's name (``entPhysicalMfgName``).
+         *         pid: The model name (``entPhysicalModelName``).
+         *         serial_number: The serial number (``entPhysicalSerialNum``).
+         *         enterprise_number: The arc after ``1.3.6.1.4.1.`` in ``sysObjectID``.
+         *         reasons: Why each ``null`` field is missing.
+         */
+        IdentityOut: {
+            /** Enterprise Number */
+            enterprise_number: number | null;
+            /** Pid */
+            pid: string | null;
+            reasons: components["schemas"]["Reasons"];
+            /** Serial Number */
+            serial_number: string | null;
+            /** Vendor */
+            vendor: string | null;
         };
         /**
          * InterestClass
@@ -3543,6 +3849,47 @@ export interface components {
             text: string;
         };
         /**
+         * MemberOut
+         * @description One member switch of a stack: an entry of the device, never a device.
+         *
+         *     Attributes:
+         *         switch_number: Its number; on Cisco the first number of its interfaces' names.
+         *         entity_index: Its chassis row in ENTITY-MIB.
+         *         role: ``master``, ``standby``, ``member`` or ``not_member``.
+         *         state: Its state, such as ``ready`` or ``provisioned``.
+         *         active: Whether it is the active switch: the master.
+         *         model: Its chassis's model name (the PID).
+         *         serial_number: Its chassis's serial number.
+         *         vendor: Its chassis's maker name.
+         *         mac: Its MAC address, colon-separated hex.
+         *         reasons: Why each ``null`` field is missing.
+         */
+        MemberOut: {
+            /** Active */
+            active: boolean;
+            /** Entity Index */
+            entity_index: number;
+            /** Mac */
+            mac: string | null;
+            /** Model */
+            model: string | null;
+            reasons: components["schemas"]["Reasons"];
+            role: components["schemas"]["StackRole"] | null;
+            /** Serial Number */
+            serial_number: string | null;
+            state: components["schemas"]["SwitchState"] | null;
+            /** Switch Number */
+            switch_number: number;
+            /** Vendor */
+            vendor: string | null;
+        };
+        /**
+         * MissingReason
+         * @description Why a value is ``None`` (DISC-008): never an empty string or a zero in its place.
+         * @enum {string}
+         */
+        MissingReason: "not_read" | "unsupported" | "read_failed" | "blank" | "not_found";
+        /**
          * OperationOut
          * @description One admin operation (API-011).
          *
@@ -3808,6 +4155,12 @@ export interface components {
             /** Value */
             value: number | null;
         };
+        /**
+         * PortState
+         * @description A stack port's state (CISCO-STACKWISE-MIB ``cswStackPortOperStatus``, 1 to 3).
+         * @enum {string}
+         */
+        PortState: "up" | "down" | "forced_down";
         /**
          * PositionLatency
          * @description One position's latency evidence; positions are never merged (MPOS-008).
@@ -4075,6 +4428,12 @@ export interface components {
          */
         ReachabilityStrategy: "icmp_gated" | "snmp_fallback" | "icmp_only" | "snmp_only";
         /**
+         * ReadOutcome
+         * @description How the last read of a set on a device went.
+         * @enum {string}
+         */
+        ReadOutcome: "complete" | "partial" | "unsupported" | "failed";
+        /**
          * Reading
          * @description One displayed value.
          *
@@ -4095,6 +4454,9 @@ export interface components {
             /** Text */
             text: string;
             value?: components["schemas"]["Scalar"];
+        };
+        Reasons: {
+            [key: string]: components["schemas"]["MissingReason"];
         };
         /**
          * ReferenceView
@@ -4630,6 +4992,25 @@ export interface components {
             user_id?: string | null;
         };
         /**
+         * SetReadOut
+         * @description When discovery last read one set from the device, and how it went.
+         *
+         *     Attributes:
+         *         set_name: ``system``, ``entity-physical`` or ``cisco-stackwise``.
+         *         read_at: When the read began (UTC).
+         *         outcome: ``complete``, ``partial``, ``unsupported`` or ``failed``.
+         */
+        SetReadOut: {
+            outcome: components["schemas"]["ReadOutcome"];
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Set Name */
+            set_name: string;
+        };
+        /**
          * SiteCreate
          * @description Body of ``POST /api/v1/sites``.
          */
@@ -4895,6 +5276,34 @@ export interface components {
          */
         SourceChoice: "auto" | "native" | "rollup";
         /**
+         * StackPortOut
+         * @description One stack port of a Cisco stack and its state (CISCO-STACKWISE-MIB, E.46 #65).
+         *
+         *     Attributes:
+         *         if_index: How the device keys the port: never identity (invariant 6).
+         *         interface: The name of the interface with this ``ifIndex`` in vakr's last
+         *             discovery, for display only.
+         *         member: The switch number that the interface's name gives (E.46 #12).
+         *         state: ``up``, ``down`` or ``forced_down``.
+         *         reasons: Why each ``null`` field is missing.
+         */
+        StackPortOut: {
+            /** If Index */
+            if_index: number;
+            /** Interface */
+            interface: string | null;
+            /** Member */
+            member: number | null;
+            reasons: components["schemas"]["Reasons"];
+            state: components["schemas"]["PortState"] | null;
+        };
+        /**
+         * StackRole
+         * @description A switch's role in a Cisco stack (CISCO-STACKWISE-MIB ``cswSwitchRole``).
+         * @enum {string}
+         */
+        StackRole: "master" | "member" | "not_member" | "standby";
+        /**
          * StateCount
          * @description How many devices show one status label (E.2).
          *
@@ -4981,6 +5390,37 @@ export interface components {
             row: number | null;
             /** Severity */
             severity: number;
+        };
+        /**
+         * SwitchState
+         * @description A stack member's state (CISCO-STACKWISE-MIB ``cswSwitchState``, 1 to 11).
+         * @enum {string}
+         */
+        SwitchState: "waiting" | "progressing" | "added" | "ready" | "sdm_mismatch" | "ver_mismatch" | "feature_mismatch" | "new_master_init" | "provisioned" | "invalid" | "removed";
+        /**
+         * SystemOut
+         * @description The system group as discovery last read it (DISC-004).
+         *
+         *     Attributes:
+         *         descr: ``sysDescr``.
+         *         object_id: ``sysObjectID``, dotted decimal.
+         *         name: ``sysName``.
+         *         contact: ``sysContact``.
+         *         location: ``sysLocation``.
+         *         reasons: Why each ``null`` field is missing.
+         */
+        SystemOut: {
+            /** Contact */
+            contact: string | null;
+            /** Descr */
+            descr: string | null;
+            /** Location */
+            location: string | null;
+            /** Name */
+            name: string | null;
+            /** Object Id */
+            object_id: string | null;
+            reasons: components["schemas"]["Reasons"];
         };
         /**
          * TagChange
@@ -6796,6 +7236,140 @@ export interface operations {
             };
             /** @description managed by a file, a stale version, or a peer */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    hardware_api_v1_devices__device_uuid__hardware_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    hardware_history_api_v1_devices__device_uuid__hardware_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareHistory"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

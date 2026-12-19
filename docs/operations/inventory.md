@@ -304,6 +304,17 @@ reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status
 
 **vakr's own state goes too:** Active, Maintenance, Ping, Disabled or Retired, as set in vakr, so hirdir can show it beside its own. vakr sends it only when hirdir's last bundle is format 1.1.0 or later, because an older hirdir refuses the whole file. Until then `--dry-run` ends with "vakr's own states are left out: hirdir takes them from format 1.1.0".
 
+**The hardware that vakr saw goes too** (ADR-038). For a device, it sends the maker, the model (PID) and the serial number of the chassis, from ENTITY-MIB. For a stack, it sends each member by its switch number, with its serial number, its model and its role (master, standby or member). hirdir shows them beside its record, and marks the record when they differ. A person then decides what to change.
+
+- vakr sends only what it saw. A blank or a missing value is left out, never sent as a blank. A Cisco stack leaves the maker blank, so hirdir compares the model alone.
+- A switch that is only provisioned in the stack is left out. hirdir then shows that member as not seen.
+- Two switches that give the same number are both left out, because hirdir would refuse the list.
+- A cluster sends no hardware yet: hirdir takes members on a stack alone.
+- What a discovery saw counts while the device keeps the address and the hirdir key that it had when the discovery began. A rename, a change of state or a pull that changes other fields doesn't hide it.
+- New hardware, or a new address, holds it back until the device's next discovery, which starts within a minute. Until then hirdir keeps what it had.
+- A value that hirdir would refuse is left out: one that is too long, or holds a character that can't be printed or can't be seen.
+- `--dry-run` shows it in short: `seen C9300-48P FOC0000A101`, or `seen 3 members`. `--json` shows each row whole.
+
 **Missing data is never reported as down.** When vakr has no fresh reading, it says only that it still watches the device. The same holds for the first two minutes after a change of the device in vakr, such as a new address or new hardware: what vakr saw before was the old one.
 
 **Which devices are in it.** Every device that the last bundle gives vakr and that vakr has. A device whose box you cleared in hirdir is not in it.
@@ -355,7 +366,8 @@ to confirm (3):
 
 - **A matched device keeps** its graphs, credential, tags, groups, comment and intervals, and misses no poll. Its name, address, site and circuits come from hirdir from then on.
 - **A device that you had retired** in vakr is compared too. If you confirm it, the next apply takes it up again.
-- **A device with no match stays yours.** It is polled as before, and the plan lists it. vakr doesn't compare a device's `sysName`. Look through that list before the first apply: if hirdir has the device under another name and address, pair the two by hand, or vakr adds it a second time.
+- **vakr compares the name that a device reports, its `sysName`,** where discovery read one. Its first label is compared with hirdir's host name, and the whole name with hirdir's FQDN. Capitals don't count. The proposal says "The same sysName". Confirm it as you confirm a match on a name: look twice when the address differs.
+- **A device with no match stays yours.** It is polled as before, and the plan lists it. Look through that list before the first apply: if hirdir has the device under another name, address and `sysName`, pair the two by hand, or vakr adds it a second time.
 - **A device from `inventory.toml`** passes to hirdir too. Take its entry out of the file afterwards, with its `[[interface_annotations]]`, or vakr refuses the file. The command names each one. Where the devices that stay in the file name a site, write its code (`site = "DAL1"`): hirdir may give the site another name, and the file is refused once its name is gone.
 
 ### Leaving hirdir
@@ -365,6 +377,8 @@ Take `[inventory.source]` out of `config.toml`, on both nodes of a pair, then re
 If you set hirdir up again later, no match is needed: the next plan shows each record that goes back to hirdir, and what you changed meanwhile that hirdir would set back. A record that hirdir ended in the meantime stays yours. A device that hirdir had stopped before you left stays stopped, and the plan says so: start it in vakr.
 
 ### Day to day
+
+**What hirdir says of the hardware.** vakr keeps a copy of what hirdir has on record for each device: its maker, model, model name, catalog entry, kind, type, function and serial number. For a stack, it also keeps the number of members expected and each member on record. Nobody changes the copy in vakr. A policy rule or an object set may match on it, such as `type` or `form`. When hirdir changes it, the plan shows the change, as `hirdir's pid: C9300-24P -> C9300-48P`, and the apply takes it. After `vakr inventory adopt`, the copy stays as hirdir gave it last.
 
 **What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. A site that hirdir closed is retired in vakr as soon as no other device is at it. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
 
@@ -410,6 +424,8 @@ changed: created
 $ sudo vakr device set edge9.example.net --interval 120s --comment "Lab router"
 $ sudo vakr device set edge9.example.net --interval ""      # an empty value clears a field
 $ sudo vakr device show edge9.example.net --json
+$ vakr device hardware edge9.example.net                    # what it reports of its hardware
+$ vakr device hardware edge9.example.net --history          # its changes, newest first
 $ sudo vakr device remove edge9.example.net                 # retire: polling stops, history stays
 $ sudo vakr device set edge9.example.net --admin-state enabled   # and back
 ```
@@ -668,6 +684,7 @@ $ sudo vakr inventory export --format csv --kind annotations --unannotated > int
 - `--owner file` lists only what `inventory.toml` manages. In TOML and without `--kind`, that output is a valid `inventory.toml`: `vakr inventory plan --file` on it shows no changes. Use it to rebuild a lost file or to start from what is stored. With `--kind devices` it lacks the annotations, and applying it as `inventory.toml` would hand every claimed interface back to the UI.
 - `--owner api` lists only what the UI and imports manage, and `--owner all` (the default) everything. Only `all` lists what comes from hirdir, because `inventory.toml` can't hold it. Each record shows its owner: a `managed_by` column in CSV, a comment above each entry in TOML.
 - Without `--unannotated`, the annotation export lists interfaces that have an annotation, a tag, or a comment. With it, it lists every interface, with its description in the `alias` column: fill in `interest` and `tags` in a spreadsheet and import the file to classify what the description keywords did not (META-013). The import does not read `alias`.
+- A device export ends with three columns that the import does not read either: `observed_vendor`, `observed_pid` and `observed_serial_number`, what the device reports of its hardware (ADR-038). A cell is empty where the device reports none.
 - Disabled and retired devices, and retired interfaces, are left out, except a device whose interfaces `inventory.toml` still governs.
 - A TOML export states its `config_version`, so a later release can still import it.
 - The same stored records always export to the same bytes, and importing an export unchanged plans as no changes. An export holds at most 5,000 devices and 20,000 interfaces, what one import file may hold.

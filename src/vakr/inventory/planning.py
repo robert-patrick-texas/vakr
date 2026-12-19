@@ -42,12 +42,15 @@ from vakr.domain.enums import CounterFamily, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
+from vakr.domain.object_sets import ENTITY_SET, SYSTEM_SET
 from vakr.domain.reviews import IdentityReview
+from vakr.domain.set_values import StoredSet
 from vakr.inventory.catalog import group_names, tag_names
 from vakr.inventory.places import site_texts
 from vakr.inventory.reads import device_interfaces, open_reviews
 from vakr.policy.engine import decide
 from vakr.policy.facts import Annotations, Circuit, InterfaceFacts
+from vakr.policy.facts_hardware import hardware_facts
 from vakr.policy.keywords import KeywordSet
 from vakr.policy.rules import Policy
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -96,23 +99,29 @@ class PlanInputs:
     keywords: KeywordSet
 
 
-def device_context(uow: MetadataUnitOfWork, device: Device) -> DeviceContext:
+def device_context(uow: MetadataUnitOfWork, device: Device,
+                   sets: Mapping[str, StoredSet] | None = None) -> DeviceContext:  # fmt: skip
     """Return the device facts policy rules match on.
 
     Args:
         uow: The open unit of work.
         device: The device.
+        sets: Its stored sets, where the caller read them already; else they are read here.
 
     Returns:
-        DeviceContext: Name, address, the texts that name its site, tag and group names.
+        DeviceContext: Name, address, the texts that name its site, tag and group
+        names, and its hardware facts (ADR-038).
 
     Raises:
         None
     """
     site = uow.sites.get(device.site_id) if device.site_id is not None else None
+    if sets is None:
+        sets = uow.inventory_values.sets([device.id], [SYSTEM_SET, ENTITY_SET]).get(device.id, {})
     return DeviceContext(
         device.name, device.poll_address, site_texts(uow, site) if site else (),
         tag_names(uow, device.tags), group_names(uow, device.groups),
+        hardware_facts(device.from_source, sets),
     )  # fmt: skip
 
 
@@ -165,6 +174,7 @@ def stored_facts(
         if_alias=interface.if_alias, if_type=interface.if_type, addresses=interface.addresses,
         physical=is_physical(interface.if_type, interface.if_name or None),
         annotations=annotations or Annotations(), circuit=circuit or Circuit(),
+        hardware=ctx.hardware,
     )  # fmt: skip
 
 

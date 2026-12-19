@@ -49,6 +49,12 @@ icmp_alone() {
     read -r ping marked snmp counters < <(node "$1" polled "$2" "$3") &&
         [ "$ping" -ge 2 ] && [ "$marked" = "$ping" ] && [ "$snmp" = 0 ] && [ "$counters" = 0 ]
 }
+seen_as() {
+    # seen_as NODE NAME: send a report; hirdir holds the hardware that the simulator gives the
+    # device, as fleet.py wrote it in seen/NAME (P-336).
+    on "$1" vakr inventory report &&
+        [ "$(hirdir hardware "$2")" = "$(cat "$work/fleet/seen/$2")" ]
+}
 snmp_again() {
     # snmp_again NODE ID SINCE: the node's collector sent the device an SNMP request since then.
     local snmp
@@ -114,6 +120,14 @@ reporting() {
     check "west reaches lab-rtr-04 again" nft_clear west lab_west
 }
 
+hardware_seen() {
+    section "hirdir shows the hardware that vakr sees (ADR-038, P-336, E.46 #58)"
+    check "lab-rtr-01: the PID and serial number from ENTITY-MIB" wait_until 300 seen_as east lab-rtr-01
+    check "lab-stk-01: each switch of the stack of three, with its role" \
+        wait_until 60 seen_as east lab-stk-01
+    check "lab-rtr-04 has no ENTITY-MIB: no PID and no serial number" seen_as east lab-rtr-04
+}
+
 watching_by_ping() {
     section "hirdir watches a device by ping only, and vakr puts it in Maintenance (META-021, META-023, E.45 #1, #11, #13)"
     local id since version
@@ -139,7 +153,7 @@ watching_by_ping() {
             wait_until 120 icmp_alone "$name" "$id" "$since"
     done
     check "the report gives vakr's own state (#13)" \
-        on_sh east "vakr inventory report --dry-run | grep -qE '^  lab-rtr-01: .*; state maintenance\$'"
+        on_sh east "vakr inventory report --dry-run | grep -qE '^  lab-rtr-01: .*; state maintenance(;|\$)'"
     check "hirdir holds it on the registration" wait_until 60 reports_state east lab-rtr-01 maintenance
     check "hirdir watches lab-rtr-01 in full again" hirdir watch lab-rtr-01 full
     check "the plan is applied again" applies east

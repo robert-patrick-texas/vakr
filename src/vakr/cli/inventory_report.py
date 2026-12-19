@@ -21,6 +21,7 @@ import logging
 import sys
 from dataclasses import replace
 
+from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.app.collector.identity import identity_path, load_identity
 from vakr.cli.cmd_tls import build_egress_settings
 from vakr.cli.common import SubParsers
@@ -33,6 +34,7 @@ from vakr.cli.inventory_support import (
     emit,
     guarded,
     reason_of,
+    require_store,
 )
 from vakr.cli.node_guard import primaries, refused_on_peer
 from vakr.cli.status_stores import NoDataYetError, open_status
@@ -41,11 +43,13 @@ from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId
+from vakr.domain.observed_identity import HARDWARE_SETS
 from vakr.inventory.source.exchange import Exchange, ReportError
 from vakr.inventory.source.kept import keep_record, stamp
 from vakr.inventory.source.pull import PullError, last_bundle
 from vakr.inventory.source.report import ReportFile, report_files
 from vakr.inventory.source.report_text import report_dict, report_lines, row_lines
+from vakr.inventory.source.seen import stored_sets
 from vakr.inventory.source.send import Delivered, send_report
 from vakr.inventory.source.settings import SourceSettings
 from vakr.lifecycle.egress.errors import EgressError
@@ -212,9 +216,16 @@ def _files(config: EffectiveConfig, settings: SourceSettings
         raise StorageUnavailableError(str(exc)) from None
     try:
         seen = stores.queries.sights(_counted(config, paths))
-        return report_files(bundle, settings.audience, seen.devices), seen.problem
     finally:
         stores.close()
+    store = require_store()
+    try:
+        with sqlite_uow_factory(store)() as uow:
+            joined = [sight.device.id for sight in seen.devices if sight.device.hid is not None]
+            sets = stored_sets(uow, joined, HARDWARE_SETS)
+    finally:
+        store.close()
+    return report_files(bundle, settings.audience, seen.devices, sets), seen.problem
 
 
 def _counted(config: EffectiveConfig, paths: InstallPaths) -> tuple[CollectorId, ...] | None:

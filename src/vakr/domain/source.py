@@ -31,11 +31,12 @@ Example:
     True
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
-from vakr.domain.checks import require_enum, require_name, require_uuid
+from vakr.domain.checks import require_enum, require_instance, require_name, require_uuid
 from vakr.domain.enums import AdminState, DeviceForm, ManagedByKind
+from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.ownership import ManagedBy
 
 HIRDIR = ManagedBy(ManagedByKind.FILE, "source:hirdir")
@@ -109,6 +110,8 @@ class FromSource:
         form: What the device is made of. The report to hirdir needs it.
         admin_state: The source's state, or ``None`` when it gives none. For a device that
             ``inventory.toml`` manages, the file's ``admin_state`` (E.45 #2).
+        hardware: What hirdir declares of the hardware: model, serial number, and a
+            stack's members (ADR-038). Read-only in vakr.
     """
 
     hostname: str | None = None
@@ -117,6 +120,7 @@ class FromSource:
     operator: str | None = None
     form: DeviceForm | None = None
     admin_state: AdminState | None = None
+    hardware: DeclaredHardware = field(default_factory=DeclaredHardware)
 
     def __post_init__(self) -> None:
         """Validate what the source said.
@@ -136,3 +140,4 @@ class FromSource:
         require_name(self.operator, "operator", optional=True)
         require_enum(self.form, DeviceForm, "form", optional=True)
         require_enum(self.admin_state, AdminState, "source_admin_state", optional=True)
+        require_instance(self.hardware, DeclaredHardware, "hardware")

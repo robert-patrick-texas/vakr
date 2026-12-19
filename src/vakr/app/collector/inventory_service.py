@@ -28,6 +28,7 @@ from pathlib import Path
 from vakr.app.collector.inventory import InventoryContext, InventorySource
 from vakr.config.loader import EffectiveConfig
 from vakr.inventory.service import InventoryService
+from vakr.inventory.service_sets import SetReadingService
 from vakr.lifecycle.configmerge import may_exist
 from vakr.policy.files import POLICIES_FILE, load_policy_file
 from vakr.policy.keywords import keywords_from_config
@@ -60,14 +61,15 @@ def open_service(context: InventoryContext) -> InventorySource:
         context: Configuration, metadata access, identity, and clock.
 
     Returns:
-        InventorySource: An ``InventoryService`` for this collector.
+        InventorySource: An ``InventoryService`` for this collector that also
+        reads object sets at discovery (ADR-038).
 
     Raises:
         PolicyError: If ``policies.toml`` or the keyword settings are invalid.
     """
     policy = load_policy(context.config_dir)
     _note_unapplied(policy)
-    return InventoryService(
+    return SetReadingService(
         context.uow_factory,
         context.collector.id,
         policy,

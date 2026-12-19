@@ -4,10 +4,11 @@
 facts a rule may select on: the device's name, address, site, tags, and
 groups; the IF-MIB identity and state (``ifName``, ``ifDescr``, ``ifAlias``,
 ``ifType``, ``ifIndex``, admin/oper status); addresses; whether it is
-physical; the operator's explicit annotations; and circuit metadata. It is
-defined here, not in the domain model, so the policy engine stays a pure
-function of plain values and can be explained from a fixture file before
-inventory storage exists.
+physical; the operator's explicit annotations; circuit metadata; and the
+device's hardware facts (ADR-038). ``DEVICE_FIELDS`` are the facts of the
+device alone, which an object set matches on. It is defined here, not in
+the domain model, so the policy engine stays a pure function of plain values
+and can be explained from a fixture file before inventory storage exists.
 
 ``None`` means "not known" and is different from an empty string: an
 interface with ``if_alias = ""`` has a blank description, while
@@ -15,7 +16,8 @@ interface with ``if_alias = ""`` has a blank description, while
 values match no pattern (missing data is never coerced, blueprint 4.3).
 
 Dependencies:
-    vakr.domain.enums: Interest class and IF-MIB status values.
+    vakr.domain.enums: IF-MIB status values and the device form.
+    vakr.policy.facts_parts: Annotations, circuit and hardware facts.
 
 Safety:
     Facts carry no credentials. ``ifIndex`` is a match field only, never
@@ -31,68 +33,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from vakr.domain.enums import IfAdminStatus, IfOperStatus, InterestClass
+from vakr.domain.enums import DeviceForm, IfAdminStatus, IfOperStatus
+from vakr.policy.facts_parts import Annotations, Circuit, HardwareFacts
 
-
-@dataclass(frozen=True, slots=True)
-class Annotations:
-    """Explicit vakr annotations on an interface (META-007, META-011, META-013).
-
-    These outrank description keywords and policy rules (META-012). ``None``
-    means the operator has not set the value.
-
-    Attributes:
-        interest: Explicit interest class; ``high_priority`` is an alias.
-        sticky: Pin the interface to the top of device pages (LIFE-007).
-        wan_circuit: Mark the interface as a WAN circuit.
-        display_rank: Lower ranks list first among equals (LIFE-007).
-        tags: Tags added in vakr, stored apart from description tags.
-    """
-
-    interest: InterestClass | None = None
-    sticky: bool | None = None
-    wan_circuit: bool | None = None
-    display_rank: int | None = None
-    tags: tuple[str, ...] = ()
-
-    @property
-    def classifies(self) -> bool:
-        """Whether the operator has classified the interface in vakr (META-013).
-
-        Args:
-            None
-
-        Returns:
-            bool: ``True`` when interest, sticky, WAN circuit, or any tag is set.
-
-        Raises:
-            None
-        """
-        flags = (self.interest, self.sticky, self.wan_circuit)
-        return any(value is not None for value in flags) or bool(self.tags)
-
-
-@dataclass(frozen=True, slots=True)
-class Circuit:
-    """Carrier circuit metadata on an interface (META-007).
-
-    Attributes:
-        carrier: Carrier or ISP name.
-        carrier_circuit_id: Carrier circuit identifier.
-        enterprise_circuit_id: The enterprise's own circuit identifier.
-        circuit_type: What kind of circuit it is.
-        port_bps: The circuit's port speed in bits per second.
-        down_bps: Download rate in bits per second.
-        up_bps: Upload rate in bits per second.
-    """
-
-    carrier: str | None = None
-    carrier_circuit_id: str | None = None
-    enterprise_circuit_id: str | None = None
-    circuit_type: str | None = None
-    port_bps: int | None = None
-    down_bps: int | None = None
-    up_bps: int | None = None
+__all__ = [
+    "Annotations", "Circuit", "HardwareFacts", "InterfaceFacts", "MatchField", "field_values",
+]  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +64,7 @@ class InterfaceFacts:
         oper_status: ``ifOperStatus``.
         annotations: Explicit vakr annotations.
         circuit: Circuit metadata.
+        hardware: Facts of the device's hardware (ADR-038).
     """
 
     device_name: str
@@ -136,6 +83,7 @@ class InterfaceFacts:
     oper_status: IfOperStatus | None = None
     annotations: Annotations = field(default_factory=Annotations)
     circuit: Circuit = field(default_factory=Circuit)
+    hardware: HardwareFacts = field(default_factory=HardwareFacts)
 
     @property
     def label(self) -> str:
@@ -175,12 +123,37 @@ class MatchField(StrEnum):
     OPER_STATUS = "oper_status"
     CARRIER = "carrier"
     CARRIER_CIRCUIT_ID = "carrier_circuit_id"
+    VENDOR = "vendor"
+    ENTERPRISE_NUMBER = "enterprise_number"
+    PID = "pid"
+    CATALOG_ENTRY_HID = "catalog_entry_hid"
+    KIND = "kind"
+    TYPE = "type"
+    FUNCTION = "function"
+    FORM = "form"
+    OBSERVED_FORM = "observed_form"
+    SYS_OBJECT_ID = "sys_object_id"
+
+
+_HARDWARE = (
+    MatchField.VENDOR, MatchField.ENTERPRISE_NUMBER, MatchField.PID, MatchField.CATALOG_ENTRY_HID,
+    MatchField.KIND, MatchField.TYPE, MatchField.FUNCTION, MatchField.FORM,
+    MatchField.OBSERVED_FORM, MatchField.SYS_OBJECT_ID,
+)  # fmt: skip
+"""The fields of ``HardwareFacts``; each is named as its attribute (ADR-038)."""
+DEVICE_FIELDS = frozenset({
+    MatchField.DEVICE, MatchField.DEVICE_ADDRESS, MatchField.SITE, MatchField.DEVICE_TAGS,
+    MatchField.DEVICE_GROUPS, *_HARDWARE,
+})  # fmt: skip
+"""Fields that are facts of the device alone: an object set's ``match`` takes only these."""
 
 
 TYPED_FIELDS: Mapping[MatchField, tuple[str, ...]] = {
     MatchField.PHYSICAL: ("true", "false"),
     MatchField.ADMIN_STATUS: tuple(s.name.lower() for s in IfAdminStatus),
     MatchField.OPER_STATUS: tuple(s.name.lower() for s in IfOperStatus),
+    MatchField.FORM: tuple(f.value for f in DeviceForm),
+    MatchField.OBSERVED_FORM: tuple(f.value for f in DeviceForm),
 }
 """Fields that take fixed values instead of patterns, with their allowed values."""
 
@@ -247,6 +220,7 @@ _ACCESSORS: Mapping[MatchField, Callable[[InterfaceFacts], tuple[str, ...]]] = {
     MatchField.OPER_STATUS: lambda f: _state(f.oper_status),
     MatchField.CARRIER: lambda f: _one(f.circuit.carrier),
     MatchField.CARRIER_CIRCUIT_ID: lambda f: _one(f.circuit.carrier_circuit_id),
+    **{m: (lambda n: lambda f: _one(getattr(f.hardware, n)))(m.value) for m in _HARDWARE},
 }
 
 

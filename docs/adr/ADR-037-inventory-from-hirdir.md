@@ -305,7 +305,8 @@ are checked against the names in vakr's SNMP simulator data (the Architect, 2026
 - Credentials stay vakr's.
 - Discovery still creates no devices.
 - vakr holds no intended hardware facts: ADR-038 keeps what is seen apart from what
-  hirdir says.
+  hirdir says. (Amended by ADR-038 on 2026-12-17: vakr keeps a read-only copy of the
+  hardware that hirdir declares, to show and report a difference. Nothing in vakr edits it.)
 - Hand-written inventory without a source keeps working as it does today.
 
 ### 8. Built in two parts

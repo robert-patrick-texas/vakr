@@ -2,8 +2,8 @@
 
 Keys are the producer's, as text. In a bundle that passed
 ``bundle.check_pull`` each ``id`` is the record's ``hid``, and so is every
-reference. The locations, groups, models and serial numbers of a bundle are
-not here: vakr doesn't take them yet (ADR-038).
+reference. The locations and the clusters of a bundle are not here: vakr
+doesn't take them yet. A device's declared hardware is (ADR-038).
 
 ``given`` names the fields that the bundle gives, of those that may be left
 out. It tells two blanks apart (E.43 #4): a field that is ``None`` and given
@@ -27,9 +27,11 @@ Example:
     True
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
+
+from vakr.inventory.source.declared import SourceHardware
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +133,7 @@ class SourceDevice:
         record_status: As for a region.
         given: ``hostname``, ``fqdn``, ``site_id``, ``operator_id``, ``form``, ``address``,
             ``admin_state``: those that the bundle gives.
+        hardware: What hirdir declares of its hardware, and of a stack's units (ADR-038).
     """
 
     id: str
@@ -148,6 +151,7 @@ class SourceDevice:
     replaces: tuple[str, ...] = ()
     record_status: str | None = None
     given: frozenset[str] = frozenset()
+    hardware: SourceHardware = field(default_factory=SourceHardware)
 
     def registration(self, audience: str) -> Registration | None:
         """Return the registration with one system.

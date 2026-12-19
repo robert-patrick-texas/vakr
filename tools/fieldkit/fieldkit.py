@@ -182,6 +182,7 @@ def _add_limits(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--max-member-bytes", type=_bounded(int, 1024, 1024 * MIB), default=32 * MIB)
     group.add_argument("--max-devices", type=_bounded(int, 1, 5000), default=500)
     group.add_argument("--walk-timeout", type=_bounded(float, 1, 600), default=60.0)
+    group.add_argument("--max-walk-records", type=_bounded(int, 100, 1_000_000), default=50_000)
     group.add_argument("--device-pause", type=_bounded(float, 0, 60), default=1.0)
     group.add_argument("--uptime-gap", type=_bounded(float, 0, 60), default=5.0)
     group.add_argument("--snmp-timeout", type=_bounded(int, 1, 30), default=2)

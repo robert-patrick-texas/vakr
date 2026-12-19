@@ -26,11 +26,11 @@ Example:
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from vakr.discovery.mib import LOGICAL_TYPES, PHYSICAL_TYPES
 from vakr.discovery.model import DiscoveredInterface, DiscoveryResult
-from vakr.policy.facts import Annotations, Circuit, InterfaceFacts
+from vakr.policy.facts import Annotations, Circuit, HardwareFacts, InterfaceFacts
 
 type Annotate = Callable[[DiscoveredInterface], tuple[Annotations, Circuit]]
 """Supplies an interface's operator annotations and circuit metadata."""
@@ -46,6 +46,7 @@ class DeviceContext:
         site: Every text that names its site: name, code, and path (E.41).
         tags: Device tags.
         groups: Device groups.
+        hardware: Facts of its hardware: declared by hirdir, and seen (ADR-038).
     """
 
     name: str
@@ -53,6 +54,7 @@ class DeviceContext:
     site: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
     groups: tuple[str, ...] = ()
+    hardware: HardwareFacts = field(default_factory=HardwareFacts)
 
 
 def is_physical(if_type: int | None, if_name: str | None) -> bool | None:
@@ -113,6 +115,7 @@ def interface_facts(
         oper_status=interface.oper_status,
         annotations=Annotations() if annotations is None else annotations,
         circuit=Circuit() if circuit is None else circuit,
+        hardware=device.hardware,
     )
 
 

@@ -3,7 +3,7 @@
   "$id": "netops/exchange/1",
   "title": "Network operations exchange bundle",
   "description": "One document of shared records from one producer: places, devices, interfaces, circuits, links and observations. For hirdir, vakr and sunstone, and open to karvi and lldp-runner. Times are UTC. A field that is left out means the producer says nothing about it; null means the producer knows there is no value.",
-  "x-version": "1.1.0",
+  "x-version": "1.2.0",
   "x-status": "draft: not accepted yet (docs/DECISIONS.md)",
   "x-rules": {
     "missing": "A field left out, or a record left out of a full bundle, is never read as zero, as down or as deleted. Only a tombstone or record_status retired retires a record.",
@@ -28,6 +28,8 @@
     "sites": {"type": "array", "items": {"$ref": "#/$defs/Site"}},
     "locations": {"type": "array", "items": {"$ref": "#/$defs/Location"}},
     "operators": {"type": "array", "items": {"$ref": "#/$defs/Operator"}},
+    "vendors": {"type": "array", "items": {"$ref": "#/$defs/Vendor"}, "description": "hirdir's catalog: its vendors. Optional; a producer with no catalog leaves it out (D-21)."},
+    "catalog_entries": {"type": "array", "items": {"$ref": "#/$defs/CatalogEntry"}, "description": "hirdir's catalog: its models, each with how a tool recognizes it. Optional; given with vendors (D-21)."},
     "device_groups": {"type": "array", "items": {"$ref": "#/$defs/DeviceGroup"}},
     "devices": {"type": "array", "items": {"$ref": "#/$defs/Device"}},
     "interfaces": {"type": "array", "items": {"$ref": "#/$defs/Interface"}},
@@ -43,7 +45,6 @@
     {"if": {"properties": {"mode": {"const": "changes"}}}, "then": {"required": ["since"]}}
   ],
   "x-extensions": [
-    {"name": "hirdir_CatalogEntry", "project": "hirdir", "to": "Device", "via": "catalog_entry_hid", "cardinality": "|o--o{", "note": "Vendors and models (P-337). vakr and sunstone may keep a read-only copy later (ADR-038, SI-04)."},
     {"name": "hirdir_Registration", "project": "hirdir", "to": "Device", "via": "external_ids", "cardinality": "}o--||", "note": "Which tool watches which item, with the tool's own ID (P-248 built; P-341 planned)."},
     {"name": "vakr_InterfaceAnnotation", "project": "vakr", "to": "Interface", "via": "interface id", "cardinality": "|o--||", "note": "interest, capacity override, display rank: vakr's own."},
     {"name": "sunstone_SavedState", "project": "sunstone", "to": "Device", "via": "hid, else name", "cardinality": "}o--o|", "note": "Overrides, layouts, windows, acknowledgements, incidents: sunstone's own (SI-01)."},
@@ -243,6 +244,47 @@
         "label": {"type": "string", "minLength": 1, "maxLength": 40, "description": "The operator's short label. Unique without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]}
       }
     },
+    "Vendor": {
+      "type": "object",
+      "description": "A maker of devices, from hirdir's catalog (D-21). A tool finds a device's vendor by the enterprise number in its sysObjectID, by the name, or by an alias.",
+      "x-entity": {"group": "device", "layer": "shared", "stage": 2, "owner_integrated": "hirdir", "owner_alone": "the local operator (a hand-written catalog)"},
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The vendor's name. Unique without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["Cisco"]},
+        "aliases": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "uniqueItems": true, "description": "Other names of the vendor that a device or a file gives, such as the text of entPhysicalMfgName. Each is unique among the names and aliases of the vendors, without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": [["Cisco Systems", "Cisco Systems, Inc."]]},
+        "enterprise_number": {"type": ["integer", "null"], "minimum": 0, "description": "The vendor's IANA Private Enterprise Number: the arc after 1.3.6.1.4.1. in a sysObjectID, such as 9 for Cisco. Unique where given.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": [9]}
+      }
+    },
+    "CatalogEntry": {
+      "type": "object",
+      "description": "A model in hirdir's catalog, and how a tool recognizes it (D-21). A device names its entry in catalog_entry_hid. What a tool recognizes is an observation, and never changes the record.",
+      "x-entity": {"group": "device", "layer": "shared", "stage": 2, "owner_integrated": "hirdir", "owner_alone": "the local operator (a hand-written catalog)"},
+      "required": ["id", "vendor_id", "pid"],
+      "additionalProperties": false,
+      "patternProperties": {"^x_": {}},
+      "properties": {
+        "id": {"$ref": "#/$defs/RecordId"},
+        "hid": {"$ref": "#/$defs/RecordHid"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "updated_at": {"$ref": "#/$defs/UpdatedAt"},
+        "record_status": {"$ref": "#/$defs/RecordStatus"},
+        "vendor_id": {"type": "string", "description": "The model's vendor.", "x-ref": {"entity": "Vendor", "cardinality": "}o--||", "label": "is made by"}, "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange"]},
+        "pid": {"type": "string", "minLength": 1, "maxLength": 100, "description": "The maker's product ID. Unique within its vendor, without regard to case, among the PIDs and the aliases.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "x-normalize": "trimmed; compared without case", "examples": ["C9300-48P"]},
+        "pid_aliases": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "uniqueItems": true, "description": "Other spellings of the PID that a device or a file gives, such as entPhysicalModelName. Each is unique within the vendor among the PIDs and the aliases, without regard to case.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": [["C9300-48P-A", "C9300-48P-E"]]},
+        "model_name": {"type": ["string", "null"], "maxLength": 200, "description": "The model's name for people.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["Catalyst 9300"]},
+        "kind": {"enum": ["hardware", "virtual_machine", "virtual_context", "container", "software", "service", null], "description": "What sort of thing the model is. The same list as Device.kind.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
+        "type": {"type": ["string", "null"], "maxLength": 100, "description": "The model's type, from hirdir's editable catalog_type list. A consumer does not hard-code the list.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["switch"]},
+        "function": {"type": ["string", "null"], "maxLength": 100, "description": "What a device of the model does by default, from hirdir's editable catalog_function list. A device's own function is Device.function.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["access"]},
+        "sys_object_ids": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^1\\.3\\.6\\.1\\.4\\.1\\.[0-9]+(\\.[0-9]+)*$"}, "uniqueItems": true, "description": "The SNMP sysObjectID values of the model, in dotted decimal under 1.3.6.1.4.1., and under its vendor's enterprise number where the vendor has one. Each is held by one entry at most: an identifier that several models answer belongs on none, and a tool then reads the model's name.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": [["1.3.6.1.4.1.9.1.2494"]]}
+      }
+    },
     "DeviceGroup": {
       "type": "object",
       "description": "A stack, cluster or controller domain from hirdir. Not a label: vakr's and karvi's groups are tags, and are not this.",
@@ -330,7 +372,7 @@
         "vendor": {"type": ["string", "null"], "maxLength": 200, "description": "The maker's name, from hirdir's catalog.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["Cisco"]},
         "pid": {"type": ["string", "null"], "maxLength": 100, "description": "The maker's product ID for the model.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"], "examples": ["C8300-1N1S-6T"]},
         "model_name": {"type": ["string", "null"], "maxLength": 200, "description": "The model's name for people.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
-        "catalog_entry_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The model's catalog entry in hirdir.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
+        "catalog_entry_hid": {"oneOf": [{"$ref": "#/$defs/Hid"}, {"type": "null"}], "description": "The model's catalog entry in hirdir: the hid of an entry in catalog_entries, where the bundle holds the catalog.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api", "storage"]},
         "kind": {"enum": ["hardware", "virtual_machine", "virtual_context", "container", "software", "service", null], "description": "What sort of thing the model is, from hirdir's catalog. A virtual_context is a virtual device inside a switch or firewall.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
         "type": {"type": ["string", "null"], "maxLength": 100, "description": "The type of the model, from hirdir's editable catalog_type list (switch, router, firewall, wireless-controller...).", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},
         "function": {"type": ["string", "null"], "maxLength": 100, "description": "What the device does, from hirdir's editable catalog_function list (core, aggregation, edge, access...). sunstone's role is worked out from it.", "x-owner": "hirdir", "x-source-kind": "configured", "x-placement": ["exchange", "api"]},

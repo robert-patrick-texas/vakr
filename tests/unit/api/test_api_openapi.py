@@ -95,6 +95,7 @@ def test_api_t05_no_row_ids_in_the_contract() -> None:
             assert field.lower() not in ("rowid", "row_id", "pk")
             exempt = (name, field) in UUID_TEXT_FIELDS or field in (
                 "request_id",
+                "object_id",  # sysObjectID: an SNMP OID, not a record (ADR-038)
                 "carrier_circuit_id",
                 "enterprise_circuit_id",
             )

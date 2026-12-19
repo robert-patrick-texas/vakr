@@ -64,6 +64,8 @@ class InterfaceFilter:
         tag_id: Only interfaces with this tag, operator-added or description-derived.
         is_wan_circuit: Only WAN circuits (``True``) or only non-WAN (``False``).
         include_retired: Include ``RETIRED`` interfaces when ``lifecycle`` is ``None``.
+        if_indexes: Only interfaces with one of these ``ifIndex`` values now, to name
+            them for display (never identity); the caller bounds the set.
     """
 
     device_id: DeviceId | None = None
@@ -72,6 +74,7 @@ class InterfaceFilter:
     tag_id: TagId | None = None
     is_wan_circuit: bool | None = None
     include_retired: bool = False
+    if_indexes: frozenset[int] | None = None
 
 
 @dataclass(frozen=True, slots=True)

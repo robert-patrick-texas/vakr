@@ -1,0 +1,30 @@
+# entity-physical: what a device reports of its chassis and stack (ADR-038 decision 1, E.46).
+# vakr's packaged object set. Every device takes it. It is read at the discovery interval.
+#
+# Source of each OID: RFC 6933, ENTITY-MIB version 4. entityMIB is mib-2 47; entityMIBObjects 1;
+# entityPhysical 1; entPhysicalTable 1; entPhysicalEntry 1: 1.3.6.1.2.1.47.1.1.1.1. Each column is
+# "entPhysicalEntry N" there. The class's values are IANAPhysicalClass: chassis(3) and stack(11).
+# Text columns are SnmpAdminString; entPhysicalSerialNum and entPhysicalModelName may be a
+# zero-length string, which ENTITY-MIB uses for "not known".
+#
+# The object names are what vakr.domain.observed reads: rename none of them.
+
+[[object_sets]]
+name = "entity-physical"
+class = "inventory"
+# No match: every device takes it.
+# Only the chassis(3) and stack(11) rows are kept: the reader walks the class column first, then
+# reads the other columns of those rows alone.
+rows = { column = "class", values = ["3", "11"] }
+objects = [
+  { name = "descr", oid = "1.3.6.1.2.1.47.1.1.1.1.2", table = true, syntax = "text" },            # entPhysicalDescr
+  { name = "contained_in", oid = "1.3.6.1.2.1.47.1.1.1.1.4", table = true, syntax = "integer" },  # entPhysicalContainedIn
+  { name = "class", oid = "1.3.6.1.2.1.47.1.1.1.1.5", table = true, syntax = "integer" },         # entPhysicalClass
+  { name = "parent_rel_pos", oid = "1.3.6.1.2.1.47.1.1.1.1.6", table = true, syntax = "integer" }, # entPhysicalParentRelPos
+  { name = "name", oid = "1.3.6.1.2.1.47.1.1.1.1.7", table = true, syntax = "text" },             # entPhysicalName
+  { name = "hardware_rev", oid = "1.3.6.1.2.1.47.1.1.1.1.8", table = true, syntax = "text" },     # entPhysicalHardwareRev
+  { name = "software_rev", oid = "1.3.6.1.2.1.47.1.1.1.1.10", table = true, syntax = "text" },    # entPhysicalSoftwareRev
+  { name = "serial_num", oid = "1.3.6.1.2.1.47.1.1.1.1.11", table = true, syntax = "text" },      # entPhysicalSerialNum
+  { name = "mfg_name", oid = "1.3.6.1.2.1.47.1.1.1.1.12", table = true, syntax = "text" },        # entPhysicalMfgName
+  { name = "model_name", oid = "1.3.6.1.2.1.47.1.1.1.1.13", table = true, syntax = "text" },      # entPhysicalModelName
+]

@@ -68,8 +68,14 @@ sync_once() {
 }
 unit_said() {
     # unit_said NODE TEXT: the journal of the unit's last run has the text. The journal
-    # knows that run; systemctl forgets its ID once the unit has finished.
-    says "$2" on "$1" journalctl --no-pager -o cat -u "$UNIT" --invocation=0
+    # knows that run; systemctl forgets its ID once the unit has finished. journald may
+    # store the unit's last lines a moment after systemctl returns, so ask for up to 10 s.
+    local journal=(journalctl --no-pager -o cat -u "$UNIT" --invocation=0)
+    for _ in 1 2 3 4 5 6 7 8 9; do
+        says_quietly "$2" on "$1" "${journal[@]}" && return 0
+        sleep 1
+    done
+    says "$2" on "$1" "${journal[@]}"
 }
 configure_source() {
     # configure_source NODE APPLY: [inventory.source], as docs/operations/inventory.md has it.

@@ -4,7 +4,8 @@ The device list (12.3, UI-005, UI-009, WEB-T01).
 
 Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
-change starts again at the first page. Browsing by region, site, tag, group,
+change starts again at the first page. "Show hardware" adds the vendor, PID and serial number that
+each device reports, off at first (`columns=hardware`, E.46 #67). Browsing by region, site, tag, group,
 carrier, or admin state is the same list with that filter (UI-009), named
 at the top. `/devices?hid=`, the address that hirdir links to, opens the
 device with that key (META-016). The list refreshes every 30 s in place. Operators and
@@ -37,6 +38,7 @@ hirdir's (META-020).
 	const trail = new CursorTrail();
 	const filters = $derived(readDeviceFilters(page.url.searchParams));
 	const compact = $derived(page.url.searchParams.get('density') === 'compact');
+	const hardware = $derived(page.url.searchParams.get('columns') === 'hardware');
 	const key = $derived(toQuery(filters, 'status'));
 	let lastKey = '';
 
@@ -98,13 +100,25 @@ hirdir's (META-020).
 	}
 
 	/**
+	 * Write the view choices as the address holds them.
+	 *
+	 * @param dense - Compact rows.
+	 * @param shown - The hardware columns.
+	 * @returns `density` and `columns`; `null` for off.
+	 */
+	function view(dense: boolean, shown: boolean) {
+		return { density: dense ? 'compact' : null, columns: shown ? 'hardware' : null };
+	}
+
+	/**
 	 * Write new filters to the URL, keeping focus and scroll.
 	 *
 	 * @param next - The filters.
 	 * @param dense - Compact rows.
+	 * @param shown - The hardware columns.
 	 */
-	function apply(next: DeviceQuery, dense: boolean): void {
-		const q = toQuery({ ...next, density: dense ? 'compact' : null }, 'status');
+	function apply(next: DeviceQuery, dense: boolean, shown: boolean): void {
+		const q = toQuery({ ...next, ...view(dense, shown) }, 'status');
 		void goto(`/devices${q ? `?${q}` : ''}`, {
 			reset: false,
 			replace: true
@@ -125,11 +139,12 @@ hirdir's (META-020).
 		Browsing by {browsing.join(', ')}. <a href="/devices">Show all devices</a>
 	</p>
 {/if}
-<AddressNotice read={{ ...filters, density: compact ? 'compact' : null }} />
+<AddressNotice read={{ ...filters, ...view(compact, hardware) }} />
 <DeviceFilters
 	{filters}
 	options={options.value}
 	{compact}
+	{hardware}
 	operators={query.data?.operators ?? []}
 	onChange={apply}
 />
@@ -154,9 +169,10 @@ hirdir's (META-020).
 			rows={d.rows}
 			sort={filters.sort ?? 'status'}
 			{compact}
-			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact)}
+			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact, hardware)}
 			{selected}
 			onSelect={canSetState() ? select : undefined}
+			{hardware}
 		/>
 		<Pager
 			page={d.page}

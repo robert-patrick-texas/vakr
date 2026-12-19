@@ -88,7 +88,7 @@ The community is handed to net-snmp through an `snmp.conf` in a private temporar
 | Profile | Collected | Needs |
 |---|---|---|
 | `host` | <ul><li>`/etc/os-release`, kernel, and CPU count and model</li><li>`/proc/meminfo`</li><li>`df`</li><li>time sync: `timedatectl show`, plus `chronyc tracking` if chrony is installed</li><li>`net.ipv4.ping_group_range`</li><li>the Python and `openssl version -a` versions</li><li>which CA bundles exist</li><li>proxy environment variables, with credentials redacted</li><li>the GitHub reachability test (below)</li></ul> | nothing |
-| `snmp` | For each device:<ul><li>bounded `snmpbulkwalk` walks of the system group, `ifTable`, `ifXTable`, `ipAddressTable`, `ipAddrTable`, and any `--extra-oid` subtrees</li><li>`sysUpTime`, sampled twice at least `--uptime-gap` seconds apart, so the agent's tick rate can be checked</li></ul> | `--devices`, and the community |
+| `snmp` | For each device:<ul><li>bounded `snmpbulkwalk` walks of the system group, `ifTable`, `ifXTable`, `ipAddressTable`, `ipAddrTable`, ENTITY-MIB's `entPhysicalTable` and CISCO-STACKWISE-MIB's `cswStackInfo` (the chassis, and a switch stack's members), and any `--extra-oid` subtrees</li><li>`sysUpTime`, sampled twice at least `--uptime-gap` seconds apart, so the agent's tick rate can be checked</li></ul> | `--devices`, and the community |
 | `paths` | `ping -c 20 -i 0.2` statistics (loss and min/avg/max/mdev RTT) to `--peer` and to the first `--ping-devices` devices | `--peer` or `--devices`, and the `ping` program (`iputils-ping`, which the vakr package recommends) |
 | `vakr` | <ul><li>`vakr --version`, `vakr doctor`, `vakr config show-effective`, `vakr check health`</li><li>`vakr acceptance schedule`, `gaps`, and `coverage`, each with `--json` ([acceptance reports](acceptance.md))</li><li>the last `--journal-lines` lines of `journalctl -u 'vakr*'` from the past 24 hours</li></ul>Commands that this release hasn't built yet are skipped. | vakr installed |
 
@@ -100,7 +100,31 @@ The community is handed to net-snmp through an `snmp.conf` in a private temporar
 
 Every external program is started with an argument list and never through a shell.
 
-**Load on devices.** Devices are walked one at a time, with one request in flight, 10 repetitions per GETBULK, a pause of `--device-pause` seconds between devices, and a timeout per walk. A run of 100 devices normally takes a few minutes, and `--time-budget` caps the whole run.
+**Load on devices.** Devices are walked one at a time, with one request in flight, 10 repetitions per GETBULK, and a pause of `--device-pause` seconds between devices. Each walk stops at `--walk-timeout` seconds or `--max-walk-records` records, whichever comes first. The kit then stops the walk, so the device gets no more requests, and keeps what came before. A walk stopped at its record limit is noted in `manifest.json`, and is not an error. A run of 100 devices normally takes a few minutes, and `--time-budget` caps the whole run.
+
+### A switch stack
+
+vakr learns a stack's switches from ENTITY-MIB and CISCO-STACKWISE-MIB ([ADR-038](../adr/ADR-038-observed-hardware-and-object-sets.md)). The `snmp` profile walks both for every device in the list. To send the developers a real stack, list its address. If the site has a Catalyst 9300 that is not in a stack, list it too: its walk tells the developers whether a switch alone reports itself as a stack ([Appendix E.46](../../tool-blueprint.md#e46-observed-hardware-and-object-sets) #11).
+
+```text
+# a stack of switches
+stack-1.example.net
+# a Catalyst 9300 alone
+access-9.example.net
+```
+
+```sh
+vakr field collect --profile snmp --devices stack.txt \
+    --community-file ~/.vakr-community --pseudonymize
+```
+
+The bundle holds `snmp/<device>/entPhysicalTable.txt` and `cswStackInfo.txt` for each device. The default limit, 50,000 records a walk, is meant to hold a stack of nine with every port in use. If `manifest.json` says that a walk stopped, run the kit again with a higher `--max-walk-records`.
+
+On the development host, [walk2rec](../../tools/snmpsim/README.md) turns the walks of one device into a simulator file:
+
+```sh
+uv run tools/snmpsim/walk2rec.py inbox/<bundle-id>/snmp/<device>/*.txt -o stack.snmprec
+```
 
 ### GitHub reachability test
 
@@ -125,8 +149,9 @@ With `--pseudonymize`, identifying values are replaced by consistent pseudonyms 
 | Host names (this host, the listed devices, the peer, each `sysName`) | `host-<8 hex digits>` |
 | `sysContact`, `sysLocation`, `ifAlias` | every word replaced, except the classification keywords |
 | Serial-number-shaped words, for example `FOC1234X5YZ` | a replacement word |
+| ENTITY-MIB's serial number, alias, asset ID, URIs, and UUID | every word replaced. A serial number gets the same replacement word as anywhere else in the bundle. A blank one stays blank. |
 
-Netmasks, loopback, multicast, counters, and time ticks are left alone. The walks stay valid inputs for the simulator, and the addresses inside the IP-MIB table indexes are rewritten consistently.
+Netmasks, loopback, multicast, counters, and time ticks are left alone. So are ENTITY-MIB's classes, models, manufacturing dates, and names such as `Switch 1`, apart from the host names, addresses, and serial-number-shaped words in them. The walks stay valid inputs for the simulator, and the addresses inside the IP-MIB table indexes are rewritten consistently.
 
 **Keywords.** The words `ISP`, `WAN`, `UPLINK`, and `TRANSIT` are kept, matched as whole words and ignoring case. They are the labels vakr's description classifier looks for ([META-012](../../tool-blueprint.md#82-metadata-sites-interface-annotations-and-ownership), [Appendix E.15](../../tool-blueprint.md#e15-interface-description-keywords-meta-012)). For example, `WAN-ISP_Carrier ckt 77123` becomes `WAN-ISP_x3fa9c1 x91be02 x0c44d7`. Add your own keywords with `--keep-keyword WORD`, repeated as needed.
 
@@ -283,6 +308,7 @@ After `field_inbox.py process`, run `uv run tools/acceptance/acceptance_report.p
 | `--output-dir` | current directory | Where the bundle is written |
 | `--time-budget` | 1800 s | Upper bound for the whole run |
 | `--walk-timeout` | 60 s | Per walk and per `snmpget` |
+| `--max-walk-records` | 50000 | Records per walk, 100 to 1000000; the walk stops there |
 | `--snmp-timeout`, `--snmp-retries` | 2 s, 1 | net-snmp `-t` and `-r` |
 | `--device-pause` | 1 s | Pause between devices |
 | `--uptime-gap` | 5 s | Minimum spacing of the two `sysUpTime` samples |

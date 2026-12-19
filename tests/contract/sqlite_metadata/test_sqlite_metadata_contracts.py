@@ -14,6 +14,8 @@ Example:
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_dashboards import DashboardsContract
+from tests.contract.contract_inventory_drop import InventoryDropContract
+from tests.contract.contract_inventory_values import InventoryValuesContract
 from tests.contract.contract_metadata_crud import MetadataCrudContract
 from tests.contract.contract_metadata_identity import MetadataIdentityContract
 from tests.contract.contract_metadata_lifecycle import MetadataLifecycleContract
@@ -61,3 +63,11 @@ class TestSqliteOperations(OperationsContract):
 
 class TestSqliteMetadataRegions(MetadataRegionsContract):
     """META-014, E.41: regions on SQLite."""
+
+
+class TestSqliteInventoryValues(InventoryValuesContract):
+    """ADR-038, META-001, DISC-008: object-set values on SQLite."""
+
+
+class TestSqliteInventoryDrop(InventoryDropContract):
+    """ADR-038, E.46: dropping a set a device no longer takes, on SQLite."""

@@ -1,7 +1,8 @@
 # Quality gates (blueprint section 17.8). CI runs `make check`; run it locally
 # before pushing. Every target runs through uv so the locked toolchain is used.
 SITE ?= _site
-TY_PATHS := --extra-search-path tools/md2html --extra-search-path tools/snmpsim
+TY_PATHS := --extra-search-path tools/md2html --extra-search-path tools/snmpsim \
+	--extra-search-path tools/fieldkit
 
 .PHONY: check fmt lint types test loc version docs docs-check
 

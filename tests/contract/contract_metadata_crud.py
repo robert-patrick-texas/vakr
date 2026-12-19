@@ -249,7 +249,7 @@ class MetadataCrudContract:
         wan = s.tag()
         d1, d2 = s.device("d1"), s.device("d2")
         high = InterfaceAnnotation(interest=InterestClass.HIGH, is_wan_circuit=True)
-        i1 = s.interface(d1.id, "Gi2", annotation=high)
+        i1 = s.interface(d1.id, "Gi2", annotation=high, if_index=2)
         i2 = s.interface(d1.id, "Gi1", description_tags=frozenset({wan.id}),
                          from_description=FromDescription(InterestClass.PRIMARY))  # fmt: skip
         other = InterfaceAnnotation(interest=InterestClass.SECONDARY)  # a mark beats a keyword
@@ -286,6 +286,8 @@ class MetadataCrudContract:
             assert ids(InterfaceFilter(is_wan_circuit=True)) == [i1.id]
             assert set(ids(InterfaceFilter(is_wan_circuit=False))) == {i2.id, i4.id}
             assert ids(InterfaceFilter(tag_id=wan.id)) == [i2.id]
+            assert ids(InterfaceFilter(device_id=d1.id, if_indexes=frozenset({2}))) == [i1.id]
+            assert ids(InterfaceFilter(if_indexes=frozenset())) == []
             assert i3.id not in ids(None)
             assert ids(InterfaceFilter(lifecycle=InterfaceLifecycle.RETIRED)) == [i3.id]
             expected = sorted(

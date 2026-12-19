@@ -28,8 +28,10 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from vakr.domain.errors import ValidationError
+from vakr.domain.object_sets import require_set_name
 from vakr.policy.errors import PolicyIssue, raise_if_any
-from vakr.policy.facts import TYPED_FIELDS, MatchField
+from vakr.policy.facts import DEVICE_FIELDS, TYPED_FIELDS, MatchField
 from vakr.policy.patterns import Pattern, compile_pattern, compile_patterns
 from vakr.policy.reader import TableReader
 from vakr.policy.rules import Action, Condition, Policy, Rule, ScopeKind
@@ -56,17 +58,29 @@ _SCOPE_KEYS: Mapping[ScopeKind, frozenset[str]] = {
     ScopeKind.DEVICE: frozenset({"devices"}),
     ScopeKind.INTERFACE: frozenset({"devices", "interfaces"}),
 }
+_DEVICE_ONLY = DEVICE_FIELDS | {MatchField.TAGS}
+"""Fields a rule with ``object_sets_exclude`` may match on: the device's facts (ADR-038)."""
 SHORTHANDS = {f"{a.value}_{f.value}_patterns": (a, f) for a in Action for f in MatchField}
 """Keys such as ``exclude_ifname_patterns``: the action and the match field each stands for."""
 
 RULE_KEYS = frozenset(
-    {"name", "description", "scope", "priority", "action", "match", "settings", "annotations"}
+    {
+        "name",
+        "description",
+        "scope",
+        "priority",
+        "action",
+        "match",
+        "settings",
+        "annotations",
+        "object_sets_exclude",
+    }
     | {key for key, _field in _SELECTORS}
     | set(SHORTHANDS)
 )
 
 
-def _condition(
+def condition_patterns(
     field: MatchField, value: object, path: str, issues: list[PolicyIssue]
 ) -> tuple[Pattern, ...]:
     """Compile one condition's values; typed fields take fixed values, not patterns.
@@ -161,8 +175,38 @@ def _conditions(
     for field in MatchField:
         if field.value in match:
             path = reader.at(f"match.{field.value}")
-            found.append(Condition(field, _condition(field, match[field.value], path, issues)))
+            patterns = condition_patterns(field, match[field.value], path, issues)
+            found.append(Condition(field, patterns))
     return tuple(found), implied
+
+
+def _excluded_sets(reader: TableReader, conditions: tuple[Condition, ...]) -> tuple[str, ...]:
+    """Read ``object_sets_exclude``: the object sets the rule leaves out (ADR-038).
+
+    A set is read from a whole device, so such a rule matches on the facts
+    of the device alone (``DEVICE_FIELDS``, and ``tags`` as the device's).
+
+    Args:
+        reader: Reader over the rule table.
+        conditions: The rule's conditions.
+
+    Returns:
+        tuple[str, ...]: The set names; empty when absent or invalid.
+
+    Raises:
+        None
+    """
+    names = reader.strings("object_sets_exclude")
+    for name in names:
+        try:
+            require_set_name(name, "object_sets_exclude")
+        except ValidationError as exc:
+            reader.problem("object_sets_exclude", f"{name!r}: {exc}")
+    odd = sorted({c.field.value for c in conditions if c.field not in _DEVICE_ONLY})
+    if names and odd:
+        reader.problem("object_sets_exclude", "a rule that leaves out object sets matches on "
+                       f"device facts only, not {', '.join(odd)}")  # fmt: skip
+    return names
 
 
 def _rule(table: object, index: int, issues: list[PolicyIssue]) -> Rule | None:
@@ -192,16 +236,18 @@ def _rule(table: object, index: int, issues: list[PolicyIssue]) -> Rule | None:
     annotations = parse_annotations(
         reader.data.get("annotations", {}), reader.at("annotations"), issues
     )
+    exclude = _excluded_sets(reader, conditions)
     # Only when everything else parsed: an invalid action is already reported.
-    if len(issues) == before and action is None and not settings and not annotations.items():
-        reader.problem("", "rule does nothing: set action, settings, or annotations")
+    if len(issues) == before and not (action or settings or annotations.items() or exclude):
+        reader.problem(
+            "", "rule does nothing: set action, settings, annotations or object_sets_exclude"
+        )
     priority = reader.integer("priority", -1000, 1000) or 0
     description = reader.text("description") or ""
     if len(issues) > before or scope is None:
         return None
-    return Rule(
-        name, index + 1, scope, priority, conditions, action, settings, annotations, description
-    )
+    return Rule(name, index + 1, scope, priority, conditions, action, settings, annotations,
+                description, exclude)  # fmt: skip
 
 
 def parse_policy(data: Mapping[str, Any], source: str = "") -> Policy:

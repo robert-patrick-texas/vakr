@@ -58,6 +58,7 @@ ReplicationTokenId = NewType(
 )  # a partner node's pull token (E.13)
 DashboardId = NewType("DashboardId", UUID)  # a custom dashboard (UI-004)
 OperationId = NewType("OperationId", UUID)  # an asynchronous admin operation (API-011)
+ValueChangeId = NewType("ValueChangeId", UUID)  # a change of an object set's value (ADR-038)
 
 _CANONICAL = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _RESERVED = {UUID(int=0), UUID(int=(1 << 128) - 1)}

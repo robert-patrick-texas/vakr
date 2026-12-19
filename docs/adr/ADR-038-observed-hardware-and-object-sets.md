@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed 2026-11-26. The direction is the owner's (see Context). The details below are proposals for the owner to review. **When:** after the 14-day parallel run of MVP acceptance, so that the run tests what was reviewed; ADR-037 goes before the production install (the owner, 2026-11-26) |
-| Date | 2026-11-26 |
+| Status | Accepted 2026-12-17 by the Architect: the direction, the three phases, and the decisions in "Accepted on 2026-12-17" below, which replace the text after them where they differ. Phase 1 has two steps: 1a, vakr alone, is built (Appendix E.46); 1b waits for hirdir to export its catalog. Proposed 2026-11-26 |
+| Date | 2026-11-26; accepted 2026-12-17 |
 | Decides | What vakr keeps of the hardware a device reports; how vakr recognizes a model from hirdir's catalog; how a stack or a cluster is one device or several; how an operator adds SNMP objects for a model or a form, so that a switch stack is polled for more than a router |
-| Requirements | Blueprint 2.4, 7.1 (Group type), 8.3 (DISC-004, DISC-008, DISC-009), 8.4 (POLICY-001 to POLICY-007), 9.4, 22, Appendix E.18, E.23, E.26; META-001 |
+| Requirements | Blueprint 2.4, 7.1 (Group type), 8.3 (DISC-004, DISC-008, DISC-009), 8.4 (POLICY-001 to POLICY-007), 9.4, 22, Appendix E.18, E.23, E.26, E.43 #8, E.46; META-001 |
 | Related | [ADR-037](ADR-037-inventory-from-hirdir.md); hirdir's [Integrations](https://github.com/robert-patrick-texas/hirdir/blob/main/docs/integrations.md) page, P-336 and P-337; sunstone's SI-04 and SI-06 |
 
 ## Context
@@ -32,6 +32,66 @@ Section 2.4 says vakr is not a general-purpose CMDB.
 
 ## Decision
 
+### Accepted on 2026-12-17
+
+The Architect's decisions of 2026-12-17. Where they differ from the sections after them,
+they win.
+
+1. **The direction and the three phases** are accepted (section 6).
+2. **The catalog comes in the bundle** (netops-contract D-17), not from hirdir's API. The
+   shared format gains a catalog section, and hirdir's exporter writes it.
+3. **vakr keeps its copy of the catalog in `metadata.db`,** as every other record from
+   hirdir, so the peer copies it. `vakr inventory pull` writes no `catalog.toml`. A
+   hand-written `/etc/vakr/catalog.toml` is only for a vakr without hirdir (section 2).
+4. **Stacks in phase 1; clusters later.** The cluster rows of section 3 wait. Before that
+   work, check how hirdir records the clusters in production (`managed_as`).
+5. **`sysName` at the first match: propose, then a person confirms.** The first label of
+   `sysName` is compared with hirdir's host name, and the whole `sysName` with its FQDN,
+   without regard to case. A match on `sysName` alone is proposed, and a person confirms it,
+   as a match on a name alone is today. This changes E.43 #8, which compared no `sysName`.
+6. **ADR-038 now.** It no longer waits for the 14-day parallel run.
+7. **Phase 1 in two steps.** 1a, vakr alone: the system group, the hardware, the form, a
+   stack's members, hirdir's declared fields, the report to hirdir (P-336), and the two
+   packaged sets. 1b, once hirdir exports the catalog: the catalog's copy, model
+   recognition and `observed_catalog_entry_hid`.
+8. **Field data.** The field kit (blueprint 28.5) walks ENTITY-MIB and the StackWise
+   tables, read-only and bounded, so the simulator's stack can copy a real one.
+
+**The store, as built** (Appendix E.46 decisions 1 to 9). One store keeps the values of
+every object set: `inventory_value` (device, set, object, row index, value, and when it
+was first read as it is), `inventory_read` (the last read of each set on each device) and
+`inventory_change` (the history, the newest 200 changes of each device). The hardware of
+section 1 is the `entity-physical` set's rows, and the model, serial number, form and
+members are derived from them. The system group is the store's set `system`. So the
+`device_hardware` and `hardware_history` tables of section 1 are not built, and the
+operators' sets of phase 2 need no new table. hirdir's declared hardware is read-only
+columns of the device (E.46 #10). This amends ADR-037 section 7, "vakr holds no intended
+hardware facts": vakr keeps a copy, to show and report a difference, and edits none of it.
+
+**Phase 1a, as built** (Appendix E.46 decisions 16 to 68). Where it differs from the
+sections after it:
+
+- A device is a stack only when it reports more than one chassis, so a Catalyst 9300
+  alone, which reports a stack(11) entry with one chassis, is single (the Architect,
+  2026-12-19; E.46 #11). The form is compared where hirdir records `single` or `stack`
+  (E.46 #50).
+- The vendor is not compared until the catalog comes in phase 1b (E.46 #49).
+- The report gives each member's role, and no observed master: the role names the master
+  (E.46 #37).
+- `cisco-stackwise` matches the enterprise number 9 with the form or the observed form
+  `stack` (E.46 #15).
+- The catalog section of the shared format is contract 1.2.0 (netops-contract D-21): two
+  lists, `vendors` and `catalog_entries` (E.46 #43).
+- The history has a route of its own, `GET /api/v1/devices/{uuid}/hardware/history`,
+  and is not a part of the hardware answer (E.46 #63). A stack port is named by the
+  interface that had its `ifIndex` at the last discovery, for display only (E.46 #65).
+- What a discovery saw counts for the report while the device keeps the address and the
+  hirdir key that it had when the discovery began (E.46 #39, #59). A new address or key
+  starts a discovery within a minute (E.46 #60).
+- The reader walks the column that finds a table's rows, and reads the table's other
+  columns by GET at those rows. A read cut short in such a table fails, so the store
+  never holds values of two reads in one table (E.46 #61, #62).
+
 ### 1. vakr keeps the hardware it sees
 
 - **What discovery keeps.** The system group values it already reads (DISC-004). For
@@ -41,9 +101,9 @@ Section 2.4 says vakr is not a general-purpose CMDB.
     `entPhysicalSerialNum`, `entPhysicalSoftwareRev` and `entPhysicalHardwareRev`;
   - the parent (`entPhysicalContainedIn`) and the position within it
     (`entPhysicalParentRelPos`).
-- **How it is stored.** The current entries are kept in a `device_hardware` table. A
-  change is appended to `hardware_history`, which records the source and the time, as
-  `identity_history` does.
+- **How it is stored.** In the store of object sets, as the rows of the `entity-physical`
+  set (see "The store, as built" above). A change is appended to its history, with the
+  source and the time.
 - **What is missing.** A device with no ENTITY-MIB has a `null` value, with a reason.
   vakr never writes an empty string in its place (DISC-008).
 - **How it is read.** `GET /api/v1/devices/{uuid}/hardware` returns the entries. The
@@ -55,9 +115,9 @@ Section 2.4 says vakr is not a general-purpose CMDB.
 
 ### 2. A copy of hirdir's catalog
 
-- **The file.** `/etc/vakr/catalog.toml` is written by `vakr inventory pull` (ADR-037)
-  and managed by the source. It may also be written by hand where there is no hirdir. It
-  holds:
+- **The copy.** The catalog comes in hirdir's bundle, and vakr keeps it in `metadata.db`
+  (accepted decisions 2 and 3; phase 1b). Where there is no hirdir, an admin may write
+  `/etc/vakr/catalog.toml` by hand. Both hold:
   - `[[vendors]]`: `hid`, `name`, `aliases` and `enterprise_number`;
   - `[[models]]`: `catalog_entry_hid`, `vendor`, `pid`, `pid_aliases`, `model_name`,
     `kind`, `type`, `function` and `sys_object_ids`.
@@ -150,7 +210,7 @@ objects = [
   later phase.
 
 **Limits** on objects per set, sets per device, rows per table object and value length
-go into Appendix E when the sets are built. None is invented here. Capability knowledge
+are in Appendix E.46, with the set files' format (E.46 #15). Capability knowledge
 (DISC-009) stops a set from asking again for objects a device does not answer.
 
 **Later: LLDP neighbours.** An `lldp-neighbours` set (LLDP-MIB `lldpRemTable`) could
@@ -165,7 +225,8 @@ has no way to edit hardware facts, and keeps none that a device does not report.
 
 ### 6. Phases
 
-1. Decisions 1 to 3, with the packaged sets as inventory.
+1. Decisions 1 to 3, with the packaged sets as inventory, in two steps: 1a, vakr alone;
+   1b, the catalog, once hirdir exports it. Clusters come after phase 1.
 2. Operators' own inventory sets.
 3. Metric sets.
 
@@ -224,8 +285,9 @@ with their own measurement before they are accepted.
 
 ## Compatibility and migration impact
 
-New tables (`device_hardware`, `hardware_history`, the catalog, typed groups) arrive by
-migration. No existing field changes. `objects.toml` and `catalog.toml` are new files,
+New tables arrive by migration: the store of object sets and hirdir's declared hardware
+in metadata migration 0018 (E.46), the catalog in phase 1b, and typed groups with the
+clusters. No existing field changes. `objects.toml` and `catalog.toml` are new files,
 whose defaults come from `/opt/vakr/share/defaults/` (§28.4).
 
 ## Test changes

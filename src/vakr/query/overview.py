@@ -46,6 +46,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
 from vakr.query.catalog_scope import InterfaceScope, operated_by
+from vakr.query.hardware import with_observed
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
 from vakr.query.overview_events import events
@@ -284,7 +285,7 @@ class OverviewQueries(StatusQueries):
         page = listed[request.offset : request.offset + request.limit]
         return replace(
             judged.view,
-            rows=tuple(page),
+            rows=with_observed(self._metadata, page),
             total=len(listed),
             offset=request.offset,
             limit=request.limit,

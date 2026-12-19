@@ -289,7 +289,7 @@ def export_csv(found: ExportSet, kind: str) -> str:
         header = list(DEVICE_COLUMNS)
         records = [dict(_device_pairs(d)) | {"managed_by": str(d.managed_by),
                                              "admin_state": _state(d).value}
-                   for d in found.devices]  # fmt: skip
+                   | found.observed.get(d.device.id, {}) for d in found.devices]  # fmt: skip
     else:
         header = [c for c in ANNOTATION_COLUMNS if c != "high_priority"]
         records = [dict(_annotation_pairs(i)) | {

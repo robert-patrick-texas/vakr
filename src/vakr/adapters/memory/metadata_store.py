@@ -44,7 +44,7 @@ TABLES = (
     "device", "interface", "site", "tag", "group", "policy", "collector",
     "identity_history", "audit", "review", "user", "session", "kiosk_token", "login_failure",
     "dashboard", "replication_token",
-    "operation", "region",
+    "operation", "region", "inventory_read", "inventory_value", "inventory_change",
 )  # fmt: skip
 
 
@@ -87,7 +87,8 @@ UNIQUE = {
              UniqueKey("code", lambda s: s.code and fold_case(s.code)), _HID),
 }  # fmt: skip
 """Natural keys by table: a name is unique in a region's parent and in a site's region (E.41)."""
-UNVERSIONED = frozenset({"session", "kiosk_token", "login_failure", "replication_token"})
+UNVERSIONED = frozenset({"session", "kiosk_token", "login_failure", "replication_token",
+                         "inventory_read", "inventory_value", "inventory_change"})  # fmt: skip
 TOMBSTONE: Any = object()
 """Staged in ``pending`` for a row this transaction deleted."""
 

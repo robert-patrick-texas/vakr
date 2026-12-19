@@ -2,7 +2,8 @@
 
 Until inventory storage exists (M3/M4), ``vakr policy explain`` reads the
 interfaces to explain from a file. Each ``[[interfaces]]`` entry has a
-``device`` table (``name``, ``address``, ``site``, ``tags``, ``groups``), an
+``device`` table (``name``, ``address``, ``site``, ``tags``, ``groups``, and the
+hardware facts of ADR-038 such as ``vendor``, ``pid`` and ``observed_form``), an
 ``interface`` table (``ifindex``, ``ifname``, ``ifdescr``, ``ifalias``,
 ``iftype``, ``addresses``, ``physical``, ``admin_status``, ``oper_status``),
 and optional ``annotations`` and ``circuit`` tables. Keys match the rule
@@ -28,16 +29,18 @@ from enum import IntEnum
 from typing import Any
 
 from vakr.domain.circuits import RATE_FIELDS
-from vakr.domain.enums import CircuitType, IfAdminStatus, IfOperStatus
+from vakr.domain.enums import CircuitType, DeviceForm, IfAdminStatus, IfOperStatus
 from vakr.policy.errors import PolicyIssue, raise_if_any
-from vakr.policy.facts import Annotations, Circuit, InterfaceFacts
+from vakr.policy.facts import Annotations, Circuit, HardwareFacts, InterfaceFacts
 from vakr.policy.reader import TableReader
 from vakr.policy.settings import read_interest
 
 MAX_FACTS = 10000
 """Most interfaces one fixture may hold."""
 
-_DEVICE_KEYS = ("name", "address", "site", "tags", "groups")
+_HARDWARE_KEYS = ("vendor", "enterprise_number", "pid", "catalog_entry_hid", "kind", "type",
+                  "function", "form", "observed_form", "sys_object_id")  # fmt: skip
+_DEVICE_KEYS = ("name", "address", "site", "tags", "groups", *_HARDWARE_KEYS)
 _INTERFACE_KEYS = (
     "ifindex",
     "ifname",
@@ -129,6 +132,34 @@ def _circuit(table: object, path: str, issues: list[PolicyIssue]) -> Circuit:
     )
 
 
+def _hardware(reader: TableReader) -> HardwareFacts:
+    """Read a device's hardware facts (ADR-038): its keys sit in the ``device`` table.
+
+    Args:
+        reader: Reader over the ``device`` table.
+
+    Returns:
+        HardwareFacts: The facts; unset values are ``None``.
+
+    Raises:
+        None
+    """
+    forms = [f.value for f in DeviceForm]
+    form, observed = reader.choice("form", forms), reader.choice("observed_form", forms)
+    return HardwareFacts(
+        vendor=reader.text("vendor"),
+        enterprise_number=reader.integer("enterprise_number", 0, 2**32 - 1),
+        pid=reader.text("pid"),
+        catalog_entry_hid=reader.text("catalog_entry_hid"),
+        kind=reader.text("kind"),
+        type=reader.text("type"),
+        function=reader.text("function"),
+        form=None if form is None else DeviceForm(form),
+        observed_form=None if observed is None else DeviceForm(observed),
+        sys_object_id=reader.text("sys_object_id"),
+    )
+
+
 def _annotations(table: object, path: str, issues: list[PolicyIssue]) -> Annotations:
     """Read the explicit vakr annotations.
 
@@ -193,6 +224,7 @@ def _interface(entry: object, path: str, issues: list[PolicyIssue]) -> Interface
             outer.data.get("annotations", {}), outer.at("annotations"), issues
         ),
         circuit=_circuit(outer.data.get("circuit", {}), outer.at("circuit"), issues),
+        hardware=_hardware(device),
     )
     return facts if name else None
 

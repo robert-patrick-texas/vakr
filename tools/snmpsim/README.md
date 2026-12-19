@@ -6,7 +6,7 @@ It is a portable tool (blueprint section 29): it imports nothing from vakr, uses
 
 ## Input
 
-Walk files of one device, in the form `snmpbulkwalk -v2c -On -Ot -Oe` prints them: numeric OIDs, TimeTicks as bare numbers, and enumerations as numbers. vakr's field kit writes one file per subtree (`system.txt`, `ifTable.txt`, `ifXTable.txt`, `ipAddressTable.txt`, `ipAddrTable.txt`); see [field data](../../docs/operations/field-data.md). Labels such as `up(1)` and `Timeticks: (123) 0:00:01.23` from walks without `-Oe` or `-Ot` are accepted too.
+Walk files of one device, in the form `snmpbulkwalk -v2c -On -Ot -Oe` prints them: numeric OIDs, TimeTicks as bare numbers, and enumerations as numbers. vakr's field kit writes one file per subtree (`system.txt`, `ifTable.txt`, `ifXTable.txt`, `ipAddressTable.txt`, `ipAddrTable.txt`, `entPhysicalTable.txt`, `cswStackInfo.txt`); see [field data](../../docs/operations/field-data.md). Labels such as `up(1)` and `Timeticks: (123) 0:00:01.23` from walks without `-Oe` or `-Ot` are accepted too.
 
 Walks contain no communities. If the capture must leave your hands, convert the scrubbed copy from the field bundle.
 
@@ -20,7 +20,7 @@ walk2rec: 412 records from 5 files -> tests/simulators/snmp/data/rtr1.snmprec (0
 | Option | Meaning |
 |---|---|
 | `-o FILE` | Write the `.snmprec` file; without it the records go to standard output. |
-| `--hex-hint OID` | Treat `STRING` values under this OID prefix as colon-hex octets. This is needed when the walking host had the MIB loaded and a DISPLAY-HINT printed bytes as text. Repeatable. The default is `ifPhysAddress`. |
+| `--hex-hint OID` | Treat `STRING` values under this OID prefix as colon-hex octets. This is needed when the walking host had the MIB loaded and a DISPLAY-HINT printed bytes as text. Repeatable. The default is `ifPhysAddress` and `cswSwitchMacAddress`, a stack switch's MAC address. |
 | `--strict` | Exit 1 if any record could not be converted. Skipped records are always listed on standard error with file and line. |
 
 Records are merged across files, de-duplicated (the last file wins), and sorted in numeric OID order, as snmpsim requires. snmpsim selects a data file by community, so name the file `<community>.snmprec` only in a temporary directory at test time, never in the repository.

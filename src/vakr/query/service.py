@@ -42,6 +42,7 @@ from vakr.query.detail import (
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_rows import Seen, device_row, shown
 from vakr.query.evidence import collector_state
+from vakr.query.hardware import with_observed
 from vakr.query.interface_rows import interface_row, order_key, pinged
 from vakr.query.interface_status import down_statuses
 from vakr.query.labels import quality_words
@@ -125,7 +126,7 @@ class StatusQueries:
         matching = ordered((r for r in rows if matches(r, request)), request.sort)
         page = matching[request.offset : request.offset + request.limit]
         return DeviceListView(
-            rows=tuple(page),
+            rows=with_observed(self._metadata, page),
             total=len(matching),
             offset=request.offset,
             limit=request.limit,
@@ -158,6 +159,7 @@ class StatusQueries:
             inv, interfaces, truncated = read_detail_inventory(uow, device, cap, base)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, device.id)
         row, seen = self._row(device, inv, snap, now)
+        row = with_observed(self._metadata, [row])[0]
         best = shown(seen)
         states, problem = {}, snap.detail
         if best.collector is not None and snap.available:

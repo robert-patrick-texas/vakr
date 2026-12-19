@@ -2,7 +2,7 @@
  "about": "One row per concept that two or more projects use or would exchange. The state at the reviewed commits; a project updates its cells when it changes a field. Paths under lab-evidence/ are in the data-sharing review of 2026-12-11, which is kept outside this repository. Cells are [field path, status]. Status: I implemented (test or lab), T implemented, untested, D documented only, P planned, V derived, U unverified. A missing cell is absent. canonical names fields of contract/netops-exchange.schema.json as Entity.field; an empty list means the concept stays project-specific. Tags: alias, homonym, lossy, unit, identity, constraint, gap, local.",
  "reviewed": {
   "hirdir": "release-0.9.20 @ 8445eec",
-  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2; device states and its own state in the report: main @ 3ab69ab",
+  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2; device states and its own state in the report: main @ 3ab69ab; observed hardware, hirdir's declared hardware and sysName at the first match: main @ 784ece4",
   "sunstone": "main @ 1e437de",
   "karvi": "main @ 5b7a1c6",
   "lldp-runner": "main @ 7f74a82"
@@ -387,7 +387,7 @@
    ],
    "vakr": [
     "the declared serial number, read-only from hirdir's bundle; the observed chassis serial from ENTITY-MIB, sent to hirdir as observed_serial_number (ADR-038 phase 1a)",
-    "T"
+    "I"
    ],
    "sunstone": [
     "members' `serial_number` only (SI-06)",
@@ -409,7 +409,9 @@
     "hirdir@8445eec:src/hirdir/api/records.py:1596",
     "hirdir@8445eec:docs/decisions.md:547",
     "lldp-runner@7f74a82:src/lldp_runner/models.py:153",
-    "lab-evidence/karvi/12-identity-across-scenarios.txt"
+    "lab-evidence/karvi/12-identity-across-scenarios.txt",
+    "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:26",
+    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:77"
    ]
   },
   {
@@ -446,7 +448,7 @@
    ],
    "vakr": [
     "the declared vendor, PID, model name and catalog entry, read-only from hirdir's bundle; the observed PID from ENTITY-MIB, sent to hirdir as observed_pid (ADR-038 phase 1a). The catalog's copy comes in phase 1b",
-    "T"
+    "I"
    ],
    "sunstone": [
     "`devices[].platform` holds the model as free text",
@@ -464,7 +466,9 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/records.py:1594-1595",
     "lab-evidence/sunstone/02b-device-exa-before.json",
-    "sunstone@1e437de:docs/DECISIONS.md:178-189"
+    "sunstone@1e437de:docs/DECISIONS.md:178-189",
+    "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:19-22",
+    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:75-76"
    ]
   },
   {
@@ -530,7 +534,7 @@
    ],
    "vakr": [
     "the declared `kind`, `type` and `function`, read-only from hirdir's bundle and matched by collection policies and object sets (ADR-038 phase 1a)",
-    "T"
+    "I"
    ],
    "sunstone": [
     "`kind`, `type` (SI-04)",
@@ -543,7 +547,9 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:265-266",
     "vakr@e72b2de:docs/adr/ADR-038-observed-hardware-and-object-sets.md:114",
-    "sunstone@1e437de:docs/DECISIONS.md:178-181"
+    "sunstone@1e437de:docs/DECISIONS.md:178-181",
+    "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:23-25",
+    "vakr@784ece4:src/vakr/policy/facts.py:130-132"
    ]
   },
   {
@@ -800,7 +806,7 @@
    ],
    "vakr": [
     "the units on record, read-only from hirdir's bundle; the members seen, within the stack's device, sent to hirdir as observed_members (ADR-038 phase 1a)",
-    "T"
+    "I"
    ],
    "sunstone": [
     "`groups[].members` (SI-06)",
@@ -818,7 +824,9 @@
     "hirdir@8445eec:src/hirdir/db/models.py:653-664",
     "vakr@e72b2de:docs/adr/ADR-038-observed-hardware-and-object-sets.md:81-84",
     "sunstone@1e437de:docs/DECISIONS.md:198-203",
-    "lldp-runner@7f74a82:src/lldp_runner/models.py:99-132"
+    "lldp-runner@7f74a82:src/lldp_runner/models.py:99-132",
+    "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:27-32",
+    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:73"
    ]
   },
   {
@@ -872,11 +880,12 @@
    ],
    "evidence": [
     "vakr@e72b2de:src/vakr/query/detail.py:10-12",
-    "lldp-runner@7f74a82:src/lldp_runner/state.py:216"
+    "lldp-runner@7f74a82:src/lldp_runner/state.py:216",
+    "vakr@784ece4:src/vakr/inventory/source/fits.py:115-130"
    ],
    "vakr": [
     "the system group, kept with its history; sysName compared at the first match (ADR-038 phase 1a)",
-    "T"
+    "I"
    ]
   },
   {

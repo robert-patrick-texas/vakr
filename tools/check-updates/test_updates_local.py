@@ -220,10 +220,10 @@ def test_parse_lock_changes_reads_update_add_remove() -> None:
     """
     output = (
         "Using CPython 3.15.0\nResolved 18 packages in 888ms\n"
-        "\x1b[1mUpdate\x1b[0m tomlkit v0.13.0 -> v0.15.2\nAdd idna v3.11\nRemove six v1.17.0\n"
+        "\x1b[1mUpdate\x1b[0m tomlkit v0.10.2 -> v0.15.2\nAdd idna v3.11\nRemove six v1.17.0\n"
     )
     assert parse_lock_changes(output) == [
-        LockChange("Update", "tomlkit", "0.13.0", "0.15.2"),
+        LockChange("Update", "tomlkit", "0.10.2", "0.15.2"),
         LockChange("Add", "idna", "3.11", ""),
         LockChange("Remove", "six", "1.17.0", ""),
     ]

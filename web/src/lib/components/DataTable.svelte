@@ -93,14 +93,14 @@ Example:
 </script>
 
 <div class="table-wrap" {...scrollRegion(kiosk, caption)}>
-	<table class:density-compact={compact}>
-		<caption class:sr-only={hideCaption}>{caption}</caption>
+	<table class={{ 'density-compact': compact }}>
+		<caption class={{ 'sr-only': hideCaption }}>{caption}</caption>
 		<thead>
 			{#each table.getHeaderGroups() as group (group.id)}
 				<tr>
 					{#each group.headers as header (header.id)}
-						{@const column = byId.get(header.column.id)}
-						<th scope="col" aria-sort={ariaSort(column, sort)} class:num={column?.numeric}>
+						{const column = $derived(byId.get(header.column.id))}
+						<th scope="col" aria-sort={ariaSort(column, sort)} class={{ num: column?.numeric }}>
 							{#if column?.sortKey !== undefined && onSort}
 								<button type="button" class="sort" onclick={() => choose(column)}>
 									{column.header}<span class="arrow" aria-hidden="true">
@@ -119,7 +119,7 @@ Example:
 			{#each table.getRowModel().rows as row (row.id)}
 				<tr>
 					{#each row.getAllCells() as cell (cell.id)}
-						<td class:num={byId.get(cell.column.id)?.numeric}><FlexRender {cell} /></td>
+						<td class={{ num: byId.get(cell.column.id)?.numeric }}><FlexRender {cell} /></td>
 					{/each}
 				</tr>
 			{/each}

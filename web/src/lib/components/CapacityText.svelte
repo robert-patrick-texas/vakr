@@ -21,10 +21,10 @@ Example: `<CapacityText current={row.current} compact />`
 </script>
 
 {#if current.in_capacity.text === current.out_capacity.text}
-	<div class:compact><ReadingText reading={current.in_capacity} {compact} /></div>
+	<div class={{ compact }}><ReadingText reading={current.in_capacity} {compact} /></div>
 {:else}
-	<div class:compact>in <ReadingText reading={current.in_capacity} {compact} /></div>
-	<div class:compact>out <ReadingText reading={current.out_capacity} {compact} /></div>
+	<div class={{ compact }}>in <ReadingText reading={current.in_capacity} {compact} /></div>
+	<div class={{ compact }}>out <ReadingText reading={current.out_capacity} {compact} /></div>
 {/if}
 
 <style>

@@ -45,7 +45,7 @@ Example: `<ChecksTable />`
 					</thead>
 					<tbody>
 						{#each d.checks as c (c.name)}
-							{@const b = badge(c.status)}
+							{const b = $derived(badge(c.status))}
 							<tr data-check={c.name}>
 								<th scope="row">{c.name}</th>
 								<td><StatusBadge small color={b.color} icon={b.icon} label={c.status} /></td>

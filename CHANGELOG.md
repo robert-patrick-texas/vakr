@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.13.0 - 2026-12-19
 
 vakr now keeps what each device reports of its hardware: the system group, ENTITY-MIB's chassis and stack entries, and a Cisco stack's members, with a history of changes (ADR-038 phase 1a). It takes hirdir's record of the hardware, shows both side by side on the device page, in the API and on the command line, and tells hirdir what it saw.
 
@@ -35,6 +35,15 @@ vakr now keeps what each device reports of its hardware: the system group, ENTIT
 - **A device with a new address or new hardware is discovered within a minute** (DISC-002, Appendix E.46 decisions 25 and 60). Before, it waited for its next discovery, up to a day. Now hirdir gets the new hardware's model and serial number soon after the apply. This holds for a change made while the device was in the Ping state too. A set that the old hardware didn't answer is asked again at once.
 - **The shared format is contract 1.2.0** (netops-contract D-21, Appendix E.46 decision 43). A bundle may hold hirdir's catalog, `vendors` and `catalog_entries`. vakr passes it over until it recognizes models (ADR-038 phase 1b).
 - **Each walk of the field kit stops at 50,000 records** (FIELD-009, Appendix E.46 decision 55). Before, only `--walk-timeout` stopped a walk. At either limit the kit now stops the walk itself, so the device gets no more requests, and keeps what came before. `--max-walk-records` changes the limit, and `manifest.json` notes each walk that reached it.
+- **Updates** (TOOLS-002): starlette 1.11.2 (1.10.0) and linkify-it-py 2.2.3 (2.2.2); in the web UI, svelte 5.62.0 (5.61.1) and @tanstack/svelte-query 6.4.12 (6.4.11), and for its development, eslint-plugin-jsdoc 65.8.8 (65.8.6). svelte 5.62.0 deprecates `class:` directives and `{@const}` tags, so the web UI now uses `class` objects and `{const … = $derived(…)}` in their place; the pages render the same.
+
+### Additional Notes
+
+- The update changes `metadata.db` to schema 18 (metadata migration 0018, MIG-002): the store for what devices report of their hardware, and hirdir's declared hardware on each device. It adds no rows and changes no device. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
+- **A device's hardware shows after its next discovery,** within a day. `vakr inventory rediscover DEVICE` reads it at once. Until then, the Hardware part says "not read yet".
+- **With two positions:** update the primary, then the peer right after it. Until both run this release, the node still on 0.12.0 keeps its last copy of the inventory, says why, and goes on polling. Each node catches up after its own update (MPOS-003).
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with hirdir 0.9.26 and 0.9.27. vakr recognizes models from hirdir's catalog once a hirdir release exports it (ADR-038 phase 1b).
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.12.0 - 2026-12-18
 

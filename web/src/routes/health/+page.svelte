@@ -105,8 +105,10 @@ in the data is drawn as a gap, never as zero.
 					</thead>
 					<tbody>
 						{#each d.items as c (c.id)}
-							{@const b = badge(c.health?.state.value ?? null)}
-							{@const why = c.health ? reasons.get(`${c.id} ${c.health.state.value}`) : undefined}
+							{const b = $derived(badge(c.health?.state.value ?? null))}
+							{const why = $derived(
+								c.health ? reasons.get(`${c.id} ${c.health.state.value}`) : undefined
+							)}
 							<tr data-collector={c.position}>
 								<th scope="row">{c.position} <span class="muted">({c.name})</span></th>
 								<td>

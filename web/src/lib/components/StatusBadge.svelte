@@ -27,7 +27,7 @@ Example: `<StatusBadge color="red" icon="✖" label="Down" />`
 	const { color, icon, label, small = false }: Props = $props();
 </script>
 
-<span class="status status-{color}" class:small data-status={color}>
+<span class={['status', `status-${color}`, { small }]} data-status={color}>
 	<span class="icon" aria-hidden="true">{icon}</span>
 	<span class="label">{label}</span>
 </span>

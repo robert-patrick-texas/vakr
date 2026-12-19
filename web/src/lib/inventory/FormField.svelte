@@ -33,7 +33,7 @@ Example:
 <label for={id}>{label}</label>
 <div class="field">
 	{@render children()}
-	<p id="{id}-note" class="note" class:problem={problem !== null}>
+	<p id="{id}-note" class={['note', { problem: problem !== null }]}>
 		{#if problem !== null}<strong>Problem:</strong> {problem}{:else}{note}{/if}
 	</p>
 </div>

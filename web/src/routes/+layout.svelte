@@ -98,7 +98,7 @@ full screen (UI-013), so a wall display never lands on a sign-in form.
 	{#if session.status === 'signed-in' && !onLogin && !kiosk}
 		<AppNav current={page.url.pathname} {version} {node} />
 	{/if}
-	<main id="main" tabindex="-1" class:wide={kiosk}>
+	<main id="main" tabindex="-1" class={{ wide: kiosk }}>
 		{#if kiosk}
 			{@render children()}
 		{:else if problem}

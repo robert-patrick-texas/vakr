@@ -69,7 +69,7 @@ Exit status: `0` for a completed report, `1` with `--fail-on-outdated` when an u
 ```text
 ITEM                        CURRENT  LATEST   STATUS            RELEASE NOTES
 Python (.python-version)    3.15     3.15.0   current           https://docs.python.org/release/3.15.0/whatsnew/changelog.html
-tomlkit                     0.13.0   0.15.2   update available  https://github.com/python-poetry/tomlkit/blob/master/CHANGELOG.md
+tomlkit                     0.10.2   0.15.2   update available  https://github.com/python-poetry/tomlkit/blob/master/CHANGELOG.md
 actions/checkout@v7         v7       v7.0.1   current           https://github.com/actions/checkout/releases/tag/v7.0.1
 astral-sh/setup-uv@1c37ad0  v10.2.0  v10.3.0  update available  https://github.com/astral-sh/setup-uv/releases/tag/v10.3.0
 typescript                  6.0.3    7.0.2    held              https://github.com/microsoft/TypeScript/releases

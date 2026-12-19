@@ -44,7 +44,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 			{#each entries as e (e.interface_id)}
 				<tr data-pinned={e.note ?? 'live'}>
 					{#if e.row}
-						{@const r = e.row}
+						{const r = $derived(e.row)}
 						<th scope="row">
 							<Link href={deviceHref(r.ref.device_id)}>{r.ref.device}</Link>
 							<Link href={interfaceHref(r.ref.interface_id)}>{r.ref.name}</Link>

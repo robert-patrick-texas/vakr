@@ -144,7 +144,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 
 <div class="canvas" role="img" aria-label={label} bind:this={host}></div>
 {#if count > 0}
-	<label class="cursor muted" class:compact>
+	<label class={['cursor muted', { compact }]}>
 		<span data-testid="moment">{moment ?? HINT}</span>
 		<input
 			type="range"

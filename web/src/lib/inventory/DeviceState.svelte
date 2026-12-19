@@ -82,7 +82,7 @@ Example: `<DeviceState deviceId={id} />`
 </script>
 
 {#if record.data}
-	{@const r = record.data}
+	{const r = $derived(record.data)}
 	<section class="card" aria-labelledby="device-state-h">
 		<h2 id="device-state-h">State</h2>
 		<dl class="facts">

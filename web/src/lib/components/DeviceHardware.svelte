@@ -110,7 +110,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 {/snippet}
 
 {#if hw.data}
-	{@const v = hw.data}
+	{const v = $derived(hw.data)}
 	<section class="card" aria-labelledby="hardware-h" data-testid="hardware">
 		<h2 id="hardware-h">Hardware</h2>
 		<div class="table-wrap">
@@ -128,8 +128,8 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 				</thead>
 				<tbody>
 					{#each rows(v) as [label, seen, reason, said, field] (label)}
-						{@const other = field ? differs(v, field, null) : null}
-						<tr data-row={label} class:differs={other !== null}>
+						{const other = $derived(field ? differs(v, field, null) : null)}
+						<tr data-row={label} class={{ differs: other !== null }}>
 							<th scope="row">{label}</th>
 							<td>{@render value(seen, reason)}</td>
 							{#if v.source}<td>{@render value(said, null)}</td>{/if}
@@ -156,8 +156,8 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 					</thead>
 					<tbody>
 						{#each v.members as m (m.switch_number)}
-							{@const pid = differs(v, 'pid', m.switch_number)}
-							{@const serial = differs(v, 'serial_number', m.switch_number)}
+							{const pid = $derived(differs(v, 'pid', m.switch_number))}
+							{const serial = $derived(differs(v, 'serial_number', m.switch_number))}
 							<tr data-member={m.switch_number}>
 								<th scope="row">{m.switch_number}</th>
 								<td>{@render value(m.role, why(m.reasons, 'role'))}</td>

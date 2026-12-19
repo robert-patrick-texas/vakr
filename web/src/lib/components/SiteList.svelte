@@ -88,12 +88,12 @@ Example: `<SiteList />`
 	</p>
 	<PageStatus state={pageState(regions)} label="Regions">
 		{#snippet children(tree)}
-			{@const none = {
+			{const none = $derived({
 				isEmpty: (d: { items: SiteOut[] }) => !d.items.length && !tree.items.length
-			}}
+			})}
 			<PageStatus state={pageState(sites, none)} label="Sites" emptyText="No sites are defined.">
 				{#snippet children(d)}
-					{@const groups = placeGroups(tree.items, d.items, showRetired)}
+					{const groups = $derived(placeGroups(tree.items, d.items, showRetired))}
 					{#if uncoded(d.items) > 0}
 						<p class="muted" data-testid="sites-without-code">
 							{uncoded(d.items)} site(s) have no code.

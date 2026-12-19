@@ -23,13 +23,7 @@ Example: `<ReadingText reading={row.loss} compact />`
 	const why = $derived(missing && reading.reason ? reading.reason : null);
 </script>
 
-<span
-	class="reading"
-	class:compact
-	class:missing
-	class:stale={reading.stale}
-	title={compact ? why : null}
->
+<span class={['reading', { compact, missing, stale: reading.stale }]} title={compact ? why : null}>
 	{reading.text}{#if why}<span class={compact ? 'sr-only' : 'why'}> ({why})</span>{/if}
 </span>
 

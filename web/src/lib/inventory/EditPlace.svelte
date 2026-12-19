@@ -53,10 +53,10 @@ Example: `<EditPlace noun="site" {record} where={(r) => r.region && `In ${r.regi
 			{#key last}{#if last}<PlaceSaved {...last} />{/if}{/key}
 			<OpenedForm record={d} read={() => record.refetch()} onReloaded={reloaded}>
 				{#snippet children(opened, reload, open)}
-					{@const shown = (answer: R, keep: boolean) => {
+					{const shown = $derived((answer: R, keep: boolean) => {
 						last = { record: answer, reloaded: false };
 						open(answer, keep);
-					}}
+					})}
 					{@render form(opened, (answer) => shown(answer, false), reload)}
 					{@render retire(d, (answer) => shown(answer, true), reload)}
 				{/snippet}

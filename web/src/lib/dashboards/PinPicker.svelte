@@ -98,7 +98,7 @@ Example: `<PinPicker bind:interfaces={w.interfaces} {names} idPrefix="w0" />`
 		{:else}
 			<ul class="hits" aria-label="Interfaces found">
 				{#each hits as h (h.interface_id)}
-					{@const id = h.interface_id ?? ''}
+					{const id = $derived(h.interface_id ?? '')}
 					<li>
 						{h.label} <span class="muted">{h.detail}</span>
 						<button

@@ -102,13 +102,13 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 		<legend class="sr-only">{noun === 'site' ? 'Site' : 'Region'} fields</legend>
 		<div class="grid">
 			{#each fields.filter(([f]) => !shut(f)) as [field, label, note, length] (field)}
-				{@const id = `${noun}-${field}`}
-				{@const invalid = refusal?.fields[field]}
-				{@const said = {
+				{const id = $derived(`${noun}-${field}`)}
+				{const invalid = $derived(refusal?.fields[field])}
+				{const said = $derived({
 					id,
 					'aria-describedby': `${id}-note`,
 					'aria-invalid': invalid ? ('true' as const) : undefined
-				}}
+				})}
 				<FormField {id} {label} {note} problem={invalid ?? (owner ? `Managed by ${owner}.` : null)}>
 					{#if field === 'description'}
 						<textarea rows="2" maxlength="4096" {...said} bind:value={draft[field]}></textarea>

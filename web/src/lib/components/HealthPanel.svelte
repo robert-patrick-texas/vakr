@@ -67,7 +67,7 @@ Example: `<HealthPanel health={overview.health} />`
 		</thead>
 		<tbody>
 			{#each [['Inventory database', health.metadata], ['Telemetry database', health.telemetry]] as const as [name, reading] (name)}
-				{@const b = badge(reading)}
+				{const b = $derived(badge(reading))}
 				<tr>
 					<th scope="row">{name}</th>
 					<td><StatusBadge small color={b.color} icon={b.icon} label={b.label} /></td>
@@ -76,7 +76,7 @@ Example: `<HealthPanel health={overview.health} />`
 				</tr>
 			{/each}
 			{#each health.collectors as c (c.collector_id)}
-				{@const b = badge(c.state)}
+				{const b = $derived(badge(c.state))}
 				<tr>
 					<th scope="row">Collector {c.position}</th>
 					<td><StatusBadge small color={b.color} icon={b.icon} label={b.label} /></td>
@@ -85,7 +85,7 @@ Example: `<HealthPanel health={overview.health} />`
 				</tr>
 			{/each}
 			{#if health.replication}
-				{@const b = replicationBadge(health.replication)}
+				{const b = $derived(replicationBadge(health.replication))}
 				<tr>
 					<th scope="row">Replication</th>
 					<td><StatusBadge small color={b.color} icon={b.icon} label={b.label} /></td>

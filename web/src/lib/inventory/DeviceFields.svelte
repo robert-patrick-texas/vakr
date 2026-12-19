@@ -99,7 +99,7 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 </script>
 
 {#each fields as field (field)}
-	{@const choices = CHOICES[field]}
+	{const choices = $derived(CHOICES[field])}
 	<FormField
 		id="dev-{field}"
 		label={LABELS[field]}

@@ -34,7 +34,7 @@ Example: `<HardwareChanges deviceId={id} zone="America/New_York" />`
 {/snippet}
 
 {#if history.data}
-	{@const changes = history.data.changes}
+	{const changes = $derived(history.data.changes)}
 	<h3 class="sub">Changes</h3>
 	{#if changes.length === 0}
 		<p class="muted" data-testid="hardware-changes-none">None yet.</p>

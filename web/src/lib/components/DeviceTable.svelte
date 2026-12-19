@@ -58,7 +58,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 {/snippet}
 
 {#snippet status(r: DeviceRow)}
-	{@const seen = r.positions.filter((p) => p.age.value !== null)}
+	{const seen = $derived(r.positions.filter((p) => p.age.value !== null))}
 	<StatusBadge color={r.status.color} icon={r.status.icon} label={r.status.label} small />
 	{#if seen.length > 1}
 		<div class="positions small">

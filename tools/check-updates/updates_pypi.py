@@ -18,8 +18,8 @@ Safety:
     rewrite ``uv.lock``, the original bytes are restored before returning.
 
 Example:
-    >>> parse_lock_changes("Resolved 3 packages\nUpdate tomlkit v0.13.0 -> v0.15.2")
-    [LockChange(action='Update', name='tomlkit', old='0.13.0', new='0.15.2')]
+    >>> parse_lock_changes("Resolved 3 packages\nUpdate tomlkit v0.10.2 -> v0.15.2")
+    [LockChange(action='Update', name='tomlkit', old='0.10.2', new='0.15.2')]
 """
 
 import functools

@@ -58,7 +58,7 @@ FILES = {
     ".python-version": "3.15\n",
     "pyproject.toml": '[project]\nrequires-python = ">=3.15"\ndependencies = ["tomlkit>=0.13"]\n'
     '[dependency-groups]\ndev = ["ruff>=0.17"]\n',
-    "uv.lock": 'version = 1\n[[package]]\nname = "tomlkit"\nversion = "0.13.0"\n'
+    "uv.lock": 'version = 1\n[[package]]\nname = "tomlkit"\nversion = "0.10.2"\n'
     '[[package]]\nname = "ruff"\nversion = "0.17.1"\n'
     '[[package]]\nname = "cffi"\nversion = "2.1.0"\n',
     "Makefile": "PIP_AUDIT := pip-audit==2.9.0\n",
@@ -68,7 +68,7 @@ FILES = {
     ".github/workflows/pages.yml": "steps:\n  - uses: actions/checkout@v7\n",
 }
 LOCK_OUTPUT = (
-    "Resolved 4 packages\nUpdate cffi v2.1.0 -> v2.1.1\nUpdate tomlkit v0.13.0 -> v0.15.2\n"
+    "Resolved 4 packages\nUpdate cffi v2.1.0 -> v2.1.1\nUpdate tomlkit v0.10.2 -> v0.15.2\n"
 )
 GO_LIST_OUTPUT = (
     '{"Path": "probe", "Main": true}\n'
@@ -185,7 +185,7 @@ def test_json_report_covers_every_source(
     assert rows["astral-sh/setup-uv@1c37ad0"]["current"] == "v10.2.0"
     assert rows["cffi"]["notes"] == "https://pypi.org/project/cffi/2.1.1/"
     assert rows["pip-audit (make audit)"]["detail"] == "pinned in Makefile"
-    assert "Update tomlkit 0.13.0 -> 0.15.2" in rows["uv.lock (all packages)"]["detail"]
+    assert "Update tomlkit 0.10.2 -> 0.15.2" in rows["uv.lock (all packages)"]["detail"]
     assert rows["golang.org/x/sys"]["notes"] == "https://pkg.go.dev/golang.org/x/sys@v0.31.0"
     assert rows["golang.org/x/sys"]["detail"] == "required by cmd/probe/go.mod"
     # uv runs at the root so .python-version applies; go list runs in its module.
@@ -218,7 +218,7 @@ def test_table_report_and_exit_codes(
     lines = table.splitlines()
     assert lines[0].split() == ["ITEM", "CURRENT", "LATEST", "STATUS", "RELEASE", "NOTES"]
     assert any(
-        line.startswith("tomlkit ") and "0.13.0" in line and "update available" in line
+        line.startswith("tomlkit ") and "0.10.2" in line and "update available" in line
         for line in lines
     )
     assert "https://go.dev/doc/devel/release#go1.27.3" in table

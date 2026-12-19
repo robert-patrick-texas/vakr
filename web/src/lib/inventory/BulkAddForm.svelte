@@ -196,9 +196,10 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 	</div>
 	{#if checked}
 		<div
-			class="notice"
-			class:notice-red={problems > 0 && !stale}
-			class:notice-gray={problems === 0 || stale}
+			class={[
+				'notice',
+				{ 'notice-red': problems > 0 && !stale, 'notice-gray': problems === 0 || stale }
+			]}
 			role={problems && !stale ? 'alert' : 'status'}
 			tabindex="-1"
 			data-testid="bulk-checked"
@@ -232,8 +233,10 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 					</thead>
 					<tbody>
 						{#each checked.lines as l (l.line)}
-							{@const found = [l.problem, ...(checked.placed.lines.get(l.line) ?? [])].filter(
-								(p): p is string => p !== null
+							{const found = $derived(
+								[l.problem, ...(checked.placed.lines.get(l.line) ?? [])].filter(
+									(p): p is string => p !== null
+								)
 							)}
 							<tr>
 								<td class="num">{l.line}</td>

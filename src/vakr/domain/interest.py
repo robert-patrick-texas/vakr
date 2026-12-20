@@ -1,4 +1,4 @@
-"""The four tiers of interfaces: High priority, Primary, Other, Ignored (META-011, E.42, E.48).
+"""The four tiers of interfaces and the number that orders them (META-011, E.42, E.48, E.49).
 
 Operators look at some interfaces every day and at others once a year. The
 tier says which: ``high`` for the few on the High-priority page, ``primary``
@@ -7,10 +7,11 @@ for the uplinks and transit of a device, ``secondary`` for the rest, and
 ``inventory.toml`` decides first, then a keyword in the interface's
 description, else the interface is Other. A keyword may ignore an interface,
 but never one that carries a circuit, and an interface that is Ignored leaves
-the WAN page (E.48 #21).
+the WAN page (E.48 #21). Inside its tier, a person's number orders an
+interface (``display_rank``): one range for every way in (E.49 #13).
 
 Dependencies:
-    vakr.domain.checks, enums, errors: Invariant checks and the three values.
+    vakr.domain.checks, enums, errors: Invariant checks and the four values.
 
 Safety:
     Pure. Of the four tiers, only Ignored changes what is collected: nothing (E.45 #17, E.48).
@@ -24,9 +25,12 @@ Example:
 
 from dataclasses import dataclass
 
-from vakr.domain.checks import require_bool, require_enum
+from vakr.domain.checks import require_bool, require_enum, require_int
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
+
+MIN_DISPLAY_RANK, MAX_DISPLAY_RANK = 0, 1_000_000
+"""The range of an interface's number, on every way in: the file's range since E.29 (E.49 #13)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,3 +166,19 @@ def interest_listed(wanted: InterestClass | None, interest: InterestClass) -> bo
     if wanted is None:
         return interest is not InterestClass.IGNORED
     return interest_found(wanted, interest)
+
+
+def require_rank(value: object, name: str) -> None:
+    """Refuse a number outside its range, the one bound of every way in (E.49 #13).
+
+    Args:
+        value: The number, or ``None`` when not set.
+        name: The field, for the message.
+
+    Returns:
+        None
+
+    Raises:
+        ValidationError: If it is not a whole number from 0 to 1,000,000.
+    """
+    require_int(value, name, minimum=MIN_DISPLAY_RANK, maximum=MAX_DISPLAY_RANK, optional=True)

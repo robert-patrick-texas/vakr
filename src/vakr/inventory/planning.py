@@ -43,7 +43,8 @@ from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.keywords import MAX_STORED_KEYWORDS
-from vakr.domain.object_sets import ENTITY_SET, SYSTEM_SET
+from vakr.domain.model_catalog import ModelIndex
+from vakr.domain.observed_identity import HARDWARE_SETS
 from vakr.domain.reviews import IdentityReview
 from vakr.domain.set_values import StoredSet
 from vakr.inventory.catalog import group_names, tag_names
@@ -94,20 +95,25 @@ class PlanInputs:
     Attributes:
         policy: Validated collection rules.
         keywords: Effective description keywords.
+        models: The model catalog, indexed once for every plan (E.49 #4); ``None``
+            before the first read, when no device has a recognized model.
     """
 
     policy: Policy
     keywords: KeywordSet
+    models: ModelIndex | None = None
 
 
 def device_context(uow: MetadataUnitOfWork, device: Device,
-                   sets: Mapping[str, StoredSet] | None = None) -> DeviceContext:  # fmt: skip
+                   sets: Mapping[str, StoredSet] | None = None,
+                   models: ModelIndex | None = None) -> DeviceContext:  # fmt: skip
     """Return the device facts policy rules match on.
 
     Args:
         uow: The open unit of work.
         device: The device.
         sets: Its stored sets, where the caller read them already; else they are read here.
+        models: The catalog, indexed, for the model that vakr recognizes (E.49 #3).
 
     Returns:
         DeviceContext: Name, address, the texts that name its site, tag and group
@@ -118,11 +124,11 @@ def device_context(uow: MetadataUnitOfWork, device: Device,
     """
     site = uow.sites.get(device.site_id) if device.site_id is not None else None
     if sets is None:
-        sets = uow.inventory_values.sets([device.id], [SYSTEM_SET, ENTITY_SET]).get(device.id, {})
+        sets = uow.inventory_values.sets([device.id], HARDWARE_SETS).get(device.id, {})
     return DeviceContext(
         device.name, device.poll_address, site_texts(uow, site) if site else (),
         tag_names(uow, device.tags), group_names(uow, device.groups),
-        hardware_facts(device.from_source, sets),
+        hardware_facts(device.from_source, sets, models),
     )  # fmt: skip
 
 
@@ -142,8 +148,7 @@ def _annotations(interface: Interface, tags: tuple[str, ...]) -> tuple[Annotatio
     a = interface.annotation
     annotations = Annotations(
         interest=a.interest, sticky=True if a.sticky else None,
-        wan_circuit=True if a.is_wan_circuit else None,
-        display_rank=a.display_rank, tags=tags,
+        wan_circuit=True if a.is_wan_circuit else None, tags=tags,
     )  # fmt: skip
     return annotations, Circuit(a.carrier, a.carrier_circuit_id, a.enterprise_circuit_id,
                                 a.circuit_type, a.port_bps, a.down_bps, a.up_bps)  # fmt: skip
@@ -224,7 +229,7 @@ def build_plan(
     interfaces, reviews = device_interfaces(uow, device.id), open_reviews(uow, device.id)
     if not interfaces and not reviews:
         return None
-    ctx, names = device_context(uow, device), _TagNames(uow)
+    ctx, names = device_context(uow, device, models=inputs.models), _TagNames(uow)
     keywords = inputs.keywords.with_stored(uow.keywords.list_all(limit=MAX_STORED_KEYWORDS))
     held = {c for r in reviews for c in r.candidates}
     entries: dict[int, InterfacePlan] = {}
@@ -236,28 +241,16 @@ def build_plan(
         facts = stored_facts(ctx, i, names.of(i.tags))
         monitored = decide(facts, inputs.policy, keywords).monitored
         check = i.lifecycle is not InterfaceLifecycle.STALE
-        entries[i.if_index] = _entry(i.if_index, i.id, check, monitored, _caps(caps, i.if_index))
+        entries[i.if_index] = _entry(
+            i.if_index, i.id, check, monitored, caps.get(i.if_index, _UNKNOWN)
+        )
     for r in reviews:
         # A review wins an ifIndex collision: no observation may reach a doubtful identity.
         monitored = decide(stored_facts(ctx, r), inputs.policy, keywords).monitored
-        entries[r.if_index] = _entry(r.if_index, None, True, monitored, _caps(caps, r.if_index))
+        entries[r.if_index] = _entry(
+            r.if_index, None, True, monitored, caps.get(r.if_index, _UNKNOWN)
+        )
     return PollPlan(tuple(entries[k] for k in sorted(entries)))
-
-
-def _caps(caps: Mapping[int, Capabilities], if_index: int) -> Capabilities:
-    """Return the probed capabilities of an ifIndex, or unknown ones.
-
-    Args:
-        caps: Probed capabilities by ifIndex.
-        if_index: The ifIndex.
-
-    Returns:
-        Capabilities: Known or all-unknown capabilities.
-
-    Raises:
-        None
-    """
-    return caps.get(if_index, _UNKNOWN)
 
 
 _UNKNOWN = Capabilities()

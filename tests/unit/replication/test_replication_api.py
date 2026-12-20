@@ -138,6 +138,7 @@ def test_mpos_t03_a_peer_refuses_metadata_writes_naming_the_primary(parts: ApiPa
         for method, url in (("POST", "/api/v1/dashboards"),
                             ("POST", f"/api/v1/devices/{ONE}/rediscovery"),
                             ("POST", "/api/v1/devices/rediscovery"),
+                            ("POST", f"/api/v1/operations/{ONE}/cancel"),
                             ("POST", f"/api/v1/interfaces/{ONE}/identity-resolution")):  # fmt: skip
             answer = client.request(method, url, json={})
             assert (answer.status_code, answer.json()["code"]) == (409, "peer_read_only"), url

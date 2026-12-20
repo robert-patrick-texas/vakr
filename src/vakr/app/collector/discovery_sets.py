@@ -189,7 +189,7 @@ async def read_sets(
         # A failed read keeps what is stored (DISC-008), so the facts do too.
         seen = {**ctx.stored, **{k: v for k, v in fresh.items()
                                  if v.read.outcome is not ReadOutcome.FAILED}}  # fmt: skip
-        facts = replace(ctx.facts, hardware=hardware_facts(ctx.said, seen))
+        facts = replace(ctx.facts, hardware=hardware_facts(ctx.said, seen, ctx.models))
         if not next(c for c in choose_sets(facts, ctx.rules, ctx.policy) if c.name == name).taken:
             continue
         taken.add(name)

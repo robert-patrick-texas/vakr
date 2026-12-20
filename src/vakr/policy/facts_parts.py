@@ -3,9 +3,9 @@
 ``vakr.policy.facts.InterfaceFacts`` holds one of each. ``HardwareFacts`` are
 facts of the device: what hirdir declares of it (vendor, PID, catalog entry,
 kind, type, function, form) and what the device reports (``sysObjectID``, its
-enterprise number, the observed form). Object sets match on them (ADR-038
-decision 4), and so may any policy rule. ``None`` means not known; it matches
-no pattern (blueprint 4.3).
+enterprise number, the observed form, and the model that vakr recognizes from
+it). Object sets match on them (ADR-038 decision 4), and so may any policy
+rule. ``None`` means not known; it matches no pattern (blueprint 4.3).
 
 Dependencies:
     vakr.domain.enums: Interest class and device form.
@@ -34,14 +34,12 @@ class Annotations:
         interest: Explicit interest class; ``high_priority`` is an alias.
         sticky: Pin the interface to the top of device pages (LIFE-007).
         wan_circuit: Mark the interface as a WAN circuit.
-        display_rank: Lower ranks list first among equals (LIFE-007).
         tags: Tags added in vakr, stored apart from description tags.
     """
 
     interest: InterestClass | None = None
     sticky: bool | None = None
     wan_circuit: bool | None = None
-    display_rank: int | None = None
     tags: tuple[str, ...] = ()
 
     @property
@@ -99,6 +97,8 @@ class HardwareFacts:
         form: The form hirdir declares.
         observed_form: The form the device reports.
         sys_object_id: ``sysObjectID.0``, dotted decimal.
+        observed_catalog_entry_hid: The catalog entry of the model that vakr recognizes
+            from what the device reports, as text; never hirdir's (E.46 #14, E.49 #3).
     """
 
     vendor: str | None = None
@@ -111,3 +111,4 @@ class HardwareFacts:
     form: DeviceForm | None = None
     observed_form: DeviceForm | None = None
     sys_object_id: str | None = None
+    observed_catalog_entry_hid: str | None = None

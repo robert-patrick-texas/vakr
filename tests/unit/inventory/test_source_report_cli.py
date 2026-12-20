@@ -228,6 +228,7 @@ def test_meta023_a_dry_run_sends_nothing(
     assert lines[3] == "  r3: no status"
     code, out, _ = run(capsys, "report", "--dry-run", "--json")
     (file,) = json.loads(out)["files"]
+    assert json.loads(out)["differences"] == []  # no catalog, so nothing to compare (E.49 #6)
     assert [row["hid"] for row in file["records"]] == [H(1), H(2), H(3)]
     assert (hirdir.files, read_record(root / "var/lib/vakr").reported_at) == ([], None)
     code, _, err = run(capsys, "report")

@@ -1,6 +1,7 @@
 /**
  * Discover now in the web UI: operators and admins, immediate answer, followed to the end,
- * and the device list's bulk action, all or none (DISC-003, DISC-010, API-011, DISC-T03, E.48).
+ * the device list's bulk action, all or none, and Cancel while queued (DISC-003, DISC-010,
+ * API-011, DISC-T03, E.48, E.49).
  *
  * The e2e harness runs no collector, so the progress test answers the
  * request and the operation reads itself (queued, running, succeeded); the
@@ -33,6 +34,7 @@ const RESULT = {
  */
 function op(device: string, state: string): Record<string, unknown> {
 	const done = state === 'succeeded';
+	const unclaimed = state === 'queued' || state === 'cancelled';
 	return {
 		id: OP,
 		kind: 'rediscovery',
@@ -41,11 +43,11 @@ function op(device: string, state: string): Record<string, unknown> {
 		state,
 		requested_by: 'e2e-admin',
 		requested_at: '2026-10-21T12:00:00Z',
-		started_at: state === 'queued' ? null : '2026-10-21T12:00:02Z',
-		finished_at: done ? '2026-10-21T12:00:04Z' : null,
-		collector_id: state === 'queued' ? null : fixtures().collectors['east'],
+		started_at: unclaimed ? null : '2026-10-21T12:00:02Z',
+		finished_at: done || state === 'cancelled' ? '2026-10-21T12:00:04Z' : null,
+		collector_id: unclaimed ? null : fixtures().collectors['east'],
 		result: done ? RESULT : null,
-		error: null
+		error: state === 'cancelled' ? 'by e2e-operator' : null
 	};
 }
 
@@ -122,6 +124,35 @@ test('DISC-010, E.48: an operator requests, the page follows the operation to it
 	const reads = served.length;
 	await page.waitForTimeout(2500);
 	expect(served.length).toBe(reads); // a finished operation is not polled again
+});
+
+test('E.49: an operator cancels the queued rediscovery; the page shows it ended', async ({
+	page
+}) => {
+	await signIn(page, OPERATOR);
+	const device = fixtures().devices['core1'] ?? '';
+	await page.route('**/api/v1/operations?*', (route) =>
+		route.fulfill({
+			json: { rows: [op(device, 'queued')], page: { limit: 1, total: 1, next_cursor: null } }
+		})
+	);
+	await page.route(`**/api/v1/operations/${OP}`, (route) =>
+		route.fulfill({ json: op(device, 'cancelled') })
+	);
+	await page.route(`**/api/v1/operations/${OP}/cancel`, (route) =>
+		route.fulfill({ json: op(device, 'cancelled') })
+	);
+	await page.goto(`/devices/${device}`);
+	await settled(page);
+	const status = page.getByTestId('rediscovery-status');
+	await expect(status).toHaveAttribute('data-state', 'queued');
+	const posted = page.waitForRequest(`**/api/v1/operations/${OP}/cancel`);
+	await page.getByTestId('rediscovery-cancel').click();
+	expect((await posted).headers()['x-csrf-token']).toBeTruthy();
+	await expect(status).toHaveAttribute('data-state', 'cancelled');
+	await expect(status).toContainText('Cancelled: by e2e-operator');
+	await expect(page.getByTestId('rediscovery-cancel')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Discover now' })).toBeEnabled();
 });
 
 test('DISC-003: a device no collector would discover is refused with the reason', async ({

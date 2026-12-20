@@ -25,7 +25,7 @@ Example:
 from collections.abc import Mapping
 from typing import Any
 
-from vakr.domain.hidden import hidden_problem
+from vakr.domain.hidden import typed_name
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document
@@ -55,8 +55,9 @@ def over(stored: Mapping[str, Any], changes: Mapping[str, Any]) -> dict[str, Any
     """Lay a change over a stored record's table.
 
     A stored name that the change keeps is marked ``Stored``, so only a name the change
-    gives is judged for characters that can't be seen (E.41 #19), as only a new name is for ``>``
-    (E.41 #6). Otherwise such a name, which hirdir may decide, would refuse every edit.
+    gives is judged for characters that can't be seen and look-alike spaces, and put in NFC
+    form (E.41 #19, E.49 #32), as only a new name is for ``>`` (E.41 #6). Otherwise such a
+    name, which hirdir may decide, would refuse every edit, or change in one that kept it.
 
     Args:
         stored: The record as a table.
@@ -69,7 +70,7 @@ def over(stored: Mapping[str, Any], changes: Mapping[str, Any]) -> dict[str, Any
         None
     """
     merged = dict(stored) | dict(changes)
-    return {k: Stored(v) if isinstance(v, str) and v == stored.get(k) and hidden_problem(v)
+    return {k: Stored(v) if isinstance(v, str) and v == stored.get(k) and typed_name(v) != (v, None)
             else v for k, v in merged.items()}  # fmt: skip
 
 

@@ -67,6 +67,7 @@ LEVELS = {
     ("POST", "/api/v1/devices/batch"): ADMIN,  # E.45 #33
     ("GET", "/api/v1/operations"): VIEW,
     ("GET", "/api/v1/operations/{operation_uuid}"): VIEW,
+    ("POST", "/api/v1/operations/{operation_uuid}/cancel"): STATE,  # E.49
     ("GET", "/api/v1/interfaces"): VIEW,
     ("GET", "/api/v1/interfaces/{interface_uuid}"): VIEW,
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/status"): VIEW,
@@ -80,6 +81,7 @@ LEVELS = {
     ("PATCH", "/api/v1/interfaces/{interface_uuid}/annotation"): ADMIN,
     ("POST", "/api/v1/interfaces/tags"): ADMIN,
     ("POST", "/api/v1/devices/{device_uuid}/interfaces/tier"): ADMIN,
+    ("POST", "/api/v1/devices/{device_uuid}/interfaces/order"): STATE,  # E.49 #11
     ("GET", "/api/v1/identity-reviews"): VIEW,
     ("GET", "/api/v1/sites"): VIEW,
     ("GET", "/api/v1/sites/{site_uuid}"): VIEW,
@@ -150,6 +152,7 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/interfaces/tags": {"interfaces": [str(uuid.uuid4())], "add": ["matrix"]},
         "/api/v1/devices/{device_uuid}/interfaces/tier": {"interfaces": [str(uuid.uuid4())],
                                                           "tier": "ignored"},
+        "/api/v1/devices/{device_uuid}/interfaces/order": {"interfaces": {str(uuid.uuid4()): 1}},
         }  # fmt: skip
 OWN_SESSION = ("/api/v1/auth/logout", "/api/v1/auth/login", "/api/v1/auth/kiosk",
                "/api/v1/auth/kiosk/forget")  # fmt: skip

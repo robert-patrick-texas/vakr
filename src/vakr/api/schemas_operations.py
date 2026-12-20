@@ -35,7 +35,8 @@ class OperationOut:
         kind: ``rediscovery``.
         device_id: The device.
         device_name: Its current display name; ``null`` if it cannot be read.
-        state: ``queued``, ``running``, ``succeeded``, ``failed``, or ``expired``.
+        state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or
+            ``cancelled`` (E.49).
         requested_by: Username, ``local:<account>``, or ``cli:<login>``.
         requested_at: When it was asked for (UTC).
         started_at: When a collector claimed it.

@@ -8,7 +8,8 @@ running and shows how it ended: the interfaces found and the identity
 changes, or why it failed. When it ends, the device's data is refreshed.
 The newest operation of the device is shown even when someone else
 started it, and the button stays disabled while one is active, so a
-second click never queues a second walk. The request carries the CSRF
+second click never queues a second walk. While the operation is queued,
+**Cancel** takes it back (E.49); a running discovery is never stopped. The request carries the CSRF
 token and is never retried; the API checks the role again. The parent
 renders this only for operators and admins.
 
@@ -41,6 +42,24 @@ Example: `<RediscoverPanel deviceId={id} />`
 		enabled: followId !== null
 	}));
 	const op = $derived<OperationOut | null>(followed.data ?? latest.data?.rows[0] ?? null);
+
+	const cancel = createMutation(() => ({
+		mutationFn: (operationId: string) =>
+			unwrap(
+				api.POST('/api/v1/operations/{operation_uuid}/cancel', {
+					params: { path: { operation_uuid: operationId } }
+				})
+			),
+		onSuccess: (answer: OperationOut) => {
+			refusal = null;
+			followId = answer.id;
+			client.setQueryData(['operation', answer.id], answer);
+		},
+		onError: (error: unknown) => {
+			refusal = explain(error);
+			announce(refusal);
+		}
+	}));
 
 	const ask = createMutation(() => ({
 		mutationFn: () =>
@@ -84,7 +103,7 @@ Example: `<RediscoverPanel deviceId={id} />`
 	function explain(error: unknown): string {
 		if (!(error instanceof ApiFailure)) return 'The request failed.';
 		if (error.kind === 'forbidden')
-			return 'Permission denied: only an operator or an admin may discover.';
+			return 'Permission denied: only an operator or an admin may do this.';
 		if (error.kind === 'conflict') return `Not possible: ${error.message}.`;
 		if (error.kind === 'unavailable')
 			return `vakr-api is unavailable: ${error.message}. Nothing was queued.`;
@@ -117,5 +136,15 @@ Example: `<RediscoverPanel deviceId={id} />`
 	>
 		Discover now
 	</button>
+	{#if op?.state === 'queued'}
+		<button
+			type="button"
+			data-testid="rediscovery-cancel"
+			disabled={cancel.isPending}
+			onclick={() => cancel.mutate(op.id)}
+		>
+			Cancel
+		</button>
+	{/if}
 	{#if refusal}<p class="notice notice-amber" role="alert">{refusal}</p>{/if}
 </section>

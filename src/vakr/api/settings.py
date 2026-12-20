@@ -54,8 +54,9 @@ GRACEFUL_SHUTDOWN_S = 10
 """Idle keep-alive, and the wait for requests in progress at stop (E.30)."""
 BACKLOG = 128
 HEADER_LIMIT_S = 10.0
-"""Seconds for a request to ``vakr-api`` (its line, headers and body), on both listeners, and for
-the status line and headers of every answer vakr receives over HTTPS (E.48)."""
+"""Seconds for a request to ``vakr-api`` (its line, headers and body), on both listeners, for
+the status line and headers of every answer vakr receives over HTTPS (E.48), and for the TLS
+handshake of each outgoing HTTPS connection as a whole (E.49)."""
 ANSWER_LIMIT_S = 60.0
 """Seconds for the whole body of an answer that vakr reads into memory over HTTPS, such as the
 update check's or a replication page; the hirdir pull and the report set their own (E.48)."""

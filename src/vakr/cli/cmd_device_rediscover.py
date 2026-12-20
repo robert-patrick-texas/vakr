@@ -10,12 +10,15 @@ DEVICE`` is the same command for one device, with its JSON shape of one
 operation; ``vakr device rediscover --json`` prints ``{"operations": [...]}``.
 
 ``--wait`` follows every operation about once a second up to ``--timeout``
-(300 s, at most 3600 s) and prints how each ended. The request is audited
-once, with the invoking OS user (SEC-018). On a peer it is refused (MPOS-003).
+(300 s, at most 3600 s) and prints how each ended. ``--cancel`` takes back
+each device's queued rediscovery instead (``rediscover_cancel``, E.49). The
+request is audited once, with the invoking OS user (SEC-018). On a peer it
+is refused (MPOS-003).
 
 Exit status: 0 queued (or, with ``--wait``, every one succeeded); 1 refused
 (unknown device, not discovered, full queue) or any failed; 2 usage error;
-3 with ``--wait``, no collector reporting, the timeout passed, or any expired;
+3 with ``--wait``, no collector reporting, the timeout passed, or any expired
+or was cancelled;
 4 the metadata database is unavailable.
 
 Dependencies:
@@ -42,6 +45,7 @@ from vakr.cli.collector_check import collectors_reporting
 from vakr.cli.inventory_support import EXIT_INVALID, EXIT_OK, emit, guarded, require_store
 from vakr.cli.node_guard import refused_on_peer
 from vakr.cli.operation_render import operation_row
+from vakr.cli.rediscover_cancel import run_cancel
 from vakr.cli.status_stores import load_config
 from vakr.cli.user_support import cli_actor
 from vakr.domain.enums import ReachabilityStrategy
@@ -57,7 +61,8 @@ from vakr.query.operation_text import outcome_words
 COMMAND = "vakr device rediscover"
 EXIT_WAITED_OUT = 3
 _DONE = {OperationState.SUCCEEDED: EXIT_OK, OperationState.FAILED: EXIT_INVALID,
-         OperationState.EXPIRED: EXIT_WAITED_OUT}  # fmt: skip
+         OperationState.EXPIRED: EXIT_WAITED_OUT,
+         OperationState.CANCELLED: EXIT_WAITED_OUT}  # fmt: skip
 type Named = list[tuple[Operation, str]]
 """Operations with their devices' names, in request order."""
 
@@ -101,7 +106,11 @@ def add_arguments(parser: argparse.ArgumentParser, *, many: bool) -> None:
                             help=f"display name or UUID; 1 to {limits.MAX_BATCH}")  # fmt: skip
     else:
         parser.add_argument("devices", nargs=1, metavar="device", help="display name or UUID")
-    parser.add_argument("--wait", action="store_true", help="follow it until it ends")
+    how = parser.add_mutually_exclusive_group()
+    how.add_argument("--wait", action="store_true", help="follow it until it ends")
+    if many:
+        how.add_argument("--cancel", action="store_true",
+                         help="cancel each device's queued rediscovery instead (E.49)")  # fmt: skip
     parser.add_argument("--timeout", type=_timeout, default=limits.WAIT_DEFAULT_S,
                         metavar="SECONDS", help="how long --wait follows it (default 300, "
                         "at most 3600)")  # fmt: skip
@@ -159,6 +168,8 @@ def run_rediscover(args: argparse.Namespace) -> int:
     if len(args.devices) > limits.MAX_BATCH:
         print(f"vakr: name 1 to {limits.MAX_BATCH} devices", file=sys.stderr)
         return EXIT_INVALID
+    if getattr(args, "cancel", False):
+        return run_cancel(args)
     store = require_store()
     try:
         with sqlite_uow_factory(store)() as uow:

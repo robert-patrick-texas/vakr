@@ -40,8 +40,8 @@ An interface's page has **Pin to dashboard** for admins. Choose a dashboard and 
 
 | Widget | Shows | Settings |
 |---|---|---|
-| Pinned interfaces | Interfaces you choose, across devices, in your order: state, rates, utilization, errors, age, and optionally a 24-hour graph card for each | Find interfaces with the search box (name, alias, description, device) and **Pin** them; order them with the arrows; **Show a graph card per interface** |
-| Interfaces | Every interface matching filters, High priority first, then Primary | Region, site, tag, group, carrier, interest (High priority, Primary, or Other; Primary shows High priority too), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
+| Pinned interfaces | Interfaces you choose, across devices, in your order: state, rates, utilization, errors, age, and optionally a 24-hour graph card for each | Find interfaces with the search box (name, alias, description, device) and **Pin** them; order them with the arrows, or type a place in the **Place** box and press Enter; **Show a graph card per interface** |
+| Interfaces | Every interface matching filters, in the device pages' order: High priority first, then Primary; inside each, by number, then by device ([E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes)) | Region, site, tag, group, carrier, interest (High priority, Primary, or Other; Primary shows High priority too), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
 | Devices | Every device matching filters, Attention first, with Attention/Active/Offline counts | Region, site, tag, group; at least one; rows shown |
 | Ranking | Top utilization (p95) or top errors among the interfaces matching filters, exactly as the rankings page computes it | Ranking, window (15m, 1h, 6h, 24h), rows (1 to 25), filters (none means every interface) |
 

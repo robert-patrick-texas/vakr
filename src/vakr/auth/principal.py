@@ -4,7 +4,8 @@ Every authenticated request resolves to a ``Principal``: a signed-in user,
 a kiosk display, or a local process on the Unix socket. Authorization is a
 decision on the principal's role in the application layer, never just a
 hidden UI control (3.1). The matrix is small (ADR-040): viewers and kiosks
-view; operators view and set a device's state; admins do everything;
+view; operators view, set a device's state and set the number that orders
+an interface (E.49 #11); admins do everything;
 anonymous callers get nothing here (public dashboards, deferred past the
 MVP, have their own allowlist).
 
@@ -44,12 +45,13 @@ class Permission(StrEnum):
 
     VIEW = "view"
     SET_STATE = "set_state"  # vakr's own state of a device: Active, Maintenance, Ping, Disabled
+    SET_ORDER = "set_order"  # the number that orders an interface inside its tier (E.49 #11)
     ADMINISTER = "administer"
 
 
 _GRANTS = {
     Role.ADMIN: frozenset(Permission),
-    Role.OPERATOR: frozenset({Permission.VIEW, Permission.SET_STATE}),
+    Role.OPERATOR: frozenset({Permission.VIEW, Permission.SET_STATE, Permission.SET_ORDER}),
     Role.VIEWER: frozenset({Permission.VIEW}),
 }
 

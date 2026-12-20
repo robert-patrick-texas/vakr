@@ -340,3 +340,49 @@ def test_e48_device_rediscover_is_all_or_none_and_names_each_refusal(
         main(["device", "rediscover", "--wait"])
     assert stopped.value.code == 2
     assert node.name == "east"
+
+
+def test_e49_cancel_takes_back_queued_ones_and_leaves_a_running_one(
+    node: Collector, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """E.49, DISC-003, SEC-018: ``--cancel`` cancels each queued one, audited; never a running one.
+
+    Args:
+        node: The collector.
+        tmp_path: The install root.
+        capsys: Output capture.
+        monkeypatch: Pretends a collector reports.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", lambda _command: True)
+    assert run(capsys, "device", "rediscover", "nosuch", "--cancel")[0] == 1
+    code, out = run(capsys, "device", "rediscover", "core1", "--cancel")
+    assert (code, "core1 has no rediscovery queued" in out) == (1, True)
+    assert run(capsys, "device", "rediscover", "core1")[0] == 0
+    code, out = run(capsys, "device", "rediscover", "core1", "--cancel", "--json")
+    assert code == 0
+    (row,) = json.loads(out)["operations"]
+    assert (row["state"], row["error"], row["device_name"]) == ("cancelled", row["error"], "core1")
+    assert row["error"].startswith("by cli:")
+    assert run(capsys, "device", "rediscover", "core1")[0] == 0  # a new one may be asked for
+    store = SqliteMetadataStore(tmp_path / "var/lib/vakr" / METADATA_FILE)
+    runs = CollectorOperations(sqlite_uow_factory(store), SystemClock(), node.id)
+    assert runs.claim(runs.pending()[0]) is not None
+    code, out = run(capsys, "device", "rediscover", "core1", "--cancel")
+    assert code == 1
+    assert "running: only a queued one can be cancelled" in out
+    with sqlite_uow_factory(store)() as uow:
+        events = uow.audit.list_page(PageRequest(), AuditFilter()).items
+    store.close()
+    (cancel,) = [e for e in events if e.action == "device.rediscover.cancel"]
+    assert cancel.actor.startswith("cli:")
+    assert "core1" in cancel.summary
+    with pytest.raises(SystemExit) as stopped:
+        main(["device", "rediscover", "core1", "--cancel", "--wait"])
+    assert stopped.value.code == 2

@@ -105,6 +105,14 @@ sudo vakr doctor          # one line per self-check
 sudo vakr check health    # Nagios/CheckMK plugin output and exit code
 ```
 
+**In an unprivileged LXC container, set `net.ipv4.ping_group_range` first.** vakr pings without root, through the kernel's ping sockets, and the kernel allows them only to the groups in that range. A container in its own user namespace does not inherit the host's value: it keeps the kernel default, `1 0`, which admits no group. `vakr doctor` then prints a line such as:
+
+```console
+[CRITICAL] icmp: unprivileged ICMP refused: the vakr service user (GID 987) is outside net.ipv4.ping_group_range 1 0; fix: echo 'net.ipv4.ping_group_range = 987 987' | sudo tee /etc/sysctl.d/99-vakr-icmp.conf && sudo sysctl --system
+```
+
+Run that fix inside the container, as shown. It lasts across restarts. Or set the same range in the container's configuration on the host, with the GID that `vakr doctor` names: `lxc.sysctl.net.ipv4.ping_group_range = 987 987` for LXC, or `incus config set NAME linux.sysctl.net.ipv4.ping_group_range "987 987"` for Incus. Then restart the container. The collector does not start until the range includes the `vakr` group ([ICMP: permissions](icmp.md#permissions-netipv4ping_group_range)).
+
 Create the first admin account for the web UI with `sudo vakr setup`, which asks for the password twice and lists the remaining steps ([users](users.md)).
 
 To give an operator administrative access to the local vakr API and TUI, add them to `vakr-admin`. For read-only access, which is all `vakr status` and `vakr tui` need, use `vakr-view`, which, unlike `vakr`, cannot read the SNMP credentials:

@@ -178,3 +178,13 @@ export function isAdmin(): boolean {
 export function canSetState(): boolean {
 	return session.info?.role === 'admin' || session.info?.role === 'operator';
 }
+
+/**
+ * Tell whether the signed-in user may set the number that orders interfaces (E.49 #11; the API
+ * checks again).
+ *
+ * @returns True for the operator and admin roles; false for a viewer and a kiosk display.
+ */
+export function canSetOrder(): boolean {
+	return canSetState();
+}

@@ -15,7 +15,6 @@ Modules:
     rules, settings: Parsing ``policies.toml`` rules and their actions.
     classify: Description keyword tags (META-012, META-013).
     engine, trace, render: Precedence, explain traces, and their output.
-    ordering: Sticky/primary-first interface display order (LIFE-007).
 
 Dependencies:
     vakr.domain.enums: Shared interest, reachability, and IF-MIB states.

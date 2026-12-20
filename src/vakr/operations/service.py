@@ -9,7 +9,8 @@ E.48), keeps a device's operation that is already queued or running instead
 of a second one (coalescing), refuses beyond ``MAX_ACTIVE``, and otherwise
 stores one ``queued`` operation per device with one audit record for the
 request, in one transaction (SEC-018). It never waits for the discovery
-(DISC-010): a collector runs it.
+(DISC-010): a collector runs it. ``cancel`` takes back one that is still
+queued (``cancel``, E.49).
 
 Requests and reads give stale queued operations up first (``expired`` after
 ``PICKUP_LIMIT`` with no claim at all), so a stopped collector shows as such
@@ -17,7 +18,8 @@ instead of as an operation queued forever.
 
 Dependencies:
     vakr.domain: Operations, audit events, errors.
-    vakr.operations.limits, rules, batch: The bounds, who may be rediscovered, batches.
+    vakr.operations.limits, rules, batch, cancel: The bounds, who may be rediscovered,
+        batches, cancels.
     vakr.ports: The metadata unit of work and the clock.
 
 Safety:
@@ -48,6 +50,7 @@ from vakr.operations.batch import (
     queue_moving,
     refusals,
 )
+from vakr.operations.cancel import cancel_queued
 from vakr.operations.rules import RefusedError, Requested, clean_actor
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory, OperationFilter
@@ -187,6 +190,27 @@ class OperationService:
                                           limit=limits.PURGE_BATCH)  # fmt: skip
             uow.commit()
         return done
+
+    def cancel(
+        self, operation_id: OperationId, *, actor: str, request_id: str | None = None
+    ) -> Operation:
+        """Cancel a queued rediscovery, after giving up stale ones (E.49).
+
+        Args:
+            operation_id: The operation.
+            actor: Who asks (SEC-018).
+            request_id: API request ID for the audit record, if any.
+
+        Returns:
+            Operation: The cancelled operation.
+
+        Raises:
+            NotFoundError: If there is no such operation.
+            NotQueuedError: If it is running or has ended; a running discovery is never stopped.
+            StorageError: If the metadata store fails.
+        """
+        self.expire_stale()  # a stale operation is expired, as every read shows it
+        return cancel_queued(self._factory, self._clock, operation_id, actor, request_id)
 
     def get(self, operation_id: OperationId) -> Operation | None:
         """Return one operation, after giving up stale queued ones.

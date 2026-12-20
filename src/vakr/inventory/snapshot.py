@@ -21,6 +21,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
 
+from vakr.domain.hidden import same_form
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, ManagedBy, Site
 from vakr.domain.region_tree import RegionTree
@@ -142,8 +143,9 @@ class Snapshot:
         self.sites, self.devices, self.interfaces = sites, devices, interfaces
         self.tree = tree or RegionTree(())
         self._sites: dict[UUID, Site] = {s.id: s for s in sites}
+        # A name compares in NFC, so a name stored before E.49 in another form matches.
         self._devices: dict[UUID | str, StoredDevice] = {d.device.id: d for d in devices} | {
-            d.device.name: d for d in devices
+            same_form(d.device.name): d for d in devices
         }
         self._interfaces = {i.interface.id: i for i in interfaces}
         self._by_device: dict[UUID, list[StoredInterface]] = {}
@@ -176,7 +178,7 @@ class Snapshot:
         Raises:
             None
         """
-        return self._devices.get(key)
+        return self._devices.get(same_form(key) if isinstance(key, str) else key)
 
     def interface(self, key: UUID) -> StoredInterface | None:
         """Return a read interface by UUID.

@@ -5,10 +5,11 @@ The device list (12.3, UI-005, UI-009, WEB-T01).
 Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
 change starts again at the first page. "Show hardware" adds the vendor, PID and serial number that
-each device reports, off at first (`columns=hardware`, E.46 #67). Browsing by region, site, tag, group,
-carrier, or admin state is the same list with that filter (UI-009), named
-at the top. `/devices?hid=`, the address that hirdir links to, opens the
-device with that key (META-016). The list refreshes every 30 s in place. Operators and
+each device reports, and the model that vakr recognizes, off at first (`columns=hardware`, E.46 #67,
+E.49 #1). Browsing by region, site, tag, group, carrier, admin state, or model (`model=`, a
+link in the Model column, E.49 #2) is the same list with that filter (UI-009), named at the
+top. `/devices?hid=`, the address that hirdir links to, opens the device with that key
+(META-016). The list refreshes every 30 s in place. Operators and
 admins can select devices, on any page, and set their state at once (ADR-040); admins
 can also move them to a site or retire them (E.37). With hirdir as the inventory
 source, it adds the devices; those take a state, but a move or a retirement is
@@ -63,6 +64,8 @@ hirdir's (META-020).
 		const [only, another] = found ?? [];
 		if (only && !another) void goto(`/devices/${only.device_id}`, { replace: true });
 	});
+	// Every row of a model's list names the model; with none, the key does.
+	const modelName = $derived(query.data?.rows[0]?.observed_model?.text);
 	const browsing = $derived(
 		[
 			['region', options.value.regions],
@@ -79,6 +82,7 @@ hirdir's (META-020).
 			.concat(filters.carrier ? [`carrier ${filters.carrier}`] : [])
 			.concat(filters.operator ? [`operator ${filters.operator}`] : [])
 			.concat(filters.hid ? [`hirdir key ${filters.hid}`] : [])
+			.concat(filters.model ? [`model ${modelName ?? filters.model}`] : [])
 			.concat(filters.admin_state ? [`admin state ${filters.admin_state}`] : [])
 			.filter((x): x is string => x !== null)
 	);

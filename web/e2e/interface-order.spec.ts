@@ -1,0 +1,76 @@
+/**
+ * The number that orders a device's interfaces inside their tiers, and the pinned list's places
+ * (LIFE-007, LIFE-T03, E.49 #12, #14, #17; WEB-T08).
+ *
+ * An operator types numbers in the Order boxes of the Primary and Other tables and saves them in
+ * one step; the rows follow, sticky and WAN circuits still first. A box that is not a whole number
+ * from 0 to 1,000,000 is named, and nothing is sent. An admin moves a pinned interface by its
+ * Place box in the dashboard editor, and the saved dashboard shows that order.
+ *
+ * @packageDocumentation
+ */
+import { newDashboard } from './dashboards-support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+
+test('E.49 #14: an operator orders interfaces by number inside their tiers', async ({ page }) => {
+	await signIn(page, OPERATOR);
+	await page.goto(`/devices/${fixtures().devices['core1']}`);
+	await settled(page);
+	const primary = page.locator('table:has(caption:text("Primary interfaces"))');
+	const names = primary.locator('tbody tr td:nth-child(3) a');
+	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/1', 'Te1/0/2', 'Gi0/0/4']);
+	await expect(primary.getByRole('columnheader', { name: 'Order' })).toBeVisible();
+	const status = page.getByTestId('order-status');
+	await page.getByLabel('Order of core1 Te1/0/2', { exact: true }).fill('1');
+	await page.getByLabel('Order of core1 Te1/0/1', { exact: true }).fill('2');
+	await expect(status).toHaveText('2 changed.');
+
+	await page.getByRole('button', { name: 'Show other interfaces' }).click();
+	const other = page.locator('table:has(caption:text("Other interfaces"))');
+	const box = page.getByLabel('Order of core1 Gi1/0/20', { exact: true });
+	await box.fill('2000000');
+	await expect(
+		page.getByText(/Use a whole number from 0 to 1,000,000:\s+Gi1\/0\/20\./)
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Save order' })).toBeDisabled();
+	await box.fill('5');
+	await expect(status).toHaveText('3 changed.');
+	await page.getByRole('button', { name: 'Save order' }).click();
+	await expect(status).toHaveText('0 changed. Saved 3.');
+	// Sticky interfaces lead their tier, ordered by number; WAN circuits lead Other.
+	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/2', 'Te1/0/1', 'Gi0/0/4']);
+	const rest = other.locator('tbody tr td:nth-child(3) a');
+	await expect(rest.nth(2)).toHaveText('Gi1/0/20');
+	expect((await rest.allTextContents()).slice(0, 4)).toEqual([
+		'Gi0/0/1',
+		'Gi0/0/2',
+		'Gi1/0/20',
+		'Gi1/0/1'
+	]);
+	await expect(page.getByLabel('Order of core1 Gi1/0/20', { exact: true })).toHaveValue('5');
+
+	for (const name of ['Te1/0/1', 'Te1/0/2', 'Gi1/0/20']) {
+		await page.getByLabel(`Order of core1 ${name}`, { exact: true }).fill('');
+	}
+	await page.getByRole('button', { name: 'Save order' }).click();
+	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/1', 'Te1/0/2', 'Gi0/0/4']);
+});
+
+test('E.49 #17: an admin moves a pinned interface by its place', async ({ page, request }) => {
+	const made = await newDashboard(request); // pins core1 Gi0/0/1, then Gi0/0/2
+	await signIn(page);
+	await page.goto(`/dashboards/${made.id}/edit`);
+	await settled(page);
+	const second = page.getByLabel(/^Place of .*Gi0\/0\/2$/);
+	await expect(second).toHaveValue('2');
+	await second.fill('1');
+	await second.press('Enter');
+	await expect(page.getByLabel(/^Place of .*Gi0\/0\/2$/)).toHaveValue('1');
+	await expect(page.getByLabel(/^Place of .*Gi0\/0\/1$/)).toHaveValue('2');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page).toHaveURL(new RegExp(`/dashboards/${made.id}$`));
+	const rows = page.locator('[data-widget="pinned_interfaces"] tbody tr');
+	await expect(rows).toHaveCount(2);
+	await expect(rows.first()).toContainText('Gi0/0/2');
+	await expect(rows.nth(1)).toContainText('Gi0/0/1');
+});

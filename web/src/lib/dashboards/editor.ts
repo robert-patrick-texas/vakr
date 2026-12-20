@@ -5,6 +5,8 @@
  * shows. `problems` mirrors the E.31 bounds the API enforces, so the editor
  * can say what is missing before saving; the API checks everything again,
  * including that every pinned interface and filter target exists.
+ * `moveTo` puts a pinned interface at the place its number box says: the
+ * list's order is the order the widget shows (E.49 #17).
  * `pinInto` adds one interface to a dashboard for the interface page's
  * "Pin to dashboard": into the first pinned widget with room, else a new
  * one.
@@ -210,6 +212,20 @@ export function move<T>(list: readonly T[], index: number, delta: number): T[] {
 	const [item] = out.splice(index, 1) as [T];
 	out.splice(to, 0, item);
 	return out;
+}
+
+/**
+ * Move one item of a list to a place given by number, for the pinned list's number boxes (E.49 #17).
+ *
+ * @param list - The list.
+ * @param index - The item.
+ * @param place - Its new place, counting from 1; a place past either end means that end.
+ * @returns A new list; the same order when the place is not a whole number.
+ */
+export function moveTo<T>(list: readonly T[], index: number, place: number): T[] {
+	if (!Number.isInteger(place)) return [...list];
+	const to = Math.min(Math.max(place, 1), list.length) - 1;
+	return move(list, index, to - index);
 }
 
 /**

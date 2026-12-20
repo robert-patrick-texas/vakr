@@ -10,11 +10,11 @@ Dependencies:
     vakr.lifecycle.egress.proxy: Proxy endpoint type.
 
 Safety:
-    Every socket operation has a timeout, and so has a proxy's whole answer
-    to CONNECT when the caller gives one. Proxy replies are bounded in size
-    and must not carry bytes beyond their headers, so a misbehaving proxy
-    cannot inject data into the TLS stream. TLS always uses the caller's
-    verifying context.
+    Every socket operation has a timeout, and so have a proxy's whole answer
+    to CONNECT and the whole TLS handshake when the caller gives one. Proxy
+    replies are bounded in size and must not carry bytes beyond their
+    headers, so a misbehaving proxy cannot inject data into the TLS stream.
+    TLS uses the caller's context; only the certificate peek's skips verification.
 
 Example:
     >>> sock = open_stream("api.github.com", 443, None, 10.0)  # doctest: +SKIP
@@ -26,7 +26,7 @@ import ssl
 from typing import Any
 
 from vakr.lifecycle.egress.errors import CertificateVerifyError, EgressError
-from vakr.lifecycle.egress.header_limit import header_within
+from vakr.lifecycle.egress.header_limit import within
 from vakr.lifecycle.egress.proxy import ProxyEndpoint
 
 type Address = tuple[socket.AddressFamily, tuple[Any, ...]]
@@ -106,7 +106,7 @@ def proxy_connect(
     request = f"CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n"
     try:
         sock.sendall(request.encode("ascii"))
-        with header_within(sock, header_timeout):
+        with within(sock, header_timeout):
             reply = _read_reply(sock)
     except OSError as exc:
         raise EgressError("proxy", f"CONNECT {authority} failed: {exc}") from exc
@@ -182,29 +182,44 @@ def open_stream(
 
 
 def tls_wrap(
-    sock: socket.socket, context: ssl.SSLContext, host: str, port: int = 443
+    sock: socket.socket,
+    context: ssl.SSLContext,
+    host: str,
+    port: int = 443,
+    limit: float | None = None,
 ) -> ssl.SSLSocket:
-    """Complete a verifying TLS handshake for ``host`` (the TLS step).
+    """Complete a TLS handshake for ``host`` with the caller's context (the TLS step).
 
     Args:
         sock: Connected stream from ``open_stream``; closed on failure.
-        context: Verifying context from ``truststore.build_context``.
+        context: The TLS context: a verifying one from ``truststore.build_context``,
+            except the certificate peek's, which verifies nothing and only reads the
+            presented certificate (EGRESS-004).
         host: Server name for SNI and hostname verification.
         port: Destination port, used only in error messages.
+        limit: Seconds for the whole handshake, or ``None``: then the socket
+            timeout bounds each read alone (E.49).
 
     Returns:
         ssl.SSLSocket: Established TLS connection.
 
     Raises:
         CertificateVerifyError: When the chain or host name is not trusted.
-        EgressError: Step ``"tls"`` for other handshake failures.
+        EgressError: Step ``"tls"`` for other handshake failures, and when the
+            handshake took longer than ``limit``.
     """
+    # The handshake runs on the wrapped socket, which stays open through the block, so the
+    # timer of ``within`` can cut it; ``wrap_socket`` detaches ``sock`` from its descriptor.
+    tls: ssl.SSLSocket | None = None
     try:
-        return context.wrap_socket(sock, server_hostname=host)
+        tls = context.wrap_socket(sock, server_hostname=host, do_handshake_on_connect=False)
+        with within(tls, limit, "the TLS handshake"):
+            tls.do_handshake()
     except ssl.SSLCertVerificationError as exc:
-        sock.close()
+        (tls or sock).close()
         reason = exc.verify_message or str(exc)
         raise CertificateVerifyError(host, port, reason, exc.verify_code) from exc
     except (ssl.SSLError, OSError) as exc:
-        sock.close()
+        (tls or sock).close()
         raise EgressError("tls", f"handshake with {host}:{port} failed: {exc}") from exc
+    return tls

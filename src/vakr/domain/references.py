@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from vakr.domain.errors import ValidationError
+from vakr.domain.hidden import same_form
 from vakr.domain.ids import RegionId, SiteId, parse_uuid
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import PATH_SEPARATOR, fold_case, join_path
@@ -270,4 +271,4 @@ def site_references(places: Iterable[Place[SiteId]]) -> References[SiteId]:
     Raises:
         None
     """
-    return References("site", places, str)
+    return References("site", places, same_form)  # case kept; form not (E.49 #31)

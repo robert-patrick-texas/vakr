@@ -131,15 +131,18 @@ check "the bundled packages' licence texts are installed" \
 check "the API read the web build at start" \
     grep -q 'api.web_ready' <<<"$(journalctl -u vakr-api.service --no-pager)"
 index=$(web_get /)
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the app's index answers 200 as HTML" \
     bash -c 'grep -q "^status: 200" <<<"$1" && grep -q "^content-type: text/html; charset=utf-8" <<<"$1"' _ "$index"
 check "the index revalidates (Cache-Control: no-cache)" grep -q '^cache-control: no-cache$' <<<"$index"
 check "the CSP allows the bootstrap only by its SHA-256 hash" \
     grep -qE "^content-security-policy: .*script-src 'self' 'sha256-[A-Za-z0-9+/]{43}='" <<<"$index"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the CSP has no unsafe-inline or unsafe-eval" \
     bash -c '! grep -qE "unsafe-(inline|eval)" <<<"$(grep "^content-security-policy" <<<"$1")"' _ "$index"
 check "the CSP forbids framing, base URIs, and other origins" \
     grep -qE "^content-security-policy: .*connect-src 'self'.*base-uri 'none'.*frame-ancestors 'none'" <<<"$index"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the E.30 headers stay (DENY, nosniff, no-referrer)" \
     bash -c 'grep -q "^x-frame-options: DENY" <<<"$1" && grep -q "^x-content-type-options: nosniff" <<<"$1" && grep -q "^referrer-policy: no-referrer" <<<"$1"' _ "$index"
 asset=$(grep -oE '/_app/immutable/[^"]+\.js' <<<"$index" | head -n 1)
@@ -152,6 +155,7 @@ check "a deep link gets the app (single-page fallback)" \
     grep -q '^status: 200' <<<"$(web_get /devices/0190a3c4-0000-7000-8000-00000000002a)"
 check "an unknown API path keeps the JSON envelope" \
     grep -q '"code":"not_found"' <<<"$(web_get /api/v1/no-such-endpoint)"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the socket is /run/vakr/api.sock, mode 0666, in /run/vakr 0751 (E.30)" \
     bash -c '[ "$(stat -c %a /run/vakr/api.sock)" = 666 ] && [ "$(stat -c %a /run/vakr)" = 751 ]'
 check "root on the socket is admin (E.12)" \
@@ -175,11 +179,13 @@ check "collectors list shows the running collector" \
     grep -q '"position"' <<<"$(api_get /api/v1/collectors unix)"
 check "metadata stays vakr-owned with both services running" \
     bash -c '! find /var/lib/vakr -maxdepth 1 -name "*.db*" ! -user vakr | grep -q .'
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the collector's metrics snapshot is 0640 vakr:vakr in /run/vakr (E.33)" \
     bash -c '[ "$(stat -c "%a %U %G" /run/vakr/collector-metrics.json)" = "640 vakr vakr" ]'
 metrics=$(api_get /api/v1/metrics unix)
 check "metrics over the socket report the running collector (OBS-001, E.33)" \
     grep -q '^vakr_collector_metrics_up{reason="ok"} 1$' <<<"$metrics"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "metrics carry both processes and the inventory (OBS-T01)" \
     bash -c 'grep -q "process=\"collector\"" <<<"$1" && grep -q "process=\"api\"" <<<"$1" &&
              grep -q "^vakr_state_metrics_up{reason=\"ok\"} 1$" <<<"$1"' _ "$metrics"
@@ -193,6 +199,7 @@ check "API exited 0" equals "$(prop ExecMainStatus vakr-api.service)" 0
 check "the socket is removed at stop" test ! -e /run/vakr/api.sock
 check "journal records a clean API stop" \
     grep -q 'api.stopped' <<<"$(journalctl -u vakr-api.service --no-pager)"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the auth key exists, 0600 vakr (E.12)" \
     bash -c '[ "$(stat -c "%a %U" /var/lib/vakr/auth.key)" = "600 vakr" ]'
 
@@ -331,6 +338,7 @@ check "a monitoring account sees the same" \
 apt_get install --reinstall "$DEB_N1"
 check "both services run after the upgrade" services_are active
 systemctl stop vakr-api.service
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "a service that a person stopped is no alarm (OPS-T01)" \
     bash -c 'vakr check health | grep -qF "services: $1 active, $2 inactive"' _ "${SERVICES[@]}"
 systemctl start vakr-api.service
@@ -352,6 +360,7 @@ check "the command that finishes the update is the package's last line" \
 check "the collector was not restarted, needrestart included" still_runs "$collector"
 check "needrestart ran, and was held back" \
     bash -c 'grep -q "restarts being deferred" /tmp/apt.log && test -f /etc/needrestart/conf.d/vakr-unfinished.conf'
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "a later apt run of another package leaves the collector alone too" \
     bash -c 'apt-get -qq -y install --reinstall hostname >/dev/null && [ "$(systemctl show \
         -p MainPID --value vakr-collector.service)" = "$1" ]' _ "$collector"
@@ -388,6 +397,7 @@ cp /tmp/inventory.good /etc/vakr/inventory.toml
 check "self-update doesn't start before that installation is finished (UPD-T07)" bash -c \
     '! vakr self-update --yes >/tmp/self-update.log && grep -q "sudo dpkg-reconfigure vakr" /tmp/self-update.log'
 check "dpkg-reconfigure finishes the update" dpkg-reconfigure vakr
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "both services run, and the collector is a new process" \
     bash -c '! [ "$(systemctl show -p MainPID --value vakr-collector.service)" = "$1" ] &&
         systemctl is-active vakr-collector.service vakr-api.service' _ "$collector"
@@ -422,6 +432,7 @@ echo oops >/etc/vakr/policies.toml
 systemctl restart vakr-collector.service 2>/dev/null || true
 check "the collector refused it and stays down" \
     equals "$(systemctl is-failed vakr-collector.service)" failed
+# shellcheck disable=SC2016  # the editor script expands $1 when it runs
 printf '#!/bin/sh\necho "config_version = 5" >"$1"\n' >/tmp/editor.sh
 chmod 0755 /tmp/editor.sh
 check "the correction is saved" \
@@ -430,6 +441,7 @@ sed 's/^/      /' /tmp/editor.log
 check "the next step starts the collector, because a reload can't" equals \
     "$(tail -n 1 /tmp/editor.log)" \
     "next: run \`sudo systemctl restart vakr.target\`, because a service is down"
+# shellcheck disable=SC2016  # the backquotes are text that sed matches
 check "that command works" bash -c "$(sed -n 's/^next: run `sudo \([^`]*\)`.*/\1/p' /tmp/editor.log)"
 check "both services run" services_are active
 check "with the services up, an unchanged rule file needs no step" \
@@ -440,6 +452,7 @@ section "a migration that fails: the services go on, and the message says how to
 collector=$(prop MainPID vakr-collector.service)
 mv /var/lib/vakr/metadata.db /tmp/metadata.db
 echo "no database" >/var/lib/vakr/metadata.db
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "apt fails" bash -c '! apt-get -o Dpkg::Use-Pty=0 -y install --reinstall "$1" >/tmp/apt.log 2>&1' \
     _ "$DEB_N1"
 sed -n '/^vakr: NOT/,/  sudo/p' /tmp/apt.log | sed 's/^/      /'
@@ -448,6 +461,7 @@ check "the collector was not restarted" still_runs "$collector"
 mv /tmp/metadata.db /var/lib/vakr/metadata.db
 check "the command in the message finishes the installation" \
     bash -c "$(sed -n 's/^  sudo //p' /tmp/apt.log | tail -n 1)"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "both services run, and the package is configured" \
     bash -c 'systemctl is-active vakr-collector.service vakr-api.service && vakr db status &&
         dpkg-query -W -f="\${Status}" vakr | grep -qx "install ok installed"'
@@ -457,6 +471,7 @@ systemctl stop vakr.target
 systemctl start vakr-collector.service
 collector=$(prop MainPID vakr-collector.service)
 apt_get install --reinstall "$DEB_N1"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the collector is a new process" \
     bash -c '! [ "$(systemctl show -p MainPID --value vakr-collector.service)" = "$1" ]' _ "$collector"
 check "only what ran was started" equals \
@@ -485,6 +500,7 @@ mkdir -p /etc/vakr/conf.d
 echo 'typo = 1' >/etc/vakr/conf.d/90-typo.toml
 check "with a mistake in a file, an update stops before it changes anything (UPD-T07)" \
     refused self_update "$DEB_N"
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "it says that a restart would stop the services, and why" bash -c \
     'grep -q "a restart would stop the services that run now" "$1" && grep -q "90-typo.toml:1: typo" "$1"' \
     _ /tmp/self-update.log

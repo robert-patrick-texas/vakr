@@ -26,8 +26,7 @@ from dataclasses import replace
 from vakr.auth.account_queries import AccountQueries, keep_an_admin, require_user
 from vakr.auth.audit import record
 from vakr.credentials.secret import Secret
-from vakr.domain.errors import ValidationError
-from vakr.domain.hidden import hidden_problem
+from vakr.domain.hidden import require_typed_name
 from vakr.domain.ids import UserId, new_id
 from vakr.domain.users import Role, User, canonical_username
 
@@ -64,12 +63,11 @@ class UserAdmin(AccountQueries):
             AuthBusyError: If no hashing slot frees up in time.
         """
         name = canonical_username(username)
-        if why := hidden_problem(display_name):
-            raise ValidationError(f"display_name {why}", field="display_name")
+        display_name = require_typed_name(display_name.strip(), "display_name")
         self.check_password(name, password)
         digest = self._passwords.hash(password)
         now = self._clock.now_utc()
-        user = User(new_id(UserId), name, display_name.strip(), role, digest, now, now, now)
+        user = User(new_id(UserId), name, display_name, role, digest, now, now, now)
         with self._uow() as uow:
             uow.users.add(user)
             summary = f"created {role.value} account {name}"

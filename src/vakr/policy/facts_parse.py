@@ -39,7 +39,8 @@ MAX_FACTS = 10000
 """Most interfaces one fixture may hold."""
 
 _HARDWARE_KEYS = ("vendor", "enterprise_number", "pid", "catalog_entry_hid", "kind", "type",
-                  "function", "form", "observed_form", "sys_object_id")  # fmt: skip
+                  "function", "form", "observed_form", "sys_object_id",
+                  "observed_catalog_entry_hid")  # fmt: skip
 _DEVICE_KEYS = ("name", "address", "site", "tags", "groups", *_HARDWARE_KEYS)
 _INTERFACE_KEYS = (
     "ifindex",
@@ -157,6 +158,7 @@ def _hardware(reader: TableReader) -> HardwareFacts:
         form=None if form is None else DeviceForm(form),
         observed_form=None if observed is None else DeviceForm(observed),
         sys_object_id=reader.text("sys_object_id"),
+        observed_catalog_entry_hid=reader.text("observed_catalog_entry_hid"),
     )
 
 
@@ -175,13 +177,13 @@ def _annotations(table: object, path: str, issues: list[PolicyIssue]) -> Annotat
         None
     """
     reader = TableReader(table, path, issues, _ANNOTATION_KEYS)
-    return Annotations(
-        interest=read_interest(reader, not_high=None),
-        sticky=reader.boolean("sticky"),
-        wan_circuit=reader.boolean("wan_circuit"),
-        display_rank=reader.integer("display_rank", -1_000_000, 1_000_000),
-        tags=reader.strings("tags"),
-    )
+    interest = read_interest(reader, not_high=None)
+    sticky, wan_circuit = reader.boolean("sticky"), reader.boolean("wan_circuit")
+    # Only checked, so that every fixture that loads today still loads: no policy rule or
+    # order reads the number (E.49 #9, #13).
+    reader.integer("display_rank", -1_000_000, 1_000_000)
+    return Annotations(interest=interest, sticky=sticky, wan_circuit=wan_circuit,
+                       tags=reader.strings("tags"))  # fmt: skip
 
 
 def _interface(entry: object, path: str, issues: list[PolicyIssue]) -> InterfaceFacts | None:

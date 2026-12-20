@@ -12,6 +12,9 @@
 - ``POST /api/v1/devices/{uuid}/interfaces/tier`` (admin): set the tier of up
   to 1,000 interfaces of one device, or clear Ignore, all or nothing: the
   check boxes of a device's page (E.45 #20).
+- ``POST /api/v1/devices/{uuid}/interfaces/order`` (operator): set or clear the
+  number that orders up to 1,000 interfaces of one device inside their tiers,
+  all or nothing: the number boxes of a device's page (E.49 #12).
 
 An interface ``inventory.toml`` governs (claimed, E.19) is refused with 409
 ``managed_by_file`` naming the file and each field (META-008); a peer
@@ -23,11 +26,11 @@ Dependencies:
     vakr.inventory.edits.annotations: ``AnnotationEditor``.
 
 Safety:
-    Bounded: one interface, or at most 500 (tags) or 1,000 (tiers) in one unit of work.
+    Bounded: one interface, or at most 500 (tags) or 1,000 (tiers, numbers) in one unit of work.
 
 Example:
-    >>> sorted({r.path for r in router.routes})[0]
-    '/devices/{device_uuid}/interfaces/tier'
+    >>> sorted({r.path for r in router.routes})[:2]
+    ['/devices/{device_uuid}/interfaces/order', '/devices/{device_uuid}/interfaces/tier']
 """
 
 from dataclasses import replace
@@ -40,19 +43,22 @@ from fastapi.responses import JSONResponse
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.edit_calls import edit_call
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
-from vakr.api.principals import Admin, Viewer
+from vakr.api.principals import Admin, Orderer, Viewer
 from vakr.api.routes_identity import principal_actor
 from vakr.api.schemas_annotations import (
     AnnotationOut,
     AnnotationPatch,
+    OrderChange,
     TagChange,
     TagChangeOut,
     TierChange,
     annotation_json,
 )
 from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.inventory.edits.annotation_order import set_order
 from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.edits.annotations import AnnotationEditor
+from vakr.inventory.edits.bulk import TagOutcome
 from vakr.inventory.edits.records import AnnotationRecord
 from vakr.inventory.reads import device_interfaces
 from vakr.keywords import KeywordService
@@ -81,6 +87,22 @@ def _editor(context: ApiContext) -> AnnotationEditor:
         None
     """
     return AnnotationEditor(context.metadata, context.clock, context.upstream)
+
+
+def _outcome(done: TagOutcome) -> JSONResponse:
+    """Answer a change of many interfaces.
+
+    Args:
+        done: What changed, and what had the result already.
+
+    Returns:
+        JSONResponse: ``TagChangeOut``.
+
+    Raises:
+        None
+    """
+    return JSONResponse({"changed": [str(i) for i in done.changed],
+                         "unchanged": [str(i) for i in done.unchanged]})  # fmt: skip
 
 
 async def _answer(context: ApiContext, record: AnnotationRecord) -> JSONResponse:
@@ -206,8 +228,7 @@ async def tag(request: Request, body: TagChange, principal: Admin, context: Cont
     done = await edit_call(_editor(context).tag, [InterfaceId(i) for i in body.interfaces],
                            add=body.add, remove=body.remove, actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
-    return JSONResponse({"changed": [str(i) for i in done.changed],
-                         "unchanged": [str(i) for i in done.unchanged]})  # fmt: skip
+    return _outcome(done)
 
 
 @router.post("/devices/{device_uuid}/interfaces/tier", response_model=TagChangeOut,
@@ -236,5 +257,33 @@ async def tier(request: Request, device_uuid: UUID, body: TierChange, principal:
                            [InterfaceId(i) for i in body.interfaces], body.tier,
                            actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
-    return JSONResponse({"changed": [str(i) for i in done.changed],
-                         "unchanged": [str(i) for i in done.unchanged]})  # fmt: skip
+    return _outcome(done)
+
+
+@router.post("/devices/{device_uuid}/interfaces/order", response_model=TagChangeOut,
+             responses=WRITES,
+             summary="Set the number that orders many interfaces (operator)")  # fmt: skip
+async def order(request: Request, device_uuid: UUID, body: OrderChange, principal: Orderer,
+                context: Context) -> JSONResponse:  # fmt: skip
+    """Set or clear the number of up to 1,000 interfaces of a device, all or nothing (E.49 #12).
+
+    Args:
+        request: The request.
+        device_uuid: The device.
+        body: Each interface with its number; null clears it.
+        principal: An operator or an administrator (``Permission.SET_ORDER``).
+        context: The services.
+
+    Returns:
+        JSONResponse: ``TagChangeOut``.
+
+    Raises:
+        NotFoundError: An unknown device, or an interface not of it (404).
+        ApiError: 409 ``managed_by_file``, naming ``interfaces[n]``. The body is a map, so
+            it names each interface once: JSON keeps the last value of a repeated key.
+    """
+    numbers = [(InterfaceId(i), n) for i, n in body.interfaces.items()]
+    done = await edit_call(set_order, context.metadata, context.clock, DeviceId(device_uuid),
+                           numbers, actor=principal_actor(principal),
+                           request_id=request_id_of(request))  # fmt: skip
+    return _outcome(done)

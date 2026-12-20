@@ -1,4 +1,4 @@
-"""Shapes of the annotation endpoints: an interface's owned fields, bulk tags and tiers (27.4).
+"""Shapes of the annotation endpoints: owned fields, bulk tags, tiers and numbers (27.4, E.49).
 
 Bodies use the keys of an ``[[interface_annotations]]`` table, as those of
 ``vakr.api.schemas_inventory`` use the keys of ``[[devices]]``. An absent
@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vakr.api.schemas_inventory import Comment, Labels, Name, text_of
 from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID, MAX_MBPS, MIN_MBPS, mbps_number
 from vakr.domain.enums import CircuitType, InterestClass, ManagedByKind
+from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK
 from vakr.inventory.decided import closed_circuit
 from vakr.inventory.edits.annotation_tiers import MAX_TIER_INTERFACES
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
@@ -140,6 +141,21 @@ class TierChange(BaseModel):
         description="high, primary, secondary (Other) or ignored. null clears Ignore: the tier "
         "goes back to the description's keyword, else Other; other marks stay."
     )
+
+
+Rank = Annotated[int, Field(ge=MIN_DISPLAY_RANK, le=MAX_DISPLAY_RANK, strict=True)]
+
+
+class OrderChange(BaseModel):
+    """Body of ``POST /api/v1/devices/{uuid}/interfaces/order``: numbers for many interfaces."""
+
+    model_config = _STRICT
+    interfaces: dict[UUID, Rank | None] = Field(
+        min_length=1, max_length=MAX_TIER_INTERFACES,
+        description="Interfaces of this device, each with its number: 0 to 1,000,000, a lower "
+        "number first inside its tier; null clears it. A refusal names interfaces[n], counting "
+        "from 0 in this order.",
+    )  # fmt: skip
 
 
 class TagChangeOut(BaseModel):

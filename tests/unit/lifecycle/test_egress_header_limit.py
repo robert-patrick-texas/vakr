@@ -1,11 +1,13 @@
-"""EGRESS-001, E.48: an answer's header must come within its time limit, a byte at a time or not.
+"""EGRESS-001, E.48, E.49: a header and a TLS handshake must each end within their time limit.
 
 A local HTTPS server, and a local CONNECT proxy, send their header one byte
 every ``GAP`` seconds. With a header limit of ``LIMIT`` seconds, the shared
 client fails soon after the limit, with a message that names the host and
 the limit, instead of waiting for the whole header. A header that comes at
 once passes, also when the body after it comes slowly: the body has limits
-of its own. The limit is a parameter, so the test takes a fraction of a second.
+of its own. A server that sends its part of the TLS handshake a byte at a
+time fails the same way (E.49), also in the diagnosis's two extra handshakes.
+The limit is a parameter, so the test takes a fraction of a second.
 
 Dependencies:
     tests.unit.lifecycle.helpers: The test certificates.
@@ -34,8 +36,10 @@ from vakr.lifecycle.egress.body import read_whole, stream_to
 from vakr.lifecycle.egress.client import EgressSettings, HttpsClient, Response
 from vakr.lifecycle.egress.diagnose import diagnose
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
-from vakr.lifecycle.egress.header_limit import header_within
+from vakr.lifecycle.egress.header_limit import within
+from vakr.lifecycle.egress.peek import peek_presented_certificate
 from vakr.lifecycle.egress.proxy import ProxyPolicy, parse_proxy_url
+from vakr.lifecycle.egress.strict import confirm_relaxed
 from vakr.paths import InstallPaths
 
 LIMIT = 0.5
@@ -194,6 +198,22 @@ def _slow_proxy(conn: socket.socket) -> None:
         _send(conn, CONNECTED, GAP)
 
 
+def _slow_handshake(conn: socket.socket) -> None:
+    """Take the ClientHello, then send a TLS record's start one byte at a time.
+
+    Args:
+        conn: The accepted connection.
+
+    Returns:
+        None
+
+    Raises:
+        OSError: When the client closed the connection.
+    """
+    if conn.recv(4096):
+        _send(conn, b"\x16\x03\x03\x40\x00" + b"\x02" * 60, GAP)  # 6.5 s at GAP
+
+
 def _settings(pki: Pki, proxy: str | None = None) -> EgressSettings:
     """Egress settings that trust the test CA, with the test's header limit.
 
@@ -287,6 +307,64 @@ def test_egress_001_a_proxy_that_answers_connect_a_byte_at_a_time(pki: Pki) -> N
     assert (steps[-1].name, steps[-1].ok) == ("proxy", False)
 
 
+def test_egress_001_a_handshake_a_byte_at_a_time_fails_soon_after_the_limit(pki: Pki) -> None:
+    """E.49: the TLS handshake as a whole has the limit: the call, the diagnosis, the peek.
+
+    Args:
+        pki: The test certificates.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with _serving(_slow_handshake) as port:
+        started = time.monotonic()
+        with pytest.raises(EgressError) as failed:
+            HttpsClient(_settings(pki)).get(f"https://127.0.0.1:{port}/bundle")
+        took = time.monotonic() - started
+        steps = diagnose(f"https://127.0.0.1:{port}/", _settings(pki)).steps
+        started = time.monotonic()
+        with pytest.raises(EgressError) as peeked:
+            peek_presented_certificate("127.0.0.1", port, None, 10.0, LIMIT)
+        with pytest.raises(EgressError) as confirmed:
+            confirm_relaxed("127.0.0.1", port, None, 10.0, _settings(pki).context, LIMIT)
+        both = time.monotonic() - started
+    message = f"handshake with 127.0.0.1:{port} failed: the TLS handshake took longer than"
+    assert failed.value.step == "tls"
+    assert f"{message} {LIMIT:g} s" in str(failed.value)
+    assert LIMIT <= took < LIMIT + 3  # the whole record would take 6.5 s
+    assert (steps[-1].name, steps[-1].ok) == ("tls", False)
+    assert f"took longer than {LIMIT:g} s" in steps[-1].detail
+    assert message in str(peeked.value)
+    assert message in str(confirmed.value)
+    assert both < 2 * LIMIT + 3
+
+
+def test_egress_001_the_peek_through_a_slow_proxy_has_the_limit() -> None:
+    """E.49: the diagnosis's extra handshakes go through a proxy's CONNECT with the limit too.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with _serving(_slow_proxy) as port:
+        proxy = parse_proxy_url(f"http://127.0.0.1:{port}")
+        started = time.monotonic()
+        with pytest.raises(EgressError) as failed:
+            peek_presented_certificate("hirdir.example.net", 443, proxy, 10.0, LIMIT)
+        took = time.monotonic() - started
+    assert failed.value.step == "proxy"
+    assert f"took longer than {LIMIT:g} s" in str(failed.value)
+    assert LIMIT <= took < LIMIT + 3
+
+
 def test_egress_001_a_failure_of_its_own_stays_itself() -> None:
     """EGRESS-001, E.48: a read that fails before the limit keeps its own error, at once.
 
@@ -301,7 +379,7 @@ def test_egress_001_a_failure_of_its_own_stays_itself() -> None:
     """
     left, right = socket.socketpair()
     started = time.monotonic()
-    with left, right, pytest.raises(ConnectionResetError), header_within(left, 5.0):
+    with left, right, pytest.raises(ConnectionResetError), within(left, 5.0):
         raise ConnectionResetError("reset by the server")
     assert time.monotonic() - started < 1  # the timer stopped with the block
 
@@ -326,7 +404,7 @@ def test_egress_001_vakr_sets_the_limit_of_e48(
     monkeypatch.setattr(cmd_tls, "OS_BUNDLES", (pki.other_ca.cert_path,))
     settings = cmd_tls.build_egress_settings(InstallPaths.from_environment(),
                                              EffectiveConfig({}), {})  # fmt: skip
-    assert settings.header_timeout == HEADER_LIMIT_S == 10.0
+    assert settings.header_timeout == HEADER_LIMIT_S == 10.0  # the handshake's too (E.49 #23)
     assert settings.total_timeout == ANSWER_LIMIT_S == 60.0  # the update check, replication
 
 

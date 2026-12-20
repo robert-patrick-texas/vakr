@@ -51,7 +51,7 @@ from vakr.domain.circuits import require_rate
 from vakr.domain.enums import InterestClass, InterfaceLifecycle
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId, SiteId, TagId
-from vakr.domain.interest import FromDescription, effective_interest, on_wan_page
+from vakr.domain.interest import FromDescription, effective_interest, on_wan_page, require_rank
 from vakr.domain.ownership import ManagedBy, require_record
 from vakr.domain.timestamps import require_optional_utc, require_utc
 
@@ -106,7 +106,7 @@ class InterfaceAnnotation:
         capacity_override_bps: Capacity to use instead of ``ifSpeed``.
         site_override: Site for this interface when it differs from the device's.
         public_dashboard: Eligible for public dashboards (invariant 12).
-        display_rank: Ordering hint for lists; lower comes first.
+        display_rank: A person's number: lower comes first inside its tier (E.49).
         circuit_hid: The circuit's key in hirdir. Set only while hirdir decides the
             circuit's fields (META-016, META-020).
         carrier_hid: The carrier's key in hirdir.
@@ -152,7 +152,7 @@ class InterfaceAnnotation:
         for rate in ("port_bps", "down_bps", "up_bps"):
             require_rate(getattr(self, rate), rate)
         require_int(self.capacity_override_bps, "capacity_override_bps", minimum=1, optional=True)
-        require_int(self.display_rank, "display_rank", minimum=0, optional=True)
+        require_rank(self.display_rank, "display_rank")
         for key in ("site_override", "circuit_hid", "carrier_hid"):
             require_uuid(getattr(self, key), key, optional=True)
         if self.carrier_hid is not None and self.circuit_hid is None:

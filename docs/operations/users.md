@@ -5,7 +5,7 @@ vakr's web UI and API sign people in with **local accounts** stored in the metad
 | Role | May do |
 |---|---|
 | **admin** | Everything an operator can, plus manage accounts, inventory, policies, description keywords, dashboards, kiosk tokens, and identity reviews. |
-| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, and ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
+| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14), and set the number that orders interfaces inside their tier (**Order**, E.49 #11). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
 | **viewer** | Read monitoring state, graphs, dashboards, inventory, and collector health. Nothing that changes anything. A kiosk display is a viewer. |
 
 Permissions are checked in the application, not just by hiding buttons (blueprint 3.1). Accounts sign in to the JSON API of the `vakr-api` service ([API](api.md)); the web pages built on it arrive in a later release.
@@ -33,7 +33,7 @@ sudo vakr setup
 | Option | Meaning |
 |---|---|
 | `--username NAME` | Skip the username question. |
-| `--display-name TEXT` | A longer name for this account. API v1 does not return it yet, so the web UI shows the username. It may not hold a character that can't be seen, such as U+200B or U+202E. |
+| `--display-name TEXT` | A longer name for this account. API v1 does not return it yet, so the web UI shows the username. It may not hold a character that can't be seen, such as U+200B or U+202E, or a space other than U+0020. vakr keeps it in NFC form. |
 | `--add-admin` | Create another admin even though one exists. |
 
 Once an enabled admin exists, `vakr setup` refuses to run again, so a second run cannot quietly create an administrator. Use `vakr user add` for more accounts, or pass `--add-admin` if another admin really is what you want.
@@ -149,7 +149,7 @@ On the monitoring node itself, `vakr status` and `vakr tui` talk to the API over
 | a member of `vakr-view` | viewer |
 | anyone else | refused |
 
-Viewers only read; operators also set a device's state (SEC-006, E.45 #6). Give people who only look `vakr-view`: it grants the socket and nothing else. `vakr` is the service group, which can also read the SNMP credentials file and `metadata.db`. A `vakr-view` member needs `vakr-api` running, because the group cannot read the databases directly.
+Viewers only read; operators also set a device's state and the order of its interfaces (SEC-006, E.45 #6, E.49 #11). Give people who only look `vakr-view`: it grants the socket and nothing else. `vakr` is the service group, which can also read the SNMP credentials file and `metadata.db`. A `vakr-view` member needs `vakr-api` running, because the group cannot read the databases directly.
 
 Group membership is that of the *connecting process*, the same rule the kernel uses for file access. After `sudo usermod -aG vakr-admin alice`, Alice must log out and in again before the new group counts. Members of `vakr-admin` and `vakr-view` need not also be in `vakr`: the socket is reachable by every account (mode 0666 in `/run/vakr`, mode 0751), and `vakr-api` refuses everyone else itself. `vakr-api` serves the socket ([API](api.md#the-local-socket)). When it is not running, `vakr status` and `vakr tui` read the databases directly instead, as described in [status and TUI](status-and-tui.md#where-the-data-comes-from).
 

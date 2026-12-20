@@ -14,8 +14,9 @@ Each request resolves to at most one principal, from exactly one source:
 5. otherwise anonymous.
 
 Handlers declare what they need with ``Viewer`` (``Permission.VIEW``),
-``Operator`` (``Permission.SET_STATE``, a device's state) or ``Admin``
-(``Permission.ADMINISTER``); the decision is ``vakr.auth.allows``
+``Operator`` (``Permission.SET_STATE``, a device's state), ``Orderer``
+(``Permission.SET_ORDER``, the number that orders an interface, E.49 #11)
+or ``Admin`` (``Permission.ADMINISTER``); the decision is ``vakr.auth.allows``
 on the principal's role, in the application, never by hiding a control
 (3.1). Anonymous callers get 401, a role without the permission 403.
 
@@ -257,7 +258,8 @@ def _refuse(principal: Principal, permission: Permission) -> None:
 
 
 _ROLE_FOR = {Permission.VIEW: "viewer", Permission.SET_STATE: "operator",
-             Permission.ADMINISTER: "admin"}  # fmt: skip
+             Permission.SET_ORDER: "operator", Permission.ADMINISTER: "admin"}  # fmt: skip
 Viewer = Annotated[Principal, Depends(require(Permission.VIEW))]
 Operator = Annotated[Principal, Depends(require(Permission.SET_STATE))]
+Orderer = Annotated[Principal, Depends(require(Permission.SET_ORDER))]
 Admin = Annotated[Principal, Depends(require(Permission.ADMINISTER))]

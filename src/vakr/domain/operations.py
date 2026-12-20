@@ -7,7 +7,8 @@ scheduled discoveries, and records the outcome. The record is the progress
 and the result the requester follows (API-T06). States move one way only:
 
 - ``queued`` → ``running`` (a collector claimed it) → ``succeeded`` or ``failed``;
-- ``queued`` → ``expired`` (no collector picked it up in time).
+- ``queued`` → ``expired`` (no collector picked it up in time);
+- ``queued`` → ``cancelled`` (an operator or an admin took it back, E.49).
 
 Only ``rediscovery`` exists in this release; ``kind`` keeps the record
 generic for imports, projection rebuilds, and maintenance (API-011).
@@ -15,7 +16,7 @@ generic for imports, projection rebuilds, and maintenance (API-011).
 Dependencies:
     dataclasses, enum: Frozen records and their vocabularies.
     vakr.domain.checks, timestamps: Shared invariant checks.
-    vakr.domain.operation_results: ``OperationResult``, re-exported here.
+    vakr.domain.operation_results: ``OperationResult`` and ``clip``, re-exported here.
 
 Safety:
     ``error`` holds operator words built by vakr from fixed phrases and the
@@ -39,11 +40,9 @@ from enum import StrEnum
 from vakr.domain.checks import require_enum, require_int, require_name, require_order, require_uuid
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
-from vakr.domain.operation_results import OperationResult
+from vakr.domain.operation_results import MAX_ERROR_LENGTH, OperationResult, clip
 from vakr.domain.timestamps import require_optional_utc, require_utc
 
-MAX_ERROR_LENGTH = 500
-"""Longest stored failure reason (Appendix E.32)."""
 MAX_ACTOR_LENGTH = 128
 """Longest stored requester name, such as ``cli:alice (sudo)`` or ``local:root``."""
 
@@ -62,6 +61,7 @@ class OperationState(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     EXPIRED = "expired"
+    CANCELLED = "cancelled"
 
 
 ACTIVE_STATES = frozenset({OperationState.QUEUED, OperationState.RUNNING})
@@ -84,7 +84,7 @@ class Operation:
         finished_at: When it ended.
         collector_id: The collector that ran it.
         result: What a succeeded operation found.
-        error: Why a failed or expired operation did not succeed.
+        error: Why a failed or expired operation did not succeed; who cancelled a cancelled one.
         version: Optimistic-concurrency version; every change adds one.
     """
 
@@ -145,9 +145,7 @@ class Operation:
         Raises:
             ValidationError: If a field is missing or present against the state.
         """
-        started = self.state is not OperationState.QUEUED and (
-            self.state is not OperationState.EXPIRED
-        )
+        started = self.state not in _NEVER_STARTED
         checks = (
             ("started_at", (self.started_at is not None) == started),
             ("collector_id", (self.collector_id is not None) == started),
@@ -242,6 +240,23 @@ class Operation:
         return replace(self, state=OperationState.EXPIRED, finished_at=at, error=clip(error),
                        version=self.version + 1)  # fmt: skip
 
+    def cancelled(self, at: datetime, actor: str) -> Operation:
+        """Return the operation taken back before any collector claimed it (E.49).
+
+        Args:
+            at: When it was cancelled (UTC).
+            actor: Who cancelled it, already cleaned.
+
+        Returns:
+            Operation: ``cancelled``, one version later, with ``by <actor>`` as its error.
+
+        Raises:
+            ValidationError: If it is not ``queued``: a running discovery is never stopped.
+        """
+        self._require(OperationState.QUEUED)
+        return replace(self, state=OperationState.CANCELLED, finished_at=at,
+                       error=clip(f"by {actor}"), version=self.version + 1)  # fmt: skip
+
     def _require(self, state: OperationState) -> None:
         """Refuse a transition from any other state.
 
@@ -259,23 +274,9 @@ class Operation:
                                   field="state")  # fmt: skip
 
 
-_ERROR_STATES = frozenset({OperationState.FAILED, OperationState.EXPIRED})
-
-
-def clip(text: str) -> str:
-    """Cut an operator message to ``MAX_ERROR_LENGTH`` characters, never to nothing.
-
-    Args:
-        text: The message.
-
-    Returns:
-        str: At most ``MAX_ERROR_LENGTH`` characters; ``"failed"`` for an empty one.
-
-    Raises:
-        None
-    """
-    clean = " ".join(text.split()) or "failed"
-    return clean if len(clean) <= MAX_ERROR_LENGTH else clean[: MAX_ERROR_LENGTH - 1] + "…"
+_GIVEN_UP = frozenset({OperationState.EXPIRED, OperationState.CANCELLED})
+_ERROR_STATES = _GIVEN_UP | {OperationState.FAILED}
+_NEVER_STARTED = _GIVEN_UP | {OperationState.QUEUED}
 
 
 __all__ = [

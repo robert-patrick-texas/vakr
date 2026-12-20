@@ -10,7 +10,8 @@ utilization. Every value is the API's `Reading`: a missing rate says why
 only icons. `showDevice` adds the device column for the global list; `onSelect` adds a
 labelled checkbox per row for bulk tagging (META-013) or bulk tiers (E.45). `showIfIndex`
 adds the `ifIndex` of the last discovery, for display only: it can change after a device
-restarts, and vakr never uses it as identity (invariant 6, E.45 #22).
+restarts, and vakr never uses it as identity (invariant 6, E.45 #22). `onNumber` adds a labelled
+number box per row: the number that orders the interface inside its tier (E.49 #14).
 
 Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} showDevice />`
 -->
@@ -40,6 +41,10 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		selected?: string[];
 		/** Adds the selection column; called when a row's checkbox changes. */
 		onSelect?: (row: InterfaceListRow, on: boolean) => void;
+		/** Interface UUID to what its number box holds, with `onNumber`. */
+		numbers?: Record<string, string>;
+		/** Adds the Order column; called when a row's number box changes (E.49). */
+		onNumber?: (row: InterfaceListRow, text: string) => void;
 	}
 
 	const {
@@ -53,7 +58,9 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		hideCaption = false,
 		keep = {},
 		selected = [],
-		onSelect
+		onSelect,
+		numbers = {},
+		onNumber
 	}: Props = $props();
 </script>
 
@@ -63,6 +70,16 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		aria-label="Select {r.ref.device} {r.ref.name}"
 		checked={selected.includes(r.ref.interface_id)}
 		onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
+	/>
+{/snippet}
+{#snippet order(r: InterfaceListRow)}
+	<input
+		class="order"
+		inputmode="numeric"
+		maxlength="7"
+		aria-label="Order of {r.ref.device} {r.ref.name}"
+		value={numbers[r.ref.interface_id] ?? r.display_rank ?? ''}
+		oninput={(e) => onNumber?.(r, e.currentTarget.value)}
 	/>
 {/snippet}
 {#snippet indicators(r: InterfaceListRow)}
@@ -115,6 +132,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	rowKey={(r) => r.ref.interface_id}
 	columns={[
 		...(onSelect ? [{ id: 'select', header: 'Select', cell: pick }] : []),
+		...(onNumber ? [{ id: 'order', header: 'Order', cell: order }] : []),
 		{
 			id: 'indicators',
 			header: 'Indicators',
@@ -173,5 +191,8 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	}
 	.small {
 		font-size: 0.85em;
+	}
+	.order {
+		width: 6rem;
 	}
 </style>

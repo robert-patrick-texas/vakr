@@ -99,6 +99,7 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 		carrier: params.get('carrier')?.slice(0, MAX_TEXT) || null,
 		operator: params.get('operator')?.slice(0, MAX_TEXT) || null,
 		hid: uuid(params, 'hid'),
+		model: uuid(params, 'model'),
 		admin_state: oneOf(params.get('admin_state'), ADMIN_STATES),
 		limit: pageSize(params)
 	};

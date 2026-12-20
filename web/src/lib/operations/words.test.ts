@@ -36,6 +36,10 @@ describe('operation words', () => {
 		expect(outcomeText({ state: 'expired', result: null, error: 'no collector' })).toBe(
 			'Expired: no collector'
 		);
+		expect(outcomeText({ state: 'cancelled', result: null, error: 'by olivia' })).toBe(
+			'Cancelled: by olivia'
+		); // E.49
+		expect(isActive({ state: 'cancelled' })).toBe(false);
 		expect(isActive({ state: 'running' })).toBe(true);
 		expect(isActive({ state: 'failed' })).toBe(false);
 	});

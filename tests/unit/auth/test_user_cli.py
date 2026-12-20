@@ -16,6 +16,7 @@ Example:
 import io
 import json
 import stat
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -436,3 +437,31 @@ def test_e41_19_a_display_name_with_a_direction_character_is_refused(
     code, text = _run(capsys, "user", "add", "bob", "--role", "operator", "--display-name", shown)
     assert (code, "display_name must not contain U+202E" in text) == (1, True), text
     assert "bob" not in _run(capsys, "user", "list")[1]
+
+
+@pytest.mark.usefixtures("root")
+def test_e49_29_a_display_name_is_kept_in_nfc(
+    prompts: Prompts, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.49 #29, #30, SEC-005: a display name typed in NFD is kept in NFC; U+3000 is refused.
+
+    Args:
+        prompts: The fake hidden prompt.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    typed = new_password()
+    prompts.answers = [typed, typed, typed, typed]
+    spaced = f"Bob{chr(0x3000)}Smith"
+    code, text = _run(capsys, "user", "add", "bob", "--role", "operator", "--display-name", spaced)
+    assert (code, "display_name must not contain U+3000" in text) == (1, True), text
+    shown = unicodedata.normalize("NFD", "Zoë Müller")
+    code, text = _run(capsys, "user", "add", "zoe", "--role", "operator", "--display-name", shown)
+    assert code == 0, text
+    listed = _run(capsys, "user", "list")[1]
+    assert ("Zoë Müller" in listed, shown in listed, "bob" in listed) == (True, False, False)

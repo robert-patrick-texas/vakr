@@ -46,6 +46,7 @@ mark_unfinished() {
     [ -d "${NEEDRESTART%/*}" ] || return 0
     {
         echo "# Written by the vakr package until its installation is finished."
+        # shellcheck disable=SC2016  # $nrconf is Perl, for needrestart: the shell must not expand it
         echo '$nrconf{override_rc}{qr(^vakr-)} = 0;'
     } >"$NEEDRESTART"
 }

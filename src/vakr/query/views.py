@@ -142,6 +142,9 @@ class DeviceRow:
             member's (ADR-038). ``None`` where the answer does not read the hardware.
         observed_pid: The model name (PID) the device reports, likewise.
         observed_serial_number: The serial number the device reports, likewise.
+        observed_model: The model that vakr recognizes from the catalog, by name and PID;
+            "—" with the reason when none fits, never hirdir's (E.49 #1).
+        observed_catalog_entry_hid: That model's catalog entry, else ``None``.
     """
 
     device_id: DeviceId
@@ -172,6 +175,8 @@ class DeviceRow:
     observed_vendor: Reading | None = None
     observed_pid: Reading | None = None
     observed_serial_number: Reading | None = None
+    observed_model: Reading | None = None
+    observed_catalog_entry_hid: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)

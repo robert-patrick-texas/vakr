@@ -32,6 +32,7 @@ from uuid import UUID
 
 from vakr.domain.checks import require_bool, require_name, require_text, require_uuid
 from vakr.domain.errors import ValidationError
+from vakr.domain.hidden import same_form
 from vakr.domain.ids import RegionId
 from vakr.domain.ownership import ManagedBy, require_record
 
@@ -54,18 +55,22 @@ _NOCASE = str.maketrans(ascii_uppercase, ascii_lowercase)
 
 
 def fold_case(text: str) -> str:
-    """Return text in the form that compares without regard to case (E.41).
+    """Return text in the form that compares without regard to case (E.41) or form (E.49).
+
+    NFC first, so a name stored in another form before E.49 (or from hirdir) still
+    matches the same name in a file, and an edit renames it once.
 
     Args:
         text: A name or a code.
 
     Returns:
-        str: The text with the letters A to Z in lower case; every other character stays.
+        str: The text in NFC form, with the letters A to Z in lower case; every other
+        character stays.
 
     Raises:
         None
     """
-    return text.translate(_NOCASE)
+    return same_form(text).translate(_NOCASE)
 
 
 def name_problem(name: str, stored: str | None = None) -> str | None:

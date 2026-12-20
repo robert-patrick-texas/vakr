@@ -44,6 +44,16 @@ export function deviceHref(id: string): string {
 }
 
 /**
+ * Link to the device list of one recognized model, with the hardware columns (E.49 #2).
+ *
+ * @param hid - The model's catalog entry.
+ * @returns The list's path and query.
+ */
+export function modelHref(hid: string): string {
+	return `/devices?model=${encodeURIComponent(hid)}&columns=hardware`;
+}
+
+/**
  * Link to an interface page, optionally with a graph range.
  *
  * @param id - Interface UUID.

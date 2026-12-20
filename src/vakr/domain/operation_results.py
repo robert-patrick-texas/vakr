@@ -2,17 +2,18 @@
 
 ``vakr.domain.operations.Operation`` carries one when it ``succeeded``; the
 web UI, the API, and ``vakr inventory rediscover --wait`` show these counts
-to the administrator who asked.
+to the administrator who asked. ``clip`` bounds the text that an operation
+carries instead, when it did not succeed.
 
 Dependencies:
     vakr.domain.checks: Integer bounds.
 
 Safety:
-    Counts only.
+    Counts, and operator words cut to ``MAX_ERROR_LENGTH``.
 
 Example:
-    >>> OperationResult(24, new=1).missing
-    0
+    >>> OperationResult(24, new=1).missing, clip("  two  lines ")
+    (0, 'two lines')
 """
 
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ from vakr.domain.errors import ValidationError
 
 MAX_COUNT = 1_000_000
 """Largest count a result holds; far beyond any device (E.32)."""
+MAX_ERROR_LENGTH = 500
+"""Longest stored failure reason (Appendix E.32)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,3 +69,19 @@ class OperationResult:
         require_int(self.duration_ms, "duration_ms", minimum=0, maximum=MAX_COUNT * 1000)
         if not isinstance(self.partial, bool):
             raise ValidationError("partial must be a bool", field="partial")
+
+
+def clip(text: str) -> str:
+    """Cut an operator message to ``MAX_ERROR_LENGTH`` characters, never to nothing.
+
+    Args:
+        text: The message.
+
+    Returns:
+        str: At most ``MAX_ERROR_LENGTH`` characters; ``"failed"`` for an empty one.
+
+    Raises:
+        None
+    """
+    clean = " ".join(text.split()) or "failed"
+    return clean if len(clean) <= MAX_ERROR_LENGTH else clean[: MAX_ERROR_LENGTH - 1] + "…"

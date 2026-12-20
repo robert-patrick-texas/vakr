@@ -230,3 +230,41 @@ def test_e32_unclaimed_requests_expire_and_lists_filter() -> None:
     assert len(rest["rows"]) == 1
     missing = client.get(f"/api/v1/operations/{OperationId(uuid.uuid4())}")
     assert missing.status_code == 404
+
+
+def test_e49_cancel_takes_back_a_queued_rediscovery_and_refuses_a_running_one() -> None:
+    """E.49, DISC-003, SEC-018: 200 cancelled and audited; 409 with the state; 404; the filter.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create()
+    core = kit.fleet.device("core1", credential_ref="lab")
+    client, csrf = admin(kit)
+    op = rediscover(client, csrf, core).json()
+    done = client.post(f"/api/v1/operations/{op['id']}/cancel", headers=csrf)
+    assert done.status_code == 200
+    assert (done.json()["state"], done.json()["error"]) == ("cancelled", "by adam")
+    again = client.post(f"/api/v1/operations/{op['id']}/cancel", headers=csrf)
+    assert (again.status_code, again.json()["code"]) == (409, "refused")
+    assert "cancelled" in again.json()["message"]
+    listed = client.get("/api/v1/operations", params={"state": ["cancelled"]}).json()
+    assert [r["id"] for r in listed["rows"]] == [op["id"]]
+    running = rediscover(client, csrf, core).json()
+    runs = CollectorOperations(kit.fleet.uow, kit.fleet.clock, kit.fleet.collectors["east"].id)
+    assert runs.claim(runs.pending()[0]) is not None
+    refused = client.post(f"/api/v1/operations/{running['id']}/cancel", headers=csrf)
+    assert refused.status_code == 409
+    assert "running: only a queued one can be cancelled" in refused.json()["message"]
+    assert client.get(f"/api/v1/operations/{running['id']}").json()["state"] == "running"
+    missing = client.post(f"/api/v1/operations/{uuid.uuid4()}/cancel", headers=csrf)
+    assert missing.status_code == 404
+    with kit.fleet.uow() as uow:
+        audit = uow.audit.list_page(PageRequest(), AuditFilter(object_id=core.id)).items
+    assert [e.actor for e in audit if e.action == "device.rediscover.cancel"] == ["adam"]

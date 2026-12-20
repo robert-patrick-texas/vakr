@@ -3,7 +3,10 @@
 The pinned interfaces of one widget in the dashboard editor: find, add, order, remove (UI-004).
 
 Interfaces are found with the global search (bounded, 12.1) and added in
-the order the admin wants them shown, at most `LIMITS.pinned` (E.31).
+the order the admin wants them shown, at most `LIMITS.pinned` (E.31). Each
+has a Place box: a number moves it to that place when the admin presses
+Enter or leaves the box, and the arrows move it one place. Saving the
+dashboard stores the list in the order shown (E.49 #17).
 Pinned interfaces are named from `names` (filled from the dashboard's view
 and from each search hit added), so the list never shows bare UUIDs.
 
@@ -12,7 +15,7 @@ Example: `<PinPicker bind:interfaces={w.interfaces} {names} idPrefix="w0" />`
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { searchQuery } from '#lib/query/reads-catalog.ts';
-	import { LIMITS, move } from './editor.ts';
+	import { LIMITS, move, moveTo } from './editor.ts';
 
 	interface Props {
 		interfaces: string[];
@@ -40,6 +43,19 @@ Example: `<PinPicker bind:interfaces={w.interfaces} {names} idPrefix="w0" />`
 		names[id] = label;
 		interfaces = [...interfaces, id];
 	}
+
+	/**
+	 * Move one pinned interface to the place its box says; a box that is not a number shows its
+	 * place again.
+	 *
+	 * @param box - The Place box.
+	 * @param id - The interface.
+	 */
+	function place(box: HTMLInputElement, id: string): void {
+		const text = box.value.trim();
+		if (text !== '') interfaces = moveTo(interfaces, interfaces.indexOf(id), Number(text));
+		box.value = String(interfaces.indexOf(id) + 1);
+	}
 </script>
 
 <div class="picker">
@@ -47,6 +63,19 @@ Example: `<PinPicker bind:interfaces={w.interfaces} {names} idPrefix="w0" />`
 	<ol class="pinned">
 		{#each interfaces as id, n (id)}
 			<li>
+				<input
+					class="place"
+					inputmode="numeric"
+					maxlength="2"
+					aria-label="Place of {names[id] ?? 'interface'}"
+					value={n + 1}
+					onchange={(e) => place(e.currentTarget, id)}
+					onkeydown={(e) => {
+						if (e.key !== 'Enter') return;
+						e.preventDefault(); // the picker sits inside the editor's form
+						place(e.currentTarget, id);
+					}}
+				/>
 				<span>{names[id] ?? `Interface ${id.slice(0, 8)}`}</span>
 				<button
 					type="button"
@@ -126,5 +155,9 @@ Example: `<PinPicker bind:interfaces={w.interfaces} {names} idPrefix="w0" />`
 	.pinned button,
 	.hits button {
 		margin-left: 0.3rem;
+	}
+	.place {
+		width: 3rem;
+		margin-right: 0.3rem;
 	}
 </style>

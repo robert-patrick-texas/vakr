@@ -5,9 +5,11 @@ database, WAL, or shared-memory file it created would be root-owned, and the
 ``vakr`` services could no longer write their own data. Commands that touch
 ``/var/lib/vakr`` therefore switch to the service user before opening
 anything, so files keep the ownership the package set up (PKG-003).
+``may_write`` judges a folder for the service account from its owner and mode,
+so root and every other account give the same answer (E.49).
 
 Dependencies:
-    os, pwd: Look up the service account and drop privileges.
+    os, pwd, stat: Look up the service account, drop privileges, read a mode.
 
 Safety:
     Only ever lowers privileges. Without root, outside an installed node
@@ -22,6 +24,7 @@ Example:
 import os
 import pwd
 import signal
+import stat
 import sys
 from collections.abc import Callable
 
@@ -30,6 +33,36 @@ ANSWER_BYTES = 4096
 """Far below what a pipe holds, so the child can write it before anybody reads."""
 ANSWER_S = 10
 """Seconds for an answer: a file on a share that hangs must not leave a process each minute."""
+
+
+def may_write(info: os.stat_result, user: str = SERVICE_USER) -> bool | None:
+    """Return whether an account may make a file in a folder, from its owner and mode.
+
+    The caller's own rights don't count. Access control lists are not read.
+
+    Args:
+        info: The folder's ``stat``.
+        user: The account.
+
+    Returns:
+        bool | None: Whether it may; ``None`` when this host has no such account.
+
+    Raises:
+        None
+    """
+    try:
+        entry = pwd.getpwnam(user)
+    except KeyError:
+        return None
+    if entry.pw_uid == 0:
+        return True
+    if info.st_uid == entry.pw_uid:
+        bits = stat.S_IWUSR | stat.S_IXUSR
+    elif info.st_gid in os.getgrouplist(user, entry.pw_gid):
+        bits = stat.S_IWGRP | stat.S_IXGRP
+    else:
+        bits = stat.S_IWOTH | stat.S_IXOTH
+    return info.st_mode & bits == bits
 
 
 def drop_to_service_user(user: str = SERVICE_USER, *, euid: int | None = None) -> str | None:

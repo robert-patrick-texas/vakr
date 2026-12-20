@@ -1,7 +1,7 @@
 # Quality gates for every push and pull request (blueprint section 17.8).
 # `make check` is the same command developers run locally; it includes the
-# web UI's gates (ADR-035) and the dependency audit, and the web-e2e job runs
-# its Playwright suite.
+# web UI's gates (ADR-035), both dependency audits and shellcheck, and the
+# web-e2e job runs its Playwright suite.
 name: CI
 
 on:
@@ -38,7 +38,13 @@ jobs:
         run: uv sync --locked
       - name: Install locked web dependencies (no install scripts)
         run: make web-install
-      - name: Format, lint, types, tests, line counts, version source, doc links, web gates
+      # make check runs shellcheck on every tracked shell script (QG-015) and fails without
+      # it. The runner image has it as an apt package; install it if an image lacks it.
+      - name: ShellCheck
+        run: |
+          command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+          shellcheck --version
+      - name: Format, lint, types, tests, line counts, version source, doc links, web gates, audits, shell scripts
         run: make check
 
   # The web UI end to end (WEB-T01..T11): Chromium against a real `vakr api
@@ -92,8 +98,8 @@ jobs:
 
   # Known vulnerabilities in every locked runtime and development dependency
   # (QG-008). Fails on any finding not justified in the ignore list that
-  # `make audit` reads. The gates job's `make check` runs it too; this job keeps
-  # its result visible on its own.
+  # `make audit` reads. The gates job's `make check` runs both scans too; this
+  # job keeps their results visible on their own.
   audit:
     runs-on: ubuntu-latest
     steps:
@@ -109,6 +115,6 @@ jobs:
           node-version-file: web/.node-version
           cache: npm
           cache-dependency-path: web/package-lock.json
-      # npm packages: every locked one, then the runtime ones; high or critical fails.
+      # npm packages: every locked one, runtime and development; high or critical fails.
       - name: Scan locked npm packages with npm audit
         run: make web-audit

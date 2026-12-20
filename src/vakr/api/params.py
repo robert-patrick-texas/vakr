@@ -259,6 +259,7 @@ def device_scope(
     circuit: Circuit = NO_CIRCUIT_FILTER,
     admin_state: AdminState | None = None,
     hid: Annotated[UUID | None, Query(description="The device's key in hirdir.")] = None,
+    model: Annotated[UUID | None, Query(description="The recognized model's catalog entry")] = None,
 ) -> DeviceScope | None:
     """Build a device scope (UI-009), or ``None`` when no filter is given.
 
@@ -270,6 +271,7 @@ def device_scope(
             circuit ID; with both, the same interface has both.
         admin_state: Only devices in this admin state.
         hid: Only the device with this key (META-016).
+        model: Only devices whose recognized model is this catalog entry (E.49 #2).
 
     Returns:
         DeviceScope | None: The scope, or ``None`` for the plain device list.
@@ -277,7 +279,7 @@ def device_scope(
     Raises:
         None
     """
-    if not (any(place) or tag or group or any(circuit) or admin_state or hid):
+    if not (any(place) or tag or group or any(circuit) or admin_state or hid or model):
         return None
     return DeviceScope(
         site_id=place.site_id,
@@ -290,4 +292,5 @@ def device_scope(
         hid=hid,
         operator=place.operator,
         circuit_hid=circuit.circuit_hid,
+        model=model,
     )

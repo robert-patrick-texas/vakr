@@ -1,12 +1,12 @@
-"""A time limit for the header of an answer: its status line and every header (EGRESS-001).
+"""A time limit for a step that waits on the peer as a whole: a header, or the TLS handshake.
 
 A socket timeout bounds each read alone. A server, or a proxy, that sends its
-header one byte at a time never trips it, and would hold the caller until the
-service's own end. ``header_within`` bounds the reading of a header as a
-whole: a timer thread shuts the socket down when the limit passes, so the
-blocked read returns at once, and the block fails with ``TimeoutError``,
-which the callers turn into an ``EgressError`` that names the host. The
-caller passes the limit; this module has no default of its own.
+header, or its part of the TLS handshake, one byte at a time never trips it,
+and would hold the caller until the service's own end (EGRESS-001). ``within``
+bounds such a step as a whole: a timer thread shuts the socket down when the
+limit passes, so the blocked read returns at once, and the block fails with
+``TimeoutError``, which the callers turn into an ``EgressError`` that names
+the host. The caller passes the limit; this module has no default of its own.
 
 Dependencies:
     threading: The timer.
@@ -17,8 +17,10 @@ Safety:
     fires costs one sleeping thread, stopped when the block ends.
 
 Example:
-    >>> with header_within(conn.sock, 10.0):  # doctest: +SKIP
+    >>> with within(conn.sock, 10.0):  # doctest: +SKIP
     ...     reply = conn.getresponse()
+    >>> with within(tls, 10.0, "the TLS handshake"):  # doctest: +SKIP
+    ...     tls.do_handshake()
 """
 
 import contextlib
@@ -28,12 +30,15 @@ from collections.abc import Generator
 
 
 @contextlib.contextmanager
-def header_within(sock: socket.socket, limit: float | None) -> Generator[None]:
+def within(
+    sock: socket.socket, limit: float | None, what: str = "the answer's header"
+) -> Generator[None]:
     """Fail the block when it takes longer than ``limit`` seconds.
 
     Args:
-        sock: The connection that the block reads.
+        sock: The connection that the block reads; it must stay open through the block.
         limit: Seconds for the whole block, or ``None`` for no limit.
+        what: The step, for the message.
 
     Returns:
         Generator[None]: The block's context.
@@ -57,7 +62,7 @@ def header_within(sock: socket.socket, limit: float | None) -> Generator[None]:
         timer.cancel()
         timer.join()  # it can no longer fire, so ``late`` is final
     if late.is_set():  # also when the header came just as the timer cut the socket
-        raise TimeoutError(f"the answer's header took longer than {limit:g} s")
+        raise TimeoutError(f"{what} took longer than {limit:g} s")
 
 
 def _cut(sock: socket.socket, late: threading.Event) -> None:

@@ -14,6 +14,7 @@ Example:
     $ uv run pytest tests/unit/api/test_api_dashboards.py
 """
 
+import unicodedata
 import uuid
 from typing import Any
 
@@ -252,6 +253,28 @@ def test_e41_19_a_dashboard_name_or_title_with_a_direction_character_is_refused(
     assert admin.post(BOARDS, json=body(fleet), headers=csrf).status_code == 201
 
 
+def test_e49_30_a_dashboard_name_is_kept_in_nfc() -> None:
+    """E.49 #29, #30, UI-004: a name typed in NFD is taken; a no-break space is refused.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _kit, fleet, admin, csrf = setup()
+    made = admin.post(
+        BOARDS, json=body(fleet, unicodedata.normalize("NFD", "Zürich")), headers=csrf
+    )
+    assert (made.status_code, made.json()["name"]) == (201, "Zürich"), made.text
+    assert admin.post(BOARDS, json=body(fleet, "Zürich"), headers=csrf).status_code == 409
+    spaced = admin.post(BOARDS, json=body(fleet, f"NOC{chr(0xA0)}core"), headers=csrf)
+    assert (spaced.status_code, "name must not contain U+00A0" in spaced.text) == (422, True)
+
+
 def test_e41_19_a_dashboard_edit_judges_only_new_names(monkeypatch: pytest.MonkeyPatch) -> None:
     """E.41 #19, UI-004: an edit judges a name or title only where it differs from the stored one.
 
@@ -273,7 +296,7 @@ def test_e41_19_a_dashboard_edit_judges_only_new_names(monkeypatch: pytest.Monke
     old = body(fleet, hidden)
     old["widgets"][0]["title"] = title
     with monkeypatch.context() as before_the_rule:
-        before_the_rule.setattr(DashboardDraft, "refuse_hidden", lambda *_args: None)
+        before_the_rule.setattr(DashboardDraft, "typed", lambda draft, *_args: draft)
         made = admin.post(BOARDS, json=old, headers=csrf).json()
     url = f"{BOARDS}/{made['id']}"
     kept = admin.patch(url, json={"version": 1, "refresh_s": 120}, headers=csrf)

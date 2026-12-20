@@ -27,6 +27,7 @@ from vakr.domain.circuits import (
     lone_rate,
 )
 from vakr.domain.enums import InterestClass
+from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK
 from vakr.domain.interfaces import IGNORE_REFUSED
 from vakr.inventory import parse_fields as fields
 from vakr.inventory.errors import Issue
@@ -123,7 +124,8 @@ def parse_annotation(
         port_bps=port, down_bps=down, up_bps=up,
         capacity_override_bps=r.integer("capacity_override_bps", 1),
         public_dashboard=bool(r.boolean("public_dashboard_eligible")),
-        display_rank=r.integer("display_rank", 0, 1_000_000), comment=fields.comment(r),
+        display_rank=r.integer("display_rank", MIN_DISPLAY_RANK, MAX_DISPLAY_RANK),
+        comment=fields.comment(r),
         uuid=fields.uuid_value(r, "uuid"), given=fields.given_fields(table, keys, ANNOTATION_KEYS),
     )  # fmt: skip
     if entry.interest is InterestClass.IGNORED and _carries_circuit(entry):

@@ -34,14 +34,14 @@ from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import CurrentInterfaceState
-from vakr.logic.natural import natural_key
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import InterfaceScope, interface_ref, ref_key
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail import read_interface_states
 from vakr.query.history_limits import SEARCH_TEXT_MAX
-from vakr.query.interface_rows import display_name, interface_row, order_key, pinged
+from vakr.query.interface_order import OrderKey, order_key
+from vakr.query.interface_rows import interface_row, pinged
 from vakr.query.interface_status import down_statuses
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
@@ -117,6 +117,7 @@ def list_rows(
                               ping=pinged(index.devices.get(i.device_id))),
                 i.addresses,
                 i.if_index,
+                i.annotation.display_rank,
             )
             for i in interfaces
         ]  # fmt: skip
@@ -127,27 +128,21 @@ def list_rows(
     return read
 
 
-def _priority(index: CatalogIndex, iface: Interface) -> tuple:
-    """Sort key of the priority order: tier, flags, display rank, then device, name, UUID.
+def _priority(index: CatalogIndex, iface: Interface) -> OrderKey:
+    """Sort key of the priority order: the one order, with the device's name (E.49 #9).
 
     Args:
         index: The inventory.
         iface: The interface.
 
     Returns:
-        tuple: Smaller sorts first.
+        OrderKey: Smaller sorts first.
 
     Raises:
         None
     """
     device = index.devices.get(iface.device_id)
-    flags = order_key(iface)[:4]  # rank of the tier, sticky, WAN, display rank
-    return (
-        *flags,
-        natural_key(device.name if device else ""),
-        natural_key(display_name(iface)),
-        str(iface.id),
-    )
+    return order_key(iface, device.name if device else "")
 
 
 def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:

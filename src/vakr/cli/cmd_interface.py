@@ -12,7 +12,8 @@ history continues), and ``new REVIEW`` gives the row a new identity. Each
 decision is recorded in identity history and audited.
 
 ``annotate``, ``tag`` and ``tier`` (classifying interfaces in vakr, META-013,
-E.45) are registered here from ``vakr.cli.cmd_interface_edit``.
+E.45) are registered here from ``vakr.cli.cmd_interface_edit``, and ``order``
+(E.49) from ``vakr.cli.cmd_interface_order``.
 
 Exit status: 0 success; 1 refused (the message says why); 2 usage error;
 4 the metadata database is unavailable.
@@ -37,6 +38,7 @@ from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.cmd_interface_edit import register_edits
+from vakr.cli.cmd_interface_order import register_order
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_support import (
     EXIT_INVALID,
@@ -96,6 +98,7 @@ def register(subparsers: SubParsers) -> None:
     fresh.add_argument("review", metavar="REVIEW", help="review UUID")
     fresh.set_defaults(func=run_review_new)
     register_edits(actions)
+    register_order(actions)
 
 
 def _usage(parser: argparse.ArgumentParser) -> int:

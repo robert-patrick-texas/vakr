@@ -25,6 +25,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from uuid import UUID
 
+from vakr.domain.hidden import same_form
 from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import ManagedBy
@@ -189,7 +190,7 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     scope = Scope(owner)
     regions = place_regions(inv.regions, snapshot.tree, scope)
     names, problems = RegionNames(regions.tree), list(regions.problems)
-    match, spots = Matcher(inv.sites, snapshot.sites, scope, str), {}
+    match, spots = Matcher(inv.sites, snapshot.sites, scope, same_form), {}
     clear: list[SiteEntry] = []
     for entry in inv.sites:
         if why := names.problem(entry.region):

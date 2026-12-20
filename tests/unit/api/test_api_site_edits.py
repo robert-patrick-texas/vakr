@@ -14,6 +14,7 @@ Example:
     $ uv run pytest tests/unit/api/test_api_site_edits.py
 """
 
+import unicodedata
 from typing import get_args
 from uuid import uuid7
 
@@ -292,6 +293,28 @@ def test_e41_19_a_stored_name_that_hirdir_decides_blocks_no_edit() -> None:
     version = admin.get(url).json()["version"]
     tier = admin.patch(url, json={"version": version, "interest": "high"}, headers=csrf)
     assert tier.status_code == 200, tier.text
+
+
+def test_e49_30_a_name_typed_in_nfd_or_nfc_is_one_name() -> None:
+    """E.49 #29, #30, META-006: the API stores a typed name in NFC and refuses a look-alike space.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _kit, admin, csrf = setup()
+    made = admin.post(SITES, json={"name": unicodedata.normalize("NFD", "Zürich")}, headers=csrf)
+    assert (made.status_code, made.json()["name"]) == (201, "Zürich"), made.text
+    again = admin.post(SITES, json={"name": "Zürich"}, headers=csrf)
+    assert (again.status_code, "is already the name of site" in again.text) == (422, True)
+    spaced = admin.post(SITES, json={"name": f"Zürich{chr(0x2009)}2"}, headers=csrf)
+    assert (spaced.status_code, fields_of(spaced)) == (422, ["body.name"])
+    assert "U+2009 (thin space): use a plain space" in spaced.text
 
 
 def test_e44_the_api_and_the_cli_offer_the_same_states() -> None:

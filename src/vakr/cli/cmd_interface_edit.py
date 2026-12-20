@@ -146,7 +146,7 @@ def _changes(args: argparse.Namespace) -> dict[str, Any]:
     return found
 
 
-def _interfaces(
+def interfaces_of(
     factory: MetadataUnitOfWorkFactory, device_key: str, names: list[str]
 ) -> list[Interface]:
     """Find interfaces of one device by name.
@@ -187,7 +187,7 @@ def run_annotate(args: argparse.Namespace) -> int:
     store = require_store()
     try:
         factory = sqlite_uow_factory(store)
-        [iface] = _interfaces(factory, args.device, [args.ifname])
+        [iface] = interfaces_of(factory, args.device, [args.ifname])
         record = AnnotationEditor(factory, SystemClock(), edit_upstream(args)).annotate(
             iface.id, _changes(args), version=None, actor=local_actor()
         )
@@ -214,7 +214,7 @@ def run_tag(args: argparse.Namespace) -> int:
     store = require_store()
     try:
         factory = sqlite_uow_factory(store)
-        found = _interfaces(factory, args.device, args.ifnames)
+        found = interfaces_of(factory, args.device, args.ifnames)
         done = AnnotationEditor(factory, SystemClock()).tag(
             [i.id for i in found], add=args.add, remove=args.remove, actor=local_actor()
         )
@@ -241,7 +241,7 @@ def run_tier(args: argparse.Namespace) -> int:
     store = require_store()
     try:
         factory = sqlite_uow_factory(store)
-        found = _interfaces(factory, args.device, args.ifnames)
+        found = interfaces_of(factory, args.device, args.ifnames)
         tier = None if args.unignore else InterestClass(args.tier)
         done = set_tiers(factory, SystemClock(), found[0].device_id, [i.id for i in found], tier,
                          actor=local_actor())  # fmt: skip

@@ -29,7 +29,7 @@ When a router answers a probe with "host unreachable" or "time exceeded", the pr
 
 vakr sends ICMP through Linux *unprivileged ping sockets*, so no vakr process needs root or `CAP_NET_RAW`. The kernel allows a process to open one only if one of its groups falls inside the range in `net.ipv4.ping_group_range`. That one setting covers IPv4 and IPv6.
 
-The package creates the `vakr` service group with a system GID below 1000. systemd's default range is `0 2147483647`, which includes it. Many hardened images narrow the range to human users, for example `1000 9999`, and then the collector is refused.
+The package creates the `vakr` service group with a system GID below 1000. systemd's default range is `0 2147483647`, which includes it. Many hardened images narrow the range to human users, for example `1000 9999`, and then the collector is refused. An unprivileged LXC or Incus container keeps the kernel default, `1 0`. That range admits no group. The setting belongs to the container's own network namespace, and systemd there does not widen it. Set it inside the container, or in the container's configuration on the host ([install: first run](install.md#first-run)).
 
 `vakr doctor` (and the `icmp` line of `vakr check health`) checks this for you:
 

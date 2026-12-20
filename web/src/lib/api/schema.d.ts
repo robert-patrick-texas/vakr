@@ -474,6 +474,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{device_uuid}/interfaces/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the number that orders many interfaces (operator)
+         * @description Set or clear the number of up to 1,000 interfaces of a device, all or nothing (E.49 #12).
+         */
+        post: operations["order_api_v1_devices__device_uuid__interfaces_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{device_uuid}/interfaces/tier": {
         parameters: {
             query?: never;
@@ -1144,6 +1164,26 @@ export interface paths {
         get: operations["operation_api_v1_operations__operation_uuid__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/{operation_uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a queued rediscovery (operator)
+         * @description Cancel a rediscovery that no collector has claimed yet (E.49).
+         */
+        post: operations["cancel_api_v1_operations__operation_uuid__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2582,6 +2622,9 @@ export interface components {
          *             member's (ADR-038). ``None`` where the answer does not read the hardware.
          *         observed_pid: The model name (PID) the device reports, likewise.
          *         observed_serial_number: The serial number the device reports, likewise.
+         *         observed_model: The model that vakr recognizes from the catalog, by name and PID;
+         *             "—" with the reason when none fits, never hirdir's (E.49 #1).
+         *         observed_catalog_entry_hid: That model's catalog entry, else ``None``.
          */
         DeviceRow: {
             /** Address */
@@ -2608,6 +2651,9 @@ export interface components {
             name: string;
             /** Observed At */
             observed_at: string | null;
+            /** Observed Catalog Entry Hid */
+            observed_catalog_entry_hid?: string | null;
+            observed_model?: components["schemas"]["Reading"] | null;
             observed_pid?: components["schemas"]["Reading"] | null;
             observed_serial_number?: components["schemas"]["Reading"] | null;
             observed_vendor?: components["schemas"]["Reading"] | null;
@@ -3424,11 +3470,14 @@ export interface components {
          *         addresses: IP interface addresses.
          *         if_index: The ``ifIndex`` from the last discovery, for display only: it can
          *             change after a device restarts and is never identity (invariant 6, E.45 #22).
+         *         display_rank: A person's number, which orders it inside its tier (E.49).
          */
         InterfaceListRow: {
             /** Addresses */
             addresses: string[];
             current: components["schemas"]["InterfaceRow"];
+            /** Display Rank */
+            display_rank?: number | null;
             /** If Index */
             if_index?: number | null;
             ref: components["schemas"]["InterfaceRef"];
@@ -4216,7 +4265,8 @@ export interface components {
          *         kind: ``rediscovery``.
          *         device_id: The device.
          *         device_name: Its current display name; ``null`` if it cannot be read.
-         *         state: ``queued``, ``running``, ``succeeded``, ``failed``, or ``expired``.
+         *         state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or
+         *             ``cancelled`` (E.49).
          *         requested_by: Username, ``local:<account>``, or ``cli:<login>``.
          *         requested_at: When it was asked for (UTC).
          *         started_at: When a collector claimed it.
@@ -4330,7 +4380,20 @@ export interface components {
          * @description Where an operation is; see the module docstring for the transitions.
          * @enum {string}
          */
-        OperationState: "queued" | "running" | "succeeded" | "failed" | "expired";
+        OperationState: "queued" | "running" | "succeeded" | "failed" | "expired" | "cancelled";
+        /**
+         * OrderChange
+         * @description Body of ``POST /api/v1/devices/{uuid}/interfaces/order``: numbers for many interfaces.
+         */
+        OrderChange: {
+            /**
+             * Interfaces
+             * @description Interfaces of this device, each with its number: 0 to 1,000,000, a lower number first inside its tier; null clears it. A refusal names interfaces[n], counting from 0 in this order.
+             */
+            interfaces: {
+                [key: string]: number | null;
+            };
+        };
         /**
          * OverviewView
          * @description The authenticated overview (12.2).
@@ -6918,6 +6981,8 @@ export interface operations {
                 admin_state?: components["schemas"]["AdminState"] | null;
                 /** @description The device's key in hirdir. */
                 hid?: string | null;
+                /** @description The recognized model's catalog entry */
+                model?: string | null;
                 /** @description Site UUID. */
                 site?: string | null;
                 /** @description Region UUID; every region inside it counts too. */
@@ -7941,6 +8006,86 @@ export interface operations {
             };
             /** @description no such device */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    order_api_v1_devices__device_uuid__interfaces_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagChangeOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such interface */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10571,6 +10716,82 @@ export interface operations {
             };
             /** @description no such operation */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_operations__operation_uuid__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such operation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description not queued: running or ended */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -14,13 +14,14 @@ Safety:
     Pure.
 
 Example:
-    >>> from vakr.domain.model_catalog import ModelCatalog, recognize
-    >>> recognized_model(recognize(ModelCatalog(), None, None), True).reasons["pid"]
+    >>> from vakr.domain.model_catalog import ModelCatalog, ModelIndex
+    >>> recognized_model(ModelIndex(ModelCatalog()).recognize(None, None), True).reasons["pid"]
     <MissingReason.NOT_FOUND: 'not_found'>
 """
 
 from vakr.domain.hardware import DeclaredHardware
-from vakr.domain.model_catalog import Recognized, fold, model_label
+from vakr.domain.model_catalog import ModelIndex, Recognized, fold, model_label, recognized
+from vakr.domain.observed_identity import DeviceHardware
 from vakr.domain.set_values import MissingReason
 from vakr.query.hardware_views import HardwareDifference, ModelOut
 
@@ -47,6 +48,24 @@ def recognized_model(found: Recognized, seen: bool, why: MissingReason | None = 
     gone = MissingReason.NOT_FOUND if seen else (why or MissingReason.NOT_FOUND)
     reasons = {key: gone for key, value in values.items() if value is None}
     return ModelOut(hid, vendor, pid, name, found.matched_by, reasons)
+
+
+def seen_model(index: ModelIndex, seen: DeviceHardware) -> tuple[Recognized, ModelOut]:
+    """Recognize a device's model from what it reports, with its shape (E.47 #3).
+
+    Args:
+        index: The catalog, indexed.
+        seen: What the device's stored sets show.
+
+    Returns:
+        tuple[Recognized, ModelOut]: What the catalog gave, and the model in its shape.
+
+    Raises:
+        None
+    """
+    found, i = recognized(index, seen), seen.identity
+    looked = i.pid is not None or seen.system.object_id is not None
+    return found, recognized_model(found, looked, i.reasons.get("pid"))
 
 
 def model_differences(said: DeclaredHardware, found: Recognized) -> list[HardwareDifference]:

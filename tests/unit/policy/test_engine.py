@@ -288,7 +288,7 @@ def test_evaluation_is_deterministic() -> None:
 
 
 def test_every_match_field_reads_its_fact() -> None:
-    """POLICY-003: each match field reads the right fact, in a stable order.
+    """POLICY-003, E.49 #3: each match field reads the right fact, in a stable order.
 
     Args:
         None
@@ -317,6 +317,7 @@ def test_every_match_field_reads_its_fact() -> None:
             DeviceForm.SINGLE,
             DeviceForm.SINGLE,
             "1.3.6.1.4.1.9.1.2734",
+            "m1",
         ),
     )
     expected = {
@@ -348,6 +349,7 @@ def test_every_match_field_reads_its_fact() -> None:
         MatchField.FORM: ("single",),
         MatchField.OBSERVED_FORM: ("single",),
         MatchField.SYS_OBJECT_ID: ("1.3.6.1.4.1.9.1.2734",),
+        MatchField.OBSERVED_CATALOG_ENTRY_HID: ("m1",),
     }
     assert {f: field_values(facts, f, ("isp",)) for f in MatchField} == expected
     assert field_values(edge("Vlan100"), MatchField.PHYSICAL) == ("false",)

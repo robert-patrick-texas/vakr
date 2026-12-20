@@ -2,11 +2,10 @@
 
 One place builds what the read side shows of the hardware: ``read_hardware``
 answers ``GET /api/v1/devices/{uuid}/hardware`` and ``vakr device
-hardware``, and ``with_observed`` adds the observed vendor, PID and serial
-number to a page of the device list with one read of the store for the whole
-page, never a query per row (E.46 #44 to #53). The rules that derive the
-hardware from the stored values are ``vakr.domain.observed_identity``'s;
-``hardware_ports`` names a stack's ports (E.46 #65).
+hardware``; ``hardware_rows`` adds the device list's columns (E.46 #44 to
+#53, E.49). The rules that derive the hardware from the stored values are
+``vakr.domain.observed_identity``'s; ``hardware_ports`` names a stack's ports
+(E.46 #65).
 
 A missing value is ``null`` with its reason (DISC-008). A difference between
 what hirdir declares and what the device reports is listed only where both
@@ -17,8 +16,8 @@ compared with what vakr recognizes from the catalog (``hardware_model``, E.47).
 Dependencies:
     vakr.domain: The derivation, the declared hardware and the reasons.
     vakr.ports.metadata: The store of object-set values.
-    vakr.query.detail, hardware_ports, hardware_views, views: The device lookup, the
-        stack ports and the shapes.
+    vakr.query.detail, hardware_model, hardware_ports, hardware_views: The device
+        lookup, the recognized model, the stack ports and the shapes.
 
 Safety:
     Read-only and blocking: async callers use a worker thread. Each read is
@@ -29,20 +28,19 @@ Example:
     'left blank'
 """
 
-from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from collections.abc import Mapping
 
 from vakr.domain.enums import DeviceForm
 from vakr.domain.hardware import DeclaredHardware, StackRole
 from vakr.domain.inventory import Device
-from vakr.domain.model_catalog import ModelCatalog, Recognized, fold, recognize
+from vakr.domain.model_catalog import ModelCatalog, ModelIndex, Recognized, fold
 from vakr.domain.object_sets import ENTITY_SET
 from vakr.domain.observed import ObservedHardware, value_reason
 from vakr.domain.observed_identity import HARDWARE_SETS, DeviceHardware, device_hardware
 from vakr.domain.set_values import MissingReason, StoredSet
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.detail import find_device
-from vakr.query.hardware_model import model_differences, recognized_model
+from vakr.query.hardware_model import model_differences, seen_model
 from vakr.query.hardware_ports import interface_names, stack_port_rows
 from vakr.query.hardware_views import (
     DeclaredMemberOut,
@@ -55,7 +53,6 @@ from vakr.query.hardware_views import (
     SetReadOut,
     SystemOut,
 )
-from vakr.query.views import DeviceRow, Reading, missing
 
 REASON_WORDS = {
     MissingReason.NOT_READ: "not read yet",
@@ -218,10 +215,7 @@ def hardware_view(device: Device, stored: Mapping[str, StoredSet], seen: DeviceH
     reasons = {} if gone is None else {"entries": gone, "observed_form": gone}
     source = device.managed_by.label if device.managed_by.is_source else None
     said, form = device.from_source.hardware, device.from_source.form
-    found = recognize(catalog, i.pid, s.object_id)
-    model = recognized_model(
-        found, i.pid is not None or s.object_id is not None, i.reasons.get("pid")
-    )
+    found, model = seen_model(ModelIndex(catalog), seen)
     return HardwareView(device.id, device.name, source, form, seen.form,
                         system, _entries(seen.hardware, stored.get(ENTITY_SET)), _members(seen),
                         stack_port_rows(seen, names), identity, model, _declared(said),
@@ -250,45 +244,3 @@ def read_hardware(metadata: MetadataUnitOfWorkFactory, key: str) -> HardwareView
         names = interface_names(uow, device.id, {i for i, _ in seen.stack_ports})
         catalog = uow.model_catalog.load()
     return hardware_view(device, stored, seen, names, catalog)
-
-
-def observed_readings(seen: DeviceHardware) -> dict[str, Reading]:
-    """Return the observed vendor, PID and serial number as list readings.
-
-    Args:
-        seen: The derived hardware.
-
-    Returns:
-        dict[str, Reading]: ``observed_vendor``, ``observed_pid`` and
-        ``observed_serial_number``; a missing one is "—" with its reason in words.
-
-    Raises:
-        None
-    """
-    i = seen.identity
-    found = {"vendor": i.vendor, "pid": i.pid, "serial_number": i.serial_number}
-    return {f"observed_{key}": Reading(value, value) if value is not None
-            else missing(REASON_WORDS[i.reasons.get(key, MissingReason.NOT_FOUND)])
-            for key, value in found.items()}  # fmt: skip
-
-
-def with_observed(metadata: MetadataUnitOfWorkFactory,
-                  rows: Sequence[DeviceRow]) -> tuple[DeviceRow, ...]:  # fmt: skip
-    """Add the observed vendor, PID and serial number to a page of rows, in one read.
-
-    Args:
-        metadata: Opens a metadata unit of work; only reads are made.
-        rows: One page of the device list: at most 500 rows (E.19).
-
-    Returns:
-        tuple[DeviceRow, ...]: The rows, in the same order.
-
-    Raises:
-        StorageError: If the metadata store cannot be read.
-    """
-    if not rows:
-        return ()
-    with metadata() as uow:
-        found = uow.inventory_values.sets([r.device_id for r in rows], HARDWARE_SETS)
-    return tuple(replace(r, **observed_readings(device_hardware(found.get(r.device_id, {}))))
-                 for r in rows)  # fmt: skip

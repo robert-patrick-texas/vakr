@@ -9,7 +9,9 @@ graph cards (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11; E.45).
   first, optionally only those not yet classified (META-013); the Ignored
   interfaces load when asked for, in pages of 25. Each row shows its
   `ifIndex`, for display only (E.45 #22). An admin ticks rows, or all
-  shown in a section, and changes their tier in one step (E.45 #20).
+  shown in a section, and changes their tier in one step (E.45 #20). An
+  operator or an admin types numbers in the Order column of any section
+  and saves them in one step (E.49 #14); a viewer sees no Order column.
 - Graph view: one compact traffic card per interface, in the same order
   (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
   page, each loading its graph only when it scrolls into view. Ignored
@@ -19,8 +21,9 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { canSetOrder, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import InterfaceOrderActions from '#lib/inventory/InterfaceOrderActions.svelte';
 	import InterfaceTierActions from '#lib/inventory/InterfaceTierActions.svelte';
 	import { deviceInterfacesQuery } from '#lib/query/reads.ts';
 	import type { GraphParams } from '#lib/query/reads-history.ts';
@@ -53,6 +56,16 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	const admin = $derived(isAdmin());
 	let selected = $state<string[]>([]);
 	const labels: Record<string, string> = {};
+	const orderer = $derived(canSetOrder());
+	let numbers = $state<Record<string, string>>({});
+	let stored = $state<Record<string, number | null>>({});
+
+	function number(row: InterfaceListRow, text: string): void {
+		const id = row.ref.interface_id;
+		labels[id] = row.ref.name;
+		stored = { ...stored, [id]: row.display_rank ?? null };
+		numbers = { ...numbers, [id]: text };
+	}
 
 	function select(row: InterfaceListRow, on: boolean): void {
 		const id = row.ref.interface_id;
@@ -110,12 +123,26 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		showIfIndex
 		{selected}
 		onSelect={admin ? select : undefined}
+		{numbers}
+		onNumber={orderer ? number : undefined}
 	/>
 {/snippet}
 
 {#if view === 'table'}
 	{#if admin}
 		<InterfaceTierActions {deviceId} {selected} {labels} onClear={() => (selected = [])} />
+	{/if}
+	{#if orderer}
+		<InterfaceOrderActions
+			{deviceId}
+			{numbers}
+			{stored}
+			{labels}
+			onDone={() => {
+				numbers = {};
+				stored = {};
+			}}
+		/>
 	{/if}
 	<h3>Primary interfaces</h3>
 	<PageStatus

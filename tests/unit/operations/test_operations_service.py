@@ -26,17 +26,20 @@ from tests.contract.contract_samples import T0
 from vakr.adapters.memory import memory_uow_factory
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import AdminState, ReachabilityStrategy
-from vakr.domain.errors import ConflictError, DuplicateError, ValidationError
-from vakr.domain.ids import CollectorId, new_id
+from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError, ValidationError
+from vakr.domain.ids import CollectorId, OperationId, new_id
 from vakr.domain.operations import MAX_ERROR_LENGTH, OperationState, clip
+from vakr.domain.paging import PageRequest
 from vakr.operations import (
     CollectorOperations,
+    NotQueuedError,
     OperationService,
     clean_actor,
     limits,
     operation_service,
     refusal,
 )
+from vakr.operations import cancel as cancel_module
 from vakr.operations import service as service_module
 from vakr.ports.clock import ManualClock
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -206,3 +209,73 @@ def test_expiry_leaves_a_claimed_operation_alone(monkeypatch: pytest.MonkeyPatch
     assert kept.state is OperationState.RUNNING
     with uow() as tx, pytest.raises(ConflictError):
         tx.operations.update(stale.expired(T0, "late"))  # the version moved with the claim
+
+
+def test_e49_a_cancel_and_a_claim_at_once_have_one_winner() -> None:
+    """E.49, E.32 #2: one conditional write each; the loser sees the winner's state.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory, clock = memory_uow_factory(), ManualClock(T0)
+    device, east = s.device(credential_ref="lab"), new_id(CollectorId)
+    with factory() as uow:
+        uow.devices.add(device)
+        uow.commit()
+    service = OperationService(factory, clock)
+    first = service.request_rediscovery(device.id, actor="olivia").operation
+    runs = CollectorOperations(factory, clock, east)
+    claimed = runs.claim(first)  # the collector wins the race
+    assert claimed is not None
+    with pytest.raises(NotQueuedError, match=r"running: .* never stopped") as refused:
+        service.cancel(first.id, actor="olivia")
+    assert refused.value.operation.state is OperationState.RUNNING
+    runs.finish(claimed, None, "the agent did not answer")
+    second = service.request_rediscovery(device.id, actor="olivia").operation
+    done = service.cancel(second.id, actor="  olivia ")  # the cancel wins: no claim after it
+    assert (done.state, done.error, done.finished_at) == (OperationState.CANCELLED, "by olivia", T0)
+    assert runs.claim(second) is None
+    with pytest.raises(NotQueuedError, match=r"has ended \(cancelled\): only a queued one"):
+        service.cancel(second.id, actor="olivia")
+    with pytest.raises(NotFoundError):
+        service.cancel(new_id(OperationId), actor="olivia")
+    with factory() as uow:
+        audit = [e for e in uow.audit.list_page(PageRequest()).items
+                 if e.action == "device.rediscover.cancel"]  # fmt: skip
+    assert [(e.actor, e.object_id) for e in audit] == [("olivia", device.id)]
+
+
+def test_e49_a_claim_between_the_read_and_the_write_refuses_the_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.49, E.32 #2: the compare-and-set fails, the row is read again, its state is named.
+
+    Args:
+        monkeypatch: Hands the cancel the queued row that it read before the claim.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory, clock = memory_uow_factory(), ManualClock(T0)
+    device = s.device(credential_ref="lab")
+    with factory() as uow:
+        uow.devices.add(device)
+        uow.commit()
+    queued = OperationService(factory, clock).request_rediscovery(device.id, actor="o").operation
+    assert CollectorOperations(factory, clock, new_id(CollectorId)).claim(queued) is not None
+    real, reads = cancel_module._queued, iter([queued])
+    monkeypatch.setattr(cancel_module, "_queued", lambda op, i: next(reads, None) or real(op, i))
+    with pytest.raises(NotQueuedError, match="running"):
+        cancel_module.cancel_queued(factory, clock, queued.id, "olivia", None)
+    with factory() as uow:
+        assert not [e for e in uow.audit.list_page(PageRequest()).items
+                    if e.action == cancel_module.ACTION]  # fmt: skip

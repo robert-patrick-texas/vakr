@@ -3,12 +3,13 @@
 The first and, in this release, only kind is the manual rediscovery
 (DISC-003, DISC-010): ``OperationService`` queues it, for one device or for
 1 to 500 at once, all or none (``batch``, E.48), for the web UI, the API,
-``vakr device rediscover`` and ``vakr inventory rediscover``;
+``vakr device rediscover`` and ``vakr inventory rediscover``, and cancels
+one that is still queued (``cancel``, E.49);
 ``CollectorOperations`` is how a collector claims and finishes it. The bounds
 are in ``limits`` (Appendix E.32, E.48).
 
 Dependencies:
-    vakr.operations.service, batch, runs, rules, limits: The parts.
+    vakr.operations.service, batch, cancel, runs, rules, limits: The parts.
     vakr.config.loader: ``polling.reachability_strategy`` for ``operation_service``.
 
 Safety:
@@ -25,6 +26,7 @@ Example:
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.operations.batch import Batch, BatchRefusedError, Refused
+from vakr.operations.cancel import NotQueuedError
 from vakr.operations.rules import RefusedError, Requested, clean_actor, refusal
 from vakr.operations.runs import CollectorOperations, result_of
 from vakr.operations.service import OperationService
@@ -60,6 +62,7 @@ __all__ = [
     "Batch",
     "BatchRefusedError",
     "CollectorOperations",
+    "NotQueuedError",
     "OperationService",
     "Refused",
     "RefusedError",

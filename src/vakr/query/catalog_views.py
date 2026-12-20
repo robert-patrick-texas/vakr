@@ -78,12 +78,14 @@ class InterfaceListRow:
         addresses: IP interface addresses.
         if_index: The ``ifIndex`` from the last discovery, for display only: it can
             change after a device restarts and is never identity (invariant 6, E.45 #22).
+        display_rank: A person's number, which orders it inside its tier (E.49).
     """
 
     ref: InterfaceRef
     current: InterfaceRow
     addresses: tuple[str, ...]
     if_index: int | None = None
+    display_rank: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

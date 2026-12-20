@@ -4,7 +4,7 @@
 
 | Command | What it runs | Requirement |
 |---|---|---|
-| `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, and the dependency audit. CI runs it on every push and pull request. | Blueprint 17.8 |
+| `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, both dependency audits (`make audit` and `make web-audit`), and shellcheck on every tracked shell script (`make shellcheck`). CI runs it on every push and pull request. | Blueprint 17.8, QG-008, QG-015 |
 | `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |

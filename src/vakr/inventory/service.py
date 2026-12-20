@@ -40,6 +40,7 @@ Example:
 
 import threading
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from vakr.collectors.snmp.plan import PollPlan
@@ -51,6 +52,7 @@ from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError
 from vakr.domain.ids import AuditEventId, CollectorId, DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.source import POLLED
+from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.inventory.discovery_report import CapabilityMemory, DiscoveryReport
 from vakr.inventory.planning import PlanInputs, build_plan
 from vakr.inventory.reads import all_devices
@@ -104,6 +106,7 @@ class InventoryService:
         self._lock = threading.Lock()
         self._epoch = 0
         self._caps = CapabilityMemory()
+        self._catalog = CatalogWatch()
 
     def devices(self) -> tuple[Device, ...]:
         """Return the devices this collector polls, ordered by ``(name, id)``.
@@ -122,20 +125,23 @@ class InventoryService:
         return tuple(d for d in stored if d.admin_state in POLLED)
 
     def change_counter(self) -> int:
-        """Return a number that grows whenever devices, interfaces, reviews, or policy change.
+        """Return a number that grows when devices, interfaces, reviews, policy or models change.
 
         Args:
             None
 
         Returns:
-            int: The stored metadata counter plus this process's policy epoch.
+            int: The stored metadata counter plus this process's epoch, which a reload of the
+            policies or a new catalog moves (``CatalogWatch``).
 
         Raises:
             StorageError: If the store cannot be read.
         """
         with self._factory() as uow:
-            stored = uow.change_counter()
+            stored, models = uow.change_counter(), self._catalog.changed(uow)
         with self._lock:
+            if models is not None:  # a new catalog: the plans load again, once (E.49 #4)
+                self._inputs, self._epoch = replace(self._inputs, models=models), self._epoch + 1
             return stored + self._epoch
 
     def replace_policy(self, policy: Policy, keywords: KeywordSet | None = None) -> None:
@@ -152,7 +158,8 @@ class InventoryService:
             None
         """
         with self._lock:
-            self._inputs = PlanInputs(policy, keywords or self._inputs.keywords)
+            self._inputs = replace(self._inputs, policy=policy,
+                                   keywords=keywords or self._inputs.keywords)  # fmt: skip
             self._epoch += 1
 
     def poll_plan(self, device_id: DeviceId) -> PollPlan | None:
@@ -176,6 +183,8 @@ class InventoryService:
             device = uow.devices.get(device_id)
             if device is None:
                 raise NotFoundError("device", device_id)
+            if inputs.models is None:  # before change_counter, as `collector once` (E.49 #4)
+                inputs = replace(inputs, models=self._catalog.index(uow))
             return build_plan(uow, device, inputs, caps)
 
     def record_discovery(
@@ -284,15 +293,7 @@ class InventoryService:
             return
         summary = ", ".join(f"{name} {n}" for name, n in persisted.changes)
         version = persisted.reconciliation.rules_version
-        uow.audit.append(
-            AuditEvent(
-                new_id(AuditEventId),
-                self._clock.now_utc(),
-                "system",
-                "discovery.reconcile",
-                "device",
-                device_id,
-                AuditOutcome.SUCCESS,
-                f"identity decisions ({version}): {summary}",
-            )
-        )
+        event = AuditEvent(new_id(AuditEventId), self._clock.now_utc(), "system",
+                           "discovery.reconcile", "device", device_id, AuditOutcome.SUCCESS,
+                           f"identity decisions ({version}): {summary}")  # fmt: skip
+        uow.audit.append(event)

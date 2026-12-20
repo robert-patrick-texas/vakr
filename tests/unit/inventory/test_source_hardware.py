@@ -22,7 +22,7 @@ import pytest
 
 from tests.simulators.snmp.hardware_dataset import PID, ROUTER_PID, ROUTER_SERIAL, STACK_SERIALS
 from tests.unit.domain.test_observed_hardware import sets
-from tests.unit.inventory.source_bundles import EXAMPLES
+from tests.unit.inventory.source_bundles import CATALOG, EXAMPLES
 from tests.unit.inventory.source_small import H, device, doc
 from tests.unit.inventory.source_worlds import pulled
 from tests.unit.query.query_testkit import NOW, Fleet
@@ -30,6 +30,7 @@ from vakr.domain.enums import DeviceForm
 from vakr.domain.errors import ValidationError
 from vakr.domain.hardware import DeclaredHardware, DeclaredMember
 from vakr.domain.inventory import Device
+from vakr.domain.model_catalog import ModelIndex
 from vakr.domain.object_sets import SYSTEM_SET
 from vakr.domain.observed_identity import HARDWARE_SETS
 from vakr.domain.set_values import ReadOutcome, SetRead, SetValue
@@ -41,8 +42,8 @@ from vakr.inventory.source.fits import devices_that_fit
 from vakr.inventory.source.kept import stamp
 from vakr.inventory.source.records import SourceDevice
 from vakr.inventory.source.report import report_files
-from vakr.inventory.source.report_hardware import _text
-from vakr.inventory.source.report_text import row_lines
+from vakr.inventory.source.report_hardware import _text, model_notes
+from vakr.inventory.source.report_text import difference_lines, row_lines
 from vakr.inventory.source.rows import BundleError
 from vakr.inventory.source.seen import stored_sets
 from vakr.inventory.source.stored import load_stored
@@ -452,3 +453,35 @@ def test_meta023_a_dry_run_shows_the_hardware() -> None:
     files = report_files(pulled(doc(devices=[device(1, "r1", "192.0.2.1")])), "vakr", seen, stored)
     lines = row_lines(files, None, lambda at: at.isoformat())
     assert any(line.endswith(f"seen {ROUTER_PID} {ROUTER_SERIAL}") for line in lines)
+
+
+def test_e49_a_dry_run_names_a_model_difference() -> None:
+    """E.49 #6, E.47 #4: ``--dry-run`` names the model difference that the hardware view lists.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    one = joined(fleet)
+    write_sets(fleet, one, "router")
+    catalog = read_bundle(CATALOG.read_bytes()).catalog
+    assert catalog is not None
+    other = UUID("0193a8e2-6c1f-7a10-8b2c-3d4e5f000042")  # the example's C9300-24P
+    said = DeclaredHardware(vendor="Cisco", pid="C9300-24P", model_name="Catalyst 9300",
+                            catalog_entry_hid=other)  # fmt: skip
+    hirdirs = replace(one, from_source=replace(one.from_source, hardware=said))
+    with fleet.uow() as uow:
+        stored = stored_sets(uow, [one.id], HARDWARE_SETS)
+    notes = model_notes([hirdirs], stored, ModelIndex(catalog))
+    assert notes == [{"device": one.name, "field": "model", "declared": "Catalyst 9300 (C9300-24P)",
+                      "observed": f"Catalyst 8300 ({ROUTER_PID})"}]  # fmt: skip
+    assert difference_lines(notes) == [
+        f"  {one.name}: model differs: hirdir Catalyst 9300 (C9300-24P), "
+        f"vakr Catalyst 8300 ({ROUTER_PID})"]  # fmt: skip
+    assert model_notes([one], stored, ModelIndex(catalog)) == []  # hirdir names no model

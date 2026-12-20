@@ -217,6 +217,7 @@ def test_interface_invariants(overrides: dict[str, Any]) -> None:
         {"circuit_hid": "a1"},
         {"enterprise_circuit_id": " ENT-1"},
         {"display_rank": -1},
+        {"display_rank": 1_000_001},  # E.49 #13: one range on every way in
         {"site_override": "dal1"},
     ],
 )

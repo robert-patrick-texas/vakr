@@ -102,7 +102,7 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 | Build | `npm run build` | The CSP manifest, the size budget, the lazy ECharts chunk |
 | Licences | `npm run licenses` | Every locked package under an allowlist compatible with Apache-2.0; bundled packages under the permissive subset and named in `packaging/copyright` |
 
-`make web-audit` runs `npm audit` for all packages and then the runtime ones; CI fails on high or critical findings.
+`make web-audit` runs `npm audit` once, for every package, runtime and development; high or critical findings fail it. `make check` runs it beside `make web-check`, and CI's `audit` job runs it on its own too ([Appendix E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes) decision 37).
 
 ## End-to-end tests
 

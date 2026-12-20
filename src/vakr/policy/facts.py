@@ -133,12 +133,13 @@ class MatchField(StrEnum):
     FORM = "form"
     OBSERVED_FORM = "observed_form"
     SYS_OBJECT_ID = "sys_object_id"
+    OBSERVED_CATALOG_ENTRY_HID = "observed_catalog_entry_hid"
 
 
 _HARDWARE = (
     MatchField.VENDOR, MatchField.ENTERPRISE_NUMBER, MatchField.PID, MatchField.CATALOG_ENTRY_HID,
     MatchField.KIND, MatchField.TYPE, MatchField.FUNCTION, MatchField.FORM,
-    MatchField.OBSERVED_FORM, MatchField.SYS_OBJECT_ID,
+    MatchField.OBSERVED_FORM, MatchField.SYS_OBJECT_ID, MatchField.OBSERVED_CATALOG_ENTRY_HID,
 )  # fmt: skip
 """The fields of ``HardwareFacts``; each is named as its attribute (ADR-038)."""
 DEVICE_FIELDS = frozenset({

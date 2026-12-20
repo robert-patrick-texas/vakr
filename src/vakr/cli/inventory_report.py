@@ -43,12 +43,19 @@ from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId
+from vakr.domain.model_catalog import ModelIndex
 from vakr.domain.observed_identity import HARDWARE_SETS
 from vakr.inventory.source.exchange import Exchange, ReportError
 from vakr.inventory.source.kept import keep_record, stamp
 from vakr.inventory.source.pull import PullError, last_bundle
 from vakr.inventory.source.report import ReportFile, report_files
-from vakr.inventory.source.report_text import report_dict, report_lines, row_lines
+from vakr.inventory.source.report_hardware import model_notes
+from vakr.inventory.source.report_text import (
+    difference_lines,
+    report_dict,
+    report_lines,
+    row_lines,
+)
 from vakr.inventory.source.seen import stored_sets
 from vakr.inventory.source.send import Delivered, send_report
 from vakr.inventory.source.settings import SourceSettings
@@ -97,11 +104,13 @@ def run_report(args: argparse.Namespace) -> int:
     settings = configured_source(config)
     if args.dry_run:
         try:
-            files, unread = _files(config, settings)
+            files, unread, notes = _files(config, settings, differences=True)
         except ReportError as exc:
             raise ValueError(str(exc)) from None
-        data = {"sent": False, "unread": unread, "files": [file.envelope for file in files]}
-        emit(args, row_lines(files, unread, lambda at: time_text(at, config)), data)
+        data = {"sent": False, "unread": unread, "files": [file.envelope for file in files],
+                "differences": notes}  # fmt: skip
+        lines = row_lines(files, unread, lambda at: time_text(at, config))
+        emit(args, lines + difference_lines(notes), data)
         return EXIT_OK
     if not settings.report_token:
         raise ValueError("no report to hirdir is set up; name its token in "
@@ -174,7 +183,7 @@ def _send(config: EffectiveConfig, settings: SourceSettings) -> Delivered:
         StorageUnavailableError, StorageError: If a database can't be read.
     """
     paths = InstallPaths.from_environment()
-    files, unread = _files(config, settings)
+    files, unread, _ = _files(config, settings)
     if not files:
         return Delivered()
     try:
@@ -186,16 +195,19 @@ def _send(config: EffectiveConfig, settings: SourceSettings) -> Delivered:
     return replace(done, unread=unread)
 
 
-def _files(config: EffectiveConfig, settings: SourceSettings
-           ) -> tuple[tuple[ReportFile, ...], str | None]:  # fmt: skip
+def _files(config: EffectiveConfig, settings: SourceSettings, differences: bool = False
+           ) -> tuple[tuple[ReportFile, ...], str | None, list[dict[str, str]]]:  # fmt: skip
     """Write the files of the report from the kept bundle and what vakr sees now.
 
     Args:
         config: The effective configuration.
         settings: The source's settings.
+        differences: Also read the catalog, for where hirdir's model or vendor is not the
+            one that vakr recognizes. Only the dry run shows them (E.49 #6).
 
     Returns:
-        tuple: The files that have a row; and why vakr can't read what it saw, if so.
+        tuple: The files that have a row; why vakr can't read what it saw, if so; and the
+        differences, empty unless asked for.
 
     Raises:
         ReportError: Without a bundle that can be used.
@@ -221,11 +233,13 @@ def _files(config: EffectiveConfig, settings: SourceSettings
     store = require_store()
     try:
         with sqlite_uow_factory(store)() as uow:
-            joined = [sight.device.id for sight in seen.devices if sight.device.hid is not None]
-            sets = stored_sets(uow, joined, HARDWARE_SETS)
+            joined = [sight.device for sight in seen.devices if sight.device.hid is not None]
+            sets = stored_sets(uow, [d.id for d in joined], HARDWARE_SETS)
+            index = ModelIndex(uow.model_catalog.load()) if differences else None
     finally:
         store.close()
-    return report_files(bundle, settings.audience, seen.devices, sets), seen.problem
+    notes = [] if index is None else model_notes(joined, sets, index)
+    return report_files(bundle, settings.audience, seen.devices, sets), seen.problem, notes
 
 
 def _counted(config: EffectiveConfig, paths: InstallPaths) -> tuple[CollectorId, ...] | None:

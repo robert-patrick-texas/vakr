@@ -218,7 +218,7 @@ def build_egress_settings(
     Returns:
         EgressSettings: Verifying context (strict X.509 profile unless
         ``network.tls_strict_x509 = false``), proxy policy, user agent, and the time
-        limits of an answer's header and of its whole body (E.48).
+        limits of an answer's header and whole body (E.48) and of the handshake (E.49).
 
     Raises:
         EgressError: When the trust store or proxy settings are invalid.

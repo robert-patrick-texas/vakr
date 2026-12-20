@@ -136,12 +136,12 @@ def test_read_peer_credentials_refuses_a_non_unix_socket() -> None:
 )  # fmt: skip
 def test_auth001_authorization_matrix(role: Role | None, view: bool, set_state: bool,
                                       administer: bool) -> None:  # fmt: skip
-    """AUTH-001, SEC-006, ADR-040: viewers view, operators also set a state, admins do all.
+    """AUTH-001, SEC-006, ADR-040, E.49 #11: viewers view, operators also set a state and an order.
 
     Args:
         role: Caller role, or ``None`` for anonymous.
         view: Expected VIEW decision.
-        set_state: Expected SET_STATE decision.
+        set_state: Expected SET_STATE decision, and SET_ORDER's: the same roles (E.49 #11).
         administer: Expected ADMINISTER decision.
 
     Returns:
@@ -152,4 +152,5 @@ def test_auth001_authorization_matrix(role: Role | None, view: bool, set_state: 
     """
     assert allows(role, Permission.VIEW) is view
     assert allows(role, Permission.SET_STATE) is set_state
+    assert allows(role, Permission.SET_ORDER) is set_state
     assert allows(role, Permission.ADMINISTER) is administer

@@ -12,7 +12,7 @@ Example:
 """
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -133,6 +133,22 @@ def _hardware(seen: Mapping[str, Any]) -> str:
         return f"; seen {len(members)} members"
     found = [seen[name] for name in ("observed_pid", "observed_serial_number") if name in seen]
     return f"; seen {' '.join(found)}" if found else ""
+
+
+def difference_lines(notes: Sequence[Mapping[str, str]]) -> list[str]:
+    """Show where hirdir's model or vendor is not the one that vakr recognizes (E.49 #6).
+
+    Args:
+        notes: The differences (``report_hardware.model_notes``).
+
+    Returns:
+        list[str]: A line for each, such as ``core1: model differs: hirdir A (A-1), vakr B (B-1)``.
+
+    Raises:
+        None
+    """
+    return [plain(f"  {n['device']}: {n['field']} differs: hirdir {n['declared']}, "
+                  f"vakr {n['observed']}") for n in notes]  # fmt: skip
 
 
 def report_dict(done: Delivered) -> dict[str, Any]:

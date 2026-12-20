@@ -46,7 +46,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
 from vakr.query.catalog_scope import InterfaceScope, operated_by
-from vakr.query.hardware import with_observed
+from vakr.query.hardware_rows import of_model, with_observed
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
 from vakr.query.overview_events import events
@@ -78,6 +78,7 @@ class DeviceScope:
         hid: Only the device with this key in hirdir (META-016).
         operator: Only devices that this operator runs (case-insensitive).
         circuit_hid: Only devices with an interface of this circuit in hirdir.
+        model: Only devices whose recognized model is this catalog entry (E.49 #2).
     """
 
     site_id: SiteId | None = None
@@ -90,6 +91,7 @@ class DeviceScope:
     hid: UUID | None = None
     operator: str | None = None
     circuit_hid: UUID | None = None
+    model: UUID | None = None
 
     def circuits(self) -> InterfaceScope | None:
         """Return the filter that one of a device's interfaces must pass.
@@ -279,13 +281,15 @@ class OverviewQueries(StatusQueries):
             and scope.matches(devices[r.device_id], sites)
             and (wanted is None or r.device_id in on_circuit)
         ]
+        if scope.model is not None:
+            chosen = of_model(self._metadata, chosen, scope.model, self._catalog)
         if scope.hid is not None and not ended:  # a key may have been a retired device's before
             chosen = [r for r in chosen if r.admin_state is not AdminState.RETIRED] or chosen
         listed = ordered(chosen, request.sort)
         page = listed[request.offset : request.offset + request.limit]
         return replace(
             judged.view,
-            rows=with_observed(self._metadata, page),
+            rows=with_observed(self._metadata, page, self._catalog),
             total=len(listed),
             offset=request.offset,
             limit=request.limit,

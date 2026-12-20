@@ -5,8 +5,8 @@ Contract 1.2.0 (D-21) adds two lists to the bundle, ``vendors`` and
 write, leaves vakr's copy as it was. A retired vendor or model is left out:
 vakr recognizes no retired model.
 
-The pull keeps the copy in ``metadata.db``, so the peer copies it. The catalog
-changes nothing that vakr polls: it is not a part of the plan.
+The pull keeps the copy in ``metadata.db``, so the peer copies it. It is not a
+part of the plan: the collector reads the copy itself (E.49 #4).
 
 Dependencies:
     re, uuid: The format's patterns and the keys.
@@ -15,7 +15,8 @@ Dependencies:
 
 Safety:
     A bundle whose catalog breaks the format is refused, with the place and the
-    reason. A message holds no value from the bundle.
+    reason. A catalog over a limit is left out, and the pull keeps the last copy
+    (E.49 #5). A message holds no value from the bundle.
 
 Example:
     >>> from vakr.inventory.source.rows import Row, Seen
@@ -24,6 +25,7 @@ Example:
 """
 
 import re
+from collections.abc import Sequence
 from uuid import UUID
 
 from vakr.domain.control import AuditEvent
@@ -47,6 +49,24 @@ _ARC = 4_294_967_295
 _RETIRED = "retired"
 _TEXTS = (("model_name", 200), ("kind", 100), ("type", 100), ("function", 100))
 """A model's optional texts, in the order of ``CatalogEntry``, with the format's longest."""
+_WORDS = {"vendors": "vendors", "catalog_entries": "models"}
+"""Each list's word for people."""
+
+
+def over_lines(over: Sequence[tuple[str, int, int]]) -> list[str]:
+    """Say that a catalog over a limit was left out, and the last copy kept (E.49 #5).
+
+    Args:
+        over: Each list over its limit, with its count and limit (``Bundle.catalog_over``).
+
+    Returns:
+        list[str]: Such as ``Catalog over 20,000 models: kept the last copy.``; empty for none.
+
+    Raises:
+        None
+    """
+    return [f"Catalog over {limit:,} {_WORDS[name]}: kept the last copy."
+            for name, _, limit in over]  # fmt: skip
 
 
 def _key(row: Row) -> UUID:

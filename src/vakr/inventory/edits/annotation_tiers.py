@@ -1,4 +1,4 @@
-"""Set the tier of many interfaces of one device at once, audited (META-011, E.45 #20, #21).
+"""Set the tier, or the number, of many interfaces of one device at once, audited (E.45 #20).
 
 ``set_tiers`` marks 1 to ``MAX_TIER_INTERFACES`` interfaces of one device High
 priority, Primary, Other or Ignored, or clears Ignore, in one unit of work, all
@@ -9,6 +9,7 @@ interface that ``inventory.toml`` governs is refused by its place in the
 request (META-008), and so is one that carries a circuit when the change would
 ignore it (E.45 #19). Each changed interface gets one audit event:
 ``interface.ignore``, ``interface.unignore`` or ``interface.annotate`` (SEC-018).
+``change_many`` does the work, for the tier and for the number (E.49 #12).
 
 Dependencies:
     vakr.inventory.edits: Bounds, ownership, records.
@@ -23,7 +24,7 @@ Example:
     'interface.ignore'
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
 
@@ -42,7 +43,10 @@ from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
 MAX_TIER_INTERFACES = 1_000
-"""Interfaces one tier change may name: more than the largest device in MVP scope (E.45 #20)."""
+"""Interfaces one tier or number change may name: more than the largest device (E.45 #20)."""
+
+type Change = tuple[str, Callable[[Interface], object]]
+"""An annotation field, and its new value for each interface."""
 
 
 def next_mark(had: InterestClass | None, tier: InterestClass | None) -> InterestClass | None:
@@ -86,10 +90,44 @@ def set_tiers(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: Devi
         FileManagedError: ``inventory.toml`` governs some of them (409).
         InventoryError: The change would ignore an interface with a circuit (422).
     """
+    return change_many(metadata, clock, device_id, interface_ids,
+                       ("interest", lambda i: next_mark(i.annotation.interest, tier)),
+                       lambda device, found: _refuse_circuits(device, found, tier),
+                       who=(actor, request_id))  # fmt: skip
+
+
+def change_many(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: DeviceId,
+                interface_ids: Sequence[InterfaceId], change: Change,
+                refuse: Callable[[str, Sequence[Interface]], None] | None = None, *,
+                who: tuple[str, str | None]) -> TagOutcome:  # fmt: skip
+    """Change one annotation field of interfaces of one device, all or nothing, audited.
+
+    The tier (E.45 #20) and the number (E.49 #12) both change through here: one
+    read of the device's interfaces, one unit of work, one audit event each.
+
+    Args:
+        metadata: Opens metadata units of work.
+        clock: Time source for ``updated_at`` and the audit events.
+        device_id: The device.
+        interface_ids: 1 to ``MAX_TIER_INTERFACES`` distinct interfaces of it.
+        change: The annotation field, and its new value for each interface.
+        refuse: Refuses the change, given the device's name and the interfaces.
+        who: The actor and the API request, if any.
+
+    Returns:
+        TagOutcome: Which interfaces changed, and which had the value already.
+
+    Raises:
+        ValidationError: Too many or too few interfaces, one named twice, or a bad value (422).
+        NotFoundError: The device, or an interface of it, does not exist (404).
+        FileManagedError: ``inventory.toml`` governs some of them (409).
+        InventoryError: ``refuse`` refused the change (422).
+    """
     if not 1 <= len(interface_ids) <= MAX_TIER_INTERFACES:
         raise ValidationError(f"name 1 to {MAX_TIER_INTERFACES} interfaces", field="interfaces")
     if len(set(interface_ids)) != len(interface_ids):
         raise ValidationError("an interface is named twice", field="interfaces")
+    field, value = change
     with metadata() as uow:
         device = uow.devices.get(device_id)
         if device is None:
@@ -97,15 +135,15 @@ def set_tiers(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: Devi
         mine = {i.id: i for i in device_interfaces(uow, device_id)}
         found = [_of(mine, i) for i in interface_ids]
         require_api_managed(uow, found)
-        _refuse_circuits(device.name, found, tier)
+        if refuse is not None:
+            refuse(device.name, found)
         changed, same = [], []
         for iface in found:
-            mark = next_mark(iface.annotation.interest, tier)
-            if mark == iface.annotation.interest:
+            new = value(iface)
+            if new == getattr(iface.annotation, field):
                 same.append(iface.id)
                 continue
-            _write(uow, clock.now_utc(), f"{device.name} {_name(iface)}", iface, mark,
-                   (actor, request_id))  # fmt: skip
+            _write(uow, clock.now_utc(), f"{device.name} {_name(iface)}", iface, (field, new), who)
             changed.append(iface.id)
         uow.commit()
     return TagOutcome(tuple(changed), tuple(same))
@@ -167,26 +205,28 @@ def _refuse_circuits(device: str, found: Sequence[Interface], tier: InterestClas
 
 
 def _write(uow: MetadataUnitOfWork, now: datetime, name: str, iface: Interface,
-           mark: InterestClass | None, who: tuple[str, str | None]) -> None:  # fmt: skip
-    """Store one interface's new mark with its audit event.
+           change: tuple[str, object], who: tuple[str, str | None]) -> None:  # fmt: skip
+    """Store one interface's new annotation field with its audit event.
 
     Args:
         uow: The open unit of work.
         now: The clock's time (UTC).
         name: The interface as operators name it, with its device.
         iface: The interface as read.
-        mark: Its new mark.
+        change: The field and its new value.
         who: The actor and the API request, if any.
 
     Returns:
         None
 
     Raises:
+        ValidationError: If the record refuses the value.
         ConflictError: If another writer changed it inside this unit of work's window.
     """
+    field, value = change
     at = max(now, iface.updated_at)
-    note = replace(iface.annotation, interest=mark)
+    note = replace(iface.annotation, **{field: value})
     new = uow.interfaces.update(replace(iface, annotation=note, updated_at=at), writer=API_MANAGED)
-    line = diff([("interest", iface.annotation.interest, mark)])
+    line = diff([(field, getattr(iface.annotation, field), value)])
     audit(uow, at, who[0], tier_action(iface.interest, new.interest), ("interface", iface.id),
           f"{name}: {'; '.join(line)}", who[1])  # fmt: skip

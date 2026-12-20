@@ -30,7 +30,7 @@ Every list has one order:
 3. every other Primary;
 4. Other.
 
-Inside each group, sticky interfaces come first, then WAN circuits, then the rest by `display_rank` and name. A filter for Primary finds High priority interfaces too. The rules are in Appendix [E.42](../../tool-blueprint.md#e42-three-tiers-of-interfaces-meta-007-meta-011-meta-012-meta-013) of the blueprint.
+Inside each group, sticky interfaces come first, then WAN circuits, then the rest by `display_rank` (a number from 0 to 1,000,000, lower first, E.49) and name. A filter for Primary finds High priority interfaces too. The rules are in Appendix [E.42](../../tool-blueprint.md#e42-three-tiers-of-interfaces-meta-007-meta-011-meta-012-meta-013) of the blueprint.
 
 ### Ignored interfaces
 
@@ -373,7 +373,15 @@ How to read it:
 
 An object set is a named list of SNMP objects that discovery reads from the devices it matches (ADR-038, Appendix E.46). vakr ships two: `entity-physical` (every device) and `cisco-stackwise` (a Cisco stack). [The SNMP guide](snmp.md#object-sets) says what each reads.
 
-A set matches on the facts of the device: `device`, `device_address`, `site`, `device_tags`, `device_groups`, and the hardware facts `vendor`, `enterprise_number`, `pid`, `catalog_entry_hid`, `kind`, `type`, `function`, `form`, `observed_form` and `sys_object_id`. Any rule may match on these facts too. The declared facts (`vendor`, `pid`, `catalog_entry_hid`, `kind`, `type`, `function`, `form`) come from hirdir alone; without hirdir they are unknown and match nothing.
+A set matches on the facts of the device: `device`, `device_address`, `site`, `device_tags`, `device_groups`, and the hardware facts `vendor`, `enterprise_number`, `pid`, `catalog_entry_hid`, `kind`, `type`, `function`, `form`, `observed_form`, `sys_object_id` and `observed_catalog_entry_hid`. Any rule may match on these facts too. The declared facts (`vendor`, `pid`, `catalog_entry_hid`, `kind`, `type`, `function`, `form`) come from hirdir alone; without hirdir they are unknown and match nothing.
+
+`observed_catalog_entry_hid` is the catalog entry of the model that vakr finds in hirdir's catalog from what the device reports: its PID, another spelling of it, or its `sysObjectID`. It is never hirdir's `catalog_entry_hid`. Without a catalog, or with no model found, it is unknown and matches nothing. A new catalog reaches the collector's plans within 5 minutes, with no SNMP request; a new discovery of the device, at once (E.49). In a facts file for `vakr policy explain`, put it in the `device` table:
+
+```toml
+[[interfaces]]
+device = { name = "core-1.example.net", observed_catalog_entry_hid = "0193a8e2-6c1f-7a10-8b2c-3d4e5f000041" }
+interface = { ifname = "Te1/1/1" }
+```
 
 To stop vakr reading a set from some devices, add `object_sets_exclude` to a rule. Such a rule matches on device facts only:
 

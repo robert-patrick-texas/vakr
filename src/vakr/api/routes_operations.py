@@ -17,6 +17,11 @@
   device and its reason, as the bulk state change does, and nothing is
   queued; a full queue answers 409 ``refused``. One audit event covers the
   request.
+- ``POST /api/v1/operations/{operation_uuid}/cancel`` (operator or admin,
+  CSRF): takes back a rediscovery that no collector has claimed yet (E.49).
+  200 with the ``cancelled`` operation; 409 ``refused`` naming its state when
+  it is running (a running discovery is never stopped) or has ended; 404 for
+  an unknown one. Each cancel is audited with the caller.
 - ``GET /api/v1/operations/{operation_uuid}`` (operator): one operation, its
   progress and result.
 - ``GET /api/v1/operations?device=&state=`` (operator): operations newest
@@ -67,7 +72,11 @@ _MANY: Responses = {
     422: {"model": ErrorEnvelope, "description": "nothing queued: each refused device, by field"},
 }
 _ONE: Responses = {404: {"model": ErrorEnvelope, "description": "no such operation"}}
-States = Annotated[list[OperationState], Query(max_length=5, description="Repeatable.")]
+_CANCEL: Responses = {**_ONE, 409: {"model": ErrorEnvelope,
+                                    "description": "not queued: running or ended"}}  # fmt: skip
+States = Annotated[
+    list[OperationState], Query(max_length=len(OperationState), description="Repeatable.")
+]
 
 
 def service_of(context: ApiContext) -> OperationService:
@@ -183,6 +192,38 @@ async def rediscover_many(
                        for ops in (done.queued, done.waiting))  # fmt: skip
     out = RediscoveryBatch(tuple(queued), tuple(waiting))
     return view_response(out, 202 if done.queued else 200)
+
+
+@router.post(
+    "/operations/{operation_uuid}/cancel",
+    response_model=OperationOut,
+    responses=_CANCEL,
+    summary="Cancel a queued rediscovery (operator)",
+)
+async def cancel(
+    request: Request, operation_uuid: UUID, principal: Operator, context: Context
+) -> JSONResponse:
+    """Cancel a rediscovery that no collector has claimed yet (E.49).
+
+    Args:
+        request: The request, for its ID.
+        operation_uuid: The operation.
+        principal: An operator or an admin, as for asking.
+        context: The services.
+
+    Returns:
+        JSONResponse: 200 with the cancelled operation.
+
+    Raises:
+        ApiError: 409 naming the state when it is not queued; NotFoundError becomes 404.
+    """
+    try:
+        op = await call(service_of(context).cancel, OperationId(operation_uuid),
+                        actor=principal.name, request_id=request_id_of(request))  # fmt: skip
+    except RefusedError as exc:
+        raise ApiError(409, "refused", str(exc)) from None
+    (out,) = await call(_described, context, (op,))
+    return view_response(out)
 
 
 @router.get(

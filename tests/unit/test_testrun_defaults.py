@@ -34,6 +34,8 @@ GATE_COMMANDS = (
     "npm run lint && npm run check:svelte && npm run format:check && npm test",
     "npm run check:api && npm run build && npm run licenses",
     "pip-audit",
+    "npm audit --audit-level=high",
+    "shellcheck --severity=style",
 )
 
 

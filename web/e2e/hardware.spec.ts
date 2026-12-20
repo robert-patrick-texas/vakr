@@ -3,9 +3,10 @@
  * META-001, DISC-008, E.46).
  *
  * Every test uses the `hirdir` server. `core1` is a stack of three from hirdir, which records
- * switch 2 with another serial number; its switch 3 went and came back (30 changes), and its
- * interface `StackPort1/1` has a stack port's ifIndex. `edge-a` is a router with one chassis;
- * `edge-b` answers no ENTITY-MIB (`tests/e2e/hardware.py`). The serial numbers are made up.
+ * switch 2 with another serial number and names another model; its switch 3 went and came back
+ * (30 changes), and its interface `StackPort1/1` has a stack port's ifIndex. `edge-a` is a
+ * router with one chassis; `edge-b` answers no ENTITY-MIB. The node holds the contract's example
+ * catalog (`tests/e2e/hardware.py`). The serial numbers are made up.
  *
  * @packageDocumentation
  */
@@ -28,10 +29,12 @@ test('META-001, ADR-038: a stack shows its members and marks the one difference'
 	const form = compare.locator('[data-row="Form"] td');
 	await expect(form.nth(0)).toHaveText('stack');
 	await expect(form.nth(1)).toHaveText('stack');
-	await expect(compare.locator('[data-row="Vendor"] td').nth(0)).toHaveText('— (left blank)');
+	// A blank maker: the vendor that vakr recognizes stands in (E.47 #4).
+	await expect(compare.locator('[data-row="Vendor"] td').nth(0)).toHaveText('Cisco');
 	await expect(compare.locator('[data-row="Vendor"] td').nth(1)).toHaveText('Cisco');
 	await expect(compare.locator('[data-row="Serial"]')).toContainText('FOC0000A101');
-	await expect(compare.getByText('Differs')).toHaveCount(0); // the stack itself agrees
+	await expect(compare.getByText('Differs')).toHaveCount(1); // only the model hirdir names
+	await expect(compare.locator('[data-row="Model"]')).toContainText('Differs');
 	const members = part.getByTestId('hardware-members');
 	await expect(members.locator('tbody tr')).toHaveCount(3);
 	await expect(members.locator('[data-member="1"]')).toContainText('master');
@@ -55,9 +58,11 @@ test('DISC-008: a device with no ENTITY-MIB shows a dash and the reason, never a
 	await settled(page);
 	const compare = page.getByTestId('hardware-compare');
 	await expect(compare.locator('thead')).not.toContainText('hirdir'); // vakr's own device
-	for (const row of ['Form', 'Vendor', 'PID', 'Serial']) {
+	for (const row of ['Form', 'PID', 'Serial']) {
 		await expect(compare.locator(`[data-row="${row}"] td`).first()).toHaveText('— (not supported)');
 	}
+	// No maker in ENTITY-MIB: the vendor that vakr recognizes by sysObjectID stands in (E.47 #4).
+	await expect(compare.locator('[data-row="Vendor"] td').first()).toHaveText('Cisco');
 	await expect(compare.locator('[data-row="Members"]')).toContainText('—');
 	await expect(page.getByTestId('hardware-members')).toHaveCount(0);
 	const contact = page.getByTestId('hardware-system').locator('dt:text-is("Contact") + dd');
@@ -145,4 +150,35 @@ test('E.46 #67: the device list shows the hardware columns when asked', async ({
 	expect((await scan.analyze()).violations).toEqual([]);
 	await page.getByLabel('Show hardware').uncheck();
 	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(0);
+});
+
+test('E.49 #1, #2, #7: the device list shows the recognized model and filters by it', async ({
+	page,
+	joined
+}) => {
+	await signIn(page, OPERATOR, joined.url);
+	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
+	await settled(page);
+	const model = page.getByTestId('hardware-compare').locator('[data-row="Model"] td');
+	await expect(model.nth(0)).toHaveText('Catalyst 9300 (C9300-48P)');
+	await expect(model.nth(1)).toContainText('Catalyst 9300'); // hirdir's C9300-24P entry
+	await page.goto(`${joined.url}/devices?columns=hardware`);
+	await settled(page);
+	const headers = page.locator('table thead th');
+	const at = async (header: string) =>
+		(await headers.allTextContents()).findIndex((h) => h.trim() === header) + 1;
+	const row = (name: string) => page.locator('table tbody tr', { hasText: name }).first();
+	await expect(row('edge-a').locator(`td:nth-child(${await at('Model')})`)).toHaveText(
+		'Catalyst 8300 (C8300-1N1S-6T)'
+	);
+	const scan = await new AxeBuilder({ page }).include('table').withTags(TAGS);
+	expect((await scan.analyze()).violations).toEqual([]);
+	await row('core1').getByRole('link', { name: 'Catalyst 9300 (C9300-48P)' }).click();
+	await expect(page).toHaveURL(/model=/);
+	await settled(page);
+	await expect(page.getByTestId('browsing')).toContainText('model Catalyst 9300 (C9300-48P)');
+	await expect(page.locator('table tbody tr', { hasText: 'core1' })).toHaveCount(1);
+	await expect(page.locator('table tbody tr', { hasText: 'edge-b' })).toHaveCount(1); // by OID
+	await expect(page.locator('table tbody tr', { hasText: 'edge-a' })).toHaveCount(0);
+	await expect(page.getByTestId('ignored-parameters')).toHaveCount(0);
 });

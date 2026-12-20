@@ -67,7 +67,7 @@ down_mbps = 100               # Mb/s into the interface, at most two decimals
 up_mbps = 20                  # Mb/s out of it
 # port_mbps = 1000            # the circuit's port speed: a blank rate takes it
 # capacity_override_bps = 1000000000 # bit/s; used before every rate above
-# display_rank = 10
+# display_rank = 10           # 0 to 1,000,000: lower first inside its tier
 # tags = ["transit"]
 # comment = "Handed off on port 3 of the carrier NID"
 # public_dashboard_eligible = false
@@ -153,7 +153,7 @@ inventory.toml: devices[3].credential: no SNMP credential named 'netwrok-v2c' in
 inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry from the file, which can't take this record over (CONF-008)
 ```
 
-`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. A name may not hold a character that can't be seen, such as U+200B or U+202E, because two names would then look the same, or a name would show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
+`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. A name may not hold a character that can't be seen, such as U+200B or U+202E, because two names would then look the same, or a name would show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). Nor may it hold a space other than the plain one, U+0020, such as the no-break space U+00A0. vakr keeps each name in Unicode's NFC form, so `Zürich` typed in either form is one name; a name already stored stays as it is ([Appendix E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes) decisions 29 to 36). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
 
 ### Who owns a record
 
@@ -314,6 +314,7 @@ reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status
 - New hardware, or a new address, holds it back until the device's next discovery, which starts within a minute. Until then hirdir keeps what it had.
 - A value that hirdir would refuse is left out: one that is too long, or holds a character that can't be printed or can't be seen.
 - `--dry-run` shows it in short: `seen C9300-48P FOC0000A101`, or `seen 3 members`. `--json` shows each row whole.
+- `--dry-run` then names each device where hirdir's model or vendor is not the one that vakr finds in the catalog, such as `core1: model differs: hirdir Catalyst 9300, vakr Catalyst 9300 (C9300-48P)`. These are the differences that the device page marks. `--json` gives them as `differences`. The report to hirdir doesn't carry them (E.49).
 
 **Missing data is never reported as down.** When vakr has no fresh reading, it says only that it still watches the device. The same holds for the first two minutes after a change of the device in vakr, such as a new address or new hardware: what vakr saw before was the old one.
 
@@ -380,7 +381,9 @@ If you set hirdir up again later, no match is needed: the next plan shows each r
 
 **What hirdir says of the hardware.** vakr keeps a copy of what hirdir has on record for each device: its maker, model, model name, catalog entry, kind, type, function and serial number. For a stack, it also keeps the number of members expected and each member on record. Nobody changes the copy in vakr. A policy rule or an object set may match on it, such as `type` or `form`. When hirdir changes it, the plan shows the change, as `hirdir's pid: C9300-24P -> C9300-48P`, and the apply takes it. After `vakr inventory adopt`, the copy stays as hirdir gave it last.
 
-**hirdir's catalog.** A bundle of contract 1.2.0 holds hirdir's catalog of vendors and models. Each pull keeps it on the node, and the standby node copies it. A bundle without it leaves the copy as it was. vakr finds each device's model in it: by the PID that the device reports, then by another spelling of that PID, then by its `sysObjectID`. The device page, the API and `vakr device hardware` show that model, and mark it where hirdir names another model or another vendor. vakr sends nothing new to hirdir (E.47).
+**hirdir's catalog.** A bundle of contract 1.2.0 holds hirdir's catalog of vendors and models. Each pull keeps it on the node, and the standby node copies it. A bundle without it leaves the copy as it was. vakr finds each device's model in it: by the PID that the device reports, then by another spelling of that PID, then by its `sysObjectID`. The device page, the API and `vakr device hardware` show that model, and mark it where hirdir names another model or another vendor. The device list shows it in its **Model** column and filters by it (`model=`), and policy rules and object sets match on it (`observed_catalog_entry_hid`). When a service can't read the catalog and has no copy yet, the Model column shows "—" with **catalog not read**, and the `model=` filter fails with 503: a fault of storage is never shown as a fact about a device. vakr sends nothing new to hirdir (E.47, E.49).
+
+**A catalog over the limit.** A bundle may hold at most 20,000 models and 2,000 vendors. With more, the pull still takes the devices, keeps the last copy of the catalog, and says so: "Catalog over 20,000 models: kept the last copy." The journal gets one warning with the counts (E.49).
 
 **What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. A site that hirdir closed is retired in vakr as soon as no other device is at it. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
 
@@ -515,7 +518,7 @@ An admin can add, change, retire, and restore sites on the **Sites** page of the
 
 ## Classifying interfaces in vakr: annotations and tags
 
-Interface descriptions are the first source of classification ([policies](policies.md)). For the interfaces whose descriptions carry no keyword, classify them in vakr itself (META-013). An admin can do this on the interface page and the **Interfaces** list in the web UI, through the API, or from the shell:
+Interface descriptions are the first source of classification ([policies](policies.md)). For the interfaces whose descriptions carry no keyword, classify them in vakr itself (META-013). An admin can do this on the interface page and the **Interfaces** list in the web UI, through the API, or from the shell. An operator may set the order too (`vakr interface order`):
 
 ```text
 $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --high-priority --wan-circuit \
@@ -525,6 +528,8 @@ $ sudo vakr interface tag edge1.example.net Gi0/0/4 Gi0/0/5 --add uplink --remov
 $ sudo vakr interface tier edge1.example.net Gi1/0/7 Gi1/0/8 --tier ignored
 $ sudo vakr interface tier edge1.example.net Gi1/0/7 --unignore
 tagged 2 interface(s), 0 already so
+$ sudo vakr interface order edge1.example.net Gi0/0/1=10 Gi0/0/2=20 Gi0/0/3=
+set 3 interface(s), 0 already so
 ```
 
 The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit`, `not_wan_circuit` (off the WAN page, whatever a [keyword](policies.md#keywords-on-the-keywords-page) says; `--not-wan-circuit` on the command line), `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
@@ -536,6 +541,8 @@ The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit
 - `--interest ignored` stops all polling of the interface. vakr refuses it for an interface that carries a circuit: one marked a WAN circuit, or with a carrier, a circuit ID, a circuit type or a rate. The same holds in `inventory.toml`, in an import, in the API and in the web UI.
 - `vakr interface tier DEVICE IFNAME... --tier TIER` sets one tier on several interfaces of one device, all or nothing, and `--unignore` takes Ignore away from them. Each interface that changes gets its own audit event.
 - In `inventory.toml`, leave `interest` out for "not marked". `high_priority = true` means `interest = "high"`, and `false` alone means not marked.
+
+**The order inside a tier** is `display_rank`, a number from 0 to 1,000,000: a lower number comes first. Sticky interfaces and WAN circuits still lead their tier, ordered among themselves by number. Set it in `inventory.toml` or a CSV, or, as an operator or an admin, on the device page, with `POST /api/v1/devices/{device_uuid}/interfaces/order`, or with `vakr interface order DEVICE IFNAME=N...` (`IFNAME=` clears it). An interface that `inventory.toml` governs takes its number from the file only. Every way in takes the same range ([E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes)).
 
 **A circuit's rates** are in Mb/s, as the interface sees them: traffic downloads into an interface and uploads out of it. vakr measures inbound traffic against `down_mbps` and outbound against `up_mbps`.
 
@@ -592,7 +599,9 @@ core1: running
 core1: succeeded: 48 interfaces, 1 new, 0 renumbered, 2 missing, 1 identity reviews opened in 2.4 s
 ```
 
-`vakr device rediscover DEVICE...` does the same for 1 to 500 devices at once, by name or UUID, with `--wait`, `--timeout` and `--json` (`{"operations": [...]}`). It is all or none: when any device is unknown or would not be discovered, nothing is queued, and the command prints each refused device with its reason (exit 1). With `--wait` it follows every operation; it exits 0 when all succeeded, 1 when any failed, and 3 when any expired or the timeout passed.
+`vakr device rediscover DEVICE...` does the same for 1 to 500 devices at once, by name or UUID, with `--wait`, `--timeout` and `--json` (`{"operations": [...]}`). It is all or none: when any device is unknown or would not be discovered, nothing is queued, and the command prints each refused device with its reason (exit 1). With `--wait` it follows every operation; it exits 0 when all succeeded, 1 when any failed, and 3 when any expired, was cancelled, or the timeout passed.
+
+**Cancel a queued rediscovery.** Until a collector picks it up, an operator or an admin may take a rediscovery back: **Cancel** beside it on the device page, `POST /api/v1/operations/{uuid}/cancel`, or `sudo vakr device rediscover --cancel DEVICE...`. The operation ends `cancelled`, with who cancelled it, and the audit log records `device.rediscover.cancel`. A rediscovery that already runs is never stopped: the request is refused with its state (409, or exit 1). The command cancels each named device's own operation and names each device that had none queued (exit 1). After a cancel, the device may be asked for again at once.
 
 ```console
 $ sudo vakr device rediscover edge1.example.net edge2.example.net
@@ -694,7 +703,7 @@ $ sudo vakr inventory export --format csv --kind annotations --unannotated > int
 - `--owner file` lists only what `inventory.toml` manages. In TOML and without `--kind`, that output is a valid `inventory.toml`: `vakr inventory plan --file` on it shows no changes. Use it to rebuild a lost file or to start from what is stored. With `--kind devices` it lacks the annotations, and applying it as `inventory.toml` would hand every claimed interface back to the UI.
 - `--owner api` lists only what the UI and imports manage, and `--owner all` (the default) everything. Only `all` lists what comes from hirdir, because `inventory.toml` can't hold it. Each record shows its owner: a `managed_by` column in CSV, a comment above each entry in TOML.
 - Without `--unannotated`, the annotation export lists interfaces that have an annotation, a tag, or a comment. With it, it lists every interface, with its description in the `alias` column: fill in `interest` and `tags` in a spreadsheet and import the file to classify what the description keywords did not (META-013). The import does not read `alias`.
-- A device export ends with three columns that the import does not read either: `observed_vendor`, `observed_pid` and `observed_serial_number`, what the device reports of its hardware (ADR-038). A cell is empty where the device reports none.
+- A device export ends with five columns that the import does not read either: `observed_vendor`, `observed_pid` and `observed_serial_number`, what the device reports of its hardware (ADR-038), then `observed_catalog_entry_hid` and `observed_model`, the model that vakr finds in hirdir's catalog (E.49). A cell is empty where there is none.
 - Disabled and retired devices, and retired interfaces, are left out, except a device whose interfaces `inventory.toml` still governs.
 - A TOML export states its `config_version`, so a later release can still import it.
 - The same stored records always export to the same bytes, and importing an export unchanged plans as no changes. An export holds at most 5,000 devices and 20,000 interfaces, what one import file may hold.

@@ -4,11 +4,12 @@ SITE ?= _site
 TY_PATHS := --extra-search-path tools/md2html --extra-search-path tools/snmpsim \
 	--extra-search-path tools/fieldkit
 
-.PHONY: check fmt lint types test loc version docs docs-check
+.PHONY: check fmt lint types test loc version docs docs-check shellcheck
 
-# Every gate of `make check`. `audit` (QG-008) is the one gate that needs the network, to
-# read the vulnerability database.
-GATES := lint types test loc version docstrings docs-check web-check audit
+# Every gate of `make check`. `audit` and `web-audit` (QG-008) are the gates that need the
+# network, to read the vulnerability databases. `web-check` and `web-audit` share the
+# `npm ci` stamp, which one make run builds once for both.
+GATES := lint types test loc version docstrings docs-check web-check web-audit audit shellcheck
 
 # The gates run side by side, so `make check` takes as long as its slowest gate. -k runs
 # every gate even when another fails, so no result hides another, such as a newly
@@ -30,6 +31,18 @@ lint:
 
 types:
 	uv run ty check $(TY_PATHS)
+
+# Every tracked shell script (QG-015, Appendix E.49): each *.sh file and each file whose
+# first line runs sh, bash or dash, such as packaging/scripts/deb/postinst. Every note
+# fails, style notes too; a note that must stay is disabled on the line above, with its
+# reason. Without shellcheck the gate fails: it never passes unchecked.
+shellcheck:
+	@command -v shellcheck >/dev/null || { \
+		echo "make shellcheck: shellcheck is not installed (apt install shellcheck)" >&2; exit 1; }
+	@scripts=$$(git ls-files -z | xargs -0 awk 'FNR == 1 { if (FILENAME ~ /\.sh$$/ || \
+		/^#!.*[\/ ](ba|da)?sh([ \t]|$$)/) print FILENAME; nextfile }') || exit; \
+	[ -n "$$scripts" ] || { echo "make shellcheck: no tracked shell script found" >&2; exit 1; }; \
+	printf '%s\n' "$$scripts" | xargs -d '\n' shellcheck --severity=style
 
 # The tests run on parallel pytest-xdist workers, one per idle CPU within the free
 # memory and a cap (QG-013, Appendix E.40). On a busy host with 8 CPUs or fewer,
@@ -131,10 +144,11 @@ else
 	tests/e2e/container/run.sh $(E2E_ARGS)
 endif
 
-# Known vulnerabilities in every npm package, then in the bundled runtime ones
-# (QG-008, SEC-017): high or critical fails.
+# Known vulnerabilities in every npm package, the bundled runtime ones among them
+# (QG-008, SEC-017): high or critical fails. One scan: a second of the runtime ones
+# alone could never fail after this one passed (E.49 #37).
 web-audit: $(WEB_STAMP)
-	cd web && npm audit --audit-level=high && npm audit --omit=dev --audit-level=high
+	cd web && npm audit --audit-level=high
 
 # Toolchain and dependency currency (TOOLS-001, TOOLS-002); run before every
 # release. Informational by default; UPDATES_FLAGS=--fail-on-outdated gates.

@@ -20,6 +20,7 @@ import pytest
 from vakr.app.collector.inventory_service import load_policy
 from vakr.app.collector.preflight import PreflightError, check_config
 from vakr.cli.main import main
+from vakr.config import api_serve
 from vakr.config.start_check import RUNNING_ENV
 from vakr.health import next_start, service_check
 from vakr.health.model import Status
@@ -166,6 +167,8 @@ def systemd(root: InstallPaths, monkeypatch: pytest.MonkeyPatch) -> dict[str, st
         return RunResult(0, "\n".join(blocks))
 
     monkeypatch.setattr(service_check, "run_command", run)
+    # Another program on this host may hold 8080; E.49's own tests use ports of their own.
+    monkeypatch.setattr(api_serve, "tcp_problems", lambda *_a, **_k: [])
     (root.run_dir.parent / "systemd/system").mkdir(parents=True)
     root.run_dir.mkdir()
     return units

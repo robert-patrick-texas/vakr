@@ -14,6 +14,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # names, window: from run.sh
 
+# shellcheck disable=SC2016  # ${Version} is dpkg-query's field, not the shell's
 version_on() { on "$1" dpkg-query -W -f='${Version}' vakr; }
 update_node() {
     # update_node NODE: install the package under test over the old one, as apt does.

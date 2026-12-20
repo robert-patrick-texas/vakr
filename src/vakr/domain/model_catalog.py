@@ -23,18 +23,19 @@ Example:
     >>> from uuid import UUID
     >>> cisco = CatalogVendor(UUID(int=1), "Cisco", (), 9)
     >>> c9300 = CatalogEntry(UUID(int=2), cisco.hid, "C9300-48P", ("C9300-48P-A",))
-    >>> found = recognize(ModelCatalog((cisco,), (c9300,)), " c9300-48p-a", "1.3.6.1.4.1.9.1.2494")
+    >>> index = ModelIndex(ModelCatalog((cisco,), (c9300,)))
+    >>> found = index.recognize(" c9300-48p-a", "1.3.6.1.4.1.9.1.2494")
     >>> found.entry.pid, found.matched_by, found.vendor.name
     ('C9300-48P', <MatchedBy.ALIAS: 'alias'>, 'Cisco')
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
 from vakr.domain.errors import ValidationError
-from vakr.domain.observed_identity import enterprise_number
+from vakr.domain.observed_identity import DeviceHardware, enterprise_number
 
 MAX_CATALOG_ENTRIES = 20_000
 """Models in one catalog (E.47): twice the 10,000 of hirdir's own test, about 8 MB."""
@@ -152,13 +153,86 @@ def _one[T](found: Sequence[T]) -> T | None:
     return found[0] if len(found) == 1 else None
 
 
-def recognize(catalog: ModelCatalog, pid: str | None, sys_object_id: str | None) -> Recognized:
-    """Recognize a device's model: by PID, then by a PID alias, then by ``sysObjectID``.
+def _group[K, V](pairs: Iterable[tuple[K, V]]) -> dict[K, tuple[V, ...]]:
+    """Group values by key, each list in the order given.
 
     Args:
-        catalog: The catalog.
-        pid: What the device reports as its model (``entPhysicalModelName``).
-        sys_object_id: Its ``sysObjectID``.
+        pairs: Keys and values.
+
+    Returns:
+        dict[K, tuple[V, ...]]: The values of each key.
+
+    Raises:
+        None
+    """
+    found: dict[K, list[V]] = {}
+    for key, value in pairs:
+        found.setdefault(key, []).append(value)
+    return {key: tuple(values) for key, values in found.items()}
+
+
+class ModelIndex:
+    """The catalog, indexed once, so that a list of devices costs one pass (E.47 #3, E.49 #8).
+
+    Each step of the rule looks its text up in a dictionary, not in every model,
+    so a page of 500 devices does not compare 500 times 20,000 models.
+    """
+
+    __slots__ = ("_alias", "_number", "_oid", "_pid", "_vendors", "catalog")
+
+    def __init__(self, catalog: ModelCatalog) -> None:
+        """Index a catalog.
+
+        Args:
+            catalog: The catalog.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.catalog = catalog
+        self._vendors = {v.hid: v for v in catalog.vendors}
+        self._number = _group((v.enterprise_number, v) for v in catalog.vendors)
+        self._pid = _group((fold(e.pid), e) for e in catalog.entries)
+        self._alias = _group((a, e) for e in catalog.entries for a in {*map(fold, e.pid_aliases)})
+        self._oid = _group((o, e) for e in catalog.entries for o in {*e.sys_object_ids})
+
+    def recognize(self, pid: str | None, sys_object_id: str | None) -> Recognized:
+        """Recognize a device's model: by PID, then by a PID alias, then by ``sysObjectID``.
+
+        Args:
+            pid: What the device reports as its model (``entPhysicalModelName``).
+            sys_object_id: Its ``sysObjectID``.
+
+        Returns:
+            Recognized: The vendor and the model; each ``None`` where none fits.
+
+        Raises:
+            None
+        """
+        number = enterprise_number(sys_object_id)
+        vendor = None if number is None else _one(self._number.get(number, ()))
+        wanted, oid = fold(pid or ""), sys_object_id or ""
+        for how, fits in (
+            (MatchedBy.PID, self._pid.get(wanted, ()) if wanted else ()),
+            (MatchedBy.ALIAS, self._alias.get(wanted, ()) if wanted else ()),
+            (MatchedBy.SYS_OBJECT_ID, self._oid.get(oid, ()) if oid else ()),
+        ):
+            own = vendor is not None and how is not MatchedBy.SYS_OBJECT_ID  # its own models
+            found = [e for e in fits if e.vendor_hid == vendor.hid] if own else fits
+            if (entry := _one(found)) is not None:
+                return Recognized(vendor or self._vendors.get(entry.vendor_hid), entry, how)
+        return Recognized(vendor)
+
+
+def recognized(index: ModelIndex, seen: DeviceHardware) -> Recognized:
+    """Recognize a device's model from what it reports: the one rule for every reader (E.47 #3).
+
+    Args:
+        index: The catalog, indexed.
+        seen: What the device's stored sets show (``device_hardware``).
 
     Returns:
         Recognized: The vendor and the model; each ``None`` where none fits.
@@ -166,21 +240,7 @@ def recognize(catalog: ModelCatalog, pid: str | None, sys_object_id: str | None)
     Raises:
         None
     """
-    number = enterprise_number(sys_object_id)
-    vendor = _one(
-        [v for v in catalog.vendors if number is not None and v.enterprise_number == number]
-    )
-    mine = [e for e in catalog.entries if vendor is None or e.vendor_hid == vendor.hid]
-    wanted, oid = fold(pid or ""), sys_object_id or ""
-    for how, found in (
-        (MatchedBy.PID, [e for e in mine if wanted and fold(e.pid) == wanted]),
-        (MatchedBy.ALIAS, [e for e in mine if wanted and wanted in map(fold, e.pid_aliases)]),
-        (MatchedBy.SYS_OBJECT_ID, [e for e in catalog.entries if oid and oid in e.sys_object_ids]),
-    ):
-        if (entry := _one(found)) is not None:
-            maker = vendor or _one([v for v in catalog.vendors if v.hid == entry.vendor_hid])
-            return Recognized(maker, entry, how)
-    return Recognized(vendor)
+    return index.recognize(seen.identity.pid, seen.system.object_id)
 
 
 def model_label(model_name: str | None, pid: str | None) -> str | None:

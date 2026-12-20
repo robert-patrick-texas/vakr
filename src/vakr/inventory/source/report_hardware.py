@@ -26,17 +26,20 @@ Example:
     ('FOC0000A101', None)
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
 from vakr.domain.hardware import StackMember, StackRole
 from vakr.domain.hidden import hidden_problem
+from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
+from vakr.domain.model_catalog import ModelIndex, recognized
 from vakr.domain.object_sets import ENTITY_SET, STACKWISE_SET
 from vakr.domain.observed_identity import device_hardware
 from vakr.domain.set_values import ReadOutcome, StoredSet
 from vakr.inventory.source.kept import stamp
+from vakr.query.hardware_model import model_differences
 
 GROUPS = "device_groups"
 """hirdir's file of device groups, where a stack's row goes."""
@@ -143,3 +146,30 @@ def _text(value: str | None, limit: int) -> str | None:
     # E.41 #19's rule is the same as hirdir's.
     fits = text and len(text) <= limit and text.isprintable() and hidden_problem(text) is None
     return text if fits else None
+
+
+def model_notes(devices: Sequence[Device], sets: Mapping[DeviceId, Mapping[str, StoredSet]],
+                index: ModelIndex) -> list[dict[str, str]]:  # fmt: skip
+    """List where hirdir's model or vendor is not the one that vakr recognizes (E.47 #4, E.49 #6).
+
+    The same differences that the device's hardware view lists, from the same
+    function. The report to hirdir stays as it is (E.47 #5): ``--dry-run`` shows them.
+
+    Args:
+        devices: The devices of the report.
+        sets: Each device's stored hardware sets.
+        index: The catalog, indexed once.
+
+    Returns:
+        list[dict[str, str]]: ``{device, field, declared, observed}`` for each difference.
+
+    Raises:
+        None
+    """
+    out = []
+    for d in devices:
+        found = recognized(index, device_hardware(sets.get(d.id, {})))
+        out += [{"device": d.name, "field": one.field, "declared": one.declared,
+                 "observed": one.observed}
+                for one in model_differences(d.from_source.hardware, found)]  # fmt: skip
+    return out

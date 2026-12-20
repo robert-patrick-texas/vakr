@@ -11,6 +11,7 @@ import {
 	filters,
 	fromDefinition,
 	move,
+	moveTo,
 	newDraft,
 	pinInto,
 	problems,
@@ -128,5 +129,18 @@ describe('pinInto (Pin to dashboard)', () => {
 		expect(pinInto(once, IFACE)).toEqual({ error: 'It is already pinned on NOC.' });
 		const packed = stored(Array.from({ length: LIMITS.widgets }, () => full as WidgetIn));
 		expect(pinInto(packed, IFACE)).toHaveProperty('error');
+	});
+});
+
+describe('moveTo (E.49 #17: the pinned list ordered by number)', () => {
+	it('puts an item at the place its number gives, counting from 1', () => {
+		expect(moveTo(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['d', 'a', 'b', 'c']);
+		expect(moveTo(['a', 'b', 'c', 'd'], 0, 3)).toEqual(['b', 'c', 'a', 'd']);
+	});
+	it('takes a place past either end as that end, and ignores a number that is not whole', () => {
+		expect(moveTo(['a', 'b', 'c'], 0, 99)).toEqual(['b', 'c', 'a']);
+		expect(moveTo(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+		expect(moveTo(['a', 'b', 'c'], 1, Number.NaN)).toEqual(['a', 'b', 'c']);
+		expect(moveTo(['a', 'b', 'c'], 1, 1.5)).toEqual(['a', 'b', 'c']);
 	});
 });

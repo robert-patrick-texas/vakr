@@ -35,7 +35,7 @@ from vakr.domain.dashboard_widgets import Widget
 from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard, Visibility
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.errors import NotFoundError, ValidationError
-from vakr.domain.hidden import hidden_problem
+from vakr.domain.hidden import require_typed_name
 from vakr.domain.ids import AuditEventId, DashboardId, new_id
 from vakr.domain.ownership import API_MANAGED
 from vakr.ports.clock import Clock
@@ -58,8 +58,8 @@ class DashboardDraft:
     refresh_s: int
     widgets: tuple[Widget, ...]
 
-    def refuse_hidden(self, stored: Dashboard | None = None) -> None:
-        """Refuse a character that can't be seen in what an admin names (E.41 #19).
+    def typed(self, stored: Dashboard | None = None) -> DashboardDraft:
+        """Judge what an admin names, and put it in NFC form (E.41 #19, E.49 #29, #30).
 
         A name or title that the stored dashboard has already is not judged again, as
         for inventory edits: a dashboard saved before the rule can still be changed.
@@ -69,19 +69,22 @@ class DashboardDraft:
                 ``None`` for a new one.
 
         Returns:
-            None
+            DashboardDraft: The draft with each new name and title in NFC form.
 
         Raises:
-            ValidationError: If a new name or widget title has one.
+            ValidationError: If a new name or widget title has a character that can't be
+                seen or a look-alike space.
         """
         kept = {w.title for w in stored.widgets} if stored else set()
-        titles = [
-            (f"widgets[{i}].title", w.title, w.title in kept) for i, w in enumerate(self.widgets)
-        ]
         same_name = stored is not None and self.name == stored.name
-        for field, text, was in (("name", self.name, same_name), *titles):
-            if not was and (why := hidden_problem(text)):
-                raise ValidationError(f"{field} {why}", field=field)
+        name = self.name if same_name else require_typed_name(self.name, "name")
+        widgets = []
+        for i, w in enumerate(self.widgets):
+            title = (
+                w.title if w.title in kept else require_typed_name(w.title, f"widgets[{i}].title")
+            )
+            widgets.append(w if title == w.title else replace(w, title=title))
+        return replace(self, name=name, widgets=tuple(widgets))
 
 
 def _audit(uow: MetadataUnitOfWork, action: str, board: Dashboard, at: Dashboard | None,
@@ -175,7 +178,7 @@ class DashboardService:
             DuplicateError: The name is taken (409).
             StorageError: If the metadata store fails.
         """
-        draft.refuse_hidden()
+        draft = draft.typed()
         now = self._clock.now_utc()
         board = Dashboard(new_id(DashboardId), draft.name, draft.description, draft.widgets,
                           draft.refresh_s, API_MANAGED, Visibility.PRIVATE, actor, now, actor,
@@ -213,7 +216,7 @@ class DashboardService:
             stored = uow.dashboards.get(dashboard_id)
             if stored is None:
                 raise NotFoundError("dashboard", dashboard_id)
-            draft.refuse_hidden(stored)
+            draft = draft.typed(stored)
             changed = replace(stored, name=draft.name, description=draft.description,
                               refresh_s=draft.refresh_s, widgets=draft.widgets,
                               updated_by=actor, updated_at=self._clock.now_utc(),

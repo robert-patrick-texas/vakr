@@ -117,7 +117,9 @@ It checks what the services read in `/etc/vakr` at their start: the options, the
 
 It refuses an inventory under `/home`, `/root`, or `/run/user`, and a link to one, because the services' units hide these folders (`ProtectHome=yes`). With `ProtectHome=no` in a drop-in it is only a note.
 
-**What the files alone can't decide is only a note:** an inventory under `/tmp` or `/var/tmp`, which the services don't see but start without, and the API's address, port, and socket folder. A drop-in for the unit, or the host, may make it right. It doesn't check the databases or the ICMP permission: `vakr check health` does.
+**What the files alone can't decide is only a note:** an inventory under `/tmp` or `/var/tmp`, which the services don't see but start without. A drop-in for the unit, or the host, may make it right.
+
+**Whether the API can serve** is checked when systemd says that `vakr-api` runs or is enabled (blueprint E.49). The address must be one of this host's. The port must be free, or held by the running `vakr-api`: vakr reads the owner of a listening socket from the kernel's table, and never binds over it. A port below the host's first unprivileged port (1024 unless `net.ipv4.ip_unprivileged_port_start` says otherwise) needs `CAP_NET_BIND_SERVICE` in a drop-in for the unit. The socket folder must exist, and the `vakr` account must be able to make the socket in it, as its owner and mode say, whoever runs the check; `/run/vakr` is made by systemd-tmpfiles. A problem here exits with 78 ("the API could not serve"), and `vakr check health` warns (`next_start`). Without an answer from systemd, or for a `vakr-api` that neither runs nor is enabled, these stay notes. It doesn't check the databases or the ICMP permission: `vakr check health` does.
 
 What happens next depends on how you update:
 
@@ -473,5 +475,6 @@ During the MVP, telemetry migrations are additive, so a rollback doesn't need a 
 | `certificate verify failed ... issued by '...'` | See [Enterprise TLS inspection](#enterprise-tls-inspection). |
 | `refusing ...: this CA does not meet the strict X.509 profile` or `only the strict X.509 profile rejects it` | Get the CA reissued. If that isn't possible, see [The strict X.509 profile](#the-strict-x509-profile). |
 | `the answer's header took longer than 10 s` | The server, or the proxy for a `CONNECT`, sent its status line and headers too slowly. vakr waits 10 seconds for them (Appendix E.48). Try again later. If it keeps happening, check the proxy. |
+| `the TLS handshake took longer than 10 s` | The server, or a TLS-inspection proxy, did not finish the TLS handshake in time. vakr gives the whole handshake 10 seconds (Appendix E.49). Try again later. If it keeps happening, check the proxy and the server. |
 | `the answer took longer than 60 s` | The server sent the release list too slowly. vakr waits 60 seconds for the whole list (Appendix E.48). Try again later. If it keeps happening, check the proxy. |
 | `proxy refused CONNECT ...: HTTP/1.1 407` | The proxy requires authentication, which vakr doesn't support yet. Ask for an exception for the GitHub hosts, or use `--file`. |

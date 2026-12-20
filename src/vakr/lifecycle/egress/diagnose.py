@@ -36,7 +36,7 @@ from vakr.lifecycle.egress import strict
 from vakr.lifecycle.egress.certinfo import CertificateRejectedError, summarize_der
 from vakr.lifecycle.egress.client import EgressSettings
 from vakr.lifecycle.egress.errors import CertificateVerifyError, EgressError
-from vakr.lifecycle.egress.header_limit import header_within
+from vakr.lifecycle.egress.header_limit import within
 from vakr.lifecycle.egress.peek import peek_presented_certificate
 from vakr.lifecycle.egress.proxy import ProxyEndpoint
 from vakr.lifecycle.egress.report import Diagnosis, Step, render
@@ -82,8 +82,9 @@ def diagnose(
         sock = _connect_steps(host, port, proxy, settings, steps)
         tls = _tls_step(sock, host, port, settings, steps)
     except CertificateVerifyError as exc:
-        verdict = strict.assess(exc, proxy, settings.timeout, settings.context)
-        steps.append(_presented_step(exc, proxy, settings.timeout, verdict.note))
+        verdict = strict.assess(exc, proxy, settings.timeout, settings.context,
+                                settings.header_timeout)  # fmt: skip
+        steps.append(_presented_step(exc, proxy, settings, verdict.note))
         if verdict.strict_only:
             return Diagnosis(url, tuple(steps), strict_hint, strict_profile=True)
         # Expiry or a host-name mismatch is not fixed by trusting another CA.
@@ -152,7 +153,7 @@ def _tls_step(
         CertificateVerifyError: When verification fails.
         EgressError: For other handshake failures.
     """
-    tls = tls_wrap(sock, settings.context, host, port)
+    tls = tls_wrap(sock, settings.context, host, port, settings.header_timeout)
     issuer = _issuer_of(tls.getpeercert(binary_form=True))
     relaxed = "" if settings.strict_x509 else " with the strict X.509 profile relaxed"
     steps.append(Step("tls", True, f"{tls.version()} verified{relaxed}; issuer {issuer}"))
@@ -160,14 +161,14 @@ def _tls_step(
 
 
 def _presented_step(
-    exc: CertificateVerifyError, proxy: ProxyEndpoint | None, timeout: float, note: str
+    exc: CertificateVerifyError, proxy: ProxyEndpoint | None, settings: EgressSettings, note: str
 ) -> Step:
     """Describe a failed verification, naming the certificate the server presented.
 
     Args:
         exc: The verification failure.
         proxy: Proxy used for the failed attempt.
-        timeout: Socket timeout for the peek handshake.
+        settings: The socket timeout, and the time limit of the peek's handshake.
         note: Strict-profile assessment appended to the reason, or ``""``.
 
     Returns:
@@ -178,7 +179,9 @@ def _presented_step(
     """
     detail = f"certificate verify failed: {exc.reason}{note}"
     try:
-        summary = summarize_der(peek_presented_certificate(exc.host, exc.port, proxy, timeout))
+        der = peek_presented_certificate(exc.host, exc.port, proxy, settings.timeout,
+                                         settings.header_timeout)  # fmt: skip
+        summary = summarize_der(der)
     except (EgressError, CertificateRejectedError) as peek_exc:
         return Step("tls", False, f"{detail}; presented certificate unavailable ({peek_exc})")
     return Step(
@@ -211,7 +214,7 @@ def _http_step(tls: ssl.SSLSocket, host: str, path: str, settings: EgressSetting
     try:
         with tls, tls.makefile("rb") as reply:
             tls.sendall(request.encode("ascii"))
-            with header_within(tls, settings.header_timeout):
+            with within(tls, settings.header_timeout):
                 line = reply.readline(1024).decode("latin-1").strip()
     except OSError as exc:
         return Step("http", False, f"no HTTP response: {exc}")

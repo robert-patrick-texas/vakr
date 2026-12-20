@@ -1031,7 +1031,7 @@ def test_cfgm_t16_an_inventory_where_the_services_cannot_look_is_refused(
         None
     """
     units = {"vakr-collector.service": Unit("", "", "", "", protect_home="yes")}
-    monkeypatch.setattr(start_check, "_services", lambda *_args, **_options: units)
+    monkeypatch.setattr(start_check, "services_to_check", lambda *_args, **_options: units)
     path = desk.put("config.toml", V)
     moved = f'{V}[inventory]\nfile = "{desk.paths.root}/home/ops/inv.toml"\n'
     assert desk.edit("config.toml", moved) == 78

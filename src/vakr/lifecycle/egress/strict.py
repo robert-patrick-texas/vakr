@@ -116,7 +116,12 @@ def relaxed_copy(context: ssl.SSLContext) -> ssl.SSLContext:
 
 
 def confirm_relaxed(
-    host: str, port: int, proxy: ProxyEndpoint | None, timeout: float, context: ssl.SSLContext
+    host: str,
+    port: int,
+    proxy: ProxyEndpoint | None,
+    timeout: float,
+    context: ssl.SSLContext,
+    limit: float | None = None,
 ) -> str | None:
     """Handshake with only the strict profile relaxed; diagnosis only, sends no data.
 
@@ -126,6 +131,8 @@ def confirm_relaxed(
         proxy: Proxy used by the failed attempt, or ``None``.
         timeout: Socket timeout in seconds.
         context: The verifying context whose handshake failed.
+        limit: Seconds for the proxy's whole answer to CONNECT and for the whole
+            handshake, each, or ``None`` (E.49).
 
     Returns:
         str | None: ``None`` when the relaxed handshake verifies, otherwise
@@ -138,9 +145,9 @@ def confirm_relaxed(
         relaxed = relaxed_copy(context)
     except ssl.SSLError as exc:
         raise EgressError("tls", f"cannot copy the trust store: {exc}") from exc
-    stream = open_stream(host, port, proxy, timeout)
+    stream = open_stream(host, port, proxy, timeout, limit)
     try:
-        tls = tls_wrap(stream, relaxed, host, port)
+        tls = tls_wrap(stream, relaxed, host, port, limit)
     except CertificateVerifyError as exc:
         return exc.reason
     tls.close()
@@ -152,6 +159,7 @@ def assess(
     proxy: ProxyEndpoint | None,
     timeout: float,
     context: ssl.SSLContext,
+    limit: float | None = None,
 ) -> StrictVerdict:
     """Decide whether a verification failure is caused only by the strict profile.
 
@@ -160,6 +168,7 @@ def assess(
         proxy: Proxy used by the failed attempt.
         timeout: Socket timeout for the confirmation handshake.
         context: The verifying context whose handshake failed.
+        limit: Seconds for the confirmation's CONNECT answer and handshake, each, or ``None``.
 
     Returns:
         StrictVerdict: Not strict-only, without a note, when the failure is
@@ -171,7 +180,7 @@ def assess(
     if not is_strict_only(exc.code, exc.reason):
         return StrictVerdict(False, "", exc.reason)
     try:
-        remaining = confirm_relaxed(exc.host, exc.port, proxy, timeout, context)
+        remaining = confirm_relaxed(exc.host, exc.port, proxy, timeout, context, limit)
     except EgressError as confirm_exc:
         note = f"; strict X.509 profile rule (confirmation failed: {confirm_exc})"
         return StrictVerdict(True, note, exc.reason)

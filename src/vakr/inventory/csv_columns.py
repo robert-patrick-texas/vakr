@@ -16,9 +16,10 @@ formats are validated alike. The cell rules (E.38):
   have a decimal point (E.41);
 - ``managed_by`` states the owner an export saw; an import compares it and
   never changes ownership. ``alias`` is the interface description an export
-  shows for classification, and ``observed_vendor``, ``observed_pid`` and
+  shows for classification, ``observed_vendor``, ``observed_pid`` and
   ``observed_serial_number`` what a device reports of its hardware
-  (ADR-038); an import reads none of them.
+  (ADR-038), and ``observed_catalog_entry_hid`` and ``observed_model`` the
+  model that vakr recognizes (E.49 #1); an import reads none of them.
 
 Dependencies:
     vakr.inventory.parse_devices, parse_annotations: The table parsers.
@@ -68,6 +69,7 @@ DEVICE_COLUMNS: dict[str, Cell] = {
     "discovery_interval": Cell.TEXT, "reachability": Cell.TEXT, "address_family": Cell.TEXT,
     "tags": Cell.LIST, "groups": Cell.LIST, "comment": Cell.TEXT, "observed_vendor": Cell.INFO,
     "observed_pid": Cell.INFO, "observed_serial_number": Cell.INFO,
+    "observed_catalog_entry_hid": Cell.INFO, "observed_model": Cell.INFO,
 }  # fmt: skip
 """Device columns, in the order an export writes them."""
 

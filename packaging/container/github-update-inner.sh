@@ -28,7 +28,7 @@ section "install v$FROM from GitHub (docs/operations/install.md)"
 apt_update && apt_get install --no-install-recommends curl openssh-client ca-certificates
 work=$(mktemp -d) && cd "$work" || exit 1
 base=https://github.com/$REPO/releases/download/v$FROM
-debver=$(sed 's/-rc\./~rc./' <<<"$FROM")
+debver=${FROM/-rc./\~rc.}
 curl -fsSL -O "$base/vakr_${debver}_amd64.deb" -O "$base/SHA256SUMS" -O "$base/SHA256SUMS.sig"
 curl -fsSLO "https://raw.githubusercontent.com/$REPO/v$FROM/packaging/release-signers"
 fp=$(grep -v '^#' release-signers | awk 'NF {print $3, $4}' | ssh-keygen -lf - | awk '{print $2}')
@@ -69,6 +69,7 @@ health=$(vakr check health 2>&1)
 code=$?
 echo "check health (exit $code): ${health:0:200}"
 check "check health is not CRITICAL" test "$code" -ne 2
+# shellcheck disable=SC2016  # bash -c expands it, with its own arguments
 check "the pre-update backup holds no telemetry" \
     bash -c '! tar -tzf "$1" | grep -q telemetry.db' _ "$(newest_backup)"
 check "the collector is installed and disabled" \
@@ -122,6 +123,7 @@ else
     second=$(journalctl -u vakr-update.service --after-cursor "$cursor" --no-pager -o cat)
     grep '^vakr self-update:' <<<"$second"
     check "the second run is a no-op" grep -Eq 'up-to-date|up to date' <<<"$second"
+    # shellcheck disable=SC2016  # bash -c expands it, with its own arguments
     check "the second run installs nothing" bash -c '! grep -q update.install.start <<<"$1"' _ "$second"
 fi
 

@@ -79,7 +79,7 @@ def test_mig002_observed_hardware_keeps_every_device_and_runs_once(tmp_path: Pat
     again = metadata_migrations(db).migrate()
 
     assert [m.name for m in applied] == ["observed_hardware", "model_catalog",
-                                         "description_keywords"]  # fmt: skip
+                                         "description_keywords", "operation_cancelled"]  # fmt: skip
     assert again == ()
     assert raw_rows(db, DEVICES) == before
     assert len(before) == 2

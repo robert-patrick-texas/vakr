@@ -28,6 +28,7 @@ from datetime import datetime
 
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
+from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
@@ -42,8 +43,9 @@ from vakr.query.detail import (
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_rows import Seen, device_row, shown
 from vakr.query.evidence import collector_state
-from vakr.query.hardware import with_observed
-from vakr.query.interface_rows import interface_row, order_key, pinged
+from vakr.query.hardware_rows import with_observed
+from vakr.query.interface_order import order_key
+from vakr.query.interface_rows import interface_row, pinged
 from vakr.query.interface_status import down_statuses
 from vakr.query.labels import quality_words
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
@@ -102,6 +104,7 @@ class StatusQueries:
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
         self._replication = replication
+        self._catalog = CatalogWatch()  # one copy for every list (E.49 #1)
 
     def device_list(self, request: DeviceListRequest | None = None) -> DeviceListView:
         """Return one page of the device list in 7.7 order (or the requested sort).
@@ -126,7 +129,7 @@ class StatusQueries:
         matching = ordered((r for r in rows if matches(r, request)), request.sort)
         page = matching[request.offset : request.offset + request.limit]
         return DeviceListView(
-            rows=with_observed(self._metadata, page),
+            rows=with_observed(self._metadata, page, self._catalog),
             total=len(matching),
             offset=request.offset,
             limit=request.limit,
@@ -159,7 +162,7 @@ class StatusQueries:
             inv, interfaces, truncated = read_detail_inventory(uow, device, cap, base)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, device.id)
         row, seen = self._row(device, inv, snap, now)
-        row = with_observed(self._metadata, [row])[0]
+        row = with_observed(self._metadata, [row], self._catalog)[0]
         best = shown(seen)
         states, problem = {}, snap.detail
         if best.collector is not None and snap.available:

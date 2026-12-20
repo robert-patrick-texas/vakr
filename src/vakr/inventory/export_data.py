@@ -36,6 +36,7 @@ from vakr.domain.enums import InterfaceLifecycle, ManagedByKind
 from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Site
+from vakr.domain.model_catalog import ModelIndex, model_label, recognized
 from vakr.domain.observed_identity import HARDWARE_SETS, device_hardware
 from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.domain.region_tree import RegionTree
@@ -163,19 +164,24 @@ def _observed(uow: MetadataUnitOfWork, devices: Sequence[StoredDevice]
         devices: The exported devices: at most 5,000 (E.26).
 
     Returns:
-        dict[DeviceId, dict[str, str | None]]: ``observed_vendor``, ``observed_pid`` and
-        ``observed_serial_number`` of each device.
+        dict[DeviceId, dict[str, str | None]]: ``observed_vendor``, ``observed_pid``,
+        ``observed_serial_number``, and the model that vakr recognizes from the catalog,
+        read once (``observed_catalog_entry_hid``, ``observed_model``; E.49 #1), of each device.
 
     Raises:
         StorageError: If the store cannot be read.
     """
     ids = [d.device.id for d in devices]
-    stored = stored_sets(uow, ids, HARDWARE_SETS)
+    stored, index = stored_sets(uow, ids, HARDWARE_SETS), ModelIndex(uow.model_catalog.load())
     found: dict[DeviceId, dict[str, str | None]] = {}
     for device_id in ids:
-        i = device_hardware(stored.get(device_id, {})).identity
+        seen = device_hardware(stored.get(device_id, {}))
+        i, model = seen.identity, recognized(index, seen).entry
         found[device_id] = {"observed_vendor": i.vendor, "observed_pid": i.pid,
-                            "observed_serial_number": i.serial_number}  # fmt: skip
+                            "observed_serial_number": i.serial_number,
+                            "observed_catalog_entry_hid": str(model.hid) if model else None,
+                            "observed_model": model_label(model.model_name, model.pid)
+                            if model else None}  # fmt: skip
     return found
 
 

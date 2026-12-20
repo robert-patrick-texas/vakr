@@ -16,8 +16,8 @@ from vakr.domain.model_catalog import (
     CatalogVendor,
     MatchedBy,
     ModelCatalog,
+    ModelIndex,
     model_label,
-    recognize,
 )
 
 CISCO = CatalogVendor(UUID(int=1), "Cisco", ("Cisco Systems Inc",), 9)
@@ -28,6 +28,7 @@ C9200 = CatalogEntry(UUID(int=12), CISCO.hid, "C9200-24T", sys_object_ids=("1.3.
 SAME_PID = CatalogEntry(UUID(int=13), ARISTA.hid, "C9300-48P")
 CATALOG = ModelCatalog((CISCO, ARISTA), (C9300, C9200, SAME_PID))
 OID = "1.3.6.1.4.1.9.1.2494"
+INDEX = ModelIndex(CATALOG)
 
 
 def test_e47_pid_first_without_case_within_the_vendor() -> None:
@@ -42,7 +43,7 @@ def test_e47_pid_first_without_case_within_the_vendor() -> None:
     Raises:
         None
     """
-    found = recognize(CATALOG, " c9300-48p ", "1.3.6.1.4.1.9.1.9999")
+    found = INDEX.recognize(" c9300-48p ", "1.3.6.1.4.1.9.1.9999")
     assert (found.entry, found.vendor, found.matched_by) == (C9300, CISCO, MatchedBy.PID)
 
 
@@ -58,10 +59,10 @@ def test_e47_alias_then_sys_object_id() -> None:
     Raises:
         None
     """
-    assert recognize(CATALOG, "C9300-48P-E", OID).matched_by is MatchedBy.ALIAS
-    by_oid = recognize(CATALOG, None, "1.3.6.1.4.1.9.1.2600")
+    assert INDEX.recognize("C9300-48P-E", OID).matched_by is MatchedBy.ALIAS
+    by_oid = INDEX.recognize(None, "1.3.6.1.4.1.9.1.2600")
     assert (by_oid.entry, by_oid.matched_by) == (C9200, MatchedBy.SYS_OBJECT_ID)
-    unknown_pid = recognize(CATALOG, "WS-C3850", OID)
+    unknown_pid = INDEX.recognize("WS-C3850", OID)
     assert (unknown_pid.entry, unknown_pid.matched_by) == (C9300, MatchedBy.SYS_OBJECT_ID)
 
 
@@ -77,7 +78,7 @@ def test_e47_never_a_guess() -> None:
     Raises:
         None
     """
-    found = recognize(CATALOG, "C9300-48P", None)
+    found = INDEX.recognize("C9300-48P", None)
     assert (found.entry, found.vendor, found.matched_by) == (None, None, None)
 
 
@@ -93,9 +94,9 @@ def test_e47_vendor_by_arc_without_a_model() -> None:
     Raises:
         None
     """
-    found = recognize(CATALOG, "DCS-7050", "1.3.6.1.4.1.30065.1.1")
+    found = INDEX.recognize("DCS-7050", "1.3.6.1.4.1.30065.1.1")
     assert (found.vendor, found.entry) == (ARISTA, None)
-    assert recognize(ModelCatalog(), "C9300-48P", OID) == recognize(CATALOG, None, None)
+    assert ModelIndex(ModelCatalog()).recognize("C9300-48P", OID) == INDEX.recognize(None, None)
 
 
 def test_e47_vendor_of_model_where_arc_is_unknown() -> None:
@@ -110,7 +111,7 @@ def test_e47_vendor_of_model_where_arc_is_unknown() -> None:
     Raises:
         None
     """
-    assert recognize(CATALOG, "C9200-24T", None).vendor == CISCO
+    assert INDEX.recognize("C9200-24T", None).vendor == CISCO
 
 
 def test_e47_model_label() -> None:

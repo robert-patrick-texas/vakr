@@ -1,11 +1,7 @@
-"""Interface-table rows and their order for the device screen (TUI-005, TUI-006, RATE-008..010).
+"""Interface-table rows for the device screen and the lists (TUI-005, RATE-008..010).
 
-Order (E.42 decision 4), by rank: High priority; Primary that is sticky or
-a WAN circuit, by a mark or by its description; other Primary; Other.
-Inside a rank, sticky interfaces come first, then WAN circuits; then the
-operator's ``display_rank``; then the name in natural order (``Gi1/0/2``
-before ``Gi1/0/10``); then the interface UUID, so the order is total.
-``ifIndex`` never decides anything (invariant 6).
+The rows' order is ``vakr.query.interface_order``'s, the one order of every
+list (E.42 #4, E.49 #9).
 
 Utilization is shown only against a known capacity, one for each direction,
 and the row names each (RATE-008); without one it is "—" with the reason,
@@ -15,7 +11,7 @@ a first sample (RATE-004, 18.3). An interface of a Ping device says
 "Ping: SNMP not polled" in its state: its samples stop by intent (E.44).
 
 Dependencies:
-    vakr.query.interface_capacity, vakr.logic.natural: Denominator and name order.
+    vakr.query.interface_capacity, interface_order: Denominator and the name shown.
     vakr.query.labels, text, views: Words, formats, and models.
 
 Safety:
@@ -30,13 +26,11 @@ from dataclasses import replace
 from typing import NamedTuple
 
 from vakr.domain.enums import AdminState, Freshness, IfAdminStatus, IfOperStatus, InterestClass
-from vakr.domain.interest import interest_rank
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
 from vakr.domain.state import CurrentInterfaceState
 from vakr.logic.capacity import Capacity
-from vakr.logic.natural import natural_key
 from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.query.detail_views import InterfaceRow
 from vakr.query.interface_capacity import (
@@ -45,12 +39,12 @@ from vakr.query.interface_capacity import (
     no_capacity_reason,
     utilization,
 )
+from vakr.query.interface_order import display_name
 from vakr.query.interface_status import int_status
 from vakr.query.labels import if_state_text, mark_stale, rate_gap_reason
 from vakr.query.text import age_text, bits_per_second, packets_per_second
 from vakr.query.views import DASH, Reading, missing
 
-type OrderKey = tuple[int, bool, bool, tuple[int, int], tuple[tuple[str | int, ...], str], str]
 PING_STATE = "Ping: SNMP not polled"
 """An interface's state while its device is in the Ping state (E.44 #5)."""
 
@@ -68,46 +62,6 @@ def pinged(device: Device | None) -> bool:
         None
     """
     return device is not None and device.admin_state is AdminState.PING
-
-
-def display_name(interface: Interface) -> str:
-    """Return the name an operator knows the interface by.
-
-    Args:
-        interface: The interface.
-
-    Returns:
-        str: ``ifName``, else ``ifDescr``, else ``"(no name)"``.
-
-    Raises:
-        None
-    """
-    return interface.if_name or interface.if_descr or "(no name)"
-
-
-def order_key(interface: Interface) -> OrderKey:
-    """Return the TUI-006 sort key: rank of the tier, sticky, WAN, display rank, name, UUID.
-
-    Args:
-        interface: The interface.
-
-    Returns:
-        OrderKey: Smaller sorts first.
-
-    Raises:
-        None
-    """
-    a, said = interface.annotation, interface.from_description
-    sticky, wan = a.sticky or said.sticky, interface.on_wan_page
-    rank = (0, a.display_rank) if a.display_rank is not None else (1, 0)
-    return (
-        interest_rank(interface.interest, pinned=sticky or wan),
-        not sticky,
-        not wan,
-        rank,
-        natural_key(display_name(interface)),
-        str(interface.id),
-    )
 
 
 def markers_of(interface: Interface) -> tuple[str, ...]:

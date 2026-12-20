@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId
+from vakr.domain.model_catalog import ModelIndex
 from vakr.domain.set_values import StoredSet
 from vakr.domain.source import FromSource
 from vakr.inventory.planning import device_context
@@ -45,6 +46,7 @@ class SetContext:
         stored: Its stored sets by name.
         rules: The sets, ``entity-physical`` first.
         policy: The collection rules, for ``object_sets_exclude``.
+        models: The catalog, indexed, for the model that vakr recognizes (E.49 #3).
     """
 
     facts: InterfaceFacts
@@ -52,6 +54,7 @@ class SetContext:
     stored: Mapping[str, StoredSet]
     rules: tuple[SetRule, ...]
     policy: Policy
+    models: ModelIndex | None = None
 
 
 class SetReadingService(InventoryService):
@@ -71,15 +74,15 @@ class SetReadingService(InventoryService):
             StorageError: If the store cannot be read.
         """
         with self._lock:
-            policy = self._inputs.policy
+            policy, models = self._inputs.policy, self._inputs.models
         with self._factory() as uow:
             device = uow.devices.get(device_id)
             if device is None:
                 raise NotFoundError("device", device_id)
             stored = uow.inventory_values.sets([device_id]).get(device_id, {})
-            ctx = device_context(uow, device, stored)
+            ctx = device_context(uow, device, stored, models)
         facts = InterfaceFacts(ctx.name, ctx.address, ctx.site, ctx.tags, ctx.groups)
-        return SetContext(facts, device.from_source, stored, packaged_sets(), policy)
+        return SetContext(facts, device.from_source, stored, packaged_sets(), policy, models)
 
     def record_sets(
         self, device_id: DeviceId, reads: Sequence[StoredSet], drop: Sequence[str]

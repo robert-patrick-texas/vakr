@@ -1,14 +1,18 @@
-"""Characters that a name can't show, refused where a person types one (Appendix E.41 #19).
+"""Names as a person types them: one stored form, and no character that misleads (E.41 #19, E.49).
 
 A network team tells sites, devices and circuits apart by their names. A character that
 shows nothing, such as U+200B, makes two different names look the same, and a
 text-direction character such as U+202E shows a name in another order than the stored
-one. So a reader could act on the wrong device. Every way in for a typed name uses this
-one check: `inventory.toml` and imports, the API and the web UI, account display names,
-and dashboard names and titles. Records don't check it, so a stored name still loads.
+one. So does a space other than U+0020, such as the no-break space U+00A0, and so does
+the same letter written in two Unicode forms (``ü`` as one code point, or as ``u`` and a
+combining mark). So a reader could act on the wrong device. Every way in for a typed
+name uses ``typed_name``: `inventory.toml` and imports, the API and the web UI, account
+display names, and dashboard names and titles. It gives the name in NFC form and refuses
+both kinds of character. Records don't check it, so a stored name still loads.
 
 Dependencies:
-    unicodedata: The category of each character.
+    unicodedata: The category of each character, and NFC.
+    vakr.domain.errors: The refusal of ``require_typed_name``.
 
 Safety:
     Pure. The reason names a character by its code, never shows it.
@@ -18,9 +22,15 @@ Example:
     True
     >>> hidden_problem("dal" + chr(0x200B) + "1")
     "must not contain U+200B, a character that can't be seen"
+    >>> typed_name("edge" + chr(0xA0) + "1")[1]
+    'must not contain U+00A0 (no-break space): use a plain space'
+    >>> typed_name("Zu" + chr(0x308) + "rich") == ("Z" + chr(0xFC) + "rich", None)
+    True
 """
 
 import unicodedata
+
+from vakr.domain.errors import ValidationError
 
 _UNSEEN = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 """Unicode categories that show nothing in a name: controls, format characters such as
@@ -58,3 +68,66 @@ def hidden_problem(text: str) -> str | None:
         if char in _SHOWS_NOTHING or unicodedata.category(char) in _UNSEEN:
             return f"must not contain U+{ord(char):04X}, a character that can't be seen"
     return None
+
+
+def same_form(text: str) -> str:
+    """Return a name in the one form that vakr compares names in: NFC (E.49 #31).
+
+    A name stored before E.49, or from hirdir, may be in another form; comparing
+    both sides in NFC finds it by the name a file gives.
+
+    Args:
+        text: A name.
+
+    Returns:
+        str: The name in NFC form.
+
+    Raises:
+        None
+    """
+    return unicodedata.normalize("NFC", text)
+
+
+def typed_name(text: str) -> tuple[str, str | None]:
+    """Return a typed name in NFC form, and why it is refused, if it is (E.41 #19, E.49 #29, #30).
+
+    NFC gives one name one stored form, so a check of its length or of a name already taken
+    sees ``Zürich`` typed either way as one name. A space other than U+0020 (Unicode
+    category Zs) looks like a plain space, so it is refused too.
+
+    Args:
+        text: The name as typed, trimmed. A stored name that an edit keeps is not passed.
+
+    Returns:
+        tuple[str, str | None]: The name in NFC form, and the reason, or ``None``.
+
+    Raises:
+        None
+    """
+    name = same_form(text)  # the reason names a character as typed
+    if why := hidden_problem(text):
+        return name, why
+    for char in text:
+        if char != " " and unicodedata.category(char) == "Zs":
+            kind = unicodedata.name(char, "space").lower()
+            return name, f"must not contain U+{ord(char):04X} ({kind}): use a plain space"
+    return name, None
+
+
+def require_typed_name(text: str, field: str) -> str:
+    """Return a typed name in NFC form, or refuse it, naming the field (E.41 #19, E.49 #29).
+
+    Args:
+        text: The name as typed, trimmed.
+        field: The field, for the message, such as ``display_name``.
+
+    Returns:
+        str: The name in NFC form.
+
+    Raises:
+        ValidationError: If ``typed_name`` refuses it.
+    """
+    name, why = typed_name(text)
+    if why:
+        raise ValidationError(f"{field} {why}", field=field)
+    return name

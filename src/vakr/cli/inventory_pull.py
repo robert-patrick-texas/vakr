@@ -13,6 +13,7 @@ Example:
 """
 
 import argparse
+import logging
 import sys
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
@@ -30,7 +31,7 @@ from vakr.cli.node_guard import refused_on_peer
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
-from vakr.inventory.source.catalog import keep_catalog
+from vakr.inventory.source.catalog import keep_catalog, over_lines
 from vakr.inventory.source.kept import stamp
 from vakr.inventory.source.pull import PullError, failed, pull
 from vakr.inventory.source.records import Bundle
@@ -42,6 +43,7 @@ from vakr.query.settings import zone_from_config
 from vakr.query.text import display_zone, local_time
 
 NO_SOURCE = 'no inventory source; set inventory.source.kind = "hirdir" first'
+_LOG = logging.getLogger(__name__)
 
 
 def register_source(actions: SubParsers) -> None:
@@ -103,7 +105,8 @@ def run_pull(args: argparse.Namespace) -> int:
         if args.json:
             emit(args, [], {"pulled": False, "error": str(exc)})
         return EXIT_INVALID
-    data = {"pulled": True, "generated_at": stamp(bundle.generated_at), **_counts(bundle)}
+    data = {"pulled": True, "generated_at": stamp(bundle.generated_at), **_counts(bundle),
+            "catalog_over": {name: count for name, count, _ in bundle.catalog_over}}  # fmt: skip
     emit(args, [pulled_text(bundle, config), "see what it would change: vakr inventory plan"], data)
     return EXIT_OK
 
@@ -111,7 +114,8 @@ def run_pull(args: argparse.Namespace) -> int:
 def pull_now(config: EffectiveConfig, settings: SourceSettings, actor: str | None = None) -> Bundle:
     """Get the bundle with the token and the HTTPS settings of this node, and keep it.
 
-    A bundle with a model catalog replaces vakr's copy in ``metadata.db`` (E.47 #2).
+    A bundle with a model catalog replaces vakr's copy in ``metadata.db`` (E.47 #2). A
+    catalog over a limit leaves the copy as it was, with a warning (E.49 #5).
 
     Args:
         config: The effective configuration.
@@ -133,6 +137,10 @@ def pull_now(config: EffectiveConfig, settings: SourceSettings, actor: str | Non
     except (CredentialError, EgressError) as exc:
         raise failed(paths.state_dir, SystemClock(), str(exc)) from None
     bundle = pull(settings, token, egress, paths.state_dir, SystemClock())
+    if bundle.catalog_over:  # counts only: no text from the bundle (E.49 #5)
+        _LOG.warning("catalog over a limit (%s); kept the last copy",
+                     ", ".join(f"{name} {count:,}" for name, count, _ in bundle.catalog_over),
+                     extra={"event_id": "inventory.source.catalog_skipped"})  # fmt: skip
     if bundle.catalog is not None:
         store = require_store()
         try:
@@ -151,14 +159,15 @@ def pulled_text(bundle: Bundle, config: EffectiveConfig) -> str:
         config: The effective configuration, for the master time zone (TIME-002).
 
     Returns:
-        str: One line.
+        str: One line, then a warning for a catalog over a limit (E.49 #5).
 
     Raises:
         None
     """
     said = ", ".join(f"{n} {kind if n != 1 else kind[:-1]}" for kind, n in _counts(bundle).items())
     when = local_time(bundle.generated_at, display_zone(zone_from_config(config)))
-    return f"{bundle.producer} {bundle.version}, bundle of {when}: {said}"
+    return "\n".join([f"{bundle.producer} {bundle.version}, bundle of {when}: {said}",
+                      *over_lines(bundle.catalog_over)])  # fmt: skip
 
 
 def _counts(bundle: Bundle) -> dict[str, int]:

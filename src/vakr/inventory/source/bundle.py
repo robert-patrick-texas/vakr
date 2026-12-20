@@ -38,6 +38,7 @@ from typing import NoReturn
 from vakr.domain.model_catalog import MAX_CATALOG_ENTRIES, MAX_CATALOG_VENDORS
 from vakr.domain.regions import MAX_REGIONS
 from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES, MAX_SITES
+from vakr.inventory.source.catalog import LISTS as CATALOG_LISTS
 from vakr.inventory.source.catalog import read_catalog
 from vakr.inventory.source.circuits import read_circuits
 from vakr.inventory.source.devices import read_devices, read_tombstones
@@ -99,7 +100,7 @@ def read_bundle(data: bytes) -> Bundle:
     if by is None:
         raise top.error("producer", "is missing or empty")
     by.note_unknown(PRODUCER_FIELDS)
-    _read_keys(top)
+    over = _read_keys(top)
     operators = read_operators(top)
     return Bundle(
         producer=system(by, "system"),
@@ -113,7 +114,8 @@ def read_bundle(data: bytes) -> Bundle:
         devices=read_devices(top, {one.id: one.label for one in operators}),
         circuits=read_circuits(top),
         tombstones=read_tombstones(top),
-        catalog=read_catalog(top),
+        catalog=None if over else read_catalog(top),
+        catalog_over=over,
         unknown=tuple(seen.unknown),
         contract_version=version,
     )
@@ -201,22 +203,28 @@ def _require_version(top: Row) -> str:
     return version
 
 
-def _read_keys(top: Row) -> None:
+def _read_keys(top: Row) -> tuple[tuple[str, int, int], ...]:
     """Gather the keys of the records, so that a reference can be checked.
 
     Args:
         top: The bundle; its ``seen.ids`` is filled.
 
     Returns:
-        None
+        tuple[tuple[str, int, int], ...]: Each list of the catalog that holds more than
+        vakr takes, with its count and its limit. The pull then keeps its last copy of the
+        catalog and takes the rest (E.49 #5): the bundle's size bounds what was parsed.
 
     Raises:
-        BundleError: If a list holds too many records, or a key stands twice.
+        BundleError: If another list holds too many records, or a key stands twice.
     """
     hids: set[str] = set()
+    over = []
     for name in NAMED:
-        if len(top.items(name)) > MAX_RECORDS.get(name, MAX_BUNDLE_BYTES):
-            raise top.error(name, f"holds more than {MAX_RECORDS[name]:,} records")
+        if (count := len(top.items(name))) > MAX_RECORDS.get(name, MAX_BUNDLE_BYTES):
+            if name not in CATALOG_LISTS:
+                raise top.error(name, f"holds more than {MAX_RECORDS[name]:,} records")
+            over.append((name, count, MAX_RECORDS[name]))
+            continue
         ids: set[str] = set()
         for row in top.rows(name):
             key = row.required("id", MAX_ID)
@@ -230,6 +238,7 @@ def _read_keys(top: Row) -> None:
                 raise row.error("hid", "is the key of an earlier record too")
             hids.add(shared)
         top.seen.ids[name] = frozenset(ids)
+    return tuple(over)
 
 
 def check_pull(bundle: Bundle, audience: str) -> None:

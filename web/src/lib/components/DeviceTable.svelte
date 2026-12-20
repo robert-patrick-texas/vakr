@@ -9,13 +9,14 @@ age). Values from stale evidence say "(stale)" in text; a missing value
 says why. `onSelect` adds a labelled checkbox per row for bulk changes
 (E.37): every device takes a state (ADR-040); the API refuses a move or a
 retirement of a device that a file or hirdir manages (META-020). `hardware` adds the vendor,
-PID and serial number that the device reports (ADR-038, E.46 #67).
+PID and serial number that the device reports (ADR-038, E.46 #67), and the model that vakr
+recognizes from the catalog, which links to the list of that model (E.49 #1, #2).
 
 Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 -->
 <script lang="ts">
 	import type { DeviceRow } from '#lib/api/types.ts';
-	import { deviceHref } from '#lib/links.ts';
+	import { deviceHref, modelHref } from '#lib/links.ts';
 	import DataTable from './DataTable.svelte';
 	import Link from './Link.svelte';
 	import ReadingText from './ReadingText.svelte';
@@ -32,7 +33,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		selected?: string[];
 		/** Adds the selection column; called when a row's checkbox changes. */
 		onSelect?: (row: DeviceRow, on: boolean) => void;
-		/** Adds the vendor, PID and serial number that the device reports. */
+		/** Adds the vendor, PID and serial number that the device reports, and the model. */
 		hardware?: boolean;
 	}
 
@@ -97,6 +98,11 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 {#snippet vendor(r: DeviceRow)}{@render observed(r.observed_vendor)}{/snippet}
 {#snippet pid(r: DeviceRow)}{@render observed(r.observed_pid)}{/snippet}
 {#snippet serial(r: DeviceRow)}{@render observed(r.observed_serial_number)}{/snippet}
+{#snippet model(r: DeviceRow)}
+	{#if r.observed_catalog_entry_hid && r.observed_model}
+		<Link href={modelHref(r.observed_catalog_entry_hid)}>{@render observed(r.observed_model)}</Link>
+	{:else}{@render observed(r.observed_model)}{/if}
+{/snippet}
 
 <!-- The table builds its columns once, so a change of `hardware` builds a new one. -->
 {#key hardware}
@@ -130,7 +136,8 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 				? [
 						{ id: 'vendor', header: 'Vendor', cell: vendor },
 						{ id: 'pid', header: 'PID', cell: pid },
-						{ id: 'serial', header: 'Serial', cell: serial }
+						{ id: 'serial', header: 'Serial', cell: serial },
+						{ id: 'model', header: 'Model', cell: model }
 					]
 				: []),
 			{

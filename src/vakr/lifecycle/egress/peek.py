@@ -31,11 +31,11 @@ import ssl
 
 from vakr.lifecycle.egress.errors import EgressError
 from vakr.lifecycle.egress.proxy import ProxyEndpoint
-from vakr.lifecycle.egress.transport import open_stream
+from vakr.lifecycle.egress.transport import open_stream, tls_wrap
 
 
 def peek_presented_certificate(
-    host: str, port: int, proxy: ProxyEndpoint | None, timeout: float
+    host: str, port: int, proxy: ProxyEndpoint | None, timeout: float, limit: float | None = None
 ) -> bytes:
     """Return the DER leaf certificate presented by ``host:port``, unverified.
 
@@ -47,6 +47,8 @@ def peek_presented_certificate(
         port: Server port.
         proxy: Proxy to tunnel through, exactly as the failed attempt did.
         timeout: Socket timeout in seconds.
+        limit: Seconds for the proxy's whole answer to CONNECT and for the whole
+            handshake, each, or ``None`` (E.49).
 
     Returns:
         bytes: DER-encoded certificate.
@@ -55,16 +57,12 @@ def peek_presented_certificate(
         EgressError: From the DNS, TCP, or proxy step, step ``"tls"`` when
             the handshake fails, or when no certificate was presented.
     """
-    stream = open_stream(host, port, proxy, timeout)
+    stream = open_stream(host, port, proxy, timeout, limit)
     peek_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     peek_context.check_hostname = False
     peek_context.verify_mode = ssl.CERT_NONE
-    try:
-        with peek_context.wrap_socket(stream, server_hostname=host) as tls:
-            der = tls.getpeercert(binary_form=True)
-    except (ssl.SSLError, OSError) as exc:
-        stream.close()
-        raise EgressError("tls", f"handshake with {host}:{port} failed: {exc}") from exc
+    with tls_wrap(stream, peek_context, host, port, limit) as tls:
+        der = tls.getpeercert(binary_form=True)
     if not der:
         raise EgressError("tls", f"{host}:{port} presented no certificate")
     return der

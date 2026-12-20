@@ -34,7 +34,7 @@ from urllib.parse import urljoin, urlsplit
 
 from vakr.lifecycle.egress.body import read_whole, stream_to
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError, shown_url
-from vakr.lifecycle.egress.header_limit import header_within
+from vakr.lifecycle.egress.header_limit import within
 from vakr.lifecycle.egress.proxy import ProxyPolicy
 from vakr.lifecycle.egress.transport import open_stream, tls_wrap
 
@@ -56,9 +56,9 @@ class EgressSettings:
         strict_x509: Whether ``context`` enforces the strict X.509 profile.
         total_timeout: Seconds that reading one in-memory answer may take as a whole;
             ``None`` bounds each read alone.
-        header_timeout: Seconds from the end of a request until its answer's status line
-            and every header are in, and the same for a proxy's CONNECT answer; ``None``
-            bounds each read alone.
+        header_timeout: Seconds for each step that waits on the peer: a proxy's answer to
+            CONNECT, the whole TLS handshake (E.49 #23), and an answer's status line and
+            headers from the end of its request; ``None`` bounds each read alone.
     """
 
     context: ssl.SSLContext
@@ -139,9 +139,9 @@ class _VerifiedConnection(http.client.HTTPSConnection):
             EgressError: From whichever step fails.
         """
         proxy = self._settings.proxies.proxy_for(self.host, self.port)
-        raw = open_stream(self.host, self.port, proxy, self._settings.timeout,
-                          self._settings.header_timeout)  # fmt: skip
-        self.sock = tls_wrap(raw, self._settings.context, self.host, self.port)
+        s = self._settings
+        raw = open_stream(self.host, self.port, proxy, s.timeout, s.header_timeout)
+        self.sock = tls_wrap(raw, s.context, self.host, self.port, s.header_timeout)
 
 
 class HttpsClient:
@@ -277,7 +277,7 @@ class HttpsClient:
             sent = {"User-Agent": self.settings.user_agent, **headers}
             try:
                 conn.request(method, target, body, sent)
-                with header_within(conn.sock, self.settings.header_timeout):
+                with within(conn.sock, self.settings.header_timeout):
                     reply = conn.getresponse()
             except (OSError, http.client.HTTPException) as exc:
                 conn.close()

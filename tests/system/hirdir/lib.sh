@@ -62,7 +62,16 @@ in_hirdir() {
     [ -n "$3" ] && [ "$(hirdir seen | awk -F'\t' -v name="$1" -v field="$2" '$1 == name {print $field}' | tail -1)" = "$3" ]
 }
 sync_once() {
-    # sync_once NODE: what the timer starts. systemd allows five starts in 10 s.
+    # sync_once NODE: what the timer starts. systemd allows five starts in 10 s. A start
+    # while a run is still going, such as one the timer began, joins that run and pulls
+    # nothing new, so wait up to 60 s for it to end first.
+    local _
+    for _ in $(seq 60); do
+        case $(on "$1" systemctl show --property=ActiveState --value "$UNIT") in
+            activating | deactivating) sleep 1 ;;
+            *) break ;;
+        esac
+    done
     on "$1" systemctl reset-failed "$UNIT" 2>/dev/null
     on "$1" systemctl start "$UNIT"
 }

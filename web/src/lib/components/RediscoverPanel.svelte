@@ -1,6 +1,6 @@
 <!--
 @component
-"Rediscover now" on the device page (DISC-003, DISC-010; admins only, E.31, E.32).
+"Discover now" on the device page (DISC-003, DISC-010; operators and admins, E.32, E.48).
 
 The button asks vakr-api for a manual rediscovery and gets the operation
 back at once; the page then follows it every 2 s while it is queued or
@@ -10,7 +10,7 @@ The newest operation of the device is shown even when someone else
 started it, and the button stays disabled while one is active, so a
 second click never queues a second walk. The request carries the CSRF
 token and is never retried; the API checks the role again. The parent
-renders this only for admins.
+renders this only for operators and admins.
 
 Example: `<RediscoverPanel deviceId={id} />`
 -->
@@ -53,7 +53,7 @@ Example: `<RediscoverPanel deviceId={id} />`
 			refusal = null;
 			followId = answer.id;
 			client.setQueryData(['operation', answer.id], answer);
-			announce('Rediscovery requested');
+			announce('Discovery requested');
 		},
 		onError: (error: unknown) => {
 			refusal = explain(error);
@@ -69,6 +69,7 @@ Example: `<RediscoverPanel deviceId={id} />`
 			seenActive = false;
 			announce(outcomeText(op));
 			void client.invalidateQueries({ queryKey: ['device', deviceId] });
+			void client.invalidateQueries({ queryKey: ['device-hardware', deviceId] });
 			void client.invalidateQueries({ queryKey: ['device-interfaces', deviceId] });
 			void client.invalidateQueries({ queryKey: ['operations'] });
 		}
@@ -82,7 +83,8 @@ Example: `<RediscoverPanel deviceId={id} />`
 	 */
 	function explain(error: unknown): string {
 		if (!(error instanceof ApiFailure)) return 'The request failed.';
-		if (error.kind === 'forbidden') return 'Permission denied: only an admin may rediscover.';
+		if (error.kind === 'forbidden')
+			return 'Permission denied: only an operator or an admin may discover.';
 		if (error.kind === 'conflict') return `Not possible: ${error.message}.`;
 		if (error.kind === 'unavailable')
 			return `vakr-api is unavailable: ${error.message}. Nothing was queued.`;
@@ -113,7 +115,7 @@ Example: `<RediscoverPanel deviceId={id} />`
 		disabled={ask.isPending || (op !== null && isActive(op))}
 		onclick={() => ask.mutate()}
 	>
-		Rediscover now
+		Discover now
 	</button>
 	{#if refusal}<p class="notice notice-amber" role="alert">{refusal}</p>{/if}
 </section>

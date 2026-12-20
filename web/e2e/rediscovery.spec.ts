@@ -1,6 +1,6 @@
 /**
- * Manual rediscovery in the web UI: admins only, immediate answer, followed to the end
- * (DISC-003, DISC-010, API-011, DISC-T03, SEC-006).
+ * Discover now in the web UI: operators and admins, immediate answer, followed to the end,
+ * and the device list's bulk action, all or none (DISC-003, DISC-010, API-011, DISC-T03, E.48).
  *
  * The e2e harness runs no collector, so the progress test answers the
  * request and the operation reads itself (queued, running, succeeded); the
@@ -73,24 +73,40 @@ async function answerOperations(page: Page, device: string): Promise<string[]> {
 	return served;
 }
 
-test('SEC-006: an operator sees no Rediscover button', async ({ page }) => {
-	await signIn(page, OPERATOR);
-	await page.goto(`/devices/${fixtures().devices['core1']}`);
-	await settled(page);
-	await expect(page.getByRole('heading', { level: 1, name: 'core1' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Rediscover now' })).toHaveCount(0);
-	await expect(page.getByTestId('rediscovery')).toHaveCount(0);
-});
-
-test('DISC-010: an admin requests, the page follows the operation to its result', async ({
+test('E.48: an operator discovers the selected devices; a refusal names each one', async ({
 	page
 }) => {
-	await signIn(page);
+	await signIn(page, OPERATOR);
+	await page.goto('/devices');
+	await settled(page);
+	await page.getByLabel('Select core1').check();
+	const ask = page.getByTestId('bulk-discover');
+	await expect(ask).toHaveText('Discover now 1');
+	await ask.click(); // the real API: core1 has no SNMP credential, so nothing is queued
+	await expect(page.locator('#bulk-devices-refused')).toContainText(
+		'core1: core1 has no SNMP credential, so there is nothing to discover'
+	);
+	const device = fixtures().devices['core1'] ?? '';
+	const posted = page.waitForRequest('**/api/v1/devices/rediscovery');
+	await page.route('**/api/v1/devices/rediscovery', (route) =>
+		route.fulfill({ status: 202, json: { queued: [op(device, 'queued')], waiting: [] } })
+	);
+	await ask.click();
+	expect((await posted).postDataJSON()).toEqual({ devices: [device] });
+	await expect(page.getByTestId('bulk-devices-status')).toContainText(
+		'Queued 1 device(s) for discovery; 0 already waiting.'
+	);
+});
+
+test('DISC-010, E.48: an operator requests, the page follows the operation to its result', async ({
+	page
+}) => {
+	await signIn(page, OPERATOR);
 	const device = fixtures().devices['core1'] ?? '';
 	const served = await answerOperations(page, device);
 	await page.goto(`/devices/${device}`);
 	await settled(page);
-	const button = page.getByRole('button', { name: 'Rediscover now' });
+	const button = page.getByRole('button', { name: 'Discover now' });
 	const posted = page.waitForRequest('**/rediscovery');
 	await button.click();
 	expect((await posted).headers()['x-csrf-token']).toBeTruthy();
@@ -114,7 +130,7 @@ test('DISC-003: a device no collector would discover is refused with the reason'
 	await signIn(page);
 	await page.goto(`/devices/${fixtures().devices['core1']}`);
 	await settled(page);
-	await page.getByRole('button', { name: 'Rediscover now' }).click();
+	await page.getByRole('button', { name: 'Discover now' }).click();
 	await expect(page.getByRole('alert')).toContainText(
 		'Not possible: core1 has no SNMP credential, so there is nothing to discover.'
 	);

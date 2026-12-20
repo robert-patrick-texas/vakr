@@ -182,6 +182,34 @@ class OperationsContract:
             with pytest.raises(NotFoundError):
                 uow.operations.update(operation(one.id, version=2))
 
+    def test_e48_last_claimed_is_the_newest_start(
+        self, metadata_uow_factory: MetadataUnitOfWorkFactory
+    ) -> None:
+        """E.48: the newest claim time, which an expiry or a new request never moves.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        one, two, east = _seed(metadata_uow_factory)
+        first, second = operation(one.id), operation(two.id, 1)
+        with metadata_uow_factory() as uow:
+            assert uow.operations.last_claimed() is None
+            uow.operations.add(first)
+            uow.operations.add(second)
+            uow.commit()
+        with metadata_uow_factory() as uow:
+            uow.operations.update(first.claimed(east.id, T0 + timedelta(seconds=5)))
+            uow.operations.update(second.expired(T0 + timedelta(seconds=9), "late"))
+            uow.commit()
+        with metadata_uow_factory() as uow:
+            assert uow.operations.last_claimed() == T0 + timedelta(seconds=5)
+
     def test_api_t06_finished_is_final_and_frees_the_device(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory
     ) -> None:

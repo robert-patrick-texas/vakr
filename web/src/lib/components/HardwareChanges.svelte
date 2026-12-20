@@ -3,9 +3,10 @@
 A device's hardware changes, newest first, in the Hardware part of its page (ADR-038, E.46 #8,
 #64). The newest 10 show at first; a button shows all that vakr keeps, at most 200. Each value
 is what the device reported: Svelte escapes it, and a long one wraps. "—" alone means no value:
-it appeared or went. A blank answer says "left blank".
+it appeared or went. A blank answer says "left blank". The list is read again only when the
+hardware view shows a newer read (E.48).
 
-Example: `<HardwareChanges deviceId={id} zone="America/New_York" />`
+Example: `<HardwareChanges deviceId={id} newest={read_at} zone="America/New_York" />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
@@ -15,6 +16,8 @@ Example: `<HardwareChanges deviceId={id} zone="America/New_York" />`
 	interface Props {
 		/** The device's UUID. */
 		deviceId: string;
+		/** The hardware view's newest `read_at`, or `null` with no read. */
+		newest: string | null;
 		/** The master time zone. */
 		zone: string;
 	}
@@ -22,8 +25,8 @@ Example: `<HardwareChanges deviceId={id} zone="America/New_York" />`
 	/** Changes shown at first (E.46 #64). */
 	const FIRST = 10;
 
-	const { deviceId, zone }: Props = $props();
-	const history = createQuery(() => hardwareHistoryQuery(deviceId));
+	const { deviceId, newest, zone }: Props = $props();
+	const history = createQuery(() => hardwareHistoryQuery(deviceId, newest));
 	let all = $state(false);
 </script>
 

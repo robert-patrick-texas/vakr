@@ -28,7 +28,7 @@ from vakr.adapters.sqlite.metadata import (
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.cli import inventory_ops
+from vakr.cli import cmd_device_rediscover
 from vakr.cli.main import main
 from vakr.domain.catalog import Collector
 from vakr.domain.operations import OperationResult
@@ -140,7 +140,7 @@ def collector_stand_in(
         thread.start()
         return True
 
-    monkeypatch.setattr(inventory_ops, "collectors_reporting", reporting)
+    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", reporting)
     return thread
 
 
@@ -224,7 +224,7 @@ def test_wait_reports_failure_timeout_and_a_missing_collector(
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait")
     assert code == 3
     assert "nothing will pick this up until vakr-collector runs" in out
-    monkeypatch.setattr(inventory_ops, "collectors_reporting", lambda _command: True)
+    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", lambda _command: True)
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait", "--timeout", "1")
     assert code == 3
     assert "still queued after 1 s" in out
@@ -292,3 +292,51 @@ def test_a_timeout_out_of_bounds_is_a_usage_error(
         main(["inventory", "rediscover", "core1", "--timeout", "0"])
     assert stopped.value.code == 2
     assert "timeout must be 1 to 3600" in capsys.readouterr().err
+
+
+def test_e48_device_rediscover_is_all_or_none_and_names_each_refusal(
+    node: Collector, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """E.48, DISC-003, DISC-010: many devices at once; one refusal queues nothing.
+
+    Args:
+        node: The collector.
+        tmp_path: The install root.
+        capsys: Output capture.
+        monkeypatch: Pretends a collector reports.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = SqliteMetadataStore(tmp_path / "var/lib/vakr" / METADATA_FILE)
+    with sqlite_uow_factory(store)() as uow:
+        uow.devices.add(s.device("core2", credential_ref="lab", poll_address="192.0.2.2"))
+        uow.commit()
+    store.close()
+    code, out = run(capsys, "device", "rediscover", "core1", "quiet", "nosuch")
+    assert code == 1
+    assert "nothing queued; 2 device(s) refused" in out
+    assert "quiet has no SNMP credential" in out
+    assert "no device nosuch" in out
+    code, out = run(capsys, "inventory", "operations", "--json")
+    assert json.loads(out)["operations"] == []
+    code, out = run(capsys, "device", "rediscover", "core1", "core2", "core1", "--json")
+    assert code == 0
+    rows = json.loads(out.split("\nvakr: ")[0])["operations"]
+    assert [(r["device_name"], r["state"]) for r in rows] == [("core1", "queued"),
+                                                              ("core2", "queued")]  # fmt: skip
+    code, out = run(capsys, "device", "rediscover", "core2", "core1")
+    assert code == 0
+    assert out.count("already queued; following") == 2
+    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", lambda _command: True)
+    code, out = run(capsys, "device", "rediscover", "core1", "core2", "--wait", "--timeout", "1")
+    assert code == 3
+    assert "2 still active after 1 s" in out
+    with pytest.raises(SystemExit) as stopped:
+        main(["device", "rediscover", "--wait"])
+    assert stopped.value.code == 2
+    assert node.name == "east"

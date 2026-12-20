@@ -36,6 +36,7 @@ from vakr.lifecycle.egress import strict
 from vakr.lifecycle.egress.certinfo import CertificateRejectedError, summarize_der
 from vakr.lifecycle.egress.client import EgressSettings
 from vakr.lifecycle.egress.errors import CertificateVerifyError, EgressError
+from vakr.lifecycle.egress.header_limit import header_within
 from vakr.lifecycle.egress.peek import peek_presented_certificate
 from vakr.lifecycle.egress.proxy import ProxyEndpoint
 from vakr.lifecycle.egress.report import Diagnosis, Step, render
@@ -78,7 +79,7 @@ def diagnose(
     proxy = settings.proxies.proxy_for(host, port)
     steps: list[Step] = []
     try:
-        sock = _connect_steps(host, port, proxy, settings.timeout, steps)
+        sock = _connect_steps(host, port, proxy, settings, steps)
         tls = _tls_step(sock, host, port, settings, steps)
     except CertificateVerifyError as exc:
         verdict = strict.assess(exc, proxy, settings.timeout, settings.context)
@@ -91,12 +92,12 @@ def diagnose(
     except EgressError as exc:
         steps.append(Step(exc.step, False, str(exc).partition(": ")[2]))
         return Diagnosis(url, tuple(steps))
-    steps.append(_http_step(tls, host, parts.path or "/", settings.user_agent))
+    steps.append(_http_step(tls, host, parts.path or "/", settings))
     return Diagnosis(url, tuple(steps))
 
 
 def _connect_steps(
-    host: str, port: int, proxy: ProxyEndpoint | None, timeout: float, steps: list[Step]
+    host: str, port: int, proxy: ProxyEndpoint | None, settings: EgressSettings, steps: list[Step]
 ) -> socket.socket:
     """Run DNS, TCP, and (when proxied) CONNECT, appending successful steps.
 
@@ -104,7 +105,7 @@ def _connect_steps(
         host: Destination host.
         port: Destination port.
         proxy: Proxy for this destination, or ``None``.
-        timeout: Socket timeout in seconds.
+        settings: The socket timeout and the time limit of the proxy's answer.
         steps: Accumulator for step results.
 
     Returns:
@@ -119,12 +120,12 @@ def _connect_steps(
     via = f" (proxy {proxy}; the proxy resolves {host})" if proxy else ""
     steps.append(Step("dns", True, f"{first_host} -> {shown}{via}"))
     started = time.monotonic()
-    sock = connect_tcp(addresses, timeout)
+    sock = connect_tcp(addresses, settings.timeout)
     elapsed = (time.monotonic() - started) * 1000
     steps.append(Step("tcp", True, f"connected to {first_host}:{first_port} in {elapsed:.0f} ms"))
     if proxy is not None:
         try:
-            status = proxy_connect(sock, host, port)
+            status = proxy_connect(sock, host, port, settings.header_timeout)
         except EgressError:
             sock.close()
             raise
@@ -188,14 +189,14 @@ def _presented_step(
     )
 
 
-def _http_step(tls: ssl.SSLSocket, host: str, path: str, user_agent: str) -> Step:
+def _http_step(tls: ssl.SSLSocket, host: str, path: str, settings: EgressSettings) -> Step:
     """Send one ``HEAD`` request and report the HTTP status line.
 
     Args:
         tls: Verified connection; closed afterwards.
         host: ``Host`` header value.
         path: Request path.
-        user_agent: ``User-Agent`` header value.
+        settings: The ``User-Agent`` header value and the time limit of the status line.
 
     Returns:
         Step: ``http`` step; any HTTP status means egress works.
@@ -204,13 +205,14 @@ def _http_step(tls: ssl.SSLSocket, host: str, path: str, user_agent: str) -> Ste
         None
     """
     request = (
-        f"HEAD {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: {user_agent}\r\n"
+        f"HEAD {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: {settings.user_agent}\r\n"
         "Connection: close\r\n\r\n"
     )
     try:
         with tls, tls.makefile("rb") as reply:
             tls.sendall(request.encode("ascii"))
-            line = reply.readline(1024).decode("latin-1").strip()
+            with header_within(tls, settings.header_timeout):
+                line = reply.readline(1024).decode("latin-1").strip()
     except OSError as exc:
         return Step("http", False, f"no HTTP response: {exc}")
     fields = line.split(" ", 2)

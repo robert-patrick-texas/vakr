@@ -24,6 +24,7 @@ from vakr.adapters.memory import memory_uow_factory
 from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.errors import OwnershipError
 from vakr.domain.ids import CollectorId, new_id
+from vakr.domain.interfaces import FromDescription
 from vakr.domain.inventory import API_MANAGED
 from vakr.domain.paging import PageRequest
 from vakr.inventory.apply import apply_inventory
@@ -328,6 +329,45 @@ def test_mvp_acc10_a_claim_and_a_release_that_clear_ignore_say_so() -> None:
     apply_inventory(factory, doc(bare), CHECKS, "cli:a", CLOCK)  # the release clears it
     with factory() as uow:
         audit = uow.audit.list_page(PageRequest(), AuditFilter(object_id=port.id)).items
-    assert sorted(a.action for a in audit) == [
-        "interface.claim", "interface.ignore", "interface.unignore", "interface.unignore",
-        "inventory.interface.release", "inventory.interface.update"]  # fmt: skip
+    assert sorted(a.action for a in audit) == [  # the file's Ignored is a move too (E.48 #26)
+        "interface.claim", "interface.ignore", "interface.ignore", "interface.unignore",
+        "interface.unignore", "inventory.interface.release",
+        "inventory.interface.update"]  # fmt: skip
+
+
+def test_e48_a_file_apply_that_lets_a_keyword_ignore_says_so() -> None:
+    """E.48 #26: a file apply that ends a WAN mark under an ignoring keyword writes the event.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory = memory_uow_factory()
+    bare = SAMPLE_INVENTORY.split("[[interface_annotations]]")[0]
+    entry = '[[interface_annotations]]\ndevice = "edge1.example.net"\nifname = "Gi0/0/1"\n'
+    apply_inventory(factory, doc(bare), CHECKS, "cli:netops", CLOCK)
+    with factory() as uow:
+        edge = uow.devices.get_by_name("edge1.example.net")
+    assert edge is not None
+    service = InventoryService(factory, new_id(CollectorId), Policy(), CLOCK)
+    service.record_discovery(edge.id, discovery([row(1, "Gi0/0/0"), row(2, "Gi0/0/1")]), T0)
+    with factory() as uow:  # as a stored keyword such as "shutdown" leaves it
+        (port,) = [i for i in device_interfaces(uow, edge.id) if i.if_name == "Gi0/0/1"]
+        said = FromDescription(InterestClass.IGNORED)
+        uow.interfaces.update_observed(replace(port, from_description=said))
+        uow.commit()
+    wan = doc(bare + entry + "wan_circuit = true\n")
+    claim_interface(factory, wan, "edge1.example.net", "Gi0/0/1", "cli:a", CLOCK)  # Other
+    apply_inventory(factory, doc(bare + entry), CHECKS, "cli:a", CLOCK)  # the WAN mark goes
+    with factory() as uow:
+        stored = uow.interfaces.get(port.id)
+        audit = uow.audit.list_page(PageRequest(), AuditFilter(object_id=port.id)).items
+    assert stored is not None
+    assert stored.interest is InterestClass.IGNORED
+    actions = [a.action for a in audit]
+    assert (actions.count("interface.unignore"), actions.count("interface.ignore")) == (1, 1)

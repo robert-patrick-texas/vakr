@@ -5,10 +5,9 @@ router reload can renumber every port, and history must follow the circuit,
 not the number (invariant 6). Fields therefore fall into two groups with
 different writers:
 
-- *observed* attributes come from SNMP discovery (``if_index``, names,
-  MAC, speeds, addresses, description-derived tags, and what the
-  description's keywords say) and change only through
-  ``InterfaceRepository.update_observed``;
+- *observed* attributes come from SNMP discovery (``if_index``, names, MAC,
+  speeds, addresses, and the tags, tier and flags of the description's
+  keywords) and change only through ``InterfaceRepository.update_observed``;
 - *owned* fields are the operator's (comment, tags, annotation) and change
   only through ``InterfaceRepository.update`` with an ownership check.
 
@@ -52,25 +51,16 @@ from vakr.domain.circuits import require_rate
 from vakr.domain.enums import InterestClass, InterfaceLifecycle
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId, SiteId, TagId
-from vakr.domain.interest import FromDescription, effective_interest
+from vakr.domain.interest import FromDescription, effective_interest, on_wan_page
 from vakr.domain.ownership import ManagedBy, require_record
 from vakr.domain.timestamps import require_optional_utc, require_utc
 
 MAX_IF_INDEX = 2_147_483_647  # IF-MIB InterfaceIndex is 1..2^31-1
 
 INTERFACE_OBSERVED_FIELDS = (
-    "if_index",
-    "if_name",
-    "if_descr",
-    "if_alias",
-    "if_type",
-    "mac",
-    "if_speed",
-    "if_high_speed",
-    "addresses",
-    "description_tags",
-    "from_description",
-)
+    "if_index", "if_name", "if_descr", "if_alias", "if_type", "mac", "if_speed", "if_high_speed",
+    "addresses", "description_tags", "from_description",
+)  # fmt: skip
 """Fields that discovery writes through ``update_observed``."""
 
 INTERFACE_OWNED_FIELDS = ("comment", "tags", "annotation")
@@ -79,13 +69,8 @@ INTERFACE_OWNED_FIELDS = ("comment", "tags", "annotation")
 INTERFACE_LIFECYCLE_FIELDS = ("lifecycle", "inactive_since")
 """Fields only ``set_lifecycle`` writes, always together."""
 
-INTERFACE_FIXED_FIELDS = (
-    "id",
-    "device_id",
-    "managed_by",
-    "created_at",
-    *INTERFACE_LIFECYCLE_FIELDS,
-)
+INTERFACE_FIXED_FIELDS = ("id", "device_id", "managed_by", "created_at",
+                          *INTERFACE_LIFECYCLE_FIELDS)  # fmt: skip
 """Fields neither ``update`` nor ``update_observed`` may change."""
 
 INACTIVE_STATES = frozenset({InterfaceLifecycle.INACTIVE, InterfaceLifecycle.STALE})
@@ -108,6 +93,7 @@ class InterfaceAnnotation:
             not marked. ``Interface.interest`` is the tier that counts (E.42).
         sticky: Keep monitoring even when discovery stops seeing it.
         is_wan_circuit: The interface is a WAN circuit (``wan_circuit`` in files).
+        not_wan_circuit: A person said it is not a WAN circuit, whatever a keyword says (E.48).
         carrier: ISP or carrier name.
         carrier_circuit_id: Carrier circuit ID.
         enterprise_circuit_id: The enterprise's own circuit ID; both ends may share one.
@@ -129,6 +115,7 @@ class InterfaceAnnotation:
     interest: InterestClass | None = None
     sticky: bool = False
     is_wan_circuit: bool = False
+    not_wan_circuit: bool = False
     carrier: str | None = None
     carrier_circuit_id: str | None = None
     enterprise_circuit_id: str | None = None
@@ -156,21 +143,18 @@ class InterfaceAnnotation:
             ValidationError: If a field breaks its rule, or it is ignored and carries a circuit.
         """
         require_enum(self.interest, InterestClass, "interest", optional=True)
-        require_bool(self.sticky, "sticky")
-        require_bool(self.is_wan_circuit, "is_wan_circuit")
-        require_name(self.carrier, "carrier", optional=True)
-        require_name(self.carrier_circuit_id, "carrier_circuit_id", optional=True)
-        require_name(self.enterprise_circuit_id, "enterprise_circuit_id", optional=True)
-        require_name(self.circuit_type, "circuit_type", optional=True)
-        require_rate(self.port_bps, "port_bps")
-        require_rate(self.down_bps, "down_bps")
-        require_rate(self.up_bps, "up_bps")
+        for flag in ("sticky", "is_wan_circuit", "not_wan_circuit", "public_dashboard"):
+            require_bool(getattr(self, flag), flag)
+        if self.is_wan_circuit and self.not_wan_circuit:
+            raise ValidationError("a WAN circuit can't be marked not one", field="not_wan_circuit")
+        for name in ("carrier", "carrier_circuit_id", "enterprise_circuit_id", "circuit_type"):
+            require_name(getattr(self, name), name, optional=True)
+        for rate in ("port_bps", "down_bps", "up_bps"):
+            require_rate(getattr(self, rate), rate)
         require_int(self.capacity_override_bps, "capacity_override_bps", minimum=1, optional=True)
-        require_uuid(self.site_override, "site_override", optional=True)
-        require_bool(self.public_dashboard, "public_dashboard")
         require_int(self.display_rank, "display_rank", minimum=0, optional=True)
-        require_uuid(self.circuit_hid, "circuit_hid", optional=True)
-        require_uuid(self.carrier_hid, "carrier_hid", optional=True)
+        for key in ("site_override", "circuit_hid", "carrier_hid"):
+            require_uuid(getattr(self, key), key, optional=True)
         if self.carrier_hid is not None and self.circuit_hid is None:
             raise ValidationError("a carrier's key needs its circuit's", field="carrier_hid")
         if self.interest is InterestClass.IGNORED and self.carries_circuit:
@@ -285,15 +269,32 @@ class Interface:
 
     @property
     def interest(self) -> InterestClass:
-        """The tier that counts: the mark, else the description's, else Other (E.42 #2).
+        """The tier that counts: the mark, else the description's, else Other (E.42 #2, E.48).
 
         Args:
             None
 
         Returns:
-            InterestClass: The tier.
+            InterestClass: The tier; a keyword never ignores a circuit (E.48 #21).
 
         Raises:
             None
         """
-        return effective_interest(self.annotation.interest, self.from_description)
+        circuit = self.annotation.carries_circuit
+        return effective_interest(self.annotation.interest, self.from_description, circuit=circuit)
+
+    @property
+    def on_wan_page(self) -> bool:
+        """Whether the WAN page lists it: a mark, else a keyword not overruled (E.48 #21, #23).
+
+        Args:
+            None
+
+        Returns:
+            bool: ``True`` when the WAN page lists it.
+
+        Raises:
+            None
+        """
+        a, ignored = self.annotation, self.interest is InterestClass.IGNORED
+        return on_wan_page(a.is_wan_circuit, a.not_wan_circuit, self.from_description, ignored)

@@ -2,17 +2,18 @@
 
 NetOps already labels interfaces of interest in their descriptions
 (``ifAlias``): ``ISP: Carrier-X 1G ckt ABC12345``, ``[WAN] MPLS primary``,
-``UPLINK to core-sw1 Te1/0/1``. vakr reads those labels first: keywords
-match whole tokens of the description case-insensitively (see
-``keywords``), so ``WAN-ISP_Carrier`` yields ``WAN`` and ``ISP`` while
-``SWANSEA`` yields nothing.
+``UPLINK to core-sw1 Te1/0/1``. vakr reads those labels first: a word
+keyword matches a whole token of the description case-insensitively (see
+``keyword_match``), so ``WAN-ISP_Carrier`` yields ``WAN`` and ``ISP`` while
+``SWANSEA`` yields nothing; a contains keyword finds its text anywhere.
 
 Each matching keyword adds its tag to the description-derived tags, which
 are kept apart from tags added in vakr and follow the description when it
 changes (META-013). A keyword may also imply interest, WAN circuit, or
-sticky. When keywords disagree on interest, the later keyword in the
-effective list wins, so operator keywords, appended after the packaged
-ones (Appendix E.15), override them. Whether a keyword's implication takes
+sticky. When keywords disagree on interest, Ignored wins (E.48); else the
+later keyword in the effective list wins, so operator keywords, appended
+after the packaged ones (Appendix E.15), override them, and the database's,
+appended last, override both. Whether a keyword's implication takes
 effect is decided by the engine: an explicit vakr annotation outranks it,
 and it outranks policy rules.
 
@@ -34,6 +35,7 @@ Example:
 
 from dataclasses import dataclass
 
+from vakr.domain.enums import InterestClass
 from vakr.domain.interest import FromDescription
 from vakr.policy.facts import InterfaceFacts
 from vakr.policy.keywords import Keyword, KeywordSet, packaged_keywords, tokenize
@@ -83,11 +85,13 @@ class Classification:
         Raises:
             None
         """
-        return tuple(sorted({hit.keyword.tag for hit in self.hits}))
+        return tuple(sorted({hit.keyword.tag for hit in self.hits if hit.keyword.tag}))
 
     @property
     def interest(self) -> KeywordHit | None:
-        """The keyword that decides interest: the last one that sets it.
+        """The keyword that decides interest: the first that ignores, else the last that sets it.
+
+        Ignored is the strictest tier, so it wins over every other keyword (E.48).
 
         Args:
             None
@@ -98,7 +102,9 @@ class Classification:
         Raises:
             None
         """
-        return next((h for h in reversed(self.hits) if h.keyword.interest is not None), None)
+        ignores = (h for h in self.hits if h.keyword.interest is InterestClass.IGNORED)
+        setting = (h for h in reversed(self.hits) if h.keyword.interest is not None)
+        return next(ignores, None) or next(setting, None)
 
     def flag(self, name: str) -> KeywordHit | None:
         """Return the first keyword that sets ``wan_circuit`` or ``sticky``.
@@ -153,7 +159,7 @@ def classify(description: str | None, keywords: KeywordSet) -> Classification:
     tokens = tokenize(description)
     hits = []
     for keyword in keywords.keywords:
-        token = next((t for t in tokens if keyword.pattern.matches(t)), None)
+        token = keyword.find(description, tokens)
         if token is not None:
             hits.append(KeywordHit(keyword, token))
     return Classification(description, tokens, tuple(hits))

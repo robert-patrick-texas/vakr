@@ -204,8 +204,8 @@ def _annotation_pairs(stored: StoredInterface) -> list[tuple[str, object]]:
     return [
         ("device", stored.device), ("ifname", i.if_name), ("uuid", str(i.id)),
         ("interest", a.interest.value if a.interest else None),
-        ("wan_circuit", a.is_wan_circuit), ("sticky", a.sticky), ("carrier", a.carrier),
-        ("carrier_circuit_id", a.carrier_circuit_id),
+        ("wan_circuit", a.is_wan_circuit), ("not_wan_circuit", a.not_wan_circuit),
+        ("sticky", a.sticky), ("carrier", a.carrier), ("carrier_circuit_id", a.carrier_circuit_id),
         ("enterprise_circuit_id", a.enterprise_circuit_id), ("circuit_type", a.circuit_type),
         ("port_mbps", bps_to_mbps(a.port_bps)), ("down_mbps", bps_to_mbps(a.down_bps)),
         ("up_mbps", bps_to_mbps(a.up_bps)),

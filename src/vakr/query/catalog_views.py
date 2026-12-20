@@ -48,6 +48,7 @@ class InterfaceRef:
         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
         circuit_hid: The circuit's key in hirdir, if any (META-016).
+        keyword: The keyword that ignores it, on a device page's Ignored list (E.48).
     """
 
     interface_id: InterfaceId
@@ -64,6 +65,7 @@ class InterfaceRef:
     markers: tuple[str, ...]
     lifecycle: str
     circuit_hid: UUID | None = None
+    keyword: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

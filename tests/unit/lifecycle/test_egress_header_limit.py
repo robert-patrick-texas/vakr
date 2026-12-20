@@ -1,0 +1,390 @@
+"""EGRESS-001, E.48: an answer's header must come within its time limit, a byte at a time or not.
+
+A local HTTPS server, and a local CONNECT proxy, send their header one byte
+every ``GAP`` seconds. With a header limit of ``LIMIT`` seconds, the shared
+client fails soon after the limit, with a message that names the host and
+the limit, instead of waiting for the whole header. A header that comes at
+once passes, also when the body after it comes slowly: the body has limits
+of its own. The limit is a parameter, so the test takes a fraction of a second.
+
+Dependencies:
+    tests.unit.lifecycle.helpers: The test certificates.
+
+Example:
+    $ uv run pytest tests/unit/lifecycle/test_egress_header_limit.py
+"""
+
+import http.client
+import socket
+import ssl
+import threading
+import time
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from tests.unit.lifecycle.helpers import Pki
+from vakr.api.settings import ANSWER_LIMIT_S, HEADER_LIMIT_S
+from vakr.cli import cmd_tls
+from vakr.config.loader import EffectiveConfig
+from vakr.lifecycle.egress.body import read_whole, stream_to
+from vakr.lifecycle.egress.client import EgressSettings, HttpsClient, Response
+from vakr.lifecycle.egress.diagnose import diagnose
+from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
+from vakr.lifecycle.egress.header_limit import header_within
+from vakr.lifecycle.egress.proxy import ProxyPolicy, parse_proxy_url
+from vakr.paths import InstallPaths
+
+LIMIT = 0.5
+GAP = 0.1
+"""The header limit of the test, and the time between two bytes of a slow header."""
+HEAD = b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\nX-Note: made-up padding\r\n\r\n"
+BODY = b"slow-body"
+"""At ``GAP``, the header alone takes 6 s: far beyond the limit."""
+CONNECTED = b"HTTP/1.1 200 Connection established\r\n\r\n"
+
+
+def _read_head(sock: socket.socket) -> bytes:
+    """Read a request up to its blank line.
+
+    Args:
+        sock: The connection.
+
+    Returns:
+        bytes: What came, empty when the peer closed first.
+
+    Raises:
+        OSError: When the connection fails.
+    """
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = sock.recv(1024)
+        if not chunk:
+            return b""
+        data += chunk
+    return data
+
+
+def _send(sock: socket.socket, data: bytes, gap: float) -> None:
+    """Send ``data``, one byte every ``gap`` seconds, or at once when ``gap`` is 0.
+
+    Args:
+        sock: The connection.
+        data: What to send.
+        gap: Seconds between two bytes.
+
+    Returns:
+        None
+
+    Raises:
+        OSError: When the peer closed the connection.
+    """
+    if not gap:
+        sock.sendall(data)
+        return
+    for byte in data:
+        sock.sendall(bytes([byte]))
+        time.sleep(gap)
+
+
+@contextmanager
+def _serving(handle: Callable[[socket.socket], None]) -> Generator[int]:
+    """Run ``handle`` for each connection to a local port, in a thread.
+
+    Args:
+        handle: Serves one accepted connection; closed afterwards.
+
+    Returns:
+        Generator[int]: The port; the server stops on exit.
+
+    Raises:
+        None
+    """
+    listener = socket.create_server(("127.0.0.1", 0))
+    listener.settimeout(0.05)
+    done = threading.Event()
+
+    def serve() -> None:
+        """Accept until the test ends.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        while not done.is_set():
+            try:
+                conn, _ = listener.accept()
+            except TimeoutError:
+                continue
+            conn.settimeout(10)
+            try:
+                with conn:
+                    handle(conn)
+            except OSError:  # the client gave up, as it should
+                pass
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield listener.getsockname()[1]
+    finally:
+        done.set()
+        thread.join(10)
+        listener.close()
+
+
+def _tls_answer(pki: Pki, head_gap: float, body_gap: float) -> Callable[[socket.socket], None]:
+    """Make a TLS server's handler that answers each request with ``HEAD`` and ``BODY``.
+
+    Args:
+        pki: The test certificates.
+        head_gap: Seconds between two bytes of the header.
+        body_gap: Seconds between two bytes of the body.
+
+    Returns:
+        Callable: The handler.
+
+    Raises:
+        None
+    """
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pki.server.cert_path, pki.server.key_path)
+
+    def handle(conn: socket.socket) -> None:
+        """Answer one request.
+
+        Args:
+            conn: The accepted connection.
+
+        Returns:
+            None
+
+        Raises:
+            OSError: When the client closed the connection.
+        """
+        with context.wrap_socket(conn, server_side=True) as tls:
+            if _read_head(tls):
+                _send(tls, HEAD, head_gap)
+                _send(tls, BODY, body_gap)
+
+    return handle
+
+
+def _slow_proxy(conn: socket.socket) -> None:
+    """Answer a CONNECT one byte at a time, as a stuck proxy might.
+
+    Args:
+        conn: The accepted connection.
+
+    Returns:
+        None
+
+    Raises:
+        OSError: When the client closed the connection.
+    """
+    if _read_head(conn):
+        _send(conn, CONNECTED, GAP)
+
+
+def _settings(pki: Pki, proxy: str | None = None) -> EgressSettings:
+    """Egress settings that trust the test CA, with the test's header limit.
+
+    Args:
+        pki: The test certificates.
+        proxy: A proxy URL, or ``None``.
+
+    Returns:
+        EgressSettings: The settings.
+
+    Raises:
+        None
+    """
+    context = ssl.create_default_context(cafile=str(pki.ca.cert_path))
+    policy = ProxyPolicy(parse_proxy_url(proxy) if proxy else None)
+    return EgressSettings(context, policy, timeout=10.0, header_timeout=LIMIT)
+
+
+def test_egress_001_a_header_a_byte_at_a_time_fails_soon_after_the_limit(pki: Pki) -> None:
+    """EGRESS-001, E.48: the call, and the diagnosis's status line, end soon after the limit.
+
+    Args:
+        pki: The test certificates.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with _serving(_tls_answer(pki, GAP, 0)) as port:
+        url = f"https://127.0.0.1:{port}/bundle"
+        started = time.monotonic()
+        with pytest.raises(EgressError) as failed:
+            HttpsClient(_settings(pki)).get(f"{url}?sig=made-up-signature")
+        took = time.monotonic() - started
+        steps = diagnose(url, _settings(pki)).steps
+    assert failed.value.step == "http"
+    assert f"{url}: the answer's header took longer than {LIMIT:g} s" in str(failed.value)
+    assert "made-up-signature" not in str(failed.value)  # a query may hold a token
+    assert LIMIT <= took < LIMIT + 3  # the whole header would take 6 s
+    assert (steps[-1].name, steps[-1].ok) == ("http", False)
+    assert f"took longer than {LIMIT:g} s" in steps[-1].detail
+
+
+def test_egress_001_a_prompt_header_passes_and_a_slow_body_is_not_its_business(
+    pki: Pki,
+) -> None:
+    """EGRESS-001, E.48: a header at once passes; a body slower than the header limit too.
+
+    Args:
+        pki: The test certificates.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with _serving(_tls_answer(pki, 0, GAP)) as port:
+        started = time.monotonic()
+        answer = HttpsClient(_settings(pki)).get(f"https://127.0.0.1:{port}/")
+        took = time.monotonic() - started
+    assert (answer.status, answer.body) == (200, BODY)
+    assert took > LIMIT  # the body alone took 0.9 s
+
+
+def test_egress_001_a_proxy_that_answers_connect_a_byte_at_a_time(pki: Pki) -> None:
+    """EGRESS-001, E.48: a proxy's answer to CONNECT has the same limit, at the proxy step.
+
+    Args:
+        pki: The test certificates.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    with _serving(_slow_proxy) as port:
+        settings = _settings(pki, f"http://127.0.0.1:{port}")
+        started = time.monotonic()
+        with pytest.raises(EgressError) as failed:
+            HttpsClient(settings).get("https://hirdir.example.net/bundle")
+        took = time.monotonic() - started
+        steps = diagnose("https://hirdir.example.net/bundle", settings).steps
+    assert failed.value.step == "proxy"
+    assert "CONNECT hirdir.example.net:443 failed" in str(failed.value)
+    assert f"the answer's header took longer than {LIMIT:g} s" in str(failed.value)
+    assert LIMIT <= took < LIMIT + 3  # the whole answer would take 4 s
+    assert (steps[-1].name, steps[-1].ok) == ("proxy", False)
+
+
+def test_egress_001_a_failure_of_its_own_stays_itself() -> None:
+    """EGRESS-001, E.48: a read that fails before the limit keeps its own error, at once.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    left, right = socket.socketpair()
+    started = time.monotonic()
+    with left, right, pytest.raises(ConnectionResetError), header_within(left, 5.0):
+        raise ConnectionResetError("reset by the server")
+    assert time.monotonic() - started < 1  # the timer stopped with the block
+
+
+def test_egress_001_vakr_sets_the_limit_of_e48(
+    tmp_path: Path, pki: Pki, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.48: vakr's own settings carry the header limit, 10 s, and the whole answer's, 60 s.
+
+    Args:
+        tmp_path: Temporary directory, vakr's root.
+        pki: The test certificates.
+        monkeypatch: Pytest monkeypatch.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.setenv("VAKR_ROOT", str(tmp_path / "root"))
+    monkeypatch.setattr(cmd_tls, "OS_BUNDLES", (pki.other_ca.cert_path,))
+    settings = cmd_tls.build_egress_settings(InstallPaths.from_environment(),
+                                             EffectiveConfig({}), {})  # fmt: skip
+    assert settings.header_timeout == HEADER_LIMIT_S == 10.0
+    assert settings.total_timeout == ANSWER_LIMIT_S == 60.0  # the update check, replication
+
+
+class _Broken:
+    """An answer whose body comes one byte at each read, or breaks."""
+
+    def read(self, _most: int) -> bytes:
+        """Fail as a dropped connection does.
+
+        Args:
+            _most: Bytes asked for.
+
+        Returns:
+            bytes: Never.
+
+        Raises:
+            OSError: Always.
+        """
+        raise OSError("reset by the server")
+
+    def read1(self, _most: int) -> bytes:
+        """Give one byte.
+
+        Args:
+            _most: Bytes asked for.
+
+        Returns:
+            bytes: One byte.
+
+        Raises:
+            None
+        """
+        return b"x"
+
+
+def test_egress_001_no_message_shows_a_query_or_a_user(tmp_path: Path) -> None:
+    """E.48 #2: a signed redirect's query never shows in an error, nor a user part.
+
+    Args:
+        tmp_path: Directory for a download's part file.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    url = "https://made-up-user@assets.example.net:8443/pkg?sig=made-up&jwt=made-up"
+    reply = cast(http.client.HTTPResponse, _Broken())
+    messages = [str(ResponseTooLargeError(url, 4))]
+    for fails in (lambda: stream_to(reply, tmp_path / "pkg.part", 10, url),
+                  lambda: read_whole(reply, 10, -1.0, url),  # a limit already passed
+                  lambda: Response(url, 200, {}, b"{").json(),
+                  lambda: HttpsClient(EgressSettings(ssl.create_default_context())).get(
+                      url.replace("https:", "http:"))):  # fmt: skip
+        with pytest.raises(EgressError) as failed:
+            fails()
+        messages.append(str(failed.value))
+    for message in messages:
+        assert "assets.example.net:8443/pkg" in message
+        assert "made-up" not in message

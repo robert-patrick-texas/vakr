@@ -104,5 +104,5 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
         pairs((r.id, join_path(index.regions.names(r.id))) for r in index.regions.regions),
         pairs((t.id, t.name) for t in index.tags.values()),
         pairs((g.id, g.name) for g in index.groups.values()),
-        sum(1 for i in index.interfaces if i.annotation.is_wan_circuit),
+        sum(1 for i in index.interfaces if i.on_wan_page),
     )

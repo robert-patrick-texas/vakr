@@ -6,8 +6,8 @@ Header: name and state (colour, icon, words), poll address, site, tags,
 collector and latest poll age, admin state, each position's own verdict.
 Summary: every fact the API gives (ICMP, latency and jitter, SNMP, agent
 uptime with its disclaimer, intervals, discovery, quality), warnings, and
-notes. Then, for admins only, "Rediscover now" with the newest manual
-rediscovery's progress or outcome (DISC-003). The Hardware part shows what the device
+notes. Then, for operators and admins, "Discover now" with the newest manual
+rediscovery's progress or outcome (DISC-003, E.48). The Hardware part shows what the device
 reports beside what hirdir declares (ADR-038). Then the reachability graph,
 the interfaces (table or graph cards), and the device's open identity
 reviews. Facts from stale evidence say so.
@@ -16,7 +16,7 @@ reviews. Facts from stale evidence say so.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin, masterZone } from '#lib/api/session.svelte.ts';
+	import { canSetState, isAdmin, masterZone } from '#lib/api/session.svelte.ts';
 	import { deviceQuery } from '#lib/query/reads.ts';
 	import { reviewsQuery } from '#lib/query/reads-catalog.ts';
 	import { reachabilityQuery } from '#lib/query/reads-history.ts';
@@ -138,10 +138,8 @@ reviews. Facts from stale evidence say so.
 
 		<DeviceHardware deviceId={id} {zone} />
 
-		{#if isAdmin()}
-			<p><a href="/devices/{id}/edit">Edit device</a></p>
-			<RediscoverPanel deviceId={id} />
-		{/if}
+		{#if isAdmin()}<p><a href="/devices/{id}/edit">Edit device</a></p>{/if}
+		{#if canSetState()}<RediscoverPanel deviceId={id} />{/if}
 
 		<section aria-labelledby="reach-h">
 			<h2 id="reach-h">Reachability</h2>

@@ -303,6 +303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/rediscovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover many devices now (operator; all or none)
+         * @description Queue a manual rediscovery of 1 to 500 devices, all or none (E.48, DISC-010).
+         */
+        post: operations["rediscover_many_api_v1_devices_rediscovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/retire": {
         parameters: {
             query?: never;
@@ -504,7 +524,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Rediscover a device now (admin; asynchronous)
+         * Rediscover a device now (operator; asynchronous)
          * @description Queue a manual rediscovery and answer at once with the operation (DISC-003, DISC-010).
          */
         post: operations["rediscovery_api_v1_devices__device_uuid__rediscovery_post"];
@@ -956,6 +976,74 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/keywords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keywords in force (admin)
+         * @description List every keyword in force with how many interfaces each matches now.
+         */
+        get: operations["keywords_api_v1_keywords_get"];
+        put?: never;
+        /**
+         * Add a keyword (admin)
+         * @description Add a keyword and apply it at once (SEC-018: audited with the administrator).
+         */
+        post: operations["create_api_v1_keywords_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/keywords/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a keyword on a description (admin; stores nothing)
+         * @description Tell what a keyword would match in a description; nothing is stored or audited.
+         */
+        post: operations["try_keyword_api_v1_keywords_try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/keywords/{keyword_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a keyword (admin)
+         * @description Remove a keyword and apply the rest at once.
+         */
+        delete: operations["delete_api_v1_keywords__keyword_uuid__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a keyword (admin; carries its version)
+         * @description Change a keyword, if nobody changed it since ``body.version`` (DB-003).
+         */
+        patch: operations["change_api_v1_keywords__keyword_uuid__patch"];
         trace?: never;
     };
     "/api/v1/kiosk-tokens": {
@@ -1491,6 +1579,11 @@ export interface components {
             if_name: string;
             /** @description The mark; null: not marked. ignored: vakr polls nothing of it. */
             interest: components["schemas"]["InterestClass"] | null;
+            /**
+             * Keyword
+             * @description The keyword that gives its tier, if any.
+             */
+            keyword?: string | null;
             /** @description What a description keyword gives. */
             keyword_interest: components["schemas"]["InterestClass"] | null;
             /** Lifecycle */
@@ -1498,6 +1591,16 @@ export interface components {
             managed_by: components["schemas"]["ManagedByKind"];
             /** Managed By Source */
             managed_by_source: string;
+            /**
+             * Not Wan Circuit
+             * @description Marked not a WAN circuit (E.48).
+             */
+            not_wan_circuit: boolean;
+            /**
+             * On Wan Page
+             * @description The WAN page lists it: a mark, else a keyword.
+             */
+            on_wan_page: boolean;
             /**
              * Port Mbps
              * @description The circuit's port speed, in Mb/s.
@@ -1553,6 +1656,11 @@ export interface components {
             high_priority?: boolean | null;
             /** @description The mark: high, primary, secondary (Other) or ignored; null removes it. An interface with a circuit can't be ignored. */
             interest?: components["schemas"]["InterestClass"] | null;
+            /**
+             * Not Wan Circuit
+             * @description true: off the WAN page, whatever a keyword says (E.48).
+             */
+            not_wan_circuit?: boolean | null;
             /**
              * Port Mbps
              * @description The circuit's port speed. One rate alone needs it.
@@ -2287,7 +2395,7 @@ export interface components {
         DeviceMove: {
             /**
              * Devices
-             * @description Distinct device UUIDs.
+             * @description Device UUIDs.
              */
             devices: string[];
             /**
@@ -2522,12 +2630,12 @@ export interface components {
         };
         /**
          * DeviceSelection
-         * @description Body of ``POST /api/v1/devices/retire``.
+         * @description Body of ``POST /api/v1/devices/retire`` and ``/devices/rediscovery`` (E.48).
          */
         DeviceSelection: {
             /**
              * Devices
-             * @description Distinct device UUIDs.
+             * @description Device UUIDs.
              */
             devices: string[];
         };
@@ -2569,7 +2677,7 @@ export interface components {
             admin_state: "enabled" | "maintenance" | "ping" | "disabled";
             /**
              * Devices
-             * @description Distinct device UUIDs.
+             * @description Device UUIDs.
              */
             devices: string[];
         };
@@ -3494,6 +3602,7 @@ export interface components {
          *         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
          *         circuit_hid: The circuit's key in hirdir, if any (META-016).
+         *         keyword: The keyword that ignores it, on a device page's Ignored list (E.48).
          */
         InterfaceRef: {
             /** Alias */
@@ -3520,6 +3629,8 @@ export interface components {
              * Format: uuid
              */
             interface_id: string;
+            /** Keyword */
+            keyword?: string | null;
             /** Lifecycle */
             lifecycle: string;
             /** Markers */
@@ -3620,6 +3731,175 @@ export interface components {
             pages: {
                 [key: string]: string;
             };
+        };
+        /**
+         * KeywordIn
+         * @description Body of ``POST /api/v1/keywords`` and of the try box.
+         */
+        KeywordIn: {
+            /**
+             * Interest
+             * @description The tier it gives; null: none.
+             */
+            interest?: ("primary" | "secondary" | "ignored") | null;
+            /** @description word: one whole word; contains: anywhere; pattern: a re: pattern for one word. */
+            match: components["schemas"]["MatchKind"];
+            /**
+             * Match Case
+             * @description Letters must match in case (word, contains).
+             * @default false
+             */
+            match_case: boolean;
+            /**
+             * Sticky
+             * @default false
+             */
+            sticky: boolean;
+            /**
+             * Tag
+             * @description The tag it adds; null: none.
+             */
+            tag?: string | null;
+            /**
+             * Text
+             * @description The word, the text, or the pattern, no re:.
+             */
+            text: string;
+            /**
+             * Wan Circuit
+             * @description It puts the interface on the WAN page.
+             * @default false
+             */
+            wan_circuit: boolean;
+        };
+        /**
+         * KeywordList
+         * @description ``GET /api/v1/keywords``: every keyword in force, in the order they apply.
+         */
+        KeywordList: {
+            /**
+             * Limit
+             * @description Most keywords the database holds (E.48).
+             */
+            limit: number;
+            /** Rows */
+            rows: components["schemas"]["KeywordOut"][];
+        };
+        /**
+         * KeywordOut
+         * @description One keyword in force.
+         */
+        KeywordOut: {
+            /**
+             * Id
+             * @description Set for the database's keywords only.
+             */
+            id: string | null;
+            interest: components["schemas"]["InterestClass"] | null;
+            match: components["schemas"]["MatchKind"];
+            /** Match Case */
+            match_case: boolean;
+            /**
+             * Matches
+             * @description Interfaces that are not retired that it matches now; null after a change.
+             */
+            matches: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "packaged" | "config" | "database";
+            /** Sticky */
+            sticky: boolean;
+            /** Tag */
+            tag: string | null;
+            /** Text */
+            text: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: number | null;
+            /** Wan Circuit */
+            wan_circuit: boolean;
+        };
+        /**
+         * KeywordPatch
+         * @description Body of ``PATCH /api/v1/keywords/{id}``: the whole keyword and its ``version``.
+         */
+        KeywordPatch: {
+            /**
+             * Interest
+             * @description The tier it gives; null: none.
+             */
+            interest?: ("primary" | "secondary" | "ignored") | null;
+            /** @description word: one whole word; contains: anywhere; pattern: a re: pattern for one word. */
+            match: components["schemas"]["MatchKind"];
+            /**
+             * Match Case
+             * @description Letters must match in case (word, contains).
+             * @default false
+             */
+            match_case: boolean;
+            /**
+             * Sticky
+             * @default false
+             */
+            sticky: boolean;
+            /**
+             * Tag
+             * @description The tag it adds; null: none.
+             */
+            tag?: string | null;
+            /**
+             * Text
+             * @description The word, the text, or the pattern, no re:.
+             */
+            text: string;
+            /**
+             * Version
+             * @description The version this change is based on (DB-003).
+             */
+            version: number;
+            /**
+             * Wan Circuit
+             * @description It puts the interface on the WAN page.
+             * @default false
+             */
+            wan_circuit: boolean;
+        };
+        /**
+         * KeywordSaved
+         * @description A stored keyword after a change, and how many interfaces the change moved.
+         */
+        KeywordSaved: {
+            /**
+             * Changed
+             * @description Interfaces whose tier, tags or flags changed.
+             */
+            changed: number;
+            keyword: components["schemas"]["KeywordOut"];
+        };
+        /**
+         * KeywordTried
+         * @description What the try box found.
+         */
+        KeywordTried: {
+            /**
+             * Found
+             * @description The word or text it matched; null: no match.
+             */
+            found: string | null;
+            /** Matched */
+            matched: boolean;
+        };
+        /**
+         * KeywordTry
+         * @description Body of ``POST /api/v1/keywords/try``: a keyword and a description; nothing is stored.
+         */
+        KeywordTry: {
+            /** Description */
+            description: string;
+            keyword: components["schemas"]["KeywordIn"];
         };
         /**
          * KioskCreate
@@ -3850,6 +4130,12 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * MatchKind
+         * @description How a keyword matches a description (E.48).
+         * @enum {string}
+         */
+        MatchKind: "word" | "contains" | "pattern";
         /**
          * MatchedBy
          * @description How vakr recognized a model.
@@ -4489,6 +4775,20 @@ export interface components {
         };
         Reasons: {
             [key: string]: components["schemas"]["MissingReason"];
+        };
+        /**
+         * RediscoveryBatch
+         * @description What one Discover now request for many devices did (E.48).
+         *
+         *     Attributes:
+         *         queued: The new operations, in request order.
+         *         waiting: The operations that were already queued or running.
+         */
+        RediscoveryBatch: {
+            /** Queued */
+            queued: components["schemas"]["OperationOut"][];
+            /** Waiting */
+            waiting: components["schemas"]["OperationOut"][];
         };
         /**
          * ReferenceView
@@ -6894,6 +7194,84 @@ export interface operations {
                 };
             };
             /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rediscover_many_api_v1_devices_rediscovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceSelection"];
+            };
+        };
+        responses: {
+            /** @description every device already had one waiting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RediscoveryBatch"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RediscoveryBatch"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description full: too many operations are active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description nothing queued: each refused device, by field */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9455,6 +9833,356 @@ export interface operations {
                 };
             };
             /** @description review not open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    keywords_api_v1_keywords_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordList"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_api_v1_keywords_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordSaved"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such keyword */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description the text is taken, or a stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    try_keyword_api_v1_keywords_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordTried"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_api_v1_keywords__keyword_uuid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyword_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordSaved"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such keyword */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description the text is taken, or a stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_api_v1_keywords__keyword_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyword_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordSaved"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such keyword */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description the text is taken, or a stale version */
             409: {
                 headers: {
                     [name: string]: unknown;

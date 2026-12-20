@@ -162,7 +162,7 @@ class InterfaceScope:
             None
         """
         a = iface.annotation
-        if (self.wan_only and not a.is_wan_circuit) or (self.unclassified and classified(iface)):
+        if (self.wan_only and not iface.on_wan_page) or (self.unclassified and classified(iface)):
             return False
         return self.circuit_ok(a)
 
@@ -216,7 +216,7 @@ def classified(iface: Interface) -> bool:
         None
     """
     a = iface.annotation
-    flags = (a.interest is not None, a.sticky, a.is_wan_circuit)
+    flags = (a.interest is not None, a.sticky, a.is_wan_circuit, a.not_wan_circuit)
     return any(flags) or bool(iface.tags) or bool(iface.description_tags)
 
 

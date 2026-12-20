@@ -10,7 +10,8 @@ Dependencies:
     vakr.lifecycle.egress.proxy: Proxy endpoint type.
 
 Safety:
-    Every socket operation has a timeout. Proxy replies are bounded in size
+    Every socket operation has a timeout, and so has a proxy's whole answer
+    to CONNECT when the caller gives one. Proxy replies are bounded in size
     and must not carry bytes beyond their headers, so a misbehaving proxy
     cannot inject data into the TLS stream. TLS always uses the caller's
     verifying context.
@@ -25,6 +26,7 @@ import ssl
 from typing import Any
 
 from vakr.lifecycle.egress.errors import CertificateVerifyError, EgressError
+from vakr.lifecycle.egress.header_limit import header_within
 from vakr.lifecycle.egress.proxy import ProxyEndpoint
 
 type Address = tuple[socket.AddressFamily, tuple[Any, ...]]
@@ -81,13 +83,17 @@ def connect_tcp(addresses: list[Address], timeout: float) -> socket.socket:
     raise EgressError("tcp", f"cannot connect to {shown}: {last}")
 
 
-def proxy_connect(sock: socket.socket, host: str, port: int) -> str:
+def proxy_connect(
+    sock: socket.socket, host: str, port: int, header_timeout: float | None = None
+) -> str:
     """Ask an HTTP proxy for a tunnel to ``host:port`` (the CONNECT step).
 
     Args:
         sock: TCP connection to the proxy.
         host: Destination host.
         port: Destination port.
+        header_timeout: Seconds for the proxy's whole answer, or ``None``: then the
+            socket timeout bounds each read alone.
 
     Returns:
         str: The proxy's status line, for example ``"HTTP/1.1 200 OK"``.
@@ -100,7 +106,8 @@ def proxy_connect(sock: socket.socket, host: str, port: int) -> str:
     request = f"CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n"
     try:
         sock.sendall(request.encode("ascii"))
-        reply = _read_reply(sock)
+        with header_within(sock, header_timeout):
+            reply = _read_reply(sock)
     except OSError as exc:
         raise EgressError("proxy", f"CONNECT {authority} failed: {exc}") from exc
     status_line = reply.split(b"\r\n", 1)[0].decode("latin-1")
@@ -141,7 +148,13 @@ def _read_reply(sock: socket.socket) -> bytes:
     return head
 
 
-def open_stream(host: str, port: int, proxy: ProxyEndpoint | None, timeout: float) -> socket.socket:
+def open_stream(
+    host: str,
+    port: int,
+    proxy: ProxyEndpoint | None,
+    timeout: float,
+    header_timeout: float | None = None,
+) -> socket.socket:
     """Connect to ``host:port`` directly or through a ``CONNECT`` tunnel.
 
     Args:
@@ -149,6 +162,7 @@ def open_stream(host: str, port: int, proxy: ProxyEndpoint | None, timeout: floa
         port: Destination port.
         proxy: Proxy to tunnel through, or ``None`` for direct.
         timeout: Socket timeout in seconds.
+        header_timeout: Seconds for the proxy's whole answer to CONNECT, or ``None``.
 
     Returns:
         socket.socket: A byte stream to the destination, ready for TLS.
@@ -160,7 +174,7 @@ def open_stream(host: str, port: int, proxy: ProxyEndpoint | None, timeout: floa
     sock = connect_tcp(resolve(*first_hop), timeout)
     if proxy is not None:
         try:
-            proxy_connect(sock, host, port)
+            proxy_connect(sock, host, port, header_timeout)
         except EgressError:
             sock.close()
             raise

@@ -42,6 +42,7 @@ from vakr.domain.enums import CounterFamily, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
+from vakr.domain.keywords import MAX_STORED_KEYWORDS
 from vakr.domain.object_sets import ENTITY_SET, SYSTEM_SET
 from vakr.domain.reviews import IdentityReview
 from vakr.domain.set_values import StoredSet
@@ -224,20 +225,21 @@ def build_plan(
     if not interfaces and not reviews:
         return None
     ctx, names = device_context(uow, device), _TagNames(uow)
+    keywords = inputs.keywords.with_stored(uow.keywords.list_all(limit=MAX_STORED_KEYWORDS))
     held = {c for r in reviews for c in r.candidates}
     entries: dict[int, InterfacePlan] = {}
     for i in interfaces:
         if i.if_index is None or i.lifecycle is InterfaceLifecycle.RETIRED or i.id in held:
             continue
         if i.interest is InterestClass.IGNORED:
-            continue  # a person said vakr need not poll it (E.45 #17)
+            continue  # a person or a keyword said vakr need not poll it (E.45 #17, E.48)
         facts = stored_facts(ctx, i, names.of(i.tags))
-        monitored = decide(facts, inputs.policy, inputs.keywords).monitored
+        monitored = decide(facts, inputs.policy, keywords).monitored
         check = i.lifecycle is not InterfaceLifecycle.STALE
         entries[i.if_index] = _entry(i.if_index, i.id, check, monitored, _caps(caps, i.if_index))
     for r in reviews:
         # A review wins an ifIndex collision: no observation may reach a doubtful identity.
-        monitored = decide(stored_facts(ctx, r), inputs.policy, inputs.keywords).monitored
+        monitored = decide(stored_facts(ctx, r), inputs.policy, keywords).monitored
         entries[r.if_index] = _entry(r.if_index, None, True, monitored, _caps(caps, r.if_index))
     return PollPlan(tuple(entries[k] for k in sorted(entries)))
 

@@ -1,12 +1,15 @@
 <!--
 @component
-Set the state of, move, or retire the selected devices on the device list (META-006, META-009,
-E.37, E.44, ADR-040).
+Set the state of, discover, move, or retire the selected devices on the device list (META-006,
+META-009, DISC-003, E.37, E.44, E.48, ADR-040).
 
 An operator or an admin ticks devices in the table (or every one on the page),
 then gives them one state: Active, Maintenance, Ping or Disabled. That is vakr's
 own state, open on every device, whatever its source; a stricter state of the
-source still counts. An admin also moves them to one site (or to no site), or
+source still counts. **Discover now** asks the collector to walk each selected
+device without waiting for its schedule (E.48): a device in Ping, Disabled or Retired, or with nothing
+to discover, refuses the whole request, named with its reason; a device that
+already waits is not asked twice. An admin also moves them to one site (or to no site), or
 retires them after one more confirmation. One change covers at most 500
 devices and is all or nothing: when a move or a retirement names a device that
 `inventory.toml` or hirdir manages, or any device fails its checks, nothing
@@ -23,7 +26,8 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
-	import type { BulkOut, DeviceRow } from '#lib/api/types.ts';
+	import type { BulkOut, DeviceRow, RediscoveryBatch } from '#lib/api/types.ts';
+	import { batchText } from '#lib/operations/words.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
 
@@ -137,6 +141,15 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 		},
 		onError: refuse
 	}));
+	const discover = createMutation(() => ({
+		mutationFn: () =>
+			unwrap(api.POST('/api/v1/devices/rediscovery', { body: { devices: selected } })),
+		onSuccess: (a: RediscoveryBatch) => {
+			done(batchText(a));
+			void client.invalidateQueries({ queryKey: ['operations'] });
+		},
+		onError: refuse
+	}));
 	const retire = createMutation(() => ({
 		mutationFn: () => unwrap(api.POST('/api/v1/devices/retire', { body: { devices: selected } })),
 		onSuccess: (a: BulkOut) =>
@@ -190,6 +203,14 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 		>
 			Set {selected.length}
 		</button>
+		<button
+			type="button"
+			onclick={() => discover.mutate()}
+			disabled={!ready || discover.isPending}
+			data-testid="bulk-discover"
+		>
+			Discover now {selected.length}
+		</button>
 		{#if admin && asking}
 			<button
 				id="bulk-retire-yes"
@@ -211,7 +232,8 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	</form>
 	<p id="bulk-devices-note" class="muted note">
 		At most {MAX} devices per change, all or nothing. Set state works on every device; a stricter state
-		of the device's source still counts. Ping polls ICMP alone.{#if admin}
+		of the device's source still counts. Ping polls ICMP alone. Discover now walks each device's interfaces;
+		Ping, Disabled and Retired devices can't be discovered.{#if admin}
 			Retiring stops polling and keeps history. Devices that inventory.toml or hirdir manages move
 			and retire only there.{/if}
 	</p>

@@ -25,6 +25,8 @@ export interface AnnotationDraft {
 	interest: Tier | '';
 	sticky: boolean;
 	wan_circuit: boolean;
+	/** Off the WAN page, whatever a keyword says (E.48). */
+	not_wan_circuit: boolean;
 	carrier: string;
 	carrier_circuit_id: string;
 	enterprise_circuit_id: string;
@@ -49,6 +51,7 @@ export function annotationDraft(a: AnnotationOut): AnnotationDraft {
 		interest: a.interest ?? '',
 		sticky: a.sticky,
 		wan_circuit: a.wan_circuit,
+		not_wan_circuit: a.not_wan_circuit,
 		carrier: a.carrier ?? '',
 		carrier_circuit_id: a.carrier_circuit_id ?? '',
 		enterprise_circuit_id: a.enterprise_circuit_id ?? '',

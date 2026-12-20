@@ -1,4 +1,4 @@
-"""Shapes of the operation endpoints: one operation and a page of them (API-011, Appendix E.32).
+"""Shapes of the operation endpoints: one operation, a page, and a batch (API-011, E.32, E.48).
 
 An operation is the progress and result of an asynchronous admin request:
 ``queued`` until a collector claims it, ``running`` while it runs, then
@@ -75,6 +75,19 @@ class OperationOut:
         return cls(op.id, op.kind.value, op.device_id, device_name, op.state.value,
                    op.requested_by, op.requested_at, op.started_at, op.finished_at,
                    op.collector_id, op.result, op.error)  # fmt: skip
+
+
+@dataclass(frozen=True, slots=True)
+class RediscoveryBatch:
+    """What one Discover now request for many devices did (E.48).
+
+    Attributes:
+        queued: The new operations, in request order.
+        waiting: The operations that were already queued or running.
+    """
+
+    queued: tuple[OperationOut, ...]
+    waiting: tuple[OperationOut, ...]
 
 
 @dataclass(frozen=True, slots=True)

@@ -67,7 +67,8 @@ def annotation(had: InterfaceAnnotation, landing: Landing) -> InterfaceAnnotatio
     Returns:
         InterfaceAnnotation: vakr's own fields with hirdir's circuit. A field that the
         bundle leaves out keeps its value, unless it was another circuit's (E.43 #4).
-        An Ignore goes, since the circuit's rates need the interface polled (E.45 #19).
+        An Ignore goes, since the circuit's rates need the interface polled (E.45 #19),
+        and so does a "not a WAN circuit" mark, since a circuit is one (E.48).
 
     Raises:
         None
@@ -81,7 +82,8 @@ def annotation(had: InterfaceAnnotation, landing: Landing) -> InterfaceAnnotatio
     said |= {f: getattr(landing, f) for f in _RATES if f in landing.given}
     if "carrier_hid" in circuit.given:
         said["carrier_hid"] = UUID(circuit.carrier_hid) if circuit.carrier_hid else None
-    return replace(base, **{**said, "circuit_hid": key, "is_wan_circuit": True})
+    landed = {"circuit_hid": key, "is_wan_circuit": True, "not_wan_circuit": False}
+    return replace(base, **{**said, **landed})
 
 
 def contradicted(had: InterfaceAnnotation, want: InterfaceAnnotation) -> tuple[str, ...]:

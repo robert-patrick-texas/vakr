@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { isActive, outcomeText, resultText } from './words.ts';
+import type { OperationOut } from '#lib/api/types.ts';
+import { batchText, isActive, outcomeText, resultText } from './words.ts';
 
 const RESULT = {
 	interfaces: 24,
@@ -37,5 +38,12 @@ describe('operation words', () => {
 		);
 		expect(isActive({ state: 'running' })).toBe(true);
 		expect(isActive({ state: 'failed' })).toBe(false);
+	});
+	it('says how many devices a Discover now request queued and how many already waited (E.48)', () => {
+		const op = {} as OperationOut;
+		expect(batchText({ queued: [op, op], waiting: [op] })).toBe(
+			'Queued 2 device(s) for discovery; 1 already waiting.'
+		);
+		expect(batchText({ queued: [], waiting: [op] })).toMatch(/^Queued 0 device/);
 	});
 });

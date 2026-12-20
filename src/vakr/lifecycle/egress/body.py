@@ -16,7 +16,7 @@ import http.client
 import time
 from pathlib import Path
 
-from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
+from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError, shown_url
 
 CHUNK_BYTES = 64 * 1024
 
@@ -46,7 +46,8 @@ def read_whole(
         parts.append(chunk)
         size += len(chunk)
         if time.monotonic() > ends:
-            raise EgressError("http", f"{url}: the answer took longer than {total_timeout:g} s")
+            raise EgressError("http", f"{shown_url(url)}: the answer took longer than "
+                                      f"{total_timeout:g} s")  # fmt: skip
     return b"".join(parts)
 
 
@@ -72,7 +73,7 @@ def stream_to(reply: http.client.HTTPResponse, part: Path, max_bytes: int, url: 
             try:
                 chunk = reply.read(CHUNK_BYTES)
             except (OSError, http.client.HTTPException) as exc:
-                raise EgressError("http", f"{url}: download interrupted: {exc}") from exc
+                raise EgressError("http", f"{shown_url(url)}: download interrupted: {exc}") from exc
             if not chunk:
                 return written
             written += len(chunk)

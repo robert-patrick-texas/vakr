@@ -51,9 +51,11 @@ from vakr.discovery.reconcile.records import (
 )
 from vakr.domain.enums import ReconcileOutcome
 from vakr.domain.interfaces import Interface
+from vakr.domain.keywords import MAX_STORED_KEYWORDS
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_tags
 from vakr.inventory.reads import device_interfaces
+from vakr.inventory.tier_events import note_tier_move
 from vakr.logic.lifecycle_model import LifecycleRecord
 from vakr.policy.classify import classify
 from vakr.policy.keywords import KeywordSet
@@ -111,6 +113,8 @@ def persist_discovery(
         StorageError: If the store fails or a list exceeds its bound.
     """
     stored = device_interfaces(uow, write.device_id)
+    found = uow.keywords.list_all(limit=MAX_STORED_KEYWORDS)  # the page's keywords, last (E.48)
+    write = replace(write, keywords=write.keywords.with_stored(found))
     complete = inventory_complete(result)
     rows = tuple(sanitized(r) for r in result.interfaces)
     rec = reconcile(stored, rows, inventory_complete=complete,
@@ -180,6 +184,7 @@ def _write_match(
     refreshed = observed(before, row, described, addresses_complete, now)
     if replace(refreshed, updated_at=before.updated_at) != before:
         current = uow.interfaces.update_observed(refreshed)
+        note_tier_move(uow, before, current, actor="system", at=now, why="description keywords")
     _set_lifecycle(uow, current, next_lifecycle(before, row, now, write.stale_after), now)
     if match.outcome is ReconcileOutcome.CONFIDENT_RENUMBER or len(match.evidence) > 1:
         entry = history(before, match.outcome, now, before.if_index, row.if_index, match.evidence)

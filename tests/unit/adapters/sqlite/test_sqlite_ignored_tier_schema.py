@@ -20,7 +20,7 @@ import pytest
 from tests.contract import contract_samples as s
 from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before, migrate_through
 from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
-from vakr.adapters.sqlite.metadata import METADATA_FILE, metadata_migrations
+from vakr.adapters.sqlite.metadata import METADATA_FILE
 from vakr.domain.enums import InterestClass
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -93,7 +93,9 @@ def test_mig002_ignored_tier_keeps_every_mark_and_runs_once(tmp_path: Path) -> N
 
 
 def test_mig002_only_a_mark_can_be_ignored(tmp_path: Path) -> None:
-    """META-011, E.45 #17: the mark takes ``ignored``; a keyword's tier still refuses it.
+    """META-011, E.45 #17: at schema 17 the mark takes ``ignored``; a keyword's tier refuses it.
+
+    Schema 20 lets a keyword's tier take it too (E.48); see ``test_sqlite_keywords_schema``.
 
     Args:
         tmp_path: Directory for the databases.
@@ -106,7 +108,7 @@ def test_mig002_only_a_mark_can_be_ignored(tmp_path: Path) -> None:
     """
     db = tmp_path / METADATA_FILE
     _before_0017(db)
-    metadata_migrations(db).migrate()
+    migrate_through(db, "ignored_tier")
 
     raw_write(db, "UPDATE interface SET interest_mark = 'ignored', interest = 'ignored' "
                   "WHERE if_name = 'Gi0/0/3'")  # fmt: skip

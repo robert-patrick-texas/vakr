@@ -527,7 +527,7 @@ $ sudo vakr interface tier edge1.example.net Gi1/0/7 --unignore
 tagged 2 interface(s), 0 already so
 ```
 
-The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit`, `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
+The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit`, `not_wan_circuit` (off the WAN page, whatever a [keyword](policies.md#keywords-on-the-keywords-page) says; `--not-wan-circuit` on the command line), `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.
 
 **The tier** is `interest`: `high`, `primary`, `secondary` or `ignored`, which the pages call High priority, Primary, Other and Ignored ([the three tiers](policies.md#the-three-tiers), [Ignored interfaces](policies.md#ignored-interfaces)).
 
@@ -582,7 +582,7 @@ The rules are deliberately cautious for the MVP. Their weights will be tuned fro
 
 ## Rediscovering a device now
 
-Rediscovery runs every 24 hours by default (`discovery_interval` per device). To walk a device at once, for example after a line card swap or a description change you want to see now, an admin asks for a manual rediscovery: **Rediscover now** on the device's page in the web UI, `POST /api/v1/devices/{device_uuid}/rediscovery` ([API](api.md)), or on the node:
+Rediscovery runs every 24 hours by default (`discovery_interval` per device). To walk a device at once, for example after a line card swap or a description change you want to see now, an operator or an admin asks for a manual rediscovery: **Discover now** on the device's page in the web UI, or among the device list's actions for the selected devices; `POST /api/v1/devices/{device_uuid}/rediscovery` or `POST /api/v1/devices/rediscovery` ([API](api.md)); or on the node:
 
 ```console
 $ sudo vakr inventory rediscover core1 --wait
@@ -592,12 +592,20 @@ core1: running
 core1: succeeded: 48 interfaces, 1 new, 0 renumbered, 2 missing, 1 identity reviews opened in 2.4 s
 ```
 
+`vakr device rediscover DEVICE...` does the same for 1 to 500 devices at once, by name or UUID, with `--wait`, `--timeout` and `--json` (`{"operations": [...]}`). It is all or none: when any device is unknown or would not be discovered, nothing is queued, and the command prints each refused device with its reason (exit 1). With `--wait` it follows every operation; it exits 0 when all succeeded, 1 when any failed, and 3 when any expired or the timeout passed.
+
+```console
+$ sudo vakr device rediscover edge1.example.net edge2.example.net
+queued manual rediscovery of edge1.example.net (operation 0190a3c4-...)
+queued manual rediscovery of edge2.example.net (operation 0190a3c5-...)
+```
+
 The request answers at once; `vakr-collector` picks it up within about 5 seconds when a discovery slot is free, and runs the same discovery as a scheduled rediscovery, with the same identity rules as above. The device's next scheduled rediscovery is then a whole interval later. A second request while one is queued or running follows the first instead of queueing another.
 
 | Situation | What you see |
 |---|---|
 | The device is disabled, retired or in the Ping state, has no SNMP credential, or is `icmp_only` | Refused with the reason (exit 1); nothing is queued |
-| No collector has reported lately | The command says so; the request waits and expires after 1 hour: "no collector picked this up within 1 h; is vakr-collector running?" (`--wait` exits 3 at once) |
+| No collector has reported lately | The command says so; the request waits and expires after 1 hour in which no collector claimed any request: "no collector picked this up within 1 h; is vakr-collector running?" (`--wait` exits 3 at once). Many devices wait their turn: the collector walks `discovery_concurrency` (2) at once, and nothing expires while it claims requests (Appendix E.48) |
 | The agent does not answer | `failed: the agent did not answer` (exit 1) |
 | `--timeout` (default 300 s, at most 3600 s) passes | `--wait` exits 3; the operation goes on |
 | The collector restarts during the walk | `failed: the collector restarted during the rediscovery` |

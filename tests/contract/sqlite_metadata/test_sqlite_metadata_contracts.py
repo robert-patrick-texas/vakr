@@ -16,6 +16,7 @@ from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_dashboards import DashboardsContract
 from tests.contract.contract_inventory_drop import InventoryDropContract
 from tests.contract.contract_inventory_values import InventoryValuesContract
+from tests.contract.contract_keywords import KeywordsContract
 from tests.contract.contract_metadata_crud import MetadataCrudContract
 from tests.contract.contract_metadata_identity import MetadataIdentityContract
 from tests.contract.contract_metadata_lifecycle import MetadataLifecycleContract
@@ -76,3 +77,7 @@ class TestSqliteInventoryDrop(InventoryDropContract):
 
 class TestSqliteModelCatalog(ModelCatalogContract):
     """ADR-038 phase 1b, E.47: the copy of the model catalog, on SQLite."""
+
+
+class TestSqliteKeywords(KeywordsContract):
+    """META-012, E.48: description keywords on SQLite."""

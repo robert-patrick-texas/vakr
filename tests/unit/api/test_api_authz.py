@@ -53,7 +53,8 @@ LEVELS = {
     ("GET", "/api/v1/device-lookup"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/interfaces"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/history/reachability"): VIEW,
-    ("POST", "/api/v1/devices/{device_uuid}/rediscovery"): ADMIN,
+    ("POST", "/api/v1/devices/{device_uuid}/rediscovery"): STATE,  # E.48
+    ("POST", "/api/v1/devices/rediscovery"): STATE,  # E.48
     ("GET", "/api/v1/devices/{device_uuid}/record"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware/history"): VIEW,
@@ -108,6 +109,11 @@ LEVELS = {
     ("GET", "/api/v1/dashboards/{dashboard_uuid}"): VIEW,
     ("PATCH", "/api/v1/dashboards/{dashboard_uuid}"): ADMIN,
     ("DELETE", "/api/v1/dashboards/{dashboard_uuid}"): ADMIN,
+    ("GET", "/api/v1/keywords"): ADMIN,
+    ("POST", "/api/v1/keywords"): ADMIN,
+    ("PATCH", "/api/v1/keywords/{keyword_uuid}"): ADMIN,
+    ("DELETE", "/api/v1/keywords/{keyword_uuid}"): ADMIN,
+    ("POST", "/api/v1/keywords/try"): ADMIN,
     ("GET", "/api/v1/dashboards/{dashboard_uuid}/view"): VIEW,
 }
 """Every route and the least role it needs; the session route needs any caller."""
@@ -115,7 +121,7 @@ FILL = {"{kind}": "errors", "{device_uuid}": str(uuid.uuid4()),
         "{interface_uuid}": str(uuid.uuid4()), "{collector_uuid}": str(uuid.uuid4()),
         "{kiosk_uuid}": str(uuid.uuid4()), "{operation_uuid}": str(uuid.uuid4()),
         "{dashboard_uuid}": str(uuid.uuid4()), "{site_uuid}": str(uuid.uuid4()),
-        "{region_uuid}": str(uuid.uuid4())}  # fmt: skip
+        "{region_uuid}": str(uuid.uuid4()), "{keyword_uuid}": str(uuid.uuid4())}  # fmt: skip
 QUERY = {"/api/v1/search": {"q": "core"}, "/api/v1/device-lookup": {"key": "core"}}
 BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         {"review_id": str(uuid.uuid4()), "decision": "map"},
@@ -123,10 +129,16 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/kiosk-tokens": {"label": "matrix-wall"},
         "/api/v1/dashboards": {"name": "matrix board"},
         "/api/v1/dashboards/{dashboard_uuid}": {"version": 1},
+        "/api/v1/keywords": {"text": "matrix", "match": "word", "tag": "matrix"},
+        "/api/v1/keywords/{keyword_uuid}": {"text": "matrix", "match": "word", "tag": "matrix",
+                                            "version": 1},
+        "/api/v1/keywords/try": {"keyword": {"text": "matrix", "match": "word", "tag": "x"},
+                                 "description": "matrix"},
         "/api/v1/devices": {"name": "matrix-device", "address": "192.0.2.200"},
         "/api/v1/devices/{device_uuid}": {"version": 1, "comment": "more than the state"},
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
+        "/api/v1/devices/rediscovery": {"devices": [str(uuid.uuid4())]},
         "/api/v1/devices/state": {"devices": [str(uuid.uuid4())], "admin_state": "ping"},
         "/api/v1/devices/batch": {"check_only": True,
                                   "devices": [{"name": "matrix-b", "address": "192.0.2.201"}]},

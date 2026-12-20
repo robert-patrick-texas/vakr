@@ -14,7 +14,7 @@ Safety:
 
 Example:
     >>> TABLES[0], len(TABLES)
-    (('tag', 'upsert'), 21)
+    (('tag', 'upsert'), 22)
 """
 
 import hashlib
@@ -39,7 +39,7 @@ TABLES: tuple[tuple[str, str], ...] = (
     ("interface_tag", MEMBERS), ("identity_history", APPEND), ("local_user", UPSERT),
     ("dashboard", MIRROR), ("identity_review", UPSERT),
     ("inventory_read", MIRROR), ("inventory_value", MIRROR), ("inventory_change", MIRROR),
-    ("catalog_vendor", MIRROR), ("catalog_entry", MIRROR),
+    ("catalog_vendor", MIRROR), ("catalog_entry", MIRROR), ("description_keyword", MIRROR),
 )  # fmt: skip
 """Replicated tables, parents first, and how each is applied."""
 UNIQUE_TEXTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
@@ -47,6 +47,7 @@ UNIQUE_TEXTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "collection_policy": ((), ("name",)), "device": ((), ("name",)),
     "dashboard": ((), ("name",)), "local_user": ((), ("username",)),
     "region": (("parent_id",), ("name",)), "site": (("region_id",), ("name", "code")),
+    "description_keyword": (("match_kind",), ("text",)),
 }  # fmt: skip
 """Unique keys besides the ID: the columns that scope a key, and the texts in it (E.41)."""
 MAX_PAGE_ROWS = 1000

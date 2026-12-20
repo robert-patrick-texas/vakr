@@ -45,7 +45,7 @@ TABLES = (
     "identity_history", "audit", "review", "user", "session", "kiosk_token", "login_failure",
     "dashboard", "replication_token",
     "operation", "region", "inventory_read", "inventory_value", "inventory_change",
-    "model_catalog",
+    "model_catalog", "keyword",
 )  # fmt: skip
 
 

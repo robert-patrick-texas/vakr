@@ -53,6 +53,7 @@ class DiscoveryRunner:
         on_plan: Awaited with a device ID after its plan changed.
         completed: Discoveries recorded since start.
         failed: Discoveries that got no answer or could not run.
+        read_as: Each device's stored address and key, held until it is planned (E.48 #7).
     """
 
     def __init__(
@@ -82,6 +83,7 @@ class DiscoveryRunner:
         self.completed = self.failed = 0
         self._targets: dict[DeviceId, PollTarget] = {}
         self._known: dict[DeviceId, Device] = {}
+        self.read_as: dict[DeviceId, due_rules.PolledAs] = {}
         self._due: dict[DeviceId, float] = {}
         self._outcomes: dict[DeviceId, Outcome] = {}
         self._running: dict[DeviceId, asyncio.Task[Attempt]] = {}
@@ -121,22 +123,25 @@ class DiscoveryRunner:
         due: dict[DeviceId, float] = {}
         for device_id, target in found.items():
             was, now = self._known.get(device_id, target.device), target.device
+            walked = self.read_as.get(device_id, was.polled_as)  # held only for one not yet known
             same = was.discovery_interval_s == now.discovery_interval_s
-            keep = same and device_id in self._due and not due_rules.replaced(was, now)
-            due[device_id] = self._due[device_id] if keep else self._schedule(target, was)
+            keep = same and device_id in self._due and not due_rules.replaced(walked, now)
+            due[device_id] = self._due[device_id] if keep else self._schedule(target, walked)
         self._targets, self._due = found, due
         self._outcomes = {d: o for d, o in self._outcomes.items() if d in found}
         # Kept while a device is out of discovery, so a change made then is rule 5 on its return.
         known = {d: k for d, k in self._known.items() if d in every}
         self._known = known | {d: t.device for d, t in found.items()}
+        out = every.keys() - self._known.keys()
+        self.read_as = {d: a for d, a in self.read_as.items() if d in out}
         self._wake.set()
 
-    def _schedule(self, target: PollTarget, walked: Device) -> float:
+    def _schedule(self, target: PollTarget, walked: due_rules.PolledAs) -> float:
         """Return a device's next due time on the monotonic clock (``discovery_due`` rules).
 
         Args:
             target: The device.
-            walked: The device as discovery last knew it: a new address or key is rule 5.
+            walked: The address and key as discovery last knew them: a new one is rule 5.
 
         Returns:
             float: Monotonic seconds.
@@ -269,7 +274,7 @@ class DiscoveryRunner:
                              "%g s", name, why, self._timings.discovery_retry_max_s,
                              extra={"event_id": "discovery.no_result"})  # fmt: skip
         if (current := self._targets.get(device_id)) is not None:  # a re-plan may have changed it
-            self._due[device_id] = self._schedule(current, target.device)
+            self._due[device_id] = self._schedule(current, target.device.polled_as)
 
     async def _attempt(self, target: PollTarget) -> Attempt:
         """Walk the device, record an answered result, and adopt the new plan.

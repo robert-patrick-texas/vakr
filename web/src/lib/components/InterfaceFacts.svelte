@@ -46,8 +46,8 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dd>{i.lifecycle}</dd>
 			<dt>Interest</dt>
 			<dd>{TIERS[i.interest]}</dd>
-			<dt>Sticky / WAN circuit</dt>
-			<dd>{i.sticky ? 'sticky' : 'not sticky'} / {i.is_wan_circuit ? 'WAN circuit' : 'not WAN'}</dd>
+			<dt>Sticky</dt>
+			<dd>{i.sticky ? 'sticky' : 'not sticky'}</dd>
 			<dt>Carrier / circuit</dt>
 			<dd>{dash(i.carrier)} / {dash(i.carrier_circuit_id)}</dd>
 			<dt>Enterprise circuit ID</dt>

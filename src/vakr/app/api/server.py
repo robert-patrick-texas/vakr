@@ -1,13 +1,14 @@
 """Run the API: two uvicorn servers, readiness, session purge, and a clean stop (16.4, SVC-001).
 
 One process serves the same application on both listeners, each with its
-own uvicorn server: the TCP one with the stock h11 protocol, the socket one
-with ``PeerProtocol`` (E.12). uvicorn's own signal handling and proxy
-header rewriting are off; vakr's signal handlers ask both servers to stop,
-and trusted-proxy handling is vakr's (SEC-013). Once both listen, systemd
-hears ``READY=1``. Every ``PURGE_INTERVAL_S`` (5 minutes) expired sessions,
-kiosk tokens, and quiet failure runs are deleted in at most
-``PURGE_MAX_BATCHES`` bounded batches (E.12).
+own uvicorn server: the TCP one with ``HeaderLimitProtocol``, which closes a
+connection whose request head is late (E.48), the socket one with
+``PeerProtocol``, which adds the caller's account (E.12). uvicorn's own
+signal handling and proxy header rewriting are off; vakr's signal handlers
+ask both servers to stop, and trusted-proxy handling is vakr's (SEC-013).
+Once both listen, systemd hears ``READY=1``. Every ``PURGE_INTERVAL_S``
+(5 minutes) expired sessions, kiosk tokens, and quiet failure runs are
+deleted in at most ``PURGE_MAX_BATCHES`` bounded batches (E.12).
 
 On SIGTERM the service says ``STOPPING=1``, stops accepting, lets requests
 in progress finish for up to ``GRACEFUL_SHUTDOWN_S`` (10 s), then closes the
@@ -35,6 +36,7 @@ from typing import Any
 
 import uvicorn
 
+from vakr.api.peer import HeaderLimitProtocol
 from vakr.api.settings import (
     BACKLOG,
     GRACEFUL_SHUTDOWN_S,
@@ -73,13 +75,15 @@ class QuietServer(uvicorn.Server):
         yield
 
 
-def uvicorn_config(app: Any, *, concurrency: int, http: Any = "h11") -> uvicorn.Config:
+def uvicorn_config(
+    app: Any, *, concurrency: int, http: Any = HeaderLimitProtocol
+) -> uvicorn.Config:
     """Return the uvicorn settings of one listener (E.30).
 
     Args:
         app: The ASGI application.
         concurrency: Connections plus requests in progress; more get 503.
-        http: The protocol: ``h11``, or ``PeerProtocol`` for the socket.
+        http: The protocol: ``HeaderLimitProtocol``, or ``PeerProtocol`` for the socket.
 
     Returns:
         uvicorn.Config: Settings with proxy headers, server header, access

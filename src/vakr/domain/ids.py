@@ -57,6 +57,7 @@ ReplicationTokenId = NewType(
     "ReplicationTokenId", KioskTokenId
 )  # a partner node's pull token (E.13)
 DashboardId = NewType("DashboardId", UUID)  # a custom dashboard (UI-004)
+KeywordId = NewType("KeywordId", UUID)  # a description keyword in the database (E.48)
 OperationId = NewType("OperationId", UUID)  # an asynchronous admin operation (API-011)
 ValueChangeId = NewType("ValueChangeId", UUID)  # a change of an object set's value (ADR-038)
 

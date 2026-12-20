@@ -352,7 +352,7 @@ def test_e46_a_new_address_or_key_is_discovered_soon(change: dict) -> None:
     runner.replan([make_target(replace(device, name="dev-renamed"))])
     assert runner.due_in(device.id) == slot
     new = replace(device, **change)
-    assert replaced(device, new)
+    assert replaced(device.polled_as, new)
     runner.replan([make_target(new)])
     soon = runner.due_in(device.id)
     assert soon is not None

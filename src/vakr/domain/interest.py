@@ -1,17 +1,19 @@
-"""The four tiers of interfaces: High priority, Primary, Other, Ignored (META-011, E.42, E.45).
+"""The four tiers of interfaces: High priority, Primary, Other, Ignored (META-011, E.42, E.48).
 
 Operators look at some interfaces every day and at others once a year. The
 tier says which: ``high`` for the few on the High-priority page, ``primary``
 for the uplinks and transit of a device, ``secondary`` for the rest, and
 ``ignored`` for those vakr need not poll. A mark by a person or
 ``inventory.toml`` decides first, then a keyword in the interface's
-description, else the interface is Other. Only a mark ignores an interface.
+description, else the interface is Other. A keyword may ignore an interface,
+but never one that carries a circuit, and an interface that is Ignored leaves
+the WAN page (E.48 #21).
 
 Dependencies:
     vakr.domain.checks, enums, errors: Invariant checks and the three values.
 
 Safety:
-    Pure. Of the four tiers, only Ignored changes what is collected: nothing (E.45 #17).
+    Pure. Of the four tiers, only Ignored changes what is collected: nothing (E.45 #17, E.48).
 
 Example:
     >>> effective_interest(None, FromDescription(InterestClass.PRIMARY)).value
@@ -32,8 +34,8 @@ class FromDescription:
     """What the keywords in an interface's description say about it (META-012, E.15).
 
     Attributes:
-        interest: ``PRIMARY`` or ``SECONDARY``, or ``None`` when no keyword gives a
-            tier. Never ``HIGH`` or ``IGNORED``: only a person or the file gives those.
+        interest: ``PRIMARY``, ``SECONDARY`` or ``IGNORED`` (E.48), or ``None`` when no
+            keyword gives a tier. Never ``HIGH``: only a person or the file gives that.
         sticky: A keyword says sticky.
         is_wan_circuit: A keyword says WAN circuit.
     """
@@ -52,25 +54,26 @@ class FromDescription:
             None
 
         Raises:
-            ValidationError: If a value has the wrong type, or a keyword gives ``HIGH``
-                or ``IGNORED``.
+            ValidationError: If a value has the wrong type, or a keyword gives ``HIGH``.
         """
         require_enum(self.interest, InterestClass, "keyword interest", optional=True)
         require_bool(self.sticky, "keyword sticky")
         require_bool(self.is_wan_circuit, "keyword is_wan_circuit")
-        if self.interest in (InterestClass.HIGH, InterestClass.IGNORED):
-            raise ValidationError(f"a description keyword never gives {self.interest.value}",
+        if self.interest is InterestClass.HIGH:
+            raise ValidationError("a description keyword never gives high",
                                   field="keyword interest")  # fmt: skip
 
 
 def effective_interest(
-    mark: InterestClass | None, from_description: FromDescription
+    mark: InterestClass | None, from_description: FromDescription, *, circuit: bool = False
 ) -> InterestClass:
-    """Return the tier that counts: the mark, else the keyword's, else Other (E.42 #2).
+    """Return the tier that counts: the mark, else the keyword's, else Other (E.42 #2, E.48).
 
     Args:
         mark: What a person or the file set, or ``None`` when not marked.
         from_description: What the description's keywords say.
+        circuit: The interface carries a circuit, so a keyword never ignores it:
+            the WAN rates need it (E.45 #19, E.48 #21).
 
     Returns:
         InterestClass: The tier.
@@ -78,7 +81,31 @@ def effective_interest(
     Raises:
         None
     """
-    return mark or from_description.interest or InterestClass.SECONDARY
+    said = from_description.interest
+    if said is InterestClass.IGNORED and circuit:
+        said = None
+    return mark or said or InterestClass.SECONDARY
+
+
+def on_wan_page(
+    marked: bool, not_marked: bool, from_description: FromDescription, ignored: bool = False
+) -> bool:
+    """Tell whether the WAN page lists an interface: a mark, else a keyword (E.48 #21, #23).
+
+    Args:
+        marked: A person or the file marked it a WAN circuit.
+        not_marked: A person marked it "not a WAN circuit", which wins over a keyword.
+        from_description: What the description's keywords say.
+        ignored: The interface is Ignored, so no keyword lists it: a keyword's
+            Ignored wins over a keyword's WAN page (the Architect, 2026-12-19).
+
+    Returns:
+        bool: ``True`` when the WAN page lists it.
+
+    Raises:
+        None
+    """
+    return marked or (from_description.is_wan_circuit and not not_marked and not ignored)
 
 
 def interest_rank(interest: InterestClass, *, pinned: bool) -> int:

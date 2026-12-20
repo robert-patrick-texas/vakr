@@ -50,7 +50,7 @@ from vakr.query import to_jsonable
 
 _STRICT = ConfigDict(extra="forbid")
 DeviceIds = Annotated[list[UUID], Field(min_length=1, max_length=MAX_BULK_DEVICES,
-                                        description="Distinct device UUIDs.")]  # fmt: skip
+                                        description="Device UUIDs.")]  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +157,7 @@ class DeviceStates(BaseModel):
 
 
 class DeviceSelection(BaseModel):
-    """Body of ``POST /api/v1/devices/retire``."""
+    """Body of ``POST /api/v1/devices/retire`` and ``/devices/rediscovery`` (E.48)."""
 
     model_config = _STRICT
     devices: DeviceIds

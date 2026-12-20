@@ -2,8 +2,8 @@
  * The four tiers of interfaces in words (META-011, Appendix E.42, E.45).
  *
  * A mark by a person or the file decides first, then a keyword in the
- * interface's description, else the interface is Other. Only a mark makes an
- * interface Ignored: vakr polls nothing of it.
+ * interface's description, else the interface is Other. A mark or a keyword
+ * makes an interface Ignored: vakr polls nothing of it (E.48).
  *
  * @example
  * ```ts
@@ -53,11 +53,14 @@ export function markerWord(marker: string): string {
  * The tier that counts, and where it comes from (E.42 decision 8).
  *
  * @param a - The annotation.
- * @returns Such as `High priority (marked)`.
+ * @returns Such as `High priority (marked)` or `Ignored (by keyword shutdown)`.
  */
 export function tierSource(
-	a: Pick<AnnotationOut, 'interest' | 'keyword_interest' | 'effective_interest'>
+	a: Pick<AnnotationOut, 'interest' | 'keyword_interest' | 'effective_interest'> & {
+		keyword?: string | null;
+	}
 ): string {
-	const why = a.interest ? 'marked' : a.keyword_interest ? 'from its description' : 'not marked';
+	const said = a.keyword ? `by keyword ${a.keyword}` : 'from its description';
+	const why = a.interest ? 'marked' : a.keyword_interest ? said : 'not marked';
 	return `${TIERS[a.effective_interest]} (${why})`;
 }

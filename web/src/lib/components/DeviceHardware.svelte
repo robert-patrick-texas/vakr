@@ -11,7 +11,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { HardwareView, MissingReason } from '#lib/api/types.ts';
-	import { hardwareQuery } from '#lib/query/reads.ts';
+	import { hardwareQuery, newestRead } from '#lib/query/reads.ts';
 	import HardwareChanges from './HardwareChanges.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
@@ -231,7 +231,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 			{/each}
 		</dl>
 		{#key deviceId}
-			<HardwareChanges {deviceId} {zone} />
+			<HardwareChanges {deviceId} newest={newestRead(v.reads)} {zone} />
 		{/key}
 	</section>
 {/if}

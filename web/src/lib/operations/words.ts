@@ -12,7 +12,7 @@
  *
  * @packageDocumentation
  */
-import type { OperationOut, OperationResult } from '#lib/api/types.ts';
+import type { OperationOut, OperationResult, RediscoveryBatch } from '#lib/api/types.ts';
 
 /** States of an operation that has not finished. */
 export const ACTIVE_STATES: ReadonlySet<string> = new Set(['queued', 'running']);
@@ -54,4 +54,14 @@ export function outcomeText(op: Pick<OperationOut, 'state' | 'result' | 'error'>
 	if (op.result) return `Succeeded: ${resultText(op.result)}`;
 	const state = op.state.charAt(0).toUpperCase() + op.state.slice(1);
 	return op.error ? `${state}: ${op.error}` : state;
+}
+
+/**
+ * Say what one Discover now request for many devices did (E.48).
+ *
+ * @param batch - The new operations and those already waiting.
+ * @returns Such as `Queued 2 device(s) for discovery; 1 already waiting.`
+ */
+export function batchText(batch: Pick<RediscoveryBatch, 'queued' | 'waiting'>): string {
+	return `Queued ${batch.queued.length} device(s) for discovery; ${batch.waiting.length} already waiting.`;
 }

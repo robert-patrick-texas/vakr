@@ -20,6 +20,18 @@ describe('META-011, E.42: tiers in words', () => {
 		expect(said(null, null)).toBe('Other (not marked)');
 	});
 
+	it('names the keyword that ignores an interface (E.48)', () => {
+		const a = {
+			interest: null,
+			keyword_interest: 'ignored',
+			effective_interest: 'ignored'
+		} as const;
+		expect(tierSource({ ...a, keyword: 'shutdown' })).toBe('Ignored (by keyword shutdown)');
+		expect(tierSource({ ...a, interest: 'primary', effective_interest: 'primary' })).toBe(
+			'Primary (marked)'
+		);
+	});
+
 	it('names every label of a row', () => {
 		expect(['sticky', 'WAN', 'high', 'primary', 'ignored'].map(markerWord)).toEqual([
 			'Sticky',

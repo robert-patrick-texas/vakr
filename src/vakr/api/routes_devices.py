@@ -59,7 +59,9 @@ from vakr.api.params_devices import (
 )
 from vakr.api.principals import Viewer
 from vakr.api.responses import next_offset, paged, view_response
+from vakr.api.routes_annotations import keyword_reasons
 from vakr.api.schemas import DeviceListPage, InterfaceListPage
+from vakr.domain.enums import InterestClass
 from vakr.domain.ids import DeviceId
 from vakr.query import (
     DeviceDetailView,
@@ -256,6 +258,8 @@ async def device_interfaces(
     request = InterfaceListRequest(search, scope, sort, offset_of(cursor), limit,
                                    collector_id(collector))  # fmt: skip
     view = await call(context.overview.catalog.interface_list, request)
+    if filters.interest is InterestClass.IGNORED:  # the device page says why (E.48)
+        view = await call(keyword_reasons, context, device_id, view)
     return view_response(paged(InterfaceListPage, view, view.limit, view.total, view.next_offset))
 
 

@@ -7,11 +7,12 @@
 #     read the credentials file at a restart (E.14 decision 8). Promote west; edit metadata on west (the new primary)
 #     and on east (the old primary, still accepting edits while cut off).
 #  3. Heal: both report two primaries as CRITICAL node health, and every device
-#     stays Active on both (never target state, MPOS-006).
+#     stays Active on both (never target state, MPOS-006). West's devices may wait
+#     one poll interval: its collector restarted at the promote.
 #  4. Demote east: it backs up, replaces its metadata with west's, reports its own
 #     partition edit, and the two digests converge; the conflict clears.
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # window: from run.sh
+# shellcheck disable=SC2154  # window, interval: from run.sh
 
 NEEDS_PROMOTE="needs MPOS_FEATURES=roles,replication,promote"
 
@@ -101,7 +102,12 @@ mpos_t05() {
     check "west reports two primaries as CRITICAL node health" \
         wait_until "$window" health_says west "two primaries"
     check "east still shows every device Active (node health, never target state)" all_active east
-    check "west still shows every device Active" all_active west
+    # West's polls failed while its credentials.toml was unreadable (collector trouble,
+    # never target-down), and the promote restarted its collector. A device whose last
+    # poll was one of those is Active again at its next poll: wait one poll interval
+    # (run.sh's interval, such as 60s) and as long again as a margin.
+    check "west still shows every device Active" \
+        wait_until "$((${interval%s} * 2))" all_active west
     check "east demoted to a peer of west" demote_east
     check "east's metadata converges with west's (equal digests)" wait_until "$window" converged
     check "east's resync is done" wait_until 60 no_resync_pending

@@ -26,9 +26,9 @@ from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import AnnotationEntry
 from vakr.inventory.plan_interfaces import type_problem, wanted_annotation
 
-ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier",
-                   "carrier_circuit_id", "enterprise_circuit_id", "circuit_type", *RATE_FIELDS,
-                   "capacity_override_bps", "comment", "tags")  # fmt: skip
+ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "not_wan_circuit",
+                   "carrier", "carrier_circuit_id", "enterprise_circuit_id", "circuit_type",
+                   *RATE_FIELDS, "capacity_override_bps", "comment", "tags")  # fmt: skip
 """Annotation fields an edit may set (META-007, META-011, META-013)."""
 
 _PLACEHOLDER = "-"  # an annotation table needs device and ifname; edits never use them
@@ -69,6 +69,7 @@ def annotation_table(iface: Interface, tags: tuple[str, ...]) -> dict[str, Any]:
     a = iface.annotation
     return {
         "interest": a.interest, "sticky": a.sticky, "wan_circuit": a.is_wan_circuit,
+        "not_wan_circuit": a.not_wan_circuit,
         "carrier": a.carrier, "carrier_circuit_id": a.carrier_circuit_id,
         "enterprise_circuit_id": a.enterprise_circuit_id, "circuit_type": a.circuit_type,
         "port_mbps": bps_to_mbps(a.port_bps), "down_mbps": bps_to_mbps(a.down_bps),

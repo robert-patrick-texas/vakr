@@ -30,6 +30,7 @@ Example:
     '/devices/{device_uuid}/interfaces/tier'
 """
 
+from dataclasses import replace
 from typing import Annotated
 from uuid import UUID
 
@@ -52,6 +53,11 @@ from vakr.api.schemas_annotations import (
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.edits.annotations import AnnotationEditor
+from vakr.inventory.edits.records import AnnotationRecord
+from vakr.inventory.reads import device_interfaces
+from vakr.keywords import KeywordService
+from vakr.keywords.apply import deciding
+from vakr.query.catalog_views import InterfaceListView
 
 router = APIRouter(tags=["interfaces"])
 Context = Annotated[ApiContext, Depends(get_context)]
@@ -77,6 +83,53 @@ def _editor(context: ApiContext) -> AnnotationEditor:
     return AnnotationEditor(context.metadata, context.clock, context.upstream)
 
 
+async def _answer(context: ApiContext, record: AnnotationRecord) -> JSONResponse:
+    """Answer an annotation with the keyword that gives its tier, if any (E.48).
+
+    Args:
+        context: The services.
+        record: The annotation.
+
+    Returns:
+        JSONResponse: ``AnnotationOut``.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    keywords = KeywordService(context.metadata, context.clock, context.keywords)
+    body = annotation_json(record)
+    body["keyword"] = await call(keywords.deciding, record.interface)
+    return JSONResponse(body)
+
+
+def keyword_reasons(context: ApiContext, device_id: DeviceId,
+                    view: InterfaceListView) -> InterfaceListView:  # fmt: skip
+    """Name on each row of a device's Ignored list the keyword that ignores it (E.48).
+
+    One read of the device's interfaces and one of the keywords, not one per row.
+
+    Args:
+        context: The services.
+        device_id: The device.
+        view: One page of its Ignored interfaces.
+
+    Returns:
+        InterfaceListView: The same page; a row a keyword ignores names the keyword.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    keywords = KeywordService(context.metadata, context.clock, context.keywords).effective()
+    with context.metadata() as uow:
+        found = {i.id: i for i in device_interfaces(uow, device_id)}
+    rows = []
+    for row in view.rows:
+        interface = found.get(row.ref.interface_id)
+        named = deciding(interface, keywords) if interface else None
+        rows.append(replace(row, ref=replace(row.ref, keyword=named)))
+    return replace(view, rows=tuple(rows))
+
+
 @router.get("/interfaces/{interface_uuid}/annotation", response_model=AnnotationOut,
             responses=NOT_FOUND, summary="An interface's annotation and vakr tags")  # fmt: skip
 async def annotation(interface_uuid: UUID, _: Viewer, context: Context) -> JSONResponse:
@@ -96,7 +149,7 @@ async def annotation(interface_uuid: UUID, _: Viewer, context: Context) -> JSONR
     found = await call(_editor(context).get, InterfaceId(interface_uuid))
     if found is None:
         raise ApiError(404, "not_found", f"no interface {interface_uuid}")
-    return JSONResponse(annotation_json(found))
+    return await _answer(context, found)
 
 
 @router.patch("/interfaces/{interface_uuid}/annotation", response_model=AnnotationOut,
@@ -127,7 +180,7 @@ async def annotate(
     made = await edit_call(_editor(context).annotate, InterfaceId(interface_uuid), changes,
                            version=body.version, actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
-    return JSONResponse(annotation_json(made))
+    return await _answer(context, made)
 
 
 @router.post("/interfaces/tags", response_model=TagChangeOut, responses=WRITES,

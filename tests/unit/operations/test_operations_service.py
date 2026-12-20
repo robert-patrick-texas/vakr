@@ -16,6 +16,7 @@ Example:
 
 from dataclasses import replace
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
@@ -27,7 +28,7 @@ from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import AdminState, ReachabilityStrategy
 from vakr.domain.errors import ConflictError, DuplicateError, ValidationError
 from vakr.domain.ids import CollectorId, new_id
-from vakr.domain.operations import MAX_ERROR_LENGTH, Operation, OperationState, clip
+from vakr.domain.operations import MAX_ERROR_LENGTH, OperationState, clip
 from vakr.operations import (
     CollectorOperations,
     OperationService,
@@ -36,6 +37,7 @@ from vakr.operations import (
     operation_service,
     refusal,
 )
+from vakr.operations import service as service_module
 from vakr.ports.clock import ManualClock
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -129,24 +131,29 @@ def test_a_racing_request_follows_the_winners_operation(monkeypatch: pytest.Monk
         tx.commit()
     service = OperationService(uow, clock)
 
-    def collide(*_args: object) -> object:
-        """Store the winner, then fail as the losing write would.
+    real, tries = service._batch, []
+
+    def collide(*args: Any) -> object:
+        """Store the winner and fail as the losing write would; then run as usual.
 
         Args:
-            *_args: Ignored.
+            *args: The batch's arguments.
 
         Returns:
-            object: Never.
+            object: The real batch, on the retry.
 
         Raises:
-            DuplicateError: Always.
+            DuplicateError: The first time.
         """
+        if tries:
+            return real(*args)
+        tries.append(1)
         with uow() as tx:
             tx.operations.add(winner)
             tx.commit()
         raise DuplicateError("operation", "active device", device.id)
 
-    monkeypatch.setattr(service, "_request", collide)
+    monkeypatch.setattr(service, "_batch", collide)
     asked = service.request_rediscovery(device.id, actor="alice")
     assert (asked.operation, asked.created) == (winner, False)
 
@@ -174,25 +181,24 @@ def test_expiry_leaves_a_claimed_operation_alone(monkeypatch: pytest.MonkeyPatch
     clock.advance(limits.PICKUP_LIMIT + timedelta(seconds=1))
     runs = CollectorOperations(uow, clock, east.id)
     service = OperationService(uow, clock)
-    real = service._live
 
-    def claimed_meanwhile(tx: MetadataUnitOfWork, op: Operation | None) -> Operation | None:
-        """Let the collector claim first, then try to expire.
+    def claimed_meanwhile(_tx: MetadataUnitOfWork, _cutoff: object) -> bool:
+        """Let the collector claim just after the queue was seen standing still.
 
         Args:
-            tx: The unit of work.
-            op: The stale operation.
+            _tx: The unit of work.
+            _cutoff: One pickup limit ago.
 
         Returns:
-            Operation | None: As ``_live``.
+            bool: False: the queue stood still when it was read.
 
         Raises:
-            ConflictError: From the expiry, as the collector moved the version.
+            None
         """
         assert runs.claim(stale) is not None
-        return real(tx, op)
+        return False
 
-    monkeypatch.setattr(service, "_live", claimed_meanwhile)
+    monkeypatch.setattr(service_module, "queue_moving", claimed_meanwhile)
     assert service.expire_stale() == 0
     with uow() as tx:
         kept = tx.operations.get(stale.id)

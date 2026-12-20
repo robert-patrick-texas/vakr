@@ -20,7 +20,7 @@ Safety:
 
 Example:
     >>> sorted(PEER_WRITES)
-    ['/api/v1/auth/', '/api/v1/kiosk-tokens']
+    ['/api/v1/auth/', '/api/v1/keywords/try', '/api/v1/kiosk-tokens']
 """
 
 from collections.abc import Awaitable, Callable
@@ -35,8 +35,9 @@ from vakr.auth.tokens import MAX_TOKEN_LENGTH, REPLICATION_PREFIX
 from vakr.credentials.secret import Secret
 from vakr.domain.replication import SCOPES, Scope
 
-PEER_WRITES = frozenset({"/api/v1/auth/", "/api/v1/kiosk-tokens"})
-"""Path prefixes a peer still accepts writes on: sessions and kiosk tokens are node-local."""
+PEER_WRITES = frozenset({"/api/v1/auth/", "/api/v1/kiosk-tokens", "/api/v1/keywords/try"})
+"""Path prefixes a peer still accepts a POST on: sessions and kiosk tokens are node-local, and
+the keyword try box stores nothing (E.48)."""
 _SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
 _CHALLENGE = {"WWW-Authenticate": 'Bearer realm="vakr-replication"'}
 

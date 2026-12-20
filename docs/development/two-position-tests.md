@@ -79,7 +79,7 @@ MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and 
 | With east answering, `vakr node promote --yes` on west | Refused, exit 1, "still answers" and the `--force` remedy; nothing changed |
 | Cut east from west; `vakr node promote --yes` on west | It reports the newest metadata pull, and west's `vakr node status --json` says `primary` |
 | Edit the inventory on west (the new primary) and on east (the old primary, cut off) | Both `vakr inventory apply` runs succeed: two primaries accept edits |
-| Heal | Within one window, `vakr check health` on each node says "two primaries" (CRITICAL), and both still show every device Active |
+| Heal | Within one window, `vakr check health` on each node says "two primaries" (CRITICAL), and both still show every device Active. West may take up to two poll intervals: its collector restarted at the promote (E.48 #6) |
 | `vakr node demote --yes` on east | East becomes a peer of west (its old `peer_url`) |
 | Wait | Within one window, east's replicated-metadata digest equals west's (`probe.py digest`, run as `vakr`); the resync marker is gone; east's report lists replaced device rows, at least one audited edit, the fork point, and a backup; neither node reports two primaries any more; east shows every device Active |
 

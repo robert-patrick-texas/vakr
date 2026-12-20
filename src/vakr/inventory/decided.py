@@ -44,7 +44,7 @@ RUNNING = frozenset({"admin_state"})
 """The fields of a device's edit that stay open whoever manages it: vakr's own state (ADR-040)."""
 
 CIRCUIT_EDITS = {
-    "wan_circuit": "is_wan_circuit", "carrier": "carrier",
+    "wan_circuit": "is_wan_circuit", "not_wan_circuit": "not_wan_circuit", "carrier": "carrier",
     "carrier_circuit_id": "carrier_circuit_id", "enterprise_circuit_id": "enterprise_circuit_id",
     "circuit_type": "circuit_type", **RATE_FIELDS,
 }  # fmt: skip

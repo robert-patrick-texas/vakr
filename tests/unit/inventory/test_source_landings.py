@@ -275,3 +275,20 @@ def test_meta007_the_first_pull_after_the_update_finds_no_false_change() -> None
     (a, z), _ = landings([full])
     flat = replace(old, down_bps=1000 * M, up_bps=1000 * M)
     assert [interface_details(flat, annotation(flat, end)) for end in (a, z)] == [(), ()]
+
+
+def test_meta016_a_circuit_takes_back_a_not_a_wan_circuit_mark() -> None:
+    """META-016, E.48: hirdir's circuit lands on an interface a person marked "not a WAN circuit".
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If the mark stays, which no stored annotation allows.
+    """
+    landed, _ = landings(read_bundle(REPLACEMENT.read_bytes()).circuits)
+    laid = annotation(InterfaceAnnotation(not_wan_circuit=True), landed[0])
+    assert (laid.is_wan_circuit, laid.not_wan_circuit) == (True, False)

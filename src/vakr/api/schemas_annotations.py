@@ -56,6 +56,9 @@ class AnnotationPatch(BaseModel):
     )
     sticky: bool | None = None
     wan_circuit: bool | None = None
+    not_wan_circuit: bool | None = Field(
+        default=None, description="true: off the WAN page, whatever a keyword says (E.48)."
+    )
     carrier: Name | None = None
     carrier_circuit_id: Name | None = None
     enterprise_circuit_id: EnterpriseCircuitId | None = None
@@ -92,6 +95,9 @@ class AnnotationOut(BaseModel):
     effective_interest: InterestClass = Field(description="The tier that counts (E.42).")
     sticky: bool
     wan_circuit: bool
+    not_wan_circuit: bool = Field(description="Marked not a WAN circuit (E.48).")
+    on_wan_page: bool = Field(description="The WAN page lists it: a mark, else a keyword.")
+    keyword: str | None = Field(None, description="The keyword that gives its tier, if any.")
     circuit_hid: UUID | None = Field(description="The circuit's key in hirdir (META-016).")
     carrier: str | None
     carrier_hid: UUID | None
@@ -158,7 +164,7 @@ def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
     i, owner = record.interface, record.interface.managed_by
     a = i.annotation
     shut = sorted(closed_circuit(a))
-    classified = (a.interest is not None or a.sticky or a.is_wan_circuit
+    classified = (a.interest is not None or a.sticky or a.is_wan_circuit or a.not_wan_circuit
                   or bool(record.tags) or bool(record.description_tags))  # fmt: skip
     return {
         "id": str(i.id), "device_id": str(i.device_id), "device": record.device,
@@ -167,6 +173,7 @@ def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
         "editable": owner.kind is ManagedByKind.API, "closed_fields": shut, "interest": a.interest,
         "keyword_interest": i.from_description.interest, "effective_interest": i.interest,
         "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "circuit_hid": text_of(a.circuit_hid),
+        "not_wan_circuit": a.not_wan_circuit, "on_wan_page": i.on_wan_page,
         "carrier": a.carrier, "carrier_hid": text_of(a.carrier_hid),
         "carrier_circuit_id": a.carrier_circuit_id,
         "enterprise_circuit_id": a.enterprise_circuit_id, "circuit_type": a.circuit_type,

@@ -96,21 +96,44 @@ export function hardwareQuery(id: string) {
 }
 
 /**
+ * The newest of a device's reads: the hardware view's newest `read_at` (E.48).
+ *
+ * @param reads - The last read of each set, as the hardware view gives them.
+ * @returns Its `read_at`, or `null` when the device has none.
+ */
+export function newestRead(reads: readonly { read_at: string }[]): string | null {
+	let newest: string | null = null;
+	for (const { read_at } of reads) {
+		if (newest === null || Date.parse(read_at) > Date.parse(newest)) newest = read_at;
+	}
+	return newest;
+}
+
+/**
  * A device's hardware changes, newest first: at most 200 (ADR-038, E.46 #63).
  *
+ * The history changes only when a read lands, so the key holds the newest read
+ * instead of a refresh timer: the changes are read again after the hardware view
+ * shows a new read, and not every 30 s (E.48). The last list stays on screen
+ * while the next one loads, and a failed read tries again every 30 s.
+ *
  * @param id - Device UUID.
+ * @param newest - The hardware view's newest `read_at` (`newestRead`).
  * @returns Query options.
  */
-export function hardwareHistoryQuery(id: string) {
+export function hardwareHistoryQuery(id: string, newest: string | null) {
 	return {
-		queryKey: ['device-hardware-history', id] as const,
+		queryKey: ['device-hardware-history', id, newest] as const,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/devices/{device_uuid}/hardware/history', {
 					params: { path: { device_uuid: id } }
 				})
 			),
-		refetchInterval: REFRESH.detail
+		// Only a failed read tries again, every 30 s, so the list comes back (UI-013).
+		refetchInterval: (query: { state: { status: string } }) =>
+			query.state.status === 'error' ? REFRESH.detail : false,
+		placeholderData: keepPreviousData
 	};
 }
 

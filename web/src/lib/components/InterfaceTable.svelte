@@ -67,6 +67,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 {/snippet}
 {#snippet indicators(r: InterfaceListRow)}
 	{#each r.ref.markers as m (m)}<span class="tag">{markerWord(m)}</span>{/each}
+	{#if r.ref.keyword}<span class="muted small">by keyword {r.ref.keyword}</span>{/if}
 {/snippet}
 {#snippet device(r: InterfaceListRow)}<Link href={deviceHref(r.ref.device_id)}>
 		{r.ref.device}

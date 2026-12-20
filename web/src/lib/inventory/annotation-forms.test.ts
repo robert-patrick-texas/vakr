@@ -29,6 +29,8 @@ const ANNOTATION: AnnotationOut = {
 	effective_interest: 'primary',
 	sticky: false,
 	wan_circuit: false,
+	not_wan_circuit: false,
+	on_wan_page: false,
 	carrier: null,
 	carrier_circuit_id: null,
 	enterprise_circuit_id: null,

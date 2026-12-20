@@ -31,6 +31,10 @@ refuses admin changes from operators anyway.
 			or give it a new identity.
 		</li>
 		<li>Rediscovery: <em>Rediscover now</em> on a device's page walks it at once.</li>
+		<li>
+			<a href="/admin/keywords">Keywords</a>: which words in a description give an interface a tier,
+			a tag or the WAN page.
+		</li>
 	</ul>
 	<p class="muted">
 		Accounts (<code>vakr user</code>), inventory (<code>/etc/vakr/inventory.toml</code> and

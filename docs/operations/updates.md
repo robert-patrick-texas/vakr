@@ -472,4 +472,6 @@ During the MVP, telemetry migrations are additive, so a rollback doesn't need a 
 | `another update is already running` | Wait for the other run (the timer or another operator) to finish. |
 | `certificate verify failed ... issued by '...'` | See [Enterprise TLS inspection](#enterprise-tls-inspection). |
 | `refusing ...: this CA does not meet the strict X.509 profile` or `only the strict X.509 profile rejects it` | Get the CA reissued. If that isn't possible, see [The strict X.509 profile](#the-strict-x509-profile). |
+| `the answer's header took longer than 10 s` | The server, or the proxy for a `CONNECT`, sent its status line and headers too slowly. vakr waits 10 seconds for them (Appendix E.48). Try again later. If it keeps happening, check the proxy. |
+| `the answer took longer than 60 s` | The server sent the release list too slowly. vakr waits 60 seconds for the whole list (Appendix E.48). Try again later. If it keeps happening, check the proxy. |
 | `proxy refused CONNECT ...: HTTP/1.1 407` | The proxy requires authentication, which vakr doesn't support yet. Ask for an exception for the GitHub hosts, or use `--file`. |

@@ -100,6 +100,7 @@ def test_mpos006_token_create_shows_it_once_and_list_never(
     ("inventory", "apply"),
     ("interface", "review", "new", "00000000-0000-7000-8000-000000000001"),
     ("inventory", "rediscover", "core1"),
+    ("device", "rediscover", "core1"),
 ])  # fmt: skip
 def test_mpos_t03_cli_metadata_edits_are_refused_on_a_peer(
     root: InstallPaths, capsys: pytest.CaptureFixture[str], argv: tuple[str, ...]

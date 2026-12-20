@@ -142,6 +142,20 @@ class OperationRepository(Protocol):
         """
         ...
 
+    def last_claimed(self) -> datetime | None:
+        """Return when a collector last claimed any operation (E.48).
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: The newest ``started_at``, or ``None`` before the first claim.
+
+        Raises:
+            None
+        """
+        ...
+
     def count_active(self) -> int:
         """Return how many operations are queued or running.
 

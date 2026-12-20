@@ -152,7 +152,7 @@ def test_meta016_sites_regions_and_interfaces_have_their_keys(served: Served) ->
     note = get(f"/api/v1/interfaces/{served.port}/annotation").json()
     assert note["closed_fields"] == [
         "carrier", "carrier_circuit_id", "circuit_type", "down_mbps", "enterprise_circuit_id",
-        "port_mbps", "up_mbps", "wan_circuit"]  # fmt: skip
+        "not_wan_circuit", "port_mbps", "up_mbps", "wan_circuit"]  # fmt: skip
     (wan,) = get("/api/v1/wan-circuits").json()["rows"]
     assert wan["ref"]["circuit_hid"] == str(CIRCUIT)
 

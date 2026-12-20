@@ -37,29 +37,12 @@ from vakr.inventory.edits.records import audit
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.plan_model import diff
 from vakr.inventory.reads import device_interfaces
+from vakr.inventory.tier_events import tier_action
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
 MAX_TIER_INTERFACES = 1_000
 """Interfaces one tier change may name: more than the largest device in MVP scope (E.45 #20)."""
-
-
-def tier_action(had: InterestClass | None, mark: InterestClass | None) -> str:
-    """Name the audit action of a change of an interface's mark (E.45 #23).
-
-    Args:
-        had: The mark before.
-        mark: The mark after.
-
-    Returns:
-        str: ``interface.ignore``, ``interface.unignore``, or ``interface.annotate``.
-
-    Raises:
-        None
-    """
-    if (had is InterestClass.IGNORED) == (mark is InterestClass.IGNORED):
-        return "interface.annotate"
-    return "interface.ignore" if mark is InterestClass.IGNORED else "interface.unignore"
 
 
 def next_mark(had: InterestClass | None, tier: InterestClass | None) -> InterestClass | None:
@@ -203,7 +186,7 @@ def _write(uow: MetadataUnitOfWork, now: datetime, name: str, iface: Interface,
     """
     at = max(now, iface.updated_at)
     note = replace(iface.annotation, interest=mark)
-    uow.interfaces.update(replace(iface, annotation=note, updated_at=at), writer=API_MANAGED)
+    new = uow.interfaces.update(replace(iface, annotation=note, updated_at=at), writer=API_MANAGED)
     line = diff([("interest", iface.annotation.interest, mark)])
-    audit(uow, at, who[0], tier_action(iface.annotation.interest, mark), ("interface", iface.id),
+    audit(uow, at, who[0], tier_action(iface.interest, new.interest), ("interface", iface.id),
           f"{name}: {'; '.join(line)}", who[1])  # fmt: skip

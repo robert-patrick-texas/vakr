@@ -3,7 +3,8 @@
 One row per logical interface; its UUID, not ``ifIndex``, is the identity
 (invariant 6). ``inactive_since`` (schema 7) holds the start of the stale
 clock, so no other column's change can restart it (LIFE-003).
-``interest_mark`` and the ``keyword_`` columns (schema 12) are what decides
+``interest_mark`` and the ``keyword_`` columns (schema 12; ``keyword_interest`` takes
+``ignored`` since schema 20, E.48) are what decides
 the tier, and ``interest`` is the tier that counts, worked out at each
 write, so the filter reads one column (E.42). Both tag
 sets live in ``interface_tag``, told apart by ``kind``, because a
@@ -61,7 +62,7 @@ _INTERFACE_COLUMNS = (
     "id", "device_id", "if_index", "if_name", "if_descr", "if_alias", "if_type", "mac",
     "if_speed", "if_high_speed", "addresses", "lifecycle", "inactive_since", "comment",
     "interest", "interest_mark", "keyword_interest", "keyword_sticky", "keyword_wan_circuit",
-    "sticky", "is_wan_circuit", "carrier", "carrier_circuit_id",
+    "sticky", "is_wan_circuit", "not_wan_circuit", "carrier", "carrier_circuit_id",
     "enterprise_circuit_id", "circuit_type", "port_bps", "down_bps", "up_bps",
     "capacity_override_bps", "site_override", "public_dashboard", "display_rank", *OWNER_COLUMNS,
     "created_at", "updated_at", "version", "circuit_hid", "carrier_hid",
@@ -86,7 +87,7 @@ def _encode_interface(i: Interface) -> tuple[object, ...]:
         i.mac, i.if_speed, i.if_high_speed, canonical_json(list(i.addresses)).decode(),
         i.lifecycle.value, _optional_time(i.inactive_since), i.comment, i.interest.value,
         a.interest, said.interest, said.sticky, said.is_wan_circuit,
-        a.sticky, a.is_wan_circuit, a.carrier, a.carrier_circuit_id,
+        a.sticky, a.is_wan_circuit, a.not_wan_circuit, a.carrier, a.carrier_circuit_id,
         a.enterprise_circuit_id, a.circuit_type, a.port_bps, a.down_bps, a.up_bps,
         a.capacity_override_bps, optional_blob(a.site_override), a.public_dashboard,
         a.display_rank, *owner_values(i.managed_by),
@@ -111,7 +112,8 @@ def _decode_interface(r: sqlite3.Row, links: Links) -> Interface:
     """
     annotation = InterfaceAnnotation(
         interest=_optional_interest(r["interest_mark"]), sticky=bool(r["sticky"]),
-        is_wan_circuit=bool(r["is_wan_circuit"]), carrier=r["carrier"],
+        is_wan_circuit=bool(r["is_wan_circuit"]), not_wan_circuit=bool(r["not_wan_circuit"]),
+        carrier=r["carrier"],
         carrier_circuit_id=r["carrier_circuit_id"],
         enterprise_circuit_id=r["enterprise_circuit_id"],
         circuit_type=r["circuit_type"],

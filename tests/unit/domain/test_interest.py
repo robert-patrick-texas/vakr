@@ -15,7 +15,14 @@ from tests.contract import contract_samples as s
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, new_id
-from vakr.domain.interest import FromDescription, interest_found, interest_listed, interest_rank
+from vakr.domain.interest import (
+    FromDescription,
+    effective_interest,
+    interest_found,
+    interest_listed,
+    interest_rank,
+    on_wan_page,
+)
 from vakr.domain.interfaces import InterfaceAnnotation
 
 HIGH, PRIMARY, OTHER, IGNORED = InterestClass
@@ -69,8 +76,31 @@ def test_a_keyword_never_gives_high_priority() -> None:
     """
     with pytest.raises(ValidationError, match="never gives high"):
         FromDescription(HIGH)
-    with pytest.raises(ValidationError, match="never gives ignored"):  # E.45 #17
-        FromDescription(IGNORED)
+    assert FromDescription(IGNORED).interest is IGNORED  # E.48 replaces E.45 #17
+
+
+def test_meta012_a_keyword_ignores_unless_marked_or_a_circuit() -> None:
+    """E.48 #21: a mark wins over Ignored; a circuit is never ignored; Ignored leaves the WAN page.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    said = FromDescription(IGNORED)
+    assert effective_interest(None, said) is IGNORED
+    assert effective_interest(PRIMARY, said) is PRIMARY
+    assert effective_interest(None, said, circuit=True) is OTHER
+    assert on_wan_page(False, False, FromDescription(is_wan_circuit=True))
+    assert not on_wan_page(False, True, FromDescription(is_wan_circuit=True))
+    assert on_wan_page(True, False, FromDescription())
+    both = FromDescription(IGNORED, is_wan_circuit=True)
+    assert not on_wan_page(False, False, both, ignored=True)
+    assert on_wan_page(True, False, both, ignored=False)
 
 
 def test_life_t03_the_five_ranks() -> None:

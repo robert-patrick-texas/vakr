@@ -195,6 +195,20 @@ class MemoryOperationRepository:
         )  # fmt: skip
         return tuple(found[: max(limit, 0)])
 
+    def last_claimed(self) -> datetime | None:
+        """Return when a collector last claimed any operation.
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: The newest ``started_at``, or ``None``.
+
+        Raises:
+            None
+        """
+        return max((o.started_at for o in self._all() if o.started_at is not None), default=None)
+
     def count_active(self) -> int:
         """Return how many operations are queued or running.
 

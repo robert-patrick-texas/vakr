@@ -78,6 +78,8 @@ server {
 
     # vakr bounds request bodies at 64 KiB (api.max_body_bytes); refuse larger here first.
     client_max_body_size 64k;
+    # 10 s for the request line and headers, so a slow client can't hold a connection open.
+    client_header_timeout 10s;
 
     location / {
         proxy_pass http://vakr_api;
@@ -102,6 +104,7 @@ server {
 Notes on the block:
 
 - `proxy_set_header X-Forwarded-For $remote_addr` replaces whatever the client sent. vakr reads the list from the right and stops at the first address that is not a trusted proxy, so `$proxy_add_x_forwarded_for` works as well, but replacing is simpler to reason about. vakr reads `X-Forwarded-*` before `Forwarded` (RFC 7239), so a client's own `Forwarded` header cannot override nginx; clearing it as well keeps it out of vakr entirely. A proxy that sets only `Forwarded` must drop any `X-Forwarded-*` the client sent.
+- `client_header_timeout 10s` closes a connection whose request line and headers take longer than 10 seconds; nginx's own default is 60 seconds. `vakr-api` has the same 10 seconds on its own port and socket, for the whole request, body included, for a client that reaches it without nginx, such as another application on the same host ([API limits](api.md#limits), Appendix E.48).
 - `X-Request-ID $request_id` makes nginx's request ID the one vakr names in its error answers and log, so one ID finds a request in both logs. Add `$request_id` to nginx's `log_format` to use it.
 - vakr sends its own security headers (CSP, `X-Frame-Options`, `nosniff`, referrer policy) on every answer, so nginx needs to add only HSTS. API answers are `Cache-Control: no-store`; the web UI's hashed files under `/_app/immutable/` are cacheable for a year and its pages revalidate (`no-cache`), so nginx needs no caching rules of its own. Do not add CORS headers: the API is same-origin only (SEC-011).
 - Keep the whole site on one name and origin. `vakr-api` serves the web UI from the same origin as the API, and its Content-Security-Policy allows nothing else: no other origin, no inline script except SvelteKit's bootstrap by its SHA-256 hash, no inline style. Do not let nginx inject scripts or rewrite pages (`sub_filter`, analytics snippets); the browser would refuse them.

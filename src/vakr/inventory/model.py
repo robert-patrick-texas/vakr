@@ -151,6 +151,7 @@ class AnnotationEntry:
         interest: The tier it is marked with, or ``None`` for not marked;
             ``high_priority = true`` means ``high`` (E.42).
         wan_circuit: WAN-circuit flag.
+        not_wan_circuit: Not a WAN circuit, whatever a keyword says (E.48).
         sticky: Sticky flag (LIFE-007).
         carrier: Carrier or ISP.
         carrier_circuit_id: Carrier circuit ID.
@@ -175,6 +176,7 @@ class AnnotationEntry:
     tags: tuple[str, ...] = ()
     interest: InterestClass | None = None
     wan_circuit: bool = False
+    not_wan_circuit: bool = False
     sticky: bool = False
     carrier: str | None = None
     carrier_circuit_id: str | None = None

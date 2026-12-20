@@ -277,7 +277,7 @@ hirdir_stops() {
     on hirdir systemctl kill --signal=STOP hirdir.service
     check "hanging: the unit gives up" fails sync_once east
     check "and vakr check health says that hirdir did not answer" \
-        on_sh east "vakr check health | grep -q 'the last pull from hirdir failed: .*timed out'"
+        on_sh east "vakr check health | grep -Eq 'the last pull from hirdir failed: .*(took longer than|timed out)'"
     on hirdir systemctl kill --signal=CONT hirdir.service
     check "hirdir answers again" wait_until 60 hirdir seen
     check "the next run is well" sync_once east

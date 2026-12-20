@@ -182,14 +182,15 @@ test('META-011, E.42: an admin marks a tier, and a mark beats the description', 
 	await page.goto(`/interfaces/${fixtures().interfaces['dist1/Te0/0/6']}`);
 	await settled(page);
 	const tier = page.getByTestId('classification').locator('dd').first();
-	await expect(tier).toHaveText('Primary (from its description)');
+	// The page names the keyword that gives the tier (E.48 #30).
+	await expect(tier).toHaveText('Primary (by keyword UPLINK)');
 	await expect(page.locator('#ann-interest-note')).toContainText(
-		'Not marked: Primary, from its description.'
+		'Not marked: Primary, by keyword UPLINK.'
 	);
 	const steps = [
 		['High priority', 'High priority (marked)'],
 		['Other', 'Other (marked)'],
-		['Not marked', 'Primary (from its description)']
+		['Not marked', 'Primary (by keyword UPLINK)']
 	] as const;
 	for (const [choice, said] of steps) {
 		await page.getByLabel('Interest').selectOption(choice);

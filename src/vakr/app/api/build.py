@@ -67,6 +67,7 @@ from vakr.ingest.incidents import LossIncident, read_incidents
 from vakr.ingest.settings import SpoolSettings
 from vakr.inventory.settings import checks_for
 from vakr.inventory.upstream import upstream_of
+from vakr.keywords import configured
 from vakr.operations import operation_service
 from vakr.paths import InstallPaths
 from vakr.ports.clock import Clock, SystemClock
@@ -287,7 +288,7 @@ def build_parts(
                              state)  # fmt: skip
         context.operations = operation_service(uow, clock, config)
         context.metrics = api_metrics(paths, uow, overview)
-        context.node = node_settings(config)
+        context.node, context.keywords = node_settings(config), configured(config)
         context.inventory_checks = partial(checks_for, config, paths.secrets_dir, development=False)
         context.upstream = upstream_of(config)
         context.promotion = promotion_reader(paths.state_dir)

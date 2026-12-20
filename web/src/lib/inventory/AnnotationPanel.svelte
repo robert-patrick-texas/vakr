@@ -65,8 +65,21 @@ Example: `<AnnotationPanel interfaceId={id} />`
 				<dd>{tierSource(a)}</dd>
 				<dt>Flags</dt>
 				<dd>
-					{[a.sticky && 'Sticky', a.wan_circuit && 'WAN circuit'].filter(Boolean).join(', ') ||
-						'None'}
+					{[
+						a.sticky && 'Sticky',
+						a.wan_circuit && 'WAN circuit',
+						a.not_wan_circuit && 'Not a WAN circuit'
+					]
+						.filter(Boolean)
+						.join(', ') || 'None'}
+				</dd>
+				<dt>WAN page</dt>
+				<dd>
+					{a.on_wan_page
+						? a.wan_circuit
+							? 'Listed (marked)'
+							: 'Listed (by keyword)'
+						: 'Not listed'}
 				</dd>
 				<dt>vakr tags</dt>
 				<dd>{a.tags.join(', ') || 'None'}</dd>

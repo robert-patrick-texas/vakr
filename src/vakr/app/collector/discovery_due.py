@@ -29,11 +29,14 @@ The rules, in the order ``DiscoveryRunner`` applies them:
    (E.46 #60). A device that the first match joins to hirdir gets a key, so it
    is discovered at once too, and so is one whose match is undone. The runner
    compares with the device as it last knew it, which it keeps while the
-   device is out of discovery (the Ping state, no credential).
+   device is out of discovery (the Ping state, no credential). For a device
+   it has not known yet, it compares with the address and key of the
+   device's stored reads, which the primary's collector reads at its start
+   (``discovery_start``, E.48 #7): so a change made while the collector was
+   stopped is rule 5 too.
 
 Outcomes are kept in memory only. After a restart the grid and the
-first-discovery spread take over again, so a change made while the
-collector was stopped waits for the device's slot.
+first-discovery spread take over again.
 
 Dependencies:
     math: Ceiling division for the next slot.
@@ -60,6 +63,8 @@ from vakr.policy.settings import SETTING_LIMITS
 from vakr.scheduler.hashing import hash64
 from vakr.scheduler.targets import PollTarget
 
+type PolledAs = tuple[str | None, UUID | None]
+"""A device's poll address and hirdir key, as a read or a walk had them (E.46 #59)."""
 _LIMIT = SETTING_LIMITS["discovery_interval"]
 MIN_DISCOVERY_S, MAX_DISCOVERY_S = int(_LIMIT.low), int(_LIMIT.high)
 DEFAULT_REDISCOVERY_S = 86_400.0
@@ -95,11 +100,12 @@ def discoverable(target: PollTarget) -> bool:
     return not no_snmp and target.device.credential_ref is not None
 
 
-def replaced(walked: Device, now: Device) -> bool:
+def replaced(walked: PolledAs, now: Device) -> bool:
     """Tell whether a device has a new address or a new hirdir key since it was walked (rule 5).
 
     Args:
-        walked: The device as discovery last knew it.
+        walked: The address and key of the device as discovery last knew it, or as its
+            stored reads have them.
         now: The device as inventory has it now.
 
     Returns:
@@ -108,7 +114,7 @@ def replaced(walked: Device, now: Device) -> bool:
     Raises:
         None
     """
-    return walked.polled_as != now.polled_as
+    return walked != now.polled_as
 
 
 def clamp_discovery_interval(seconds: int) -> int:

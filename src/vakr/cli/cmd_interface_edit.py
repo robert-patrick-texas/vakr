@@ -48,7 +48,8 @@ from vakr.inventory.edits.records import find_device, find_interface
 from vakr.ports.clock import SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
-SCALARS = ("interest", "high_priority", "sticky", "wan_circuit", "carrier", "carrier_circuit_id",
+SCALARS = ("interest", "high_priority", "sticky", "wan_circuit", "not_wan_circuit", "carrier",
+           "carrier_circuit_id",
            "enterprise_circuit_id", "circuit_type", *RATE_FIELDS, "capacity_override_bps",
            "comment")  # fmt: skip
 """Options that set one ``[[interface_annotations]]`` field each."""
@@ -73,7 +74,8 @@ def register_edits(actions: Any) -> None:
                       help=f"{', '.join(InterestClass)}; an empty text removes it")  # fmt: skip
     flags = (("high-priority", "the same as --interest high; with --no-, High becomes primary"),
              ("sticky", "keep monitoring"),
-             ("wan-circuit", "a WAN circuit"))  # fmt: skip
+             ("wan-circuit", "a WAN circuit"),
+             ("not-wan-circuit", "not a WAN circuit, whatever a keyword says (E.48)"))  # fmt: skip
     for flag, what in flags:
         note.add_argument(f"--{flag}", action=argparse.BooleanOptionalAction, help=what)
     for flag in ("carrier", "carrier-circuit-id", "enterprise-circuit-id", "comment"):

@@ -33,7 +33,8 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from vakr.lifecycle.egress.body import read_whole, stream_to
-from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
+from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError, shown_url
+from vakr.lifecycle.egress.header_limit import header_within
 from vakr.lifecycle.egress.proxy import ProxyPolicy
 from vakr.lifecycle.egress.transport import open_stream, tls_wrap
 
@@ -55,6 +56,9 @@ class EgressSettings:
         strict_x509: Whether ``context`` enforces the strict X.509 profile.
         total_timeout: Seconds that reading one in-memory answer may take as a whole;
             ``None`` bounds each read alone.
+        header_timeout: Seconds from the end of a request until its answer's status line
+            and every header are in, and the same for a proxy's CONNECT answer; ``None``
+            bounds each read alone.
     """
 
     context: ssl.SSLContext
@@ -65,6 +69,7 @@ class EgressSettings:
     user_agent: str = "lifecycle-egress"
     strict_x509: bool = True
     total_timeout: float | None = None
+    header_timeout: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,7 +103,7 @@ class Response:
         try:
             return json.loads(self.body)
         except ValueError as exc:
-            raise EgressError("http", f"{self.url}: response is not valid JSON") from exc
+            raise EgressError("http", f"{shown_url(self.url)}: response is not valid JSON") from exc
 
 
 class _VerifiedConnection(http.client.HTTPSConnection):
@@ -134,7 +139,8 @@ class _VerifiedConnection(http.client.HTTPSConnection):
             EgressError: From whichever step fails.
         """
         proxy = self._settings.proxies.proxy_for(self.host, self.port)
-        raw = open_stream(self.host, self.port, proxy, self._settings.timeout)
+        raw = open_stream(self.host, self.port, proxy, self._settings.timeout,
+                          self._settings.header_timeout)  # fmt: skip
         self.sock = tls_wrap(raw, self._settings.context, self.host, self.port)
 
 
@@ -200,7 +206,7 @@ class HttpsClient:
         try:
             found = read_whole(reply, limit + 1, self.settings.total_timeout, final)
         except (OSError, http.client.HTTPException) as exc:
-            raise EgressError("http", f"{final}: {exc}") from exc
+            raise EgressError("http", f"{shown_url(final)}: {exc}") from exc
         finally:
             conn.close()
         if len(found) > limit:
@@ -230,7 +236,7 @@ class HttpsClient:
         reply, conn, final = self._open(url, headers or {})
         if reply.status != 200:
             conn.close()
-            raise EgressError("http", f"HTTP {reply.status} downloading {final}")
+            raise EgressError("http", f"HTTP {reply.status} from {shown_url(final)}")
         part = dest.with_name(f"{dest.name}.part")
         try:
             written = stream_to(reply, part, max_bytes, final)
@@ -264,17 +270,18 @@ class HttpsClient:
         for _ in range(follow + 1):
             parts = urlsplit(url)
             if parts.scheme != "https" or not parts.hostname:
-                raise EgressError("http", f"refusing non-HTTPS URL {url!r}")
+                raise EgressError("http", f"refusing non-HTTPS URL {shown_url(url)!r}")
             conn = _VerifiedConnection(parts.hostname, parts.port or 443, self.settings)
             target = parts.path or "/"
             target += f"?{parts.query}" if parts.query else ""
             sent = {"User-Agent": self.settings.user_agent, **headers}
             try:
                 conn.request(method, target, body, sent)
-                reply = conn.getresponse()
+                with header_within(conn.sock, self.settings.header_timeout):
+                    reply = conn.getresponse()
             except (OSError, http.client.HTTPException) as exc:
                 conn.close()
-                raise EgressError("http", f"{method} {url}: {exc}") from exc
+                raise EgressError("http", f"{method} {shown_url(url)}: {exc}") from exc
             except ValueError:  # its text would show the header, which may hold a token
                 conn.close()
                 raise EgressError("http", "the address or a header has a character that HTTP "

@@ -97,8 +97,9 @@ def test_interfaces_are_ordered_by_rank_then_display_rank_and_natural_name() -> 
         "Te1/1/1",  # 3: Primary
         "Gi1/0/9", "Gi0/0/0", "Gi1/0/5", "Gi1/0/2", "Gi1/0/10",  # 4: Other; sticky, WAN, the rest
     ]  # fmt: skip
+    # A keyword's WAN puts Te1/1/2 on the WAN page, so it shows the label too (E.48).
     assert [i.markers for i in view.interfaces][:7] == [
-        ("high",), ("sticky", "primary"), ("primary",), ("WAN", "primary"), ("primary",),
+        ("high",), ("sticky", "primary"), ("WAN", "primary"), ("WAN", "primary"), ("primary",),
         ("sticky",), ("WAN",)]  # fmt: skip
     assert view.interfaces_total == 10
     assert not view.interfaces_truncated

@@ -187,6 +187,18 @@
             ],
             "description": "The mark; null: not marked. ignored: vakr polls nothing of it."
           },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The keyword that gives its tier, if any.",
+            "title": "Keyword"
+          },
           "keyword_interest": {
             "anyOf": [
               {
@@ -208,6 +220,16 @@
           "managed_by_source": {
             "title": "Managed By Source",
             "type": "string"
+          },
+          "not_wan_circuit": {
+            "description": "Marked not a WAN circuit (E.48).",
+            "title": "Not Wan Circuit",
+            "type": "boolean"
+          },
+          "on_wan_page": {
+            "description": "The WAN page lists it: a mark, else a keyword.",
+            "title": "On Wan Page",
+            "type": "boolean"
           },
           "port_mbps": {
             "anyOf": [
@@ -274,6 +296,8 @@
           "effective_interest",
           "sticky",
           "wan_circuit",
+          "not_wan_circuit",
+          "on_wan_page",
           "circuit_hid",
           "carrier",
           "carrier_hid",
@@ -411,6 +435,18 @@
               }
             ],
             "description": "The mark: high, primary, secondary (Other) or ignored; null removes it. An interface with a circuit can't be ignored."
+          },
+          "not_wan_circuit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true: off the WAN page, whatever a keyword says (E.48).",
+            "title": "Not Wan Circuit"
           },
           "port_mbps": {
             "anyOf": [
@@ -2115,7 +2151,7 @@
         "description": "Body of ``POST /api/v1/devices/move``: give every device one site, or none.",
         "properties": {
           "devices": {
-            "description": "Distinct device UUIDs.",
+            "description": "Device UUIDs.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -2813,10 +2849,10 @@
       },
       "DeviceSelection": {
         "additionalProperties": false,
-        "description": "Body of ``POST /api/v1/devices/retire``.",
+        "description": "Body of ``POST /api/v1/devices/retire`` and ``/devices/rediscovery`` (E.48).",
         "properties": {
           "devices": {
-            "description": "Distinct device UUIDs.",
+            "description": "Device UUIDs.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -2894,7 +2930,7 @@
             "type": "string"
           },
           "devices": {
-            "description": "Distinct device UUIDs.",
+            "description": "Device UUIDs.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -4752,7 +4788,7 @@
         "type": "object"
       },
       "InterfaceRef": {
-        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any;\n        other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    circuit_hid: The circuit's key in hirdir, if any (META-016).",
+        "description": "An interface as lists and rankings name it.\n\nAttributes:\n    interface_id: Persistent interface UUID.\n    device_id: Its device.\n    device: The device's display name.\n    name: ``ifName`` (else ``ifDescr``).\n    alias: ``ifAlias``.\n    description: ``ifDescr``.\n    site: Site name (the interface's override, else the device's), if any;\n        other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, if any.\n    carrier: Circuit carrier, if annotated.\n    carrier_circuit_id: Carrier circuit ID, if annotated.\n    enterprise_circuit_id: The enterprise's own circuit ID, if annotated.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    circuit_hid: The circuit's key in hirdir, if any (META-016).\n    keyword: The keyword that ignores it, on a device page's Ignored list (E.48).",
         "properties": {
           "alias": {
             "title": "Alias",
@@ -4820,6 +4856,17 @@
             "format": "uuid",
             "title": "Interface Id",
             "type": "string"
+          },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword"
           },
           "lifecycle": {
             "title": "Lifecycle",
@@ -5023,6 +5070,362 @@
           "pages"
         ],
         "title": "InventorySourceOut",
+        "type": "object"
+      },
+      "KeywordIn": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/keywords`` and of the try box.",
+        "properties": {
+          "interest": {
+            "anyOf": [
+              {
+                "enum": [
+                  "primary",
+                  "secondary",
+                  "ignored"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tier it gives; null: none.",
+            "title": "Interest"
+          },
+          "match": {
+            "$ref": "#/components/schemas/MatchKind",
+            "description": "word: one whole word; contains: anywhere; pattern: a re: pattern for one word."
+          },
+          "match_case": {
+            "default": false,
+            "description": "Letters must match in case (word, contains).",
+            "title": "Match Case",
+            "type": "boolean"
+          },
+          "sticky": {
+            "default": false,
+            "title": "Sticky",
+            "type": "boolean"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tag it adds; null: none.",
+            "title": "Tag"
+          },
+          "text": {
+            "description": "The word, the text, or the pattern, no re:.",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "wan_circuit": {
+            "default": false,
+            "description": "It puts the interface on the WAN page.",
+            "title": "Wan Circuit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "match"
+        ],
+        "title": "KeywordIn",
+        "type": "object"
+      },
+      "KeywordList": {
+        "description": "``GET /api/v1/keywords``: every keyword in force, in the order they apply.",
+        "properties": {
+          "limit": {
+            "description": "Most keywords the database holds (E.48).",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/KeywordOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "limit"
+        ],
+        "title": "KeywordList",
+        "type": "object"
+      },
+      "KeywordOut": {
+        "description": "One keyword in force.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set for the database's keywords only.",
+            "title": "Id"
+          },
+          "interest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterestClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "match": {
+            "$ref": "#/components/schemas/MatchKind"
+          },
+          "match_case": {
+            "title": "Match Case",
+            "type": "boolean"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Interfaces that are not retired that it matches now; null after a change.",
+            "title": "Matches"
+          },
+          "source": {
+            "enum": [
+              "packaged",
+              "config",
+              "database"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "sticky": {
+            "title": "Sticky",
+            "type": "boolean"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "wan_circuit": {
+            "title": "Wan Circuit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "text",
+          "match",
+          "match_case",
+          "interest",
+          "tag",
+          "wan_circuit",
+          "sticky",
+          "matches",
+          "version",
+          "updated_at"
+        ],
+        "title": "KeywordOut",
+        "type": "object"
+      },
+      "KeywordPatch": {
+        "additionalProperties": false,
+        "description": "Body of ``PATCH /api/v1/keywords/{id}``: the whole keyword and its ``version``.",
+        "properties": {
+          "interest": {
+            "anyOf": [
+              {
+                "enum": [
+                  "primary",
+                  "secondary",
+                  "ignored"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tier it gives; null: none.",
+            "title": "Interest"
+          },
+          "match": {
+            "$ref": "#/components/schemas/MatchKind",
+            "description": "word: one whole word; contains: anywhere; pattern: a re: pattern for one word."
+          },
+          "match_case": {
+            "default": false,
+            "description": "Letters must match in case (word, contains).",
+            "title": "Match Case",
+            "type": "boolean"
+          },
+          "sticky": {
+            "default": false,
+            "title": "Sticky",
+            "type": "boolean"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tag it adds; null: none.",
+            "title": "Tag"
+          },
+          "text": {
+            "description": "The word, the text, or the pattern, no re:.",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version this change is based on (DB-003).",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "wan_circuit": {
+            "default": false,
+            "description": "It puts the interface on the WAN page.",
+            "title": "Wan Circuit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "match",
+          "version"
+        ],
+        "title": "KeywordPatch",
+        "type": "object"
+      },
+      "KeywordSaved": {
+        "description": "A stored keyword after a change, and how many interfaces the change moved.",
+        "properties": {
+          "changed": {
+            "description": "Interfaces whose tier, tags or flags changed.",
+            "title": "Changed",
+            "type": "integer"
+          },
+          "keyword": {
+            "$ref": "#/components/schemas/KeywordOut"
+          }
+        },
+        "required": [
+          "keyword",
+          "changed"
+        ],
+        "title": "KeywordSaved",
+        "type": "object"
+      },
+      "KeywordTried": {
+        "description": "What the try box found.",
+        "properties": {
+          "found": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The word or text it matched; null: no match.",
+            "title": "Found"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "matched",
+          "found"
+        ],
+        "title": "KeywordTried",
+        "type": "object"
+      },
+      "KeywordTry": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/keywords/try``: a keyword and a description; nothing is stored.",
+        "properties": {
+          "description": {
+            "maxLength": 512,
+            "title": "Description",
+            "type": "string"
+          },
+          "keyword": {
+            "$ref": "#/components/schemas/KeywordIn"
+          }
+        },
+        "required": [
+          "keyword",
+          "description"
+        ],
+        "title": "KeywordTry",
         "type": "object"
       },
       "KioskCreate": {
@@ -5374,6 +5777,16 @@
         ],
         "title": "MarkerView",
         "type": "object"
+      },
+      "MatchKind": {
+        "description": "How a keyword matches a description (E.48).",
+        "enum": [
+          "word",
+          "contains",
+          "pattern"
+        ],
+        "title": "MatchKind",
+        "type": "string"
       },
       "MatchedBy": {
         "description": "How vakr recognized a model.",
@@ -6570,6 +6983,31 @@
         "additionalProperties": {
           "$ref": "#/components/schemas/MissingReason"
         },
+        "type": "object"
+      },
+      "RediscoveryBatch": {
+        "description": "What one Discover now request for many devices did (E.48).\n\nAttributes:\n    queued: The new operations, in request order.\n    waiting: The operations that were already queued or running.",
+        "properties": {
+          "queued": {
+            "items": {
+              "$ref": "#/components/schemas/OperationOut"
+            },
+            "title": "Queued",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/OperationOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "queued",
+          "waiting"
+        ],
+        "title": "RediscoveryBatch",
         "type": "object"
       },
       "ReferenceView": {
@@ -10686,6 +11124,98 @@
         ]
       }
     },
+    "/api/v1/devices/rediscovery": {
+      "post": {
+        "description": "Queue a manual rediscovery of 1 to 500 devices, all or none (E.48, DISC-010).",
+        "operationId": "rediscover_many_api_v1_devices_rediscovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RediscoveryBatch"
+                }
+              }
+            },
+            "description": "every device already had one waiting"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RediscoveryBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "full: too many operations are active"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "nothing queued: each refused device, by field"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Discover many devices now (operator; all or none)",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
     "/api/v1/devices/retire": {
       "post": {
         "description": "Retire 1 to 500 devices in one change (META-009, E.37).",
@@ -12001,7 +12531,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Rediscover a device now (admin; asynchronous)",
+        "summary": "Rediscover a device now (operator; asynchronous)",
         "tags": [
           "operations"
         ]
@@ -15259,6 +15789,426 @@
         "summary": "Resolve an identity review (admin)",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/keywords": {
+      "get": {
+        "description": "List every keyword in force with how many interfaces each matches now.",
+        "operationId": "keywords_api_v1_keywords_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Keywords in force (admin)",
+        "tags": [
+          "interfaces"
+        ]
+      },
+      "post": {
+        "description": "Add a keyword and apply it at once (SEC-018: audited with the administrator).",
+        "operationId": "create_api_v1_keywords_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeywordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such keyword"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "the text is taken, or a stale version"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Add a keyword (admin)",
+        "tags": [
+          "interfaces"
+        ]
+      }
+    },
+    "/api/v1/keywords/try": {
+      "post": {
+        "description": "Tell what a keyword would match in a description; nothing is stored or audited.",
+        "operationId": "try_keyword_api_v1_keywords_try_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeywordTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordTried"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Try a keyword on a description (admin; stores nothing)",
+        "tags": [
+          "interfaces"
+        ]
+      }
+    },
+    "/api/v1/keywords/{keyword_uuid}": {
+      "delete": {
+        "description": "Remove a keyword and apply the rest at once.",
+        "operationId": "delete_api_v1_keywords__keyword_uuid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyword_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Keyword Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such keyword"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "the text is taken, or a stale version"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Remove a keyword (admin)",
+        "tags": [
+          "interfaces"
+        ]
+      },
+      "patch": {
+        "description": "Change a keyword, if nobody changed it since ``body.version`` (DB-003).",
+        "operationId": "change_api_v1_keywords__keyword_uuid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyword_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Keyword Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeywordPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such keyword"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "the text is taken, or a stale version"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Change a keyword (admin; carries its version)",
+        "tags": [
+          "interfaces"
         ]
       }
     },

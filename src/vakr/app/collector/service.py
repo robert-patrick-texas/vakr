@@ -38,6 +38,7 @@ from typing import Any
 from vakr.app.collector.build import CollectorParts
 from vakr.app.collector.derive import RateSettings
 from vakr.app.collector.discovery_manual import ManualDiscoveryRunner
+from vakr.app.collector.discovery_start import remember_reads
 from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.maintenance import RollupHook, TelemetryUpkeep
 from vakr.app.collector.metrics_loop import metrics_loop
@@ -200,6 +201,7 @@ class CollectorService:
             None
         """
         await self.ingester.start()
+        await remember_reads(self.parts.inventory, self.parts.uow_factory, self.discovery)
         try:
             await self.replanner.replan()
         except Exception as exc:  # noqa: BLE001 - the watcher retries until inventory answers

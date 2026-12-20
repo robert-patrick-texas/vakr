@@ -176,7 +176,7 @@ class _Watchdog:
     def __exit__(
         self, kind: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
     ) -> None:
-        """Stop the timer.
+        """Stop the timer, and wait for it, so ``fired`` is final.
 
         Args:
             kind: Exception type, if any.
@@ -190,6 +190,7 @@ class _Watchdog:
             None
         """
         self._timer.cancel()
+        self._timer.join()  # it can no longer fire, so ``fired`` stays as it is now
 
 
 def _read(response: http.client.HTTPResponse, limit: int, path: str) -> bytes:

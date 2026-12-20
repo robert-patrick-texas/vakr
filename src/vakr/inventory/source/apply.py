@@ -32,7 +32,7 @@ from vakr.inventory.source.records import Bundle
 from vakr.inventory.source.settle import keys_of
 from vakr.inventory.source.stored import in_use, load_stored
 from vakr.inventory.source.terms import Terms
-from vakr.inventory.writes import note_unignore
+from vakr.inventory.tier_events import note_tier_move
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -99,7 +99,7 @@ def _write(uow: MetadataUnitOfWork, plan: SourcePlan, actor: str, now: datetime)
                 fields["updated_at"] = max(now, record.updated_at)
             store.update(replace(record, **fields), writer=HIRDIR)
             if isinstance(change.stored, Interface):  # a circuit takes an Ignore back (E.45 #19)
-                note_unignore(uow, change.stored, record, actor, now)
+                note_tier_move(uow, change.stored, record, actor=actor, at=now)
         _audit(uow, actor, now, f"inventory.source.{change.kind}.{change.step.value}", change)
     _audit(uow, actor, now, "inventory.source.apply", None, f"{plan.source}: {plan.summary}")
 

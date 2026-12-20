@@ -4,6 +4,37 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+Operators and admins now ask vakr to discover devices now: on the device list, on the device page and on the command line. Admins keep description keywords on a new Keywords page, and a keyword may ignore an interface or put it on the WAN page. vakr gives each HTTP request to its own server, and the head of each answer to its outgoing HTTPS calls, 10 seconds as a whole.
+
+### New
+
+- **Discover now for many devices** (DISC-003, DISC-010, Appendix E.48 decisions 10 to 17). Operators and admins select devices on the device list and press **Discover now**: the collector walks each one without waiting for its schedule. `POST /api/v1/devices/rediscovery` and `vakr device rediscover DEVICE...` do the same for 1 to 500 devices. It is all or none: when any device is unknown, in Ping, Disabled or Retired, or has nothing to discover, nothing is queued, and the answer names each device with its reason. A device that already waits is not asked twice. One audit event records each request.
+- **Keywords on a page** (META-012, Appendix E.48 decisions 18 to 30). **Admin** → **Keywords** lists every keyword in force: the ones admins keep in vakr's database, and, read-only, the configuration files' and the packaged ones. Each row says how many interfaces it matches now. Admins add, change and remove keywords there, by `GET`, `POST` `/api/v1/keywords`, `PATCH` and `DELETE` `/api/v1/keywords/{id}`, and with `vakr keyword list|add|set|remove|try`. Metadata migration `0020_description_keywords.sql` adds the store; the peer copies it.
+  - A keyword matches by **Word** (one whole word), **Contains** (the text anywhere, such as `shutdown`) or **Pattern** (a `re:` pattern for one word). **Match case** is off at first.
+  - A keyword sets a **Tier** (Primary, Other or Ignored), a **Tag**, the **WAN page**, or more than one.
+  - A change counts at once, from the descriptions vakr has stored: no SNMP request, and the collectors follow at their next plan. The answer says how many interfaces changed.
+  - A box tries a description against the keyword before saving, and stores nothing.
+- **A keyword may ignore an interface** (Appendix E.48 decisions 20 to 22, replacing E.45 decision 17). A mark still wins, and a keyword never ignores an interface with a circuit. When keywords disagree, Ignored wins, also over a keyword's WAN page: an interface described "WAN-ISP ... shutdown" is Ignored and leaves the WAN page. The interface's page and the device page's Ignored list say why, such as "Ignored (by keyword shutdown)". Each move into or out of Ignored is audited, also when a mark or a circuit ends a keyword's Ignored, so the gaps report counts no gap for it.
+- **A mark "Not a WAN circuit"** (Appendix E.48 decision 24) takes an interface off the WAN page, whatever a keyword says: on the interface's page, in the annotation `PATCH` (`not_wan_circuit`), with `vakr interface annotate --not-wan-circuit`, and as `not_wan_circuit` in `[[interface_annotations]]` and in a CSV. A circuit from hirdir clears it.
+- **`vakr-api` gives a client 10 seconds to send its request: the request line, the headers and the body** (SEC-019, Appendix E.48). Then it closes the connection with no answer, on its TCP port and on its local socket. So a slow or stuck client, such as another application on the same host that does not go through the reverse proxy, can't hold a connection. The clock starts again after each answer on a kept-open connection.
+
+### Changed
+
+- **Operators may rediscover a device** (Appendix E.48 decision 14). The device page's button is now **Discover now**, and operators see it too. `POST /api/v1/devices/{device_uuid}/rediscovery` takes the operator role. A rediscovery reads the device and changes no record, as setting a state does.
+- **A queued rediscovery expires only when the queue stands still** (Appendix E.48 decision 16, replacing part of E.32). It expires an hour after the later of its request and the newest claim of any request, so a long batch is not lost while the collector walks two devices at a time.
+- **A keyword with the WAN flag puts its interfaces on the WAN page** (Appendix E.48 decision 23, closing a gap of E.42). The packaged ISP and WAN keywords have it, so an interface described with ISP or WAN shows on the WAN page, with the WAN label, right after the update. Mark it "Not a WAN circuit" to keep it off.
+- **Discovery uses the database's keywords too**, after the packaged ones and the files'. On a tie, the later keyword wins, so a keyword of the page wins over the files'.
+- **The device page reads a device's hardware changes only after a new discovery** (META-001, Appendix E.48 decision 9). Before, the **Changes** list read up to 200 changes every 30 seconds. Now it reads them again when the page shows a new discovery of the device, or when you reload the page. A read that fails tries again every 30 seconds.
+- **The nginx example sets `client_header_timeout 10s`**, the same limit, in [web access](docs/operations/web-access.md#2-configure-nginx). Add it to your own proxy's configuration.
+
+### Fixed
+
+- **A device whose address or hirdir key changed while the collector was stopped is discovered within a minute of the start** (DISC-002, Appendix E.48 decisions 7 and 8). Before, it waited for its next discovery, up to a day, and hirdir waited as long for the new hardware. At its start, the primary's collector now compares each device with the address and hirdir key of its last discovery. A device in the Ping state is compared when it leaves that state.
+- **An HTTPS answer whose header came one byte at a time had no time limit of its own** (EGRESS-001, Appendix E.48). The hirdir pull, the report to hirdir, the update check and the replication between two nodes now fail when the status line and headers take longer than 10 seconds. The message names the address and the limit, without the address's query. A proxy's answer to `CONNECT` has the same limit. The update check and replication also get 60 seconds for the whole body of an answer; before, a body sent a byte at a time held them for hours. No error message of an HTTPS call shows an address's query or user part any more.
+- **The two-position test MPOS-T05 could fail at random** after the promote. West's collector restarts there, after a minute of polls that failed while its credentials file was unreadable, and the check of west's devices could come before their next poll. It now waits up to two poll intervals. vakr was not at fault: it reported the collector's trouble, never a device down.
+
 ## 0.13.0 - 2026-12-19
 
 vakr now keeps what each device reports of its hardware: the system group, ENTITY-MIB's chassis and stack entries, and a Cisco stack's members, with a history of changes (ADR-038 phase 1a). It takes hirdir's record of the hardware, shows both side by side on the device page, in the API and on the command line, and tells hirdir what it saw.

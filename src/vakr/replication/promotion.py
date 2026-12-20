@@ -94,7 +94,9 @@ class Decision:
 
 
 def probe_partner(url: str, client_of: Callable[[str], PartnerReader]) -> PartnerProbe:
-    """Ask the partner's ``metadata/state`` once, within the client's 20 s timeout.
+    """Ask the partner's ``metadata/state`` once, within the client's limits (E.13, E.48).
+
+    Each read has 20 s, the answer's head 10 s from the request's end, and its body 60 s.
 
     Args:
         url: The partner's base URL; empty means none is configured.

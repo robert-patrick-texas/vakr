@@ -52,6 +52,7 @@ def wanted_annotation(entry: AnnotationEntry) -> InterfaceAnnotation:
     """
     return InterfaceAnnotation(
         interest=entry.interest, sticky=entry.sticky, is_wan_circuit=entry.wan_circuit,
+        not_wan_circuit=entry.not_wan_circuit,
         carrier=entry.carrier, carrier_circuit_id=entry.carrier_circuit_id,
         enterprise_circuit_id=entry.enterprise_circuit_id, circuit_type=entry.circuit_type,
         port_bps=entry.port_bps, down_bps=entry.down_bps, up_bps=entry.up_bps,

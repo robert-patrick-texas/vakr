@@ -154,10 +154,10 @@ def test_disc003_devices_no_collector_would_discover_are_refused(
     assert client.get("/api/v1/operations").json()["page"]["total"] == 0
 
 
-def test_unknown_devices_full_queues_and_non_admins_are_refused(
+def test_unknown_devices_full_queues_and_missing_csrf_are_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """E.32, SEC-006: 404 unknown device, 409 beyond ``MAX_ACTIVE``, 403 operator and no CSRF.
+    """E.32, E.48, SEC-006: 404 unknown device, 409 beyond ``MAX_ACTIVE``, 403 without CSRF.
 
     Args:
         monkeypatch: Shrinks the bound.
@@ -184,9 +184,9 @@ def test_unknown_devices_full_queues_and_non_admins_are_refused(
     reader = kit.client()
     kit.login(reader, "olivia")
     token = reader.get("/api/v1/auth/session").json()["csrf_token"]
-    refused = reader.post(f"/api/v1/devices/{one.id}/rediscovery",
-                          headers={"X-CSRF-Token": token})  # fmt: skip
-    assert refused.status_code == 403
+    joined = reader.post(f"/api/v1/devices/{one.id}/rediscovery",
+                         headers={"X-CSRF-Token": token})  # fmt: skip
+    assert (joined.status_code, joined.json()["requested_by"]) == (200, "adam")  # E.48: operators
     assert reader.get("/api/v1/operations").json()["page"]["total"] == 1
     socket = kit.socket_client(Role.ADMIN)
     joined = socket.post(f"/api/v1/devices/{one.id}/rediscovery")

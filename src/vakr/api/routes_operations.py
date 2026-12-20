@@ -1,14 +1,22 @@
-"""Manual rediscovery and admin operations (DISC-003, DISC-010, API-011, Appendix E.32).
+"""Manual rediscovery and admin operations (DISC-003, DISC-010, API-011, Appendix E.32, E.48).
 
-- ``POST /api/v1/devices/{device_uuid}/rediscovery`` (admin, CSRF token for
-  browsers): asks a collector to rediscover the device. The answer comes at
+- ``POST /api/v1/devices/{device_uuid}/rediscovery`` (operator or admin, CSRF
+  token for browsers): asks a collector to rediscover the device. The answer comes at
   once, never after the discovery (DISC-010): 202 with the new ``queued``
   operation and ``Location: /api/v1/operations/{id}``, or 200 with the
   operation already queued or running for that device, so a second click
   never makes a second walk. A device no collector would discover (disabled,
   retired, Ping, ``icmp_only``, no SNMP credential) or a full queue answers 409
   ``refused`` with the reason; an unknown device 404. Every request is
-  audited with the administrator (SEC-018).
+  audited with the caller (SEC-018).
+- ``POST /api/v1/devices/rediscovery`` (operator or admin, CSRF): the same for
+  1 to 500 devices, all or none (E.48). A repeated device counts once. 202
+  lists the new operations and those already waiting (200 when every device
+  already had one). Any unknown device or one no collector would discover
+  answers 422 ``invalid_request`` with one field ``body.devices[n]`` per
+  device and its reason, as the bulk state change does, and nothing is
+  queued; a full queue answers 409 ``refused``. One audit event covers the
+  request.
 - ``GET /api/v1/operations/{operation_uuid}`` (operator): one operation, its
   progress and result.
 - ``GET /api/v1/operations?device=&state=`` (operator): operations newest
@@ -23,7 +31,7 @@ Safety:
 
 Example:
     >>> sorted(r.path for r in router.routes)[0]
-    '/devices/{device_uuid}/rediscovery'
+    '/devices/rediscovery'
 """
 
 from typing import Annotated
@@ -33,16 +41,17 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
-from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
+from vakr.api.errors import ApiError, ErrorEnvelope, FieldProblem, Responses, request_id_of
 from vakr.api.paging import PageInfo
 from vakr.api.params import DEFAULT_LIMIT, Cursor, Limit
-from vakr.api.principals import Admin, Viewer
+from vakr.api.principals import Operator, Viewer
 from vakr.api.responses import view_response
-from vakr.api.schemas_operations import OperationOut, OperationPage
+from vakr.api.schemas_operations import OperationOut, OperationPage, RediscoveryBatch
+from vakr.api.schemas_sites import DeviceSelection
 from vakr.domain.ids import DeviceId, OperationId
 from vakr.domain.operations import Operation, OperationState
 from vakr.domain.paging import PageRequest
-from vakr.operations import OperationService, RefusedError, Requested
+from vakr.operations import Batch, BatchRefusedError, OperationService, RefusedError, Requested
 from vakr.ports.metadata import OperationFilter
 
 router = APIRouter(tags=["operations"])
@@ -51,6 +60,11 @@ _REQUEST: Responses = {
     200: {"model": OperationOut, "description": "the operation already queued or running"},
     404: {"model": ErrorEnvelope, "description": "no such device"},
     409: {"model": ErrorEnvelope, "description": "no collector would rediscover it, or full"},
+}
+_MANY: Responses = {
+    200: {"model": RediscoveryBatch, "description": "every device already had one waiting"},
+    409: {"model": ErrorEnvelope, "description": "full: too many operations are active"},
+    422: {"model": ErrorEnvelope, "description": "nothing queued: each refused device, by field"},
 }
 _ONE: Responses = {404: {"model": ErrorEnvelope, "description": "no such operation"}}
 States = Annotated[list[OperationState], Query(max_length=5, description="Repeatable.")]
@@ -100,17 +114,17 @@ def _described(context: ApiContext, ops: tuple[Operation, ...]) -> tuple[Operati
     status_code=202,
     response_model=OperationOut,
     responses=_REQUEST,
-    summary="Rediscover a device now (admin; asynchronous)",
+    summary="Rediscover a device now (operator; asynchronous)",
 )
 async def rediscovery(
-    request: Request, device_uuid: UUID, principal: Admin, context: Context
+    request: Request, device_uuid: UUID, principal: Operator, context: Context
 ) -> JSONResponse:
     """Queue a manual rediscovery and answer at once with the operation (DISC-003, DISC-010).
 
     Args:
         request: The request, for its ID.
         device_uuid: The device.
-        principal: The administrator.
+        principal: An operator or an admin (E.48).
         context: The services.
 
     Returns:
@@ -130,6 +144,45 @@ async def rediscovery(
     response = view_response(out, 202 if asked.created else 200)
     response.headers["Location"] = f"/api/v1/operations/{asked.operation.id}"
     return response
+
+
+@router.post(
+    "/devices/rediscovery",
+    status_code=202,
+    response_model=RediscoveryBatch,
+    responses=_MANY,
+    summary="Discover many devices now (operator; all or none)",
+)
+async def rediscover_many(
+    request: Request, body: DeviceSelection, principal: Operator, context: Context
+) -> JSONResponse:
+    """Queue a manual rediscovery of 1 to 500 devices, all or none (E.48, DISC-010).
+
+    Args:
+        request: The request, for its ID.
+        body: The devices; a repeated one counts once.
+        principal: An operator or an admin.
+        context: The services.
+
+    Returns:
+        JSONResponse: 202 when anything was queued; 200 when every device already waited.
+
+    Raises:
+        ApiError: 422 naming each refused device; 409 when the queue is full.
+    """
+    try:
+        done: Batch = await call(service_of(context).request_many,
+                                 [DeviceId(i) for i in body.devices], actor=principal.name,
+                                 request_id=request_id_of(request))  # fmt: skip
+    except BatchRefusedError as exc:
+        fields = [FieldProblem(f"body.devices[{r.position}]", r.reason) for r in exc.refused]
+        raise ApiError(422, "invalid_request", str(exc), fields=fields) from None
+    except RefusedError as exc:
+        raise ApiError(409, "refused", str(exc)) from None
+    queued, waiting = ([OperationOut.of(op, name) for op, name in ops]
+                       for ops in (done.queued, done.waiting))  # fmt: skip
+    out = RediscoveryBatch(tuple(queued), tuple(waiting))
+    return view_response(out, 202 if done.queued else 200)
 
 
 @router.get(

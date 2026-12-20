@@ -36,7 +36,8 @@ Inside each group, sticky interfaces come first, then WAN circuits, then the res
 
 Mark an interface Ignored (`interest = "ignored"`) when nobody needs its data, such as an unused port. vakr then polls nothing of it: no traffic, no errors, no status. No list, ranking, dashboard or graph shows it. The acceptance reports expect nothing from it. The interface stays on its device's page, in the **Ignored interfaces** section, with its last name and description, so you can take it back.
 
-- Only a mark ignores an interface. A keyword in its description never does.
+- A mark or a [keyword of the Keywords page](#keywords-on-the-keywords-page) ignores an interface, such as every one whose description contains `shutdown`. A mark wins over a keyword.
+- A keyword never ignores an interface that carries a circuit; the interface is Other then. A keyword's WAN page flag gives no such shield: when `WAN` and `shutdown` both match, the interface is Ignored and leaves the WAN page.
 - An interface that carries a circuit can't be ignored: it is a WAN circuit or has a circuit field, and the WAN rates need it.
 - **Stop ignoring** takes the mark away. The interface goes back to the tier its description gives, else Other. Its history starts again: its graphs show no data for the time it was ignored, never zero, and its first rate comes one poll after its first sample.
 
@@ -94,7 +95,7 @@ Each keyword has:
 | `keyword` | yes | One word of letters and digits, matched ignoring case. `exact:DIA` matches the token `DIA` but not `dia`. `re:` is a regular expression that must match one whole token, under the [pattern limits](#pattern-syntax-and-limits). |
 | `tag` | yes | Tag added to matching interfaces: 1 to 64 letters, digits, `.`, `_`, `:`, or `-`. |
 | `interest` | no | The tier it gives: `primary` or `secondary`, never `high`. Leave it out to give none. |
-| `wan_circuit` | no | `true` lists a matching Primary interface with the WAN circuits, above other Primary ones. The WAN page shows only interfaces that you mark as WAN circuits. |
+| `wan_circuit` | no | `true` puts a matching interface on the WAN page and lists a Primary one with the WAN circuits, above other Primary ones. A mark "Not a WAN circuit" keeps it off the WAN page. |
 | `sticky` | no | `true` lists matching interfaces first in their group. |
 
 To use **only** your own keywords, turn the packaged ones off:
@@ -106,7 +107,35 @@ use_default_keywords = false
 
 A keyword that contains other characters, such as `WAN-ISP` or `UP*`, could never match a token, so validation rejects it. Use two keywords, or a `re:` keyword.
 
-When several keywords match and disagree on interest, the **later keyword in the list wins**. Your keywords come after the packaged ones, so a `BACKUP` keyword with `interest = "secondary"` puts `WAN backup via LTE` in Other even though `WAN` also matched. `wan_circuit` and `sticky` are set when any matching keyword sets them.
+When several keywords match and disagree on interest, Ignored wins. Else the **later keyword in the list wins**. Your keywords come after the packaged ones, and the Keywords page's come last, so a `BACKUP` keyword with `interest = "secondary"` puts `WAN backup via LTE` in Other even though `WAN` also matched. `wan_circuit` and `sticky` are set when any matching keyword sets them.
+
+### Keywords on the Keywords page
+
+Admins keep keywords in vakr's database too, on **Admin** → **Keywords**, by the API, and with `vakr keyword`. The peer copies them. The page lists the configuration files' keywords and the packaged ones beside them, read-only, each with its source. Each row says how many interfaces it matches now.
+
+| Field | What it does |
+|---|---|
+| Text | The word, the text, or the pattern. 64 characters at most; a pattern 253. |
+| Match | **Word**: one whole word of letters and digits, as above. **Contains**: the text anywhere in the description, such as `shutdown` in `Gi0/1 shutdown - spare`. **Pattern**: a regular expression for one whole word, as `re:` above, under the [pattern limits](#pattern-syntax-and-limits). |
+| Match case | Letters must match in case. Off at first, so `shutdown` also finds `SHUTDOWN`. For Word and Contains. |
+| Tier | Primary, Other or Ignored, or none. |
+| Tag | A tag to add, or none. |
+| WAN page | Puts the interface on the WAN page. |
+| Sticky | Lists the interface first in its group. |
+
+A keyword sets a tier, a tag, the WAN page, or more than one. A change counts at once: vakr works out every interface again from the descriptions it has stored, without asking the devices, and the collectors follow at their next plan. Before you save, type a description in **Try a description** to see what the keyword finds.
+
+```text
+$ sudo vakr keyword add shutdown --match contains --tier ignored
+added contains 'shutdown'; interfaces changed: 3
+$ sudo vakr keyword try spare "Gi0/1 shutdown - spare"
+matches 'spare'
+$ sudo vakr keyword list
+$ sudo vakr keyword set shutdown --match-case
+$ sudo vakr keyword remove shutdown
+```
+
+The rules are in Appendix [E.48](../../tool-blueprint.md#e48-discover-now-keywords-on-a-page-and-header-time-limits) of the blueprint.
 
 ### Interfaces without a keyword
 

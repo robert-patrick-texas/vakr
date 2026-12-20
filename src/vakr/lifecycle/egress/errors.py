@@ -17,7 +17,29 @@ Safety:
 Example:
     >>> str(EgressError("dns", "api.github.com: name not known"))
     'dns: api.github.com: name not known'
+    >>> shown_url("https://u@[2001:db8::1]:8443/x?sig=made-up")
+    'https://[2001:db8::1]:8443/x'
 """
+
+from urllib.parse import urlsplit, urlunsplit
+
+
+def shown_url(url: str) -> str:
+    """Return an address for a message: scheme, host, port and path, no user part, no query.
+
+    A query, such as a signed redirect's, may hold a token, so no message shows it.
+
+    Args:
+        url: The address.
+
+    Returns:
+        str: The address without its user part, query and fragment.
+
+    Raises:
+        None
+    """
+    parts = urlsplit(url)
+    return urlunsplit((parts.scheme, parts.netloc.rpartition("@")[2], parts.path, "", ""))
 
 
 class EgressError(Exception):
@@ -95,5 +117,5 @@ class ResponseTooLargeError(EgressError):
         Raises:
             None
         """
-        super().__init__("http", f"{url}: response exceeds {limit} bytes")
+        super().__init__("http", f"{shown_url(url)}: response exceeds {limit} bytes")
         self.limit = limit

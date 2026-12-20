@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
-from vakr.cli import cmd_device_hardware, cmd_device_state
+from vakr.cli import cmd_device_hardware, cmd_device_rediscover, cmd_device_state
 from vakr.cli.common import SubParsers
 from vakr.cli.device_edit_support import edit_checks, edit_upstream, fields_from, print_record
 from vakr.cli.inventory_support import (
@@ -112,7 +112,7 @@ def _common(parser: argparse.ArgumentParser) -> None:
 
 
 def register(subparsers: SubParsers) -> None:
-    """Add ``device`` with ``add``, ``set``, ``remove``, ``show``, and ``state``.
+    """Add ``device`` with its subcommands, ``rediscover`` (E.48) among them.
 
     Args:
         subparsers: The top-level sub-parser collection.
@@ -143,9 +143,7 @@ def register(subparsers: SubParsers) -> None:
     show.add_argument("device", metavar="DEVICE", help="device name or UUID")
     _common(show)
     show.set_defaults(func=run_show)
-    state = actions.add_parser(
-        "state", help="set vakr's state of devices of any source; ping: ICMP only"
-    )
+    state = actions.add_parser("state", help="set vakr's state of devices; ping: ICMP only")
     cmd_device_state.add_arguments(state)
     _common(state)
     state.set_defaults(func=cmd_device_state.run_state)
@@ -153,6 +151,8 @@ def register(subparsers: SubParsers) -> None:
     cmd_device_hardware.add_arguments(hardware)
     _common(hardware)
     hardware.set_defaults(func=cmd_device_hardware.run_hardware)
+    found = actions.add_parser("rediscover", help="discover devices now (asynchronous)")
+    cmd_device_rediscover.add_arguments(found, many=True)
 
 
 def _usage(parser: argparse.ArgumentParser) -> int:

@@ -44,6 +44,7 @@ from vakr.api import (
     routes_identity,
     routes_interfaces,
     routes_inventory,
+    routes_keywords,
     routes_kiosk,
     routes_metrics,
     routes_operations,
@@ -105,7 +106,7 @@ _ROUTERS = (routes_health, routes_auth, routes_kiosk, routes_devices, routes_inv
             routes_interfaces, routes_annotations, routes_identity, routes_catalog, routes_regions,
             routes_sites, routes_views, routes_export, routes_dashboards, routes_operations,
             routes_metrics, routes_replication, routes_replication_obs,
-            routes_trouble, routes_devices_batch, routes_hardware)  # fmt: skip
+            routes_trouble, routes_devices_batch, routes_hardware, routes_keywords)  # fmt: skip
 
 
 def create_app(context: ApiContext | None = None, *, web: WebMount | None = None) -> FastAPI:

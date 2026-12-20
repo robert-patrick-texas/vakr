@@ -20,7 +20,7 @@ Example:
 
 from datetime import datetime
 
-from vakr.adapters.sqlite.encoding import encode_time
+from vakr.adapters.sqlite.encoding import decode_time, encode_time
 from vakr.adapters.sqlite.errors import ErrorContext
 from vakr.adapters.sqlite.metadata.operation_rows import (
     ACTIVE,
@@ -178,6 +178,21 @@ class SqliteOperationRepository:
                               "ORDER BY requested_at, id LIMIT ?",
                               (collector_id.bytes, max(limit, 0)))  # fmt: skip
         return tuple(decode(r) for r in rows)
+
+    def last_claimed(self) -> datetime | None:
+        """Return the newest ``started_at``: a scan of at most E.32's 11,000 rows.
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: When a collector last claimed one, or ``None``.
+
+        Raises:
+            StorageError: If the table cannot be read.
+        """
+        value = self._tx.query("SELECT max(started_at) FROM operation")[0][0]
+        return None if value is None else decode_time(value)
 
     def count_active(self) -> int:
         """Return how many operations are queued or running.

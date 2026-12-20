@@ -17,7 +17,8 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 <script module lang="ts">
 	const FLAGS = [
 		['sticky', 'Sticky', 'Keep monitoring when discovery stops seeing it.'],
-		['wan_circuit', 'WAN circuit', 'Lists it with the WAN circuits.']
+		['wan_circuit', 'WAN circuit', 'Lists it with the WAN circuits.'],
+		['not_wan_circuit', 'Not a WAN circuit', 'Off the WAN page, whatever a keyword says.']
 	] as const;
 	const BLANK_RATE = 'Blank: the port speed.';
 	const TEXTS = [
@@ -90,7 +91,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	let summary: HTMLElement | null = $state(null);
 	/** What "Not marked" comes to: the keyword's tier, else Other (E.42 decision 2). */
 	const unmarked = a.keyword_interest
-		? `Not marked: ${TIERS[a.keyword_interest]}, from its description.`
+		? `Not marked: ${TIERS[a.keyword_interest]}, ${a.keyword ? `by keyword ${a.keyword}` : 'from its description'}.`
 		: 'Not marked: Other.';
 	const owner = a.editable ? null : a.managed_by_source;
 	const shut = (field: string) => a.closed_fields.includes(field);

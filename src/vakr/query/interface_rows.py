@@ -98,7 +98,7 @@ def order_key(interface: Interface) -> OrderKey:
         None
     """
     a, said = interface.annotation, interface.from_description
-    sticky, wan = a.sticky or said.sticky, a.is_wan_circuit or said.is_wan_circuit
+    sticky, wan = a.sticky or said.sticky, interface.on_wan_page
     rank = (0, a.display_rank) if a.display_rank is not None else (1, 0)
     return (
         interest_rank(interface.interest, pinned=sticky or wan),
@@ -124,7 +124,7 @@ def markers_of(interface: Interface) -> tuple[str, ...]:
         None
     """
     a, tier = interface.annotation, interface.interest
-    flags = (("sticky", a.sticky), ("WAN", a.is_wan_circuit),
+    flags = (("sticky", a.sticky), ("WAN", interface.on_wan_page),
              (tier.value, tier is not InterestClass.SECONDARY))  # fmt: skip
     return tuple(name for name, on in flags if on)
 

@@ -29,6 +29,7 @@ vakr recognizes each device's model from hirdir's catalog, and operators and adm
 - **Discovery uses the database's keywords too**, after the packaged ones and the files'. On a tie, the later keyword wins, so a keyword of the page wins over the files'.
 - **The device page reads a device's hardware changes only after a new discovery** (META-001, Appendix E.48 decision 9). Before, the **Changes** list read up to 200 changes every 30 seconds. Now it reads them again when the page shows a new discovery of the device, or when you reload the page. A read that fails tries again every 30 seconds.
 - **The nginx example sets `client_header_timeout 10s`**, the same limit, in [web access](docs/operations/web-access.md#2-configure-nginx). Add it to your own proxy's configuration.
+- **Updates** (TOOLS-002): for the web UI's development, eslint-plugin-jsdoc 65.9.0 (65.8.8).
 
 ### Fixed
 

@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.15.0 - 2026-12-20
 
 vakr shows the model that it recognizes on the device list, filters by it, and matches policy rules on it, and a catalog over its limit no longer stops the pull. Operators and admins set the order of a device's interfaces by number, and cancel a queued rediscovery. A typed name refuses look-alike spaces and is kept in NFC form, and `make check` runs the web audit and shellcheck.
 
@@ -27,11 +27,14 @@ vakr shows the model that it recognizes on the device list, filters by it, and m
 - **Each HTTPS call that vakr makes gives its TLS handshake 10 seconds as a whole** (EGRESS-001, Appendix E.49 decisions 23 and 24). A server that sends its handshake a byte at a time no longer holds vakr. `vakr doctor --network`'s extra handshakes have the same limit, also through a proxy.
 - **A name refuses look-alike spaces, and vakr keeps it in NFC form** (META-006, SEC-005, UI-004, Appendix E.49 decisions 29 to 36). Where a person types a name, it may hold no space but the plain one, U+0020: the no-break space U+00A0 and the 15 other spaces of Unicode category Zs are refused, and the message names the space by its code. vakr stores each typed name in Unicode's NFC form, so `Zürich` typed in either form is one name. This holds for regions, sites, devices and circuits (`inventory.toml`, imports, the API and the web UI), account display names, and dashboard names and widget titles. A name already stored stays as it is, and an edit that keeps it goes through. vakr compares names in NFC on both sides, so a file that names a stored site, region or device in another form still finds it, and `vakr inventory apply` renames it once. Names from hirdir are taken as hirdir sends them.
 - **`make check` runs `make web-audit` and shellcheck** (QG-008, QG-015, Appendix E.49 decisions 37 and 38). `npm audit` fails it on a high or critical finding, as `make web-audit` does on its own. shellcheck checks every tracked shell script at every level, and `make check` fails where shellcheck is missing. Twenty notes are justified in the scripts, each with its reason, and one is fixed; no script does anything new.
+- **Updates** (TOOLS-002): for the web UI, svelte 5.63.0 (5.62.0).
 
 ### Additional Notes
 
 - An `inventory.toml` with a look-alike space in a name is refused like any other mistake: `vakr config validate` exits 78, so a self-update waits for a person and collection goes on (Appendix E.49 decision 36).
 - The install guide now says how to set `net.ipv4.ping_group_range` in an unprivileged LXC container, where the kernel default admits no group (Appendix E.49 decision 28).
+- **Descriptions are read at discovery, not every hour** (DISC-011, Appendix E.49 decision 39). Discovery reads each device's interface descriptions once a day. To apply an edited description sooner, use **Discover now** on the device. The hourly re-read that DISC-011 asked for is withdrawn.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.14.0 - 2026-12-20
 

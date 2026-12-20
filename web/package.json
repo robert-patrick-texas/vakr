@@ -33,7 +33,7 @@
 		"@tanstack/svelte-table": "9.3.2",
 		"echarts": "6.1.0",
 		"openapi-fetch": "0.17.0",
-		"svelte": "5.62.0",
+		"svelte": "5.63.0",
 		"uplot": "1.6.32"
 	},
 	"devDependencies": {

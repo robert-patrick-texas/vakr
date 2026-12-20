@@ -8,7 +8,7 @@
 # nothing. Every file here is readable by any user, since the run uses the
 # caller's user ID.
 
-# uv 0.13.17, pinned by image digest, as packaging/Dockerfile pins it.
+# uv, pinned by image digest, as packaging/Dockerfile pins it.
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # Node.js, the version of web/.node-version, pinned by image digest, as

@@ -12,7 +12,9 @@ Another package's pin is not the project's version, even when the numbers
 are equal: ``mdit-py-plugins==0.6.1`` names that package's release. So an
 occurrence that directly follows a version operator (``==``, ``>=``, ``<=``,
 ``~=``, ``!=``, ``===``) on a package name is skipped, unless the name is the
-project's own (``--project``), whose pin would be a hard-coded copy.
+project's own (``--project``), whose pin would be a hard-coded copy. So is a
+container image's tag that a digest follows (``ghcr.io/astral-sh/uv:0.6.1@sha256:...``):
+the digest pins that image, whose release the tag names.
 
 Dependencies:
     subprocess: Lists tracked files with ``git ls-files`` (argument list,
@@ -37,6 +39,8 @@ from pathlib import Path
 # A package name and a specifier operator ending right where the version starts.
 # Bare ``<`` and ``>`` are left out, so markup such as ``<td>1.2.3`` still counts.
 _PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:===|==|~=|!=|>=|<=)\s*$")
+# An image name ending right where its tag starts; it counts only when a digest follows.
+_IMAGE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*):$")
 
 
 def tracked_files() -> list[Path]:
@@ -75,6 +79,8 @@ def is_copy(pattern: re.Pattern[str], line: str, project: str) -> bool:
     """
     for match in pattern.finditer(line):
         pin = _PIN.search(line, 0, match.start())
+        if pin is None and line.startswith("@sha256:", match.end()):
+            pin = _IMAGE.search(line, 0, match.start())
         if pin is None or pin.group(1).lower() == project.lower():
             return True
     return False
@@ -85,7 +91,8 @@ def find_copies(version: str, files: list[Path], allow: list[str], project: str 
 
     The match requires non-version characters on both sides so ``1.2.3``
     does not match inside ``11.2.3`` or ``1.2.31``. An occurrence that is
-    another package's pin (``other==1.2.3``) is not a copy.
+    another package's pin (``other==1.2.3``), or another image's tag that a
+    digest follows (``other:1.2.3@sha256:...``), is not a copy.
 
     Args:
         version: Canonical version string.

@@ -14,7 +14,7 @@ Safety:
 
 Example:
     >>> TABLES[0], len(TABLES)
-    (('tag', 'upsert'), 19)
+    (('tag', 'upsert'), 21)
 """
 
 import hashlib
@@ -39,6 +39,7 @@ TABLES: tuple[tuple[str, str], ...] = (
     ("interface_tag", MEMBERS), ("identity_history", APPEND), ("local_user", UPSERT),
     ("dashboard", MIRROR), ("identity_review", UPSERT),
     ("inventory_read", MIRROR), ("inventory_value", MIRROR), ("inventory_change", MIRROR),
+    ("catalog_vendor", MIRROR), ("catalog_entry", MIRROR),
 )  # fmt: skip
 """Replicated tables, parents first, and how each is applied."""
 UNIQUE_TEXTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {

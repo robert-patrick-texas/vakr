@@ -7,10 +7,10 @@ hold everything. Whether a bundle is older than the last one applied is for the
 pull to say, from ``Bundle.generated_at``.
 
 What vakr takes is checked, and so is every reference in it. What vakr passes
-over (locations, clusters, interfaces, links, observations, the catalog) is
-not, but for the keys that other records name: a mistake there changes nothing
-in vakr, so it stops no pull. A stack's group is read: its units are the
-device's (ADR-038).
+over (locations, clusters, interfaces, links, observations) is not, but for the
+keys that other records name: a mistake there changes nothing in vakr, so it
+stops no pull. A stack's group is read: its units are the device's (ADR-038).
+So is the model catalog (ADR-038 phase 1b, E.47).
 
 Dependencies:
     decimal, json, re: Parsing, with each rate exactly as written.
@@ -35,8 +35,10 @@ from collections.abc import Iterator
 from decimal import Decimal
 from typing import NoReturn
 
+from vakr.domain.model_catalog import MAX_CATALOG_ENTRIES, MAX_CATALOG_VENDORS
 from vakr.domain.regions import MAX_REGIONS
 from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES, MAX_SITES
+from vakr.inventory.source.catalog import read_catalog
 from vakr.inventory.source.circuits import read_circuits
 from vakr.inventory.source.devices import read_devices, read_tombstones
 from vakr.inventory.source.places import read_operators, read_regions, read_sites
@@ -48,6 +50,7 @@ MAX_BUNDLE_BYTES = 32 * 1024 * 1024
 """Largest bundle (E.43). A pull reads one byte more at most, to know."""
 MAX_RECORDS = {
     "regions": MAX_REGIONS, "sites": MAX_SITES, "devices": MAX_DEVICES, "circuits": MAX_ANNOTATIONS,
+    "vendors": MAX_CATALOG_VENDORS, "catalog_entries": MAX_CATALOG_ENTRIES,
 }  # fmt: skip
 """Most records of each kind that vakr takes (E.43)."""
 
@@ -57,15 +60,15 @@ FULL, CHANGES = "full", "changes"
 
 NAMED = (
     "regions", "sites", "locations", "operators", "device_groups", "devices", "carrier_networks",
-    "circuits",
+    "circuits", "vendors", "catalog_entries",
 )  # fmt: skip
 """The lists whose keys are checked, because a record that vakr takes may name them."""
 TOP_FIELDS = frozenset({
     "contract", "contract_version", "producer", "generated_at", "mode", "audience", "since",
     "cursor", *NAMED, "interfaces", "links", "device_observations", "interface_observations",
-    "neighbor_observations", "tombstones", "vendors", "catalog_entries",
+    "neighbor_observations", "tombstones",
 })  # fmt: skip
-"""The bundle's own fields. vakr reads no catalog yet (ADR-038 phase 1b): it passes it over."""
+"""The bundle's own fields."""
 PRODUCER_FIELDS = frozenset({"system", "version", "instance", "time_zone"})
 
 _CONTRACT = re.compile(r"netops/exchange/([0-9]{1,9})")
@@ -110,6 +113,7 @@ def read_bundle(data: bytes) -> Bundle:
         devices=read_devices(top, {one.id: one.label for one in operators}),
         circuits=read_circuits(top),
         tombstones=read_tombstones(top),
+        catalog=read_catalog(top),
         unknown=tuple(seen.unknown),
         contract_version=version,
     )

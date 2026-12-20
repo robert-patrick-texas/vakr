@@ -380,6 +380,8 @@ If you set hirdir up again later, no match is needed: the next plan shows each r
 
 **What hirdir says of the hardware.** vakr keeps a copy of what hirdir has on record for each device: its maker, model, model name, catalog entry, kind, type, function and serial number. For a stack, it also keeps the number of members expected and each member on record. Nobody changes the copy in vakr. A policy rule or an object set may match on it, such as `type` or `form`. When hirdir changes it, the plan shows the change, as `hirdir's pid: C9300-24P -> C9300-48P`, and the apply takes it. After `vakr inventory adopt`, the copy stays as hirdir gave it last.
 
+**hirdir's catalog.** A bundle of contract 1.2.0 holds hirdir's catalog of vendors and models. Each pull keeps it on the node, and the standby node copies it. A bundle without it leaves the copy as it was. vakr finds each device's model in it: by the PID that the device reports, then by another spelling of that PID, then by its `sysObjectID`. The device page, the API and `vakr device hardware` show that model, and mark it where hirdir names another model or another vendor. vakr sends nothing new to hirdir (E.47).
+
 **What a device's end does.** Clear vakr's box in hirdir, and the next pull and apply disable the device. Retire or delete it there, and vakr retires it. Its history is kept in both cases. A site that hirdir closed is retired in vakr as soon as no other device is at it. When one device replaces another in hirdir, vakr goes on with the same record, so its graphs go on too. A device that the bundle doesn't mention is left alone and listed.
 
 **A change is refused?** The message names hirdir, and the record's page there if `address` is set.

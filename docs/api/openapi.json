@@ -3644,7 +3644,7 @@
         "type": "object"
       },
       "HardwareDifference": {
-        "description": "One value that hirdir declares and the device reports otherwise (E.46).\n\nAttributes:\n    field: ``form``, ``pid``, ``serial_number`` or ``members`` (the count of members).\n    member: The stack member's number, or ``null`` for the device.\n    declared: What hirdir says.\n    observed: What the device reports.",
+        "description": "One value that hirdir declares and the device reports otherwise (E.46).\n\nAttributes:\n    field: ``form``, ``vendor``, ``model``, ``pid``, ``serial_number`` or ``members``.\n    member: The stack member's number, or ``null`` for the device.\n    declared: What hirdir says.\n    observed: What the device reports.",
         "properties": {
           "declared": {
             "title": "Declared",
@@ -3708,7 +3708,7 @@
         "type": "object"
       },
       "HardwareView": {
-        "description": "``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    source: The inventory source that declares its hardware, such as ``hirdir``;\n        ``null`` when none does.\n    form: The form hirdir declares.\n    observed_form: The form the device reports.\n    system: The system group.\n    entries: The chassis and stack entries, by index.\n    members: A stack's members, by switch number; empty without the switch table.\n    stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.\n    identity: The observed vendor, PID and serial number.\n    declared: hirdir's declared hardware.\n    differences: Each value declared and reported otherwise. A missing value\n        differs from nothing (E.46 #48 to #50).\n    reads: The last read of each set, by set name.\n    reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.",
+        "description": "``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    source: The inventory source that declares its hardware, such as ``hirdir``;\n        ``null`` when none does.\n    form: The form hirdir declares.\n    observed_form: The form the device reports.\n    system: The system group.\n    entries: The chassis and stack entries, by index.\n    members: A stack's members, by switch number; empty without the switch table.\n    stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.\n    identity: The observed vendor, PID and serial number.\n    model: The model that vakr recognizes from the catalog.\n    declared: hirdir's declared hardware.\n    differences: Each value declared and reported otherwise. A missing value\n        differs from nothing (E.46 #48 to #50).\n    reads: The last read of each set, by set name.\n    reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.",
         "properties": {
           "declared": {
             "$ref": "#/components/schemas/DeclaredOut"
@@ -3751,6 +3751,9 @@
             },
             "title": "Members",
             "type": "array"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelOut"
           },
           "name": {
             "title": "Name",
@@ -3809,6 +3812,7 @@
           "members",
           "stack_ports",
           "identity",
+          "model",
           "declared",
           "differences",
           "reads",
@@ -5371,6 +5375,16 @@
         "title": "MarkerView",
         "type": "object"
       },
+      "MatchedBy": {
+        "description": "How vakr recognized a model.",
+        "enum": [
+          "pid",
+          "alias",
+          "sys_object_id"
+        ],
+        "title": "MatchedBy",
+        "type": "string"
+      },
       "MemberOut": {
         "description": "One member switch of a stack: an entry of the device, never a device.\n\nAttributes:\n    switch_number: Its number; on Cisco the first number of its interfaces' names.\n    entity_index: Its chassis row in ENTITY-MIB.\n    role: ``master``, ``standby``, ``member`` or ``not_member``.\n    state: Its state, such as ``ready`` or ``provisioned``.\n    active: Whether it is the active switch: the master.\n    model: Its chassis's model name (the PID).\n    serial_number: Its chassis's serial number.\n    vendor: Its chassis's maker name.\n    mac: Its MAC address, colon-separated hex.\n    reasons: Why each ``null`` field is missing.",
         "properties": {
@@ -5480,6 +5494,79 @@
         ],
         "title": "MissingReason",
         "type": "string"
+      },
+      "ModelOut": {
+        "description": "The model that vakr recognizes from the catalog (ADR-038 phase 1b, E.47 #3).\n\nAttributes:\n    catalog_entry_hid: The model's entry: the device's ``observed_catalog_entry_hid``.\n    vendor: The vendor's name in the catalog, from the enterprise number.\n    pid: The model's PID in the catalog.\n    model_name: The model's name for people.\n    matched_by: ``pid``, ``alias`` or ``sys_object_id``.\n    reasons: Why each ``null`` field is missing.",
+        "properties": {
+          "catalog_entry_hid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Entry Hid"
+          },
+          "matched_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "catalog_entry_hid",
+          "vendor",
+          "pid",
+          "model_name",
+          "matched_by",
+          "reasons"
+        ],
+        "title": "ModelOut",
+        "type": "object"
       },
       "OperationOut": {
         "description": "One admin operation (API-011).\n\nAttributes:\n    id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.\n    kind: ``rediscovery``.\n    device_id: The device.\n    device_name: Its current display name; ``null`` if it cannot be read.\n    state: ``queued``, ``running``, ``succeeded``, ``failed``, or ``expired``.\n    requested_by: Username, ``local:<account>``, or ``cli:<login>``.\n    requested_at: When it was asked for (UTC).\n    started_at: When a collector claimed it.\n    finished_at: When it ended.\n    collector_id: The collector that ran it.\n    result: What a succeeded rediscovery found and changed.\n    error: Why a failed or expired operation did not succeed.",

@@ -113,6 +113,7 @@ def test_meta001_hardware_prints_both_sides_and_each_difference(
     assert lines[:5] == ["stack1 (hirdir)", "Form: stack (hirdir: stack)",
                          "Vendor: — (left blank) (hirdir: Cisco)", f"PID: {PID} (hirdir: {PID})",
                          f"Serial: {STACK_SERIALS[1]} (hirdir: FOC0000Z111)"]  # fmt: skip
+    assert lines[5].startswith("Model: — (not found) (hirdir: ")  # no catalog yet (E.47)
     assert f"  serial_number: hirdir FOC0000Z111, device {STACK_SERIALS[1]}" in lines
     assert f"  1: master, ready, {PID}, {STACK_SERIALS[1]}, yes" in lines
     ports = lines.index("Stack ports: switch, port, state")

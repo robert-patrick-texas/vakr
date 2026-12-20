@@ -21,6 +21,7 @@ from tests.contract.contract_metadata_operations import OperationsContract
 from tests.contract.contract_metadata_regions import MetadataRegionsContract
 from tests.contract.contract_metadata_rules import MetadataRulesContract
 from tests.contract.contract_metadata_source import MetadataSourceContract
+from tests.contract.contract_model_catalog import ModelCatalogContract
 from tests.contract.contract_ranking_projection import RankingProjectionContract
 from tests.contract.contract_rollup_source import RollupSourceContract
 from tests.contract.contract_telemetry_history import TelemetryHistoryContract
@@ -107,3 +108,7 @@ class TestMemoryInventoryValues(InventoryValuesContract):
 
 class TestMemoryInventoryDrop(InventoryDropContract):
     """ADR-038, E.46: dropping a set a device no longer takes, in memory."""
+
+
+class TestMemoryModelCatalog(ModelCatalogContract):
+    """ADR-038 phase 1b, E.47: the copy of the model catalog, in memory."""

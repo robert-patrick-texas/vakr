@@ -58,12 +58,23 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	 * Find what hirdir declares otherwise than the device reports.
 	 *
 	 * @param v - The answer.
-	 * @param field - `form`, `pid`, `serial_number` or `members`.
+	 * @param field - `form`, `vendor`, `model`, `pid`, `serial_number` or `members`.
 	 * @param member - The member's switch number, or `null` for the device.
 	 * @returns The declared value, or `null` when the two agree or one is missing.
 	 */
 	function differs(v: HardwareView, field: string, member: number | null): string | null {
 		return v.differences.find((d) => d.field === field && d.member === member)?.declared ?? null;
+	}
+
+	/**
+	 * Name a model: its name and its PID, or either alone (E.47).
+	 *
+	 * @param name - The model's name.
+	 * @param pid - Its PID.
+	 * @returns Such as `Catalyst 9300 (C9300-48P)`, or `null` with neither.
+	 */
+	function label(name: string | null, pid: string | null): string | null {
+		return name && pid ? `${name} (${pid})` : (name ?? pid);
 	}
 
 	/**
@@ -77,7 +88,15 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 		const seen = v.members.filter((m) => m.role !== 'not_member').length;
 		return [
 			['Form', v.observed_form, why(v.reasons, 'observed_form'), v.form, 'form'],
-			['Vendor', i.vendor, why(i.reasons, 'vendor'), v.declared.vendor, null],
+			// Where the device names no vendor, the one that vakr recognizes stands in (E.47 #4).
+			['Vendor', i.vendor ?? v.model.vendor, why(i.reasons, 'vendor'), v.declared.vendor, 'vendor'],
+			[
+				'Model',
+				label(v.model.model_name, v.model.pid),
+				why(v.model.reasons, 'pid'),
+				label(v.declared.model_name, v.declared.pid),
+				'model'
+			],
 			['PID', i.pid, why(i.reasons, 'pid'), v.declared.pid, 'pid'],
 			[
 				'Serial',

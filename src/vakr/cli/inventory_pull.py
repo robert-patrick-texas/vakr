@@ -15,13 +15,22 @@ Example:
 import argparse
 import sys
 
+from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.cmd_tls import build_egress_settings
 from vakr.cli.common import SubParsers
-from vakr.cli.inventory_support import EXIT_INVALID, EXIT_OK, emit, guarded
+from vakr.cli.inventory_support import (
+    EXIT_INVALID,
+    EXIT_OK,
+    emit,
+    guarded,
+    local_actor,
+    require_store,
+)
 from vakr.cli.node_guard import refused_on_peer
 from vakr.config.loader import EffectiveConfig, load_effective_config
 from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
+from vakr.inventory.source.catalog import keep_catalog
 from vakr.inventory.source.kept import stamp
 from vakr.inventory.source.pull import PullError, failed, pull
 from vakr.inventory.source.records import Bundle
@@ -99,18 +108,22 @@ def run_pull(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def pull_now(config: EffectiveConfig, settings: SourceSettings) -> Bundle:
+def pull_now(config: EffectiveConfig, settings: SourceSettings, actor: str | None = None) -> Bundle:
     """Get the bundle with the token and the HTTPS settings of this node, and keep it.
+
+    A bundle with a model catalog replaces vakr's copy in ``metadata.db`` (E.47 #2).
 
     Args:
         config: The effective configuration.
         settings: The source's settings.
+        actor: Who pulls, for audit; the person at the terminal by default.
 
     Returns:
         Bundle: The bundle that the node keeps now.
 
     Raises:
         PullError: If the pull failed; the node remembers why.
+        StorageUnavailableError: If the catalog can't be kept; the bundle is kept.
     """
     paths, token, egress = InstallPaths.from_environment(), None, None
     try:
@@ -119,7 +132,15 @@ def pull_now(config: EffectiveConfig, settings: SourceSettings) -> Bundle:
             egress = build_egress_settings(paths, config)
     except (CredentialError, EgressError) as exc:
         raise failed(paths.state_dir, SystemClock(), str(exc)) from None
-    return pull(settings, token, egress, paths.state_dir, SystemClock())
+    bundle = pull(settings, token, egress, paths.state_dir, SystemClock())
+    if bundle.catalog is not None:
+        store = require_store()
+        try:
+            keep_catalog(sqlite_uow_factory(store), bundle.catalog, actor or local_actor(),
+                         SystemClock())  # fmt: skip
+        finally:
+            store.close()
+    return bundle
 
 
 def pulled_text(bundle: Bundle, config: EffectiveConfig) -> str:

@@ -34,7 +34,7 @@ from tests.unit.inventory.source_bundles import (
 )
 from vakr.domain.enums import AdminState
 from vakr.inventory.source import bundle as bundle_module
-from vakr.inventory.source import circuits, declared, devices, places
+from vakr.inventory.source import catalog, circuits, declared, devices, places
 from vakr.inventory.source.bundle import MAX_BUNDLE_BYTES, check_pull, read_bundle
 from vakr.inventory.source.declared import SourceHardware, SourceMember
 from vakr.inventory.source.records import (
@@ -77,6 +77,8 @@ LIMITED = [
 REFUSED = {
     "carrier-network-unknown":
         "circuits[1].z.carrier_network_id: names a record that is not in carrier_networks",
+    "catalog-vendor-unknown":
+        "catalog_entries[3].vendor_id: names a record that is not in vendors",
     "changes-without-since": "since: is missing or empty",
     "dangling-site": "devices[0].site_id: names a record that is not in sites",
     "duplicate-site-code": "sites[1].code: is the code of an earlier site too",
@@ -103,11 +105,10 @@ LET_IN = {
     "own-admin-state-unknown": "it is about what a tool saw, which vakr writes and doesn't take",
     "stack-with-one-unit-twice": "vakr copies a stack's units as hirdir has them, for people",
     "stack-with-two-masters": "vakr copies a stack's units as hirdir has them, for people",
-    "catalog-enterprise-number-twice": "it is about the catalog, which vakr reads from ADR-038 1b",
-    "catalog-pid-alias-twice": "it is about the catalog, which vakr reads from ADR-038 1b",
-    "catalog-sys-object-id-outside-vendor": "it is about the catalog, which vakr reads from 1b",
-    "catalog-sys-object-id-twice": "it is about the catalog, which vakr reads from ADR-038 1b",
-    "catalog-vendor-unknown": "it is about the catalog, which vakr reads from ADR-038 1b",
+    "catalog-enterprise-number-twice": "vakr recognizes no model from two that fit (E.47 #3)",
+    "catalog-pid-alias-twice": "vakr recognizes no model from two that fit (E.47 #3)",
+    "catalog-sys-object-id-outside-vendor": "vakr finds a sysObjectID among all models (E.47 #3)",
+    "catalog-sys-object-id-twice": "vakr recognizes no model from two that fit (E.47 #3)",
     "unknown-field": "a reader ignores a field that it doesn't know (E.43 #3)",
     "unknown-registration-status": "the plan lists the record, and the rest is applied (E.43 #3)",
 }
@@ -356,7 +357,8 @@ def test_cfg016_the_fields_vakr_knows_are_the_shared_ones() -> None:
         "ManagementAddress": devices.ADDRESS_FIELDS, "Tombstone": devices.TOMBSTONE_FIELDS,
         "Circuit": circuits.CIRCUIT_FIELDS, "CircuitEnd": circuits.SIDE_FIELDS,
         "CircuitDevice": circuits.OTHER_DEVICE_FIELDS, "DeviceGroup": declared.GROUP_FIELDS,
-        "GroupMember": declared.MEMBER_FIELDS,
+        "GroupMember": declared.MEMBER_FIELDS, "Vendor": catalog.VENDOR_FIELDS,
+        "CatalogEntry": catalog.ENTRY_FIELDS,
     }  # fmt: skip
     for name, names in known.items():
         assert names == set(SCHEMA["$defs"][name]["properties"]), name
@@ -562,7 +564,7 @@ def test_cfg016_a_list_is_refused_at_its_first_bad_record(monkeypatch: pytest.Mo
 
 
 def test_cfg016_a_bundle_beyond_the_bounds_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """CFG-016, E.43: 32 MiB, and 1,000 regions, 1,000 sites, 5,000 devices, 20,000 circuits.
+    """CFG-016, E.43, E.47: 32 MiB; the most regions, sites, devices, circuits and models.
 
     Args:
         monkeypatch: Lowers the bounds, so that no huge bundle is built.
@@ -574,7 +576,8 @@ def test_cfg016_a_bundle_beyond_the_bounds_is_refused(monkeypatch: pytest.Monkey
         AssertionError: If a bound is not kept.
     """
     assert bundle_module.MAX_RECORDS == {
-        "regions": 1_000, "sites": 1_000, "devices": 5_000, "circuits": 20_000}  # fmt: skip
+        "regions": 1_000, "sites": 1_000, "devices": 5_000, "circuits": 20_000, "vendors": 2_000,
+        "catalog_entries": 20_000}  # fmt: skip
     assert refusal(b" " * MAX_BUNDLE_BYTES) == "is not whole JSON; it may have been cut off"
     assert refusal(b" " * (MAX_BUNDLE_BYTES + 1)) == "is larger than 32 MiB"
     monkeypatch.setitem(bundle_module.MAX_RECORDS, "devices", 3)

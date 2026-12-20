@@ -35,6 +35,7 @@ from datetime import tzinfo
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.inventory_support import EXIT_INVALID, EXIT_OK, guarded, require_store
 from vakr.cli.times import cli_zone
+from vakr.domain.model_catalog import model_label
 from vakr.domain.set_values import MissingReason
 from vakr.inventory.source.render import plain
 from vakr.query.hardware import REASON_WORDS, read_hardware
@@ -100,9 +101,15 @@ def hardware_lines(view: HardwareView) -> list[str]:
     lines = [f"{plain(view.name)} ({view.source or 'no inventory source'})",
              f"Form: {_value(view.observed_form, view.reasons, 'observed_form')} "
              f"({by}: {_said(view.form)})"]  # fmt: skip
-    for label, key, said in (("Vendor", "vendor", d.vendor), ("PID", "pid", d.pid),
-                             ("Serial", "serial_number", d.serial_number)):  # fmt: skip
-        lines.append(f"{label}: {_value(getattr(i, key), i.reasons, key)} ({by}: {_said(said)})")
+    # Where the device names no vendor, the one that vakr recognizes stands in (E.47 #4).
+    for label, key, seen, said in (("Vendor", "vendor", i.vendor or view.model.vendor, d.vendor),
+                                   ("PID", "pid", i.pid, d.pid),
+                                   ("Serial", "serial_number", i.serial_number,
+                                    d.serial_number)):  # fmt: skip
+        lines.append(f"{label}: {_value(seen, i.reasons, key)} ({by}: {_said(said)})")
+    m, label = view.model, model_label(view.model.model_name, view.model.pid)
+    seen = plain(label) if label else _value(None, m.reasons, "pid")
+    lines.append(f"Model: {seen} ({by}: {_said(model_label(d.model_name, d.pid))})")
     lines.append("Differences:" if view.differences else "Differences: none")
     for f in view.differences:
         where = f"member {f.member} " if f.member is not None else ""

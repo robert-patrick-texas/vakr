@@ -15,7 +15,9 @@ from uuid import UUID
 
 import pytest
 
+from tests.contract.contract_model_catalog import C9300, CATALOG, CISCO
 from tests.unit.replication.repl_testkit import FakePrimary, open_store, puller, seed
+from vakr.domain.model_catalog import ModelCatalog, ordered
 from vakr.domain.object_sets import MAX_CHANGES_PER_DEVICE, SYSTEM_SET
 from vakr.domain.set_values import ReadOutcome, SetRead, SetValue
 from vakr.ports.clock import ManualClock
@@ -98,3 +100,25 @@ def test_mpos003_the_store_and_its_history_reach_the_peer(pair) -> None:
         kept = b.inventory_values.history(device)
         assert kept == a.inventory_values.history(device)
         assert len(kept) == MAX_CHANGES_PER_DEVICE
+
+
+def test_mpos003_the_model_catalog_reaches_the_peer(pair) -> None:
+    """MPOS-003, E.47 #1: the catalog copies to the peer, and a smaller one replaces it there.
+
+    Args:
+        pair: The stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, _, record = pair
+    for catalog in (CATALOG, ModelCatalog((CISCO,), (C9300,))):
+        with pf() as uow:
+            uow.model_catalog.replace(catalog)
+            uow.commit()
+        assert puller(FakePrimary(pf), qf, record).pull_once() == "applied"
+        with qf() as peer:
+            assert peer.model_catalog.load() == ordered(catalog)

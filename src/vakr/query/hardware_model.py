@@ -1,0 +1,75 @@
+"""The model that vakr recognizes from the catalog, beside hirdir's (ADR-038 phase 1b, E.47).
+
+``recognized_model`` gives the device page, the API and the CLI the model that
+vakr recognizes, and ``model_differences`` what differs from hirdir's record:
+the catalog entry, compared by key, and the vendor, compared with the catalog
+vendor's name and its other names. A missing value on either side is no
+difference (invariant 1).
+
+Dependencies:
+    vakr.domain: The catalog, the recognition and the reasons.
+    vakr.query.hardware_views: The shapes.
+
+Safety:
+    Pure.
+
+Example:
+    >>> from vakr.domain.model_catalog import ModelCatalog, recognize
+    >>> recognized_model(recognize(ModelCatalog(), None, None), True).reasons["pid"]
+    <MissingReason.NOT_FOUND: 'not_found'>
+"""
+
+from vakr.domain.hardware import DeclaredHardware
+from vakr.domain.model_catalog import Recognized, fold, model_label
+from vakr.domain.set_values import MissingReason
+from vakr.query.hardware_views import HardwareDifference, ModelOut
+
+
+def recognized_model(found: Recognized, seen: bool, why: MissingReason | None = None) -> ModelOut:
+    """Return the recognized model in its shape, with a reason for each missing field.
+
+    Args:
+        found: What the catalog gave.
+        seen: Whether the device gave a PID or a ``sysObjectID`` to look up.
+        why: Why it gave neither, such as ``not_read``.
+
+    Returns:
+        ModelOut: The model.
+
+    Raises:
+        None
+    """
+    e, v = found.entry, found.vendor
+    hid, vendor = (e.hid if e else None), (v.name if v else None)
+    pid, name = (e.pid, e.model_name) if e else (None, None)
+    values = {"catalog_entry_hid": hid, "vendor": vendor, "pid": pid, "model_name": name,
+              "matched_by": found.matched_by}  # fmt: skip
+    gone = MissingReason.NOT_FOUND if seen else (why or MissingReason.NOT_FOUND)
+    reasons = {key: gone for key, value in values.items() if value is None}
+    return ModelOut(hid, vendor, pid, name, found.matched_by, reasons)
+
+
+def model_differences(said: DeclaredHardware, found: Recognized) -> list[HardwareDifference]:
+    """List where hirdir's model or vendor is not the one that vakr recognizes (E.47 #4).
+
+    Args:
+        said: What hirdir declares.
+        found: What vakr recognizes.
+
+    Returns:
+        list[HardwareDifference]: The vendor's, then the model's; empty when they agree.
+
+    Raises:
+        None
+    """
+    out = []
+    v, named = found.vendor, said.vendor
+    if v is not None and named is not None and fold(named) not in map(fold, (v.name, *v.aliases)):
+        out.append(HardwareDifference("vendor", None, named, v.name))
+    e, hid = found.entry, said.catalog_entry_hid
+    if e is not None and hid is not None and e.hid != hid:
+        declared = model_label(said.model_name, said.pid) or str(hid)
+        out.append(
+            HardwareDifference("model", None, declared, model_label(e.model_name, e.pid) or e.pid)
+        )
+    return out

@@ -45,6 +45,7 @@ TABLES = (
     "identity_history", "audit", "review", "user", "session", "kiosk_token", "login_failure",
     "dashboard", "replication_token",
     "operation", "region", "inventory_read", "inventory_value", "inventory_change",
+    "model_catalog",
 )  # fmt: skip
 
 
@@ -88,7 +89,8 @@ UNIQUE = {
 }  # fmt: skip
 """Natural keys by table: a name is unique in a region's parent and in a site's region (E.41)."""
 UNVERSIONED = frozenset({"session", "kiosk_token", "login_failure", "replication_token",
-                         "inventory_read", "inventory_value", "inventory_change"})  # fmt: skip
+                         "inventory_read", "inventory_value", "inventory_change",
+                         "model_catalog"})  # fmt: skip
 TOMBSTONE: Any = object()
 """Staged in ``pending`` for a row this transaction deleted."""
 

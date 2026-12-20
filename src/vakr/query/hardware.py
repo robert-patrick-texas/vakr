@@ -10,9 +10,9 @@ hardware from the stored values are ``vakr.domain.observed_identity``'s;
 
 A missing value is ``null`` with its reason (DISC-008). A difference between
 what hirdir declares and what the device reports is listed only where both
-sides hold a value, compared without case. The vendor waits for the catalog's
-aliases (phase 1b). The form is compared where hirdir records a single device
-or a stack (E.46 #50).
+sides hold a value, compared without case. The form is compared where hirdir
+records a single device or a stack (E.46 #50). The model and the vendor are
+compared with what vakr recognizes from the catalog (``hardware_model``, E.47).
 
 Dependencies:
     vakr.domain: The derivation, the declared hardware and the reasons.
@@ -35,12 +35,14 @@ from dataclasses import replace
 from vakr.domain.enums import DeviceForm
 from vakr.domain.hardware import DeclaredHardware, StackRole
 from vakr.domain.inventory import Device
+from vakr.domain.model_catalog import ModelCatalog, Recognized, fold, recognize
 from vakr.domain.object_sets import ENTITY_SET
 from vakr.domain.observed import ObservedHardware, value_reason
 from vakr.domain.observed_identity import HARDWARE_SETS, DeviceHardware, device_hardware
 from vakr.domain.set_values import MissingReason, StoredSet
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.detail import find_device
+from vakr.query.hardware_model import model_differences, recognized_model
 from vakr.query.hardware_ports import interface_names, stack_port_rows
 from vakr.query.hardware_views import (
     DeclaredMemberOut,
@@ -142,21 +144,23 @@ def _declared(said: DeclaredHardware) -> DeclaredOut:
 
 
 def differences(
-    said: DeclaredHardware, seen: DeviceHardware, form: DeviceForm | None = None
+    said: DeclaredHardware, seen: DeviceHardware, form: DeviceForm | None, model: Recognized
 ) -> tuple[HardwareDifference, ...]:
-    """List what hirdir declares and the device reports otherwise (E.46).
+    """List what hirdir declares and the device reports otherwise (E.46, E.47 #4).
 
     Compared without case: the form, where hirdir records ``single`` or
-    ``stack`` (clusters come later); the PID and serial number of the
-    device; the count of a stack's members (a ``not_member`` switch is not
-    counted); and the PID and serial number of each member that hirdir
-    records at a position. A missing value on either side is no difference.
-    The vendor is not compared (see the module's docstring).
+    ``stack`` (clusters come later); the vendor and the model that vakr
+    recognizes from the catalog (``model_differences``); the PID and serial
+    number of the device; the count of a stack's members (a ``not_member``
+    switch is not counted); and the PID and serial number of each member that
+    hirdir records at a position. A missing value on either side is no difference,
+    and nor are two spellings of the recognized model's PID, such as an alias.
 
     Args:
         said: What hirdir declares.
         seen: What the device reports.
         form: The form that hirdir records.
+        model: The vendor and the model that vakr recognizes.
 
     Returns:
         tuple[HardwareDifference, ...]: The differences, the device's first.
@@ -172,20 +176,24 @@ def differences(
     if said.expected_members is not None and seen.members:
         present = [m for m in seen.members if m.role is not StackRole.NOT_MEMBER]
         pairs.append(("members", None, str(said.expected_members), str(len(present))))
+    e = model.entry
+    alike = {fold(p) for p in (e.pid, *e.pid_aliases)} if e else set()
     numbered = {m.switch_number: m for m in seen.members}
     for m in said.members:
         if m.position is not None and (found := numbered.get(m.position)) is not None:
             serial = found.serial_number
             pairs += [("pid", m.position, m.pid, found.model),
                       ("serial_number", m.position, m.serial_number, serial)]  # fmt: skip
-    return tuple(HardwareDifference(field, member, declared, observed)
-                 for field, member, declared, observed in pairs
-                 if declared is not None and observed is not None
-                 and declared.strip().casefold() != observed.strip().casefold())  # fmt: skip
+    return (*model_differences(said, model),
+            *(HardwareDifference(field, member, declared, observed)
+              for field, member, declared, observed in pairs
+              if declared is not None and observed is not None
+              and fold(declared) != fold(observed)
+              and not (field == "pid" and {fold(declared), fold(observed)} <= alike)))  # fmt: skip
 
 
 def hardware_view(device: Device, stored: Mapping[str, StoredSet], seen: DeviceHardware,
-                  names: Mapping[int, str]) -> HardwareView:  # fmt: skip
+                  names: Mapping[int, str], catalog: ModelCatalog) -> HardwareView:  # fmt: skip
     """Build a device's hardware view from its stored sets.
 
     Args:
@@ -193,6 +201,7 @@ def hardware_view(device: Device, stored: Mapping[str, StoredSet], seen: DeviceH
         stored: Its stored sets by name; a set never read is absent.
         seen: What the stored sets show (``device_hardware``).
         names: Interface names by ``ifIndex``, for the stack ports.
+        catalog: vakr's copy of the model catalog (E.47).
 
     Returns:
         HardwareView: Observed and declared, with the differences.
@@ -209,10 +218,14 @@ def hardware_view(device: Device, stored: Mapping[str, StoredSet], seen: DeviceH
     reasons = {} if gone is None else {"entries": gone, "observed_form": gone}
     source = device.managed_by.label if device.managed_by.is_source else None
     said, form = device.from_source.hardware, device.from_source.form
+    found = recognize(catalog, i.pid, s.object_id)
+    model = recognized_model(
+        found, i.pid is not None or s.object_id is not None, i.reasons.get("pid")
+    )
     return HardwareView(device.id, device.name, source, form, seen.form,
                         system, _entries(seen.hardware, stored.get(ENTITY_SET)), _members(seen),
-                        stack_port_rows(seen, names), identity, _declared(said),
-                        differences(said, seen, form), reads, reasons)  # fmt: skip
+                        stack_port_rows(seen, names), identity, model, _declared(said),
+                        differences(said, seen, form, found), reads, reasons)  # fmt: skip
 
 
 def read_hardware(metadata: MetadataUnitOfWorkFactory, key: str) -> HardwareView | None:
@@ -235,7 +248,8 @@ def read_hardware(metadata: MetadataUnitOfWorkFactory, key: str) -> HardwareView
         stored = uow.inventory_values.sets([device.id], HARDWARE_SETS).get(device.id, {})
         seen = device_hardware(stored)
         names = interface_names(uow, device.id, {i for i, _ in seen.stack_ports})
-    return hardware_view(device, stored, seen, names)
+        catalog = uow.model_catalog.load()
+    return hardware_view(device, stored, seen, names, catalog)
 
 
 def observed_readings(seen: DeviceHardware) -> dict[str, Reading]:

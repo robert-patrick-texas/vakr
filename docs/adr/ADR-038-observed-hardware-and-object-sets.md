@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted 2026-12-17 by the Architect: the direction, the three phases, and the decisions in "Accepted on 2026-12-17" below, which replace the text after them where they differ. Phase 1 has two steps: 1a, vakr alone, is built (Appendix E.46); 1b waits for hirdir to export its catalog. Proposed 2026-11-26 |
+| Status | Accepted 2026-12-17 by the Architect: the direction, the three phases, and the decisions in "Accepted on 2026-12-17" below, which replace the text after them where they differ. Phase 1 has two steps: 1a, vakr alone, is built (Appendix E.46); 1b, the catalog from hirdir's bundle and the model recognized, is built (Appendix E.47) but for `catalog.toml`. Proposed 2026-11-26 |
 | Date | 2026-11-26; accepted 2026-12-17 |
 | Decides | What vakr keeps of the hardware a device reports; how vakr recognizes a model from hirdir's catalog; how a stack or a cluster is one device or several; how an operator adds SNMP objects for a model or a form, so that a switch stack is polled for more than a router |
 | Requirements | Blueprint 2.4, 7.1 (Group type), 8.3 (DISC-004, DISC-008, DISC-009), 8.4 (POLICY-001 to POLICY-007), 9.4, 22, Appendix E.18, E.23, E.26, E.43 #8, E.46; META-001 |
@@ -75,7 +75,7 @@ sections after it:
   alone, which reports a stack(11) entry with one chassis, is single (the Architect,
   2026-12-19; E.46 #11). The form is compared where hirdir records `single` or `stack`
   (E.46 #50).
-- The vendor is not compared until the catalog comes in phase 1b (E.46 #49).
+- The vendor is compared with the names of the vendor that vakr recognizes from the catalog (phase 1b, E.47 #4).
 - The report gives each member's role, and no observed master: the role names the master
   (E.46 #37).
 - `cisco-stackwise` matches the enterprise number 9 with the form or the observed form
@@ -91,6 +91,14 @@ sections after it:
 - The reader walks the column that finds a table's rows, and reads the table's other
   columns by GET at those rows. A read cut short in such a table fails, so the store
   never holds values of two reads in one table (E.46 #61, #62).
+
+**Phase 1b, as built** (Appendix E.47). The pull keeps the catalog of contract 1.2.0 in
+`metadata.db` (migration 0019), and the peer copies it. vakr recognizes the model when the
+hardware is read: by PID, then by a PID alias, within the vendor of the enterprise number,
+then by `sysObjectID`, and never from two models that fit. The hardware view gives the model,
+and a `model` or `vendor` difference from hirdir's record. Nothing new goes to hirdir. Not
+built yet: `catalog.toml`, policy facts from the recognized model, the column in the device
+list and its export.
 
 ### 1. vakr keeps the hardware it sees
 

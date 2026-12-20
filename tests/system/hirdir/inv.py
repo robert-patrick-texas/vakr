@@ -11,6 +11,7 @@ harness made, and asks hirdir's API on the loopback address:
 - ``tick NAME``, ``untick NAME``: vakr's box on a device;
 - ``rename NAME NEW``, ``retire NAME``: a change of a device;
 - ``watch NAME full|ping``: how a tool is to watch a device (hirdir 0.9.27 on);
+- ``model PID``: a model of the catalog with this PID, of a vendor with enterprise number 9;
 - ``replace NAME ADDRESS``: other hardware takes the place of a device, at
   another address;
 - ``seen``: per registration with vakr, tab-separated, ``name form status
@@ -374,6 +375,23 @@ def hardware(hirdir: Hirdir, name: str) -> None:
         print(one["position"], one["serial_number"], one["pid"], one["role"])
 
 
+def model(hirdir: Hirdir, pid: str) -> None:
+    """Add a model to the catalog, of a vendor with enterprise number 9 (E.47).
+
+    Args:
+        hirdir: The API.
+        pid: Its PID.
+
+    Returns:
+        None
+
+    Raises:
+        SystemExit: If hirdir refuses a record.
+    """
+    vendor = hirdir.make("/vendors", name="Cisco", enterprise_number=9)["hid"]
+    hirdir.make("/catalog-entries", vendor_hid=vendor, pid=pid)
+
+
 def key(hirdir: Hirdir, name: str) -> None:
     """Print the key of a device or a place in use.
 
@@ -445,8 +463,8 @@ def main(argv: Sequence[str]) -> int:
             replace(hirdir, name, address)
         case ["seen"]:
             seen(hirdir)
-        case ["hardware" | "hid" as what, name]:
-            (hardware if what == "hardware" else key)(hirdir, name)
+        case ["hardware" | "hid" | "model" as what, name]:
+            {"hardware": hardware, "hid": key, "model": model}[what](hirdir, name)
         case ["interrupt"]:
             return interrupt()
         case _:

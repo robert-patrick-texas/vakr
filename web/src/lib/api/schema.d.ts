@@ -2969,7 +2969,7 @@ export interface components {
          * @description One value that hirdir declares and the device reports otherwise (E.46).
          *
          *     Attributes:
-         *         field: ``form``, ``pid``, ``serial_number`` or ``members`` (the count of members).
+         *         field: ``form``, ``vendor``, ``model``, ``pid``, ``serial_number`` or ``members``.
          *         member: The stack member's number, or ``null`` for the device.
          *         declared: What hirdir says.
          *         observed: What the device reports.
@@ -3020,6 +3020,7 @@ export interface components {
          *         members: A stack's members, by switch number; empty without the switch table.
          *         stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.
          *         identity: The observed vendor, PID and serial number.
+         *         model: The model that vakr recognizes from the catalog.
          *         declared: hirdir's declared hardware.
          *         differences: Each value declared and reported otherwise. A missing value
          *             differs from nothing (E.46 #48 to #50).
@@ -3041,6 +3042,7 @@ export interface components {
             identity: components["schemas"]["IdentityOut"];
             /** Members */
             members: components["schemas"]["MemberOut"][];
+            model: components["schemas"]["ModelOut"];
             /** Name */
             name: string;
             observed_form: components["schemas"]["DeviceForm"] | null;
@@ -3849,6 +3851,12 @@ export interface components {
             text: string;
         };
         /**
+         * MatchedBy
+         * @description How vakr recognized a model.
+         * @enum {string}
+         */
+        MatchedBy: "pid" | "alias" | "sys_object_id";
+        /**
          * MemberOut
          * @description One member switch of a stack: an entry of the device, never a device.
          *
@@ -3889,6 +3897,30 @@ export interface components {
          * @enum {string}
          */
         MissingReason: "not_read" | "unsupported" | "read_failed" | "blank" | "not_found";
+        /**
+         * ModelOut
+         * @description The model that vakr recognizes from the catalog (ADR-038 phase 1b, E.47 #3).
+         *
+         *     Attributes:
+         *         catalog_entry_hid: The model's entry: the device's ``observed_catalog_entry_hid``.
+         *         vendor: The vendor's name in the catalog, from the enterprise number.
+         *         pid: The model's PID in the catalog.
+         *         model_name: The model's name for people.
+         *         matched_by: ``pid``, ``alias`` or ``sys_object_id``.
+         *         reasons: Why each ``null`` field is missing.
+         */
+        ModelOut: {
+            /** Catalog Entry Hid */
+            catalog_entry_hid: string | null;
+            matched_by: components["schemas"]["MatchedBy"] | null;
+            /** Model Name */
+            model_name: string | null;
+            /** Pid */
+            pid: string | null;
+            reasons: components["schemas"]["Reasons"];
+            /** Vendor */
+            vendor: string | null;
+        };
         /**
          * OperationOut
          * @description One admin operation (API-011).

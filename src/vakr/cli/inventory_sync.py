@@ -143,7 +143,7 @@ def _pull_and_apply(args: argparse.Namespace, state_dir: Path, config: Effective
         Exception: If one failed; the node remembers why.
     """
     try:
-        print(pulled_text(pull_now(config, settings), config))
+        print(pulled_text(pull_now(config, settings, TIMER if args.unattended else None), config))
     except PullError as exc:
         raise ValueError(f"the pull failed: {exc}; the inventory stays as it is") from None
     except Exception as exc:

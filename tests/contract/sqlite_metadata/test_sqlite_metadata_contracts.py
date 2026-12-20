@@ -23,6 +23,7 @@ from tests.contract.contract_metadata_operations import OperationsContract
 from tests.contract.contract_metadata_regions import MetadataRegionsContract
 from tests.contract.contract_metadata_rules import MetadataRulesContract
 from tests.contract.contract_metadata_source import MetadataSourceContract
+from tests.contract.contract_model_catalog import ModelCatalogContract
 
 
 class TestSqliteMetadataCrud(MetadataCrudContract):
@@ -71,3 +72,7 @@ class TestSqliteInventoryValues(InventoryValuesContract):
 
 class TestSqliteInventoryDrop(InventoryDropContract):
     """ADR-038, E.46: dropping a set a device no longer takes, on SQLite."""
+
+
+class TestSqliteModelCatalog(ModelCatalogContract):
+    """ADR-038 phase 1b, E.47: the copy of the model catalog, on SQLite."""

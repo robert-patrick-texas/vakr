@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[3]
 CONTRACT = ROOT / "contract/netops/contract"
 EXAMPLES = CONTRACT / "examples"
 REPLACEMENT = ROOT / "tests/fixtures/netops/full-replacement.json"
+CATALOG = EXAMPLES / "valid" / "12-hirdir-catalog.json"
+"""The contract's example of a bundle with a catalog (contract 1.2.0, E.47)."""
 
 OLD, NEW, GONE, STACK = (f"0193a8e2-6c1f-7a10-8b2c-3d4e5f00{n}" for n in (1001, 1003, 1002, 1010))
 """Devices of the bundle: the router that was replaced, what came, the one removed, the stack."""

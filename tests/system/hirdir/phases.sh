@@ -128,6 +128,23 @@ hardware_seen() {
     check "lab-rtr-04 has no ENTITY-MIB: no PID and no serial number" seen_as east lab-rtr-04
 }
 
+model_known() {
+    section "vakr recognizes a device's model from hirdir's catalog (ADR-038 phase 1b, E.47)"
+    local version pid
+    version=$(dpkg-deb -f "$work/hirdir.deb" Version)
+    if dpkg --compare-versions "$version" lt 0.9.28; then
+        skip "the catalog end to end" "hirdir $version writes no catalog in its bundle (contract 1.2.0)"
+        return 0
+    fi
+    read -r _ _ pid _ <"$work/fleet/seen/lab-stk-01"
+    check "hirdir's catalog has the stack's model" hirdir model "$pid"
+    check "east pulls the bundle, and keeps the catalog" on east vakr inventory pull
+    for name in east west; do
+        check "$name: lab-stk-01 is recognized by its PID" \
+            wait_until 120 says_quietly "Model: $pid (" on "$name" vakr device hardware lab-stk-01
+    done
+}
+
 watching_by_ping() {
     section "hirdir watches a device by ping only, and vakr puts it in Maintenance (META-021, META-023, E.45 #1, #11, #13)"
     local id since version

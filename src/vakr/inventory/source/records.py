@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
+from vakr.domain.model_catalog import ModelCatalog
 from vakr.inventory.source.declared import SourceHardware
 
 
@@ -258,6 +259,7 @@ class Bundle:
         devices: The devices.
         circuits: The circuits.
         tombstones: What has ended.
+        catalog: The model catalog; ``None`` when the bundle gives none (ADR-038 phase 1b).
         unknown: At most 20 names of fields that the format doesn't have, such as
             ``devices.platform``, safe to log.
         contract_version: The version of the format that the producer wrote, such as ``1.1.0``.
@@ -274,5 +276,6 @@ class Bundle:
     devices: tuple[SourceDevice, ...] = ()
     circuits: tuple[SourceCircuit, ...] = ()
     tombstones: tuple[Tombstone, ...] = ()
+    catalog: ModelCatalog | None = None
     unknown: tuple[str, ...] = ()
     contract_version: str = "1.0.0"

@@ -142,6 +142,7 @@ joining
 polling_on
 reporting
 hardware_seen
+model_known
 watching_by_ping
 by_the_timer
 replacing

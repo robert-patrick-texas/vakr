@@ -3,16 +3,15 @@
 ``GET /api/v1/devices/{uuid}/hardware`` and ``vakr device hardware`` answer
 a ``HardwareView``: the system group, ENTITY-MIB's chassis(3) and stack(11)
 entries, the observed form beside the declared ``form``, a stack's members,
-the observed vendor, PID and serial number, hirdir's declared hardware,
-each difference between the two, and each stack port's state (E.46 #44 to
-#53, #65). A value that is missing is ``null``, and its field's name is a
-key of ``reasons`` with a ``MissingReason`` (DISC-008): never an empty
-string or a zero. The shapes are explicit allowlists, as in
-``vakr.api.schemas`` (API-004).
+the observed vendor, PID and serial number, the model recognized from the
+catalog (E.47), hirdir's declared hardware, each difference between the two,
+and each stack port's state (E.46 #44 to #53, #65). A missing value is ``null``,
+and its field's name is a key of ``reasons`` with a ``MissingReason``
+(DISC-008): never an empty string or a zero. The shapes are explicit
+allowlists, as in ``vakr.api.schemas`` (API-004).
 
 Dependencies:
-    dataclasses, datetime, uuid: Frozen records.
-    vakr.domain: The enums of forms, roles, states and reasons.
+    dataclasses, datetime, uuid: Frozen records; vakr.domain: enums and reasons.
 
 Safety:
     Text that a device reports is untrusted: the store bounds it at 1,024
@@ -29,6 +28,7 @@ from uuid import UUID
 
 from vakr.domain.enums import DeviceForm
 from vakr.domain.hardware import PortState, StackRole, SwitchState
+from vakr.domain.model_catalog import MatchedBy
 from vakr.domain.set_values import MissingReason, ReadOutcome
 
 type Reasons = dict[str, MissingReason]
@@ -157,6 +157,27 @@ class IdentityOut:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelOut:
+    """The model that vakr recognizes from the catalog (ADR-038 phase 1b, E.47 #3).
+
+    Attributes:
+        catalog_entry_hid: The model's entry: the device's ``observed_catalog_entry_hid``.
+        vendor: The vendor's name in the catalog, from the enterprise number.
+        pid: The model's PID in the catalog.
+        model_name: The model's name for people.
+        matched_by: ``pid``, ``alias`` or ``sys_object_id``.
+        reasons: Why each ``null`` field is missing.
+    """
+
+    catalog_entry_hid: UUID | None
+    vendor: str | None
+    pid: str | None
+    model_name: str | None
+    matched_by: MatchedBy | None
+    reasons: Reasons
+
+
+@dataclass(frozen=True, slots=True)
 class DeclaredMemberOut:
     """A member of a stack as hirdir records it.
 
@@ -211,7 +232,7 @@ class HardwareDifference:
     """One value that hirdir declares and the device reports otherwise (E.46).
 
     Attributes:
-        field: ``form``, ``pid``, ``serial_number`` or ``members`` (the count of members).
+        field: ``form``, ``vendor``, ``model``, ``pid``, ``serial_number`` or ``members``.
         member: The stack member's number, or ``null`` for the device.
         declared: What hirdir says.
         observed: What the device reports.
@@ -254,6 +275,7 @@ class HardwareView:
         members: A stack's members, by switch number; empty without the switch table.
         stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.
         identity: The observed vendor, PID and serial number.
+        model: The model that vakr recognizes from the catalog.
         declared: hirdir's declared hardware.
         differences: Each value declared and reported otherwise. A missing value
             differs from nothing (E.46 #48 to #50).
@@ -271,6 +293,7 @@ class HardwareView:
     members: tuple[MemberOut, ...]
     stack_ports: tuple[StackPortOut, ...]
     identity: IdentityOut
+    model: ModelOut
     declared: DeclaredOut
     differences: tuple[HardwareDifference, ...]
     reads: tuple[SetReadOut, ...]

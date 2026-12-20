@@ -28,7 +28,8 @@ Safety:
 authentication (E.12); the ``OperationRepositories`` base with M4 admin
 operations (E.32); the ``DashboardRepositories`` base with M4 custom
 dashboards (E.31); the ``RegionRepositories`` base with ADR-037 (E.41); the
-``InventoryValueRepositories`` base with ADR-038 (E.46).
+``InventoryValueRepositories`` base with ADR-038 (E.46); the
+``ModelCatalogRepositories`` base with ADR-038 phase 1b (E.47).
 
 Example:
     >>> sorted(n for n in dir(MetadataUnitOfWork) if not n.startswith("_"))[:3]
@@ -42,6 +43,7 @@ from typing import Protocol
 from vakr.ports.metadata.auth import AuthRepositories
 from vakr.ports.metadata.dashboards import DashboardRepositories
 from vakr.ports.metadata.inventory_values import InventoryValueRepositories
+from vakr.ports.metadata.model_catalog import ModelCatalogRepositories
 from vakr.ports.metadata.operations import OperationRepositories
 from vakr.ports.metadata.regions import RegionRepositories
 from vakr.ports.metadata.repository import (
@@ -63,6 +65,7 @@ class MetadataUnitOfWork(
     DashboardRepositories,
     RegionRepositories,
     InventoryValueRepositories,
+    ModelCatalogRepositories,
     Protocol,
 ):
     """A transaction spanning all metadata repositories, including authentication's."""

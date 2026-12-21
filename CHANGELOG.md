@@ -33,7 +33,7 @@ The High-priority page shows a small 24-hour graph in each row, a policy rule's 
 - **The field kit is a required release asset** (QG-011). Before, a release without it went ahead.
 - **No sdist target** (QG-010, Appendix E.52 decision 8): `pyproject.toml` no longer configures one. vakr ships only the `.deb` and the field kit.
 - **The 42 requirements that had no row in the traceability record now have one** (QG-012, Appendix E.52 decisions 23 to 25), each with its status, its code, tests and documents, and what is left to build.
-- **Updates** (TOOLS-002): for the web UI's lint, eslint-plugin-jsdoc 65.9.1 (65.9.0).
+- **Updates** (TOOLS-002): fastapi 0.168.4 (0.168.3), for `vakr-api`; for the web UI's lint, eslint-plugin-jsdoc 65.9.1 (65.9.0).
 
 ### Fixed
 

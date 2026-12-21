@@ -26,39 +26,26 @@ import pytest
 
 from vakr.cli.main import main
 from vakr.config import api_serve
+from vakr.config.api_sandbox import sandbox_problem
 from vakr.config.api_serve import socket_problems, tcp_problems
 from vakr.config.start_check import RUNNING_ENV
 from vakr.health import next_start, service_check
 from vakr.health.model import Status
 from vakr.lifecycle.update.process import RunResult
+from vakr.lifecycle.update.units import read_units
 from vakr.paths import InstallPaths
 from vakr.service.units import API, COLLECTOR
 from vakr.service.user import may_write
 
 
-def _free_port() -> int:
-    """Find a loopback port that nothing holds now.
-
-    Args:
-        None
-
-    Returns:
-        int: The port.
-
-    Raises:
-        None
-    """
-    with socket.create_server(("127.0.0.1", 0)) as probe:
-        return probe.getsockname()[1]
-
-
 def test_e49_the_tcp_port_must_be_free_or_the_running_apis(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, loopback_port: int
 ) -> None:
     """E.49: not this host's address, another program's port, and a low port are problems.
 
     Args:
         monkeypatch: Makes this test's account the ``vakr`` user, and moves the first free port.
+        loopback_port: A free port, held without a listener, as ``vakr-api`` may bind it.
 
     Returns:
         None
@@ -76,7 +63,7 @@ def test_e49_the_tcp_port_must_be_free_or_the_running_apis(
         monkeypatch.setattr(api_serve, "_service_uid", os.getuid)  # this account is vakr-api's
         assert tcp_problems("127.0.0.1", port, api_up=True, may_bind_low=False) == []
         assert tcp_problems("127.0.0.1", port, api_up=False, may_bind_low=False) != []
-    free = _free_port()
+    free = loopback_port
     assert tcp_problems("127.0.0.1", free, api_up=False, may_bind_low=False) == []
     monkeypatch.setattr(api_serve, "_first_unprivileged", lambda: free + 1)
     (low,) = tcp_problems("127.0.0.1", free, api_up=False, may_bind_low=False)
@@ -117,6 +104,57 @@ def test_e49_the_socket_folder_must_exist_and_take_the_socket(tmp_path: Path) ->
         assert socket_problems(in_way, run_dir, api_up=True) == []  # the running vakr-api's
     assert socket_problems(in_way, run_dir, api_up=False) == []  # stale: vakr-api removes it
     assert sorted(p.name for p in tmp_path.iterdir()) == ["api.sock"]
+
+
+def test_e50_a_socket_folder_outside_read_write_paths_names_the_drop_in(tmp_path: Path) -> None:
+    """E.50, CONF-009: ProtectSystem=strict keeps a folder outside ReadWritePaths read-only.
+
+    Args:
+        tmp_path: The socket's folder, which this account may write.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    run_dir, sock = tmp_path / "run/vakr", tmp_path / "api.sock"
+    packaged = ("strict", "/var/lib/vakr /run/vakr")
+    (walled,) = socket_problems(sock, run_dir, api_up=False, sandbox=packaged)
+    assert walled == (f"api.socket_path: vakr-api may not write {tmp_path}: its unit makes it "
+                      f"read-only (ProtectSystem=strict); add a drop-in with "
+                      f"ReadWritePaths={tmp_path}")  # fmt: skip
+    dropped_in = ("strict", f"/var/lib/vakr /run/vakr -{tmp_path}")  # merged by systemd
+    assert socket_problems(sock, run_dir, api_up=False, sandbox=dropped_in) == []
+    assert socket_problems(sock, run_dir, api_up=False, sandbox=("no", "")) == []
+    assert socket_problems(sock, run_dir, api_up=False) == []  # no answer: nothing is known
+    assert sandbox_problem(Path("/etc/vakr"), "full", "") is not None
+    assert sandbox_problem(Path("/srv/vakr"), "full", "") is None
+    said = RunResult(0, "Id=vakr-api.service\nActiveState=active\nProtectSystem=strict\n"
+                        "ReadWritePaths=/var/lib/vakr /run/vakr\n")  # fmt: skip
+    unit = read_units(lambda *_a, **_k: said, "systemctl", (API,), 2)[API]
+    assert (unit.protect_system, unit.writable) == packaged
+
+
+def test_e50_6_read_write_paths_follow_symlinks_as_systemd_does(tmp_path: Path) -> None:
+    """E.50 #6, CONF-009: a folder reached by a symlink or by ``..`` is judged where it is.
+
+    Args:
+        tmp_path: Holds the real folder, a symlink to it, and a folder beside it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    real, link = tmp_path / "run", tmp_path / "var-run"
+    real.mkdir()
+    link.symlink_to(real)  # as /var/run is /run on Ubuntu
+    assert sandbox_problem(link / "vakr", "strict", f"/var/lib/vakr {real}") is None
+    assert sandbox_problem(real / "vakr", "strict", f"/var/lib/vakr {link}") is None
+    outside = real / ".." / "srv"
+    assert sandbox_problem(outside, "strict", f"/var/lib/vakr {real}") is not None
 
 
 def test_e49_the_socket_folder_is_judged_for_vakr_not_the_caller(

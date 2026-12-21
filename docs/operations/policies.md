@@ -123,7 +123,7 @@ Admins keep keywords in vakr's database too, on **Admin** → **Keywords**, by t
 | WAN page | Puts the interface on the WAN page. |
 | Sticky | Lists the interface first in its group. |
 
-A keyword sets a tier, a tag, the WAN page, or more than one. A change counts at once: vakr works out every interface again from the descriptions it has stored, without asking the devices, and the collectors follow at their next plan. Before you save, type a description in **Try a description** to see what the keyword finds.
+A keyword sets a tier, a tag, the WAN page, or more than one. A change of the configuration files' keywords reaches the page, the try box and the next keyword change within 5 seconds, with no restart of `vakr-api`; the collectors take it at their reload. A change on the page counts at once: vakr works out every interface again from the descriptions it has stored, without asking the devices, and the collectors follow at their next plan. Before you save, type a description in **Try a description** to see what the keyword finds.
 
 ```text
 $ sudo vakr keyword add shutdown --match contains --tier ignored
@@ -311,7 +311,7 @@ vakr policy: 3 problem(s) found
 vakr policy explain --facts edge-facts.toml [--policies FILE] [--json]
 ```
 
-Until vakr has its own inventory (milestones M3/M4), explain reads the interfaces from a facts file in TOML, or in JSON when the name ends in `.json`. Without `--policies` it uses `policies.toml` in the configuration directory, if there is one. Exit status is 0 on success, 1 on validation errors, and 2 on usage errors. The same input always prints the same output ([POLICY-006](../../tool-blueprint.md#84-collection-policy-requirements)).
+Until vakr has its own inventory (milestones M3/M4), explain reads the interfaces from a facts file in TOML, or in JSON when the name ends in `.json`. Without `--policies` it uses `policies.toml` in the configuration directory, if there is one. It matches descriptions against the keywords that the collector uses: the packaged ones, the configuration files', and on a node the Keywords page's, from the metadata database. On a node, run it with `sudo`, so it can read that database. Exit status is 0 on success, 1 on validation errors, 2 on usage errors, and 4 when the metadata database exists but can't be read. The same input always prints the same output ([POLICY-006](../../tool-blueprint.md#84-collection-policy-requirements)).
 
 A facts file lists interfaces; the keys match the rule match fields ([full example](../../tests/unit/policy/data/edge-facts.toml)):
 

@@ -6,7 +6,7 @@ One validation run reports every problem, never just the first, so an
 operator fixes a file in one pass.
 
 Dependencies:
-    vakr.policy.errors: The shared ``path: reason`` issue record.
+    vakr.policy.errors: The shared ``path: reason`` issue record, which finds its line.
 
 Safety:
     Messages name keys, values the operator wrote, and credential *names*;
@@ -17,19 +17,23 @@ Example:
     'inventory.toml: devices[0].name: required'
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from vakr.policy.errors import PolicyIssue as Issue
 
 __all__ = ["InventoryError", "Issue", "render_issues"]
 
 
-def render_issues(source: str, issues: Sequence[Issue]) -> list[str]:
-    """Render problems as ``source: path: reason`` lines.
+def render_issues(
+    source: str, issues: Sequence[Issue], lines: Mapping[str, int] | None = None
+) -> list[str]:
+    """Render problems as ``source: path: reason`` lines, or ``source:line: path: reason``.
 
     Args:
         source: The file name shown first.
         issues: The problems.
+        lines: The line of each key in the file (``key_lines``); a problem whose key it
+            places names its line, as one of ``config.toml`` does (E.50).
 
     Returns:
         list[str]: One line per problem, in order.
@@ -37,7 +41,8 @@ def render_issues(source: str, issues: Sequence[Issue]) -> list[str]:
     Raises:
         None
     """
-    return [f"{source}: {issue}" if issue.path else f"{source}: {issue.reason}" for issue in issues]
+    return [f"{issue.where(source, lines)}: {issue}" if issue.path
+            else f"{source}: {issue.reason}" for issue in issues]  # fmt: skip
 
 
 class InventoryError(ValueError):

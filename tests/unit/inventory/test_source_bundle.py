@@ -333,7 +333,7 @@ def test_cfg016_what_vakr_passes_over_or_does_not_know_refuses_nothing(name: str
     """
     read = read_bundle((EXAMPLES / "invalid" / f"{name}.json").read_bytes())
     assert read.devices
-    assert read.unknown == (("devices.platform",) if name == "unknown-field" else ())
+    assert read.unknown == (("devices.model",) if name == "unknown-field" else ())
     if name == "unknown-registration-status":
         assert read.devices[0].registration("vakr") == Registration("vakr", "active")
 

@@ -32,6 +32,7 @@ from vakr.ingest.framing import SEGMENT_HEADER_BYTES, encode_record
 from vakr.ingest.scan import scan_segment
 from vakr.ingest.segments import QUARANTINE_DIR, list_segments
 from vakr.ingest.state import load_offset
+from vakr.ingest.status import read_status
 from vakr.ports.telemetry import TelemetryCapabilities, WriteResult
 
 CAPS = TelemetryCapabilities(rollups=False, max_batch_rows=50_000)
@@ -71,6 +72,66 @@ class Sleeps:
             None
         """
         self.delays.append(seconds)
+
+
+def test_e50_check_health_reads_a_refusal_after_the_first_failed_attempt(tmp_path: Path) -> None:
+    """E.50, OBS-007: ``status.json`` names the refusal before the cycle's last attempt.
+
+    The cycle's five attempts and their backoff took about 40 s, and ``vakr check
+    health`` read the refusal only at the cycle's end, about 50 s late (M6).
+
+    Args:
+        tmp_path: Spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Fail every attempt, and read ``status.json`` at each backoff.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        spool = Spool(spool_settings(tmp_path), COLLECTOR)
+        await spool.open()
+        await spool.append(interface_samples(2))
+        seen: list[tuple[bool | None, int]] = []
+
+        async def look(_seconds: float) -> None:
+            """Read what ``vakr check health`` reads, instead of waiting.
+
+            Args:
+                _seconds: The backoff.
+
+            Returns:
+                None
+
+            Raises:
+                None
+            """
+            found = read_status(spool.directory)
+            assert found is not None
+            seen.append((found.storage_available, found.consecutive_failures))
+
+        writer = FlakyWriter()
+        writer.failures = 99
+        ingester = Ingester(spool, writer, CAPS, sleep=look, jitter=lambda: 0.5)
+        await ingester.start(run=False)
+        assert await ingester.cycle(attempts=3) == 0
+        assert seen == [(False, 1), (False, 2)]  # before the second and the third attempt
+        await ingester.stop()
+
+    run(scenario())
 
 
 def test_ingest_t03_retries_with_backoff_and_acknowledges_only_after_success(

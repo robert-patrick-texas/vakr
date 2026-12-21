@@ -111,10 +111,27 @@ def check_services() -> CheckResult:
         return CheckResult(NAME, Status.OK, states)
     what = ", ".join(f"{name} failed ({unit.reason})" for name, unit in failed.items())
     refused = any(unit.reason == f"exit code {EX_CONFIG}" for unit in failed.values())
-    step = "run `sudo vakr config validate`, then" if refused else "see"
+    step = f"{_refusal_step()}, then" if refused else "see"
     journal = " ".join(f"-u {name}" for name in failed)
     commands = f"`sudo systemctl status {' '.join(failed)}` and `sudo journalctl {journal}`"
     return CheckResult(NAME, Status.CRITICAL, f"{what}; {step} {commands}")
+
+
+def _refusal_step() -> str:
+    """Name why a service refused its start, and the command that shows it (E.50).
+
+    Args:
+        None
+
+    Returns:
+        str: The cause and the command, from the check of the saved files.
+
+    Raises:
+        None
+    """
+    from vakr.health.next_start import refusal_step  # it imports the start check, which imports us
+
+    return refusal_step()
 
 
 def failed_daily_run() -> str | None:

@@ -532,12 +532,15 @@ def test_entry_reports_a_failed_preflight_and_exits_78(
     assert "state_dir" in err
 
 
+@pytest.mark.usefixtures("frozen_heap")
 def test_registration_and_health_cadence(tmp_path: Path) -> None:
     """MPOL-006, OBS-001: one persisted UUID everywhere; health at once, then every interval.
 
     The views read a collector as unavailable when its newest health
     observation is older than the E.3 threshold, so the first one is written
-    at start and later ones at least once per poll interval.
+    at start and later ones at least once per poll interval. The heap that
+    earlier tests left is frozen, so a garbage collection over it does not
+    delay a report (E.50 #18).
 
     Args:
         tmp_path: Test directory.

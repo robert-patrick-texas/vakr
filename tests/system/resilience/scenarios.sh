@@ -185,6 +185,7 @@ scenario_storage() {
     check "no device is Down at the end of the outage" none_down
     check "every device reads Unknown — not Down — once its data is stale (E.2 row 3)" \
         all_unknown_not_down
+    check "and names the refused writes, not the collector (E.50)" all_name_refusal
     note "the store was unavailable for $((SECONDS - started)) s"
     check "the database is available again" on systemctl stop "$DBLOCK"
     check "the backlog drains (SPOOL-T04)" wait_until 180 drained

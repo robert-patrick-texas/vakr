@@ -5,10 +5,12 @@ answered from ``X.snmprec``. The records are written under a temporary
 directory with communities generated at test time, so no community is ever
 committed or placed on a command line (the command line names only the
 directory). The responder listens on 127.0.0.1 and is stopped when the
-context exits.
+context exits. It binds port 0, so the kernel picks a free port as it binds,
+and the port is read from ``/proc`` (Linux): no other socket can take a port
+between a probe and the bind (E.50 #19).
 
 Dependencies:
-    subprocess, socket: The responder process and a free port.
+    subprocess, socket, /proc: The responder process, its readiness probe, and its port.
     snmpsim: The ``snmpsim-command-responder`` entry point (dev dependency).
     tests.simulators.snmp.snmprec: ``write_snmprec``.
 
@@ -16,6 +18,7 @@ Example:
     $ uv run pytest tests/simulators/snmp/test_snmpsim_discovery.py
 """
 
+import contextlib
 import socket
 import subprocess
 import sys
@@ -35,7 +38,7 @@ from tests.simulators.snmp.snmprec import Record, write_snmprec
 READY_TIMEOUT_S = 60.0
 """How long snmpsim may take to index its data files and answer."""
 PROBE_TIMEOUT_S = 0.1
-"""How long one readiness probe waits; a probe sent before the port is bound is lost."""
+"""How long one readiness probe, or one wait for the responder to bind its port, lasts."""
 SYS_UPTIME = (1, 3, 6, 1, 2, 1, 1, 3, 0)
 
 
@@ -69,21 +72,31 @@ def responder_path() -> Path:
     return Path(sys.executable).with_name("snmpsim-command-responder")
 
 
-def free_udp_port() -> int:
-    """Return a UDP port on 127.0.0.1 that is free right now.
+def _bound_port(pid: int) -> int | None:
+    """Return the UDP port that a process has bound, once it has one.
+
+    Linux lists each UDP socket with its inode in ``/proc/net/udp``, and each
+    open socket of a process under ``/proc/<pid>/fd``.
 
     Args:
-        None
+        pid: The responder's process ID.
 
     Returns:
-        int: The port.
+        int | None: The port, or ``None`` before the responder has bound one.
 
     Raises:
-        OSError: If no socket can be bound.
+        None
     """
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    try:
+        links = {str(fd.readlink()) for fd in Path(f"/proc/{pid}/fd").iterdir()}
+        table = Path("/proc/net/udp").read_text(encoding="ascii").splitlines()[1:]
+    except OSError:
+        return None  # the process ended or closed a file meanwhile; the caller asks again
+    for line in table:
+        fields = line.split()
+        if f"socket:[{fields[9]}]" in links:
+            return int(fields[1].rpartition(":")[2], 16)
+    return None
 
 
 def _answers(port: int, community: str) -> bool:
@@ -135,19 +148,17 @@ def snmpsim(workdir: Path, devices: Mapping[str, Sequence[Record]]) -> Generator
     data.mkdir()
     for community, records in devices.items():
         write_snmprec(data / f"{community}.snmprec", records)
-    port = free_udp_port()
     argv = [
         str(responder_path()),
         f"--data-dir={data}",
         f"--cache-dir={workdir / 'cache'}",
-        f"--agent-udpv4-endpoint=127.0.0.1:{port}",
+        "--agent-udpv4-endpoint=127.0.0.1:0",
         "--log-level=error",
     ]
     with (workdir / "snmpsim.log").open("wb") as log:
         process = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT)  # noqa: S603
     try:
-        _wait_ready(process, port, next(iter(devices)))
-        yield port
+        yield _wait_ready(process, next(iter(devices)))
     finally:
         process.terminate()
         try:
@@ -157,16 +168,15 @@ def snmpsim(workdir: Path, devices: Mapping[str, Sequence[Record]]) -> Generator
             process.wait()
 
 
-def _wait_ready(process: subprocess.Popen[bytes], port: int, community: str) -> None:
-    """Wait until the responder answers, or fail.
+def _wait_ready(process: subprocess.Popen[bytes], community: str) -> int:
+    """Wait until the responder has bound a port and answers on it, or fail.
 
     Args:
         process: The responder.
-        port: Its port.
         community: A community it serves.
 
     Returns:
-        None
+        int: The UDP port it answers on.
 
     Raises:
         RuntimeError: If it exits or stays silent for ``READY_TIMEOUT_S``.
@@ -175,6 +185,10 @@ def _wait_ready(process: subprocess.Popen[bytes], port: int, community: str) -> 
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError("snmpsim exited during startup; see snmpsim.log")
-        if _answers(port, community):
-            return
+        port = _bound_port(process.pid)
+        if port is None:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(PROBE_TIMEOUT_S)  # not bound yet; ends early if it exits
+        elif _answers(port, community):
+            return port
     raise RuntimeError("snmpsim did not answer within 60 s")

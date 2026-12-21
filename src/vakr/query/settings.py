@@ -25,18 +25,23 @@ Example:
 from dataclasses import dataclass, field
 from datetime import tzinfo
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from vakr.config import project
 from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_config
 from vakr.domain.enums import ReachabilityStrategy
+from vakr.domain.errors import ValidationError
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.lifecycle.configmerge import known_zone, parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
 from vakr.logic.status import RECENT_RESTART_WINDOW_S
+from vakr.paths import InstallPaths
 from vakr.query.text import display_zone
 from vakr.query.zone import DEFAULT_ZONE, zone_name
 from vakr.scheduler.hashing import resolve_collector_name
+
+if TYPE_CHECKING:
+    from vakr.ingest.settings import SpoolSettings  # at run time, see ``_spool``
 
 DEFAULT_REFRESH_S = 10.0
 """``tui.refresh_interval`` default (E.29)."""
@@ -81,6 +86,8 @@ class QuerySettings:
         local_collector: This node's collector name (``scheduler.collector_name``,
             else the short host name); empty when unknown. Traffic graphs and
             rankings default to it (27.5 #6).
+        spool: This node's ``[spool]`` settings: where its collectors keep their spools,
+            whose status names refused writes in the views (E.50); ``None`` when unknown.
     """
 
     default_interval_s: int = 60
@@ -90,6 +97,7 @@ class QuerySettings:
     timezone: str = DEFAULT_ZONE
     limits: QueryLimits = field(default_factory=QueryLimits)
     local_collector: str = ""
+    spool: SpoolSettings | None = None
 
 
 def _get(config: EffectiveConfig, key: str) -> Any:
@@ -140,7 +148,28 @@ def settings_from_config(config: EffectiveConfig, hostname: str | None = None) -
         icmp_policy=policy,
         timezone=str(_get(config, "time.timezone")),
         local_collector=local,
+        spool=_spool(config),
     )
+
+
+def _spool(config: EffectiveConfig) -> SpoolSettings | None:
+    """Read the ``[spool]`` settings as the collector does (E.50).
+
+    Args:
+        config: Effective configuration.
+
+    Returns:
+        SpoolSettings | None: The settings; ``None`` when they are invalid.
+
+    Raises:
+        None
+    """
+    from vakr.ingest.settings import SpoolSettings  # the ingest package imports vakr.config
+
+    try:
+        return SpoolSettings.from_config(config, InstallPaths.from_environment())
+    except ValidationError:
+        return None
 
 
 def refresh_from_config(config: EffectiveConfig) -> float:

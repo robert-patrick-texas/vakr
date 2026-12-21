@@ -5,11 +5,11 @@
 health check ``next_start`` ask the same before that start: the address is
 one of this host's, the port is free or held by the running ``vakr-api``, the
 service may bind a port below the host's first unprivileged port, and the
-socket folder exists, or is the run folder that systemd-tmpfiles makes, and
-the account may make the socket in it. Who holds a port comes from the
-kernel's socket table: the owner of a listening socket, compared with the
-``vakr`` user, while systemd says that ``vakr-api`` runs. vakr's TCP listener is
-``vakr-api``'s alone, so no process list is needed.
+socket folder exists, or is the run folder that systemd-tmpfiles makes, the
+account may make the socket in it, and the unit's ``ReadWritePaths`` hold it
+(E.50). Who holds a port comes from the kernel's socket table: the owner of a
+listening socket, compared with the ``vakr`` user, while systemd says that
+``vakr-api`` runs. vakr's TCP listener is ``vakr-api``'s alone, so no process list is needed.
 
 Dependencies:
     socket, ipaddress, pwd: Test binds, addresses, the service user.
@@ -36,6 +36,7 @@ from pathlib import Path
 
 from vakr.api.settings import ApiSettings
 from vakr.app.api.listeners import STALE_PROBE_S
+from vakr.config.api_sandbox import sandbox_problem
 from vakr.service.user import SERVICE_USER, may_write
 
 SOCKET_TABLES = {4: Path("/proc/net/tcp"), 6: Path("/proc/net/tcp6")}
@@ -48,9 +49,8 @@ BIND_RIGHT = "cap_net_bind_service"
 """The capability that lets ``vakr-api`` bind a low port, as systemd names it."""
 
 
-def serve_problems(
-    api: ApiSettings, run_dir: Path, *, api_up: bool, may_bind_low: bool
-) -> list[str]:
+def serve_problems(api: ApiSettings, run_dir: Path, *, api_up: bool, may_bind_low: bool,
+                   sandbox: tuple[str, str] = ("", "")) -> list[str]:  # fmt: skip
     """Say why ``vakr-api`` could not open its TCP port or its socket at its next start.
 
     Args:
@@ -58,6 +58,7 @@ def serve_problems(
         run_dir: The run folder, which systemd-tmpfiles makes at boot.
         api_up: Whether systemd says that ``vakr-api`` runs now.
         may_bind_low: Whether its unit gives it ``CAP_NET_BIND_SERVICE``.
+        sandbox: Its unit's ``ProtectSystem`` and ``ReadWritePaths`` (E.50).
 
     Returns:
         list[str]: One line per problem; empty when it can serve.
@@ -69,7 +70,7 @@ def serve_problems(
     if api.listen_address:
         found += tcp_problems(api.listen_address, api.port, api_up=api_up,
                               may_bind_low=may_bind_low)  # fmt: skip
-    return found + socket_problems(api.socket_path, run_dir, api_up=api_up)
+    return found + socket_problems(api.socket_path, run_dir, api_up=api_up, sandbox=sandbox)
 
 
 def tcp_problems(address: str, port: int, *, api_up: bool, may_bind_low: bool) -> list[str]:
@@ -103,13 +104,16 @@ def tcp_problems(address: str, port: int, *, api_up: bool, may_bind_low: bool) -
     return []
 
 
-def socket_problems(path: Path, run_dir: Path, *, api_up: bool) -> list[str]:
+def socket_problems(
+    path: Path, run_dir: Path, *, api_up: bool, sandbox: tuple[str, str] = ("", "")
+) -> list[str]:
     """Say why ``vakr-api`` could not make its socket at ``path``.
 
     Args:
         path: ``api.socket_path``.
         run_dir: The run folder, which systemd-tmpfiles makes for ``vakr`` at boot.
         api_up: Whether ``vakr-api`` runs now; then its own socket is fine.
+        sandbox: Its unit's ``ProtectSystem`` and ``ReadWritePaths`` (E.50).
 
     Returns:
         list[str]: One line, or none.
@@ -118,6 +122,8 @@ def socket_problems(path: Path, run_dir: Path, *, api_up: bool) -> list[str]:
         None
     """
     folder = path.parent
+    if (walled := sandbox_problem(folder, *sandbox)) is not None:
+        return [walled]
     try:
         info = folder.stat()
     except FileNotFoundError:

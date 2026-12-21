@@ -12,12 +12,14 @@ Example:
     $ uv run pytest tests/unit/query/test_query_status.py
 """
 
+import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.unit.query.query_testkit import Fleet
+from tests.unit.query.query_testkit import NOW, Fleet
 from vakr.domain.enums import (
     AdminState,
     CollectorState,
@@ -31,6 +33,11 @@ from vakr.domain.enums import (
 )
 from vakr.domain.errors import StorageError
 from vakr.domain.quality import Quality
+from vakr.domain.timestamps import to_epoch_us
+from vakr.ingest import CapacityState
+from vakr.ingest.settings import SpoolSettings
+from vakr.ingest.state import STATUS_FILE
+from vakr.ingest.status import SpoolHealth
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query import DeviceListRequest, DeviceRow, StatusQueries
 
@@ -455,6 +462,92 @@ def test_no_telemetry_database_keeps_inventory_and_says_why() -> None:
     assert view.health.telemetry.value == "unavailable"
     assert view.health.telemetry.reason == "no telemetry database yet"
     assert not view.health.telemetry_ok
+
+
+def _spool_says(root: Path, fleet: Fleet, *, refused: bool, ago: float) -> None:
+    """Write the east collector's spool status as the ingester does after a write.
+
+    Args:
+        root: The spool root.
+        fleet: The fleet.
+        refused: Whether the last write was refused.
+        ago: Seconds before ``NOW`` that it was written.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    c = fleet.collectors["east"].id
+    health = SpoolHealth(
+        str(c), to_epoch_us(NOW) - int(ago * 1e6), 0, 1 << 30, 0.0, CapacityState.NORMAL, True,
+        0, 1000, 0, 9, 4, 5, 40.0, None, not refused, 3 if refused else 0,
+        "StorageError: telemetry.db is locked" if refused else None, None, 0, 0,
+    )  # fmt: skip
+    (root / str(c)).mkdir(parents=True, exist_ok=True)
+    (root / str(c) / STATUS_FILE).write_text(json.dumps(health.to_dict()), encoding="utf-8")
+
+
+def test_e50_refused_writes_are_named_in_place_of_a_silent_collector(tmp_path: Path) -> None:
+    """E.50, 13.4, invariant 3: while telemetry refuses writes, Unknown names that, never Down.
+
+    Nothing new is stored then, so the collector's last health report grows old, and the
+    list said "Unknown — collector unavailable" (M6). The spool's status names the cause.
+
+    Args:
+        tmp_path: The spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    _collector_silent(fleet)
+    fleet.device("off", own_admin_state=AdminState.DISABLED)
+    spool = SpoolSettings.defaults(tmp_path)
+    _spool_says(tmp_path, fleet, refused=True, ago=5)
+    labels = {r.name: r.status.label for r in fleet.queries(spool=spool).device_list().rows}
+    assert labels == {"d": "Unknown — telemetry refusing writes", "off": "Disabled"}
+    detail = fleet.queries(spool=spool).device_detail("d")
+    assert detail is not None
+    assert detail.row.status.label == "Unknown — telemetry refusing writes"
+    assert row_of(fleet, "d").status.label == "Unknown — collector unavailable"  # no spool
+    _spool_says(tmp_path, fleet, refused=True, ago=61)  # the collector stopped writing it
+    assert fleet.queries(spool=spool).device_list().rows[0].status.label == (
+        "Unknown — collector unavailable")  # fmt: skip
+    _spool_says(tmp_path, fleet, refused=False, ago=5)
+    assert fleet.queries(spool=spool).device_list().rows[0].status.label == (
+        "Unknown — collector unavailable")  # fmt: skip
+
+
+def test_e50_a_longer_ingest_interval_keeps_an_older_status_current(tmp_path: Path) -> None:
+    """E.50, E.24: the views judge ``status.json``'s age as the ``spool`` check does.
+
+    A failing cycle writes the file, then waits the whole ingest interval. At 120 s the
+    next write comes about 125 s later, so a fixed 60 s would flip the label back.
+
+    Args:
+        tmp_path: The spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    _collector_silent(fleet)
+    spool = SpoolSettings.defaults(tmp_path).with_values(ingest_interval_s=120.0)
+    assert spool.status_stale_s == 360.0
+    _spool_says(tmp_path, fleet, refused=True, ago=125)
+    assert fleet.queries(spool=spool).device_list().rows[0].status.label == (
+        "Unknown — telemetry refusing writes")  # fmt: skip
+    _spool_says(tmp_path, fleet, refused=True, ago=361)
+    assert fleet.queries(spool=spool).device_list().rows[0].status.label == (
+        "Unknown — collector unavailable")  # fmt: skip
 
 
 def test_telemetry_read_failure_is_reported_not_raised() -> None:

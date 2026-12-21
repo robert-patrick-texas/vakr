@@ -29,7 +29,8 @@ test('E.45 #20: an admin ignores interfaces and takes them back', async ({ page 
 	await expect(status).toHaveText('2 selected.');
 	await page.getByLabel('Action', { exact: true }).selectOption({ label: 'Ignore' });
 	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	await expect(status).toContainText('Changed 2; 0 already so.');
+	// The selection clears, and the two sentences keep their space (E.50).
+	await expect(status).toHaveText('0 selected. Changed 2; 0 already so.');
 	const other = page.locator('table:has(caption:text("Other interfaces"))');
 	await expect(other.getByRole('link', { name: 'Gi1/0/1', exact: true })).toHaveCount(0);
 

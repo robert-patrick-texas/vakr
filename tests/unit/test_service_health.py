@@ -18,7 +18,7 @@ import pytest
 
 from vakr.cli import cmd_check
 from vakr.cli.selfupdate_extras import health_hook
-from vakr.health import registry, service_check
+from vakr.health import next_start, registry, service_check
 from vakr.health.lifecycle_checks import check_update
 from vakr.health.model import CheckResult, Status
 from vakr.lifecycle.update.process import RunResult
@@ -27,6 +27,8 @@ from vakr.service.units import COLLECTOR, SYSTEMCTL, UNITS, UPDATE_SERVICE, UPDA
 
 API = UNITS[1]
 FAILED_78 = ("failed", "enabled", "exit-code", "78")
+SAVED = "configuration invalid: invalid inventory file: 1 problem(s)"
+"""What the check of the saved files finds in these tests (E.50)."""
 RUNNING = ("active", "enabled", "success", "0")
 
 
@@ -97,13 +99,52 @@ def systemd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeSystemd:
     (tmp_path / "run/systemd/system").mkdir(parents=True)
     fake = FakeSystemd()
     monkeypatch.setattr(service_check, "run_command", fake)
+    found = CheckResult(next_start.NAME, Status.WARNING,
+                        f"{next_start.REFUSES}{SAVED}; {next_start.HINT}")  # fmt: skip
+    monkeypatch.setattr(next_start, "check_next_start", lambda: found)
     return fake
+
+
+@pytest.mark.parametrize(
+    ("status", "step"),
+    [
+        (Status.OK, "the saved files pass, so the cause may be a database schema; "
+                    "run `sudo vakr db status`, then "),
+        (Status.UNKNOWN, "run `sudo vakr config validate`, and `sudo vakr db status` for a "
+                         "database schema, then "),
+    ],
+)  # fmt: skip
+def test_e50_exit_78_names_the_cause_and_the_command_that_shows_it(
+    systemd: FakeSystemd, monkeypatch: pytest.MonkeyPatch, status: Status, step: str
+) -> None:
+    """E.50, OPS-T01: a refusal that the saved files don't explain points at the schema.
+
+    Args:
+        systemd: The node's units.
+        monkeypatch: Replaces the check of the saved files.
+        status: What that check found.
+        step: The start of the next step.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.setattr(next_start, "check_next_start",
+                        lambda: CheckResult(next_start.NAME, status, ""))  # fmt: skip
+    systemd.units[COLLECTOR] = FAILED_78
+    found = service_check.check_services()
+    assert found.summary == (
+        f"{COLLECTOR} failed (exit code 78); {step}"
+        f"`sudo systemctl status {COLLECTOR}` and `sudo journalctl -u {COLLECTOR}`"
+    )
 
 
 @pytest.mark.parametrize(
     ("result", "status", "reason", "step"),
     [
-        ("exit-code", "78", "exit code 78", "run `sudo vakr config validate`, then "),
+        ("exit-code", "78", "exit code 78", f"{SAVED}; run `sudo vakr config validate`, then "),
         ("exit-code", "1", "exit code 1", "see "),
         ("exit-code", "0", "exit-code", "see "),  # ExecStartPre failed, so no main process ran
         ("start-limit-hit", "15", "start-limit-hit", "see "),  # 15: the signal of its last stop
@@ -156,7 +197,7 @@ def test_ops_t01_two_failed_services_share_one_line_with_one_set_of_commands(
     assert found.status is Status.CRITICAL
     assert found.summary == (
         f"{COLLECTOR} failed (exit code 78), {API} failed (start-limit-hit); "
-        f"run `sudo vakr config validate`, then `sudo systemctl status {COLLECTOR} {API}` "
+        f"{SAVED}; run `sudo vakr config validate`, then `sudo systemctl status {COLLECTOR} {API}` "
         f"and `sudo journalctl -u {COLLECTOR} -u {API}`"
     )
 

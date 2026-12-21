@@ -241,7 +241,7 @@ def test_a_file_at_version_three_may_not_use_an_old_name(
     text = f'[[interface_policy.rules]]\nname = "old"\n{rule}\naction = "exclude"\n'
     path.write_text(f"config_version = 3\n{text}")
     assert main(["policy", "validate", str(path)]) == 1
-    assert f"{path}: interface_policy.rules[0].{refusal}\n" in capsys.readouterr().err
+    assert f"{path}:4: interface_policy.rules[0].{refusal}\n" in capsys.readouterr().err  # E.50
 
 
 def _old_keys() -> dict[str, tuple[str, ...]]:

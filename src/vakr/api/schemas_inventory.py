@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from vakr.domain.enums import (
     AddressFamily,
@@ -34,6 +34,7 @@ from vakr.domain.enums import (
     ManagedByKind,
     ReachabilityStrategy,
 )
+from vakr.domain.hidden import typed_length
 from vakr.domain.references import MAX_REFERENCE
 from vakr.inventory.decided import open_to_an_admin
 from vakr.inventory.edits.records import DeviceRecord
@@ -43,7 +44,43 @@ from vakr.policy.reader import MAX_LIST_LENGTH
 from vakr.query.jsonable import iso_utc
 
 _STRICT = ConfigDict(extra="forbid")
-Name = Annotated[str, Field(min_length=1, max_length=MAX_NAME)]
+
+
+def nfc_at_most(limit: int) -> AfterValidator:
+    """Bound a typed text by its length in NFC form, as vakr keeps it (E.49 #30, E.50).
+
+    Args:
+        limit: Most characters in NFC form.
+
+    Returns:
+        AfterValidator: The check; the text stays as sent, for ``typed_name`` to judge.
+
+    Raises:
+        None
+    """
+
+    def check(text: str) -> str:
+        """Refuse a text longer than ``limit`` in NFC form.
+
+        Args:
+            text: The text as sent; the body's own bound keeps it small.
+
+        Returns:
+            str: The text, unchanged.
+
+        Raises:
+            ValueError: If it is too long.
+        """
+        if typed_length(text) > limit:
+            raise ValueError(f"must be at most {limit} characters")
+        return text
+
+    return AfterValidator(check)
+
+
+Name = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": MAX_NAME}),
+                 nfc_at_most(MAX_NAME)]  # fmt: skip
+"""A name, counted in NFC form; ``api.max_body_bytes`` bounds the text as sent (E.50)."""
 Reference = Annotated[str, Field(min_length=1, max_length=MAX_REFERENCE)]
 """Names a region or a site: its name, code, path, or UUID (E.41)."""
 Labels = Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]],

@@ -20,7 +20,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from tests.unit.api.test_api_server import free_port, get, install
+from tests.unit.api.test_api_server import get, install
 from tests.unit.api.web_testkit import INDEX, fake_build
 from tests.unit.auth.auth_testkit import cheap_hasher
 from vakr.app.api.entry import run_api
@@ -28,13 +28,14 @@ from vakr.auth import LocalGroups, Passwords
 
 
 def serve_and_probe(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, paths_to_get: list[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, port: int, paths_to_get: list[str]
 ) -> list[httpx2.Response]:
     """Run the API process, GET some paths over TCP, and stop it.
 
     Args:
         tmp_path: Test directory.
         monkeypatch: Silences sd_notify and maps this account to operator.
+        port: A TCP port held for the listener (the ``loopback_port`` fixture).
         paths_to_get: URL paths to request once ready.
 
     Returns:
@@ -43,7 +44,6 @@ def serve_and_probe(
     Raises:
         None
     """
-    port = free_port()
     paths = install(tmp_path, port)
     said: list[str] = []
     monkeypatch.setattr("vakr.app.api.server.notify", lambda state: said.append(state) or True)
@@ -76,13 +76,14 @@ def serve_and_probe(
 
 
 def test_adr035_api_process_serves_pages_from_vakr_web_dir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loopback_port: int
 ) -> None:
     """ADR-035 #3, E.31: the build in ``VAKR_WEB_DIR`` is served beside the API on one origin.
 
     Args:
         tmp_path: Test directory.
         monkeypatch: Sets ``VAKR_WEB_DIR``.
+        loopback_port: A TCP port held for the listener.
 
     Returns:
         None
@@ -92,7 +93,7 @@ def test_adr035_api_process_serves_pages_from_vakr_web_dir(
     """
     monkeypatch.setenv("VAKR_WEB_DIR", str(fake_build(tmp_path)))
     page, deep, live = serve_and_probe(
-        tmp_path, monkeypatch, ["/", "/devices/x", "/api/v1/health/live"]
+        tmp_path, monkeypatch, loopback_port, ["/", "/devices/x", "/api/v1/health/live"]
     )
     assert page.status_code == deep.status_code == 200
     assert page.text == deep.text == INDEX
@@ -101,14 +102,16 @@ def test_adr035_api_process_serves_pages_from_vakr_web_dir(
 
 
 def test_e31_without_a_build_the_api_serves_and_logs_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    loopback_port: int,
+) -> None:  # fmt: skip
     """E.31: a missing build is one ``api.web_unavailable`` line; the API keeps answering.
 
     Args:
         tmp_path: Test directory.
         monkeypatch: Points ``VAKR_WEB_DIR`` at nothing.
         capsys: Captures the journal lines.
+        loopback_port: A TCP port held for the listener.
 
     Returns:
         None
@@ -117,7 +120,7 @@ def test_e31_without_a_build_the_api_serves_and_logs_once(
         None
     """
     monkeypatch.setenv("VAKR_WEB_DIR", str(tmp_path / "no-build"))
-    page, live = serve_and_probe(tmp_path, monkeypatch, ["/", "/api/v1/health/live"])
+    page, live = serve_and_probe(tmp_path, monkeypatch, loopback_port, ["/", "/api/v1/health/live"])
     assert page.status_code == 404
     assert live.status_code == 200
     err = capsys.readouterr().err

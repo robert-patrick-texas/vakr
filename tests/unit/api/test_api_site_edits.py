@@ -31,6 +31,7 @@ from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.paging import PageRequest
 from vakr.domain.source import HIRDIR, SETTABLE, FromSource
 from vakr.inventory.model import FILE_OWNER
+from vakr.inventory.parse_fields import MAX_NAME
 from vakr.inventory.upstream import Upstream
 
 SITES, MOVE, RETIRE = "/api/v1/sites", "/api/v1/devices/move", "/api/v1/devices/retire"
@@ -296,7 +297,7 @@ def test_e41_19_a_stored_name_that_hirdir_decides_blocks_no_edit() -> None:
 
 
 def test_e49_30_a_name_typed_in_nfd_or_nfc_is_one_name() -> None:
-    """E.49 #29, #30, META-006: the API stores a typed name in NFC and refuses a look-alike space.
+    """E.49 #29, #30, E.50, META-006: NFC is stored and counted; a look-alike space is refused.
 
     Args:
         None
@@ -315,6 +316,11 @@ def test_e49_30_a_name_typed_in_nfd_or_nfc_is_one_name() -> None:
     spaced = admin.post(SITES, json={"name": f"Zürich{chr(0x2009)}2"}, headers=csrf)
     assert (spaced.status_code, fields_of(spaced)) == (422, ["body.name"])
     assert "U+2009 (thin space): use a plain space" in spaced.text
+    longest = unicodedata.normalize("NFD", "ü" * MAX_NAME)  # twice as long as sent (E.50)
+    taken = admin.post(SITES, json={"name": longest}, headers=csrf)
+    assert (taken.status_code, taken.json()["name"]) == (201, "ü" * MAX_NAME), taken.text
+    over = admin.post(SITES, json={"name": "ü" * (MAX_NAME + 1)}, headers=csrf)
+    assert (over.status_code, fields_of(over)) == (422, ["body.name"])
 
 
 def test_e44_the_api_and_the_cli_offer_the_same_states() -> None:

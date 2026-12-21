@@ -172,8 +172,9 @@ def _api_problem(config: EffectiveConfig, services: dict[str, Unit]) -> Problem 
         return None
     paths = InstallPaths.from_environment()
     low = BIND_RIGHT in unit.ambient.lower()
+    sandbox = (unit.protect_system, unit.writable)  # the drop-ins merged (E.50)
     lines = serve_problems(api_settings_from_config(config, paths), paths.run_dir,
-                           api_up=unit.up, may_bind_low=low)  # fmt: skip
+                           api_up=unit.up, may_bind_low=low, sandbox=sandbox)  # fmt: skip
     return ("the API could not serve", lines) if lines else None
 
 

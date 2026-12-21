@@ -48,6 +48,7 @@ from vakr.cli.inventory_support import (
 from vakr.cli.node_guard import peer_refusal
 from vakr.config.loader import load_effective_config
 from vakr.inventory.errors import InventoryError
+from vakr.inventory.export_check import require_importable
 from vakr.inventory.export_data import OWNERS, load_export
 from vakr.inventory.export_render import export_csv, export_toml
 from vakr.inventory.import_apply import apply_import
@@ -197,6 +198,8 @@ def run_export(args: argparse.Namespace) -> int:
             found = load_export(uow, args.owner, unannotated=args.unannotated)
     finally:
         store.close()
-    text = export_toml(found, args.kind) if args.format == "toml" else export_csv(found, args.kind)
+    toml = export_toml(found, args.kind)  # also the CSV's check: the same rules (E.50 #13)
+    require_importable(found, args.format, args.kind, toml)
+    text = toml if args.format == "toml" else export_csv(found, args.kind)
     sys.stdout.write(text)
     return EXIT_OK

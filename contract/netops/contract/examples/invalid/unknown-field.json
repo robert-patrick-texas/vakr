@@ -95,7 +95,7 @@
       "function": "edge",
       "admin_state": "enabled",
       "updated_at": "2026-12-11T15:00:00Z",
-      "platform": "C8300"
+      "model": "C8300"
     },
     {
       "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001002",

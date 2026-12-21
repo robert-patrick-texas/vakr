@@ -213,6 +213,21 @@ def collector_state(health: SpoolHealth) -> CollectorState:
     return CollectorState.HEALTHY
 
 
+def refuses_writes(health: SpoolHealth) -> bool:
+    """Say whether the telemetry database refused the ingester's last write (E.24, E.50).
+
+    Args:
+        health: A snapshot, such as ``status.json`` holds.
+
+    Returns:
+        bool: True after a failed write that no write has succeeded since.
+
+    Raises:
+        None
+    """
+    return bool(health.consecutive_failures) and health.storage_available is False
+
+
 def write_status(directory: Path, health: SpoolHealth, ops: FileOps) -> None:
     """Replace ``status.json`` with the snapshot (advisory, so not fsynced).
 

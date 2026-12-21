@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from vakr.api.settings import ANSWER_LIMIT_S, HEADER_LIMIT_S
+from vakr.api.settings import ANSWER_LIMIT_S, DOWNLOAD_LIMIT_S, HEADER_LIMIT_S
 from vakr.cli import tls_strict
 from vakr.cli.common import SubParsers
 from vakr.cli.times import cli_zone
@@ -218,7 +218,8 @@ def build_egress_settings(
     Returns:
         EgressSettings: Verifying context (strict X.509 profile unless
         ``network.tls_strict_x509 = false``), proxy policy, user agent, and the time
-        limits of an answer's header and whole body (E.48) and of the handshake (E.49).
+        limits of an answer's header and whole body (E.48), of the handshake (E.49), and
+        of a whole download (E.50).
 
     Raises:
         EgressError: When the trust store or proxy settings are invalid.
@@ -230,9 +231,9 @@ def build_egress_settings(
     strict = strict_x509_enabled(config)
     context = truststore.build_context(paths.ca_dir, OS_BUNDLES, strict_x509=strict)
     agent = f"vakr/{get_version()}"
-    return EgressSettings(context, policy, timeout=timeout, user_agent=agent,
-                          strict_x509=strict, header_timeout=HEADER_LIMIT_S,
-                          total_timeout=ANSWER_LIMIT_S)  # fmt: skip
+    return EgressSettings(context, policy, timeout=timeout, user_agent=agent, strict_x509=strict,
+                          header_timeout=HEADER_LIMIT_S, total_timeout=ANSWER_LIMIT_S,
+                          download_timeout=DOWNLOAD_LIMIT_S)  # fmt: skip
 
 
 def network_checks(urls: Sequence[str] = ()) -> tuple[CheckResult, ...]:

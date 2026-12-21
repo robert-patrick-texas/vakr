@@ -4,17 +4,21 @@ NetOps asks "why is this interface (not) graphed?" and "will this rule do
 what I think before I reload?". ``vakr policy explain`` answers the first
 for interfaces described in a facts file, naming every rule considered and
 which source decided each value (CFG-009), then which object sets each
-device takes and why (ADR-038). Explaining interfaces straight
-from inventory arrives with M3/M4. ``vakr policy validate`` checks a
-policies file and the configured description keywords (CFG-005).
+device takes and why (ADR-038). It matches descriptions against the keywords
+that the collector uses: the packaged ones, the configuration files', and the
+Keywords page's from the metadata database, where the node has one (E.50).
+Explaining interfaces straight from inventory arrives with M3/M4. ``vakr policy
+validate`` checks a policies file and the configured description keywords (CFG-005).
 
 Dependencies:
     vakr.policy: Engine, file loading, and rendering.
     vakr.config.loader: Description keywords from the effective configuration.
 
 Safety:
-    Read-only: nothing is written and no device is contacted. Exit status
-    is 0 on success, 1 on validation errors, 2 on usage errors.
+    Read-only: nothing is written and no device is contacted. ``explain`` reads the
+    database as the service user, after it has read the files it was given. Exit status
+    is 0 on success, 1 on validation errors, 2 on usage errors, 4 when the metadata
+    database exists but cannot be read.
 
 Example:
     $ vakr policy explain --facts edge-rtr1.toml --policies /etc/vakr/policies.toml
@@ -28,8 +32,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from vakr.adapters.sqlite.metadata import METADATA_FILE, sqlite_uow_factory
 from vakr.cli.common import SubParsers
+from vakr.cli.inventory_support import StorageUnavailableError, require_store, tell
 from vakr.config.loader import ConfigError, load_effective_config
+from vakr.domain.errors import StorageError
 from vakr.lifecycle.configmerge import may_exist
 from vakr.paths import InstallPaths
 from vakr.policy.engine import explain
@@ -42,6 +49,7 @@ from vakr.policy.object_sets_render import sets_dict, sets_text
 from vakr.policy.render import render_text, to_dict
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
+from vakr.service.user import drop_to_service_user
 
 
 def register(subparsers: SubParsers) -> None:
@@ -128,6 +136,40 @@ def _keywords(args: argparse.Namespace) -> KeywordSet:
     return keywords_from_config(load_effective_config(_config_dir(args)))
 
 
+def _in_force(keywords: KeywordSet) -> KeywordSet:
+    """Add the Keywords page's keywords from the metadata database, as the collector does.
+
+    A node without a database has none, so the files' keywords are all there is.
+
+    Args:
+        keywords: The packaged and the configuration files' keywords.
+
+    Returns:
+        KeywordSet: Those, then the database's (E.48 #22, E.50).
+
+    Raises:
+        StorageUnavailableError: If the database may exist but this account can't look, or
+            it exists but cannot be opened.
+        StorageError: If it cannot be read.
+    """
+    # As ``guarded`` does: root would leave WAL files that the services cannot write.
+    if (problem := drop_to_service_user()) is not None:
+        raise StorageUnavailableError(problem)
+    path = InstallPaths.from_environment().state_dir / METADATA_FILE
+    try:  # ``exists`` says False for a folder that this account can't search
+        path.stat()
+    except FileNotFoundError:
+        return keywords
+    except OSError as exc:
+        raise StorageUnavailableError(f"{path}: {exc.strerror}; run it with sudo") from None
+    store = require_store()
+    try:
+        with sqlite_uow_factory(store)() as uow:
+            return keywords.in_force(uow)
+    finally:
+        store.close()
+
+
 def _policy(args: argparse.Namespace) -> Policy:
     """Load ``--policies``, else the installed policies file, else no rules.
 
@@ -171,7 +213,7 @@ def run_explain(args: argparse.Namespace) -> int:
         args: ``facts``, ``policies``, ``config_dir``, and ``json``.
 
     Returns:
-        int: 0 on success, 1 on validation errors.
+        int: 0 on success, 1 on validation errors, 4 when the database can't be read.
 
     Raises:
         None
@@ -182,6 +224,10 @@ def run_explain(args: argparse.Namespace) -> int:
         keywords = _keywords(args)
     except (PolicyError, ConfigError) as exc:
         return _report(exc.issues)
+    try:
+        keywords = _in_force(keywords)
+    except (StorageUnavailableError, StorageError) as exc:
+        return tell(exc)
     explanations = [explain(item, policy, keywords) for item in facts]
     devices = {item.device_name: item for item in facts}  # one choice of sets per device
     sets = {name: choose_sets(item, packaged_sets(), policy) for name, item in devices.items()}

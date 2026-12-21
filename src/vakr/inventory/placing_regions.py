@@ -38,7 +38,7 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.model import RegionEntry
 from vakr.inventory.ownership import CONF008, NOT_WRITTEN
 from vakr.inventory.places import RegionNames
-from vakr.inventory.placing_match import Matcher, Scope, Spot, retired_problem
+from vakr.inventory.placing_match import Matcher, Scope, Spot
 
 _ROUNDS = MAX_REGION_DEPTH + 2  # one for each level, and one that finds nothing to change
 
@@ -233,8 +233,9 @@ def _owner_problem(entry: RegionEntry, now: Region, scope: Scope) -> str | None:
     Raises:
         None
     """
-    if now.retired and (entry.uuid is None or not scope.importing):
-        return retired_problem("region", now)
+    if now.retired and (entry.uuid is None or not scope.importing):  # by UUID: E.50's gaps
+        return (f"region {now.name!r} ({now.id}) has this name and is retired: rename or "
+                "restore it")  # fmt: skip
     if not scope.importing and now.managed_by != scope.owner:
         return f"region {now.name!r} is {now.managed_by.words}; {CONF008}; {NOT_WRITTEN}"
     return None

@@ -28,6 +28,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
+from vakr.api.schemas_inventory import nfc_at_most
 from vakr.domain import dashboard_widgets as w
 from vakr.domain import dashboards as d
 from vakr.domain.dashboard_codec import widgets_to_json
@@ -36,7 +37,8 @@ from vakr.domain.dashboards import Dashboard
 from vakr.domain.enums import InterestClass
 from vakr.query.jsonable import iso_utc
 
-Title = Annotated[str, Field(min_length=1, max_length=w.MAX_TITLE_LENGTH)]
+Title = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": w.MAX_TITLE_LENGTH}),
+                  nfc_at_most(w.MAX_TITLE_LENGTH)]  # fmt: skip
 _STRICT = ConfigDict(extra="forbid")
 
 
@@ -109,7 +111,8 @@ WidgetIn = Annotated[
     PinnedInterfacesIn | InterfaceSelectionIn | DeviceSelectionIn | RankingIn,
     Field(discriminator="kind"),
 ]
-Name = Annotated[str, Field(min_length=1, max_length=d.MAX_NAME_LENGTH)]
+Name = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": d.MAX_NAME_LENGTH}),
+                 nfc_at_most(d.MAX_NAME_LENGTH)]  # fmt: skip
 Description = Annotated[str, Field(max_length=d.MAX_DESCRIPTION_LENGTH)]
 Refresh = Annotated[int, Field(ge=d.MIN_REFRESH_S, le=d.MAX_REFRESH_S)]
 Widgets = Annotated[list[WidgetIn], Field(max_length=d.MAX_WIDGETS)]

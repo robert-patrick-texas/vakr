@@ -146,6 +146,7 @@ def _misses(latencies: list[float], lags: list[float]) -> list[str]:
     return [text for ok, text in checks if not ok]
 
 
+@pytest.mark.usefixtures("frozen_heap")  # the loop-lag bounds time the event loop (E.50 #18)
 def test_store004_twice_mvp_rate_meets_the_e8_latency(tmp_path: Path) -> None:
     """STORE-004, E.8: at 2x the MVP rate, p99 append-to-durable latency is at most 1 s.
 

@@ -42,7 +42,6 @@ from vakr.domain.enums import CounterFamily, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import InterfaceId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
-from vakr.domain.keywords import MAX_STORED_KEYWORDS
 from vakr.domain.model_catalog import ModelIndex
 from vakr.domain.observed_identity import HARDWARE_SETS
 from vakr.domain.reviews import IdentityReview
@@ -230,7 +229,7 @@ def build_plan(
     if not interfaces and not reviews:
         return None
     ctx, names = device_context(uow, device, models=inputs.models), _TagNames(uow)
-    keywords = inputs.keywords.with_stored(uow.keywords.list_all(limit=MAX_STORED_KEYWORDS))
+    keywords = inputs.keywords.in_force(uow)
     held = {c for r in reviews for c in r.candidates}
     entries: dict[int, InterfacePlan] = {}
     for i in interfaces:

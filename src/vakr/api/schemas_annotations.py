@@ -19,6 +19,7 @@ Example:
     {'version': 1, 'sticky': True}
 """
 
+import json
 from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
@@ -156,6 +157,50 @@ class OrderChange(BaseModel):
         "number first inside its tier; null clears it. A refusal names interfaces[n], counting "
         "from 0 in this order.",
     )  # fmt: skip
+
+
+def named_twice(raw: bytes) -> UUID | None:
+    """Find an interface that an order change's body names twice (E.50).
+
+    JSON keeps the last value of a repeated key, and two spellings of one UUID
+    make one key of the model, so the body as sent is read again for them.
+
+    Args:
+        raw: The body as sent; the model has taken it, so it is JSON.
+
+    Returns:
+        UUID | None: The first interface named twice, or ``None``.
+
+    Raises:
+        None
+    """
+    found: list[UUID] = []
+
+    def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        """Note each UUID that one JSON object holds twice.
+
+        Args:
+            items: The object's keys and values, in order.
+
+        Returns:
+            dict[str, Any]: The object, as ``json`` would build it.
+
+        Raises:
+            None
+        """
+        seen: set[UUID | str] = set()
+        for key, _ in items:
+            try:
+                same: UUID | str = UUID(key)
+            except ValueError:
+                same = key  # the top level's keys, which the model has checked
+            if same in seen and isinstance(same, UUID):
+                found.append(same)
+            seen.add(same)
+        return dict(items)
+
+    json.loads(raw, object_pairs_hook=pairs)
+    return found[0] if found else None
 
 
 class TagChangeOut(BaseModel):

@@ -41,16 +41,13 @@ from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.ingest.capacity import CapacityState
 from vakr.ingest.inspect import SpoolInspection, inspect_spool
 from vakr.ingest.settings import MIB, SpoolSettings
+from vakr.ingest.status import refuses_writes
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
 NAME = "spool"
 BEHIND_INTERVALS = 6
 """Oldest unacknowledged record older than this many ingest intervals is WARNING (E.24)."""
-
-STALE_INTERVALS = 3
-STALE_FLOOR_S = 60.0
-"""``status.json`` older than max(3 ingest intervals, 60 s) means the collector is not reporting."""
 
 _CAPACITY = {
     CapacityState.NORMAL: Status.OK, CapacityState.WARNING: Status.WARNING,
@@ -145,7 +142,7 @@ def _warnings(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> l
         None
     """
     problems, status = [], found.status
-    if status is not None and status.consecutive_failures and status.storage_available is False:
+    if status is not None and refuses_writes(status):
         problems.append(f"telemetry database not accepting writes ({status.last_error}); "
                         f"polling continues, {_backlog(found, now_us)}")  # fmt: skip
     age = _age_s(found, now_us)
@@ -157,11 +154,10 @@ def _warnings(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> l
     if found.quarantined_files:
         problems.append(f"{found.quarantined_files} file(s) in {found.directory}/quarantine "
                         "need review")  # fmt: skip
-    stale = max(STALE_INTERVALS * settings.ingest_interval_s, STALE_FLOOR_S)
     if (
         status is not None
         and found.clean_stop is False
-        and (now_us - status.taken_us) / 1e6 > stale
+        and (now_us - status.taken_us) / 1e6 > settings.status_stale_s
     ):
         problems.append("collector not reporting and did not stop cleanly")
     room = settings.max_bytes - found.total_bytes

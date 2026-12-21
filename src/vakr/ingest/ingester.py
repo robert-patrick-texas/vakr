@@ -9,13 +9,12 @@ advance the consumer offset, by whole batches (E.8), and delete segments
 whose records are all stored. A crash in between replays the batch on the
 next start, and the backend skips what it already has (STORE-009).
 
-When the backend fails, the batch stays in memory and in the spool, the
-write is retried with capped exponential backoff and jitter (at most
-``WRITE_ATTEMPTS`` per cycle), and health reports the backlog and the
-error. ``begin_stop`` ends the retries, any backoff and any idle wait at once;
-``stop`` then makes the last write, with one attempt for each of at most two batches.
-Polling is unaffected while the spool has room (STORE-014), and storage
-trouble is never reported as a target being down (invariant 2).
+When the backend fails, the batch stays in memory and in the spool, and the write
+is retried with capped exponential backoff and jitter (at most ``WRITE_ATTEMPTS``
+per cycle). ``status.json`` names the error before each backoff, and at the cycle's end (E.50).
+``begin_stop`` ends the retries, any backoff and any idle wait at once; ``stop`` then
+makes the last write, with one attempt for each of at most two batches. Polling is
+unaffected while the spool has room (STORE-014); storage trouble is never target-down.
 
 Dependencies:
     asyncio, random: Scheduling, worker threads, and backoff jitter.
@@ -276,6 +275,7 @@ class Ingester:
                              extra={"event_id": "ingest.write_failed"})  # fmt: skip
                 if attempt == attempts or self._stopping:
                     return False  # no retry after a stop: stop() makes the last attempt (16.4)
+                await asyncio.to_thread(publish_status, self.spool, self.health())  # cycle() after
                 self._nap = asyncio.ensure_future(self._sleep(backoff_s(attempt, self._jitter())))
                 await asyncio.wait([self._nap])  # stop() cancels the nap, so no stop waits it out
                 if self._stopping:

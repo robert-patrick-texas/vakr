@@ -18,6 +18,8 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
+import pytest
+
 from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import FAST, changes, lab, samples
 from vakr.collectors.snmp import InterfacePlan, PollPlan, plan_from_discovery, poll_device
@@ -238,8 +240,12 @@ def test_snmp_t10_too_big_reduces_requests_with_one_pdu_in_flight() -> None:
     asyncio.run(scenario())
 
 
+@pytest.mark.usefixtures("frozen_heap")
 def test_snmp_t12_slow_agent_does_not_block_the_event_loop() -> None:
     """SNMP-T12, SNMP-015: a slow agent leaves independent timers on time.
+
+    The heap that earlier tests left is frozen, so a garbage collection over
+    it does not count as the poll's lag (E.50 #18).
 
     Args:
         None

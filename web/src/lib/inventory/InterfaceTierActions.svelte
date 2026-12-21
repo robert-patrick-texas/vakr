@@ -19,6 +19,7 @@ Example: `<InterfaceTierActions {deviceId} {selected} {labels} onClear={clear} /
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import type { TagChangeOut } from '#lib/api/types.ts';
 	import { refusalOf } from '#lib/inventory/edit-forms.ts';
+	import { sentences } from '#lib/format/sentences.ts';
 
 	/** Interfaces one change may name (E.45 #20). */
 	const MAX = 1000;
@@ -106,8 +107,7 @@ Example: `<InterfaceTierActions {deviceId} {selected} {labels} onClear={clear} /
 		most {MAX} interfaces per change.
 	</p>
 	<p role="status" data-testid="tier-status">
-		{selected.length} selected.{#if outcome}
-			{outcome}{/if}
+		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	{#if refused}
 		<div class="notice notice-red" role="alert">

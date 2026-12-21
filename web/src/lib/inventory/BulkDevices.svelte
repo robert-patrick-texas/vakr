@@ -30,6 +30,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	import { batchText } from '#lib/operations/words.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
+	import { sentences } from '#lib/format/sentences.ts';
 
 	/** Devices one change may name (E.37). */
 	const MAX = 500;
@@ -233,13 +234,11 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	<p id="bulk-devices-note" class="muted note">
 		At most {MAX} devices per change, all or nothing. Set state works on every device; a stricter state
 		of the device's source still counts. Ping polls ICMP alone. Discover now walks each device's interfaces;
-		Ping, Disabled and Retired devices can't be discovered.{#if admin}
-			Retiring stops polling and keeps history. Devices that inventory.toml or hirdir manages move
-			and retire only there.{/if}
+		Ping, Disabled and Retired devices can't be discovered. {#if admin}Retiring stops polling and
+			keeps history. Devices that inventory.toml or hirdir manages move and retire only there.{/if}
 	</p>
 	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
-		{selected.length} selected.{#if outcome}
-			{outcome}{/if}
+		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	{#if refused}
 		<div id="bulk-devices-refused" class="notice notice-red" role="alert" tabindex="-1">

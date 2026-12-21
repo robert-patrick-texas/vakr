@@ -125,7 +125,7 @@ def test_e49_9_the_high_priority_page_puts_the_number_before_the_device() -> Non
 
 
 def test_e49_12_an_order_change_refuses_by_place_role_and_range() -> None:
-    """META-008, SEC-006, SEC-011, MPOS-003, E.49 #11 to #13: who, how many, which, range.
+    """META-008, SEC-006, SEC-011, MPOS-003, E.49 #11 to #13, E.50: who, how many, which, range.
 
     Args:
         None
@@ -159,6 +159,14 @@ def test_e49_12_an_order_change_refuses_by_place_role_and_range() -> None:
     more = body(*((uuid.uuid4(), 1) for _ in range(1_001)))
     assert admin.post(url, json=more, headers=csrf).status_code == 422
     assert admin.post(url, json={"interfaces": {}}, headers=csrf).status_code == 422
+    for twice in (
+        f'{{"interfaces": {{"{port.id}": 1, "{port.id}": 2}}}}',
+        f'{{"interfaces": {{"{port.id}": 1, "{str(port.id).upper()}": 2}}}}',
+    ):
+        sent = {**csrf, "Content-Type": "application/json"}
+        refused = admin.post(url, content=twice, headers=sent)
+        assert refused.status_code == 422, twice  # E.50: before anything is saved
+        assert f"interface {port.id} is named twice" in refused.text
     assert admin.post(url, json=body((other.id, 1)), headers=csrf).status_code == 404
     stranger = admin.post(f"{DEVICES}/{uuid.uuid4()}/interfaces/order", json=body((port.id, 1)),
                           headers=csrf)  # fmt: skip

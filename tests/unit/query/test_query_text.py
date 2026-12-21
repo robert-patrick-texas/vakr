@@ -14,6 +14,7 @@ import pytest
 from vakr.config.loader import EffectiveConfig
 from vakr.domain.enums import IfAdminStatus, IfOperStatus
 from vakr.domain.quality import Quality
+from vakr.paths import InstallPaths
 from vakr.query.labels import QUALITY_WORDS, if_state_text, quality_words
 from vakr.query.settings import QuerySettings, refresh_from_config, settings_from_config
 from vakr.query.text import (
@@ -142,7 +143,10 @@ def test_settings_come_from_configuration() -> None:
     Raises:
         None
     """
-    assert settings_from_config(EffectiveConfig({})) == QuerySettings()
+    defaults = settings_from_config(EffectiveConfig({}))
+    assert defaults == QuerySettings(spool=defaults.spool)
+    assert defaults.spool is not None  # E.50
+    assert defaults.spool.root == InstallPaths.from_environment().state_dir / "spool"
     assert refresh_from_config(EffectiveConfig({})) == 10.0
     custom = EffectiveConfig(
         {

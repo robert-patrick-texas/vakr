@@ -29,7 +29,7 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.model import SiteEntry
 from vakr.inventory.ownership import CONF008
 from vakr.inventory.places import site_path
-from vakr.inventory.placing_match import Scope, Spot, retired_problem
+from vakr.inventory.placing_match import Scope, Spot
 
 
 def place_site(entry: SiteEntry, region_id: RegionId | None, now: Site | None, scope: Scope
@@ -89,7 +89,7 @@ def check_sites(
         if first := [at for key in keys if (at := claimed.setdefault(key, e.at)) != e.at]:
             found.append(Issue(f"{e.at}.name", f"site name already used by {first[0]}"))
             continue
-        if now is not None and (why := _owner_problem(e, now, scope)):
+        if now is not None and (why := _owner_problem(now, scope)):
             found.append(Issue(f"{e.at}.{'uuid' if e.uuid else 'name'}", why))
         if why := name_problem(site.name, now.name if now else None):
             found.append(Issue(f"{e.at}.name", why))
@@ -125,11 +125,10 @@ def _code_holders(entries: Sequence[SiteEntry], spots: Mapping[str, Spot[Site]])
     return holders
 
 
-def _owner_problem(entry: SiteEntry, now: Site, scope: Scope) -> str | None:
+def _owner_problem(now: Site, scope: Scope) -> str | None:
     """Say why an entry may not be a stored site.
 
     Args:
-        entry: The entry.
         now: The site.
         scope: Who places it.
 
@@ -139,8 +138,12 @@ def _owner_problem(entry: SiteEntry, now: Site, scope: Scope) -> str | None:
     Raises:
         None
     """
-    if now.retired and (entry.uuid is None or not scope.importing):
-        return retired_problem("site", now)
+    if now.retired and now.managed_by.is_source:  # only the source restores its site
+        where = now.managed_by.label
+        return f"site {now.name!r} ({now.id}) is retired in {where}: restore it there"
+    if now.retired:  # an import restores no site, also by its UUID (E.50 #12)
+        return (f"site {now.name!r} ({now.id}) is retired: rename or restore it first "
+                f"(`vakr site restore {now.id}`, or its page in the web UI)")  # fmt: skip
     if not scope.importing and now.managed_by != scope.owner:
         return f"site {now.name!r} ({now.id}) is {now.managed_by.words}; {CONF008}"
     return None

@@ -195,7 +195,8 @@ def test_validate_reports_success_and_every_problem(
     status, _out, err = _run(capsys, "policy", "validate", str(bad), "--config-dir", str(tmp_path))
     assert status == 1
     assert (
-        f"vakr policy: {bad}: interface_policy.rules[0].match.ifalias[0]: nested quantifier" in err
+        f"vakr policy: {bad}:4: interface_policy.rules[0].match.ifalias[0]: nested quantifier"
+        in err  # each names its line (E.50)
     )
     assert "interface_policy.rules[0].action: expected one of: include, exclude" in err
     assert "settings.polling_interval: must be between 30s and 1h" in err

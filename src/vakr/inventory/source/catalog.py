@@ -3,7 +3,8 @@
 Contract 1.2.0 (D-21) adds two lists to the bundle, ``vendors`` and
 ``catalog_entries``. A bundle with neither, as hirdir 0.9.27 and earlier
 write, leaves vakr's copy as it was. A retired vendor or model is left out:
-vakr recognizes no retired model.
+vakr recognizes no retired model. Contract 1.4.0 gives each model its usual
+``platform`` (D-10): vakr monitors without it, so it is known and passed over (E.50).
 
 The pull keeps the copy in ``metadata.db``, so the peer copies it. It is not a
 part of the plan: the collector reads the copy itself (E.49 #4).
@@ -41,7 +42,7 @@ LISTS = frozenset({"vendors", "catalog_entries"})
 VENDOR_FIELDS = frozenset({"id", "hid", "origin", "updated_at", "record_status", "name", "aliases",
                            "enterprise_number"})  # fmt: skip
 ENTRY_FIELDS = frozenset({"id", "hid", "origin", "updated_at", "record_status", "vendor_id", "pid",
-                          "pid_aliases", "model_name", "kind", "type", "function",
+                          "pid_aliases", "model_name", "kind", "type", "function", "platform",
                           "sys_object_ids"})  # fmt: skip
 _OID = re.compile(r"1\.3\.6\.1\.4\.1\.[0-9]+(\.[0-9]+)*")
 _ARC = 4_294_967_295

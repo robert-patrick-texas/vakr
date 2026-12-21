@@ -1,10 +1,9 @@
 """The shared outbound HTTPS client: bounded requests, streaming downloads, redirects.
 
-Release checks, release downloads, peer replication, and the exchange with an
-inventory source all go through this one client so proxies, trusted CAs, timeouts, and size limits
-are configured once (EGRESS-001). GitHub release assets redirect from
-``github.com`` to a ``*.githubusercontent.com`` host, so redirects are
-followed, but only to other HTTPS URLs and only a bounded number of times.
+Release checks and downloads, peer replication, and the exchange with an inventory source go
+through this one client, so proxies, trusted CAs, timeouts and size limits are set once
+(EGRESS-001). GitHub release assets redirect from ``github.com`` to a ``*.githubusercontent.com``
+host, so redirects are followed, only to HTTPS URLs and a bounded number of times.
 
 Dependencies:
     http.client: HTTP/1.1 framing (chunked bodies, headers).
@@ -32,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
-from vakr.lifecycle.egress.body import read_whole, stream_to
+from vakr.lifecycle.egress.body import download_within, read_whole
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError, shown_url
 from vakr.lifecycle.egress.header_limit import within
 from vakr.lifecycle.egress.proxy import ProxyPolicy
@@ -59,6 +58,7 @@ class EgressSettings:
         header_timeout: Seconds for each step that waits on the peer: a proxy's answer to
             CONNECT, the whole TLS handshake (E.49 #23), and an answer's status line and
             headers from the end of its request; ``None`` bounds each read alone.
+        download_timeout: Seconds for a download's whole body (E.50); ``None``: no limit.
     """
 
     context: ssl.SSLContext
@@ -70,6 +70,7 @@ class EgressSettings:
     strict_x509: bool = True
     total_timeout: float | None = None
     header_timeout: float | None = None
+    download_timeout: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +142,7 @@ class _VerifiedConnection(http.client.HTTPSConnection):
         proxy = self._settings.proxies.proxy_for(self.host, self.port)
         s = self._settings
         raw = open_stream(self.host, self.port, proxy, s.timeout, s.header_timeout)
-        self.sock = tls_wrap(raw, s.context, self.host, self.port, s.header_timeout)
+        self.sock = self.held = tls_wrap(raw, s.context, self.host, self.port, s.header_timeout)
 
 
 class HttpsClient:
@@ -238,8 +239,9 @@ class HttpsClient:
             conn.close()
             raise EgressError("http", f"HTTP {reply.status} from {shown_url(final)}")
         part = dest.with_name(f"{dest.name}.part")
-        try:
-            written = stream_to(reply, part, max_bytes, final)
+        try:  # ``http.client`` drops ``conn.sock`` when the answer closes the connection
+            written = download_within(reply, conn.held, part, max_bytes, final,
+                                      self.settings.download_timeout)  # fmt: skip
         except BaseException:
             part.unlink(missing_ok=True)
             raise

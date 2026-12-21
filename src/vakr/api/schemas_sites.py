@@ -42,6 +42,7 @@ from vakr.api.schemas_inventory import (
     text_of,
 )
 from vakr.domain.enums import ManagedByKind
+from vakr.domain.inventory import Site
 from vakr.domain.region_tree import RegionRef
 from vakr.inventory.decided import open_to_an_admin
 from vakr.inventory.edits.device_bulk import MAX_BULK_DEVICES, BulkOutcome
@@ -77,6 +78,22 @@ class SiteOut:
     description: str
     retired: bool
     hid: UUID | None
+
+    @classmethod
+    def of(cls, s: Site, region: RegionRef | None) -> SiteOut:
+        """Build the list's row of a site: one shape for the API and ``vakr site list``.
+
+        Args:
+            s: The site.
+            region: The region it is directly in, if any.
+
+        Returns:
+            SiteOut: The row.
+
+        Raises:
+            None
+        """
+        return cls(s.id, s.name, s.code, region, s.time_zone, s.description, s.retired, s.hid)
 
 
 @dataclass(frozen=True, slots=True)

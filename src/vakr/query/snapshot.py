@@ -26,7 +26,7 @@ Example:
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector, Tag
@@ -42,6 +42,7 @@ from vakr.domain.state import CurrentDeviceState
 from vakr.ports.metadata import DeviceFilter, InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.settings import QuerySettings
+from vakr.query.storage_status import refusing
 
 type StateKey = tuple[CollectorId, DeviceId]
 
@@ -162,6 +163,7 @@ class TelemetrySnapshot:
         states: Device state per ``(collector, device)``.
         health: Latest health report per collector, if any.
         resets: When a recent agent restart was detected, per ``(collector, device)``.
+        refused: The collectors whose writes the telemetry database refuses now (E.50).
     """
 
     available: bool
@@ -169,6 +171,7 @@ class TelemetrySnapshot:
     states: dict[StateKey, CurrentDeviceState] = field(default_factory=dict)
     health: dict[CollectorId, CollectorHealthObservation] = field(default_factory=dict)
     resets: dict[StateKey, datetime] = field(default_factory=dict)
+    refused: frozenset[CollectorId] = frozenset()
 
     @classmethod
     def unavailable(cls, detail: str) -> TelemetrySnapshot:
@@ -276,4 +279,4 @@ def read_telemetry(
                     snap.resets[key] = reset
     except StorageError as exc:
         return TelemetrySnapshot.unavailable(f"telemetry unreadable: {exc}")
-    return snap
+    return replace(snap, refused=refusing(settings.spool, collectors, now))

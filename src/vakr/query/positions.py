@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector
 from vakr.domain.errors import DomainError
+from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.logic.status import CompositeStatus, PositionStatus
 from vakr.query.device_rows import Seen, in_position_order
@@ -31,6 +32,7 @@ from vakr.query.evidence import (
     collector_state,
     combine,
     judge,
+    telemetry_refuses,
     telemetry_unavailable,
 )
 from vakr.query.settings import QuerySettings
@@ -140,7 +142,7 @@ def every_position(
         key = (c.id, device.id)
         reported = collector_state(snap.health.get(c.id), now, settings.default_interval_s)
         j = judge(device, snap.states.get(key), reported, snap.resets.get(key), settings, now)
-        seen.append(Seen(c, _relabel(j, snap)))
+        seen.append(Seen(c, _relabel(j, snap, c.id)))
     fallback = _relabel(judge(device, None, None, None, settings, now), snap)
     seen = in_position_order(seen or [Seen(None, fallback)])
     positions = [
@@ -152,19 +154,23 @@ def every_position(
     return seen, found
 
 
-def _relabel(j: Judgement, snap: TelemetrySnapshot) -> Judgement:
-    """Name storage trouble in a judgement's status when telemetry is unreadable.
+def _relabel(j: Judgement, snap: TelemetrySnapshot, collector: CollectorId | None = None
+             ) -> Judgement:  # fmt: skip
+    """Name storage trouble in a judgement's status: one rule for every view (13.4, E.50).
 
     Args:
         j: A judgement.
         snap: The telemetry snapshot.
+        collector: The position's collector; ``None`` for the fallback.
 
     Returns:
-        Judgement: Unchanged when telemetry was read.
+        Judgement: Unchanged when telemetry was read and takes the collector's writes.
 
     Raises:
         None
     """
-    if snap.available:
-        return j
-    return replace(j, status=telemetry_unavailable(j.status))
+    if not snap.available:
+        return replace(j, status=telemetry_unavailable(j.status))
+    if collector in snap.refused:
+        return replace(j, status=telemetry_refuses(j.status))
+    return j

@@ -128,11 +128,14 @@ def test_16_3_socket_files_and_directories(tmp_path: Path) -> None:
         six.close()
 
 
-def test_listeners_open_both_or_neither(tmp_path: Path) -> None:
+def test_listeners_open_both_or_neither(tmp_path: Path, loopback_port: int) -> None:
     """16.3: when the socket cannot be made, the TCP listener is closed again.
+
+    The port is held for the test (E.50 #19), so another worker can't take it.
 
     Args:
         tmp_path: Test directory.
+        loopback_port: A port held for the test.
 
     Returns:
         None
@@ -142,9 +145,7 @@ def test_listeners_open_both_or_neither(tmp_path: Path) -> None:
     """
     from vakr.api.settings import ApiSettings
 
-    port_probe = open_tcp("127.0.0.1", 0)
-    port = port_probe.getsockname()[1]
-    port_probe.close()
+    port = loopback_port
     settings = ApiSettings(port=port, socket_path=tmp_path / "missing" / "api.sock")
     with pytest.raises(PreflightError):
         open_listeners(settings)

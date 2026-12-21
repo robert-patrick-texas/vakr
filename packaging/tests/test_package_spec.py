@@ -153,7 +153,7 @@ def test_maintainer_scripts_are_strict_posix_sh(script: str) -> None:
 
 
 def test_postinst_never_overwrites_operator_config() -> None:
-    """CFGM-005: config.toml is created only when absent, and upgrades try-restart.
+    """CFGM-005, PKG-003: config.toml is created only when absent; upgrades restart what ran.
 
     Args:
         None
@@ -166,7 +166,9 @@ def test_postinst_never_overwrites_operator_config() -> None:
     """
     postinst = (PKG / "scripts/deb/postinst").read_text(encoding="utf-8")
     assert '[ -e "$CONFIG" ] && return 0' in postinst
-    assert "systemctl try-restart vakr.target $SERVICES" in postinst
+    assert "systemctl restart $again" in postinst
+    # A restart of the target would start a service that a person stopped (E.50).
+    assert "try-restart vakr.target" not in postinst
     assert "systemd-sysusers vakr.conf" in postinst
     assert "systemd-tmpfiles --create vakr.conf" in postinst
 

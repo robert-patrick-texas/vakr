@@ -88,6 +88,24 @@ def same_form(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+def typed_length(text: str) -> int:
+    """Count a typed name's characters as vakr keeps it: in NFC form (E.49 #30, E.50).
+
+    The API bounds a name with it, so a name typed in NFD near its bound is counted as
+    ``typed_name`` stores it, not as sent.
+
+    Args:
+        text: The name as typed.
+
+    Returns:
+        int: Its length in NFC form.
+
+    Raises:
+        None
+    """
+    return len(same_form(text))
+
+
 def typed_name(text: str) -> tuple[str, str | None]:
     """Return a typed name in NFC form, and why it is refused, if it is (E.41 #19, E.49 #29, #30).
 

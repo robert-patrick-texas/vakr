@@ -25,7 +25,7 @@ from vakr.lifecycle.update.process import Runner
 
 PROPERTIES = (
     "--property=Id,ActiveState,SubState,UnitFileState,Result,ExecMainStatus,InvocationID,"
-    "ProtectHome,AmbientCapabilities"
+    "ProtectHome,AmbientCapabilities,ProtectSystem,ReadWritePaths"
 )
 
 
@@ -47,6 +47,8 @@ class Unit:
         protect_home: ``yes`` when the unit hides the home folders from the service.
         ambient: The capabilities that the unit gives the service, such as
             ``cap_net_bind_service``; empty for none.
+        protect_system: ``strict``, ``full``, ``yes`` or ``no``: which folders are read-only.
+        writable: The unit's ``ReadWritePaths``, its drop-ins merged, separated by spaces.
     """
 
     state: str
@@ -57,6 +59,8 @@ class Unit:
     run: str = ""
     protect_home: str = ""
     ambient: str = ""
+    protect_system: str = ""
+    writable: str = ""
 
     @property
     def up(self) -> bool:
@@ -146,6 +150,7 @@ def read_units(
     for block in answer.stdout.strip().split("\n\n"):
         values = dict(line.partition("=")[::2] for line in block.splitlines())
         keys = ("ActiveState", "UnitFileState", "Result", "ExecMainStatus", "SubState",
-                "InvocationID", "ProtectHome", "AmbientCapabilities")  # fmt: skip
+                "InvocationID", "ProtectHome", "AmbientCapabilities", "ProtectSystem",
+                "ReadWritePaths")  # fmt: skip
         found[values.get("Id", "")] = Unit(*(values.get(key, "") for key in keys))
     return found

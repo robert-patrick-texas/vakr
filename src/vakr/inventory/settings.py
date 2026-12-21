@@ -39,11 +39,13 @@ from vakr.inventory.files import (
     INVENTORY_FILE,
     inventory_path,
     read_inventory,
+    read_raw,
 )
 from vakr.inventory.guardrails import ALLOWED_KEY, DEFAULT_DENIED, DENIED_KEY, TargetPolicy
 from vakr.inventory.parse import parse_document
 from vakr.inventory.upstream import upstream_of
 from vakr.inventory.validate import Checks, file_problems, name_warnings, validate_alone
+from vakr.lifecycle.configmerge.lines import key_lines
 from vakr.paths import InstallPaths
 
 FILE_KEY = "inventory.file"
@@ -210,7 +212,27 @@ def inventory_problems(config: EffectiveConfig, config_dir: Path | None = None) 
             return []
         checks = checks_for(config, paths.secrets_dir, development=False)
     except InventoryError as exc:
-        return render_issues(str(path), exc.issues)
+        return render_issues(str(path), exc.issues, _key_lines(path))
     except ValueError as exc:
         return [str(exc)]
-    return render_issues(str(path), validate_alone(inv, checks).problems)
+    found = validate_alone(inv, checks).problems
+    return render_issues(str(path), found, _key_lines(path)) if found else []
+
+
+def _key_lines(path: Path) -> dict[str, int]:
+    """Find the line of each key in the inventory, so that a problem names its line (E.50).
+
+    Args:
+        path: The inventory file.
+
+    Returns:
+        dict[str, int]: The lines; empty when the file can't be read.
+
+    Raises:
+        None
+    """
+    try:
+        raw = read_raw(path)
+    except InventoryError:
+        return {}
+    return key_lines(raw.decode("utf-8", "replace")) if raw else {}

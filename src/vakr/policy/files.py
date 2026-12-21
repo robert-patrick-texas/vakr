@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from vakr.config.records import RecordsError, read_bounded, tables
+from vakr.lifecycle.configmerge.lines import key_lines
 from vakr.policy.errors import PolicyError, PolicyIssue
 from vakr.policy.facts import InterfaceFacts
 from vakr.policy.facts_parse import parse_facts
@@ -101,21 +102,25 @@ def read_document(path: Path) -> dict[str, Any]:
     return data
 
 
-def _in_file(path: Path, error: PolicyError) -> PolicyError:
-    """Prefix every issue with the file it came from.
+def _in_file(path: Path, error: PolicyError, raw: object = None) -> PolicyError:
+    """Prefix every issue with the file it came from, and the line of its key (E.50).
 
     Args:
         path: The file.
         error: Problems with paths relative to the document.
+        raw: The TOML file's bytes, which give each key's line; anything else gives none.
 
     Returns:
-        PolicyError: The same problems, each starting with the file name.
+        PolicyError: The same problems, each starting with the file name, as
+        ``policies.toml:7: rules[0].action`` where the line is known.
 
     Raises:
         None
     """
+    lines = key_lines(raw.decode("utf-8", "replace")) if isinstance(raw, bytes) else {}
     return PolicyError([
-        PolicyIssue(f"{path}: {i.path}" if i.path else str(path), i.reason) for i in error.issues
+        PolicyIssue(f"{i.where(str(path), lines)}: {i.path}" if i.path else str(path), i.reason)
+        for i in error.issues
     ])  # fmt: skip
 
 
@@ -177,7 +182,7 @@ def load_policy_file(path: Path) -> Policy:
             return parse_policy_file(content, str(path))
         return parse_policy(content, str(path))
     except PolicyError as exc:
-        raise _in_file(path, exc) from None
+        raise _in_file(path, exc, content) from None
 
 
 def load_facts_file(path: Path) -> tuple[InterfaceFacts, ...]:

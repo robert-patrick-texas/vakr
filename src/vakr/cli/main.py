@@ -41,6 +41,7 @@ COMMAND_MODULES: tuple[str, ...] = (
     "vakr.cli.cmd_tui",
     "vakr.cli.cmd_inventory",
     "vakr.cli.cmd_device",
+    "vakr.cli.cmd_site",
     "vakr.cli.cmd_interface",
     "vakr.cli.cmd_keyword",
     "vakr.cli.cmd_collector",

@@ -30,6 +30,7 @@ from vakr.api.schemas_inventory import (
     Name,
     Reference,
     Settable,
+    nfc_at_most,
 )
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.inventory.edits.device_batch import MAX_BATCH_DEVICES, Batch
@@ -43,7 +44,8 @@ class BatchLine(BaseModel):
     """One device of the list: its name and its poll address."""
 
     model_config = _STRICT
-    name: Annotated[str, Field(max_length=MAX_NAME)]
+    name: Annotated[str, Field(json_schema_extra={"maxLength": MAX_NAME}),
+                    nfc_at_most(MAX_NAME)]  # fmt: skip
     address: Annotated[str, Field(max_length=MAX_NAME, description="IP literal or DNS name.")]
 
 

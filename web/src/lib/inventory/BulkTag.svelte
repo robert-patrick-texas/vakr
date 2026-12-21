@@ -19,6 +19,7 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 	import type { InterfaceListRow, TagChangeOut } from '#lib/api/types.ts';
 	import { names } from './bodies.ts';
 	import { refusalOf } from './edit-forms.ts';
+	import { sentences } from '#lib/format/sentences.ts';
 
 	/** Interfaces one change may name (E.37). */
 	const MAX = 500;
@@ -113,8 +114,7 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 		Comma-separated vakr tags. Tags from descriptions are not changed. At most {MAX} interfaces per change.
 	</p>
 	<p role="status" data-testid="bulk-status">
-		{selected.length} selected.{#if outcome}
-			{outcome}{/if}
+		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	{#if refused}
 		<div class="notice notice-red" role="alert">

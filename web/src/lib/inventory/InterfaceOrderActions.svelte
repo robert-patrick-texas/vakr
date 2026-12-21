@@ -19,6 +19,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 	import type { TagChangeOut } from '#lib/api/types.ts';
 	import { refusalOf } from '#lib/inventory/edit-forms.ts';
 	import { ORDER_RANGE, orderChange } from '#lib/inventory/order.ts';
+	import { sentences } from '#lib/format/sentences.ts';
 
 	interface Props {
 		deviceId: string;
@@ -98,7 +99,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 			Undo changes
 		</button>
 	</form>
-	<p role="status" data-testid="order-status">{count} changed.{outcome ? ` ${outcome}` : ''}</p>
+	<p role="status" data-testid="order-status">{sentences(`${count} changed.`, outcome)}</p>
 	{#if change.invalid.length}
 		<p class="notice notice-red">
 			Use a whole number from {ORDER_RANGE.min} to {ORDER_RANGE.max.toLocaleString('en')}:

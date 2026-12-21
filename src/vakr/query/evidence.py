@@ -29,7 +29,7 @@ Example:
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from vakr.domain.enums import (
@@ -64,6 +64,8 @@ _CUT_SHORT = frozenset({PollExecution.NOT_ATTEMPTED, PollExecution.CANCELLED})
 """Last polls that read as unknown: never started, or cut short by shutdown."""
 
 TELEMETRY_UNAVAILABLE = "Unknown — telemetry unavailable"
+TELEMETRY_REFUSES = "Unknown — telemetry refusing writes"
+"""Row 3's label while the telemetry database refuses the collector's writes (E.50)."""
 
 
 def collector_state(
@@ -249,6 +251,27 @@ def telemetry_unavailable(status: DeviceStatus) -> DeviceStatus:
     if status.row in (1, 2):
         return status
     return DeviceStatus(status.bucket, status.color, TELEMETRY_UNAVAILABLE, 3, ROW_SEVERITY[3])
+
+
+def telemetry_refuses(status: DeviceStatus) -> DeviceStatus:
+    """Name the refused writes as the reason for an Unknown status (invariant 3, E.50).
+
+    While the database refuses writes, no new reading and no health report of the
+    collector is stored, so an Unknown would name a stale reading or the collector.
+
+    Args:
+        status: The status computed from what is stored.
+
+    Returns:
+        DeviceStatus: Row 3 relabelled "Unknown — telemetry refusing writes"; any other
+        row unchanged, because a reading still fresh stays true.
+
+    Raises:
+        None
+    """
+    if status.row != 3:
+        return status
+    return replace(status, label=TELEMETRY_REFUSES)
 
 
 def combine(positions: Sequence[PositionStatus], fallback: DeviceStatus) -> CompositeStatus:

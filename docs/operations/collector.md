@@ -12,7 +12,7 @@ The package installs the unit but never enables or starts it, so a fresh install
 $ sudo systemctl enable --now vakr-collector.service vakr.target
 ```
 
-From then on `vakr.target` starts the collector at boot, and `systemctl restart vakr.target` (which upgrades use) restarts it. A collector started with an empty inventory doesn't fail. It runs, reports itself healthy, and starts polling as soon as devices appear.
+From then on `vakr.target` starts the collector at boot, and `systemctl restart vakr.target` restarts it. An upgrade restarts it only when it was running. A collector started with an empty inventory doesn't fail. It runs, reports itself healthy, and starts polling as soon as devices appear.
 
 | Task | Command | What happens |
 |---|---|---|

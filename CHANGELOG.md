@@ -4,6 +4,43 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+`vakr site` manages sites from the command line, an export refuses a name that vakr would refuse to read, and `vakr policy explain` and `vakr-api` follow every keyword in force. An upgrade restarts only the services that ran, the views name refused writes, and the traceability record says what is built. vakr's copy of the shared format is contract 1.4.0.
+
+### New
+
+- **`vakr site`** (META-006, Appendix E.50 decisions 10 and 11): `list`, `show`, `add`, `set`, `rename`, `retire` and `restore` sites on the node, as `vakr device` does devices. It takes a site by its name, code, path or UUID, has the web UI's checks, and audits each change as `cli:<login>`. A site that `inventory.toml` or hirdir manages is refused, and so is every change on a peer.
+
+### Changed
+
+- **The health advice for exit code 78 names the cause** (OPS-001, Appendix E.50 decision 4). When a service refused its start, `vakr check health` names what the check of the saved files found, and `sudo vakr config validate`. When the files pass, it names a database schema as the likely cause, and `sudo vakr db status`.
+- **A refused inventory or `policies.toml` names the line** (CONF-009, Appendix E.50 decision 5), as `config.toml` does: `/etc/vakr/inventory.toml:9: interface_annotations[0].down_mbps: ...`. This holds for `vakr config validate`, the package's message, and `vakr policy validate`.
+- **`vakr config validate` checks that `vakr-api`'s unit lets it write the socket folder** (CONF-009, Appendix E.50 decision 6). With the packaged `ProtectSystem=strict`, a socket folder outside `ReadWritePaths` is a problem, and the message names the drop-in that adds it. `vakr check health` warns of it too.
+- **A download to a file gets 30 minutes as a whole** (EGRESS-001, Appendix E.50 decision 9). A server that sends a release package a byte at a time no longer holds a self-update. The message names the address and the limit.
+- **An import restores no site** (Appendix E.50 decision 12). A TOML import that names a retired site, also by its UUID, is refused and says how to restore it. Before, a row with the UUID changed the site and left it retired.
+- **`vakr inventory export` refuses a file that vakr would refuse to read** (META-010, Appendix E.50 decision 13). A stored name with a character that can't be seen or a look-alike space, such as one from hirdir, stops the export, and so do more sites than one file holds. The message names up to five records, the field and the character, and how to rename them. A name in another Unicode form is exported as stored.
+- **`vakr policy explain` uses the Keywords page's keywords too** (META-012, Appendix E.50 decision 14), as the collector does. On a node, run it with `sudo`; it exits 4 when the database exists but can't be read.
+- **`vakr-api` takes a change to the configuration files' keywords without a restart** (META-012, Appendix E.50 decision 15). The Keywords page, the try box and the next keyword change use it within 5 seconds.
+- **vakr's copy of the shared format is contract 1.4.0** (CFG-016, Appendix E.50 decision 17; netops-contract `f9c68bd`). The `platform` of a model and of a device is known and passed over: vakr monitors without it. Nothing that vakr sends to hirdir changes.
+
+### Fixed
+
+- **An upgrade no longer starts a service that you stopped** (PKG-003, Appendix E.50 decision 1). The package restarts only the services that ran before the upgrade. One that systemd gave up on is still started again while `vakr.target` runs.
+- **Views name refused writes** (OBS-003, Appendix E.50 decision 2). While the telemetry database refuses the collector's writes, a device whose data has grown old reads "Unknown — telemetry refusing writes", not "Unknown — collector unavailable". This holds for `vakr status`, the TUI, the device list and page, and the overview, on the collector's own node.
+- **`vakr check health` reports refused writes within about 15 seconds** (OBS-007, Appendix E.50 decision 3). It took about 50 seconds, because the collector said so only at the end of a cycle of five attempts.
+- **The API counts a name's length as vakr keeps it, in NFC form** (META-006, Appendix E.50 decision 7). A name typed in NFD near its bound was refused before.
+- **An order request that names an interface twice is refused** (LIFE-007, Appendix E.50 decision 8) with 422, naming the interface, before anything is saved. Before, the last number won.
+- **Two timing tests no longer fail when a garbage collection lands in their window** (QG-013, SNMP-T12, OBS-001, Appendix E.50 decision 18). In the full suite, each test worker holds hundreds of thousands of objects from earlier tests, and a full collection over them stops it for up to half a second. `test_snmp_t12_slow_agent_does_not_block_the_event_loop` and `test_registration_and_health_cadence` now keep those objects out of their collections (the `frozen_heap` fixture). Their bounds are unchanged.
+- **Test servers no longer use a port that was probed and let go** (QG-013, Appendix E.50 decision 19). The API and configuration tests hold their port until the test ends (the `loopback_port` fixture). snmpsim binds port 0, and the tests read its port from `/proc`. The silent-device test holds a socket that never answers.
+- **The read of a series with no rows has its own test** (invariant 1), so the coverage total no longer changes with the order of two threads in another test.
+- **Status lines keep the space between sentences** (UI-011, Appendix E.50 decision 16). **Change selected interfaces** showed "2 selected.Changed 2"; it and the other selection status lines now read "2 selected. Changed 2".
+
+### Additional Notes
+
+- **A flaky stop test was not reproduced:** `test_a_clean_stop_while_storage_refuses_writes_loses_nothing_it_spooled` passed 368 copies at 16 to 48 workers. It stays as it is (Appendix E.50, gaps).
+- **The traceability record says what is built** (QG-012, Appendix E.50 decisions 20 and 21). Each row of `docs/traceability.md` that was not plainly Implemented, Pass or Verified, 151 rows, was checked against the code and the tests. 74 are now Implemented, 22 Verified and 7 Pass; 41 stay In progress, each with a note that names what is left. Six rows that said Implemented, while their notes named a part not built, are now In progress too. Each status now means one thing, and a status carries no qualifier.
+
 ## 0.15.0 - 2026-12-20
 
 vakr shows the model that it recognizes on the device list, filters by it, and matches policy rules on it, and a catalog over its limit no longer stops the pull. Operators and admins set the order of a device's interfaces by number, and cancel a queued rediscovery. A typed name refuses look-alike spaces and is kept in NFC form, and `make check` runs the web audit and shellcheck.

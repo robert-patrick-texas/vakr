@@ -32,23 +32,6 @@ from vakr.auth import KEY_FILE, LocalGroups, Passwords
 from vakr.paths import InstallPaths
 
 
-def free_port() -> int:
-    """Find a free loopback TCP port.
-
-    Args:
-        None
-
-    Returns:
-        int: A port nothing listens on right now.
-
-    Raises:
-        None
-    """
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
 def install(tmp_path: Path, port: int) -> InstallPaths:
     """Create a relocated install with migrated databases and an ``[api]`` section.
 
@@ -94,13 +77,14 @@ def get(path: str, *, port: int | None = None, uds: Path | None = None) -> httpx
 
 
 def test_svc_api_serves_both_listeners_and_stops_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loopback_port: int
 ) -> None:
     """SVC-001, SVC-004, 16.4: ready on TCP and socket; SIGTERM stops it with 0 and no socket.
 
     Args:
         tmp_path: Test directory.
         monkeypatch: Records readiness notifications; maps this account to operator.
+        loopback_port: A TCP port held for the listener.
 
     Returns:
         None
@@ -108,7 +92,7 @@ def test_svc_api_serves_both_listeners_and_stops_cleanly(
     Raises:
         None
     """
-    port = free_port()
+    port = loopback_port
     paths = install(tmp_path, port)
     sock = paths.run_dir / "api.sock"
     said: list[str] = []

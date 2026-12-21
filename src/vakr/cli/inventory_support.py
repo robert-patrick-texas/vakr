@@ -85,12 +85,15 @@ def tell(exc: Exception) -> int:
         None
     """
     if isinstance(exc, InventoryError):
-        print("\n".join([*exc.lines, f"{exc.source}: invalid"]), file=sys.stderr)
-        return EXIT_INVALID
-    lost = "metadata database unavailable: " if isinstance(exc, StorageUnavailableError) else ""
-    print(f"vakr: {lost}{exc}", file=sys.stderr)
-    stored = isinstance(exc, (StorageUnavailableError, MigrationError, StorageError))
-    return EXIT_STORAGE if stored else EXIT_INVALID
+        text, status = "\n".join([*exc.lines, f"{exc.source}: invalid"]), EXIT_INVALID
+    else:
+        lost = "metadata database unavailable: " if isinstance(exc, StorageUnavailableError) else ""
+        stored = isinstance(exc, (StorageUnavailableError, MigrationError, StorageError))
+        text, status = f"vakr: {lost}{exc}", EXIT_STORAGE if stored else EXIT_INVALID
+    # A stored name, such as one from hirdir (E.49 #34), may hold a terminal escape (E.50 #10).
+    print("".join(c if c.isprintable() or c == "\n" else ascii(c)[1:-1] for c in text),
+          file=sys.stderr)  # fmt: skip
+    return status
 
 
 def local_actor() -> str:

@@ -41,6 +41,10 @@ MIB = 1 << 20
 MIN_SEGMENTS = 4
 """The size limit must hold this many segments, so acknowledged ones can be freed."""
 
+STALE_INTERVALS = 3
+STALE_FLOOR_S = 60.0
+"""A spool's ``status.json`` older than max(3 ingest intervals, 60 s) is out of date (E.24)."""
+
 # tmpfs on every supported distribution: a spool there would vanish with the
 # page cache on power loss, which STORE-005 forbids as the only durable copy.
 _VOLATILE_ROOTS = (PurePosixPath("/dev/shm"), PurePosixPath("/run"))  # noqa: S108 - refused, not used
@@ -109,6 +113,25 @@ class SpoolSettings:
             None
         """
         return self.root / str(collector_id)
+
+    @property
+    def status_stale_s(self) -> float:
+        """Return the age past which a spool's ``status.json`` says nothing now (E.24, E.50).
+
+        The collector writes it after each ingest cycle and before each backoff, so a
+        longer ingest interval keeps an older file current. One rule for the ``spool``
+        check of ``vakr check health`` and for the views.
+
+        Args:
+            None
+
+        Returns:
+            float: Seconds: max(``STALE_INTERVALS`` ingest intervals, ``STALE_FLOOR_S``).
+
+        Raises:
+            None
+        """
+        return max(STALE_INTERVALS * self.ingest_interval_s, STALE_FLOOR_S)
 
     @classmethod
     def from_config(cls, config: EffectiveConfig, paths: InstallPaths) -> SpoolSettings:

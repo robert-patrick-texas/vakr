@@ -51,7 +51,6 @@ from vakr.discovery.reconcile.records import (
 )
 from vakr.domain.enums import ReconcileOutcome
 from vakr.domain.interfaces import Interface
-from vakr.domain.keywords import MAX_STORED_KEYWORDS
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_tags
 from vakr.inventory.reads import device_interfaces
@@ -113,8 +112,7 @@ def persist_discovery(
         StorageError: If the store fails or a list exceeds its bound.
     """
     stored = device_interfaces(uow, write.device_id)
-    found = uow.keywords.list_all(limit=MAX_STORED_KEYWORDS)  # the page's keywords, last (E.48)
-    write = replace(write, keywords=write.keywords.with_stored(found))
+    write = replace(write, keywords=write.keywords.in_force(uow))  # the page's, last (E.48)
     complete = inventory_complete(result)
     rows = tuple(sanitized(r) for r in result.interfaces)
     rec = reconcile(stored, rows, inventory_complete=complete,

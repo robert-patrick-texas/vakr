@@ -2,7 +2,7 @@
 
 vakr takes of a device what it polls, shows and reports, and what hirdir
 declares of its hardware (ADR-038). The format's other fields, such as its
-asset tag, are known and passed over.
+asset tag and its platform (contract 1.4.0, D-10), are known and passed over (E.50).
 
 Dependencies:
     ipaddress: The one way to write an address.
@@ -35,7 +35,7 @@ MAX_ADDRESS = 45  # the longest text of an IPv6 address
 DEVICE_FIELDS = COMMON | {
     "registrations", "name", "hostname", "fqdn", "site_id", "location_id", "operator_id",
     "group_id", "form", "management_addresses", "serial_number", "asset_tag", "vendor", "pid",
-    "model_name", "catalog_entry_hid", "kind", "type", "function", "os_family", "admin_state",
+    "model_name", "catalog_entry_hid", "kind", "type", "function", "platform", "admin_state",
     "replaces",
 }  # fmt: skip
 REGISTRATION_FIELDS = frozenset({"system", "status", "id", "confirmed_at"})

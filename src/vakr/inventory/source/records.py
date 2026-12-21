@@ -264,7 +264,7 @@ class Bundle:
         catalog_over: Each list of the catalog that holds more than vakr takes, with its
             count and its limit; the pull keeps vakr's last copy (E.49 #5).
         unknown: At most 20 names of fields that the format doesn't have, such as
-            ``devices.platform``, safe to log.
+            ``devices.model``, safe to log.
         contract_version: The version of the format that the producer wrote, such as ``1.1.0``.
     """
 

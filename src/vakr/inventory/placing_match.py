@@ -150,20 +150,3 @@ def _place(record: Region | Site) -> UUID | None:
         None
     """
     return record.parent_id if isinstance(record, Region) else record.region_id
-
-
-def retired_problem(what: str, record: Region | Site) -> str:
-    """Say what to do about an entry that names a retired record by its name.
-
-    Args:
-        what: ``region`` or ``site``.
-        record: The record.
-
-    Returns:
-        str: The reason.
-
-    Raises:
-        None
-    """
-    return (f"{what} {record.name!r} ({record.id}) has this name and is retired: rename or "
-            "restore it")  # fmt: skip

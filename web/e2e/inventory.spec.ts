@@ -214,7 +214,7 @@ test('META-013: bulk tagging works through the interfaces not yet classified', a
 	await expect(page.getByTestId('bulk-status')).toContainText('2 selected');
 	await page.getByLabel('Tags to add').fill('e2e-bulk');
 	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	await expect(page.getByTestId('bulk-status')).toContainText('Tagged 2 interface(s)');
+	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interface(s)');
 	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
 	await page.goto('/interfaces?search=edge-b');
 	await settled(page);

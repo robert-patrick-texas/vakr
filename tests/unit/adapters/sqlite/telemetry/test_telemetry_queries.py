@@ -3,8 +3,9 @@
 Covers API-005/API-006 and E.19 (every read is bounded), 10.6
 (downsampling on the fixed width ladder with min/max envelopes, disclosed
 widths), STATE-003 (a stale subject keeps its true age, read from older day
-partitions), DB-005 (skipped polls are not evidence), and E.21's bounded
-lookup of an interface sample's poll.
+partitions), DB-005 (skipped polls are not evidence), E.21's bounded
+lookup of an interface sample's poll, and invariant 1 (a subject or a
+collector with no rows reads as no points, not as zero).
 
 Dependencies:
     pytest; vakr.adapters.sqlite.telemetry; telemetry_testkit.
@@ -92,6 +93,27 @@ def test_api006_point_caps_and_page_sizes_are_bounded(backend: SqliteTelemetry) 
     long = TimeWindow(T0, at(2000))  # wider than 1,200 points at the widest rung
     capped = backend.query.downsampled_series(iface, col, Metric.IN_BPS, long)
     assert (len(capped.points), capped.truncated) == (MAX_SERIES_POINTS, True)
+
+
+def test_invariant1_a_series_with_no_rows_has_no_points(backend: SqliteTelemetry) -> None:
+    """Invariant 1, API-006: an interface or a collector with no rows reads as no points.
+
+    Args:
+        backend: The backend.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    dev, iface, col = s.device().id, new_id(InterfaceId), new_id(CollectorId)
+    write(backend, [s.sample(dev, iface, col, T0 + MINUTE, in_bps=5.0)])
+    day = TimeWindow(T0, at(1))
+    for subject, collector in ((new_id(InterfaceId), col), (iface, new_id(CollectorId))):
+        series = backend.query.interface_series(subject, collector, Metric.IN_BPS, day)
+        assert (series.points, series.truncated) == ((), False)
+    assert backend.query.interface_series(iface, col, Metric.IN_BPS, day).points[0].value == 5.0
 
 
 def test_10_6_downsampling_keeps_envelopes_gaps_and_quality(backend: SqliteTelemetry) -> None:

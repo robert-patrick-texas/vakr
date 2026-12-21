@@ -16,17 +16,21 @@ authoritative model. Everything else is checked against it or generated from it:
 - render     docs/diagram/er.svg from docs/diagram/er.mmd with mermaid-cli (mmdc).
 - diff       two versions of the schema: classify each change and fail when the
              version bump is too small for it.
+- devices    a bundle's devices as CSV, one row for each device that a tool can connect
+             to (D-24).
 
 Example:
     uv run tools/contract.py check
     uv run tools/contract.py validate --strict contract/examples/valid/*.json
     uv run tools/contract.py diff old.schema.json contract/netops-exchange.schema.json
+    uv run tools/contract.py devices bundle.json > devices.csv
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
+import csv
 import datetime as dt
 import ipaddress
 import json
@@ -917,6 +921,118 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+# --- The device list ------------------------------------------------------------------
+
+DEVICE_COLUMNS = (
+    "id",
+    "hid",
+    "name",
+    "fqdn",
+    "management_address",
+    "network",
+    "site",
+    "platform",
+    "vendor",
+    "pid",
+    "model_name",
+    "admin_state",
+)
+
+
+def left_out(device: Json, audience: str | None) -> str | None:
+    """Say why a tool that connects to devices passes over a device (D-23).
+
+    Args:
+        device: One device of a bundle.
+        audience: The bundle's audience, or None.
+
+    Returns:
+        The reason, or None when the device goes in the list.
+
+    Raises:
+        None.
+    """
+    status = device.get("record_status", "active")
+    if status != "active":
+        return status
+    for registration in device.get("registrations", []):
+        if registration["system"] == audience and registration["status"] == "removed":
+            return f"removed from {audience}"
+    if not device.get("management_addresses"):
+        return "no management address"
+    return None
+
+
+def device_rows(bundle: Json) -> tuple[list[list[str]], list[str]]:
+    """Flatten a bundle's devices into one row each, for a tool that takes a device list.
+
+    The address is the primary one, else the first. The platform is the device's, else its
+    catalog entry's (D-10). The rows are sorted by name, without regard to case.
+
+    Args:
+        bundle: A bundle that passed validate.
+
+    Returns:
+        (one row for each device a tool can connect to, in the order of DEVICE_COLUMNS;
+        one line for each device left out, with why).
+
+    Raises:
+        None.
+
+    Example:
+        rows, left = device_rows(load(Path("bundle.json")))
+    """
+    sites = {site["id"]: site["code"] for site in bundle.get("sites", [])}
+    platforms: dict[str, str | None] = {}
+    for entry in bundle.get("catalog_entries", []):
+        for key in {entry["id"], entry.get("hid", entry["id"])}:
+            platforms[key] = entry.get("platform")
+    rows: list[list[str]] = []
+    left: list[str] = []
+    for device in sorted(bundle.get("devices", []), key=lambda d: (d["name"].casefold(), d["id"])):
+        if reason := left_out(device, bundle.get("audience")):
+            left.append(f"{device['name']} ({device['id']}): {reason}")
+            continue
+        addresses = device["management_addresses"]
+        address = next((one for one in addresses if one.get("primary")), addresses[0])
+        values = {
+            **device,
+            "management_address": address["address"],
+            "network": address.get("network"),
+            "site": sites.get(device.get("site_id")),
+            "platform": device.get("platform") or platforms.get(device.get("catalog_entry_hid")),
+        }
+        rows.append(["" if values.get(column) is None else str(values[column]) for column in DEVICE_COLUMNS])
+    return rows, left
+
+
+def cmd_devices(args: argparse.Namespace) -> int:
+    """Write a bundle's devices as CSV on stdout, and name each device left out on stderr.
+
+    Args:
+        args: bundle, the file to read.
+
+    Returns:
+        0 when the bundle passes as a consumer reads it, else 1, with no list.
+
+    Raises:
+        None.
+    """
+    bundle = load(Path(args.bundle))
+    errors, _ = validate(bundle, strict=False)
+    if errors:
+        for line in errors:
+            print(f"error: {line}", file=sys.stderr)
+        return 1
+    rows, left = device_rows(bundle)
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(DEVICE_COLUMNS)
+    out.writerows(rows)
+    for line in left:
+        print(f"left out: {line}", file=sys.stderr)
+    return 0
+
+
 # --- Generators ----------------------------------------------------------------------
 
 
@@ -975,11 +1091,12 @@ def gen_crosswalk(schema: Json) -> str:
     ]
     for row in data["rows"]:
         canon = "<br>".join(f"`{c}`" for c in row["canonical"]) or "stays project-specific"
+        tags = f"**{', '.join(row['tags'])}.** " if row["tags"] else ""
         out.append(
             f'| <a id="{row["id"]}"></a>{row["concept"]} | '
             + " | ".join(cell(row.get(p)) for p in PROJECTS[:3])
             + f" | {canon} | {canon_type(schema, row)} | "
-            f"**{', '.join(row['tags'])}.** {row['mapping']} | {'; '.join(row['evidence'])} |"
+            f"{tags}{row['mapping']} | {'; '.join(row['evidence'])} |"
         )
     out += [
         "",
@@ -1505,6 +1622,11 @@ def main() -> int:
     p_diff.add_argument("old")
     p_diff.add_argument("new")
     p_diff.set_defaults(run=cmd_diff)
+    p_devices = sub.add_parser(
+        "devices", help="write a bundle's devices as CSV, for a tool that takes a device list"
+    )
+    p_devices.add_argument("bundle")
+    p_devices.set_defaults(run=cmd_devices)
     args = parser.parse_args()
     return args.run(args)
 

@@ -60,6 +60,9 @@ handshake of each outgoing HTTPS connection as a whole (E.49)."""
 ANSWER_LIMIT_S = 60.0
 """Seconds for the whole body of an answer that vakr reads into memory over HTTPS, such as the
 update check's or a replication page; the hirdir pull and the report set their own (E.48)."""
+DOWNLOAD_LIMIT_S = 1800.0
+"""Seconds for the whole body of a download to a file over HTTPS, such as a release package
+(E.50); it ends well inside `vakr-update.service`'s `TimeoutStartSec` of 1 h."""
 PURGE_INTERVAL_S = 300.0
 PURGE_MAX_BATCHES = 10
 """Expired sessions are purged every 5 minutes, at most 10 batches of 500 per pass (E.12, E.30)."""

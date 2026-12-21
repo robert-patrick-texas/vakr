@@ -23,6 +23,7 @@ Example:
     ('keyword', 'matches')
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from vakr.domain.control import AuditEvent
@@ -82,13 +83,14 @@ class KeywordService:
     """Admin writes, and the list with counts."""
 
     def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock,
-                 configured_keywords: KeywordSet) -> None:  # fmt: skip
+                 configured_keywords: Callable[[], KeywordSet]) -> None:  # fmt: skip
         """Bind the service.
 
         Args:
             metadata: Opens metadata units of work.
             clock: Time source for the records and the audit.
-            configured_keywords: The packaged and the configuration files' keywords.
+            configured_keywords: Gives the packaged and the configuration files' keywords as
+                they are now (``FileKeywords`` in ``vakr-api``, E.50).
 
         Returns:
             None
@@ -128,7 +130,7 @@ class KeywordService:
         Raises:
             StorageError: If the store cannot be read.
         """
-        return self._configured.with_stored(uow.keywords.list_all(limit=MAX_STORED_KEYWORDS))
+        return self._configured().in_force(uow)
 
     def effective(self) -> KeywordSet:
         """Return every keyword in force: packaged, the files', then the database's.

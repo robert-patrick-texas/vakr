@@ -41,6 +41,7 @@ from vakr.policy.errors import PolicyError, PolicyIssue, raise_if_any
 from vakr.policy.keyword_match import TAG, Keyword, KeywordSource, stored_keyword, tokenize
 from vakr.policy.patterns import PatternKind, compile_pattern
 from vakr.policy.reader import TableReader
+from vakr.ports.metadata import MetadataUnitOfWork
 
 __all__ = ["Keyword", "KeywordSet", "KeywordSource", "keywords_from_config", "packaged_keywords",
            "parse_keywords", "stored_keyword", "tokenize"]  # fmt: skip
@@ -92,6 +93,23 @@ class KeywordSet:
             except PolicyError:
                 continue
         return KeywordSet((*self.keywords, *found), self.use_defaults)
+
+    def in_force(self, uow: MetadataUnitOfWork) -> KeywordSet:
+        """Return every keyword in force: this list, then the database's (E.48 #22, E.50).
+
+        The one reader of the database's keywords for the collector's plans, discovery,
+        ``vakr-api`` and ``vakr policy explain``, so all of them match alike.
+
+        Args:
+            uow: An open unit of work.
+
+        Returns:
+            KeywordSet: This list, then at most ``MAX_STORED_KEYWORDS`` stored keywords.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        return self.with_stored(uow.keywords.list_all(limit=MAX_STORED_KEYWORDS))
 
 
 def _keyword(entry: object, path: str, issues: list[PolicyIssue]) -> Keyword | None:

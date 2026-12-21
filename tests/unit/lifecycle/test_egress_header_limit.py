@@ -23,13 +23,14 @@ import threading
 import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 from tests.unit.lifecycle.helpers import Pki
-from vakr.api.settings import ANSWER_LIMIT_S, HEADER_LIMIT_S
+from vakr.api.settings import ANSWER_LIMIT_S, DOWNLOAD_LIMIT_S, HEADER_LIMIT_S
 from vakr.cli import cmd_tls
 from vakr.config.loader import EffectiveConfig
 from vakr.lifecycle.egress.body import read_whole, stream_to
@@ -49,6 +50,9 @@ HEAD = b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\nX-Note: made-up padding\r\n\r\n
 BODY = b"slow-body"
 """At ``GAP``, the header alone takes 6 s: far beyond the limit."""
 CONNECTED = b"HTTP/1.1 200 Connection established\r\n\r\n"
+CLOSING = b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\n"
+OLD = b"HTTP/1.0 200 OK\r\nContent-Length: 9\r\n\r\n"
+"""Answers after which ``http.client`` lets go of the connection's socket."""
 
 
 def _read_head(sock: socket.socket) -> bytes:
@@ -145,13 +149,16 @@ def _serving(handle: Callable[[socket.socket], None]) -> Generator[int]:
         listener.close()
 
 
-def _tls_answer(pki: Pki, head_gap: float, body_gap: float) -> Callable[[socket.socket], None]:
-    """Make a TLS server's handler that answers each request with ``HEAD`` and ``BODY``.
+def _tls_answer(
+    pki: Pki, head_gap: float, body_gap: float, head: bytes = HEAD
+) -> Callable[[socket.socket], None]:
+    """Make a TLS server's handler that answers each request with ``head`` and ``BODY``.
 
     Args:
         pki: The test certificates.
         head_gap: Seconds between two bytes of the header.
         body_gap: Seconds between two bytes of the body.
+        head: The status line and headers.
 
     Returns:
         Callable: The handler.
@@ -176,7 +183,7 @@ def _tls_answer(pki: Pki, head_gap: float, body_gap: float) -> Callable[[socket.
         """
         with context.wrap_socket(conn, server_side=True) as tls:
             if _read_head(tls):
-                _send(tls, HEAD, head_gap)
+                _send(tls, head, head_gap)
                 _send(tls, BODY, body_gap)
 
     return handle
@@ -406,6 +413,46 @@ def test_egress_001_vakr_sets_the_limit_of_e48(
                                              EffectiveConfig({}), {})  # fmt: skip
     assert settings.header_timeout == HEADER_LIMIT_S == 10.0  # the handshake's too (E.49 #23)
     assert settings.total_timeout == ANSWER_LIMIT_S == 60.0  # the update check, replication
+    assert settings.download_timeout == DOWNLOAD_LIMIT_S == 1800.0  # a release package (E.50)
+
+
+@pytest.mark.parametrize("head", [HEAD, CLOSING, OLD], ids=["kept-open", "close", "http-1.0"])
+def test_egress_001_a_download_that_trickles_fails_soon_after_its_limit(
+    tmp_path: Path, pki: Pki, head: bytes
+) -> None:
+    """EGRESS-001, E.50 #9: a whole download has a limit; the message names the host and it.
+
+    With ``Connection: close`` or HTTP/1.0, ``http.client`` drops the connection's
+    socket when the answer begins: the limit still cuts the download.
+
+    Args:
+        tmp_path: Directory for the download.
+        pki: The test certificates.
+        head: The answer's status line and headers.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    dest = tmp_path / "vakr.deb"
+    with _serving(_tls_answer(pki, 0, 5 * GAP, head)) as port:
+        url = f"https://127.0.0.1:{port}/vakr.deb"
+        client = HttpsClient(replace(_settings(pki), download_timeout=LIMIT))
+        started = time.monotonic()
+        with pytest.raises(EgressError) as failed:
+            client.download(f"{url}?sig=made-up-signature", dest, 100)
+        took = time.monotonic() - started
+    with _serving(_tls_answer(pki, 0, GAP, head)) as port:
+        quick = HttpsClient(replace(_settings(pki), download_timeout=5.0))
+        whole = quick.download(f"https://127.0.0.1:{port}/vakr.deb", dest, 100)
+    assert f"{url}: the download took longer than {LIMIT:g} s" in str(failed.value)
+    assert "made-up-signature" not in str(failed.value)
+    assert LIMIT <= took < LIMIT + 3  # the whole body would take 4.5 s
+    assert whole == len(BODY)  # within its limit, it passes
+    assert dest.read_bytes() == BODY
+    assert not (tmp_path / "vakr.deb.part").exists()
 
 
 class _Broken:

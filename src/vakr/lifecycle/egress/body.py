@@ -5,18 +5,20 @@ Dependencies:
 
 Safety:
     Never more than the given number of bytes is read. A time limit for the whole
-    answer stops a server that sends a little at a time, which no limit for one
-    read can do.
+    answer, or the whole download, stops a server that sends a little at a time,
+    which no limit for one read can do.
 
 Example:
     >>> read_whole(reply, 1_000_001, 300.0, "https://hirdir.example.net/")  # doctest: +SKIP
 """
 
 import http.client
+import socket
 import time
 from pathlib import Path
 
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError, shown_url
+from vakr.lifecycle.egress.header_limit import within
 
 CHUNK_BYTES = 64 * 1024
 
@@ -49,6 +51,38 @@ def read_whole(
             raise EgressError("http", f"{shown_url(url)}: the answer took longer than "
                                       f"{total_timeout:g} s")  # fmt: skip
     return b"".join(parts)
+
+
+def download_within(
+    reply: http.client.HTTPResponse,
+    sock: socket.socket,
+    part: Path,
+    max_bytes: int,
+    url: str,
+    limit: float | None,
+) -> int:
+    """Copy a response body to ``part`` within a time limit for the whole download.
+
+    Args:
+        reply: Unread response.
+        sock: The connection that ``reply`` reads.
+        part: Temporary destination file.
+        max_bytes: Hard size limit.
+        url: URL for error messages.
+        limit: Seconds for the whole body, or ``None`` for no limit.
+
+    Returns:
+        int: Bytes written.
+
+    Raises:
+        ResponseTooLargeError: When the body exceeds ``max_bytes``.
+        EgressError: When the connection fails mid-body, or the limit passes first.
+    """
+    try:
+        with within(sock, limit, "the download"):
+            return stream_to(reply, part, max_bytes, url)
+    except TimeoutError as exc:
+        raise EgressError("http", f"{shown_url(url)}: {exc}") from None
 
 
 def stream_to(reply: http.client.HTTPResponse, part: Path, max_bytes: int, url: str) -> int:

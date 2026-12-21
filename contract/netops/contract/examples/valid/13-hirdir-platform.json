@@ -1,0 +1,199 @@
+{
+  "contract": "netops/exchange/1",
+  "contract_version": "1.4.0",
+  "producer": {
+    "system": "hirdir",
+    "version": "0.9.30",
+    "time_zone": "America/New_York"
+  },
+  "generated_at": "2026-12-20T15:00:00Z",
+  "mode": "full",
+  "sites": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "code": "exa",
+      "name": "Example Alpha",
+      "time_zone": "America/Chicago"
+    }
+  ],
+  "vendors": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000050",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000050",
+      "name": "Cisco",
+      "aliases": [
+        "Cisco Systems"
+      ],
+      "enterprise_number": 9
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000052",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000052",
+      "name": "Juniper Networks",
+      "aliases": [],
+      "enterprise_number": 2636
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000051",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000051",
+      "name": "Example Networks",
+      "aliases": [],
+      "enterprise_number": null
+    }
+  ],
+  "catalog_entries": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000041",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000041",
+      "vendor_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000050",
+      "pid": "C9300-48P",
+      "pid_aliases": [],
+      "model_name": "Catalyst 9300",
+      "kind": "hardware",
+      "type": "switch",
+      "function": "access",
+      "platform": "cisco_ios",
+      "sys_object_ids": [
+        "1.3.6.1.4.1.9.1.2494"
+      ]
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000044",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000044",
+      "vendor_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000052",
+      "pid": "EX4400-48P",
+      "pid_aliases": [],
+      "model_name": "EX4400",
+      "kind": "hardware",
+      "type": "switch",
+      "function": "access",
+      "platform": "juniper_junos",
+      "sys_object_ids": []
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000045",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000045",
+      "vendor_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000051",
+      "pid": "EX-PDU-8",
+      "pid_aliases": [],
+      "model_name": null,
+      "kind": "hardware",
+      "type": "pdu",
+      "function": null,
+      "platform": null,
+      "sys_object_ids": []
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000046",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000046",
+      "vendor_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000050",
+      "pid": "N9K-C93180YC-FX",
+      "pid_aliases": [],
+      "model_name": "Nexus 93180YC-FX",
+      "kind": "hardware",
+      "type": "switch",
+      "function": "data-center",
+      "platform": null,
+      "sys_object_ids": []
+    }
+  ],
+  "devices": [
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001030",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001030",
+      "name": "exa-sw-01",
+      "hostname": "exa-sw-01",
+      "fqdn": "exa-sw-01.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.30",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "vendor": "Cisco",
+      "pid": "C9300-48P",
+      "model_name": "Catalyst 9300",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000041",
+      "kind": "hardware",
+      "type": "switch",
+      "function": "access",
+      "platform": "cisco_ios",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-20T14:00:00Z"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001031",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001031",
+      "name": "exa-sw-02",
+      "hostname": "exa-sw-02",
+      "fqdn": "exa-sw-02.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.31",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "vendor": "Juniper Networks",
+      "pid": "EX4400-48P",
+      "model_name": "EX4400",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000044",
+      "kind": "hardware",
+      "type": "switch",
+      "function": "access",
+      "platform": "juniper_junos",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-20T14:00:00Z"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001032",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001032",
+      "name": "exa-pdu-01",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "form": "single",
+      "management_addresses": [],
+      "vendor": "Example Networks",
+      "pid": "EX-PDU-8",
+      "model_name": null,
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000045",
+      "kind": "hardware",
+      "type": "pdu",
+      "function": null,
+      "platform": null,
+      "admin_state": "enabled",
+      "updated_at": "2026-12-20T14:00:00Z"
+    },
+    {
+      "id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001033",
+      "hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f001033",
+      "name": "exa-leaf-01",
+      "hostname": "exa-leaf-01",
+      "fqdn": "exa-leaf-01.example.net",
+      "site_id": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000010",
+      "form": "single",
+      "management_addresses": [
+        {
+          "address": "192.0.2.32",
+          "primary": true,
+          "network": null
+        }
+      ],
+      "vendor": "Cisco",
+      "pid": "N9K-C93180YC-FX",
+      "model_name": "Nexus 93180YC-FX",
+      "catalog_entry_hid": "0193a8e2-6c1f-7a10-8b2c-3d4e5f000046",
+      "kind": "hardware",
+      "type": "switch",
+      "function": "data-center",
+      "platform": "cisco_nxos",
+      "admin_state": "enabled",
+      "updated_at": "2026-12-20T14:00:00Z"
+    }
+  ]
+}

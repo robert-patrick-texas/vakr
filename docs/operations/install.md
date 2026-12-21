@@ -145,7 +145,7 @@ VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `
 
 | systemd says | Result |
 |---|---|
-| `failed`: systemd gave up on the service | CRITICAL, with the reason and the commands to run next. For exit code 78, a failed startup check, the first one is `sudo vakr config validate`. |
+| `failed`: systemd gave up on the service | CRITICAL, with the reason and the commands to run next. For exit code 78, a failed startup check, it names the cause: a saved file, the API's address, port or socket (`sudo vakr config validate` shows each), or, when the files pass, maybe a database schema (`sudo vakr db status`) ([Appendix E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races) decision 4). |
 | `inactive`: a person stopped it | No alarm |
 | `activating` or `deactivating`: it starts, stops, or waits for its next try | No alarm. A service that can't start becomes `failed` after five starts in ten minutes. |
 | `failed`, but the service is disabled or masked | No alarm |
@@ -205,7 +205,7 @@ Self-update, manual updates with `vakr self-update`, offline installs, and rollb
 
 | Command | What happens |
 |---|---|
-| `sudo apt install ./vakr_<newer>_amd64.deb`, or `vakr self-update` | Replaces `/opt/vakr`. Your settings are kept: files in an older format are rewritten in the new one, with a backup. `vakr.target` is restarted only if it was running. Read the last lines that `apt` prints: if they say `NOT FINISHED`, [don't restart vakr](updates.md#when-a-configuration-file-is-refused) before you have done what they say. |
+| `sudo apt install ./vakr_<newer>_amd64.deb`, or `vakr self-update` | Replaces `/opt/vakr`. Your settings are kept: files in an older format are rewritten in the new one, with a backup. Only the services that were running are restarted: one that you stopped stays stopped. Read the last lines that `apt` prints: if they say `NOT FINISHED`, [don't restart vakr](updates.md#when-a-configuration-file-is-refused) before you have done what they say. |
 | `sudo apt remove vakr` | Stops vakr's units and removes `/opt/vakr` and the integration files. Keeps `/etc/vakr`, `/var/lib/vakr`, and `/var/cache/vakr` (PKG-005). |
 | `sudo apt purge vakr` | Also removes `/etc/vakr`, `/var/cache/vakr`, and your enablement links for vakr units. Keeps the telemetry history in `/var/lib/vakr` and prints a notice (PKG-005). |
 

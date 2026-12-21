@@ -14,12 +14,13 @@ Example:
     $ uv run pytest tests/simulators/snmp/test_snmp_cli.py
 """
 
+import socket
 from pathlib import Path
 
 import pytest
 
 from tests.simulators.snmp.simkit import fake_community
-from tests.simulators.snmp.snmpsim_server import SnmpsimFleet, free_udp_port
+from tests.simulators.snmp.snmpsim_server import SnmpsimFleet
 from tests.unit.credentials.credentials_testkit import Install, v2c_table
 from vakr.cli.main import main
 
@@ -164,10 +165,14 @@ def test_silent_device_is_not_called_down(capsys: pytest.CaptureFixture[str]) ->
     Raises:
         None
     """
-    argv = ["snmp", "discover", "127.0.0.1", "--port", str(free_udp_port())]
-    code, out, _ = run(
-        [*argv, "--credential", "rtr-sim-001", "--timeout", "1", "--retries", "0", "--dev"], capsys
-    )
+    # A socket that is held and never read is a silent device; no other socket can take its port.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as silent:
+        silent.bind(("127.0.0.1", 0))
+        argv = ["snmp", "discover", "127.0.0.1", "--port", str(silent.getsockname()[1])]
+        code, out, _ = run(
+            [*argv, "--credential", "rtr-sim-001", "--timeout", "1", "--retries", "0", "--dev"],
+            capsys,
+        )
     assert code == 4
     assert "No SNMP answer from 127.0.0.1" in out
     assert "does not mean the device is down" in out

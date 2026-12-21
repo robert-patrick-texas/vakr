@@ -8,6 +8,7 @@ so one ``vakr policy validate`` run lists them all.
 
 Dependencies:
     dataclasses: Immutable issue records.
+    vakr.lifecycle.configmerge.lines: The line of a key in its file.
 
 Safety:
     Messages name paths and describe the problem; they repeat at most the
@@ -18,8 +19,14 @@ Example:
     'rules[0].priority: expected an integer'
 """
 
-from collections.abc import Sequence
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+
+from vakr.lifecycle.configmerge.lines import line_of
+
+_NAMES_LINE = re.compile(r"\(line \d+\)$")
+"""A reason that names its line already, as a file's version problem does."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +54,25 @@ class PolicyIssue:
             None
         """
         return f"{self.path}: {self.reason}"
+
+    def where(self, source: str, lines: Mapping[str, int] | None) -> str:
+        """Name the file, and the line of this issue's key in it where that is known (E.50).
+
+        Args:
+            source: The file.
+            lines: The line of each key in the file (``key_lines``), or ``None``.
+
+        Returns:
+            str: Such as ``policies.toml:7``, or the file alone; also when the
+            reason names its line already.
+
+        Raises:
+            None
+        """
+        found = None
+        if lines and self.path and not _NAMES_LINE.search(self.reason):
+            found = line_of(lines, self.path)
+        return f"{source}:{found}" if found else source
 
 
 class PolicyError(ValueError):

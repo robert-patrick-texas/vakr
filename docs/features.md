@@ -89,7 +89,7 @@ Guides: [inventory](operations/inventory.md), [policies](operations/policies.md)
 
 - **Devices from a file under version control.** `/etc/vakr/inventory.toml` is checked with `vakr inventory validate`, shown as a plan with `plan`, and applied with `apply`.
 - **Devices by hand** in the web UI, through the API, or with `vakr device`, including retiring a device.
-- **Sites by hand** in the web UI or through the API: add, change, retire, and restore a site. A site that still holds devices is not retired.
+- **Sites by hand** in the web UI, through the API, or with `vakr site`: add, change, retire, and restore a site. A site that still holds devices is not retired.
 - **Many devices at once:** select devices in the web UI and move them to a site, or retire them, in one all-or-nothing change of up to 500.
 - **The inventory from [hirdir](https://github.com/robert-patrick-texas/hirdir).** vakr can take its regions, sites, devices and circuits from there (`vakr inventory pull`, `plan` and `apply`), by hand or every hour. A plan that would stop many devices waits for a person. vakr can also tell hirdir what it sees of each device (`vakr inventory report`). See [the guide](operations/inventory.md#taking-the-inventory-from-hirdir).
 - **Bulk import and export** of devices and interface annotations as CSV or TOML (`vakr inventory import` and `export`), with a plan before anything changes.

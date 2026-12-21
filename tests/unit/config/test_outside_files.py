@@ -259,4 +259,4 @@ def test_config_validate_checks_the_inventory_of_the_folder_it_is_given(
     (other / "inventory.toml").write_text(denied)
     capsys.readouterr()
     assert main(["config", "validate", "--config-dir", str(other)]) == 78
-    assert f"{other / 'inventory.toml'}: devices[0].address" in capsys.readouterr().err
+    assert f"{other / 'inventory.toml'}:3: devices[0].address" in capsys.readouterr().err  # E.50

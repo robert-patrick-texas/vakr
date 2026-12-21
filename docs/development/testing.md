@@ -47,7 +47,8 @@ A GitHub-hosted runner for a public repository has 4 CPUs and 16 GB, so CI's `ma
 Each worker is a separate process with its own copy of every module and fixture. Tests run in no fixed order across workers. So:
 
 - Write files under `tmp_path` (or `tmp_path_factory`). Where the code under test needs a folder in the repository, as the spool tests need one under `.claude/tmp`, give each test its own uniquely named folder and remove it afterwards.
-- Take ports from the operating system (bind to port 0), never a fixed number.
+- Take ports from the operating system (bind to port 0), never a fixed number. Never probe a port and let it go: another worker can take it before your server binds it. A test that starts `vakr-api` asks for the `loopback_port` fixture, which holds the port until the test ends (blueprint Appendix E.50 decision 19).
+- A test that times the event loop or a deadline asks for the `frozen_heap` fixture (`@pytest.mark.usefixtures("frozen_heap")`). A worker of the full suite holds hundreds of thousands of objects from earlier tests, and a full garbage collection over them stops it for up to half a second. The fixture keeps those objects out of the test's collections; the test's own objects are still collected (E.50 decision 18). So a timing test that passes alone can still fail in `make check`.
 - Don't rely on another test's side effects, or on the order of tests.
 - A session-scoped fixture runs once in each worker, not once in the run. Keep it cheap, or scope it to the tests that need it.
 

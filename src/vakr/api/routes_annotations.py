@@ -53,7 +53,9 @@ from vakr.api.schemas_annotations import (
     TagChangeOut,
     TierChange,
     annotation_json,
+    named_twice,
 )
+from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.inventory.edits.annotation_order import set_order
 from vakr.inventory.edits.annotation_tiers import set_tiers
@@ -279,9 +281,11 @@ async def order(request: Request, device_uuid: UUID, body: OrderChange, principa
 
     Raises:
         NotFoundError: An unknown device, or an interface not of it (404).
-        ApiError: 409 ``managed_by_file``, naming ``interfaces[n]``. The body is a map, so
-            it names each interface once: JSON keeps the last value of a repeated key.
+        ValidationError: An interface named twice, by its UUID (422, E.50).
+        ApiError: 409 ``managed_by_file``, naming ``interfaces[n]``.
     """
+    if twice := named_twice(await request.body()):
+        raise ValidationError(f"interface {twice} is named twice", field="interfaces")
     numbers = [(InterfaceId(i), n) for i, n in body.interfaces.items()]
     done = await edit_call(set_order, context.metadata, context.clock, DeviceId(device_uuid),
                            numbers, actor=principal_actor(principal),

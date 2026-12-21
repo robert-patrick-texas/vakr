@@ -53,7 +53,7 @@ Polling continues. Observations accumulate in the spool, and ingestion retries t
 VAKR WARNING - spool: 212 MiB (5.2%) used; telemetry database not accepting writes (StorageError: telemetry database is locked); polling continues, oldest unacknowledged record 1940s old | spool_bytes=222298112.0B spool_pct=5.18% spool_oldest_s=1940.3s spool_incidents=0.0
 ```
 
-This is the collector's own condition. Devices keep their real state, and graphs fill in once the backlog is stored.
+This is the collector's own condition. The collector names the refusal after each failed attempt, so the check sees it within about 15 seconds. Devices keep their real state. Once a device's data has grown old, its status reads **Unknown — telemetry refusing writes**, never Down. Graphs fill in once the backlog is stored ([Appendix E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races) decisions 2 and 3).
 
 ## When the spool fills up
 

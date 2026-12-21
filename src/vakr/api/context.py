@@ -154,7 +154,8 @@ class ApiContext:
             edits, read at each edit (``checks_for``); tests and schema builds get none.
         promotion: Reads this node's newest promotion for the partner (E.39), or ``None``.
         upstream: The inventory source that adds the records, or ``None`` (E.43 #16).
-        keywords: The packaged and the configuration files' description keywords (E.48).
+        keywords: Gives the packaged and the configuration files' description keywords as they
+            are now (E.48; ``FileKeywords``, E.50); call it off the event loop.
     """
 
     auth: AuthServices
@@ -177,7 +178,7 @@ class ApiContext:
     inventory_checks: Callable[[], Checks] = field(default=lambda: NO_CHECKS)
     promotion: Callable[[], dict[str, str | None] | None] = lambda: None
     upstream: Upstream | None = None
-    keywords: KeywordSet = field(default_factory=packaged_keywords)
+    keywords: Callable[[], KeywordSet] = packaged_keywords
 
 
 def get_context(request: Request) -> ApiContext:

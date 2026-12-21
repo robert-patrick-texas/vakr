@@ -153,7 +153,7 @@ inventory.toml: devices[3].credential: no SNMP credential named 'netwrok-v2c' in
 inventory.toml: devices[4].name: device 0190c2… is api:api; remove the entry from the file, which can't take this record over (CONF-008)
 ```
 
-`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. A name may not hold a character that can't be seen, such as U+200B or U+202E, because two names would then look the same, or a name would show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). Nor may it hold a space other than the plain one, U+0020, such as the no-break space U+00A0. vakr keeps each name in Unicode's NFC form, so `Zürich` typed in either form is one name; a name already stored stays as it is ([Appendix E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes) decisions 29 to 36). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
+`vakr config validate` also checks the inventory file when it exists (everything except regions, sites, and conflicts with stored records, which `vakr inventory validate` checks, because it reads the database). With `--config-dir DIR` it checks the inventory of `DIR`: `inventory.toml` there, or the file that `inventory.file` in `DIR` names. Each problem names the file, the line and the key, such as `/etc/vakr/inventory.toml:9: interface_annotations[0].down_mbps: ...` ([Appendix E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races) decision 5). A name may not hold a character that can't be seen, such as U+200B or U+202E, because two names would then look the same, or a name would show in another order than the one stored ([Appendix E.41](../../tool-blueprint.md#e41-shared-names-regions-site-codes-and-circuit-rates-adr-037-part-1) decision 19). Nor may it hold a space other than the plain one, U+0020, such as the no-break space U+00A0. vakr keeps each name in Unicode's NFC form, so `Zürich` typed in either form is one name; a name already stored stays as it is ([Appendix E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes) decisions 29 to 36). The collector and `vakr-api` run the same check when they start, so a mistake about a region or a site never stops them.
 
 ### Who owns a record
 
@@ -505,14 +505,29 @@ $ sudo vakr device state enabled edge1.example.net edge2.example.net   # back to
 
 ## Adding and changing sites by hand
 
-An admin can add, change, retire, and restore sites on the **Sites** page of the web UI or through the API ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6)); there is no `vakr site` command. The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique in its region, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
+An admin can add, change, retire, and restore sites on the **Sites** page of the web UI, through the API, or with `vakr site` on the node ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6), [E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races)). The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique in its region, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
 
 - **Ownership.** A site added this way is API-managed. A site the file manages cannot be changed this way: change the file and apply it.
-- **Retiring a site is a soft delete** (META-009). The site keeps its name, leaves the choice of a device's site and `vakr inventory export`, and no device may name it: a device edit, `vakr inventory apply`, and `vakr inventory import` refuse it. Restore it on its **Edit** page, or with `"retired": false` in the API.
+- **Retiring a site is a soft delete** (META-009). The site keeps its name, leaves the choice of a device's site and `vakr inventory export`, and no device may name it: a device edit, `vakr inventory apply`, and `vakr inventory import` refuse it. Restore it on its **Edit** page, with `"retired": false` in the API, or with `vakr site restore`.
+- **An import restores no site.** A `[[sites]]` row of a TOML import that names a retired site, by its name or by its UUID, is refused and says how to restore it. Restore the site first, then import again. So an old export can't undo a retirement by itself.
 - **A site that still holds devices cannot be retired.** Retired devices count, because they keep their site and can be restored. Move them first: select them on **Devices** (tick **Include retired**) and use **Move to site**, or `POST /api/v1/devices/move`.
 - **A device the file manages moves only in the file.** This holds for a device you removed from `inventory.toml` too: apply disabled it, but it stays the file's and keeps its site. To free the site, put the device back in the file with another site, or with no `site`, and run `vakr inventory apply`. Remove it from the file again afterwards if you want it disabled.
 - **Renaming and moving.** Devices are tied to a site's UUID, so a rename or another region keeps them. But `inventory.toml` names sites in text: when the text for this site changes and devices in the file name it, vakr saves the change with a warning, and you change the file before the next `vakr inventory apply`.
 - **Two sites of one name** are allowed in different regions. vakr warns, because a policy rule by that name then matches both, and a device must name one by its path or code.
+
+**From the command line.** `vakr site` works like `vakr device`: the same checks as the web UI, an audit event that names you (`cli:<login>`), exit status 0, 1 (refused or invalid), 2 (usage) or 4 (no database), and `--json` for the API's record. It writes the database as the service user, so run it with `sudo` on the node. A peer refuses every change and names the primary. `SITE` is a name, a code, a path such as `US > South > dal1`, or a UUID; give the path or the UUID when two sites share a name.
+
+```console
+$ sudo vakr site add dal1 --code DAL1 --region US-South --time-zone America/Chicago
+$ sudo vakr site list --retired
+$ sudo vakr site show dal1
+$ sudo vakr site set dal1 --description "Second floor" --code ""
+$ sudo vakr site rename dal1 dal2
+$ sudo vakr site retire dal2
+$ sudo vakr site restore dal2
+```
+
+`retire` says how many devices still hold the site. A site that `inventory.toml` or hirdir manages is refused, and the message names its source.
 
 **Moving and retiring many devices.** On **Devices**, or with `POST /api/v1/devices/move` and `/devices/retire`, an admin moves up to 500 devices to one site (or to no site), or retires them, in one change that is all or nothing. Each device meets the checks its own edit would; a device the file manages refuses the whole change. Every changed device gets its own audit event.
 
@@ -707,6 +722,7 @@ $ sudo vakr inventory export --format csv --kind annotations --unannotated > int
 - Disabled and retired devices, and retired interfaces, are left out, except a device whose interfaces `inventory.toml` still governs.
 - A TOML export states its `config_version`, so a later release can still import it.
 - The same stored records always export to the same bytes, and importing an export unchanged plans as no changes. An export holds at most 5,000 devices and 20,000 interfaces, what one import file may hold.
+- **An export is a file that vakr takes back.** vakr reads each export as `vakr config validate` would before it writes it. A stored name that vakr would refuse from a person, such as one with a character that can't be seen or a look-alike space (from hirdir, or stored before the rule), stops the export with exit status 1. The message names up to five records, each with its UUID, the field and the character's code. Rename each one first, with `vakr device set --name`, `vakr site rename` or the web UI, or in hirdir for a record that it manages. A name in another Unicode form (NFD) is written as it is stored; reading the file puts it in NFC, so the file names the same records, and an import or an apply renames it once to NFC.
 
 ## Troubleshooting
 

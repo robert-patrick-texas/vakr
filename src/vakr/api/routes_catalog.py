@@ -68,9 +68,7 @@ def sites_page(context: ApiContext, page: PageRequest, region: UUID | None) -> S
     inside = index.sites_at(None, RegionId(region) if region else None)
     chosen = (s for s in index.sites.values() if inside is None or s.id in inside)
     found = paginate(chosen, lambda s: (s.name, str(s.id)), page)
-    items = tuple(SiteOut(s.id, s.name, s.code, index.region_of(s), s.time_zone,
-                          s.description, s.retired, s.hid)
-                  for s in found.items)  # fmt: skip
+    items = tuple(SiteOut.of(s, index.region_of(s)) for s in found.items)
     return SitePage(items, PageInfo(page.limit, found.total, found.next_cursor))
 
 

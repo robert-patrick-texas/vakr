@@ -125,6 +125,12 @@ all_unknown_not_down() {
     lines=$(status_lines) || return 1
     none_down && ! awk -F'\t' '$3 !~ /^Unknown/' <<<"$lines" | grep -q .
 }
+all_name_refusal() {
+    # all_name_refusal: every device reads "Unknown — telemetry refusing writes" (E.50).
+    local lines
+    lines=$(status_lines) || return 1
+    [ -n "$lines" ] && ! awk -F'\t' '$3 !~ /refusing writes$/' <<<"$lines" | grep -q .
+}
 # Both commands exit 1 on WARNING, which is an answer, not a failure: their output is
 # captured whatever the status, because run.sh's pipefail would fail any pipe from them.
 health_line() { on vakr check health 2>/dev/null || true; }

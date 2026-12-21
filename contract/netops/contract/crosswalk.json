@@ -1,9 +1,9 @@
 {
  "about": "One row per concept that two or more projects use or would exchange. The state at the reviewed commits; a project updates its cells when it changes a field. Paths under lab-evidence/ are in the data-sharing review of 2026-12-11, which is kept outside this repository. Cells are [field path, status]. Status: I implemented (test or lab), T implemented, untested, D documented only, P planned, V derived, U unverified. A missing cell is absent. canonical names fields of contract/netops-exchange.schema.json as Entity.field; an empty list means the concept stays project-specific. Tags: alias, homonym, lossy, unit, identity, constraint, gap, local.",
  "reviewed": {
-  "hirdir": "release-0.9.20 @ 8445eec",
-  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2; device states and its own state in the report: main @ 3ab69ab; observed hardware, hirdir's declared hardware and sysName at the first match: main @ 784ece4",
-  "sunstone": "main @ 1e437de",
+  "hirdir": "release-0.9.20 @ 8445eec; device states, the state a tool holds, rates with no side, and what 0.9.20 built: v0.9.27 @ 7c991299; the catalog in the bundle: v0.9.28 @ 53c7cfe8",
+  "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2; device states and its own state in the report: main @ 3ab69ab; observed hardware, hirdir's declared hardware and sysName at the first match: main @ 784ece4; the copy of the catalog and the model recognized from it (ADR-038 phase 1b): main @ caf9f2e",
+  "sunstone": "main @ 1e437de; hirdir's HID as the key and the reader of the bundle (SI-01, SI-09), with the field names of SI-02 and SI-03: main @ fc17631",
   "karvi": "main @ 5b7a1c6",
   "lldp-runner": "main @ 7f74a82"
  },
@@ -24,7 +24,7 @@
     "I"
    ],
    "sunstone": [
-    "`devices[].name` (the name is the key)",
+    "`devices[].hid` where it has one, else `devices[].name` (`record_key`, SI-01)",
     "I"
    ],
    "karvi": [
@@ -35,7 +35,7 @@
     "`hosts.id` (one run only); graph `entity_key` from the first evidence that holds (one SNMP engine ID, one strict MAC, a serial plus a name, or a name plus the query target); it repeats across runs while that evidence is unchanged",
     "I"
    ],
-   "mapping": "Each producer sends its own key as id. hirdir's id is its HID. sunstone's key, karvi's key (when the optional `id` column is blank) and lldp-runner's serial-plus-name key change on a rename. None of them can be another project's reference until SI-01 gives sunstone a stable key.",
+   "mapping": "Each producer sends its own key as id. hirdir's id is its HID. sunstone keys a device by its HID where hirdir gives one (SI-01, milestone 37), else by its name. That name, karvi's key (when the optional `id` column is blank) and lldp-runner's serial-plus-name key change on a rename, so none of them can be another project's reference.",
    "tags": [
     "identity"
    ],
@@ -46,7 +46,9 @@
     "karvi@5b7a1c6:internal/inventoryload/load.go:110-119",
     "lldp-runner@7f74a82:docs/NAMES.md:56-63",
     "lab-evidence/lldp-runner/14-graph-keys-by-run.txt",
-    "lldp-runner@7f74a82:src/lldp_runner/topology_graph.py:451-493"
+    "lldp-runner@7f74a82:src/lldp_runner/topology_graph.py:451-493",
+    "sunstone@fc17631:backend/src/sunstone/model.py:656-665",
+    "sunstone@fc17631:backend/tests/test_keys.py:114-130"
    ]
   },
   {
@@ -65,20 +67,23 @@
     "I"
    ],
    "sunstone": [
-    "`hid` on device (SI-01)",
-    "P"
+    "`devices[].hid` (a lower-case UUIDv7; the loader refuses one on two records); `replaces` lists the old HIDs (SI-01, D-03)",
+    "I"
    ],
-   "mapping": "Preferred key across projects whenever hirdir is deployed. A replacement of a standalone device makes a new hirdir item with a new HID (lab 04); Device.replaces lists the old HIDs so a consumer can carry its state over.",
+   "mapping": "Preferred key across projects whenever hirdir is deployed. A replacement of a standalone device makes a new hirdir item with a new HID (lab 04); Device.replaces lists the old HIDs so a consumer can carry its state over. sunstone's import copies replaces, and moves what was saved under an old HID to the new one (milestone 37, not released).",
    "tags": [
-    "identity",
-    "gap"
+    "identity"
    ],
    "evidence": [
     "hirdir@8445eec:docs/integrations.md:52-80",
     "lab-evidence/hirdir/04-api-replace.json",
     "vakr@e72b2de:docs/adr/ADR-037-inventory-from-hirdir.md:41-57",
     "sunstone@1e437de:docs/DECISIONS.md:128-146",
-    "vakr@0734789:src/vakr/domain/inventory.py:172"
+    "vakr@0734789:src/vakr/domain/inventory.py:172",
+    "sunstone@fc17631:backend/src/sunstone/model.py:149-154",
+    "sunstone@fc17631:backend/src/sunstone/model.py:236-249",
+    "sunstone@fc17631:backend/tests/test_keys.py:42-111",
+    "sunstone@fc17631:docs/DECISIONS.md:142-178"
    ]
   },
   {
@@ -191,8 +196,8 @@
     "I"
    ],
    "sunstone": [
-    "`hostname` (SI-02)",
-    "P"
+    "`devices[].hostname` (SI-02), filled from hirdir by `sunstone import`",
+    "I"
    ],
    "karvi": [
     "CSV `name` doubles as host name",
@@ -202,7 +207,7 @@
     "`aliases.value` where `alias_type='name'`",
     "I"
    ],
-   "mapping": "Direct where held. vakr and sunstone today hold only name; at first join a consumer may match hostname to name as a candidate, never as proof.",
+   "mapping": "Direct where held. At the first join a consumer may match hostname to name as a candidate, never as proof. sunstone's first import proposes such matches, by name, host name, FQDN, address and site code, and a person confirms them (D-07).",
    "tags": [
     "alias",
     "gap"
@@ -212,7 +217,12 @@
     "lab-evidence/hirdir/04-preview-hostname-only-two-items.json",
     "lldp-runner@7f74a82:src/lldp_runner/state.py:242-248",
     "hirdir@8445eec:src/hirdir/io/entities.py:2249-2279",
-    "vakr@0734789:src/vakr/domain/source.py:71"
+    "vakr@0734789:src/vakr/domain/source.py:71",
+    "sunstone@fc17631:backend/src/sunstone/model.py:240-243",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:352-357",
+    "sunstone@fc17631:backend/tests/test_bundle.py:224-234",
+    "sunstone@fc17631:backend/tests/test_bundle.py:719-761",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:597-654"
    ]
   },
   {
@@ -230,8 +240,8 @@
     "I"
    ],
    "sunstone": [
-    "`fqdn` (SI-02)",
-    "P"
+    "`devices[].fqdn` (SI-02), filled from hirdir by `sunstone import`",
+    "I"
    ],
    "karvi": [
     "`address_plan.transformed_name` (name transform plus suffix)",
@@ -252,7 +262,9 @@
     "karvi@5b7a1c6:executionplan/target.go:86-88",
     "lldp-runner@7f74a82:src/lldp_runner/outputs.py:420",
     "hirdir@8445eec:src/hirdir/domain/items.py:50",
-    "vakr@0734789:src/vakr/domain/source.py:72"
+    "vakr@0734789:src/vakr/domain/source.py:72",
+    "sunstone@fc17631:backend/src/sunstone/model.py:242-243",
+    "sunstone@fc17631:backend/tests/test_bundle.py:224-234"
    ]
   },
   {
@@ -294,7 +306,9 @@
     "vakr@e72b2de:src/vakr/adapters/sqlite/metadata/sql/0001_initial.sql:86-103",
     "lab-evidence/sunstone/02b-device-exa-before.json",
     "lab-evidence/karvi/09-dup-mgmt-address-dry-run.txt",
-    "hirdir@8445eec:src/hirdir/domain/addresses.py:254-258"
+    "hirdir@8445eec:src/hirdir/domain/addresses.py:254-258",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:348-360",
+    "sunstone@fc17631:backend/tests/test_bundle.py:224-234"
    ]
   },
   {
@@ -331,14 +345,14 @@
     "I"
    ],
    "sunstone": [
-    "`devices[].site` (a site code, exact)",
+    "`devices[].site` (a site code, exact); beside it `site_hid`, which must be the `hid` of that site (SI-01)",
     "I"
    ],
    "karvi": [
     "CSV `site` (free label)",
     "I"
    ],
-   "mapping": "The contract sends site_id, the producer's site key. hirdir derives it from the location; vakr sends its site UUID; sunstone its site code. P-329 plans `site_hid` as the site reference in vakr and sunstone; it adds no site column to hirdir's items. The site record's hid carries it in the bundle.",
+   "mapping": "The contract sends site_id, the producer's site key. hirdir derives it from the location; vakr sends its site UUID; sunstone its site code. P-329 plans `site_hid` as the site reference in vakr and sunstone; it adds no site column to hirdir's items. sunstone's devices take it since milestone 37 (SI-01). The site record's hid carries it in the bundle.",
    "tags": [
     "identity",
     "derived",
@@ -348,7 +362,10 @@
     "hirdir@8445eec:src/hirdir/api/records.py:367-374",
     "lab-evidence/hirdir/02-export-items-before.csv",
     "vakr@e72b2de:src/vakr/api/schemas_inventory.py:94-95",
-    "sunstone@1e437de:backend/src/sunstone/model.py:639-654"
+    "sunstone@1e437de:backend/src/sunstone/model.py:639-654",
+    "sunstone@fc17631:backend/src/sunstone/model.py:244-246",
+    "sunstone@fc17631:backend/src/sunstone/model.py:819-826",
+    "sunstone@fc17631:backend/tests/test_keys.py:84-111"
    ]
   },
   {
@@ -382,7 +399,7 @@
     "DeviceObservation.observed_serial_number"
    ],
    "hirdir": [
-    "`items.serial_number` (record); observed serial planned (P-336)",
+    "`items.serial_number` (record); `items.observed_serial_number`, from a tool's report (P-336)",
     "I"
    ],
    "vakr": [
@@ -411,7 +428,8 @@
     "lldp-runner@7f74a82:src/lldp_runner/models.py:153",
     "lab-evidence/karvi/12-identity-across-scenarios.txt",
     "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:26",
-    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:77"
+    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:77",
+    "hirdir@7c991299:src/hirdir/db/models.py:551-556"
    ]
   },
   {
@@ -447,7 +465,7 @@
     "I"
    ],
    "vakr": [
-    "the declared vendor, PID, model name and catalog entry, read-only from hirdir's bundle; the observed PID from ENTITY-MIB, sent to hirdir as observed_pid (ADR-038 phase 1a). The catalog's copy comes in phase 1b",
+    "the declared vendor, PID, model name and catalog entry, read-only from hirdir's bundle; the observed PID from ENTITY-MIB, sent to hirdir as observed_pid (ADR-038 phase 1a). The model recognized from the catalog's copy, with a difference from hirdir's catalog entry marked (ADR-038 phase 1b)",
     "I"
    ],
    "sunstone": [
@@ -458,7 +476,7 @@
     "`system.manufacturer`, `system.model` (observed)",
     "I"
    ],
-   "mapping": "sunstone's platform maps to pid only by hand: it is free text. SI-04 keeps platform as sunstone's own label and adds hirdir's fields.",
+   "mapping": "sunstone's platform maps to pid only by hand: it is free text. SI-04 adds hirdir's fields. sunstone is to rename its platform to model, since platform is the operating system family in hirdir, karvi and the contract (the Architect, 2026-12-20).",
    "tags": [
     "homonym",
     "lossy"
@@ -468,14 +486,20 @@
     "lab-evidence/sunstone/02b-device-exa-before.json",
     "sunstone@1e437de:docs/DECISIONS.md:178-189",
     "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:19-22",
-    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:75-76"
+    "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:75-76",
+    "vakr@caf9f2e:tests/unit/query/test_query_hardware_model.py:96-119"
    ]
   },
   {
    "id": "device.platform_os",
-   "concept": "Operating system family",
+   "concept": "Platform: the operating system family",
    "canonical": [
-    "Device.os_family"
+    "Device.platform",
+    "CatalogEntry.platform"
+   ],
+   "hirdir": [
+    "`catalog_entries.platform`, the model's usual platform, and `items.platform`, an item's own; written on each entry, and on each device as its own else its model's (P-393)",
+    "P"
    ],
    "karvi": [
     "CSV `platform`, normalized to a built-in name such as `cisco_ios` (`cisco_iosxe` and `cisco_xe` read as `cisco_ios`); drives commands",
@@ -485,7 +509,7 @@
     "`system.version` from sysDescr (version, not family)",
     "I"
    ],
-   "mapping": "Same word, other meaning: karvi's platform is the OS family; sunstone's platform is the model. No inventory holds the OS family, so karvi cannot take its inventory from hirdir until one does (decision D-10).",
+   "mapping": "Decided 2026-12-20 (D-10): the platform is the operating system family, as NetBox, Nautobot, Nornir and karvi name it. hirdir's catalog holds each model's usual platform, and a device has its own where it differs. karvi's CSV platform takes it as it is, once hirdir writes it. Same word, other meaning: sunstone's platform is the model, until sunstone renames it model (the Architect, 2026-12-20).",
    "tags": [
     "homonym",
     "gap"
@@ -510,7 +534,7 @@
     "`devices[].role` (`wan-edge`, `core`, `distribution`, `access`; required)",
     "I"
    ],
-   "mapping": "sunstone's role stays its own, worked out from function by a table in its settings (SI-04). The mapping is lossy: hirdir's lists are open, sunstone's has four values.",
+   "mapping": "sunstone's role stays its own, worked out from function by a table in its settings (SI-04). The mapping is lossy: hirdir's lists are open, sunstone's has four values. Until SI-04, `sunstone import` uses a fixed table: `core` makes core, `aggregation` distribution, and `edge` or `wan` wan-edge. Any other function, or none, makes access, and the import says so.",
    "tags": [
     "lossy",
     "local"
@@ -518,7 +542,11 @@
    "evidence": [
     "hirdir@8445eec:src/hirdir/db/models.py:266-267",
     "sunstone@1e437de:docs/DECISIONS.md:182-186",
-    "hirdir@8445eec:src/hirdir/domain/choices.py:27-39"
+    "hirdir@8445eec:src/hirdir/domain/choices.py:27-39",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:46-52",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:338-346",
+    "sunstone@fc17631:backend/tests/test_bundle.py:235-241",
+    "sunstone@fc17631:backend/tests/test_bundle.py:318-327"
    ]
   },
   {
@@ -569,24 +597,38 @@
     "CatalogEntry.sys_object_ids"
    ],
    "hirdir": [
-    "`vendors` {`name`, `aliases`, `enterprise_number`}; `catalog_entries` {`pid`, `pid_aliases`, `model_name`, `kind`, `type`, `function`, `sys_object_ids`} (P-337); the bundle's catalog is planned",
-    "P"
+    "`vendors` {`id`, `hid`, `name`, `aliases`, `enterprise_number`} and `catalog_entries` {`id`, `hid`, `vendor_id`, `pid`, `pid_aliases`, `model_name`, `kind`, `type`, `function`, `sys_object_ids`} in every bundle since 0.9.28, contract 1.2.0 (P-337, P-391): every vendor, and every model that is neither retired nor a draft, one not yet reviewed too. A retired or draft model goes in only where a record of the bundle names it. No cost, date or contact",
+    "I"
    ],
    "vakr": [
-    "a copy in `metadata.db`, and the model recognized from it (ADR-038 phase 1b); a hand-written `/etc/vakr/catalog.toml` where there is no hirdir",
-    "P"
+    "a copy in `metadata.db` (`catalog_vendor`, `catalog_entry`, metadata migration 0019), replaced from each bundle that holds a catalog, and the model recognized from it by PID, then a PID alias, then `sysObjectID`, never by a guess (ADR-038 phase 1b). A hand-written `/etc/vakr/catalog.toml`, for a vakr without hirdir, is proposed in ADR-038 and not built",
+    "I"
    ],
    "sunstone": [
-    "`kind`, `type` from the catalog (SI-04)",
+    "`kind`, `type` from the catalog (SI-04); until then its import passes the bundle's catalog over",
     "P"
    ],
-   "mapping": "Decided 2026-12-17 (D-21): the catalog comes in the bundle, not from hirdir's API. hirdir's exporter writes it whole, every vendor and model in use, also for one audience: a device may be seen as a model that its record does not name. A consumer that reads no catalog passes it over.",
+   "mapping": "Decided 2026-12-17 (D-21): the catalog comes in the bundle, not from hirdir's API. hirdir writes it whole in every bundle since 0.9.28, also in a bundle for one audience: a device may be seen as a model that its record does not name. The catalog has no tombstones, so a reader replaces its whole copy from each bundle. A consumer that reads no catalog passes it over, as sunstone does until SI-04.",
    "tags": [
     "gap"
    ],
    "evidence": [
     "hirdir@8445eec:docs/decisions.md:548",
-    "vakr@e72b2de:docs/adr/ADR-038-observed-hardware-and-object-sets.md:56-74"
+    "vakr@e72b2de:docs/adr/ADR-038-observed-hardware-and-object-sets.md:56-74",
+    "hirdir@53c7cfe8:src/hirdir/io/bundle.py:74",
+    "hirdir@53c7cfe8:src/hirdir/io/bundle.py:87-89",
+    "hirdir@53c7cfe8:src/hirdir/io/bundle.py:810-829",
+    "hirdir@53c7cfe8:tests/acceptance/test_integration_scenarios.py:1560-1643",
+    "hirdir@53c7cfe8:docs/decisions.md:602",
+    "hirdir@53c7cfe8:docs/integrations.md:196-212",
+    "sunstone@fc17631:docs/DECISIONS.md:400-404",
+    "vakr@caf9f2e:src/vakr/adapters/sqlite/metadata/sql/0019_model_catalog.sql:14",
+    "vakr@caf9f2e:src/vakr/adapters/sqlite/metadata/sql/0019_model_catalog.sql:23",
+    "vakr@caf9f2e:src/vakr/inventory/source/catalog.py:110-143",
+    "vakr@caf9f2e:src/vakr/inventory/source/catalog.py:146-170",
+    "vakr@caf9f2e:src/vakr/domain/model_catalog.py:155-183",
+    "vakr@caf9f2e:tests/unit/inventory/test_source_catalog.py:198-218",
+    "vakr@caf9f2e:tests/unit/domain/test_model_catalog.py:33-83"
    ]
   },
   {
@@ -596,18 +638,18 @@
     "Device.admin_state"
    ],
    "hirdir": [
-    "`expected_online`, `lifecycle_state`, `disposition`",
+    "`expected_online`, `lifecycle_state`, `disposition`; `watch` (`full`, `ping`) for an item expected online (P-389)",
     "I"
    ],
    "vakr": [
-    "`device.admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), worked out from `own_admin_state` and `source_admin_state`. `source_admin_state` takes `ping` from vakr's next release",
+    "`device.admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), worked out from `own_admin_state` and `source_admin_state`. `source_admin_state` takes `ping` since vakr 0.12.0",
     "I"
    ],
    "sunstone": [
-    "`devices[].priority: ignored` is the nearest",
+    "`devices[].priority: ignored` is the nearest. `sunstone import` (SI-09) sets it for `maintenance` and `disabled`. It counts `enabled` and `ping` as usual, and marks `ping` with `ping_only: true`: the device gives no port readings, and its links show as not monitored. It leaves out a device whose `admin_state` is `retired`",
     "I"
    ],
-   "mapping": "vakr's names. hirdir's intent maps by the table on its Integrations page; sunstone shows a device that is not enabled as ignored. Decided 2026-12-17 (D-20): `ping` watches by ICMP alone, with SNMP polling stopped; hirdir's table gains an intent for it in its next release. A tool's own state goes in DeviceObservation.own_admin_state.",
+   "mapping": "vakr's names. hirdir's intent maps by the table on its Integrations page. Decided 2026-12-17 (D-20): `ping` watches by ICMP alone, with SNMP polling stopped; hirdir gives it from 0.9.27 for an item expected online whose Watch is Ping only. Decided 2026-12-18 (D-22): sunstone counts a device in `ping` as usual, and ignores only `maintenance` and `disabled`. A tool's own state goes in DeviceObservation.own_admin_state. sunstone's import does so since milestone 37 (not released).",
    "tags": [
     "alias",
     "lossy"
@@ -618,7 +660,16 @@
     "sunstone@1e437de:docs/DECISIONS.md:248-249",
     "vakr@0734789:src/vakr/domain/inventory.py:141",
     "vakr@3ab69ab:src/vakr/domain/enums.py:27-34",
-    "vakr@3ab69ab:src/vakr/adapters/sqlite/metadata/sql/0016_state_layers.sql:34"
+    "vakr@3ab69ab:src/vakr/adapters/sqlite/metadata/sql/0016_state_layers.sql:34",
+    "hirdir@7c991299:src/hirdir/db/models.py:544-545",
+    "hirdir@7c991299:src/hirdir/io/bundle.py:174-181",
+    "hirdir@7c991299:docs/decisions.md:600",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:351-363",
+    "sunstone@fc17631:backend/src/sunstone/model.py:255-261",
+    "sunstone@fc17631:backend/tests/test_bundle.py:295-304",
+    "sunstone@fc17631:backend/tests/test_bundle.py:521-539",
+    "sunstone@fc17631:frontend/src/lib/live.test.ts:85",
+    "sunstone@fc17631:docs/DECISIONS.md:368-372"
    ]
   },
   {
@@ -628,23 +679,24 @@
     "DeviceObservation.own_admin_state"
    ],
    "hirdir": [
-    "none yet: its next release reads it from vakr's report and shows it beside its own intent",
-    "P"
+    "`registrations.own_admin_state`: kept on the device's registration with the tool, from its report, and shown only, beside hirdir's own intent (P-389)",
+    "I"
    ],
    "vakr": [
-    "`device.own_admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), set in vakr by its people. vakr's report to hirdir sends it from vakr's next release, once hirdir's bundle is 1.1.0 or later",
+    "`device.own_admin_state` (`enabled`, `maintenance`, `ping`, `disabled`, `retired`), set in vakr by its people. vakr's report to hirdir sends it since 0.12.0, once hirdir's bundle is 1.1.0 or later",
     "I"
    ],
    "mapping": "vakr's names. Decided 2026-12-17 (D-20): a person in vakr sets the device's state, whatever its source, and vakr reports it, so hirdir shows all five. It never changes hirdir's record. hirdir 0.9.26 and earlier refuse a report file with a column they don't know, and 0.9.27 takes it. So vakr sends it only when hirdir's bundle says 1.1.0 or later.",
-   "tags": [
-    "gap"
-   ],
+   "tags": [],
    "evidence": [
     "vakr@3ab69ab:src/vakr/adapters/sqlite/metadata/sql/0016_state_layers.sql:32",
     "vakr@3ab69ab:src/vakr/inventory/source/report.py:40-42",
     "vakr@3ab69ab:src/vakr/inventory/source/report.py:66-83",
     "vakr@3ab69ab:src/vakr/inventory/source/report.py:171-183",
-    "hirdir@19f4bec7:src/hirdir/io/files.py:68-80"
+    "hirdir@19f4bec7:src/hirdir/io/files.py:68-80",
+    "hirdir@7c991299:src/hirdir/db/models.py:982-983",
+    "hirdir@7c991299:src/hirdir/domain/systems.py:558-566",
+    "hirdir@7c991299:docs/integrations.md:335-351"
    ]
   },
   {
@@ -665,14 +717,14 @@
     "I"
    ],
    "sunstone": [
-    "a record left out of the file is gone",
+    "a record left out of the topology file is gone. `sunstone import` (SI-09) ends a record only by a tombstone, `record_status: retired` or `admin_state: retired`. It leaves drafts out, and keeps and names a record that a bundle leaves out",
     "I"
    ],
    "karvi": [
     "a row left out of the CSV is gone",
     "I"
    ],
-   "mapping": "vakr never deletes: database triggers refuse it. hirdir retires records, but an Admin may delete an item, a group and some other records made by mistake (P-227); the audit trail keeps the deletion, and the producer sends a tombstone with reason `deleted`. sunstone and karvi lose a record that leaves their file, so a consumer adapter must turn a tombstone into 'leave it out' for them.",
+   "mapping": "vakr never deletes: database triggers refuse it. hirdir retires records, but an Admin may delete an item, a group and some other records made by mistake (P-227); the audit trail keeps the deletion, and the producer sends a tombstone with reason `deleted`. karvi loses a record that leaves its file, so a consumer adapter must turn a tombstone into 'leave it out' for it. sunstone's import does that itself since milestone 37: only a tombstone or a retired record ends a record, and one that a bundle leaves out is kept and named.",
    "tags": [
     "lossy"
    ],
@@ -680,7 +732,11 @@
     "hirdir@8445eec:src/hirdir/db/models.py:590",
     "vakr@e72b2de:src/vakr/adapters/sqlite/metadata/sql/0001_initial.sql:197-211",
     "sunstone@1e437de:backend/src/sunstone/loader.py:15-36",
-    "hirdir@8445eec:src/hirdir/api/items.py:125-139"
+    "hirdir@8445eec:src/hirdir/api/items.py:125-139",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:217-228",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:569-594",
+    "sunstone@fc17631:backend/tests/test_bundle.py:330-372",
+    "sunstone@fc17631:backend/tests/test_bundle.py:649-661"
    ]
   },
   {
@@ -698,6 +754,10 @@
     "from hirdir: the same device `id`, with the new `hid`; without hirdir: a MAC change note in identity history",
     "I"
    ],
+   "sunstone": [
+    "`devices[].replaces`, copied from the bundle; what was saved under an old HID moves to the new one (SI-01, D-03)",
+    "I"
+   ],
    "karvi": [
     "SSH host key change (`host_key_changed`, exit 101)",
     "I"
@@ -706,7 +766,7 @@
     "graph key changes with the serial",
     "I"
    ],
-   "mapping": "The contract keeps the node's continuity: the new record lists the old HIDs in replaces. hirdir moves the vakr registration to the new item (P-332, built in 0.9.20).",
+   "mapping": "The contract keeps the node's continuity: the new record lists the old HIDs in replaces. hirdir moves the vakr registration to the new item (P-332, built in 0.9.20). sunstone's import copies replaces, and its saved state follows (milestone 37).",
    "tags": [
     "identity",
     "gap"
@@ -715,7 +775,11 @@
     "lab-evidence/hirdir/04-preview-tool-row-by-external-id-after-replacement.json",
     "lab-evidence/vakr/49-api-identity-history-after-replacement.json",
     "lab-evidence/lldp-runner/14-graph-keys-by-run.txt",
-    "vakr@0734789:src/vakr/inventory/source/want_devices.py:132"
+    "vakr@0734789:src/vakr/inventory/source/want_devices.py:132",
+    "sunstone@fc17631:backend/src/sunstone/model.py:247-249",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:364",
+    "sunstone@fc17631:backend/tests/test_keys.py:249-267",
+    "sunstone@fc17631:backend/tests/test_bundle.py:776-798"
    ]
   },
   {
@@ -872,7 +936,7 @@
    ],
    "hirdir": [
     "`catalog_entries.sys_object_ids` (P-337)",
-    "P"
+    "I"
    ],
    "mapping": "Observed, never a key. A sysName that differs from the record's hostname is a finding: the switch that still sends its old name is one of sunstone's simulated drifts. vakr keeps sysName and sysObjectID from discovery, and compares sysName at the first match: its first label with the host name and the whole name with the FQDN, a proposal that a person confirms (ADR-038).",
    "tags": [
@@ -881,7 +945,8 @@
    "evidence": [
     "vakr@e72b2de:src/vakr/query/detail.py:10-12",
     "lldp-runner@7f74a82:src/lldp_runner/state.py:216",
-    "vakr@784ece4:src/vakr/inventory/source/fits.py:115-130"
+    "vakr@784ece4:src/vakr/inventory/source/fits.py:115-130",
+    "hirdir@7c991299:src/hirdir/db/models.py:269-272"
    ],
    "vakr": [
     "the system group, kept with its history; sysName compared at the first match (ADR-038 phase 1a)",
@@ -904,10 +969,10 @@
     "I"
    ],
    "sunstone": [
-    "`sites[].code` (the code is the key)",
+    "`sites[].hid` where it has one, else `sites[].code` (`record_key`, SI-01)",
     "I"
    ],
-   "mapping": "As for devices: id is the producer's key, hid the shared one. Without hirdir, the site code is the fallback match key.",
+   "mapping": "As for devices: id is the producer's key, hid the shared one. Without hirdir, the site code is the fallback match key. sunstone keys a site by its hid, else by its code, since milestone 37.",
    "tags": [
     "identity"
    ],
@@ -915,7 +980,9 @@
     "hirdir@8445eec:src/hirdir/api/records.py:507",
     "vakr@e72b2de:src/vakr/api/schemas_sites.py:107",
     "lab-evidence/sunstone/02-api-topology-before.json",
-    "vakr@0734789:src/vakr/domain/inventory.py:102"
+    "vakr@0734789:src/vakr/domain/inventory.py:102",
+    "sunstone@fc17631:backend/src/sunstone/model.py:656-683",
+    "sunstone@fc17631:backend/tests/test_keys.py:114-130"
    ]
   },
   {
@@ -1026,12 +1093,11 @@
     "I"
    ],
    "sunstone": [
-    "`sites[].lat`, `lon` (float; required)",
+    "`sites[].latitude`, `longitude` (float; optional, both or neither; SI-02)",
     "I"
    ],
-   "mapping": "Alias in sunstone (lat, lon; SI-02 renames them and makes them optional). hirdir's API text and CSV apostrophe must be parsed to numbers. A site without coordinates is left off sunstone's map (SI-09). vakr has no coordinates: its file and its API refuse latitude and longitude (lab 02, 07).",
+   "mapping": "sunstone took the names latitude and longitude in 0.15.0, and made them optional (SI-02). hirdir's API text and CSV apostrophe must be parsed to numbers. sunstone places a site without coordinates by its US address where that gives a position, else on a ring on its map, marked \"Needs location\". vakr has no coordinates: its file and its API refuse latitude and longitude (lab 02, 07).",
    "tags": [
-    "alias",
     "unit",
     "constraint"
    ],
@@ -1039,7 +1105,10 @@
     "hirdir@8445eec:src/hirdir/db/models.py:401-402",
     "lab-evidence/hirdir/02-export-sites.csv",
     "lab-evidence/vakr/07-api-site-extra-keys.txt",
-    "sunstone@1e437de:backend/src/sunstone/model.py:134-144"
+    "sunstone@1e437de:backend/src/sunstone/model.py:134-144",
+    "sunstone@fc17631:backend/src/sunstone/model.py:176-202",
+    "sunstone@fc17631:backend/tests/test_model.py:94-111",
+    "sunstone@fc17631:docs/DECISIONS.md:112"
    ]
   },
   {
@@ -1079,8 +1148,8 @@
     "Site.time_zone"
    ],
    "hirdir": [
-    "`sites.time_zone` (P-339; a file with the column is refused today)",
-    "P"
+    "`sites.time_zone` (IANA; blank is the `time_zone` setting; P-339)",
+    "I"
    ],
    "vakr": [
     "`site.time_zone` (IANA; information only)",
@@ -1099,7 +1168,9 @@
     "vakr@e72b2de:src/vakr/api/schemas_sites.py:111",
     "sunstone@1e437de:backend/src/sunstone/model.py:142-144",
     "sunstone@1e437de:frontend/src/lib/time.svelte.ts:1-30",
-    "vakr@0734789:src/vakr/domain/inventory.py:97"
+    "vakr@0734789:src/vakr/domain/inventory.py:97",
+    "hirdir@7c991299:src/hirdir/db/models.py:412-413",
+    "hirdir@7c991299:src/hirdir/io/bundle.py:149-151"
    ]
   },
   {
@@ -1178,8 +1249,8 @@
     "I"
    ],
    "hirdir": [
-    "no interfaces; `circuit_devices.interface` planned (P-330)",
-    "P"
+    "no interfaces; the port a circuit lands on is `circuit_devices.interface` (P-330)",
+    "I"
    ],
    "mapping": "vakr owns interface records. Across projects the match key is (device, name_key); vakr's id is the record key.",
    "tags": [
@@ -1189,7 +1260,8 @@
     "vakr@e72b2de:tool-blueprint.md:695",
     "lab-evidence/vakr/45-api-identity-history-after-renumber.json",
     "sunstone@1e437de:backend/src/sunstone/model.py:179-184",
-    "lldp-runner@7f74a82:src/lldp_runner/topology_graph.py:1283-1292"
+    "lldp-runner@7f74a82:src/lldp_runner/topology_graph.py:1283-1292",
+    "hirdir@7c991299:src/hirdir/db/models.py:1184-1187"
    ]
   },
   {
@@ -1210,8 +1282,8 @@
     "I"
    ],
    "hirdir": [
-    "`circuit_devices.interface` (P-330; refused today, lab 01c)",
-    "P"
+    "`circuit_devices.interface`, as typed (P-330)",
+    "I"
    ],
    "lldp-runner": [
     "`local_interface` (short form) and `local_interface_raw`",
@@ -1224,7 +1296,9 @@
    "evidence": [
     "vakr@e72b2de:src/vakr/api/schemas.py:231",
     "lab-evidence/sunstone/02c-link-circuit-before.json",
-    "lab-evidence/hirdir/01c-import-circuit-devices-with-interface-refused.json"
+    "lab-evidence/hirdir/01c-import-circuit-devices-with-interface-refused.json",
+    "hirdir@7c991299:src/hirdir/db/models.py:1184-1186",
+    "hirdir@7c991299:src/hirdir/io/bundle.py:721-724"
    ]
   },
   {
@@ -1234,8 +1308,8 @@
     "Interface.name_key"
    ],
    "hirdir": [
-    "P-331 form: expand short types to full",
-    "P"
+    "`circuit_devices.interface_key`: the P-331 form, short types expanded to full",
+    "I"
    ],
    "vakr": [
     "`interface_key`: the rule and the table of `interface-names.json`, without its proposed forms",
@@ -1259,7 +1333,9 @@
     "vakr@e72b2de:src/vakr/discovery/reconcile/evidence.py:55-86",
     "lab-evidence/sunstone/07-probe-names-ports-live.json",
     "lldp-runner@7f74a82:src/lldp_runner/collectors/interfaces.py:62-108",
-    "vakr@0734789:src/vakr/inventory/interface_names.py:64"
+    "vakr@0734789:src/vakr/inventory/interface_names.py:64",
+    "hirdir@7c991299:src/hirdir/db/models.py:1184-1187",
+    "hirdir@7c991299:src/hirdir/domain/circuit_records.py:1261-1265"
    ]
   },
   {
@@ -1422,10 +1498,10 @@
     "I"
    ],
    "sunstone": [
-    "none: a circuit is a link's block, named by its enterprise CID at the A side, else the carrier's CID at the A side",
-    "V"
+    "`circuit.circuit_hid` on the circuit of each link drawn from hirdir (SI-01); a circuit written by hand has none, and is named by its `enterprise_circuit_id`",
+    "I"
    ],
-   "mapping": "Only hirdir has circuit records. In vakr the interfaces at the two ends carry the same key. A circuit typed in vakr, and one in sunstone, has none: a producer adapter builds the record from the annotations or the link.",
+   "mapping": "Only hirdir has circuit records. In vakr the interfaces at the two ends carry the same key; in sunstone, each link drawn from the circuit carries it (milestone 37). A circuit typed by hand in vakr or sunstone has none: a producer adapter builds the record from the annotations or the link.",
    "tags": [
     "identity",
     "gap"
@@ -1434,7 +1510,11 @@
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:268",
     "lab-evidence/vakr/25-api-wan-circuits.json",
     "sunstone@1e437de:backend/src/sunstone/model.py:1616-1631",
-    "vakr@0734789:src/vakr/domain/interfaces.py:117"
+    "vakr@0734789:src/vakr/domain/interfaces.py:117",
+    "sunstone@fc17631:backend/src/sunstone/model.py:338-341",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:419-424",
+    "sunstone@fc17631:backend/tests/test_keys.py:57-67",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-287"
    ],
    "vakr": [
     "`circuit_hid` on each interface where the circuit lands",
@@ -1452,20 +1532,18 @@
     "I"
    ],
    "sunstone": [
-    "`links[].enterprise_cid` {`a`, `z`} (one value per side; not unique)",
+    "`circuit.enterprise_circuit_id` (one value for the whole circuit), copied from hirdir by `sunstone import`",
     "I"
    ],
-   "mapping": "sunstone's two sides collapse to one (the owner's answer of 2026-11-26): lossy where a and z differ. vakr keeps it since 0.8.0.",
-   "tags": [
-    "alias",
-    "lossy",
-    "gap"
-   ],
+   "mapping": "One value for the whole circuit (the owner's answer of 2026-11-26): sunstone gave up its two sides in 0.15.0 (SI-03). vakr keeps it since 0.8.0.",
+   "tags": [],
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:270",
     "lab-evidence/vakr/27-api-search-enterprise-circuit-id.json",
     "lab-evidence/sunstone/02d-circuit-before.json",
-    "vakr@0734789:src/vakr/domain/interfaces.py:127"
+    "vakr@0734789:src/vakr/domain/interfaces.py:127",
+    "sunstone@fc17631:backend/src/sunstone/model.py:344-345",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-287"
    ],
    "vakr": [
     "`enterprise_circuit_id` on the interface",
@@ -1488,18 +1566,19 @@
     "I"
    ],
    "sunstone": [
-    "`circuit.provider`; on-call `carriers[].provider`",
+    "`circuit.carrier`, `circuit.carrier_hid` (SI-03, SI-01); on-call `carriers[].carrier`",
     "I"
    ],
-   "mapping": "Alias in sunstone: provider becomes carrier (SI-03). vakr renamed its own in 0.8.0.",
-   "tags": [
-    "alias"
-   ],
+   "mapping": "Direct. sunstone renamed provider to carrier in 0.15.0 (SI-03), and takes carrier_hid from hirdir since milestone 37 (SI-01). vakr renamed its own in 0.8.0.",
+   "tags": [],
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:293",
     "vakr@e72b2de:src/vakr/api/schemas.py:244",
     "sunstone@1e437de:backend/src/sunstone/oncall.py:175-180",
-    "vakr@0734789:src/vakr/domain/interfaces.py:119"
+    "vakr@0734789:src/vakr/domain/interfaces.py:119",
+    "sunstone@fc17631:backend/src/sunstone/model.py:336-341",
+    "sunstone@fc17631:backend/src/sunstone/oncall.py:175-178",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-287"
    ]
   },
   {
@@ -1511,7 +1590,7 @@
     "CircuitCarrier.side"
    ],
    "hirdir": [
-    "`carrier_circuit_number`; other carriers' `circuit_number` (rename to carrier_circuit_id: P-340)",
+    "`circuits.carrier_circuit_id`; a segment's `circuit_carriers.carrier_circuit_id`, with its `side` (P-340, P-347)",
     "I"
    ],
    "vakr": [
@@ -1519,20 +1598,22 @@
     "I"
    ],
    "sunstone": [
-    "`circuit.circuit_id` {`a`, `z`}",
+    "`circuit.carrier_circuit_id` (one value); an ID of one side goes in `carriers[]` with its `side`",
     "I"
    ],
-   "mapping": "Same word, other meaning: sunstone's circuit_id is the carrier's ID, not a circuit key. A side-specific ID goes to carriers[] with its side (P-338).",
-   "tags": [
-    "homonym",
-    "alias"
-   ],
+   "mapping": "Direct. sunstone renamed its circuit_id, which held the carrier's ID, to carrier_circuit_id in 0.15.0 (SI-03). A side-specific ID goes to carriers[] with its side (hirdir's P-347), in sunstone too.",
+   "tags": [],
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:294",
     "lab-evidence/hirdir/01b-import-circuits-with-carrier_circuit_id-refused.json",
     "vakr@e72b2de:src/vakr/api/schemas.py:245",
     "lab-evidence/sunstone/02d-circuit-before.json",
-    "vakr@0734789:src/vakr/domain/decides.py:49"
+    "vakr@0734789:src/vakr/domain/decides.py:49",
+    "hirdir@7c991299:src/hirdir/db/models.py:1100",
+    "hirdir@7c991299:src/hirdir/db/models.py:1136-1137",
+    "sunstone@fc17631:backend/src/sunstone/model.py:317-328",
+    "sunstone@fc17631:backend/src/sunstone/model.py:342-343",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-287"
    ]
   },
   {
@@ -1545,19 +1626,24 @@
     "CircuitCarrier.role"
    ],
    "hirdir": [
-    "`circuit_carriers` {`vendor`, `role`, `circuit_number`, `priority`}; `side` planned (P-338)",
+    "`circuit_carriers` {`vendor_hid`, `role`, `side`, `carrier_circuit_id`, `priority`}: the segments of a circuit's path (P-347). Its bundle names the primary carrier alone",
     "I"
    ],
    "sunstone": [
-    "`carriers[]` (SI-03)",
-    "P"
+    "`circuit.carriers[]` {`carrier`, `carrier_hid`, `role`, `side`, `carrier_circuit_id`}, in no order (SI-03, SI-01); the import copies them where a bundle holds them",
+    "I"
    ],
-   "mapping": "vakr takes the primary carrier alone, in `carrier` (decided 2026-12-12). Direct in sunstone once built.",
+   "mapping": "vakr takes the primary carrier alone, in `carrier` (decided 2026-12-12). sunstone holds the list since 0.15.0 (SI-03). hirdir's bundle names the primary carrier alone, so sunstone's import gets no other carrier from it.",
    "tags": [
     "gap"
    ],
    "evidence": [
-    "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:83-96"
+    "hirdir@8445eec:src/hirdir/api/circuit_schemas.py:83-96",
+    "hirdir@7c991299:src/hirdir/db/models.py:1122-1141",
+    "hirdir@7c991299:src/hirdir/io/bundle.py:683-685",
+    "sunstone@fc17631:backend/src/sunstone/model.py:317-328",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:426-436",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-287"
    ]
   },
   {
@@ -1575,10 +1661,10 @@
     "I"
    ],
    "sunstone": [
-    "`circuit.type` (`carrier`, `cross-connect`)",
+    "`circuit.circuit_type`, a value of hirdir's list, copied by `sunstone import`; its own `circuit.type` (`carrier`, `cross-connect`) beside it",
     "I"
    ],
-   "mapping": "Same word, other meaning: sunstone's type says who provides it, not the service. It stays sunstone's own (SI-03).",
+   "mapping": "sunstone holds hirdir's circuit_type since 0.15.0 (SI-03). Its own type is another thing: it says who provides the circuit, not the service, and it stays sunstone's own.",
    "tags": [
     "homonym",
     "local"
@@ -1587,7 +1673,10 @@
     "hirdir@8445eec:src/hirdir/db/models.py:994",
     "sunstone@1e437de:backend/src/sunstone/model.py:251-266",
     "hirdir@8445eec:src/hirdir/domain/choices.py:27-39",
-    "vakr@0734789:src/vakr/domain/interfaces.py:107"
+    "vakr@0734789:src/vakr/domain/interfaces.py:107",
+    "sunstone@fc17631:backend/src/sunstone/model.py:346-347",
+    "sunstone@fc17631:backend/src/sunstone/model.py:358-360",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-287"
    ]
   },
   {
@@ -1599,18 +1688,18 @@
     "Circuit.up_mbps"
    ],
    "hirdir": [
-    "`port_mbps`, `down_mbps`, `up_mbps` (hundredths of Mb/s; API text \"1000.00\"; blank = port speed). Its text says down is the rate toward the A side; that changes in its next release",
+    "`port_mbps`, `down_mbps`, `up_mbps` (hundredths of Mb/s; API text \"1000.00\"; blank = port speed). No side since 0.9.27 (P-388)",
     "I"
    ],
    "vakr": [
-    "`port_mbps`, `down_mbps`, `up_mbps`, read as hirdir gives them, with no turn at the Z end; a blank direction is the port speed; stored in bit/s. From vakr's next release",
+    "`port_mbps`, `down_mbps`, `up_mbps`, read as hirdir gives them, with no turn at the Z end; a blank direction is the port speed; stored in bit/s. Since vakr 0.10.0",
     "I"
    ],
    "sunstone": [
-    "`links[].speed_mbps` (integer)",
+    "`circuit.port_mbps`, `down_mbps`, `up_mbps` (two decimals as written, no side), copied as hirdir gives them; the link's own `speed_mbps` (integer) is the port speed rounded up, else the higher rate, else 1000",
     "I"
    ],
-   "mapping": "Unit: vakr stores bit/s and shows Mb/s. Its one contracted_bps became down_mbps and up_mbps in 0.8.0. Decided 2026-12-12 (D-06): vakr measures utilization against these rates, in each direction. Decided 2026-12-16 (D-19): a rate has no side. down_mbps is what the interface at each end receives, and up_mbps what it sends; a blank rate is the port speed.",
+   "mapping": "Unit: vakr stores bit/s and shows Mb/s. Its one contracted_bps became down_mbps and up_mbps in 0.8.0. Decided 2026-12-12 (D-06): vakr measures utilization against these rates, in each direction. Decided 2026-12-16 (D-19): a rate has no side. down_mbps is what the interface at each end receives, and up_mbps what it sends; a blank rate is the port speed. sunstone's import copies the rates (milestone 37). Where a circuit gives no port speed and no rate, it draws the link at 1000 Mb/s and names the circuit, and `sunstone check` warns of it.",
    "tags": [
     "unit",
     "lossy"
@@ -1624,7 +1713,13 @@
     "vakr@6d4f9b2:docs/adr/ADR-037-inventory-from-hirdir.md:145-151",
     "vakr@0734789:src/vakr/domain/circuits.py:38",
     "vakr@6d4f9b2:src/vakr/logic/circuit_capacity.py:92-135",
-    "vakr@6d4f9b2:src/vakr/inventory/source/landings.py:152-178"
+    "vakr@6d4f9b2:src/vakr/inventory/source/landings.py:152-178",
+    "hirdir@7c991299:docs/integrations.md:174-179",
+    "sunstone@fc17631:backend/src/sunstone/model.py:350-357",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:437-447",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:466-483",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-292",
+    "sunstone@fc17631:backend/tests/test_bundle.py:309-315"
    ]
   },
   {
@@ -1648,14 +1743,14 @@
     "I"
    ],
    "vakr": [
-    "no side of its own: the circuit is written on the interface of each end, with the same rates at both. From vakr's next release",
+    "no side of its own: the circuit is written on the interface of each end, with the same rates at both. Since vakr 0.10.0",
     "I"
    ],
    "sunstone": [
-    "link ends `a` and `b` {`device`, `interface`}",
+    "link ends `a` and `b` {`device`, `interface`}. The import draws a link from each device on the A side that has a port: to the Z side's main device, into its carrier network, or to an external node named by its note",
     "I"
    ],
-   "mapping": "hirdir's sides are places plus devices; sunstone's are ports. The contract holds both on each end. Where hirdir has several devices on one side, the first goes in device_id and the rest in other_devices. A hirdir group that is not one device is sent as its members.",
+   "mapping": "hirdir's sides are places plus devices; sunstone's are ports. The contract holds both on each end. Where hirdir has several devices on one side, the first goes in device_id and the rest in other_devices. A hirdir group that is not one device is sent as its members. Between two devices, sunstone's import draws only the main device of each side, and names each other device it leaves off: the format does not say which device pairs with which (the owner, 2026-12-19).",
    "tags": [
     "gap"
    ],
@@ -1664,7 +1759,10 @@
     "hirdir@8445eec:src/hirdir/db/models.py:1079-1096",
     "lab-evidence/hirdir/02-api-circuit.json",
     "lab-evidence/sunstone/02c-link-circuit-before.json",
-    "vakr@6d4f9b2:src/vakr/inventory/source/landings.py:152-178"
+    "vakr@6d4f9b2:src/vakr/inventory/source/landings.py:152-178",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:379-463",
+    "sunstone@fc17631:backend/tests/test_bundle.py:256-267",
+    "sunstone@fc17631:backend/tests/test_bundle.py:664-681"
    ]
   },
   {
@@ -1682,10 +1780,10 @@
     "I"
    ],
    "sunstone": [
-    "`transports[]` {`name`, `kind`, `provider`, `service`}, named by a link's end `{transport: NAME}`",
+    "`transports[]` {`hid`, `name`, `kind`, `carrier`, `service`}, named by a link's end `{transport: NAME}`; the import makes one of each carrier network",
     "I"
    ],
-   "mapping": "Alias: a carrier network is sunstone's transport, and provider becomes carrier (SI-03). sunstone's kind, service and technology have no match in hirdir, and stay its own. hirdir's groups of the kind collection are not shared.",
+   "mapping": "Alias: a carrier network is sunstone's transport (provider became carrier in 0.15.0, SI-03). sunstone's import makes each carrier network a transport, with its hid, since milestone 37: `internet` where no carrier runs it or an Internet circuit ends in it, else `private-wan`. sunstone's kind, service and technology have no match in hirdir, and stay its own. hirdir's groups of the kind collection are not shared.",
    "tags": [
     "alias",
     "gap"
@@ -1694,7 +1792,12 @@
     "hirdir@8445eec:src/hirdir/db/models.py:1008-1011",
     "hirdir@8445eec:src/hirdir/db/models.py:1133-1156",
     "sunstone@1e437de:backend/src/sunstone/model.py:187-193",
-    "sunstone@1e437de:backend/src/sunstone/model.py:442-456"
+    "sunstone@1e437de:backend/src/sunstone/model.py:442-456",
+    "sunstone@fc17631:backend/src/sunstone/model.py:506-520",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:289-297",
+    "sunstone@fc17631:backend/src/sunstone/bundle.py:368-376",
+    "sunstone@fc17631:backend/tests/test_bundle.py:242-250",
+    "sunstone@fc17631:backend/tests/test_bundle.py:530-542"
    ]
   },
   {
@@ -1727,21 +1830,24 @@
     "LinkEnd.interface_id"
    ],
    "sunstone": [
-    "`links[].id` = both ends as `device:interface`, sorted (changes on a rename)",
+    "`links[].id` = both ends, sorted: each end's device key (its `hid`, else its name) and its port in the compared form, such as `KEY:tengigabitethernet1/0/1`; a transport end as `transport:KEY`, an external end by its name (D-12)",
     "I"
    ],
    "lldp-runner": [
     "relationship key (hash); one per observing end",
     "I"
    ],
-   "mapping": "sunstone owns links. Its id changes when a device is renamed, so its overrides on a link stop applying (lab 14). SI-01 keys them by hid.",
+   "mapping": "sunstone owns links. Since milestone 37 a link's id is made of each end's device key and port (SI-01, D-12), so a rename in hirdir keeps it, and saved state under a link id of 0.15.0 moves to the new id when read. A device with no hid still changes its links' ids when it is renamed, and its overrides on them stop applying (lab 14).",
    "tags": [
     "identity"
    ],
    "evidence": [
     "sunstone@1e437de:backend/src/sunstone/model.py:368-397",
     "lab-evidence/sunstone/14-api-overrides-after-rename.json",
-    "lldp-runner@7f74a82:src/lldp_runner/topology_graph.py:1362-1371"
+    "lldp-runner@7f74a82:src/lldp_runner/topology_graph.py:1362-1371",
+    "sunstone@fc17631:backend/src/sunstone/model.py:686-712",
+    "sunstone@fc17631:backend/tests/test_keys.py:137-189",
+    "sunstone@fc17631:backend/tests/test_keys.py:241-247"
    ]
   },
   {

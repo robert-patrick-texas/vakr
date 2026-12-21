@@ -70,7 +70,8 @@ def keyword_service(args: argparse.Namespace, store: Any) -> KeywordService:
         ConfigError: If the configuration is invalid.
     """
     config = load_effective_config(args.config_dir or InstallPaths.from_environment().config_dir)
-    return KeywordService(sqlite_uow_factory(store), SystemClock(), configured(config))
+    keywords = configured(config)
+    return KeywordService(sqlite_uow_factory(store), SystemClock(), lambda: keywords)
 
 
 def keyword_draft(args: argparse.Namespace, base: StoredKeyword | None = None) -> KeywordDraft:

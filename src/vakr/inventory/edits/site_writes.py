@@ -69,7 +69,7 @@ class SiteInUseError(DomainError):
         Raises:
             None
         """
-        super().__init__(f"site {name} still holds {devices} device(s), retired ones included: "
+        super().__init__(f"site {name!r} still holds {devices} device(s), retired ones included: "
                          "move them to another site first, in inventory.toml for a device "
                          "it manages")  # fmt: skip
         self.devices = devices

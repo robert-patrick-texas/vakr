@@ -298,9 +298,9 @@ def test_e43_unknown_fields_are_logged_by_name(
         None
     """
     here = tmp_path / "bundle.json"
-    here.write_bytes(changed("devices.0.platform", "MARK-VALUE"))
+    here.write_bytes(changed("devices.0.model", "MARK-VALUE"))  # platform is known since 1.4.0
     pull(SourceSettings(str(here)), None, None, tmp_path / "state", ManualClock(NOW))
-    assert "devices.platform" in caplog.text
+    assert "devices.model" in caplog.text
     assert "MARK-VALUE" not in caplog.text
 
 

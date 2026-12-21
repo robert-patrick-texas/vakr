@@ -25,7 +25,7 @@ Rendered documentation: <https://robert-patrick-texas.github.io/vakr/>
 | | |
 |---|---|
 | Scale | 100 Cisco IOS XE devices, about 1,600 active interfaces |
-| Protocols | ICMP (5-probe groups) and SNMPv2c |
+| Protocols | ICMP (5-probe groups), SNMPv2c and SNMPv3 |
 | Retention | 30 days at native resolution plus 400 days of 15-minute rollups |
 | Positions | One required; two (east/west) for collection that survives a partition |
 | Platform | Ubuntu 26.04 LTS `.deb`, self-updating from GitHub releases |

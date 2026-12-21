@@ -2,20 +2,16 @@
 
 An interface's identity is an application UUID, never its ``ifIndex``: a
 router reload can renumber every port, and history must follow the circuit,
-not the number (invariant 6). Fields therefore fall into two groups with
-different writers:
+not the number (invariant 6). Fields fall into groups with different writers:
 
 - *observed* attributes come from SNMP discovery (``if_index``, names, MAC,
-  speeds, addresses, and the tags, tier and flags of the description's
-  keywords) and change only through ``InterfaceRepository.update_observed``;
+  speeds, addresses, the tags, tier and flags of the description's keywords),
+  or from the collector's rules (``rule_interest``, E.52), and change only
+  through ``InterfaceRepository.update_observed``;
 - *owned* fields are the operator's (comment, tags, annotation) and change
-  only through ``InterfaceRepository.update`` with an ownership check.
-
-``lifecycle`` and ``inactive_since``, the start of the unbroken INACTIVE or
-STALE period that the ten-day stale clock counts from (LIFE-003), change
-together and only through ``set_lifecycle``. An annotation or tag edit
-moves ``updated_at`` but never the stale clock. Retiring an interface is a
-soft change that keeps every observation and history entry (META-009).
+  only through ``InterfaceRepository.update`` with an ownership check;
+- ``lifecycle`` and ``inactive_since`` (LIFE-003) change together, through ``set_lifecycle``
+  alone. Retiring keeps every observation and history entry (META-009).
 
 Dependencies:
     dataclasses: Frozen, slotted records with ``__post_init__`` invariants.
@@ -59,7 +55,7 @@ MAX_IF_INDEX = 2_147_483_647  # IF-MIB InterfaceIndex is 1..2^31-1
 
 INTERFACE_OBSERVED_FIELDS = (
     "if_index", "if_name", "if_descr", "if_alias", "if_type", "mac", "if_speed", "if_high_speed",
-    "addresses", "description_tags", "from_description",
+    "addresses", "description_tags", "from_description", "rule_interest",
 )  # fmt: skip
 """Fields that discovery writes through ``update_observed``."""
 
@@ -201,6 +197,7 @@ class Interface:
         description_tags: Tags derived from ``ifAlias`` keywords (META-012).
         annotation: Operator circuit and interest metadata.
         from_description: What the keywords in ``ifAlias`` say (META-012).
+        rule_interest: The tier that policy rules give, or ``None`` (META-012, E.52).
         inactive_since: Start of the unbroken INACTIVE/STALE period (UTC); set
             exactly while ``lifecycle`` is INACTIVE or STALE (LIFE-003).
         version: Optimistic-concurrency version.
@@ -226,6 +223,7 @@ class Interface:
     description_tags: frozenset[TagId] = frozenset()
     annotation: InterfaceAnnotation = field(default_factory=InterfaceAnnotation)
     from_description: FromDescription = field(default_factory=FromDescription)
+    rule_interest: InterestClass | None = None
     inactive_since: datetime | None = None
     version: int = 1
 
@@ -256,6 +254,7 @@ class Interface:
         require_uuid_set(self.description_tags, "description_tags")
         require_instance(self.annotation, InterfaceAnnotation, "annotation")
         require_instance(self.from_description, FromDescription, "from_description")
+        require_enum(self.rule_interest, InterestClass, "rule_interest", optional=True)
         require_utc(self.created_at, "created_at")
         require_utc(self.updated_at, "updated_at")
         require_order(self.created_at, self.updated_at, "updated_at")
@@ -269,7 +268,7 @@ class Interface:
 
     @property
     def interest(self) -> InterestClass:
-        """The tier that counts: the mark, else the description's, else Other (E.42 #2, E.48).
+        """The tier that counts: the mark, a keyword, a rule, else Other (E.42 #2, E.48, E.52).
 
         Args:
             None
@@ -280,8 +279,9 @@ class Interface:
         Raises:
             None
         """
-        circuit = self.annotation.carries_circuit
-        return effective_interest(self.annotation.interest, self.from_description, circuit=circuit)
+        a, said = self.annotation, self.from_description.interest
+        circuit = said is InterestClass.IGNORED and a.carries_circuit  # read only when it counts
+        return effective_interest(a.interest, said, self.rule_interest, circuit=circuit)
 
     @property
     def on_wan_page(self) -> bool:

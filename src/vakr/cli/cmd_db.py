@@ -44,7 +44,9 @@ from pathlib import Path
 from vakr.adapters.sqlite.metadata import metadata_migrations
 from vakr.adapters.sqlite.migrations import SqliteMigrationManager
 from vakr.adapters.sqlite.telemetry import telemetry_migrations
+from vakr.cli.actor import cli_actor
 from vakr.cli.common import SubParsers
+from vakr.cli.db_audit import report_migrated
 from vakr.cli.db_targets import (
     EXIT_OK,
     EXIT_PROBLEM,
@@ -53,6 +55,7 @@ from vakr.cli.db_targets import (
     ManagerFactory,
     Target,
     combined,
+    fail,
     integrity,
     render_status,
     vitals_lines,
@@ -155,26 +158,11 @@ def _targets(args: argparse.Namespace) -> list[tuple[Target, SqliteMigrationMana
             fails, so no root-owned database files are ever created.
     """
     if (problem := drop_to_service_user()) is not None:
-        _fail(problem)
+        fail(problem)
         raise SystemExit(EXIT_PROBLEM)
     factories = _factories()
     chosen = resolve_targets(args.which, args.database, factories)
     return [(t, factories[t.kind](t.path)) for t in chosen]
-
-
-def _fail(message: str) -> None:
-    """Print an error for the operator.
-
-    Args:
-        message: What went wrong and what to do.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    print(f"vakr db: {message}", file=sys.stderr)
 
 
 def run_status(args: argparse.Namespace) -> int:
@@ -200,7 +188,7 @@ def run_status(args: argparse.Namespace) -> int:
             if target.kind == "telemetry" and status.state is SchemaState.CURRENT:
                 extra = vitals_lines(target, time.time())
         except StorageError as exc:
-            _fail(f"cannot read {target.path}: {exc}")
+            fail(f"cannot read {target.path}: {exc}")
             codes.append(EXIT_PROBLEM)
             continue
         blocks.append("\n".join([*render_status(status, report, label, zone), *extra]))
@@ -225,17 +213,22 @@ def run_migrate(args: argparse.Namespace) -> int:
     Raises:
         None
     """
-    chosen = _targets(args)  # this process is the services' user from here on
-    return refusal_status(args) or combined([_migrate_one(t.path, m, args) for t, m in chosen])
+    actor = cli_actor()  # read first: _targets makes this process the services' user
+    chosen = _targets(args)
+    if refused := refusal_status(args):
+        return refused
+    return combined([_migrate_one(t.path, m, args, actor) for t, m in chosen])
 
 
-def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Namespace) -> int:
+def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Namespace,
+                 actor: str) -> int:  # fmt: skip
     """Back up one database if it holds data, then migrate it.
 
     Args:
         path: The database file.
         manager: Its migration manager.
         args: Parsed arguments with ``allow_destructive`` and ``backup_confirmed``.
+        actor: Who ran the command, for the audit record (SEC-018).
 
     Returns:
         int: 0 current afterwards, 2 newer schema, otherwise 1.
@@ -244,7 +237,7 @@ def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Nam
         None
     """
     if not path.parent.is_dir():
-        _fail(f"{path.parent} does not exist; the package creates it (for development, create it)")
+        fail(f"{path.parent} does not exist; the package creates it (for development, create it)")
         return EXIT_PROBLEM
     try:
         status = manager.status()
@@ -252,7 +245,7 @@ def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Nam
             print(f"{path}: {status.detail}; nothing to migrate")  # also a newer, readable one
             return EXIT_OK
         if not status.can_migrate:
-            _fail(status.detail)
+            fail(status.detail)
             return EXIT_TOO_NEW if status.state is SchemaState.TOO_NEW else EXIT_PROBLEM
         # A version-0 database holds no data, so there is nothing to back up.
         backups = path.parent / BACKUPS_DIR
@@ -264,13 +257,12 @@ def _migrate_one(path: Path, manager: SqliteMigrationManager, args: argparse.Nam
             allow_destructive=args.allow_destructive, verified_backup=confirmed
         )
     except SchemaTooNewError as exc:
-        _fail(str(exc))
+        fail(str(exc))
         return EXIT_TOO_NEW
     except (MigrationError, StorageError) as exc:
-        _fail(str(exc))
+        fail(str(exc))
         return EXIT_PROBLEM
-    for a in applied:
-        print(f"applied {a.version:04d} {a.name} in {a.duration.total_seconds():.3f} s")
+    report_migrated(path, manager.family.name, applied, actor)
     print(f"{path}: schema {manager.supported.newest} is current")
     return EXIT_OK
 
@@ -292,7 +284,7 @@ def run_backup(args: argparse.Namespace) -> int:
         try:
             copy = manager.backup(args.output or target.path.parent / BACKUPS_DIR, zone)
         except StorageError as exc:
-            _fail(str(exc))
+            fail(str(exc))
             codes.append(EXIT_PROBLEM)
             continue
         print(copy)

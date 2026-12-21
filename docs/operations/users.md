@@ -8,7 +8,7 @@ vakr's web UI and API sign people in with **local accounts** stored in the metad
 | **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14), and set the number that orders interfaces inside their tier (**Order**, E.49 #11). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
 | **viewer** | Read monitoring state, graphs, dashboards, inventory, and collector health. Nothing that changes anything. A kiosk display is a viewer. |
 
-Permissions are checked in the application, not just by hiding buttons (blueprint 3.1). Accounts sign in to the JSON API of the `vakr-api` service ([API](api.md)); the web pages built on it arrive in a later release.
+Permissions are checked in the application, not just by hiding buttons (blueprint 3.1). Accounts sign in to the web UI ([web UI](web-ui.md)) and to the JSON API of the `vakr-api` service ([API](api.md)). The web UI has no page to manage accounts yet: use `vakr user`.
 
 - [First run: `vakr setup`](#first-run-vakr-setup)
 - [Managing accounts: `vakr user`](#managing-accounts-vakr-user)
@@ -168,5 +168,9 @@ Every sign-in, failed sign-in, sign-out, and account change is recorded in the a
 | `user.create`, `user.password`, `user.enable`, `user.disable`, `user.role`, `user.revoke_sessions` | An admin changes an account. |
 | `kiosk.create`, `kiosk.revoke` | An admin creates or revokes a kiosk token. |
 | `kiosk.setup` | A display exchanged its kiosk token for the kiosk cookie; the actor is `kiosk:<label>`, with the client address. |
+| `policy.change` | The collector read a new version of `policies.toml`, at its start or a reload: a new file, a changed one, or one that is gone. The actor is the file, such as `file:/etc/vakr/policies.toml`. The record gives the count of rules and the start of the file's SHA-256, never a rule. |
+| `db.migrate` | `vakr db migrate` applied migrations to a database: one record for each database, with the schema versions and the names of the migrations. It is in `metadata.db`, also for `telemetry.db`. The package runs the command at each install and upgrade: an unattended update is `cli:root`, and one run with `sudo` names the person, such as `cli:alice (sudo)`. |
 
-Changes made with `vakr setup` or `vakr user` name the operator who ran the command: `cli:alice (sudo)` when Alice used `sudo`, or `cli:<login>` otherwise. Attempts refused while throttled are not recorded individually, so a password-guessing flood cannot fill the audit log.
+Each node keeps its own `policy.change` and `db.migrate` records: its `policies.toml` and its databases are its own, so the peer of a [pair of nodes](two-positions.md) doesn't copy them.
+
+Changes made with `vakr setup`, `vakr user` or `vakr db migrate` name the operator who ran the command: `cli:alice (sudo)` when Alice used `sudo`, or `cli:<login>` otherwise. Attempts refused while throttled are not recorded individually, so a password-guessing flood cannot fill the audit log.

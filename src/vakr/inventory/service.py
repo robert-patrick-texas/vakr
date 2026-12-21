@@ -11,7 +11,8 @@ write):
   collector reloads plans only when needed (6.2). It is read from the
   metadata store, so a ``vakr inventory apply`` in another process is seen.
 - ``poll_plan(device)``: the device's interfaces by current ``ifIndex``, or
-  ``None`` when it was never discovered (DISC-001).
+  ``None`` when it was never discovered (DISC-001). On the primary it also
+  stores the tier the rules give each interface, where it moved (E.52).
 - ``record_discovery(device, result, now)``: reconcile, store, classify,
   and return the new plan (IFID-001, DISC-007, META-012).
   ``record_discovery_report`` does the same and also says what changed,
@@ -46,22 +47,22 @@ from datetime import datetime, timedelta
 from vakr.collectors.snmp.plan import PollPlan
 from vakr.discovery.model import DiscoveryResult
 from vakr.discovery.reconcile.persist import DiscoveryWrite, Persisted, persist_discovery
-from vakr.domain.control import AuditEvent
-from vakr.domain.enums import AuditOutcome
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError
-from vakr.domain.ids import AuditEventId, CollectorId, DeviceId, new_id
+from vakr.domain.ids import CollectorId, DeviceId
+from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.source import POLLED
 from vakr.inventory.catalog_watch import CatalogWatch
-from vakr.inventory.discovery_report import CapabilityMemory, DiscoveryReport
+from vakr.inventory.discovery_report import CapabilityMemory, DiscoveryReport, audit_discovery
 from vakr.inventory.planning import PlanInputs, build_plan
 from vakr.inventory.reads import all_devices
+from vakr.inventory.rule_tiers import record_rule_tiers
 from vakr.inventory.stage1_lifecycle import StatusEvidence, apply_stage1_status
 from vakr.logic.lifecycle_model import STALE_AFTER
 from vakr.policy.keywords import KeywordSet, packaged_keywords
 from vakr.policy.rules import Policy
 from vakr.ports.clock import Clock
-from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
+from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
 WRITE_ATTEMPTS = 3
 """Attempts for a discovery write that collides with another (E.26)."""
@@ -79,6 +80,7 @@ class InventoryService:
         *,
         keywords: KeywordSet | None = None,
         stale_after: timedelta = STALE_AFTER,
+        rule_tiers: bool = False,
     ) -> None:
         """Bind the service to a metadata store and a policy.
 
@@ -91,6 +93,9 @@ class InventoryService:
             keywords: Effective description keywords (``keywords_from_config``);
                 ``None`` means the packaged ones (E.15).
             stale_after: ``lifecycle.stale_after`` (LIFE-003).
+            rule_tiers: Store the tier each interface's rules give when a plan finds it
+                moved (E.52); only the running primary turns it on (``open_service``):
+                a peer copies the primary's (ADR-024), and a diagnostic writes nothing.
 
         Returns:
             None
@@ -103,6 +108,7 @@ class InventoryService:
         self._clock = clock
         self._inputs = PlanInputs(policy, packaged_keywords() if keywords is None else keywords)
         self._stale_after = stale_after
+        self._rule_tiers = rule_tiers
         self._lock = threading.Lock()
         self._epoch = 0
         self._caps = CapabilityMemory()
@@ -163,7 +169,7 @@ class InventoryService:
             self._epoch += 1
 
     def poll_plan(self, device_id: DeviceId) -> PollPlan | None:
-        """Return a device's poll plan from stored inventory.
+        """Return a device's poll plan, and store the tiers its rules give where they moved (E.52).
 
         Args:
             device_id: The device.
@@ -185,7 +191,12 @@ class InventoryService:
                 raise NotFoundError("device", device_id)
             if inputs.models is None:  # before change_counter, as `collector once` (E.49 #4)
                 inputs = replace(inputs, models=self._catalog.index(uow))
-            return build_plan(uow, device, inputs, caps)
+            moved: list[Interface] | None = [] if self._rule_tiers else None
+            plan = build_plan(uow, device, inputs, caps, moved)
+        if moved and not record_rule_tiers(self._factory, moved, self._clock.now_utc()):
+            with self._lock:  # a write that failed moved no stored counter: plan again
+                self._epoch += 1
+        return plan
 
     def record_discovery(
         self, device_id: DeviceId, result: DiscoveryResult, now: datetime
@@ -271,29 +282,6 @@ class InventoryService:
             if uow.devices.get(write.device_id) is None:
                 raise NotFoundError("device", write.device_id)
             persisted = persist_discovery(uow, write, result)
-            self._audit(uow, write.device_id, persisted)
+            audit_discovery(uow, write.device_id, persisted, self._clock.now_utc())
             uow.commit()
         return persisted
-
-    def _audit(self, uow: MetadataUnitOfWork, device_id: DeviceId, persisted: Persisted) -> None:
-        """Audit a discovery that changed identities (SEC-018); quiet rediscoveries are not.
-
-        Args:
-            uow: The open unit of work.
-            device_id: The device.
-            persisted: What the write decided and changed.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        if not persisted.changes:
-            return
-        summary = ", ".join(f"{name} {n}" for name, n in persisted.changes)
-        version = persisted.reconciliation.rules_version
-        event = AuditEvent(new_id(AuditEventId), self._clock.now_utc(), "system",
-                           "discovery.reconcile", "device", device_id, AuditOutcome.SUCCESS,
-                           f"identity decisions ({version}): {summary}")  # fmt: skip
-        uow.audit.append(event)

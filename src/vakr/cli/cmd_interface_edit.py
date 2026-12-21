@@ -119,7 +119,7 @@ def _register_tier(actions: Any) -> None:
     which.add_argument("--tier", choices=[c.value for c in InterestClass], metavar="TIER",
                        help=", ".join(InterestClass))  # fmt: skip
     which.add_argument("--unignore", action="store_true",
-                       help="clear Ignore: the description's tier, else Other")  # fmt: skip
+                       help="clear Ignore: tier by keyword, then by rule, else Other")  # fmt: skip
     tier.set_defaults(func=run_tier)
 
 

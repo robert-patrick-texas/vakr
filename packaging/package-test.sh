@@ -7,6 +7,9 @@
 #     version, via VERSION_OVERRIDE) into dist/package-test/, side by side.
 #     N+1 skips lintian: it differs from N only in its version, and N is
 #     linted here (or by `make deb`, when CI passes PACKAGE_TEST_DEB_N).
+#     Then, beside steps 3 and 4, release N's assets and the members of its
+#     package are checked as a release checks them (QG-011,
+#     `tools/release/release.py --check-contents`).
 #  3. In a fresh ubuntu:26.04 container: install N, check files, users,
 #     directories, config, and commands; remove; reinstall; upgrade to N+1
 #     keeping the operator's config; purge (packaging/container/install-test.sh).
@@ -31,10 +34,12 @@
 #
 # Environment:
 #   PACKAGE_TEST_DEB_N    use this already-built release-N package instead of
-#                         building one (CI passes the `make deb` output)
+#                         building one (CI passes the `make deb` output). Its
+#                         folder must hold the build's other assets, the field
+#                         kit and the SBOM, as `make deb` leaves them
 #   PACKAGE_TEST_SYSTEMD  1 (default) runs step 4; 0 skips it
 #   PACKAGE_TEST_REPRO    1 rebuilds release N with no caches, beside the
-#                         other jobs, and requires a byte-identical package
+#                         other jobs, and requires a byte-identical package and SBOM
 #                         (PKG-004, QG-010); default 0, CI sets 1
 set -euo pipefail
 
@@ -128,8 +133,10 @@ run_systemd_test() {
 rm -rf "$work"
 mkdir -p "$work/n" "$work/n1" "$logs"
 builds=(build-n1)
+assets_n=$work/n
 if [ -n "${PACKAGE_TEST_DEB_N:-}" ]; then
     cp "$PACKAGE_TEST_DEB_N" "$work/n/"
+    assets_n=$(dirname "$PACKAGE_TEST_DEB_N")
 else
     start_job build-n "build release N ($debver_n)" packaging/build-deb.sh "$work/n"
     builds+=(build-n)
@@ -155,6 +162,8 @@ if [ "${PACKAGE_TEST_SYSTEMD:-1}" = 1 ]; then
 fi
 
 await_jobs "${builds[@]}"
+start_job contents "release N's assets and package members (QG-011)" \
+    uv run --quiet tools/release/release.py --check-contents "$assets_n"
 start_job install-test "install, remove, reinstall, upgrade, purge in ubuntu:26.04" \
     docker start --attach "$install_node"
 if [ "${PACKAGE_TEST_SYSTEMD:-1}" = 1 ]; then
@@ -167,6 +176,10 @@ if [ "${PACKAGE_TEST_REPRO:-0}" = 1 ]; then
         echo "package-test: FAIL: two builds of one commit differ (PKG-004)"
         exit 1
     fi
-    echo "package-test: PASS: rebuild is byte-identical ($(sha256sum <"$work/n/$deb_n" | cut -c1-16)...)"
+    if ! cmp "$assets_n/vakr-sbom.cdx.json" "$work/repro/vakr-sbom.cdx.json"; then
+        echo "package-test: FAIL: two builds of one commit write different SBOMs (SEC-017)"
+        exit 1
+    fi
+    echo "package-test: PASS: rebuild and its SBOM are byte-identical ($(sha256sum <"$work/n/$deb_n" | cut -c1-16)...)"
 fi
 echo "package-test: passed"

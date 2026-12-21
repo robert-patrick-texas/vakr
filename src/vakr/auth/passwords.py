@@ -176,7 +176,10 @@ class Passwords:
         except argon2.exceptions.VerifyMismatchError:
             return False
         except argon2.exceptions.VerificationError, argon2.exceptions.InvalidHashError:
-            _LOG.warning("a stored password hash is not a valid Argon2 hash; reset that password")
+            _LOG.warning(
+                "a stored password hash is not a valid Argon2 hash; reset that password",
+                extra={"event_id": "auth.password_hash_invalid"},
+            )
             return False
         finally:
             self._slots.release()

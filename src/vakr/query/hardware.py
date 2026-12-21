@@ -24,8 +24,7 @@ Safety:
     bounded: one device, or one page of at most 500 rows (E.19, E.46).
 
 Example:
-    >>> REASON_WORDS[MissingReason.BLANK]
-    'left blank'
+    >>> read_hardware(metadata, "core1.example.net")  # doctest: +SKIP
 """
 
 from collections.abc import Mapping
@@ -53,15 +52,6 @@ from vakr.query.hardware_views import (
     SetReadOut,
     SystemOut,
 )
-
-REASON_WORDS = {
-    MissingReason.NOT_READ: "not read yet",
-    MissingReason.UNSUPPORTED: "not supported",
-    MissingReason.READ_FAILED: "read failed",
-    MissingReason.BLANK: "left blank",
-    MissingReason.NOT_FOUND: "not found",
-}
-"""Each reason in a few words, for the lists, the CLI and the web UI (E.46)."""
 
 _ENTRY_OBJECTS = (("descr", "descr"), ("name", "name"), ("model_name", "model_name"),
                   ("serial_number", "serial_num"), ("software_rev", "software_rev"),

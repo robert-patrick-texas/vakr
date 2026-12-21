@@ -73,9 +73,6 @@ pattern = "^(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-rc\\.[0-9]+)?)\\s*$"
 [tool.hatch.build.targets.wheel]
 packages = ["src/vakr"]
 
-[tool.hatch.build.targets.sdist]
-include = ["src/vakr", "tests", "VERSION", "LICENSE", "NOTICE", "README.md"]
-
 [tool.ruff]
 line-length = 100
 target-version = "py315"
@@ -114,7 +111,7 @@ exclude = ["contract/netops"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "tools", "packaging/tests"]
 # Portable tools import their sibling modules the way their scripts do at runtime.
-pythonpath = ["tools/md2html", "tools/check-loc", "tools/check-version", "tools/check-docstrings", "tools/check-updates", "tools/fieldkit", "tools/release", "tools/snmpsim", "tools/testrun"]
+pythonpath = ["tools/md2html", "tools/check-loc", "tools/check-coverage", "tools/check-version", "tools/check-docstrings", "tools/check-updates", "tools/fieldkit", "tools/release", "tools/sbom", "tools/snmpsim", "tools/testrun"]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
 markers = [
     "real_icmp_preflight: keep the collector's ICMP startup check even on a host that cannot ping",
@@ -156,6 +153,48 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# The critical pure logic of blueprint 17.8 and its branch-coverage floor (QG-006, Appendix
+# E.52). `make test` checks each module with tools/check-coverage beside the 90% gate, on
+# the same data file.
+[tool.check-coverage]
+fail-under = 95
+modules = [
+    # Counter math
+    "src/vakr/logic/counters.py",
+    "src/vakr/logic/baseline.py",
+    "src/vakr/logic/rates.py",
+    "src/vakr/logic/uptime.py",
+    # Interface reconciliation
+    "src/vakr/discovery/reconcile/evidence.py",
+    "src/vakr/discovery/reconcile/candidates.py",
+    "src/vakr/discovery/reconcile/match.py",
+    # Scheduling calculations
+    "src/vakr/scheduler/hashing.py",
+    "src/vakr/scheduler/phase.py",
+    "src/vakr/scheduler/plan.py",
+    "src/vakr/scheduler/timeline.py",
+    "src/vakr/scheduler/admission.py",
+    # Policy precedence
+    "src/vakr/policy/resolve.py",
+    "src/vakr/policy/engine.py",
+    "src/vakr/domain/interest.py",
+    # Auth decisions
+    "src/vakr/auth/principal.py",
+    "src/vakr/auth/throttle.py",
+    "src/vakr/auth/csrf.py",
+    "src/vakr/auth/login.py",
+    "src/vakr/auth/sessions.py",
+    "src/vakr/auth/kiosk.py",
+    "src/vakr/auth/replication_tokens.py",
+    # Spool replay
+    "src/vakr/ingest/framing.py",
+    "src/vakr/ingest/scan.py",
+    "src/vakr/ingest/cursor.py",
+    "src/vakr/ingest/reader.py",
+    "src/vakr/ingest/recovery.py",
+    "src/vakr/ingest/losses.py",
+]
 
 # Docstring sections required by blueprint sections 17.3-17.4 (QG-003),
 # enforced by `make docstrings` (tools/check-docstrings).

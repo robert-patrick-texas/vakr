@@ -12,9 +12,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from tests.unit.auth.auth_testkit import AuthKit
+from tests.unit.auth.auth_testkit import SOURCE, AuthKit, full_disk
+from vakr.adapters.memory.metadata_uow import MemoryUnitOfWork
 from vakr.auth import AuthSettings, Permission, PrincipalKind, allows, auth_settings_from_config
 from vakr.config.loader import EffectiveConfig
+from vakr.credentials.secret import Secret
 from vakr.domain.errors import DuplicateError, ValidationError
 from vakr.domain.users import Role
 
@@ -126,3 +128,70 @@ def test_time_t14_audit_summaries_name_the_expiry_in_the_master_zone() -> None:
     kit = AuthKit.create()
     kit.services.replication.create("west", actor="alice")
     assert "created replication token west, expires 2027-10-20 05:00:00 EDT" in kit.audit_text()
+
+
+def test_e12_storage_trouble_on_kiosk_use_keeps_the_display_signed_in(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """SEC-010, invariant 2, E.12: a failed last-used write is logged; the display still views.
+
+    Args:
+        monkeypatch: Breaks ``commit``.
+        caplog: Captures the warning.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = AuthKit.create()
+    issued = kit.services.kiosk.create("lobby", actor="alice")
+    monkeypatch.setattr(MemoryUnitOfWork, "commit", full_disk)
+    principal = kit.services.authenticate(issued.token)
+    assert principal is not None
+    assert principal.kind is PrincipalKind.KIOSK
+    assert "could not record kiosk use" in caplog.text
+    assert issued.token.reveal() not in caplog.text
+
+
+def test_sec018_a_kiosk_token_revoked_during_setup_sets_up_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SEC-006, SEC-018: a foreign token, or one revoked during setup, sets up no display.
+
+    Args:
+        monkeypatch: Revokes the token between the check and the setup.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = AuthKit.create()
+    kiosk = kit.services.kiosk
+    issued = kiosk.create("lobby", actor="alice")
+    assert kiosk.exchange(Secret("vks_" + issued.token.reveal()[4:]), source=SOURCE) is None
+    check = kiosk.validate
+
+    def check_then_revoke(token: Secret) -> object:
+        """Check the token, then let an admin revoke it.
+
+        Args:
+            token: The presented token.
+
+        Returns:
+            object: The principal the check found.
+
+        Raises:
+            None
+        """
+        principal = check(token)
+        kiosk.revoke(issued.record.id, actor="alice")
+        return principal
+
+    monkeypatch.setattr(kiosk, "validate", check_then_revoke)
+    assert kiosk.exchange(issued.token, source=SOURCE) is None
+    assert ("kiosk.setup", "success", "kiosk:lobby") not in kit.audit_actions()
+    assert kit.audit_actions()[-1] == ("kiosk.revoke", "success", "alice")

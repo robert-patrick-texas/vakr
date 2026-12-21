@@ -214,4 +214,8 @@ async def report_trouble(
     try:
         await asyncio.to_thread(write_trouble, spool.directory, report, spool.ops)
     except OSError as exc:
-        _LOG.debug("cannot write trouble.json (%s)", type(exc).__name__)
+        _LOG.debug(
+            "cannot write trouble.json (%s)",
+            type(exc).__name__,
+            extra={"event_id": "collector.trouble_unsaved"},
+        )

@@ -15,6 +15,7 @@ Dependencies:
     threading: The memory's lock.
     vakr.collectors.snmp.plan, vakr.discovery.model: Plans and results.
     vakr.inventory.planning: ``Capabilities``.
+    vakr.discovery.reconcile.persist: What a write changed, for its audit record.
 
 Safety:
     Thread-safe; memory is bounded by the number of devices and interfaces.
@@ -26,12 +27,17 @@ Example:
 
 import threading
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from vakr.collectors.snmp.plan import PollPlan
 from vakr.discovery.model import DiscoveryResult
-from vakr.domain.ids import DeviceId
+from vakr.discovery.reconcile.persist import Persisted
+from vakr.domain.control import AuditEvent
+from vakr.domain.enums import AuditOutcome
+from vakr.domain.ids import AuditEventId, DeviceId, new_id
 from vakr.inventory.planning import Capabilities
+from vakr.ports.metadata import MetadataUnitOfWork
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,3 +111,30 @@ class CapabilityMemory:
             before = self._caps.get(device_id, {})
             self._caps[device_id] = caps
         return sum(1 for i, c in caps.items() if i in before and before[i] != c)
+
+
+def audit_discovery(
+    uow: MetadataUnitOfWork, device_id: DeviceId, persisted: Persisted, at: datetime
+) -> None:
+    """Audit a discovery that changed identities (SEC-018); quiet rediscoveries are not.
+
+    Args:
+        uow: The open unit of work.
+        device_id: The device.
+        persisted: What the write decided and changed.
+        at: When (UTC).
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    if not persisted.changes:
+        return
+    summary = ", ".join(f"{name} {n}" for name, n in persisted.changes)
+    version = persisted.reconciliation.rules_version
+    event = AuditEvent(new_id(AuditEventId), at, "system", "discovery.reconcile", "device",
+                       device_id, AuditOutcome.SUCCESS,
+                       f"identity decisions ({version}): {summary}")  # fmt: skip
+    uow.audit.append(event)

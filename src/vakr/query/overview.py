@@ -3,16 +3,10 @@
 The overview reuses the status machinery of ``StatusQueries`` (E.2 per
 position, MPOS-007 composite, collector/spool/database health), so the web
 overview, ``vakr status``, and the TUI agree about every device. It adds
-the 12.2 widgets from the catalog and ranking services, and the event
-feeds the stores can support today:
-
-- restarts: management-agent restarts (``sysUpTime`` reset, UPTIME-003)
-  detected within ``status.recent_restart_window``, per position;
-- identity reviews: open reviews (IFID-004), newest first;
-- telemetry loss: spool incidents (STORE-007) from the injected reader,
-  within the last 24 hours; "not available" without one;
-- rediscovery: no store records discovery runs yet, so the feed says
-  "not available" rather than showing an empty list.
+the 12.2 widgets from the catalog and ranking services, and the recent-event
+feeds of ``vakr.query.overview_events``: restarts, manual rediscoveries,
+identity reviews, and telemetry loss, which is "not available" without an
+incident reader.
 
 ``browse`` is the device list filtered by site, region (every region inside
 it included, META-014), tag, group, carrier (any interface with that carrier),

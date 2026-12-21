@@ -41,8 +41,8 @@ from vakr.domain.set_values import MissingReason
 from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.inventory.source.seen import stored_sets
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
-from vakr.query.hardware import REASON_WORDS
 from vakr.query.hardware_model import seen_model
+from vakr.query.labels import REASON_WORDS
 from vakr.query.views import DeviceRow, Reading, missing
 
 CATALOG_UNREAD = "catalog not read"

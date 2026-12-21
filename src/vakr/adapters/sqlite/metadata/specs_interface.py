@@ -3,8 +3,8 @@
 One row per logical interface; its UUID, not ``ifIndex``, is the identity
 (invariant 6). ``inactive_since`` (schema 7) holds the start of the stale
 clock, so no other column's change can restart it (LIFE-003).
-``interest_mark`` and the ``keyword_`` columns (schema 12; ``keyword_interest`` takes
-``ignored`` since schema 20, E.48) are what decides
+``interest_mark``, the ``keyword_`` columns (schema 12; ``keyword_interest`` takes
+``ignored`` since schema 20, E.48) and ``rule_interest`` (schema 23, E.52) decide
 the tier, and ``interest`` is the tier that counts, worked out at each
 write, so the filter reads one column (E.42). Both tag
 sets live in ``interface_tag``, told apart by ``kind``, because a
@@ -65,7 +65,7 @@ _INTERFACE_COLUMNS = (
     "sticky", "is_wan_circuit", "not_wan_circuit", "carrier", "carrier_circuit_id",
     "enterprise_circuit_id", "circuit_type", "port_bps", "down_bps", "up_bps",
     "capacity_override_bps", "site_override", "public_dashboard", "display_rank", *OWNER_COLUMNS,
-    "created_at", "updated_at", "version", "circuit_hid", "carrier_hid",
+    "created_at", "updated_at", "version", "circuit_hid", "carrier_hid", "rule_interest",
 )  # fmt: skip
 
 
@@ -92,7 +92,7 @@ def _encode_interface(i: Interface) -> tuple[object, ...]:
         a.capacity_override_bps, optional_blob(a.site_override), a.public_dashboard,
         a.display_rank, *owner_values(i.managed_by),
         encode_time(i.created_at), encode_time(i.updated_at), i.version,
-        optional_blob(a.circuit_hid), optional_blob(a.carrier_hid),
+        optional_blob(a.circuit_hid), optional_blob(a.carrier_hid), i.rule_interest,
     )  # fmt: skip
 
 
@@ -136,6 +136,7 @@ def _decode_interface(r: sqlite3.Row, links: Links) -> Interface:
         from_description=FromDescription(
             _optional_interest(r["keyword_interest"]), bool(r["keyword_sticky"]),
             bool(r["keyword_wan_circuit"])),
+        rule_interest=_optional_interest(r["rule_interest"]),
         inactive_since=None if r["inactive_since"] is None else decode_time(r["inactive_since"]),
     )  # fmt: skip
 

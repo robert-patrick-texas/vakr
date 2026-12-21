@@ -267,9 +267,9 @@ class FileCredentialProvider:
             data = parse_credentials(protected.content, self.path)
             self._loaded = _Loaded(protected.signature, data, protected.warnings)
             for problem in protected.warnings:
-                _LOG.warning(
-                    "development mode: %s: %s (strict mode refuses this)", self.path, problem
-                )
+                _LOG.warning("development mode: %s: %s (strict mode refuses this)", self.path,
+                             problem,
+                             extra={"event_id": "credentials.development_mode"})  # fmt: skip
             return data
 
     def _signature(self) -> Signature:

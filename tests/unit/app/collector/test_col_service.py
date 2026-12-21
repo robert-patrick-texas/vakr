@@ -386,13 +386,14 @@ def test_reload_refuses_an_invalid_candidate_and_applies_a_valid_one(
         config.write_text(text + "\n[rates]\nmax_gap_intervals = 4.0\n")
         seen: list[object] = []
 
-        def remember(_inventory: object, cfg: object, _config_dir: Path) -> None:
+        def remember(_inventory: object, cfg: object, _config_dir: Path, _audit: object) -> None:
             """Record the reload, as the real inventory's policy swap would.
 
             Args:
                 _inventory: The source.
                 cfg: The new configuration.
                 _config_dir: Where ``policies.toml`` lives.
+                _audit: Audits a changed ``policies.toml``.
 
             Returns:
                 None
@@ -408,13 +409,14 @@ def test_reload_refuses_an_invalid_candidate_and_applies_a_valid_one(
         assert service.snmp_step.rates.max_gap_intervals == 4.0
         assert seen == [service.parts.config]
 
-        def refuse(_inventory: object, _cfg: object, _config_dir: Path) -> None:
+        def refuse(_inventory: object, _cfg: object, _config_dir: Path, _audit: object) -> None:
             """Fail like a policy the inventory cannot use.
 
             Args:
                 _inventory: The source.
                 _cfg: The new configuration.
                 _config_dir: Where ``policies.toml`` lives.
+                _audit: Audits a changed ``policies.toml``.
 
             Returns:
                 None

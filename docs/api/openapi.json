@@ -154,7 +154,7 @@
           },
           "effective_interest": {
             "$ref": "#/components/schemas/InterestClass",
-            "description": "The tier that counts (E.42)."
+            "description": "The tier that counts (E.42, E.52)."
           },
           "enterprise_circuit_id": {
             "anyOf": [
@@ -243,6 +243,17 @@
             "description": "The circuit's port speed, in Mb/s.",
             "title": "Port Mbps"
           },
+          "rule_interest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterestClass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a policy rule gives (E.52)."
+          },
           "sticky": {
             "title": "Sticky",
             "type": "boolean"
@@ -254,6 +265,10 @@
             },
             "title": "Tags",
             "type": "array"
+          },
+          "unmarked_interest": {
+            "$ref": "#/components/schemas/InterestClass",
+            "description": "The tier with no mark: a keyword's, then a rule's, else Other (E.52)."
           },
           "up_mbps": {
             "anyOf": [
@@ -293,7 +308,9 @@
           "closed_fields",
           "interest",
           "keyword_interest",
+          "rule_interest",
           "effective_interest",
+          "unmarked_interest",
           "sticky",
           "wan_circuit",
           "not_wan_circuit",
@@ -3606,6 +3623,32 @@
         ],
         "title": "FreshnessFilter",
         "type": "string"
+      },
+      "GraphBatchView": {
+        "description": "The graphs of several interfaces in one answer (DASH-001, E.52).\n\nAttributes:\n    graphs: One graph for each interface asked for that exists, in the order asked.\n    missing: The interfaces asked for that do not exist.",
+        "properties": {
+          "graphs": {
+            "items": {
+              "$ref": "#/components/schemas/GraphView"
+            },
+            "title": "Graphs",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "graphs",
+          "missing"
+        ],
+        "title": "GraphBatchView",
+        "type": "object"
       },
       "GraphKind": {
         "description": "Interface graph kinds (12.5).",
@@ -9108,7 +9151,7 @@
                 "type": "null"
               }
             ],
-            "description": "high, primary, secondary (Other) or ignored. null clears Ignore: the tier goes back to the description's keyword, else Other; other marks stay."
+            "description": "high, primary, secondary (Other) or ignored. null clears Ignore: the tier goes back to the description's keyword, then a policy rule, else Other; other marks stay."
           }
         },
         "required": [
@@ -14599,6 +14642,185 @@
           }
         },
         "summary": "All interfaces",
+        "tags": [
+          "interfaces"
+        ]
+      }
+    },
+    "/api/v1/interfaces/history/traffic": {
+      "get": {
+        "description": "Return the traffic graphs of several interfaces (DASH-001, E.52).",
+        "operationId": "traffic_histories_api_v1_interfaces_history_traffic_get",
+        "parameters": [
+          {
+            "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+            "in": "query",
+            "name": "interface",
+            "required": true,
+            "schema": {
+              "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "title": "Interface",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Preset; 24h by default.",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RangePreset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preset; 24h by default.",
+              "title": "Range"
+            }
+          },
+          {
+            "description": "Custom start, ISO 8601.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom start, ISO 8601.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Custom end, ISO 8601.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom end, ISO 8601.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "auto (10.6), native, or rollup.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceChoice",
+              "default": "auto",
+              "description": "auto (10.6), native, or rollup."
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1200,
+              "maximum": 1200,
+              "minimum": 1,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphBatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Traffic graphs of 1 to 12 interfaces, in one answer",
         "tags": [
           "interfaces"
         ]

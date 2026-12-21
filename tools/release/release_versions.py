@@ -41,6 +41,8 @@ MEMBER_LIMIT = 16 * 1024 * 1024
 """Largest archive member read for a version (bytes)."""
 AR_MEMBERS = 16
 """A ``.deb`` has three ``ar`` members; scanning further means it is not one."""
+NAMES_LIMIT = 200_000
+"""Most data members whose names are read from one ``.deb`` (QG-011, Appendix E.52)."""
 HEADING = "### Versions"
 """Heading of the table, also how the next release finds it in these notes."""
 
@@ -138,6 +140,48 @@ def deb_member(deb: Path, pattern: str) -> bytes:
         NotesError: If the file is not a ``.deb`` or nothing matches.
         OSError, tarfile.TarError: If the archive cannot be read.
     """
+    return _tar_member(_data_tar(deb), pattern, deb.name)
+
+
+def deb_files(deb: Path) -> list[str]:
+    """Return the path of every regular file in a ``.deb``'s data, such as ``./usr/bin/x``.
+
+    A link, a folder, or a path with a ``..`` part is left out, so none can
+    stand in for a file that a release must hold (QG-011).
+
+    Args:
+        deb: Debian package (an ``ar`` archive holding ``data.tar.*``).
+
+    Returns:
+        list[str]: File paths, in archive order.
+
+    Raises:
+        NotesError: If the file is not a ``.deb`` or has more than ``NAMES_LIMIT`` members.
+        OSError, tarfile.TarError: If the archive cannot be read.
+    """
+    files: list[str] = []
+    with tarfile.open(fileobj=io.BytesIO(_data_tar(deb)), mode="r:*") as tar:
+        for count, info in enumerate(tar):
+            if count == NAMES_LIMIT:
+                raise NotesError(f"{deb.name} has more than {NAMES_LIMIT} members")
+            if info.isfile() and ".." not in info.name.split("/"):
+                files.append(info.name)
+    return files
+
+
+def _data_tar(deb: Path) -> bytes:
+    """Return the (compressed) ``data.tar`` member of a ``.deb``.
+
+    Args:
+        deb: Debian package.
+
+    Returns:
+        bytes: The archive of the package's files.
+
+    Raises:
+        NotesError: If the file is not a ``.deb``.
+        OSError: If it cannot be read.
+    """
     with deb.open("rb") as handle:
         if handle.read(8) != b"!<arch>\n":
             raise NotesError(f"{deb.name} is not an ar archive")
@@ -147,7 +191,7 @@ def deb_member(deb: Path, pattern: str) -> bytes:
                 break
             name, size = header[:16].decode().strip().rstrip("/"), int(header[48:58])
             if name.startswith("data.tar"):
-                return _tar_member(handle.read(size), pattern, deb.name)
+                return handle.read(size)
             handle.seek(size + size % 2, io.SEEK_CUR)
     raise NotesError(f"{deb.name} has no data.tar member")
 

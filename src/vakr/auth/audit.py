@@ -49,8 +49,11 @@ ACTIONS = {
     "replication.token_revoke": "replication_token",
     "node.promote": "node",
     "node.demote": "node",
+    "policy.change": "policies_file",
+    "db.migrate": "database",
 }
-"""Audited action codes and the object type each acts on."""
+"""Audited action codes and the object type each acts on. A ``policies_file`` or a ``database``
+is this node's own (SEC-018, E.52)."""
 _MAX_SUMMARY = 500
 
 

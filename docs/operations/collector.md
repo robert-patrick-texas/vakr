@@ -107,6 +107,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.icmp_refused` | The host refused ICMP Echo while the collector ran; it stopped with status 78 until the sysctl is fixed. |
 | `collector.replanned` | Inventory changed: how many devices are planned, added, removed, and kept. |
 | `collector.reloaded`, `collector.reload_refused` | `systemctl reload` applied the new configuration, or refused an invalid one. |
+| `collector.policy_audit_unsaved` | The collector took up a changed `policies.toml`, but could not write its [audit record](users.md#audit-records). It tries again at the next start or reload. |
 | `collector.inventory_unavailable` | The metadata database could not be read. Polling continues with the last plan. |
 | `discovery.no_result`, `discovery.recovered` | A device's discovery got no answer (logged once until it works again), and when it does. |
 | `collector.spool_refused` | The spool refused observations. A telemetry-loss incident records exactly what (see [the spool guide](spool.md)). |
@@ -121,7 +122,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.step_failed` | A step raised an exception: the step, the device, and the traceback. Logged for the first failure of each kind, then at most once an hour for that kind. |
 | `collector.sample_dropped` | A device sent a value that can't be stored, so the collector dropped that interface's sample: the device, the ifIndex, the field and the value. Logged at most once an hour. The collector stays healthy. |
 
-No log line ever contains a community or any other secret.
+Every log line of vakr starts with such an event ID: a test reads each log call of the code and fails on one without an ID (LOG-T01). The lines of the SNMP adapter start with `snmp.`, those of sign-ins and sessions with `auth.`. No log line ever contains a community or any other secret.
 
 ## When the collector is degraded
 

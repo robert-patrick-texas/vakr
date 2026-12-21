@@ -99,6 +99,15 @@ EXCLUDED_SHOWN = 100
 OVERVIEW_ROWS = 25
 """High-priority and WAN rows on the overview; full lists page through the catalog."""
 
+GRAPHS_PER_REQUEST = 12
+"""Interfaces one request for several graphs names at most (DASH-001, E.52): as many as
+the graph cards of a page (E.31)."""
+
+BATCH_POINTS = 120
+BATCH_MAX_SPAN = timedelta(days=7)
+"""Each series of a request for several graphs has at most a graph card's 120 points
+(E.31), and the range is at most 7 days (E.52): what a row's small graph needs."""
+
 TIMELINE_MAX_SPAN = timedelta(days=7)
 TIMELINE_MAX_OBSERVATIONS = 10_080
 """A state timeline reads at most 7 days and 10,080 samples (7 days at 60 s)."""

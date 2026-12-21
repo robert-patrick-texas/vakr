@@ -22,7 +22,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 		zone: string;
 	}
 
-	/** Each reason in a few words: the words of `vakr.query.hardware.REASON_WORDS`. */
+	/** Each reason in a few words: the words of `vakr.query.labels.REASON_WORDS`. */
 	const REASONS: Record<MissingReason, string> = {
 		not_read: 'not read yet',
 		unsupported: 'not supported',

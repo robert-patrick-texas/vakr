@@ -1,7 +1,9 @@
 # Build the .deb in a clean ubuntu:26.04 container and run the container
 # install, upgrade, and removal tests on every push to main and every pull
-# request (PKG-001..PKG-005, blueprint 28.6). The package is uploaded as a
-# workflow artifact for testing only. CI never signs anything: the release
+# request (PKG-001..PKG-005, blueprint 28.6). make package-test also checks the
+# build's assets and the package's members as a release does (QG-011). The
+# package, the field kit, and the SBOM (SEC-017) are uploaded as a workflow
+# artifact for testing only. CI never signs anything: the release
 # key lives only on the development host (ADR-026), and releases are cut
 # with tools/release.
 name: Package
@@ -32,7 +34,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Build the .deb in a clean ubuntu:26.04 container
         run: make deb
-      - name: Reproducibility, then install, upgrade, and removal tests in fresh containers
+      - name: Reproducibility, contents, then install, upgrade, and removal tests in fresh containers
         run: |
           deb=(dist/vakr_*_amd64.deb)
           PACKAGE_TEST_DEB_N="${deb[0]}" PACKAGE_TEST_REPRO=1 make package-test
@@ -42,5 +44,6 @@ jobs:
           path: |
             dist/vakr_*_amd64.deb
             dist/vakr-fieldkit.pyz
+            dist/vakr-sbom.cdx.json
           if-no-files-found: error
           retention-days: 14

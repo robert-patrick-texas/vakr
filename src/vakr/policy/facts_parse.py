@@ -55,7 +55,7 @@ _INTERFACE_KEYS = (
 )
 _ANNOTATION_KEYS = ("interest", "high_priority", "sticky", "wan_circuit", "display_rank", "tags")
 _CIRCUIT_KEYS = ("carrier", "carrier_circuit_id", "enterprise_circuit_id", "circuit_type",
-                 *RATE_FIELDS)  # fmt: skip
+                 *RATE_FIELDS, "circuit_hid")  # fmt: skip
 
 
 def _status[T: IntEnum](reader: TableReader, key: str, enum: type[T]) -> T | None:
@@ -130,6 +130,7 @@ def _circuit(table: object, path: str, issues: list[PolicyIssue]) -> Circuit:
         port_bps=reader.mbps("port_mbps"),
         down_bps=reader.mbps("down_mbps"),
         up_bps=reader.mbps("up_mbps"),
+        circuit_hid=reader.text("circuit_hid"),
     )
 
 

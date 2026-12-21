@@ -24,7 +24,7 @@ from typing import Any
 
 import pytest
 
-from vakr.app.collector.inventory_service import load_policy
+from vakr.app.collector.inventory_service import read_policy
 from vakr.cli.main import main
 from vakr.config import project
 from vakr.config.records import MAX_FILE_BYTES, tables
@@ -304,7 +304,7 @@ def test_cfgm_t06_old_policies_read_the_same_before_and_after_the_upgrade(
     path, facts = root.config_dir / "policies.toml", tmp_path / "facts.toml"
     path.write_text(OLD_POLICIES)
     facts.write_text(FACTS)
-    before = load_policy(root.config_dir)
+    before = read_policy(root.config_dir)[0]
     assert [rule.name for rule in before.rules] == ["user-ports", "spares", "loopbacks"]
     reads = (
         ("policy", "validate", str(path)),
@@ -319,7 +319,7 @@ def test_cfgm_t06_old_policies_read_the_same_before_and_after_the_upgrade(
     assert f"upgraded 2 file(s) to config_version {next_version}" in out
     expected = OLD_POLICIES.replace("port_label", "ifalias")
     assert path.read_text() == f"config_version = {next_version}\n\n{expected}"
-    assert load_policy(root.config_dir) == before
+    assert read_policy(root.config_dir)[0] == before
     assert [_run(capsys, *argv) for argv in reads] == said
 
 
@@ -381,7 +381,7 @@ def test_cfgm_t09_newer_policies_are_refused(
     path.write_text(f"config_version = {current + 1}\n")
     why = f"config_version {current + 1} is newer than this release supports ({current})"
     with pytest.raises(PolicyError, match=re.escape(f"{path}: config_version: {why}")):
-        load_policy(root.config_dir)
+        read_policy(root.config_dir)[0]
     for status, *argv in ((1, "policy", "validate", str(path)), (78, "config", "upgrade")):
         code, out = _run(capsys, *argv)
         assert (code, why in out) == (status, True)

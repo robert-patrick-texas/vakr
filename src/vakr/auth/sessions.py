@@ -170,7 +170,11 @@ class SessionService:
             uow.sessions.touch(session_id, now)
             uow.commit()
         except StorageError as exc:
-            _LOG.warning("could not record session use; the next request retries: %s", exc)
+            _LOG.warning(
+                "could not record session use; the next request retries: %s",
+                exc,
+                extra={"event_id": "auth.session_use_unsaved"},
+            )
 
     def rotate(self, token: Secret, *, source: str | None = None) -> IssuedSession | None:
         """Replace a live session's token and ID, keeping its absolute expiry.

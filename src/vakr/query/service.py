@@ -159,7 +159,7 @@ class StatusQueries:
             if device is None:
                 return None
             base = read_inventory(uow, self._settings, devices=False)
-            inv, interfaces, truncated = read_detail_inventory(uow, device, cap, base)
+            inv, interfaces, truncated, system = read_detail_inventory(uow, device, cap, base)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, device.id)
         row, seen = self._row(device, inv, snap, now)
         row = with_observed(self._metadata, [row], self._catalog)[0]
@@ -182,7 +182,7 @@ class StatusQueries:
             warnings = (*warnings, problem)
         return DeviceDetailView(
             row=row,
-            facts=facts(device, row, best.judgement),
+            facts=facts(device, row, best.judgement, system),
             warnings=warnings,
             interfaces=tuple(table),
             interfaces_total=len(interfaces),

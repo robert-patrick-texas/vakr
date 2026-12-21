@@ -54,8 +54,10 @@ MAX_AUDIT_PAGES = 100
 """Audit pages of 100 read at most: 10,000 events, newest first."""
 FORK_MARGIN = timedelta(seconds=60)
 """An edit within one pull interval before the fork point may or may not have been copied."""
-LOCAL_ACTIONS = ("auth.", "kiosk.", "replication.", "node.", "user.revoke_sessions")
-"""Audited actions on node-local records, which replication never carries."""
+LOCAL_ACTIONS = ("auth.", "kiosk.", "replication.", "node.", "user.revoke_sessions", "policy.",
+                 "db.")  # fmt: skip
+"""Audited actions on node-local records, which replication never carries: each node audits
+its own ``policies.toml`` and its own migrations (SEC-018, E.52)."""
 
 
 class Resync:

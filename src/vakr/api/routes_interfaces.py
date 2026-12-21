@@ -14,6 +14,8 @@
   series was truncated (API-006, UI-010). A missing value is ``null``.
 - ``GET /api/v1/interfaces/{interface_uuid}/history/status``: the admin/oper
   timeline of the last 7 days of the range (12.5).
+- ``GET /api/v1/interfaces/history/traffic?interface=...``: the traffic graphs of
+  1 to 12 interfaces in one answer, for the High-priority page (DASH-001, E.52).
 
 All need the viewer role, which every role has.
 
@@ -23,7 +25,8 @@ Dependencies:
 
 Safety:
     Ranges are 1 minute to 400 days, ending at most 5 minutes ahead; at
-    most 1,200 points per series (E.19, E.28, SEC-019).
+    most 1,200 points per series (E.19, E.28, SEC-019), and at most 12
+    interfaces in one request for several graphs (E.52).
 
 Example:
     >>> any(r.path.endswith("/history/traffic") for r in router.routes)
@@ -34,7 +37,7 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
@@ -56,12 +59,18 @@ from vakr.api.responses import paged, view_response
 from vakr.api.schemas import InterfaceDetail, InterfaceListPage
 from vakr.domain.ids import InterfaceId
 from vakr.query import GraphKind, GraphRequest, InterfaceListRequest, InterfaceScope, InterfaceSort
-from vakr.query.history_views import GraphView
+from vakr.query.history_limits import GRAPHS_PER_REQUEST
+from vakr.query.history_views import GraphBatchView, GraphView
 from vakr.query.latency_views import TimelineView
 
 router = APIRouter(tags=["interfaces"])
 Context = Annotated[ApiContext, Depends(get_context)]
 Graph = Annotated[GraphRequest, Depends(graph_request)]
+Interfaces = Annotated[
+    list[UUID],
+    Query(min_length=1, max_length=GRAPHS_PER_REQUEST,
+          description=f"Interface UUIDs, 1 to {GRAPHS_PER_REQUEST}; repeat the parameter."),
+]  # fmt: skip
 NOT_FOUND: Responses = {404: {"model": ErrorEnvelope, "description": "no such interface"}}
 
 
@@ -212,6 +221,33 @@ def _graph_route(kind: GraphKind) -> Callable[..., Awaitable[JSONResponse]]:
 
     graph.__name__ = f"{kind.value}_history"
     return graph
+
+
+@router.get(
+    "/interfaces/history/traffic",
+    response_model=GraphBatchView,
+    summary=f"Traffic graphs of 1 to {GRAPHS_PER_REQUEST} interfaces, in one answer",
+)
+async def traffic_histories(
+    _: Viewer, context: Context, request: Graph, interface: Interfaces
+) -> JSONResponse:
+    """Return the traffic graphs of several interfaces (DASH-001, E.52).
+
+    Args:
+        _: The caller.
+        context: The services.
+        request: Range, source, point cap, and optional position of every graph.
+        interface: The interfaces, in the order the answer keeps.
+
+    Returns:
+        JSONResponse: ``GraphBatchView``; an interface that does not exist is in ``missing``.
+
+    Raises:
+        ValidationError: If a bound is broken (422).
+    """
+    ids = [InterfaceId(i) for i in interface]
+    view = await call(context.history.interface_graphs, ids, GraphKind.TRAFFIC, request)
+    return view_response(view)
 
 
 for _kind in GraphKind:

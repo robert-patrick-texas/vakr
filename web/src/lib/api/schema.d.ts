@@ -814,6 +814,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interfaces/history/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traffic graphs of 1 to 12 interfaces, in one answer
+         * @description Return the traffic graphs of several interfaces (DASH-001, E.52).
+         */
+        get: operations["traffic_histories_api_v1_interfaces_history_traffic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interfaces/tags": {
         parameters: {
             query?: never;
@@ -1626,7 +1646,7 @@ export interface components {
             down_mbps: number | null;
             /** Editable */
             editable: boolean;
-            /** @description The tier that counts (E.42). */
+            /** @description The tier that counts (E.42, E.52). */
             effective_interest: components["schemas"]["InterestClass"];
             /** Enterprise Circuit Id */
             enterprise_circuit_id: string | null;
@@ -1666,6 +1686,8 @@ export interface components {
              * @description The circuit's port speed, in Mb/s.
              */
             port_mbps: number | null;
+            /** @description What a policy rule gives (E.52). */
+            rule_interest: components["schemas"]["InterestClass"] | null;
             /** Sticky */
             sticky: boolean;
             /**
@@ -1673,6 +1695,8 @@ export interface components {
              * @description Tags added in vakr.
              */
             tags: string[];
+            /** @description The tier with no mark: a keyword's, then a rule's, else Other (E.52). */
+            unmarked_interest: components["schemas"]["InterestClass"];
             /**
              * Up Mbps
              * @description Upload rate (outbound), in Mb/s; null takes the port speed.
@@ -3074,6 +3098,20 @@ export interface components {
          * @enum {string}
          */
         FreshnessFilter: "fresh" | "stale" | "never";
+        /**
+         * GraphBatchView
+         * @description The graphs of several interfaces in one answer (DASH-001, E.52).
+         *
+         *     Attributes:
+         *         graphs: One graph for each interface asked for that exists, in the order asked.
+         *         missing: The interfaces asked for that do not exist.
+         */
+        GraphBatchView: {
+            /** Graphs */
+            graphs: components["schemas"]["GraphView"][];
+            /** Missing */
+            missing: string[];
+        };
         /**
          * GraphKind
          * @description Interface graph kinds (12.5).
@@ -5903,7 +5941,7 @@ export interface components {
              * @description Interfaces of this device.
              */
             interfaces: string[];
-            /** @description high, primary, secondary (Other) or ignored. null clears Ignore: the tier goes back to the description's keyword, else Other; other marks stay. */
+            /** @description high, primary, secondary (Other) or ignored. null clears Ignore: the tier goes back to the description's keyword, then a policy rule, else Other; other marks stay. */
             tier: components["schemas"]["InterestClass"] | null;
         };
         /**
@@ -9234,6 +9272,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterfaceListPage"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    traffic_histories_api_v1_interfaces_history_traffic_get: {
+        parameters: {
+            query: {
+                /** @description Interface UUIDs, 1 to 12; repeat the parameter. */
+                interface: string[];
+                /** @description Preset; 24h by default. */
+                range?: components["schemas"]["RangePreset"] | null;
+                /** @description Custom start, ISO 8601. */
+                start?: string | null;
+                /** @description Custom end, ISO 8601. */
+                end?: string | null;
+                /** @description auto (10.6), native, or rollup. */
+                source?: components["schemas"]["SourceChoice"];
+                max_points?: number;
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphBatchView"];
                 };
             };
             /** @description not signed in */

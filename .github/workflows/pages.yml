@@ -34,11 +34,9 @@ jobs:
           # The script's inline metadata is the only dependency declaration.
           cache-dependency-glob: tools/md2html/md2html.py
 
+      # The Makefile holds md2html's options, with the release from VERSION (VER-001).
       - name: Build site and check links
-        run: >-
-          uv run tools/md2html/md2html.py . _site --check
-          --repo-url https://github.com/robert-patrick-texas/vakr
-          --branch main --title vakr --exclude contract/netops
+        run: make docs-check SITE=_site
 
       - uses: actions/configure-pages@v6
 

@@ -1,0 +1,16 @@
+{
+	"about": "The one licence allow list of vakr's packages (QG-008, Appendix E.52). web/scripts/check-licenses.js and tools/sbom read it. 'shipped': licences a package the .deb ships may carry, Python or npm. 'tools': licences also allowed for build and test tools, which are never shipped. 'declared': the licence of a shipped Python package whose metadata names none that the check can read, read from its licence file by a person. A value of {licence, metadata} also records what the metadata says, such as 'BSD'; the check refuses an entry once the metadata says something else.",
+	"shipped": ["0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MIT-0", "PSF-2.0"],
+	"tools": [
+		"BlueOak-1.0.0",
+		"CC0-1.0",
+		"CC-BY-3.0",
+		"CC-BY-4.0",
+		"MPL-2.0",
+		"Python-2.0",
+		"Unlicense"
+	],
+	"declared": {
+		"pysnmp": "BSD-2-Clause"
+	}
+}

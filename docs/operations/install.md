@@ -153,6 +153,14 @@ VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `
 
 `systemctl stop` doesn't clear a failure. Correct the cause and restart the service. If you don't want the service to run, disable it.
 
+**The `time_sync` check** asks `timedatectl` whether this host's clock is synchronized. vakr stamps each poll with this clock, so a clock out of step moves the poll times and the graphs. The question stays on the host: the check sends no packet (SVC-007).
+
+| `timedatectl` says | Result |
+|---|---|
+| `NTPSynchronized=yes` | OK: `the clock is synchronized` |
+| `NTPSynchronized=no` | WARNING. Collection goes on. `timedatectl status` shows the time service; start or correct it. |
+| No answer within 2 seconds, or no `timedatectl` | No alarm, and the line says `not known` and why |
+
 **The `next_start` check** finds a mistake that waits for the next restart or reboot. The services read their files only when they start, so they run on after somebody saves a mistake:
 
 ```text

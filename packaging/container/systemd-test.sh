@@ -21,6 +21,15 @@ health_is() {
     [ "$status" = "$1" ] && grep -qF "$2" <<<"$said"
 }
 
+health_unknown() {
+    # health_unknown TEXT USER: like `health_is 3`, but a build host whose clock is not
+    # synchronized makes time_sync WARNING, which outranks UNKNOWN, so 1 is right then (E.52).
+    local status=0 said
+    said=$(runuser -u "$2" -- vakr check health) || status=$?
+    grep -qF "$1" <<<"$said" || return 1
+    [ "$status" = 3 ] || { [ "$status" = 1 ] && grep -qF "time_sync: the clock is not synchronized" <<<"$said"; }
+}
+
 # api_get PATH tcp|unix: GET from vakr-api with the bundled Python's http.client
 # (the image has no curl); prints "<status> <body>".
 cat >/tmp/api_get.py <<'PY'
@@ -422,7 +431,7 @@ install -m 0640 -o root -g vakr /tmp/inventory.good /etc/vakr/inventory.toml
 check "after the correction the services would take the files (OPS-T02)" \
     grep -qF "next_start: the services would take the saved files" <<<"$(vakr check health)"
 check "a vakr-view member gets UNKNOWN on a healthy node, not a warning (OPS-001)" \
-    health_is 3 "metadata_db: this account can't read /var/lib/vakr/metadata.db; run as root" vakrview
+    health_unknown "metadata_db: this account can't read /var/lib/vakr/metadata.db; run as root" vakrview
 check "and is not told that the databases are missing (OPS-001)" \
     bash -c '! runuser -u vakrview -- vakr check health | grep -q "fresh install"'
 install -d -m 0700 /etc/vakr/conf.d  # it is there already, and empty

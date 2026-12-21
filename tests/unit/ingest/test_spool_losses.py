@@ -30,13 +30,14 @@ S = 1_000_000
 T0 = 1_800_000_000 * S
 
 
-def frame(seq: int, append_us: int, kind: str = "interface") -> Frame:
+def frame(seq: int, append_us: int, kind: str = "interface", payload: bytes | None = None) -> Frame:
     """Build one verified frame.
 
     Args:
         seq: Sequence number.
         append_us: Append time.
         kind: The envelope's observation type.
+        payload: Raw envelope bytes in place of one built from ``kind``.
 
     Returns:
         Frame: The frame.
@@ -44,7 +45,7 @@ def frame(seq: int, append_us: int, kind: str = "interface") -> Frame:
     Raises:
         None
     """
-    payload = json.dumps({"observation_type": kind}).encode()
+    payload = json.dumps({"observation_type": kind}).encode() if payload is None else payload
     return Frame(FrameHeader(len(payload), 0, seq, append_us, uuid.uuid4()), payload, seq * 100)
 
 
@@ -111,3 +112,29 @@ def test_spool_t08_unclean_stop_after_a_quiet_spell_counts_the_burst(tmp_path: P
     assert (incident.start_us, incident.end_us) == (lone.header.append_us, detected)
     empty = unclean_incident(RunState(False, None, T0), None, settings, detected)
     assert (empty.estimated, empty.start_us, empty.end_us, empty.first_seq) == (0, None, None, None)
+
+
+def test_spool_t08_records_vakr_cannot_read_still_count_but_name_no_class(tmp_path: Path) -> None:
+    """SPOOL-T08, STORE-007: an envelope that is not an observation counts, with no class.
+
+    A record from another release, or one written wrongly, must not stop
+    recovery: the unclean-stop incident still counts it and names only the
+    types it can read.
+
+    Args:
+        tmp_path: Spool root for the settings.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If an odd envelope breaks or skews the incident.
+    """
+    settings = spool_settings(tmp_path, fsync_interval_s=1.0, fsync_records=1000)
+    odd = [b"not json", b"[1, 2]", json.dumps({"observation_type": 7}).encode(), b"{}"]
+    frames = [frame(1, T0, "device_poll")]
+    frames += [frame(n, T0 + n * 1000, payload=body) for n, body in enumerate(odd, start=2)]
+    incident = unclean_incident(RunState(False, None, T0 - S), scan_of(frames), settings, T0 + S)
+    assert incident.estimated == len(frames)
+    assert incident.classes == ("device_poll",)
+    assert incident.first_seq == len(frames) + 1

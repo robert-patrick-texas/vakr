@@ -10,6 +10,9 @@ release config should stop a release, not silently sign the wrong files.
 
 Dependencies:
     tomllib: Standard-library TOML parser.
+    release_toml: Typed reads of each key, and ``ConfigError``.
+    release_notes_config, release_contents: The ``[notes]`` and
+        ``[contents]`` tables.
 
 Safety:
     Read-only. The signing key path is only recorded here; the key itself is
@@ -27,7 +30,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from release_contents import ContentsConfig, parse_contents
 from release_notes_config import NotesConfig, NotesError, parse_notes
+from release_toml import ConfigError, resolve, string_list, string_value
 from release_version import PRERELEASE_RULES, ReleaseVersion
 
 _STRINGS = (
@@ -45,9 +50,11 @@ _STRINGS = (
     "prerelease",
 )
 _LISTS = ("build_command", "artifacts", "optional_artifacts")
-_OPTIONAL = ("build_tools", "node_version_file", "ci_ignore_checks", "update_check", "notes")
+_OPTIONAL = ("build_tools", "node_version_file", "ci_ignore_checks", "update_check")
+_TABLES = ("notes", "contents")
 """Keys that may be absent: build-host tools, a Node pin, check runs that never block, the
-dependency currency command, and the release-note layout and tables (VER-005..007)."""
+dependency currency command, the release-note layout and tables (VER-005..007), and the
+package's required members (QG-011)."""
 
 EXAMPLE: dict[str, Any] = {
     **{key: key for key in _STRINGS},
@@ -60,10 +67,6 @@ EXAMPLE: dict[str, Any] = {
     "optional_artifacts": [],
 }
 """A minimal valid configuration, used by the doctest and unit tests."""
-
-
-class ConfigError(ValueError):
-    """The release configuration is missing, malformed, or inconsistent."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +100,7 @@ class ReleaseConfig:
             exception (TOOLS-005); empty skips the check.
         notes: Release-note layout and generated tables; ``None`` publishes
             the changelog section unchecked and unchanged.
+        contents: What the package must hold (QG-011); ``None`` checks the assets only.
     """
 
     root: Path
@@ -120,6 +124,7 @@ class ReleaseConfig:
     ci_ignore_checks: tuple[str, ...] = ()
     update_check: tuple[str, ...] = ()
     notes: NotesConfig | None = None
+    contents: ContentsConfig | None = None
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any], root: Path) -> ReleaseConfig:
@@ -134,49 +139,51 @@ class ReleaseConfig:
 
         Raises:
             ConfigError: On unknown, missing, or mistyped keys, an unknown
-                prerelease rule, a malformed ``repo``, or a bad ``[notes]``.
+                prerelease rule, a malformed ``repo``, or a bad ``[notes]`` or ``[contents]``.
         """
-        unknown = sorted(set(data) - set(_STRINGS) - set(_LISTS) - set(_OPTIONAL))
+        unknown = sorted(set(data) - {*_STRINGS, *_LISTS, *_OPTIONAL, *_TABLES})
         if unknown:
             raise ConfigError(f"unknown release config keys: {', '.join(unknown)}")
-        text = {key: _string(data, key) for key in _STRINGS}
-        lists = {key: _string_list(data, key) for key in _LISTS}
+        text = {key: string_value(data, key) for key in _STRINGS}
+        lists = {key: string_list(data, key) for key in _LISTS}
         if text["prerelease"] not in PRERELEASE_RULES:
             raise ConfigError(f"prerelease must be one of {PRERELEASE_RULES}")
         if text["repo"].count("/") != 1:
             raise ConfigError("repo must be OWNER/NAME")
         if not lists["build_command"] or not lists["artifacts"]:
             raise ConfigError("build_command and artifacts must not be empty")
-        tools = _string_list(data, "build_tools") if "build_tools" in data else ()
-        ignore = _string_list(data, "ci_ignore_checks") if "ci_ignore_checks" in data else ()
-        pin = _string(data, "node_version_file") if data.get("node_version_file") else None
-        updates = _string_list(data, "update_check") if data.get("update_check") else ()
+        tools = string_list(data, "build_tools") if "build_tools" in data else ()
+        ignore = string_list(data, "ci_ignore_checks") if "ci_ignore_checks" in data else ()
+        pin = string_value(data, "node_version_file") if data.get("node_version_file") else None
+        updates = string_list(data, "update_check") if data.get("update_check") else ()
         try:
             notes = parse_notes(data["notes"], root) if "notes" in data else None
+            contents = parse_contents(data["contents"]) if "contents" in data else None
         except NotesError as exc:
             raise ConfigError(str(exc)) from exc
         return cls(
             root=root,
             repo=text["repo"],
             package=text["package"],
-            version_file=_resolve(root, text["version_file"]),
-            changelog=_resolve(root, text["changelog"]),
+            version_file=resolve(root, text["version_file"]),
+            changelog=resolve(root, text["changelog"]),
             branch=text["branch"],
             remote=text["remote"],
-            signing_key=_resolve(root, text["signing_key"]),
+            signing_key=resolve(root, text["signing_key"]),
             namespace=text["namespace"],
             identity=text["identity"],
-            allowed_signers=_resolve(root, text["allowed_signers"]),
+            allowed_signers=resolve(root, text["allowed_signers"]),
             build_command=lists["build_command"],
             artifacts=lists["artifacts"],
             optional_artifacts=lists["optional_artifacts"],
             output_dir=text["output_dir"],
             prerelease=text["prerelease"],
             build_tools=tools,
-            node_version_file=_resolve(root, pin) if pin else None,
+            node_version_file=resolve(root, pin) if pin else None,
             ci_ignore_checks=ignore,
             update_check=updates,
             notes=notes,
+            contents=contents,
         )
 
     def placeholders(self, version: ReleaseVersion) -> dict[str, str]:
@@ -240,59 +247,3 @@ def load_config(path: Path, root: Path) -> ReleaseConfig:
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"invalid TOML in {path}: {exc}") from exc
     return ReleaseConfig.from_mapping(data, root)
-
-
-def _resolve(root: Path, value: str) -> Path:
-    """Resolve a configured path against the repository root.
-
-    Args:
-        root: Repository root.
-        value: Path from the config; ``~`` expands to the user's home.
-
-    Returns:
-        Path: ``value`` itself when absolute after expansion, else under ``root``.
-
-    Raises:
-        None
-    """
-    # Joining an absolute path discards root, which is what an absolute or
-    # home-relative key path (the signing key) needs.
-    return root / Path(value).expanduser()
-
-
-def _string(data: Mapping[str, Any], key: str) -> str:
-    """Return a required, non-empty string value.
-
-    Args:
-        data: Parsed configuration table.
-        key: Key to read.
-
-    Returns:
-        str: The value.
-
-    Raises:
-        ConfigError: If the key is missing, empty, or not a string.
-    """
-    value = data.get(key)
-    if not isinstance(value, str) or not value:
-        raise ConfigError(f"{key} must be a non-empty string")
-    return value
-
-
-def _string_list(data: Mapping[str, Any], key: str) -> tuple[str, ...]:
-    """Return a required list of non-empty strings.
-
-    Args:
-        data: Parsed configuration table.
-        key: Key to read.
-
-    Returns:
-        tuple[str, ...]: The values, in order.
-
-    Raises:
-        ConfigError: If the key is missing or holds anything but strings.
-    """
-    value = data.get(key)
-    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
-        raise ConfigError(f"{key} must be a list of non-empty strings")
-    return tuple(value)

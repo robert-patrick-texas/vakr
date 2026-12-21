@@ -24,6 +24,7 @@ Example:
     ()
 """
 
+import hashlib
 import json
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -91,7 +92,23 @@ def read_document(path: Path) -> dict[str, Any]:
         PolicyError: If the file cannot be read, is too large, or does not
             parse to a table.
     """
-    kind, raw = "JSON" if _is_json(path) else "TOML", _read(path)
+    return _document(path, _read(path))
+
+
+def _document(path: Path, raw: bytes) -> dict[str, Any]:
+    """Parse one TOML or JSON document that states no version.
+
+    Args:
+        path: Its file; ``.json`` selects JSON, anything else TOML.
+        raw: Its content.
+
+    Returns:
+        dict[str, Any]: The top-level table.
+
+    Raises:
+        PolicyError: If it does not parse to a table.
+    """
+    kind = "JSON" if _is_json(path) else "TOML"
     try:
         text = raw.decode("utf-8")
         data = json.loads(text) if kind == "JSON" else tomllib.loads(text)
@@ -176,13 +193,32 @@ def load_policy_file(path: Path) -> Policy:
     Raises:
         PolicyError: If the file is unreadable or any rule is invalid.
     """
-    content = read_document(path) if _is_json(path) else _read(path)
+    return load_policy_digest(path)[0]
+
+
+def load_policy_digest(path: Path) -> tuple[Policy, str]:
+    """Read and validate a policies file, and name the bytes read by their SHA-256 (SEC-018).
+
+    Args:
+        path: File such as ``/etc/vakr/policies.toml``.
+
+    Returns:
+        tuple[Policy, str]: The validated rules, and the hex digest of the
+        bytes they came from, read once, so the digest names what was parsed.
+
+    Raises:
+        PolicyError: If the file is unreadable or any rule is invalid.
+    """
+    raw = _read(path)
+    content = _document(path, raw) if _is_json(path) else raw
     try:
         if isinstance(content, bytes):
-            return parse_policy_file(content, str(path))
-        return parse_policy(content, str(path))
+            policy = parse_policy_file(content, str(path))
+        else:
+            policy = parse_policy(content, str(path))
     except PolicyError as exc:
         raise _in_file(path, exc, content) from None
+    return policy, hashlib.sha256(raw).hexdigest()
 
 
 def load_facts_file(path: Path) -> tuple[InterfaceFacts, ...]:

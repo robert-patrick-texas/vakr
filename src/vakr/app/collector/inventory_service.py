@@ -6,7 +6,8 @@ plans from the metadata database, classified by the collection rules in
 ``/etc/vakr/policies.toml`` (or no rules when the file is absent) and the
 configured interface keywords (META-012). On SIGHUP the collector hands the
 reloaded rules and keywords to the running service, which bumps its change
-counter so the scheduler re-plans.
+counter so the scheduler re-plans. Each load audits a changed
+``policies.toml`` (SEC-018, ``policy_audit``).
 
 Dependencies:
     vakr.inventory.service: The inventory service.
@@ -18,8 +19,8 @@ Safety:
     ``PolicyError`` at start, and on reload the caller keeps the old rules.
 
 Example:
-    >>> load_policy(Path("/nonexistent")).rules
-    ()
+    >>> read_policy(Path("/nonexistent"))
+    (Policy(rules=(), source=''), None)
 """
 
 import logging
@@ -27,12 +28,14 @@ from datetime import timedelta
 from pathlib import Path
 
 from vakr.app.collector.inventory import InventoryContext, InventorySource
+from vakr.app.collector.policy_audit import PolicyAudit, audit_policy
 from vakr.config.loader import EffectiveConfig
+from vakr.config.node import node_settings
 from vakr.inventory.service import InventoryService
 from vakr.inventory.service_sets import SetReadingService
 from vakr.lifecycle.configmerge import may_exist, parse_duration
 from vakr.logic.lifecycle_model import STALE_AFTER
-from vakr.policy.files import POLICIES_FILE, load_policy_file
+from vakr.policy.files import POLICIES_FILE, load_policy_digest
 from vakr.policy.keywords import keywords_from_config
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
@@ -41,20 +44,21 @@ _LOG = logging.getLogger(__name__)
 STALE_KEY = "lifecycle.stale_after"
 
 
-def load_policy(config_dir: Path) -> Policy:
-    """Read the collection rules, or no rules when the file does not exist.
+def read_policy(config_dir: Path) -> tuple[Policy, str | None]:
+    """Read the collection rules and the SHA-256 of their file, for its audit (SEC-018).
 
     Args:
         config_dir: The configuration directory.
 
     Returns:
-        Policy: The validated rules.
+        tuple[Policy, str | None]: The validated rules, or none, and the
+        digest, or ``None`` when the file does not exist.
 
     Raises:
         PolicyError: If ``policies.toml`` exists but is invalid or cannot be read.
     """
     path = config_dir / POLICIES_FILE
-    return load_policy_file(path) if may_exist(path) else Policy()
+    return load_policy_digest(path) if may_exist(path) else (Policy(), None)
 
 
 def open_service(context: InventoryContext) -> InventorySource:
@@ -70,16 +74,21 @@ def open_service(context: InventoryContext) -> InventorySource:
     Raises:
         PolicyError: If ``policies.toml`` or the keyword settings are invalid.
     """
-    policy = load_policy(context.config_dir)
+    policy, digest = read_policy(context.config_dir)
     _note_unapplied(policy)
-    return SetReadingService(
+    service = SetReadingService(
         context.uow_factory,
         context.collector.id,
         policy,
         context.clock,
         keywords=keywords_from_config(context.config),
         stale_after=stale_after_from_config(context.config),
+        # The peer copies the tiers; `collector once` stores nothing (E.52).
+        rule_tiers=context.writes and not node_settings(context.config).is_peer,
     )
+    if context.writes:
+        audit_policy(context.uow_factory, context.clock, context.config_dir, policy, digest)
+    return service
 
 
 def stale_after_from_config(config: EffectiveConfig) -> timedelta:
@@ -98,7 +107,8 @@ def stale_after_from_config(config: EffectiveConfig) -> timedelta:
     return STALE_AFTER if value is None else timedelta(seconds=parse_duration(value))
 
 
-def reload_service(inventory: InventorySource, config: EffectiveConfig, config_dir: Path) -> None:
+def reload_service(inventory: InventorySource, config: EffectiveConfig, config_dir: Path,
+                   audit: PolicyAudit | None = None) -> None:  # fmt: skip
     """Give a running service the reloaded rules and keywords.
 
     Args:
@@ -107,6 +117,7 @@ def reload_service(inventory: InventorySource, config: EffectiveConfig, config_d
             is node-local too. Anything else (a test fake) is left as it is.
         config: The validated new configuration.
         config_dir: The configuration directory, which holds ``policies.toml``.
+        audit: Audits the rules once the service uses them; ``None`` audits nothing.
 
     Returns:
         None
@@ -117,9 +128,11 @@ def reload_service(inventory: InventorySource, config: EffectiveConfig, config_d
     from vakr.app.collector.replication_loop import PeerInventory
 
     if isinstance(inventory, (InventoryService, PeerInventory)):
-        policy = load_policy(config_dir)
+        policy, digest = read_policy(config_dir)
         _note_unapplied(policy)
         inventory.replace_policy(policy, keywords_from_config(config))
+        if audit is not None:
+            audit(policy, digest)
 
 
 def _note_unapplied(policy: Policy) -> None:

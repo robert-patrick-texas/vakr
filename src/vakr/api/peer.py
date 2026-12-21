@@ -183,7 +183,11 @@ class HeaderLimitProtocol(H11Protocol):
             None
         """
         self._clock = None
-        _LOG.debug("closed a connection whose request took over %g s", self.header_limit_s)
+        _LOG.debug(
+            "closed a connection whose request took over %g s",
+            self.header_limit_s,
+            extra={"event_id": "api.header_timeout"},
+        )
         self.transport.close()
 
 

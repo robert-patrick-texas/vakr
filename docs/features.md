@@ -8,7 +8,7 @@ The current release is the MVP (blueprint [section 27](../tool-blueprint.md#27-m
 
 | | |
 |---|---|
-| Devices | Cisco IOS XE over SNMPv2c. Other devices with standard IF-MIB and IP-MIB support are polled the same way, but are not validated yet. |
+| Devices | Cisco IOS XE over SNMPv2c or SNMPv3. Other devices with standard IF-MIB and IP-MIB support are polled the same way, but are not validated yet. |
 | Scale | 100 devices and about 1,600 active interfaces per node |
 | Platform | Ubuntu 26.04 LTS on amd64, as one `.deb` |
 | Storage | SQLite (the Compact profile) |
@@ -51,7 +51,7 @@ Guide: [ICMP](operations/icmp.md).
 
 Guides: [SNMP](operations/snmp.md), [inventory](operations/inventory.md#interface-identity-after-rediscovery).
 
-- **Automatic discovery** over SNMPv2c of the system group, every interface (name, description, type, speed, MAC, state), and interface IP addresses (IF-MIB and IP-MIB).
+- **Automatic discovery** over SNMPv2c or SNMPv3 of the system group, every interface (name, description, type, speed, MAC, state), and interface IP addresses (IF-MIB and IP-MIB).
 - **Scheduled rediscovery** every 24 hours by default, spread across the day, plus rediscovery on demand from the web UI or `vakr inventory rediscover`.
 - **Persistent interface identity.** Each interface keeps one identity across `ifIndex` renumbering and reboots. vakr matches it by name, `ifIndex`, MAC, and addresses, so its history continues.
 - **No silent merges.** When rediscovery can't match an interface with certainty, the case goes to an admin's identity review in the web UI or `vakr interface review`, and nothing is merged until it is decided.
@@ -202,7 +202,6 @@ Guides: [install](operations/install.md), [updates](operations/updates.md), [con
 
 These are designed in the blueprint ([section 27.4](../tool-blueprint.md#274-scope)) but not in the current release:
 
-- SNMPv3 (authPriv with SHA-2 and AES);
 - PostgreSQL, TimescaleDB, and ClickHouse storage for larger deployments;
 - public dashboards for anonymous viewers;
 - live updates in the web UI (server-sent events; the web UI refreshes on a timer today);
@@ -237,7 +236,7 @@ vakr was built to take over the jobs of [MRTG](https://oss.oetiker.ch/mrtg/) and
 | Interface traffic | Yes: two values per target, usually in and out octets | No | Yes: traffic, packets, and errors, in and out, for every monitored interface |
 | Latency and loss | No (only through an external script) | Yes: the main purpose | Yes: SmokePing-style probe groups and "smoke" graphs |
 | Measurement interval | 5 minutes by default; shorter only with the RRDtool back end | Set per installation (`step`, commonly 300 seconds); 20 pings per round suggested | 60 seconds by default; 5 probes and the counters in the same poll |
-| Measurement methods | SNMP v1 and v2c, and v3 when enabled (with Perl's Net::SNMP), or any external script | Many probe types: ICMP (FPing), DNS, HTTP, TCP, SSH, and more | ICMP Echo and SNMPv2c (SNMPv3 is planned) |
+| Measurement methods | SNMP v1 and v2c, and v3 when enabled (with Perl's Net::SNMP), or any external script | Many probe types: ICMP (FPing), DNS, HTTP, TCP, SSH, and more | ICMP Echo, SNMPv2c and SNMPv3 |
 | Finding interfaces | `cfgmaker` writes the configuration once and is rerun by hand | Targets written by hand | Automatic discovery and daily rediscovery |
 | Interface identity | `ifIndex` by default; name, description, IP, or MAC with `cfgmaker` options | Not applicable | A persistent identity matched across `ifIndex` changes, with admin review of unclear cases |
 | Counter resets and reboots | Values above `MaxBytes` are ignored; a reset below that can still show as a spike | Not applicable | The rate is left out after a reset or restart, and the graph marks it |
@@ -260,7 +259,6 @@ vakr was built to take over the jobs of [MRTG](https://oss.oetiker.ch/mrtg/) and
 **Where MRTG or SmokePing still do more.** The comparison is not one-sided:
 - SmokePing measures DNS, HTTP, TCP, and other services, not just ICMP.
 - MRTG can graph any OID or the output of a script. vakr graphs interface counters and ICMP results only.
-- MRTG speaks SNMPv3 today, and vakr's SNMPv3 is planned.
 - Both run on many platforms, have built-in threshold or alert actions, and have decades of use behind them.
 - SmokePing can measure from many slave locations, where vakr has two positions.
 

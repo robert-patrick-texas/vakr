@@ -10,7 +10,8 @@
 #   VAKR_SKIP_LINTIAN  1 skips lintian (build-deb.sh --no-lintian); test builds only
 #   SOURCE_DATE_EPOCH  commit time; every packaged file gets this mtime
 #   HOST_UID, HOST_GID owner for the files written to /out
-# Output: /out/vakr_<deb version>_amd64.deb, plus vakr-fieldkit.pyz if built.
+# Output: /out/vakr_<deb version>_amd64.deb, the SBOM vakr-sbom.cdx.json, and
+# vakr-fieldkit.pyz if built.
 # The web UI build needs the npm registry; VAKR_NPM_CACHE in build-deb.sh
 # caches downloads, which npm ci checks against the lockfile's integrity hashes.
 set -euo pipefail
@@ -27,6 +28,9 @@ PY=$OPT/python/bin/python3
 PYVER=""  # from .python-version, so the bundled interpreter follows it (TOOLS-003)
 SRC=/build/src
 DEB=/build/out/vakr_${VAKR_DEB_VERSION}_amd64.deb
+# The Python packages the venv ships, for its install and its SBOM: uv.lock
+# without the development and tools groups. `make licenses` reads this line: keep it on one line.
+SHIPPED=(--frozen --no-dev --no-group tools --quiet)
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'build.sh: %s\n' "$*" >&2; exit 1; }
@@ -89,8 +93,7 @@ install_venv() {
     # inspected (lintian, an unpacked image); the .gitignore is noise here.
     ln -sfn ../../python/bin/python3 "$OPT/venv/bin/python3"
     rm -f "$OPT/venv/.gitignore"
-    uv export --frozen --no-dev --no-group tools --no-emit-project --quiet \
-        --format requirements.txt -o /build/requirements.txt
+    uv export "${SHIPPED[@]}" --no-emit-project --format requirements.txt -o /build/requirements.txt
     # --no-config: the export is uv.lock, pinned and hashed. A held package's
     # `NAME<VERSION` constraint in pyproject.toml (TOOLS-004) is not a pin, and a
     # hash-checked install refuses it.
@@ -161,6 +164,22 @@ install_web() {
     cp -R web/build/. "$OPT/share/web/"
 }
 
+write_sbom() {
+    # The release's SBOM (SEC-017, QG-011), a release asset beside the package:
+    # the venv's Python packages, each licence read from its metadata and held
+    # to packaging/licenses.json (QG-008), and the npm packages the web UI
+    # bundles. Its date is SOURCE_DATE_EPOCH, so builds of one commit match.
+    log "writing the SBOM (CycloneDX JSON)"
+    # With the project, so the export holds vakr's own dependency links.
+    uv export "${SHIPPED[@]}" --format cyclonedx1.5 -o /build/python.cdx.json
+    (cd web && npm sbom --package-lock-only --sbom-format cyclonedx) >/build/web.cdx.json
+    "$OPT/venv/bin/python3" tools/sbom/sbom.py build --python-bom /build/python.cdx.json \
+        --npm-bom /build/web.cdx.json --npm-bundled web/build/vakr-web.json \
+        --policy packaging/licenses.json --copyright packaging/copyright \
+        --name vakr --version "$VAKR_VERSION" --license Apache-2.0 \
+        --output /build/out/vakr-sbom.cdx.json
+}
+
 write_debian_changelog() {
     # Debian policy wants a Debian-format changelog in /usr/share/doc/vakr
     # (nfpm.yaml). It points at CHANGELOG.md, which stays the one real record.
@@ -224,7 +243,7 @@ package_and_lint() {
         # lintian warns when run as root; it only needs to read the package.
         runuser -u nobody -- env HOME=/tmp lintian --fail-on error --tag-display-limit 0 "$DEB"
     fi
-    cp "$DEB" /out/
+    cp "$DEB" /build/out/vakr-sbom.cdx.json /out/
     [ ! -f /build/out/vakr-fieldkit.pyz ] || cp /build/out/vakr-fieldkit.pyz /out/
     chown "${HOST_UID:-0}:${HOST_GID:-0}" /out/*
     log "built $(basename "$DEB") ($(du -h "$DEB" | cut -f1))"
@@ -236,6 +255,7 @@ install_venv
 install_defaults
 install_share
 install_web
+write_sbom
 smoke_test
 normalize_tree
 check_glibc_floor

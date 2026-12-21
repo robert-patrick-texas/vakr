@@ -19,6 +19,7 @@ Example:
     ('metadata', 'telemetry')
 """
 
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import tzinfo
@@ -187,6 +188,21 @@ def render_status(
             f"  {a.version:04d} {a.name} applied {when} in {seconds:.3f} s by {a.applied_by}"
         )
     return lines
+
+
+def fail(message: str) -> None:
+    """Print an error of ``vakr db`` for the operator.
+
+    Args:
+        message: What went wrong and what to do.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    print(f"vakr db: {message}", file=sys.stderr)
 
 
 def combined(codes: list[int]) -> int:

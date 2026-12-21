@@ -5,10 +5,11 @@ tier says which: ``high`` for the few on the High-priority page, ``primary``
 for the uplinks and transit of a device, ``secondary`` for the rest, and
 ``ignored`` for those vakr need not poll. A mark by a person or
 ``inventory.toml`` decides first, then a keyword in the interface's
-description, else the interface is Other. A keyword may ignore an interface,
-but never one that carries a circuit, and an interface that is Ignored leaves
-the WAN page (E.48 #21). Inside its tier, a person's number orders an
-interface (``display_rank``): one range for every way in (E.49 #13).
+description, then a policy rule, else the interface is Other (META-012,
+E.52). A keyword may ignore an interface, but never one that carries a
+circuit, and an interface that is Ignored leaves the WAN page (E.48 #21).
+Inside its tier, a person's number orders an interface (``display_rank``):
+one range for every way in (E.49 #13).
 
 Dependencies:
     vakr.domain.checks, enums, errors: Invariant checks and the four values.
@@ -17,10 +18,12 @@ Safety:
     Pure. Of the four tiers, only Ignored changes what is collected: nothing (E.45 #17, E.48).
 
 Example:
-    >>> effective_interest(None, FromDescription(InterestClass.PRIMARY)).value
+    >>> effective_interest(None, InterestClass.PRIMARY).value
     'primary'
-    >>> effective_interest(InterestClass.SECONDARY, FromDescription(InterestClass.PRIMARY)).value
+    >>> effective_interest(InterestClass.SECONDARY, InterestClass.PRIMARY).value
     'secondary'
+    >>> effective_interest(None, None, InterestClass.HIGH).value
+    'high'
 """
 
 from dataclasses import dataclass
@@ -69,13 +72,22 @@ class FromDescription:
 
 
 def effective_interest(
-    mark: InterestClass | None, from_description: FromDescription, *, circuit: bool = False
+    mark: InterestClass | None,
+    keyword: InterestClass | None,
+    rule: InterestClass | None = None,
+    *,
+    circuit: bool = False,
 ) -> InterestClass:
-    """Return the tier that counts: the mark, else the keyword's, else Other (E.42 #2, E.48).
+    """Return the tier that counts: the mark, a keyword, a rule, else Other (META-012, E.52).
+
+    The one rule of the order: the pages, the API, the plans and ``vakr policy explain``
+    all call it (E.42 #2, E.48, E.52).
 
     Args:
         mark: What a person or the file set, or ``None`` when not marked.
-        from_description: What the description's keywords say.
+        keyword: What the description's keywords say (``FromDescription.interest``).
+        rule: What the highest-precedence matching policy rule says, or ``None``.
+            A rule never ignores an interface (E.48 #20).
         circuit: The interface carries a circuit, so a keyword never ignores it:
             the WAN rates need it (E.45 #19, E.48 #21).
 
@@ -85,10 +97,29 @@ def effective_interest(
     Raises:
         None
     """
-    said = from_description.interest
-    if said is InterestClass.IGNORED and circuit:
-        said = None
-    return mark or said or InterestClass.SECONDARY
+    keyword = keyword_counts(keyword, circuit=circuit)
+    if rule is InterestClass.IGNORED:
+        rule = None
+    return mark or keyword or rule or InterestClass.SECONDARY
+
+
+def keyword_counts(keyword: InterestClass | None, *, circuit: bool) -> InterestClass | None:
+    """Return a keyword's tier as it counts: its Ignored never counts on a circuit (E.48 #21).
+
+    ``effective_interest`` and ``vakr policy explain``'s trace both apply it, so the
+    two can't give different tiers.
+
+    Args:
+        keyword: What the description's keywords say.
+        circuit: The interface carries a circuit: the WAN rates need it (E.45 #19).
+
+    Returns:
+        InterestClass | None: The keyword's tier, or ``None`` when it doesn't count.
+
+    Raises:
+        None
+    """
+    return None if keyword is InterestClass.IGNORED and circuit else keyword
 
 
 def on_wan_page(

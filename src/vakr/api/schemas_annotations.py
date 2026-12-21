@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vakr.api.schemas_inventory import Comment, Labels, Name, text_of
 from vakr.domain.circuits import MAX_ENTERPRISE_CIRCUIT_ID, MAX_MBPS, MIN_MBPS, mbps_number
 from vakr.domain.enums import CircuitType, InterestClass, ManagedByKind
-from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK
+from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK, effective_interest
 from vakr.inventory.decided import closed_circuit
 from vakr.inventory.edits.annotation_tiers import MAX_TIER_INTERFACES
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
@@ -94,7 +94,11 @@ class AnnotationOut(BaseModel):
     interest: InterestClass | None = Field(description="The mark; null: not marked. "
                                            "ignored: vakr polls nothing of it.")  # fmt: skip
     keyword_interest: InterestClass | None = Field(description="What a description keyword gives.")
-    effective_interest: InterestClass = Field(description="The tier that counts (E.42).")
+    rule_interest: InterestClass | None = Field(description="What a policy rule gives (E.52).")
+    effective_interest: InterestClass = Field(description="The tier that counts (E.42, E.52).")
+    unmarked_interest: InterestClass = Field(
+        description="The tier with no mark: a keyword's, then a rule's, else Other (E.52)."
+    )
     sticky: bool
     wan_circuit: bool
     not_wan_circuit: bool = Field(description="Marked not a WAN circuit (E.48).")
@@ -140,7 +144,7 @@ class TierChange(BaseModel):
                                    description="Interfaces of this device.")  # fmt: skip
     tier: InterestClass | None = Field(
         description="high, primary, secondary (Other) or ignored. null clears Ignore: the tier "
-        "goes back to the description's keyword, else Other; other marks stay."
+        "goes back to the description's keyword, then a policy rule, else Other; other marks stay."
     )
 
 
@@ -227,12 +231,15 @@ def annotation_json(record: AnnotationRecord) -> dict[str, Any]:
     shut = sorted(closed_circuit(a))
     classified = (a.interest is not None or a.sticky or a.is_wan_circuit or a.not_wan_circuit
                   or bool(record.tags) or bool(record.description_tags))  # fmt: skip
+    unmarked = effective_interest(None, i.from_description.interest, i.rule_interest,
+                                  circuit=a.carries_circuit)  # fmt: skip
     return {
         "id": str(i.id), "device_id": str(i.device_id), "device": record.device,
         "if_name": i.if_name or i.if_descr, "lifecycle": i.lifecycle.value,
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
         "editable": owner.kind is ManagedByKind.API, "closed_fields": shut, "interest": a.interest,
-        "keyword_interest": i.from_description.interest, "effective_interest": i.interest,
+        "keyword_interest": i.from_description.interest, "rule_interest": i.rule_interest,
+        "effective_interest": i.interest, "unmarked_interest": unmarked,
         "sticky": a.sticky, "wan_circuit": a.is_wan_circuit, "circuit_hid": text_of(a.circuit_hid),
         "not_wan_circuit": a.not_wan_circuit, "on_wan_page": i.on_wan_page,
         "carrier": a.carrier, "carrier_hid": text_of(a.carrier_hid),

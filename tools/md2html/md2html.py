@@ -186,6 +186,8 @@ def fill(template: Template, name: str, page: Page, args: argparse.Namespace, tr
     source = html.escape(args.prefix + page.rel)
     if args.blob:
         source = f'<a href="{html.escape(args.blob + quote(page.rel))}">{source}</a>'
+    source = f"Source: {source}" if page.rel.endswith(".md") else ""
+    release = f"Release {html.escape(args.release)}" if args.release else ""
     return template.substitute(
         title=html.escape(page.title),
         site=html.escape(args.title),
@@ -194,7 +196,7 @@ def fill(template: Template, name: str, page: Page, args: argparse.Namespace, tr
         repo=repo_link(args.repo_url),
         nav=render_nav(tree, page.rel, up),
         body=page.body,
-        footer=f"Source: {source}" if page.rel.endswith(".md") else "",
+        footer=" · ".join(part for part in (release, source) if part),
     )
 
 
@@ -229,6 +231,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--repo-url", help="e.g. https://github.com/OWNER/REPO")
     parser.add_argument("--branch", default="main", help="branch for source links")
     parser.add_argument("--check", action="store_true", help="exit 1 on broken links")
+    parser.add_argument("--release", default="", help="release shown in each footer, e.g. 1.2.3")
     args = parser.parse_args(argv)
     if not args.src.is_dir():
         parser.error(f"SRC_DIR {args.src} is not a directory")

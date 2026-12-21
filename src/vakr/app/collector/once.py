@@ -17,7 +17,9 @@ Dependencies:
     vakr.adapters: ICMP and SNMP.
 
 Safety:
-    Read-only towards storage; credentials stay in the SNMP adapter.
+    Read-only towards storage; credentials stay in the SNMP adapter. Its
+    inventory context does not write (``writes=False``): no audit record and
+    no stored rule tier (E.52).
 
 Example:
     >>> find_device((), "core1") is None

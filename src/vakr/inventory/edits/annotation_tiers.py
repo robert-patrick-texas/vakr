@@ -4,7 +4,8 @@
 priority, Primary, Other or Ignored, or clears Ignore, in one unit of work, all
 or nothing: the check boxes of a device's page and ``vakr interface tier``.
 Clearing Ignore takes the mark away, so the tier is what the description's
-keywords give, else Other; a mark that is not Ignored stays (E.45 #21). An
+keywords give, then a policy rule, else Other; a mark that is not Ignored
+stays (E.45 #21, E.52 #20). An
 interface that ``inventory.toml`` governs is refused by its place in the
 request (META-008), and so is one that carries a circuit when the change would
 ignore it (E.45 #19). Each changed interface gets one audit event:

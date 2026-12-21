@@ -2,14 +2,15 @@
 # before pushing. Every target runs through uv so the locked toolchain is used.
 SITE ?= _site
 TY_PATHS := --extra-search-path tools/md2html --extra-search-path tools/snmpsim \
-	--extra-search-path tools/fieldkit
+	--extra-search-path tools/fieldkit --extra-search-path tools/sbom
 
 .PHONY: check fmt lint types test loc version docs docs-check shellcheck
 
 # Every gate of `make check`. `audit` and `web-audit` (QG-008) are the gates that need the
 # network, to read the vulnerability databases. `web-check` and `web-audit` share the
 # `npm ci` stamp, which one make run builds once for both.
-GATES := lint types test loc version docstrings docs-check web-check web-audit audit shellcheck
+GATES := lint types test loc version docstrings docs-check web-check web-audit audit licenses \
+	shellcheck
 
 # The gates run side by side, so `make check` takes as long as its slowest gate. -k runs
 # every gate even when another fails, so no result hides another, such as a newly
@@ -47,16 +48,28 @@ shellcheck:
 # The tests run on parallel pytest-xdist workers, one per idle CPU within the free
 # memory and a cap (QG-013, Appendix E.40). On a busy host with 8 CPUs or fewer,
 # tools/testrun waits at most 10 minutes, then starts anyway; a larger busy host starts
-# at once. Coverage is combined over every worker. `coverage report` then prints it and
-# holds the 90% gate (QG-006): pytest-cov's own report reads every source file twice.
+# at once. Coverage is combined over every worker. Two gates then read the same data
+# file (QG-006). `coverage report` prints the coverage and holds the 90% gate:
+# pytest-cov's own report reads every source file twice. tools/check-coverage holds each
+# critical module of [tool.check-coverage] to 95% branch coverage (Appendix E.52).
+# The two run side by side, as the gates of `make check` do, so the second adds no time
+# (it takes 0.4 s, the first 3 s), and -k runs both even when one fails. Either one runs
+# alone on the data of the last run: `make coverage-critical`.
 # TEST_WORKERS=N skips the load check; TEST_WORKERS=1 runs one process, in file order.
 TEST_WORKERS ?=
 TESTRUN = uv run python tools/testrun/testrun.py $(if $(TEST_WORKERS),--workers $(TEST_WORKERS))
-TY_PATHS += --extra-search-path tools/testrun
+TY_PATHS += --extra-search-path tools/testrun --extra-search-path tools/check-coverage
+.PHONY: coverage-total coverage-critical
 
 test:
 	$(TESTRUN) -- -p no:cacheprovider --cov --cov-report=
+	@$(MAKE) -j -k --output-sync=target --no-print-directory coverage-total coverage-critical
+
+coverage-total:
 	uv run coverage report --fail-under=90
+
+coverage-critical:
+	uv run python tools/check-coverage/check_coverage.py
 
 # Between releases: fewer tests when only a tool, a document or a test file changed since
 # the merge base with BASE (default origin/main); any other change runs every test
@@ -97,17 +110,18 @@ snmp-load:
 	VAKR_SNMP_LOAD=1 VAKR_SNMP_LOAD_V3=$(VAKR_SNMP_LOAD_V3) uv run pytest -p no:cacheprovider -s tests/simulators/snmp/test_snmp_load.py
 
 # Generated web output (builds and test reports) is never published, nor is the copy of
-# another project in contract/netops. .github/workflows/pages.yml leaves the copy out too.
+# another project in contract/netops. Each page's footer names the release in VERSION
+# (VER-001). .github/workflows/pages.yml runs `make docs-check`, so it builds the same site.
 DOCS_EXCLUDE := --exclude .claude --exclude web/build --exclude web/.svelte-kit \
 	--exclude web/test-results --exclude web/playwright-report --exclude contract/netops
+DOCS_ARGS = . $(SITE) --title vakr --repo-url https://github.com/robert-patrick-texas/vakr \
+	--branch main --release "$$(cat VERSION)" $(DOCS_EXCLUDE)
 
 docs:
-	uv run tools/md2html/md2html.py . $(SITE) --title vakr \
-		--repo-url https://github.com/robert-patrick-texas/vakr --branch main $(DOCS_EXCLUDE)
+	uv run tools/md2html/md2html.py $(DOCS_ARGS)
 
 docs-check:
-	uv run tools/md2html/md2html.py . $(SITE) --check --title vakr \
-		--repo-url https://github.com/robert-patrick-texas/vakr --branch main $(DOCS_EXCLUDE)
+	uv run tools/md2html/md2html.py $(DOCS_ARGS) --check
 
 # Web UI (ADR-035): a static SvelteKit app in web/. Node and npm are build-time
 # tools only (web/.node-version); `make check` runs the web gates as well:
@@ -162,7 +176,7 @@ TY_PATHS += --extra-search-path tools/check-updates
 PIP_AUDIT := pip-audit==2.10.1
 AUDIT_IGNORE := tools/check-updates/audit-ignore.txt
 
-.PHONY: updates audit
+.PHONY: updates audit licenses
 
 updates:
 	uv run tools/check-updates/check_updates.py $(UPDATES_FLAGS)
@@ -176,6 +190,20 @@ audit:
 		--quiet -o "$$reqs"; \
 	uvx $(PIP_AUDIT) --strict --disable-pip --require-hashes --progress-spinner off \
 		-r "$$reqs" $$(sed -e 's/#.*//' $(AUDIT_IGNORE) | awk 'NF { print "--ignore-vuln", $$1 }')
+
+# The licence of every Python package the .deb ships (QG-008, Appendix E.52): each passes the
+# one allow list, packaging/licenses.json, which web-check's npm licence check reads too, and
+# packaging/copyright names it. The packages are uv.lock's, without the development and tools
+# groups: the export reads its flags from packaging/container/build.sh's SHIPPED, the one
+# place that says what the .deb installs. Their licences come from the development
+# environment's metadata. A failed export leaves the check no input, so it fails.
+SHIPPED = $(shell sed -n 's/^SHIPPED=(\(.*\))$$/\1/p' packaging/container/build.sh)
+
+licenses:
+	@test -n "$(SHIPPED)" || { echo "licenses: no SHIPPED=(...) in build.sh" >&2; exit 1; }
+	uv export $(SHIPPED) --format cyclonedx1.5 \
+		| uv run python tools/sbom/sbom.py check --python-bom - --policy packaging/licenses.json \
+		--copyright packaging/copyright
 
 # Secret scan of every tracked file: the current-tree half of QG-007 (CI's
 # gitleaks-action scans pushed commits, but only first-parent ones, so commits

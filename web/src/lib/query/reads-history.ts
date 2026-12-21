@@ -5,7 +5,11 @@
  * Every graph read is bounded by the API (a range of at most 400 days and
  * at most 1,200 points per series, E.28) and names its resolution. Compact
  * graph cards ask for fewer points (`CARD_POINTS`, E.31), so a page of
- * cards stays light. Graphs refresh every 60 s, the default poll interval.
+ * cards stays light; a list's recent graphs come a group of rows at a time
+ * (`GRAPHS_PER_REQUEST`, E.52). A card or a row reads its graph only once it
+ * comes near the screen (`whenVisible`). Graphs refresh every 60 s, the
+ * default poll interval. The lazy reads live here, beside the reads, so a page
+ * loads no extra file for them.
  *
  * @example
  * ```ts
@@ -24,6 +28,8 @@ import { REFRESH } from './policy.ts';
 export const CARD_POINTS = 120;
 /** Points per series on a full graph (the API's cap, E.19). */
 export const FULL_POINTS = 1200;
+/** Interfaces in one request for several graphs: the API's bound (DASH-001, Appendix E.52). */
+export const GRAPHS_PER_REQUEST = 12;
 
 /** Range, source, point cap, and position of a graph request. */
 export type GraphParams = ReturnType<typeof rangeParams> & {
@@ -31,6 +37,36 @@ export type GraphParams = ReturnType<typeof rangeParams> & {
 	max_points?: number;
 	collector?: string | null;
 };
+
+/** How near the screen a card or a row starts to read its graph (Appendix E.52). */
+export const NEAR = '200px';
+
+/**
+ * Call a function once an element comes near the screen, for a lazy graph (UI-016, DASH-001).
+ *
+ * It stops watching after the first time.
+ *
+ * @param element - The card or the row.
+ * @param then - Called once, the first time.
+ * @returns A function that stops watching, for `onMount`'s clean-up.
+ */
+export function whenVisible(element: Element, then: () => void): () => void {
+	const watch = new IntersectionObserver(
+		(entries) => {
+			if (!entries.some((e) => e.isIntersecting)) return;
+			watch.disconnect();
+			then();
+		},
+		{ rootMargin: NEAR }
+	);
+	watch.observe(element);
+	return () => watch.disconnect();
+}
+
+/** A list row's compact recent graph: the last 24 h, as a card's (DASH-001, Appendix E.52). */
+export const RECENT: GraphParams = { range: '24h', max_points: CARD_POINTS };
+/** The header of the column that holds it. */
+export const RECENT_LABEL = 'Last 24 h';
 
 /**
  * Fetch one interface graph of a kind.
@@ -74,6 +110,28 @@ export function interfaceGraphQuery(
 		queryFn: () => fetchGraph(id, kind, query),
 		refetchInterval: REFRESH.graph,
 		placeholderData: keepPreviousData,
+		enabled
+	};
+}
+
+/**
+ * The traffic graphs of up to `GRAPHS_PER_REQUEST` interfaces in one request (DASH-001, E.52).
+ *
+ * @param ids - Interface UUIDs; the answer keeps their order and names those that do not exist.
+ * @param query - Graph parameters of every graph.
+ * @param enabled - False until one of the rows is on screen.
+ * @returns Query options.
+ */
+export function trafficGraphsQuery(ids: readonly string[], query: GraphParams, enabled: boolean) {
+	return {
+		queryKey: ['graphs', 'traffic', ids, query] as const,
+		queryFn: () =>
+			unwrap(
+				api.GET('/api/v1/interfaces/history/traffic', {
+					params: { query: { ...query, interface: [...ids] } }
+				})
+			),
+		refetchInterval: REFRESH.graph,
 		enabled
 	};
 }

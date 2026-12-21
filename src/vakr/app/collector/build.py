@@ -240,7 +240,8 @@ async def build_parts(
         undo.push_async_callback(spool.close)
         path = checkpoint_path(paths.state_dir, collector.id)
         baselines = await asyncio.to_thread(load_baselines, path, collector.id)
-        context = InventoryContext(config, uow_factory, collector, clock, paths.config_dir)
+        context = InventoryContext(config, uow_factory, collector, clock, paths.config_dir,
+                                   writes=True)  # fmt: skip
         inventory = await _inventory(context)
         parts = CollectorParts(
             paths, config, sched, icmp, snmp, metadata, uow_factory, store,

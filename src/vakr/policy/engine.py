@@ -32,11 +32,12 @@ from dataclasses import replace
 from typing import cast
 
 from vakr.domain.enums import InterestClass
+from vakr.domain.interest import effective_interest
 from vakr.policy.classify import Classification, classify, not_yet_classified
 from vakr.policy.facts import MULTI_VALUED, InterfaceFacts, field_values
 from vakr.policy.keywords import KeywordSet
 from vakr.policy.patterns import MAX_INPUT_LENGTH, PatternKind
-from vakr.policy.resolve import ANNOTATION_VALUES, higher_offers, resolve
+from vakr.policy.resolve import ANNOTATION_VALUES, carries_circuit, higher_offers, resolve
 from vakr.policy.rules import Action, Condition, Policy, Rule
 from vakr.policy.settings import SETTING_LIMITS, SettingValue
 from vakr.policy.trace import (
@@ -106,14 +107,18 @@ def _offers(rule: Rule) -> tuple[tuple[str, TraceValue], ...]:
 
 
 def _decision(
-    facts: InterfaceFacts, classification: Classification, values: dict[str, ValueTrace]
-) -> Decision:
+    facts: InterfaceFacts, classification: Classification, values: dict[str, ValueTrace],
+    rule: InterestClass | None,
+) -> Decision:  # fmt: skip
     """Assemble the decision from the resolved values.
+
+    The tier comes from ``effective_interest``, the one rule that the pages use too (E.52).
 
     Args:
         facts: The interface.
         classification: Its description keywords.
         values: Resolved values by name.
+        rule: The tier the highest-precedence matching rule gives, or ``None``.
 
     Returns:
         Decision: The effective outcome.
@@ -122,6 +127,9 @@ def _decision(
         None
     """
     monitor = values["monitor"].winner
+    hit = classification.interest
+    said = hit.keyword.interest if hit else None
+    circuit = carries_circuit(facts)
     settings = tuple(
         (name, cast("SettingValue", values[name].winner.value))
         for name in SETTING_LIMITS
@@ -129,13 +137,14 @@ def _decision(
     )
     return Decision(
         monitored=monitor.value is Action.INCLUDE,
-        interest=InterestClass(values["interest"].winner.value),
+        interest=effective_interest(facts.annotations.interest, said, rule, circuit=circuit),
         sticky=bool(values["sticky"].winner.value),
         wan_circuit=bool(values["wan_circuit"].winner.value),
         settings=settings,
         description_tags=classification.tags,
         operator_tags=facts.annotations.tags,
         effective_rule=monitor.origin if monitor.source is Source.RULE else None,
+        rule_interest=rule,
     )
 
 
@@ -193,13 +202,14 @@ def explain(facts: InterfaceFacts, policy: Policy, keywords: KeywordSet) -> Expl
         resolve(n, higher_offers(n, facts, classification), offers.get(n, [])) for n in names
     )
     values = {value.name: value for value in resolved if value is not None}
+    rule = cast("InterestClass", offers["interest"][-1][1]) if "interest" in offers else None
     return Explanation(
         facts=facts,
-        decision=_decision(facts, classification, values),
+        decision=_decision(facts, classification, values, rule),
         classification=classification,
         rules=tuple(_outcome(trace, values) for trace in traces),
         values=tuple(values.values()),
-        not_yet_classified=not_yet_classified(facts, keywords),
+        not_yet_classified=not_yet_classified(facts, keywords, classification),
         policy_source=policy.source,
     )
 

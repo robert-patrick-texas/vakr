@@ -91,10 +91,16 @@ def quiet_library_debug() -> None:
     """
     if snmp_debug.logger:
         snmp_debug.set_logger(0)
-        _LOG.warning("PySNMP debug logging was on; vakr turned it off because it prints packets")
+        _LOG.warning(
+            "PySNMP debug logging was on; vakr turned it off because it prints packets",
+            extra={"event_id": "snmp.debug_disabled"},
+        )
     if getattr(asn1_debug, "_LOG", None):
         asn1_debug.setLogger(None)
-        _LOG.warning("pyasn1 debug logging was on; vakr turned it off because it prints packets")
+        _LOG.warning(
+            "pyasn1 debug logging was on; vakr turned it off because it prints packets",
+            extra={"event_id": "snmp.debug_disabled"},
+        )
 
 
 class GuardedDispatcher(SnmpDispatcher):
@@ -161,7 +167,11 @@ class GuardedDispatcher(SnmpDispatcher):
         """
         if sender_key(transportAddress) != self._peer:
             self.unexpected += 1
-            _LOG.debug("ignored an SNMP datagram that did not come from %s", self._label)
+            _LOG.debug(
+                "ignored an SNMP datagram that did not come from %s",
+                self._label,
+                extra={"event_id": "snmp.unexpected_datagram"},
+            )
             return None
         try:
             rest = super()._recv_callback(snmpEngine, transportDomain, transportAddress, wholeMsg)
@@ -173,7 +183,11 @@ class GuardedDispatcher(SnmpDispatcher):
         # return None; a decoded one returns what is left, b"". Count both kinds.
         if rest is None:
             self.malformed += 1
-            _LOG.warning("discarded an undecodable SNMP answer from %s", self._label)
+            _LOG.warning(
+                "discarded an undecodable SNMP answer from %s",
+                self._label,
+                extra={"event_id": "snmp.undecodable_answer"},
+            )
         return rest
 
 
@@ -192,4 +206,7 @@ def close_dispatcher(dispatcher: SnmpDispatcher) -> None:
     try:
         dispatcher.close()
     except PySnmpError, AttributeError, RuntimeError:
-        _LOG.debug("PySNMP raised while closing a dispatcher; the socket is closed anyway")
+        _LOG.debug(
+            "PySNMP raised while closing a dispatcher; the socket is closed anyway",
+            extra={"event_id": "snmp.close_failed"},
+        )

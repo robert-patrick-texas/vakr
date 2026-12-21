@@ -25,11 +25,13 @@ Example:
 import asyncio
 import logging
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 from vakr.app.collector import preflight
 from vakr.app.collector.derive import RateSettings
 from vakr.app.collector.inventory import reload_inventory
+from vakr.app.collector.policy_audit import audit_policy
 from vakr.collectors.icmp.settings import IcmpSettings
 from vakr.collectors.icmp.settings import settings_from_config as icmp_settings
 from vakr.collectors.snmp.config import SnmpConfig, snmp_config
@@ -140,10 +142,10 @@ async def reload_service(service: CollectorService) -> bool:
         f"; needs a restart: {', '.join(loaded.restart)}" if loaded.restart else "",
         extra={"event_id": "collector.reloaded"},
     )
+    config_dir = service.parts.paths.config_dir
+    audit = partial(audit_policy, service.parts.uow_factory, service.clock, config_dir)
     try:
-        await asyncio.to_thread(
-            reload_inventory, service.parts.inventory, new, service.parts.paths.config_dir
-        )
+        await asyncio.to_thread(reload_inventory, service.parts.inventory, new, config_dir, audit)
     except Exception as exc:  # noqa: BLE001 - the running policy stays; collection goes on
         _LOG.error(
             "inventory refused the reloaded policy (%s); it keeps the previous one",

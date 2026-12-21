@@ -1,6 +1,6 @@
 # Releasing vakr
 
-A release is a GitHub release holding the `.deb`, the field kit `vakr-fieldkit.pyz` (once it is built), `SHA256SUMS`, and `SHA256SUMS.sig`. Production hosts install it only if the signature verifies against the release signers shipped in the package they already run (UPD-001, ADR-026). Releases are cut only with `tools/release` on the development host. CI builds and tests packages on every push but cannot sign, because the signing key never leaves the development host. This page covers the one-time key setup, each release, the dry run, and building packages locally.
+A release is a GitHub release holding the `.deb`, the field kit `vakr-fieldkit.pyz`, the SBOM `vakr-sbom.cdx.json`, `SHA256SUMS`, and `SHA256SUMS.sig` (QG-011, SEC-017). Production hosts install it only if the signature verifies against the release signers shipped in the package they already run (UPD-001, ADR-026). Releases are cut only with `tools/release` on the development host. CI builds and tests packages on every push but cannot sign, because the signing key never leaves the development host. This page covers the one-time key setup, each release, the dry run, and building packages locally.
 
 ## Contents
 
@@ -11,6 +11,7 @@ A release is a GitHub release holding the `.deb`, the field kit `vakr-fieldkit.p
 - [Dry run](#dry-run)
 - [Versions](#versions)
 - [Building and testing packages locally](#building-and-testing-packages-locally)
+- [Licences and the SBOM](#licences-and-the-sbom)
 - [Rotating the release key](#rotating-the-release-key)
 
 ## One-time setup (project owner)
@@ -80,10 +81,10 @@ Until step 2 is done, the shipped signers file is a placeholder, every signature
 The tool reads all project-specific values from `tools/release/release.toml` (see [its README](../../tools/release/README.md)). In order, it:
 
 1. Checks that `VERSION_OVERRIDE` is unset, the tree is clean, `HEAD` is on `main`, the tag `v<version>` exists neither locally nor on `origin`, every GitHub check run for `HEAD` passed (except Dependabot's update jobs, `ci_ignore_checks`), `CHANGELOG.md` has a section for the version, `packaging/release-signers` lists a key, `node` and `npm` answer `--version`, `node` is the release `web/.node-version` pins, `cloc` answers `--version`, the changelog section follows the release-notes layout, and `check-updates --gate` passes (`update_check`): every dependency is on its newest release or held by a recorded exception, and every item could be checked. A real release stops at the first failed check, before building anything.
-2. Builds with `make deb`, in a clean `ubuntu:26.04` container.
+2. Builds with `make deb`, in a clean `ubuntu:26.04` container: the `.deb`, the field kit, and the SBOM.
 3. Copies the artifacts into `dist/release/v<version>/` and writes `SHA256SUMS` there in `sha256sum` format, with one `<sha256>  <file name>` line per artifact.
 4. Signs it: `ssh-keygen -Y sign -f ~/.config/vakr-release/release_ed25519 -n vakr-release SHA256SUMS`, producing `SHA256SUMS.sig`.
-5. Verifies that signature against `packaging/release-signers` with `ssh-keygen -Y verify`, exactly as production self-update will, and stops if it fails.
+5. Verifies that signature against `packaging/release-signers` with `ssh-keygen -Y verify`, exactly as production self-update will, and stops if it fails. Then it checks the release's contents (QG-011): the folder holds the `.deb`, the field kit, the SBOM, `SHA256SUMS`, and `SHA256SUMS.sig`, and the `.deb` holds the units, the migrations, the web UI's files, the sample configuration and the defaults, the licence and the notices, and the release signers (`[contents]` in `release.toml`). A gap stops the release.
 6. Writes the release notes to `release-notes.txt` in the output directory: the changelog section, then the lines-of-code table and the versions table (see [Release notes](#release-notes)).
 7. Creates the annotated tag `v<version>`, pushes it, and runs `gh release create` with those notes. No release is marked `--prerelease`: `prerelease = "never"` in `tools/release/release.toml`, because every packaged version must download as a normal release (owner, 2026-10-28). Mark one only when the owner asks, by setting `prerelease` for that release or with `gh release edit v<version> --prerelease` afterwards.
 
@@ -129,17 +130,29 @@ Both targets need Docker, git, and uv.
 
 | Command | Result |
 |---|---|
-| `make deb` | `dist/vakr_<debver>_amd64.deb`, plus `dist/vakr-fieldkit.pyz` once the field kit exists |
-| `make package-test` | Static packaging checks, then two builds side by side (N from `VERSION`, and N+1 = the next patch version) and container tests: install, remove, reinstall, upgrade N to N+1 keeping the operator's config, and purge. Beside them, a systemd-booted container checks the timer, the restart-only-if-running upgrade rule, an upgrade with a refused configuration file, and a self-update that takes back a release on which the collector doesn't run. Each job writes a log under `dist/package-test/logs/`, printed whole when the job ends. Set `PACKAGE_TEST_SYSTEMD=0` where privileged containers are not allowed, and `PACKAGE_TEST_REPRO=1` (as CI does) to rebuild N, beside the other jobs, and require a byte-identical package. About 100 s on a 64-CPU host. |
+| `make deb` | `dist/vakr_<debver>_amd64.deb`, `dist/vakr-fieldkit.pyz`, and the SBOM `dist/vakr-sbom.cdx.json` |
+| `make package-test` | Static packaging checks, then two builds side by side (N from `VERSION`, and N+1 = the next patch version) and container tests: install, remove, reinstall, upgrade N to N+1 keeping the operator's config, and purge. Beside them, it checks release N's assets and the members of its `.deb` as a release does (`tools/release/release.py --check-contents`, QG-011), and a systemd-booted container checks the timer, the restart-only-if-running upgrade rule, an upgrade with a refused configuration file, and a self-update that takes back a release on which the collector doesn't run. Each job writes a log under `dist/package-test/logs/`, printed whole when the job ends. Set `PACKAGE_TEST_SYSTEMD=0` where privileged containers are not allowed, and `PACKAGE_TEST_REPRO=1` (as CI does) to rebuild N, beside the other jobs, and require a byte-identical package. About 100 s on a 64-CPU host. |
 
 How the build works (`packaging/build-deb.sh`, which runs `packaging/container/build.sh` in the builder image from `packaging/Dockerfile`):
 
 - **Pinned inputs.** The uv and Go images are pinned by digest in `packaging/Dockerfile`, and nfpm is verified by the Go checksum database. `uv python install 3.15` fetches a checksum-verified python-build-standalone interpreter into `/opt/vakr/python`. Runtime wheels come from `uv export --frozen` with `--require-hashes --only-binary :all:`, and the hatchling build backend is pinned with hashes in `packaging/build-constraints.txt`.
 - **Reproducible.** `SOURCE_DATE_EPOCH` is the commit time. Every packaged file gets that mtime, bytecode is compiled with `PYTHONHASHSEED=0` and hash-based invalidation, and nfpm stamps the same time on the archive, so two builds of one commit are byte-identical (PKG-004).
 - **Checked.** Before packaging, the build imports every extension module, checks that no binary needs a newer glibc than the declared `libc6` dependency, and runs `systemd-analyze verify` on the units. After packaging, it runs `lintian --fail-on error`. Only the N+1 test build of `make package-test` skips lintian (`build-deb.sh --no-lintian`, refused without `VERSION_OVERRIDE`): it differs from release N only in its version, and N is linted in the same run. The only accepted lintian tags are listed, each with its justification, in `packaging/lintian/vakr`: `dir-or-file-in-opt` (the owner's `/opt/vakr` decision) and tags caused by the bundled interpreter.
+- **Licences and the SBOM.** The build holds every Python package of the virtual environment to the licence allow list and writes the SBOM (see [Licences and the SBOM](#licences-and-the-sbom)); the web UI's build holds every npm package to the same list.
 - **Test builds.** `VERSION_OVERRIDE=X.Y.Z make deb` builds a package that reports version `X.Y.Z`. It exists only for upgrade tests; `tools/release` refuses to run while it is set, and removes it from the build environment.
 
 `packaging/nfpm.yaml` keeps all Debian-specific settings under `overrides.deb`, so the RPM build after MVP (PKG-006) adds an `overrides.rpm` section beside it.
+
+## Licences and the SBOM
+
+**Licences (QG-008).** `packaging/licenses.json` is the one allow list for the Python and the npm packages. A package the `.deb` ships must carry a licence from `shipped`. An npm build or test tool, which is never shipped, may also carry one from `tools`. Two checks read it, and `make check` runs both:
+
+- `make licenses` checks each Python package the `.deb` ships: `uv.lock` without the development and tools groups. `tools/sbom` reads each package's licence from its metadata. `packaging/copyright` must name each package.
+- `web/scripts/check-licenses.js` (in `make web-check`) checks every locked npm package, and the bundled ones against `shipped` and `packaging/copyright`.
+
+When the check names a package, read its licence. A licence that vakr may ship goes on the list with the Architect's agreement. A package whose metadata names no licence the check can read gets a `declared` entry, read from its licence file. Where the metadata says something, such as `License: BSD`, the entry records it; the check refuses the entry once the metadata says something else. A new package also needs its paragraph in `packaging/copyright`. The [tool's README](../../tools/sbom/README.md) has the rule for an SPDX expression.
+
+**SBOM (SEC-017).** The package build writes `vakr-sbom.cdx.json` beside the `.deb`: CycloneDX JSON of the Python packages of the virtual environment, each with its licence, and the npm packages the web UI bundles, under vakr as the root component. It comes from `uv export --format cyclonedx1.5` and `npm sbom --package-lock-only`, which `tools/sbom` joins. It holds no local path. Its date is the commit time, so two builds of one commit write the same file. The release lists it in `SHA256SUMS`, so the signature covers it. It is a release asset, not a file in the `.deb`.
 
 ## Rotating the release key
 

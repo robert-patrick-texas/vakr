@@ -229,7 +229,7 @@ def test_e49_a_plan_before_the_change_counter_uses_the_catalog(
         uow.commit()
     device, seen = add_device(factory), []
     monkeypatch.setattr(service_module, "build_plan",
-                        lambda _u, _d, inputs, _c: seen.append(inputs.models))  # fmt: skip
+                        lambda _u, _d, inputs, _c, _m: seen.append(inputs.models))  # fmt: skip
     service = InventoryService(factory, new_id(CollectorId), Policy(), SystemClock())
     service.poll_plan(device.id)
     assert seen[0] is not None

@@ -71,6 +71,8 @@ class Circuit:
         port_bps: The circuit's port speed in bits per second.
         down_bps: Download rate in bits per second.
         up_bps: Upload rate in bits per second.
+        circuit_hid: The circuit's key in hirdir (META-016), as text; it marks a
+            circuit too, so no keyword ignores the interface (E.52).
     """
 
     carrier: str | None = None
@@ -80,6 +82,7 @@ class Circuit:
     port_bps: int | None = None
     down_bps: int | None = None
     up_bps: int | None = None
+    circuit_hid: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

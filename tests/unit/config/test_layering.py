@@ -156,7 +156,7 @@ def test_unknown_key_names_the_migration_that_removed_or_renamed_it(
 @pytest.mark.parametrize(
     ("text", "key", "message"),
     [
-        ('[profile]\nname = "huge"', "profile.name", "expected one of: lite, compact"),
+        ('[profile]\nname = "huge"', "profile.name", "expected one of: compact"),
         ('[telemetry]\nnative_retention_days = "30"', "telemetry.native_retention_days", "integer"),
         ("[telemetry]\nnative_retention_days = true", "telemetry.native_retention_days", "integer"),
         ("[telemetry]\nnative_retention_days = 0", "telemetry.native_retention_days", "at least 1"),

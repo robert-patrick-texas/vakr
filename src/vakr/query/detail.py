@@ -6,9 +6,8 @@ position whose evidence the screen shows. The summary facts are labelled
 readings in a fixed order, so ``vakr status DEVICE`` and ``vakr tui`` print
 the same lines.
 
-``sysDescr``, ``sysObjectID``, ``sysName``, ``sysLocation``, and
-``sysContact`` (12.4) are not kept in inventory yet: no metadata port
-stores discovery facts. The screen says so instead of leaving the line out.
+The system group (12.4) comes from the ``system`` set that discovery stored
+(``vakr.query.system_facts``, E.46 #2, E.52).
 
 Dependencies:
     vakr.ports.metadata, vakr.ports.telemetry: Data access.
@@ -29,6 +28,7 @@ from uuid import UUID
 
 from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.domain.errors import StorageError
+from vakr.domain.hardware import SystemGroup
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
@@ -38,6 +38,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.evidence import Judgement
 from vakr.query.labels import SNMP_NOT_POLLED
 from vakr.query.snapshot import Inventory, pages
+from vakr.query.system_facts import read_system, system_facts
 from vakr.query.text import milliseconds
 from vakr.query.views import DeviceRow, Reading, missing
 
@@ -46,7 +47,6 @@ UPTIME_NOTE = (
     "an agent restart resets it without a reload (UPTIME-003)."
 )
 MISSING_NOTE = "'—' means the value is not available, with the reason beside it; it is never zero."
-SYSTEM_FACTS_GAP = "not kept in inventory yet; `vakr snmp discover DEVICE` shows it"
 
 
 def find_device(uow: MetadataUnitOfWork, key: str) -> Device | None:
@@ -73,8 +73,8 @@ def find_device(uow: MetadataUnitOfWork, key: str) -> Device | None:
 
 def read_detail_inventory(
     uow: MetadataUnitOfWork, device: Device, cap: int, base: Inventory
-) -> tuple[Inventory, list[Interface], bool]:
-    """Read one device's interfaces and fold their counts into an inventory.
+) -> tuple[Inventory, list[Interface], bool, SystemGroup | None]:
+    """Read one device's interfaces, folded into an inventory, and its system group.
 
     Args:
         uow: An open unit of work.
@@ -83,8 +83,9 @@ def read_detail_inventory(
         base: Sites, regions, tags, and collectors already read.
 
     Returns:
-        tuple: The inventory with this device only, its interfaces, and
-        True when it has more interfaces than were read.
+        tuple: The inventory with this device only, its interfaces, True when
+        it has more interfaces than were read, and its system group (``None``
+        when never read).
 
     Raises:
         StorageError: If the metadata store cannot be read.
@@ -96,7 +97,7 @@ def read_detail_inventory(
     inventory = replace(
         base, devices=(device,), interface_counts=counts, counts_truncated=truncated
     )
-    return inventory, interfaces, truncated
+    return inventory, interfaces, truncated, read_system(uow, device.id)
 
 
 def read_interface_states(
@@ -224,13 +225,16 @@ def _source_facts(device: Device) -> tuple[tuple[str, Reading], ...]:
     return tuple((label, Reading(v, v) if v else missing("not in hirdir")) for label, v in pairs)
 
 
-def facts(device: Device, row: DeviceRow, j: Judgement) -> tuple[tuple[str, Reading], ...]:
+def facts(
+    device: Device, row: DeviceRow, j: Judgement, system: SystemGroup | None = None
+) -> tuple[tuple[str, Reading], ...]:
     """Return the device summary in display order (12.4).
 
     Args:
         device: The device record.
         row: Its list row.
         j: The shown position's judgement.
+        system: Its stored system group; ``None`` when discovery never read it.
 
     Returns:
         tuple: ``(label, reading)`` pairs.
@@ -265,6 +269,6 @@ def facts(device: Device, row: DeviceRow, j: Judgement) -> tuple[tuple[str, Read
         *_snmp_facts(j),
         ("sysUpTime", row.uptime),
         ("Interfaces (active/total)", row.interfaces),
-        ("System description", missing(SYSTEM_FACTS_GAP)),
+        *system_facts(system),
         ("Comment", comment),
     )

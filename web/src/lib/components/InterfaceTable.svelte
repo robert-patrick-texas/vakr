@@ -11,7 +11,9 @@ only icons. `showDevice` adds the device column for the global list; `onSelect` 
 labelled checkbox per row for bulk tagging (META-013) or bulk tiers (E.45). `showIfIndex`
 adds the `ifIndex` of the last discovery, for display only: it can change after a device
 restarts, and vakr never uses it as identity (invariant 6, E.45 #22). `onNumber` adds a labelled
-number box per row: the number that orders the interface inside its tier (E.49 #14).
+number box per row: the number that orders the interface inside its tier (E.49 #14). `graph`
+adds a column beside utilization for each row's compact recent graph, which the page draws
+(DASH-001, E.52), so no other page loads the chart.
 
 Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} showDevice />`
 -->
@@ -19,6 +21,8 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { markerWord } from '#lib/format/tiers.ts';
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
+	import type { Snippet } from 'svelte';
+	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
 	import DataTable from './DataTable.svelte';
 	import CapacityText from './CapacityText.svelte';
 	import Link from './Link.svelte';
@@ -45,6 +49,8 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		numbers?: Record<string, string>;
 		/** Adds the Order column; called when a row's number box changes (E.49). */
 		onNumber?: (row: InterfaceListRow, text: string) => void;
+		/** Adds the recent graph column; draws one row's graph (DASH-001). */
+		graph?: Snippet<[InterfaceListRow]>;
 	}
 
 	const {
@@ -60,7 +66,8 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		selected = [],
 		onSelect,
 		numbers = {},
-		onNumber
+		onNumber,
+		graph
 	}: Props = $props();
 </script>
 
@@ -171,6 +178,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 			sortDirection: 'descending',
 			sortWords: 'highest utilization first'
 		},
+		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
 		{ id: 'pps', header: 'In / out pps', cell: pps, numeric: true },
 		{ id: 'errors', header: 'Errors', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', cell: capacity },

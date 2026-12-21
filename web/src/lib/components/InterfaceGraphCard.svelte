@@ -27,7 +27,12 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { markerWord } from '#lib/format/tiers.ts';
 	import { interfaceHref } from '#lib/links.ts';
-	import { CARD_POINTS, interfaceGraphQuery, type GraphParams } from '#lib/query/reads-history.ts';
+	import {
+		CARD_POINTS,
+		interfaceGraphQuery,
+		whenVisible,
+		type GraphParams
+	} from '#lib/query/reads-history.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import Link from './Link.svelte';
 	import PageStatus from './PageStatus.svelte';
@@ -45,19 +50,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	let at = $state<number | null>(null);
 	let pointed = $state(false);
 
-	onMount(() => {
-		const watch = new IntersectionObserver(
-			(entries) => {
-				if (entries.some((e) => e.isIntersecting)) {
-					visible = true;
-					watch.disconnect();
-				}
-			},
-			{ rootMargin: '200px' }
-		);
-		watch.observe(card);
-		return () => watch.disconnect();
-	});
+	onMount(() => whenVisible(card, () => (visible = true)));
 
 	const bounded = $derived({ ...range, max_points: CARD_POINTS });
 	const query = createQuery(() =>

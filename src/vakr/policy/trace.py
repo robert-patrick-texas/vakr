@@ -146,6 +146,8 @@ class Decision:
         operator_tags: Tags added in vakr (META-013).
         effective_rule: The rule that decided monitoring, or ``None`` for the default.
         inventoried: Always ``True``; suppressed interfaces stay in inventory.
+        rule_interest: The tier the highest-precedence matching rule gives, or ``None``:
+            what the collector stores for the pages (META-012, E.52).
     """
 
     monitored: bool
@@ -157,6 +159,7 @@ class Decision:
     operator_tags: tuple[str, ...]
     effective_rule: str | None
     inventoried: bool = True
+    rule_interest: InterestClass | None = None
 
 
 @dataclass(frozen=True, slots=True)

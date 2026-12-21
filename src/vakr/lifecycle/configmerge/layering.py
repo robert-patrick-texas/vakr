@@ -70,8 +70,9 @@ def load_config(
         catalog: Option catalog.
         migrations: Full migration chain, for in-memory upgrades and hints.
         layers: Operator files in precedence order.
-        overrides: Highest-precedence values by dotted key, such as
-            environment or one-shot CLI overrides (CONF-006).
+        overrides: Values that win over every layer, by dotted key; their
+            origin is ``override``. A caller that judges some files alone
+            uses them to keep a value that another file gives.
 
     Returns:
         LoadResult: Effective values, sources, issues, and file versions.

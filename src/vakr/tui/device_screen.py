@@ -2,9 +2,10 @@
 
 The summary fits in a few lines so the interface table keeps most of a
 120x30 terminal: status, address, site, tags, and collector; ICMP probes,
-latency, and jitter; SNMP, ``sysUpTime``, last poll, and age; then quality
-warnings. A missing value is shown as "—" with its reason. Interfaces come
-in TUI-006 order: High priority first, then Primary (E.42).
+latency, and jitter; SNMP and ``sysUpTime``; the stored system group (E.52);
+last poll and age; then quality warnings. A missing value is shown as "—"
+with its reason. Interfaces come in TUI-006 order: High priority first, then
+Primary (E.42).
 
 Keys: ``Escape`` back to the list, ``r`` refresh, ``?`` help, ``q`` quit.
 
@@ -80,6 +81,8 @@ def summary_lines(view: DeviceDetailView) -> list[str]:
         f"ICMP {e(f['ICMP'])} · probes {e(f['Probes'])} · latency {e(f['Latency'])} · "
         f"jitter {e(f['Jitter'])}",
         f"SNMP {e(f['SNMP'])}{requests} · sysUpTime {e(f['sysUpTime'])}",
+        f"system {e(f['System name'])} · {e(f['Object ID'])} · location {e(f['Location'])} · "
+        f"contact {e(f['Contact'])} · {e(f['System description'])}",
         f"last poll {e(f['Last poll'])} · age {e(f['Observation age'])} ({e(f['Freshness'])}) "
         f"· interval {e(f['Poll interval'])} · {e(f['Reachability strategy'])}",
     ]

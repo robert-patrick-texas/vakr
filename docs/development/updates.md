@@ -7,6 +7,7 @@ vakr builds and ships with the newest release of every tool and dependency: the 
 | `make updates` | Lists every pinned toolchain (Python, Go, Node), PyPI and npm dependency, action, builder-image pin, and tool version next to the latest stable release, with release-notes links. | TOOLS-001 |
 | `make updates UPDATES_FLAGS=--gate` | The release gate: exits 1 unless every item is current or held by a recorded exception. `tools/release` runs it in preflight. | TOOLS-005 |
 | `make audit` | Fails if any locked runtime or development dependency has a known vulnerability. `make check` runs it too. | QG-008 |
+| `make licenses` | Fails if a Python package the `.deb` ships has a licence off the allow list, or `packaging/copyright` does not name it ([licences](release.md#licences-and-the-sbom)). `make check` runs it too. | QG-008 |
 | Dependabot | Opens weekly pull requests for GitHub Actions, `uv`, and npm dependencies, with no waiting period. | TOOLS-002 (supplement only) |
 
 ## Running the update check
@@ -113,7 +114,7 @@ A new CPython minor release (for example 3.16.0) appears as `update available` o
    - `[tool.ruff] target-version = "py316"`;
    - `[tool.ty.environment] python-version = "3.16"`.
 3. **Lockfile**: `uv lock`, then `uv sync`, then `make check`. Fix anything the new interpreter or the newer lint target reports.
-4. **Bundled interpreter**: once packaging exists (PKG-002), point the package build at a python-build-standalone release that provides the new minor version. The `python-build-standalone` row shows the newest release.
+4. **Bundled interpreter**: the package build (`packaging/container/build.sh`) installs the minor version that `.python-version` names, from the python-build-standalone release that uv knows. If uv has no build of the new version yet, update uv first. The `python-build-standalone` row shows the newest release.
 5. **CI**: every job takes its interpreter from `.python-version` through `astral-sh/setup-uv`. If a job or matrix names a Python version explicitly, change it too.
 6. **Portable tools**: raise `requires-python` in each tool's PEP 723 header (`tools/*/*.py`) if it names a lower version.
 7. **Documentation**: the toolchain line in `CLAUDE.md`, blueprint section 16.1, and `CHANGELOG.md`, which must state the new Python version and any operator impact.

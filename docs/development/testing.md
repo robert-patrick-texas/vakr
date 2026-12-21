@@ -4,8 +4,8 @@
 
 | Command | What it runs | Requirement |
 |---|---|---|
-| `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, both dependency audits (`make audit` and `make web-audit`), and shellcheck on every tracked shell script (`make shellcheck`). CI runs it on every push and pull request. | Blueprint 17.8, QG-008, QG-015 |
-| `make test` | The full test suite with the 90% coverage gate, on parallel workers. | QG-006, QG-013 |
+| `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, both dependency audits (`make audit` and `make web-audit`), the licence check of the Python packages (`make licenses`), and shellcheck on every tracked shell script (`make shellcheck`). CI runs it on every push and pull request. | Blueprint 17.8, QG-008, QG-015 |
+| `make test` | The full test suite on parallel workers, with the 90% coverage gate and the 95% branch gate on each critical module. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
 | `make web-e2e` | The web UI's browser tests, in a container with no network. Run it when the web UI or the API changes, and in each update round. | WEB-T01 to WEB-T11 |
@@ -61,6 +61,28 @@ uv run pytest --count 20 -n 16 tests/integration/collector/test_manual_device_e2
 ```
 
 The 20 copies run at the same time on 16 workers, so they also load the host, as a busy CI runner does. One command takes about as long as a few single runs: on 2026-12-11, 20 copies of the manual-device end-to-end test took 12 s, against about 100 s one at a time. Don't run a test 20 times in a shell loop: each run starts a new pytest process.
+
+## Coverage gates (QG-006)
+
+`make test`, and so `make check` and CI, holds coverage to two gates. Both read the data file that the run wrote, side by side, so no test runs twice and the second gate adds no time. Both report even when the other fails. `make coverage-total` and `make coverage-critical` run one gate again on the data of the last run.
+
+- **The whole:** `coverage report --fail-under=90` fails below 90% of lines and branches together. Its table lists each file with something missed, and the `Missing` column names the lines and the branches, such as `140->141`.
+- **Each critical module:** `tools/check-coverage` fails when one of the modules in `[tool.check-coverage]` (`pyproject.toml`) has under 95% of its branches covered. These are the critical pure logic of blueprint 17.8: counter math, interface reconciliation, scheduling calculations, policy precedence, auth decisions and spool replay ([Appendix E.52](../../tool-blueprint.md#e52-operations-gates-pages-and-the-record) decision 15 has the list and why). A failure names the module and its figure:
+
+```text
+src/vakr/auth/login.py: branch coverage 12/14 (85.7%), under 95%
+check-coverage: 1 of 28 critical modules under 95% branch coverage
+```
+
+To see the missed branches of one module after a run, without running the tests again:
+
+```sh
+uv run coverage report --show-missing --include=src/vakr/auth/login.py
+```
+
+Cover a missed branch with a test of the case it handles, named with its requirement ID: a wrap, a reset, a rename, a tie, a denied role, a replay after a crash. Delete a branch that no input can reach. Don't write a test only to move the number.
+
+A module that the data does not hold fails too, so a move or a rename can't drop it from the gate: change the list in `pyproject.toml`, E.52 decision 15 and the test that pins them (`tests/unit/test_testrun_defaults.py`) together. A module with no branches has nothing to miss, and passes.
 
 ## How make check runs
 

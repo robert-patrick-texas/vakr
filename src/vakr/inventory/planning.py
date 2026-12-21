@@ -13,12 +13,13 @@ A device's plan lists every interface with a current ``ifIndex``:
   receives observations until an administrator decides (IFID-004). The
   collector flags such samples ``BASELINE_IDENTITY_UNRESOLVED``.
 
-Policy is evaluated on stored facts only. Interface admin and oper status
-are not stored, so rules that match on them never match here; Stage 2
-gates counters on live up/up status anyway (SNMP-006). Counter
-capabilities come from the latest discovery seen by this process, and
-default to trying 64-bit counters (an unknown capability is tried, never
-assumed missing).
+The same decision gives each interface's tier from the rules
+(``rule_interest``), which the caller stores where it moved (META-012,
+E.52). Policy reads stored facts only: admin and oper status are not
+stored, so rules on them never match here; Stage 2 gates counters on live
+up/up status anyway (SNMP-006). Counter capabilities come from the latest
+discovery seen by this process, and default to trying 64-bit counters (an
+unknown capability is tried, never assumed missing).
 
 Dependencies:
     vakr.collectors.snmp.plan: ``PollPlan`` and ``InterfacePlan``.
@@ -34,7 +35,7 @@ Example:
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from vakr.collectors.snmp.plan import InterfacePlan, PollPlan
 from vakr.discovery.facts import DeviceContext, is_physical
@@ -149,8 +150,9 @@ def _annotations(interface: Interface, tags: tuple[str, ...]) -> tuple[Annotatio
         interest=a.interest, sticky=True if a.sticky else None,
         wan_circuit=True if a.is_wan_circuit else None, tags=tags,
     )  # fmt: skip
+    hid = None if a.circuit_hid is None else str(a.circuit_hid)
     return annotations, Circuit(a.carrier, a.carrier_circuit_id, a.enterprise_circuit_id,
-                                a.circuit_type, a.port_bps, a.down_bps, a.up_bps)  # fmt: skip
+                                a.circuit_type, a.port_bps, a.down_bps, a.up_bps, hid)  # fmt: skip
 
 
 def stored_facts(
@@ -209,8 +211,9 @@ def _entry(
 
 
 def build_plan(
-    uow: MetadataUnitOfWork, device: Device, inputs: PlanInputs, caps: Mapping[int, Capabilities]
-) -> PollPlan | None:
+    uow: MetadataUnitOfWork, device: Device, inputs: PlanInputs, caps: Mapping[int, Capabilities],
+    moved: list[Interface] | None = None,
+) -> PollPlan | None:  # fmt: skip
     """Plan one device's polls from stored identities and open reviews.
 
     Args:
@@ -218,6 +221,8 @@ def build_plan(
         device: The device.
         inputs: Policy and keywords.
         caps: Probed capabilities by ifIndex.
+        moved: Gets each interface, not retired, whose tier from the rules moved, with
+            the new tier (META-012, E.52); ``None`` leaves the tiers alone.
 
     Returns:
         PollPlan | None: The plan, or ``None`` when nothing was ever discovered.
@@ -233,15 +238,19 @@ def build_plan(
     held = {c for r in reviews for c in r.candidates}
     entries: dict[int, InterfacePlan] = {}
     for i in interfaces:
-        if i.if_index is None or i.lifecycle is InterfaceLifecycle.RETIRED or i.id in held:
+        if i.lifecycle is InterfaceLifecycle.RETIRED:
             continue
-        if i.interest is InterestClass.IGNORED:
-            continue  # a person or a keyword said vakr need not poll it (E.45 #17, E.48)
-        facts = stored_facts(ctx, i, names.of(i.tags))
-        monitored = decide(facts, inputs.policy, keywords).monitored
+        skip = i.if_index is None or i.id in held or i.interest is InterestClass.IGNORED
+        if skip and moved is None:
+            continue  # nothing to poll and no tier to store, as on a peer (E.52)
+        decision = decide(stored_facts(ctx, i, names.of(i.tags)), inputs.policy, keywords)
+        if moved is not None and decision.rule_interest is not i.rule_interest:
+            moved.append(replace(i, rule_interest=decision.rule_interest))
+        if skip:
+            continue  # Ignored: a person or a keyword said vakr need not poll it (E.45 #17, E.48)
         check = i.lifecycle is not InterfaceLifecycle.STALE
         entries[i.if_index] = _entry(
-            i.if_index, i.id, check, monitored, caps.get(i.if_index, _UNKNOWN)
+            i.if_index, i.id, check, decision.monitored, caps.get(i.if_index, _UNKNOWN)
         )
     for r in reviews:
         # A review wins an ifIndex collision: no observation may reach a doubtful identity.

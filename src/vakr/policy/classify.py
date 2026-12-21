@@ -165,7 +165,9 @@ def classify(description: str | None, keywords: KeywordSet) -> Classification:
     return Classification(description, tokens, tuple(hits))
 
 
-def not_yet_classified(facts: InterfaceFacts, keywords: KeywordSet | None = None) -> bool:
+def not_yet_classified(
+    facts: InterfaceFacts, keywords: KeywordSet | None = None, found: Classification | None = None
+) -> bool:
     """Whether an interface has neither a vakr annotation nor a keyword match (META-013).
 
     This backs the "not yet classified" filter that lets NetOps work through
@@ -176,6 +178,7 @@ def not_yet_classified(facts: InterfaceFacts, keywords: KeywordSet | None = None
         facts: The interface.
         keywords: Effective keyword list; ``None`` means the packaged keywords,
             so callers with operator configuration should pass theirs.
+        found: Its classification when the caller has one, so the description is read once.
 
     Returns:
         bool: ``True`` when the operator still has to classify it.
@@ -185,5 +188,6 @@ def not_yet_classified(facts: InterfaceFacts, keywords: KeywordSet | None = None
     """
     if facts.annotations.classifies:
         return False
-    effective = keywords if keywords is not None else packaged_keywords()
-    return not classify(facts.if_alias, effective).hits
+    if found is None:
+        found = classify(facts.if_alias, keywords if keywords is not None else packaged_keywords())
+    return not found.hits

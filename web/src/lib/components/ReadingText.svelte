@@ -21,10 +21,12 @@ Example: `<ReadingText reading={row.loss} compact />`
 	const { reading, compact = false }: Props = $props();
 	const missing = $derived(reading.value === null);
 	const why = $derived(missing && reading.reason ? reading.reason : null);
+	// In an expression: Svelte drops a space at the start of an element's text.
+	const said = $derived(why ? ` (${why})` : null);
 </script>
 
 <span class={['reading', { compact, missing, stale: reading.stale }]} title={compact ? why : null}>
-	{reading.text}{#if why}<span class={compact ? 'sr-only' : 'why'}> ({why})</span>{/if}
+	{reading.text}{#if said}<span class={compact ? 'sr-only' : 'why'}>{said}</span>{/if}
 </span>
 
 <style>

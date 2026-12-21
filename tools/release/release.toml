@@ -47,9 +47,15 @@ ci_ignore_checks = ["Dependabot"]
 update_check = ["uv", "run", "tools/check-updates/check_updates.py", "--gate"]
 # Artifacts to checksum, sign, and attach. Placeholders: {package}, {version}
 # (as in VERSION), {pep440}, {deb_version}, {tag}. Each required pattern must
-# match at least one file; optional ones may match nothing.
-artifacts = ["dist/{package}_{deb_version}_amd64.deb"]
-optional_artifacts = ["dist/{package}-fieldkit.pyz"]
+# match at least one file; optional ones may match nothing. Every release has
+# the package, the field kit, and the SBOM (QG-011, SEC-017; `make deb` builds
+# all three), so all three are required, and [contents] checks them again.
+artifacts = [
+    "dist/{package}_{deb_version}_amd64.deb",
+    "dist/{package}-fieldkit.pyz",
+    "dist/{package}-sbom.cdx.json",
+]
+optional_artifacts = []
 # Where SHA256SUMS, SHA256SUMS.sig, the notes, and copies of the artifacts go.
 output_dir = "dist/release/{tag}"
 
@@ -58,6 +64,43 @@ output_dir = "dist/release/{tag}"
 # unless the owner asks for it: every packaged version must download as a
 # normal release, and GitHub's latest links skip pre-releases (owner, 2026-10-28).
 prerelease = "never"
+
+# What a release holds (QG-011, Appendix E.52). After it signs, the release
+# checks that its folder holds every required artifact, SHA256SUMS and its
+# signature, and that the package holds a member matching each pattern here.
+# `--check-contents DIR` checks a build's folder the same way, without the
+# signature files: `make package-test` runs it, and so CI's package job.
+[contents]
+deb = "dist/{package}_{deb_version}_amd64.deb"
+members = [
+    # The units (PKG-002).
+    "./usr/lib/systemd/system/vakr.target",
+    "./usr/lib/systemd/system/vakr-collector.service",
+    "./usr/lib/systemd/system/vakr-api.service",
+    "./usr/lib/systemd/system/vakr-inventory.service",
+    "./usr/lib/systemd/system/vakr-inventory.timer",
+    "./usr/lib/systemd/system/vakr-update.service",
+    "./usr/lib/systemd/system/vakr-update.timer",
+    # The web UI's static files.
+    "./opt/vakr/share/web/index.html",
+    "./opt/vakr/share/web/_app/immutable/*",
+    # The sample configuration and the defaults of every option.
+    "./opt/vakr/share/templates/config.toml",
+    "./opt/vakr/share/defaults/*",
+    # The licence and the notices.
+    "./usr/share/doc/vakr/copyright",
+    "./opt/vakr/share/doc/LICENSE",
+    "./opt/vakr/share/doc/NOTICE",
+    "./opt/vakr/share/doc/web-licenses/*",
+    # The signers that self-update trusts (UPD-001).
+    "./opt/vakr/share/release-signers",
+]
+# Every migration of both databases: each file a glob finds in the repository
+# must be a member, at the place the second pattern gives with its {name}.
+each = [
+    ["src/vakr/adapters/sqlite/metadata/sql/*.sql", "./opt/vakr/venv/lib/python3.*/site-packages/vakr/adapters/sqlite/metadata/sql/{name}"],
+    ["src/vakr/adapters/sqlite/telemetry/sql/*.sql", "./opt/vakr/venv/lib/python3.*/site-packages/vakr/adapters/sqlite/telemetry/sql/{name}"],
+]
 
 # Release notes (owner, 2026-11-14). The changelog section opens with a summary
 # of one to three sentences, then these topics in this order, skipping any with

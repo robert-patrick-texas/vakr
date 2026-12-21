@@ -15,7 +15,7 @@ Example:
 import pytest
 
 from tests.contract.contracted_rates import ABOVE_THE_BOUND, ROUNDED
-from vakr.app.collector.inventory_service import load_policy
+from vakr.app.collector.inventory_service import read_policy
 from vakr.cli.main import main
 from vakr.config import project
 from vakr.credentials import CredentialSummary
@@ -165,7 +165,7 @@ def test_files_of_the_previous_release_upgrade_in_one_run(
             assert main(list(argv)) == 0, capsys.readouterr().err
             lines = capsys.readouterr().out.splitlines()
             said.append([line for line in lines if "run `vakr config upgrade`" not in line])
-        return [load_policy(root.config_dir), read_inventory(paths["inventory.toml"]), *said]
+        return [read_policy(root.config_dir)[0], read_inventory(paths["inventory.toml"]), *said]
 
     before = read()
     assert {name: path.read_text() for name, path in paths.items()} == files

@@ -4,11 +4,19 @@
  *
  * @packageDocumentation
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { initialFiles, inspectHtml, scriptHash } from './csp-manifest.js';
 import { stripAnnouncerStyle } from './vite-csp-announcer.ts';
 import { packageOf } from './vite-bundled-packages.ts';
-import { ALLOWED, BUNDLED, licenseAllowed, licenseProblems } from './check-licenses.js';
+import {
+	ALLOWED,
+	BUNDLED,
+	SHOWN_LIMIT,
+	licenseAllowed,
+	licenseProblems,
+	shown
+} from './check-licenses.js';
 
 describe('csp-manifest', () => {
 	it('hashes the exact inline script body as CSP does', () => {
@@ -67,6 +75,20 @@ describe('bundled packages and licences', () => {
 		expect(licenseAllowed(undefined, ALLOWED)).toBe(false);
 	});
 
+	it('gives the answer tools/sbom gives to each case of the expression rule (QG-008)', () => {
+		const url = new URL('../../tools/sbom/expression-cases.json', import.meta.url);
+		const { accepted, cases } = JSON.parse(readFileSync(url, 'utf8'));
+		for (const [expression, expected] of cases) {
+			expect(licenseAllowed(expression, new Set(accepted)), String(expression)).toBe(expected);
+		}
+	});
+
+	it('reads both lists from the one allow list of packaging/licenses.json (QG-008)', () => {
+		expect(BUNDLED.has('PSF-2.0')).toBe(true);
+		expect(ALLOWED.has('MPL-2.0')).toBe(true);
+		expect(BUNDLED.has('MPL-2.0')).toBe(false);
+	});
+
 	it('refuses a copyleft package, a bundled MPL package, and a bundled package missing from copyright', () => {
 		const lock = {
 			packages: {
@@ -81,5 +103,17 @@ describe('bundled packages and licences', () => {
 			'c: licence MPL-2.0 may not be bundled',
 			'c: bundled but not named in packaging/copyright'
 		]);
+	});
+});
+
+describe('licence messages', () => {
+	it('shows a hostile name or licence on one line, cut as tools/sbom cuts it (SEC-017)', () => {
+		const hostile = '\x1b]0;owned\x07' + 'X'.repeat(5000);
+		const lock = { packages: { 'node_modules/evil': { version: '1.0.0', license: hostile } } };
+		const [line] = licenseProblems(lock, [], '');
+		expect(Array.from(line).some((ch) => ch.charCodeAt(0) < 32)).toBe(false);
+		expect(line.length).toBeLessThan(SHOWN_LIMIT + 60);
+		expect(line.startsWith('evil@1.0.0: licence ?]0;owned?XXX')).toBe(true);
+		expect(shown('a\nb\xa0c d')).toBe('a?b?c d');
 	});
 });

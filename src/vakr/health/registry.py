@@ -39,6 +39,7 @@ from vakr.health.rollup_check import check_rollups
 from vakr.health.service_check import check_services
 from vakr.health.source_check import check_source
 from vakr.health.spool_check import check_spool
+from vakr.health.time_check import check_time_sync
 from vakr.version import UNKNOWN_VERSION, get_version
 
 type Check = Callable[[], CheckResult]
@@ -81,6 +82,7 @@ def check_python() -> CheckResult:
 CHECKS: tuple[Check, ...] = (
     check_version,
     check_python,
+    check_time_sync,
     check_services,
     check_update,
     check_config,

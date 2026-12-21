@@ -95,6 +95,37 @@ Copyright: Python Software Foundation and contributors
 License: PSF-2.0
 Comment: The full text is in the typing_extensions-*.dist-info/licenses directory.
 
+Files: opt/vakr/venv/lib/python3.*/site-packages/pysnmp* opt/vakr/venv/lib/python3.*/site-packages/pyasn1*
+Copyright: 2005-2020 Ilya Etingof; 2022-2026 LeXtudio Inc.
+License: BSD-2-Clause
+Comment: pysnmp and pyasn1, the SNMP engine of the collector. The full texts
+ are in the pysnmp-*.dist-info and pyasn1-*.dist-info licenses directories.
+
+Files: opt/vakr/venv/lib/python3.*/site-packages/textual* opt/vakr/venv/lib/python3.*/site-packages/rich*
+Copyright: 2020-2021 Will McGugan
+License: MIT
+Comment: textual and rich, the terminal UI. The full texts are in the
+ textual-*.dist-info and rich-*.dist-info licenses directories.
+
+Files: opt/vakr/venv/lib/python3.*/site-packages/markdown_it* opt/vakr/venv/lib/python3.*/site-packages/mdit_py_plugins* opt/vakr/venv/lib/python3.*/site-packages/mdurl* opt/vakr/venv/lib/python3.*/site-packages/linkify_it*
+Copyright: 2020 ExecutableBookProject; 2015 Vitaly Puzrin, Alex Kocharin;
+ 2021 Taneli Hukkinen; 2020 tsutsu3
+License: MIT
+Comment: markdown-it-py, mdit-py-plugins, mdurl, and linkify-it-py, which
+ textual uses for Markdown. The full texts are in their dist-info licenses
+ directories.
+
+Files: opt/vakr/venv/lib/python3.*/site-packages/pygments*
+Copyright: 2006-2022 the Pygments authors (see its AUTHORS file)
+License: BSD-2-Clause
+Comment: pygments, which textual and rich use. The full text is in the
+ pygments-*.dist-info/licenses directory.
+
+Files: opt/vakr/venv/lib/python3.*/site-packages/platformdirs*
+Copyright: 2010 The platformdirs developers
+License: MIT
+Comment: The full text is in the platformdirs-*.dist-info/licenses directory.
+
 Files: opt/vakr/venv/lib/python3.*/site-packages/opentelemetry*
 Copyright: The OpenTelemetry Authors
 License: Apache-2.0
@@ -165,6 +196,10 @@ License: PSF-2.0
  Python Software Foundation License Version 2. The complete text, with the
  history of the software and the licenses of earlier Python releases, is in
  LICENSE.txt in the bundled standard library, /opt/vakr/python/lib/python3.*/.
+
+License: BSD-2-Clause
+ The 2-clause BSD license. The complete text for each component is in its
+ dist-info/licenses directory named above.
 
 License: BSD-3-Clause
  The 3-clause BSD license. The complete text for each component is in its

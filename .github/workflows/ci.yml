@@ -1,6 +1,6 @@
 # Quality gates for every push and pull request (blueprint section 17.8).
 # `make check` is the same command developers run locally; it includes the
-# web UI's gates (ADR-035), both dependency audits and shellcheck, and the
+# web UI's gates (ADR-035), both dependency audits, the licence checks and shellcheck, and the
 # web-e2e job runs its Playwright suite.
 name: CI
 
@@ -44,7 +44,7 @@ jobs:
         run: |
           command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
           shellcheck --version
-      - name: Format, lint, types, tests, line counts, version source, doc links, web gates, audits, shell scripts
+      - name: Format, lint, types, tests, line counts, version source, doc links, web gates, audits, licences, shell scripts
         run: make check
 
   # The web UI end to end (WEB-T01..T11): Chromium against a real `vakr api

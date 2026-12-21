@@ -138,7 +138,8 @@ def annotation_lines(record: AnnotationRecord) -> list[str]:
     """
     i, a = record.interface, record.interface.annotation
     pairs = (("interest", a.interest), ("keyword_interest", i.from_description.interest),
-             ("effective_interest", i.interest), ("sticky", a.sticky),
+             ("rule_interest", i.rule_interest), ("effective_interest", i.interest),
+             ("sticky", a.sticky),
              ("wan_circuit", a.is_wan_circuit), ("carrier", a.carrier),
              ("carrier_circuit_id", a.carrier_circuit_id),
              ("enterprise_circuit_id", a.enterprise_circuit_id), ("circuit_type", a.circuit_type),

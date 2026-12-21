@@ -8,7 +8,9 @@ or rollup buckets), the display zone, the marker stretches in words, a
 table of minimum, mean, maximum, and last value, and the bounded export
 links. `compact` draws a small card chart for the device's interface graph
 view (UI-016) with the same gap rules; `onpoint` tells the card which moment
-the cursor is on, because a card has no legend.
+the cursor is on, because a card has no legend. `spark` draws a list row's
+recent graph (DASH-001): no axes, no cursor, no slider, with words for its
+text alternative (`sparkText`).
 
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
@@ -19,6 +21,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, markerBands } from './series.ts';
+	import { sparkText } from './spark.ts';
 	import {
 		bandHook,
 		readPalette,
@@ -32,13 +35,22 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		view: GraphView;
 		height?: number;
 		compact?: boolean;
+		/** A list row's recent graph: the lines and the gaps alone (DASH-001). */
+		spark?: boolean;
 		/** Draw the capacity lines, extending the scale to them (12.6). */
 		showReferences?: boolean;
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
 		onpoint?: (at: number | null) => void;
 	}
 
-	const { view, height = 260, compact = false, showReferences = false, onpoint }: Props = $props();
+	const {
+		view,
+		height = 260,
+		compact = false,
+		spark = false,
+		showReferences = false,
+		onpoint
+	}: Props = $props();
 	let at = $state<number | null>(null);
 	const palette: Palette = readPalette(document.documentElement);
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
@@ -53,23 +65,26 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		return {
 			height,
 			tzDate: zonedDate(zone),
-			legend: { show: !compact, live: true },
-			cursor: { drag: { x: false, y: false } },
+			legend: { show: !compact && !spark, live: true },
+			cursor: spark ? { show: false } : { drag: { x: false, y: false } },
+			...(spark ? { padding: [3, 2, 3, 2] as uPlot.Padding } : {}),
 			scales: {
 				x: { time: true },
 				y: {
 					range: (_u, min, max) => [Math.min(0, min ?? 0), Math.max(max ?? 1, top ?? 0) || 1]
 				}
 			},
-			axes: [
-				timeAxis(palette, zone),
-				{
-					label: compact ? undefined : view.unit.display,
-					stroke: palette.muted,
-					grid: { stroke: palette.grid, width: 1 },
-					size: compact ? 40 : 60
-				}
-			],
+			axes: spark
+				? [{ show: false }, { show: false }]
+				: [
+						timeAxis(palette, zone),
+						{
+							label: compact ? undefined : view.unit.display,
+							stroke: palette.muted,
+							grid: { stroke: palette.grid, width: 1 },
+							size: compact ? 40 : 60
+						}
+					],
 			series: [
 				{ value: (_u, v) => (v === null ? '—' : formatInstant(new Date(v * 1000), zone)) },
 				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, view.unit))
@@ -113,9 +128,10 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 <UPlotCanvas
 	{options}
 	{data}
-	label="{view.kind} graph of {view.subject}"
+	label={spark ? sparkText(view) : `${view.kind} graph of ${view.subject}`}
 	{readout}
 	{compact}
+	{spark}
 	onpoint={compact ? point : undefined}
 	moment={at === null ? null : formatInstant(new Date(at * 1000), zone)}
 />

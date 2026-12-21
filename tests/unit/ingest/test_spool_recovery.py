@@ -300,6 +300,63 @@ def test_spool_t02_mid_segment_damage_is_quarantined_not_skipped(tmp_path: Path)
     run(scenario())
 
 
+def test_spool_t02_damage_inside_the_newest_segment_is_kept_and_numbering_goes_on(
+    tmp_path: Path,
+) -> None:
+    """SPOOL-T02, STORE-007: damage before the newest segment's end is kept, never truncated.
+
+    Recovery marks the segment damaged and reports the records after the last
+    good one, once. The writer starts a new segment after every number the
+    old run used, so no sequence number is reused.
+
+    Args:
+        tmp_path: Spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Flip a byte in the middle of the only segment, reopen, and write more.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        settings = spool_settings(tmp_path, fsync_records=1)  # each append durable at once
+        spool = await _fill(settings, 8)
+        (only,) = list_segments(spool.directory)
+        data = bytearray(only.path.read_bytes())
+        data[SEGMENT_HEADER_BYTES + 3 * 950] ^= 0xFF  # inside the fourth record or so
+        only.path.write_bytes(bytes(data))
+        again, seqs = await _reopen_and_read(settings)
+        assert again.recovery is not None
+        assert again.recovery.truncated_bytes == 0
+        assert [s.damaged for s in list_segments(again.directory)] == [True, False]
+        (incident,) = read_incidents(again.directory)
+        assert (incident.kind, incident.first_seq) == (LossKind.DAMAGED_SEGMENT, len(seqs) + 1)
+        assert seqs == list(range(1, len(seqs) + 1))
+        assert 1 <= len(seqs) < 40
+        await again.append(interface_samples(2))
+        assert again.incidents is not None
+        reader = SpoolReader(again, again.incidents, lambda: 0)
+        reader.start(None)
+        assert [f.header.seq for f in reader.read(10_000).frames] == [*seqs, 41, 42]
+        reader.close()
+        assert len(read_incidents(again.directory)) == 1
+        await again.close()
+
+    run(scenario())
+
+
 def test_spool_t08_deleted_segment_is_an_exact_missing_range(tmp_path: Path) -> None:
     """SPOOL-T08, STORE-007: a segment removed by hand becomes an exact missing-range incident.
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from vakr.app.collector.inventory_service import load_policy
+from vakr.app.collector.inventory_service import read_policy
 from vakr.app.collector.preflight import PreflightError, check_config
 from vakr.cli.main import main
 from vakr.config import api_serve
@@ -128,6 +128,30 @@ def test_conf009_an_unreadable_file_is_refused_not_a_crash(
     assert main(["config", "validate"]) == 78
     said = capsys.readouterr().err
     assert f"cannot read {root.config_dir / 'config.toml'}: Permission denied" in said
+
+
+def test_conf009_a_profile_other_than_compact_is_refused(
+    root: InstallPaths, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CONF-009, E.52: validate and the collector's start check name the key and the one value.
+
+    Args:
+        root: Relocated installation.
+        capsys: Output capture.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (root.config_dir / "conf.d/50-profile.toml").write_text('[profile]\nname = "lite"\n')
+    assert main(["config", "validate"]) == 78
+    said = capsys.readouterr().err
+    assert "profile.name: expected one of: compact" in said
+    with pytest.raises(PreflightError) as refused:
+        check_config(root.config_dir)
+    assert "profile.name: expected one of: compact" in str(refused.value)
 
 
 @pytest.fixture
@@ -573,7 +597,7 @@ def test_conf009_a_file_that_a_closed_folder_hides_is_refused_not_skipped(
         found = next_start.check_next_start()
         monkeypatch.setattr(os, "geteuid", lambda: 0)  # with VAKR_ROOT, no child is started
         for_the_services = next_start.check_next_start()
-        start = check_config if name == "conf.d" else load_policy
+        start = check_config if name == "conf.d" else read_policy
         with pytest.raises((PreflightError, PolicyError), match=str(path)):
             start(root.config_dir)
     finally:

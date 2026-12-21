@@ -1,0 +1,27 @@
+{
+  "about": "Cases of the SPDX expression rule (QG-008, Appendix E.52). tools/sbom and web/scripts/check-licenses.js must give the same answer to each, so the tests of both read this file.",
+  "accepted": ["Apache-2.0", "BSD-3-Clause", "MIT", "PSF-2.0"],
+  "cases": [
+    ["MIT", true],
+    ["Apache-2.0 OR BSD-3-Clause", true],
+    ["GPL-3.0-only OR MIT", true],
+    ["(MIT OR Apache-2.0) AND BSD-3-Clause", true],
+    ["(MIT OR GPL-3.0-only) AND BSD-3-Clause", false],
+    ["MIT AND GPL-3.0-only", false],
+    ["Apache-2.0 WITH LLVM-exception", false],
+    ["MPL-2.0", false],
+    ["", false],
+    ["( )", false],
+    [null, false],
+    ["MIT License", false],
+    ["GPL-3.0-only and MIT", false],
+    ["GPL-3.0-only MIT", false],
+    ["Proprietary; MIT", false],
+    ["MIT with GPL-3.0-only", false],
+    ["MIT AND", false],
+    ["OR MIT", false],
+    ["(MIT", false],
+    ["MIT) OR (Apache-2.0", false],
+    ["LicenseRef-x OR MIT", true]
+  ]
+}

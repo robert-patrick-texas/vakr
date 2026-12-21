@@ -30,7 +30,7 @@ Example:
     True
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from vakr.domain.errors import StorageError
@@ -49,8 +49,8 @@ from vakr.query.history_context import (
     window_view,
 )
 from vakr.query.history_limits import TIMELINE_MAX_SPAN
-from vakr.query.history_requests import GraphKind, GraphRequest
-from vakr.query.history_views import GraphView
+from vakr.query.history_requests import GraphKind, GraphRequest, batch_request
+from vakr.query.history_views import GraphBatchView, GraphView
 from vakr.query.latency import latency_positions, notes_for
 from vakr.query.latency_views import LatencyView, TimelineView
 from vakr.query.settings import QuerySettings
@@ -158,6 +158,31 @@ class HistoryQueries:
             )
         except StorageError as exc:
             return unavailable_graph(subject, kind, request, shown, now, _trouble(exc))
+
+    def interface_graphs(
+        self, ids: Sequence[InterfaceId], kind: GraphKind, request: GraphRequest
+    ) -> GraphBatchView:
+        """Return the graphs of several interfaces, each as ``interface_graph`` does (DASH-001).
+
+        Args:
+            ids: The interfaces, 1 to ``GRAPHS_PER_REQUEST``; a repeated one is read once.
+            kind: Which graph.
+            request: Range, source, collector, and point cap of every graph; the cap
+                is cut to a card's 120 points (``batch_request``).
+
+        Returns:
+            GraphBatchView: The graphs in the order asked, and the interfaces that do not exist.
+
+        Raises:
+            ValidationError: If there are no IDs or too many, or the range is out of
+                bounds or longer than 7 days.
+            StorageError: If the metadata store cannot be read.
+        """
+        unique = list(dict.fromkeys(ids))
+        request = batch_request(request, len(unique), self._clock.now_utc())
+        views = [(i, self.interface_graph(i, kind, request)) for i in unique]
+        return GraphBatchView(tuple(v for _, v in views if v is not None),
+                              tuple(i for i, v in views if v is None))  # fmt: skip
 
     def device_latency(
         self, device_id: DeviceId, request: GraphRequest | None = None

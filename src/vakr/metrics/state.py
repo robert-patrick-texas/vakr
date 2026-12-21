@@ -113,7 +113,11 @@ def state_families(
             counts = _counts(uow)
         buckets = _buckets(overview)
     except StorageError as exc:
-        _LOG.debug("metrics: the metadata database cannot be read (%s)", type(exc).__name__)
+        _LOG.debug(
+            "metrics: the metadata database cannot be read (%s)",
+            type(exc).__name__,
+            extra={"event_id": "metrics.metadata_unavailable"},
+        )
         return [build("vakr_state_metrics_up", [(("metadata_unavailable",), 0)])]
     found = [*counts, *([buckets] if buckets is not None else [])]
     return [build("vakr_state_metrics_up", [(("ok",), 1)]), *found]

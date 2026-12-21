@@ -40,6 +40,7 @@ from vakr.ports.clock import Clock
 _LOG = logging.getLogger(__name__)
 MAX_AHEAD = timedelta(minutes=5)
 """How far hirdir's clock may be ahead of this node's (E.43)."""
+_RECORD = {"event_id": "inventory.source.record_unsaved"}
 MAX_LOGGED = 5
 """Unknown field names that the pull's log line names; a count stands for the rest (E.51)."""
 
@@ -74,7 +75,8 @@ def pull(settings: SourceSettings, token: Secret | None, egress: EgressSettings 
             rest = f" and {more}{len(names) - MAX_LOGGED} more" if len(names) > MAX_LOGGED else ""
             shown = ", ".join(map(repr, names[:MAX_LOGGED]))
             _LOG.warning("the bundle has fields that this release of vakr doesn't know, and "
-                         "ignores: %s%s", shown, rest)  # fmt: skip
+                         "ignores: %s%s", shown, rest,
+                         extra={"event_id": "inventory.source.unknown_fields"})  # fmt: skip
         keep_bundle(state_dir, data)
         keep_record(state_dir, tried_at=tried, pulled_at=tried, error=None)
     except (FetchError, BundleError) as exc:
@@ -101,7 +103,7 @@ def failed(state_dir: Path, clock: Clock, why: str) -> PullError:
     try:
         keep_record(state_dir, tried_at=stamp(clock.now_utc()), error=why)
     except OSError as exc:
-        _LOG.warning("the record of the pull can't be written: %s", _why(exc))
+        _LOG.warning("the record of the pull can't be written: %s", _why(exc), extra=_RECORD)
     return PullError(why)
 
 
@@ -126,7 +128,7 @@ def applied(state_dir: Path, clock: Clock, actor: str, bundle: Bundle, waiting: 
                     applied_from=stamp(bundle.generated_at), waiting=waiting,
                     held=None)  # fmt: skip
     except OSError as exc:
-        _LOG.warning("the record of the apply can't be written: %s", _why(exc))
+        _LOG.warning("the record of the apply can't be written: %s", _why(exc), extra=_RECORD)
 
 
 def hold(state_dir: Path, why: str | None) -> None:
@@ -145,7 +147,8 @@ def hold(state_dir: Path, why: str | None) -> None:
     try:
         keep_record(state_dir, held=why)
     except OSError as exc:
-        _LOG.warning("the reason why nothing was applied can't be kept: %s", _why(exc))
+        _LOG.warning("the reason why nothing was applied can't be kept: %s", _why(exc),
+                     extra=_RECORD)  # fmt: skip
 
 
 def explained(state_dir: Path, run: str | None) -> None:
@@ -169,7 +172,7 @@ def explained(state_dir: Path, run: str | None) -> None:
     try:
         keep_record(state_dir, run=run)
     except OSError as exc:
-        _LOG.warning("the record of the hourly run can't be written: %s", _why(exc))
+        _LOG.warning("the record of the hourly run can't be written: %s", _why(exc), extra=_RECORD)
 
 
 def planned(state_dir: Path, bundle: Bundle) -> None:
@@ -209,7 +212,7 @@ def left(state_dir: Path) -> None:
     try:
         keep_record(state_dir, applied_at=None, applied_by=None, held=None)
     except OSError as exc:
-        _LOG.warning("the record of the last apply can't be cleared: %s", _why(exc))
+        _LOG.warning("the record of the last apply can't be cleared: %s", _why(exc), extra=_RECORD)
 
 
 def _why(exc: OSError) -> str:

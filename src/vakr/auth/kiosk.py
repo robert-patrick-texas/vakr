@@ -159,7 +159,11 @@ class KioskService:
                     uow.kiosk_tokens.touch(kiosk.id, now)
                     uow.commit()
                 except StorageError as exc:
-                    _LOG.warning("could not record kiosk use; the next request retries: %s", exc)
+                    _LOG.warning(
+                        "could not record kiosk use; the next request retries: %s",
+                        exc,
+                        extra={"event_id": "auth.kiosk_use_unsaved"},
+                    )
         return Principal(PrincipalKind.KIOSK, f"kiosk:{kiosk.label}", kiosk.role, kiosk_id=kiosk.id)
 
     def tokens(self) -> tuple[KioskToken, ...]:

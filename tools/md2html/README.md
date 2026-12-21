@@ -14,9 +14,9 @@ md2html renders every `*.md` file in a directory tree to a static HTML page at t
 # Build the whole repository into _site/ and fail on broken links
 uv run tools/md2html/md2html.py . _site --check
 
-# Name the site, link each page to its source on GitHub, skip drafts
+# Name the site and its release, link each page to its source on GitHub, skip drafts
 uv run tools/md2html/md2html.py . _site \
-    --title myproject \
+    --title myproject --release "$(cat VERSION)" \
     --repo-url https://github.com/OWNER/REPO --branch main \
     --exclude 'drafts' --exclude 'docs/archive/**' \
     --check
@@ -40,6 +40,7 @@ md2html: broken links: 1
 | `--exclude GLOB` | Skips matching files and directories. Repeat the flag for more patterns. A pattern is matched against the path relative to `SRC_DIR` (`*` stays within one directory and `**` spans directories) and against the bare file or directory name, so `drafts` skips every directory called `drafts`. |
 | `--repo-url URL` | Repository web URL, such as `https://github.com/OWNER/REPO`. Every page's top bar then links to it, and each page's footer links to `URL/blob/BRANCH/PATH`. Local links to files that are not published (such as `LICENSE` or source code) are pointed at the same file view. |
 | `--branch NAME` | Branch used in those links. Default: `main`. |
+| `--release TEXT` | Release shown in every page's footer, before "Source:", such as `Release 1.2.3 · Source: docs/guide.md`. The project passes it, for example from its `VERSION` file: md2html reads no project file. Without it, the footer names only the source. |
 | `--check` | Also validates internal links and exits 1 if any are broken. |
 
 ## What it generates
@@ -51,7 +52,7 @@ md2html: broken links: 1
 - **Heading anchors:** every heading gets GitHub's `id`. The text is lowercased, characters other than letters, digits, spaces, hyphens and underscores are dropped, and spaces become hyphens. Repeated headings get `-1`, `-2`, and so on. A "¶" self-link appears when you hover over a heading.
 - **Links:** relative `x.md` and `x.md#frag` links become `x.html` and `x.html#frag`. Root-relative links (`/docs/x.md`) are resolved from `SRC_DIR` and made page-relative, so the site also works under a sub-path such as `/project/`. Absolute URLs, `mailto:`, and pure `#frag` links stay as they are.
 - **Images:** local PNG, JPEG, GIF, SVG, and WebP files referenced from inside `SRC_DIR` are copied to the same relative path in `OUT_DIR`.
-- **Page template:** [`template.html`](template.html) holds the page shell and all CSS inline. Nothing loads from a CDN, and no page uses JavaScript. It has a max-width text column, tables that scroll inside their own box, light and dark themes through `prefers-color-scheme`, a top bar, the page index on the left, and a "Source:" footer.
+- **Page template:** [`template.html`](template.html) holds the page shell and all CSS inline. Nothing loads from a CDN, and no page uses JavaScript. It has a max-width text column, tables that scroll inside their own box, light and dark themes through `prefers-color-scheme`, a top bar, the page index on the left, and a footer with the release (`--release`) and "Source:".
 - **Top bar:** the site title, then **Home**, **All docs**, and, with `--repo-url`, a **GitHub** link to the repository. The link carries an inline GitHub mark (the Octicons `mark-github` icon, MIT License, GitHub Inc.) and `aria-label="GitHub repository"`. For a host whose name does not contain `github`, the link reads **Repository** and has no mark.
 - **Page index:** every page has a `<nav aria-label="All pages">` listing every published page, labelled with its first H1 or, without one, its file name:
   - Pages in the root come first, then one collapsible `<details>` group per directory, nested like the tree (`docs/`, then `docs/architecture/` inside it, and so on).
@@ -83,7 +84,7 @@ uv run your-project/tools/md2html/md2html.py your-project _site --check
 
 The directory holds `md2html.py` (the entry point, site assembly, and command line), `md2html_render.py` (page rendering, heading slugs, and link resolution), `md2html_nav.py` (the page index and the repository link), `md2html_git.py` (which files git ignores), `template.html`, the tests, and this README. Change the look by editing `template.html`. Its `${...}` placeholders are filled with Python's `string.Template`.
 
-**Portability rule:** md2html must never import anything from the project that hosts it, and must never hard-code anything about that project. Every project-specific value (title, repository URL, branch, exclusions) comes from the command line. Keep it that way when you change it, so the directory can be copied between projects unchanged.
+**Portability rule:** md2html must never import anything from the project that hosts it, and must never hard-code anything about that project. Every project-specific value (title, release, repository URL, branch, exclusions) comes from the command line. Keep it that way when you change it, so the directory can be copied between projects unchanged.
 
 ## Development
 

@@ -283,4 +283,8 @@ def _keep(**changes: str | int | tuple[str, ...] | None) -> None:
     try:
         keep_record(InstallPaths.from_environment().state_dir, **changes)
     except OSError as exc:
-        _LOG.warning("the record of the report can't be written: %s", exc)
+        _LOG.warning(
+            "the record of the report can't be written: %s",
+            exc,
+            extra={"event_id": "inventory.report_unsaved"},
+        )

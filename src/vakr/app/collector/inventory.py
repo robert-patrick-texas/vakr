@@ -35,6 +35,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from vakr.app.collector.policy_audit import PolicyAudit
 from vakr.collectors.snmp import PollPlan, plan_from_discovery
 from vakr.config.loader import EffectiveConfig
 from vakr.discovery import DiscoveryResult
@@ -120,6 +121,9 @@ class InventoryContext:
         collector: This collector's identity record.
         clock: UTC and monotonic time.
         config_dir: The configuration directory, which holds ``policies.toml``.
+        writes: True only for the running collector: it audits a changed
+            ``policies.toml`` (SEC-018) and stores the rules' tiers (E.52).
+            ``vakr collector once`` leaves it False and writes nothing.
     """
 
     config: EffectiveConfig
@@ -127,6 +131,7 @@ class InventoryContext:
     collector: Collector
     clock: Clock
     config_dir: Path
+    writes: bool = False
 
 
 class EmptyInventory:
@@ -244,16 +249,18 @@ def open_inventory(context: InventoryContext) -> InventorySource:
     return source
 
 
-type InventoryReload = Callable[[InventorySource, EffectiveConfig, Path], None]
+type InventoryReload = Callable[[InventorySource, EffectiveConfig, Path, PolicyAudit | None], None]
 
 
-def _replace_policy(inventory: InventorySource, config: EffectiveConfig, config_dir: Path) -> None:
+def _replace_policy(inventory: InventorySource, config: EffectiveConfig, config_dir: Path,
+                    audit: PolicyAudit | None) -> None:  # fmt: skip
     """Hand the reloaded rules and keywords to the running service.
 
     Args:
         inventory: The running source.
         config: The new configuration.
         config_dir: The configuration directory, which holds ``policies.toml``.
+        audit: Audits a changed ``policies.toml`` (SEC-018), or ``None``.
 
     Returns:
         None
@@ -263,20 +270,22 @@ def _replace_policy(inventory: InventorySource, config: EffectiveConfig, config_
     """
     from vakr.app.collector.inventory_service import reload_service
 
-    reload_service(inventory, config, config_dir)
+    reload_service(inventory, config, config_dir, audit)
 
 
 INVENTORY_RELOAD: InventoryReload = _replace_policy
 """Applies a SIGHUP reload to the inventory source; tests replace it."""
 
 
-def reload_inventory(inventory: InventorySource, config: EffectiveConfig, config_dir: Path) -> None:
+def reload_inventory(inventory: InventorySource, config: EffectiveConfig, config_dir: Path,
+                     audit: PolicyAudit | None = None) -> None:  # fmt: skip
     """Tell the inventory source about a reloaded configuration (blocking; worker thread).
 
     Args:
         inventory: The running source.
         config: The validated new configuration.
         config_dir: The configuration directory, which holds ``policies.toml``.
+        audit: Audits a changed ``policies.toml`` (SEC-018), or ``None``.
 
     Returns:
         None
@@ -284,4 +293,4 @@ def reload_inventory(inventory: InventorySource, config: EffectiveConfig, config
     Raises:
         Exception: Whatever the source raises; the caller logs it and keeps running.
     """
-    INVENTORY_RELOAD(inventory, config, config_dir)
+    INVENTORY_RELOAD(inventory, config, config_dir, audit)

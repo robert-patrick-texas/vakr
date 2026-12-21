@@ -43,6 +43,17 @@ rows = [
 expect = [{ if_index = 1, outcome = "exact", interface = "wan", evidence_count = 2 }]
 
 [[cases]]
+name = "hardware-swap-same-port"
+why = "IFID-T01, IFID-008: a new MAC at the same ifIndex and name (a swapped module) keeps the UUID; the evidence names the change"
+stored = [
+    { key = "gi0", if_index = 1, if_name = "Gi0/0/0", if_descr = "GigabitEthernet0/0/0", if_type = 6, mac = "00:00:5e:00:53:01" },
+]
+rows = [
+    { if_index = 1, if_name = "Gi0/0/0", if_descr = "GigabitEthernet0/0/0", if_type = 6, mac = "00:00:5e:00:53:a1" },
+]
+expect = [{ if_index = 1, outcome = "exact", interface = "gi0", evidence_count = 2 }]
+
+[[cases]]
 name = "case-and-padding"
 why = "9.8 step 2: names compare trimmed and case-insensitively"
 stored = [{ key = "lo", if_index = 9, if_name = "Loopback0", if_descr = "Loopback0", if_type = 24 }]

@@ -19,13 +19,13 @@ Example:
 """
 
 import argparse
-import getpass
 import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
+from vakr.cli.actor import local_actor as local_actor
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.domain.errors import DomainError, StorageError
 from vakr.inventory.errors import InventoryError
@@ -94,26 +94,6 @@ def tell(exc: Exception) -> int:
     print("".join(c if c.isprintable() or c == "\n" else ascii(c)[1:-1] for c in text),
           file=sys.stderr)  # fmt: skip
     return status
-
-
-def local_actor() -> str:
-    """Name the operator running the command, for audit records (SEC-018).
-
-    Args:
-        None
-
-    Returns:
-        str: ``cli:<login name>``, or ``cli:unknown``.
-
-    Raises:
-        None
-    """
-    try:
-        name = getpass.getuser().strip()
-    except OSError:
-        name = ""
-    clean = "".join(c for c in name if c.isprintable() and not c.isspace())[:64]
-    return f"cli:{clean or 'unknown'}"
 
 
 def load_file(args: argparse.Namespace) -> tuple[InventoryFile | None, Path, Checks]:

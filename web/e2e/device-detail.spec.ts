@@ -28,10 +28,20 @@ test('WEB-T02: the device page shows system, reachability, SNMP, uptime, and fre
 		'Last poll',
 		'Freshness',
 		'Collector',
+		'System name',
+		'System description',
+		'Object ID',
+		'Contact',
+		'Location',
 		'Comment'
 	]) {
 		await expect(facts.locator('dt', { hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
 	}
+	// No discovery stored core1's system group in this fleet (E.52).
+	await expect(facts.locator('dt:text-is("System description") + dd')).toHaveText(
+		'— (not discovered yet)'
+	);
+	await expect(page.getByText(/not kept in inventory/)).toHaveCount(0);
 	await expect(page.getByText(/not proof of chassis or OS uptime/)).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Interfaces (30)' })).toBeVisible();
 });

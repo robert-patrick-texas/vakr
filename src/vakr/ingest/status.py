@@ -263,7 +263,11 @@ def publish_status(spool: Spool, health: SpoolHealth) -> None:
     try:
         write_status(spool.directory, health, spool.ops)
     except OSError as exc:
-        _LOG.debug("cannot write spool status (%s)", type(exc).__name__)
+        _LOG.debug(
+            "cannot write spool status (%s)",
+            type(exc).__name__,
+            extra={"event_id": "spool.status_unsaved"},
+        )
 
 
 def read_status(directory: Path) -> SpoolHealth | None:

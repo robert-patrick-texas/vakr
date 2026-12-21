@@ -81,7 +81,8 @@ git ls-files -z --cached --others --exclude-standard |
     tar --null --files-from=- --create --file="$stage/source.tar"
 cp packaging/container/build.sh "$stage/build.sh"
 
-rm -f "$out_dir/vakr_${deb_version}_amd64.deb" "$out_dir/vakr-fieldkit.pyz"
+rm -f "${out_dir:?}/vakr_${deb_version:?}_amd64.deb" "${out_dir:?}/vakr-fieldkit.pyz" \
+    "${out_dir:?}/vakr-sbom.cdx.json"
 docker build --quiet --tag "$image" --tag "$run_tag" - <packaging/Dockerfile >/dev/null
 
 cache_mount=()
@@ -99,4 +100,4 @@ docker create --rm --name "$container" \
 docker start --attach "$container" &
 wait "$!"
 
-echo "build-deb: $out_dir/vakr_${deb_version}_amd64.deb"
+echo "build-deb: $out_dir/vakr_${deb_version}_amd64.deb and its SBOM, vakr-sbom.cdx.json"

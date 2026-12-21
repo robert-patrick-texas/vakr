@@ -7,7 +7,7 @@ Sources for the vakr `.deb` (blueprint 28.6, ADR-025). The package installs ever
 | `nfpm.yaml` | Package spec. Format-neutral at the top, Debian specifics under `overrides.deb`, so the later RPM adds `overrides.rpm` (PKG-006). |
 | `Dockerfile` | Builder image: `ubuntu:26.04` plus uv and nfpm pinned by digest and version, lintian, and systemd |
 | `build-deb.sh` | Host entry point (`make deb`): stages the source, derives the versions, and runs the container build |
-| `container/build.sh` | Inside the builder: interpreter, venv, defaults, share files, bytecode, checks, nfpm, and lintian |
+| `container/build.sh` | Inside the builder: interpreter, venv, defaults, share files, the web UI, the SBOM `vakr-sbom.cdx.json` (SEC-017), bytecode, checks, nfpm, and lintian |
 | `build-constraints.txt` | Hashed pins for the wheel build backend |
 | `systemd/` | `vakr.target`, `vakr-collector.service` (6.2, [collector guide](../docs/operations/collector.md)), `vakr-api.service` (6.2, [API guide](../docs/operations/api.md)), `vakr-inventory.service`, `vakr-inventory.timer` (META-022, [inventory guide](../docs/operations/inventory.md)), `vakr-update.service`, `vakr-update.timer` (UPD-003) |
 | `sysusers.d/vakr.conf`, `tmpfiles.d/vakr.conf` | The `vakr` user and groups, and the directories with their modes |
@@ -16,7 +16,8 @@ Sources for the vakr `.deb` (blueprint 28.6, ADR-025). The package installs ever
 | `examples/` | Optional files operators install by hand, never packaged: the collector-only `CAP_NET_RAW` drop-in for hosts that cannot enable unprivileged ICMP ([ICMP operations](../docs/operations/icmp.md), ADR-023) |
 | `release-signers` | Trusted release keys in `allowed_signers` format; a placeholder until the owner adds the key |
 | `lintian/vakr` | Lintian overrides, each with its justification (PKG-004) |
-| `copyright` | Debian copyright file covering vakr and the bundled runtime |
+| `copyright` | Debian copyright file covering vakr and the bundled runtime. It names every Python package and bundled npm package the `.deb` ships; `make licenses` and the web licence check fail when one is missing |
+| `licenses.json` | The one licence allow list of the Python and npm packages (QG-008): `shipped` for what the `.deb` ships, `tools` for build and test tools, and `declared` for a Python package whose metadata names no licence the check can read. `tools/sbom` and `web/scripts/check-licenses.js` read it ([release guide](../docs/development/release.md#licences-and-the-sbom)) |
 | `package-test.sh`, `container/*-test.sh`, `container/Dockerfile.systemd` | Container install, upgrade, removal, and systemd tests |
 | `tests/` | Fast static checks of these files, run first by `make package-test` (`uv run pytest packaging/tests`) |
 

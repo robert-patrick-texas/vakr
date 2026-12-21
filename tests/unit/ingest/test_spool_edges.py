@@ -245,8 +245,67 @@ def test_damage_in_the_open_segment_rotates_and_is_reported_once(tmp_path: Path)
     run(scenario())
 
 
+def test_spool_t02_a_header_damaged_while_running_is_one_loss_and_reading_goes_on(
+    tmp_path: Path,
+) -> None:
+    """SPOOL-T02, STORE-007: a sealed segment whose header goes bad is reported once, then skipped.
+
+    Recovery checks headers only at start, so the reader finds this damage.
+    It keeps the file, reports its records lost, and reads the next segment
+    with no second loss for the same records.
+
+    Args:
+        tmp_path: Spool root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Fill three segments, break the second one's header, and read everything.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        # fsync_records=1: each append is durable at once, with no wait for the 50 ms interval.
+        spool = Spool(small_settings(tmp_path, max_bytes=256 * 1024, fsync_records=1), COLLECTOR)
+        await spool.open()
+        for _ in range(8):
+            await spool.append(interface_samples(5))
+        first, second, third = list_segments(spool.directory)[:3]
+        data = bytearray(second.path.read_bytes())
+        data[0] ^= 0xFF
+        second.path.write_bytes(bytes(data))
+        assert spool.incidents is not None
+        reader = SpoolReader(spool, spool.incidents, lambda: 0)
+        reader.start(None)
+        seqs = [f.header.seq for f in reader.read(10_000).frames]
+        assert seqs == [*range(1, second.first_seq), *range(third.first_seq, 41)]
+        (incident,) = read_incidents(spool.directory)
+        assert (incident.kind, incident.first_seq) == (LossKind.DAMAGED_SEGMENT, second.first_seq)
+        assert incident.estimated > 0
+        assert [s.damaged for s in list_segments(spool.directory)][:3] == [False, True, False]
+        assert first.path.exists()
+        reader.close()
+        await spool.close()
+
+    run(scenario())
+
+
 def test_first_segment_waits_for_space(tmp_path: Path) -> None:
-    """A full disk at start fails open cleanly, or defers the first segment to the first append.
+    """SPOOL-T07: a full disk at start fails open, or defers the first segment; reading waits.
+
+    Ingestion that starts before the first segment exists reads nothing, then
+    reads the first record once it is appended.
 
     Args:
         tmp_path: Spool root.
@@ -278,7 +337,13 @@ def test_first_segment_waits_for_space(tmp_path: Path) -> None:
         ops.pass_writes, ops.fail_writes = 1, 1  # the marker fits; the segment header does not
         await spool.open()
         assert spool.active_first_seq is None
+        assert spool.incidents is not None
+        reader = SpoolReader(spool, spool.incidents, lambda: 0)
+        reader.start(None)
+        assert reader.read(10).frames == ()
         assert (await spool.append(interface_samples(1))).first_seq == 1
+        assert [f.header.seq for f in reader.read(10).frames] == [1]
+        reader.close()
         await spool.close()
 
     run(scenario())

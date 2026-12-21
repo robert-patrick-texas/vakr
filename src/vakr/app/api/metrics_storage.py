@@ -129,7 +129,11 @@ def storage_families(paths: InstallPaths) -> list[Family]:
     try:
         perf = _perf([check_rollups(), check_rankings()])
     except Exception as exc:  # noqa: BLE001 - a check bug must not cost the whole scrape
-        _LOG.debug("metrics: a storage check failed (%s)", type(exc).__name__)
+        _LOG.debug(
+            "metrics: a storage check failed (%s)",
+            type(exc).__name__,
+            extra={"event_id": "metrics.storage_check_failed"},
+        )
         perf = []
     return [build("vakr_database_size_bytes", sizes),
             build("vakr_database_schema_version", versions), *perf]  # fmt: skip

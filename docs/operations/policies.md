@@ -17,11 +17,11 @@ Two inputs drive those decisions:
 
 | Tier | `interest` | What puts an interface there | Where it shows |
 |---|---|---|---|
-| High priority | `high` | a mark | the High-priority page, the overview, the kiosk, and the device's Primary table |
-| Primary | `primary` | a mark, or a keyword in its description | the device's Primary table |
-| Other | `secondary` | a mark, a keyword, or neither | the device's Other interfaces |
+| High priority | `high` | a mark, or a policy rule | the High-priority page, the overview, the kiosk, and the device's Primary table |
+| Primary | `primary` | a mark, a keyword in its description, or a policy rule | the device's Primary table |
+| Other | `secondary` | a mark, a keyword, a policy rule, or none of them | the device's Other interfaces |
 
-A **mark** is what you set on one interface: in the web UI, through the API, with `vakr interface annotate`, or in `inventory.toml`. A mark wins over a keyword. To keep an interface described as `WAN` out of the Primary table, mark it Other. To let its description decide again, set it to **Not marked**. A keyword never gives High priority.
+A **mark** is what you set on one interface: in the web UI, through the API, with `vakr interface annotate`, or in `inventory.toml`. A mark wins over a keyword, and a keyword wins over a [rule](#actions). To keep an interface described as `WAN` out of the Primary table, mark it Other. To let its description or the rules decide again, set it to **Not marked**. A keyword never gives High priority; a rule can.
 
 Every list has one order:
 
@@ -37,9 +37,9 @@ Inside each group, sticky interfaces come first, then WAN circuits, then the res
 Mark an interface Ignored (`interest = "ignored"`) when nobody needs its data, such as an unused port. vakr then polls nothing of it: no traffic, no errors, no status. No list, ranking, dashboard or graph shows it. The acceptance reports expect nothing from it. The interface stays on its device's page, in the **Ignored interfaces** section, with its last name and description, so you can take it back.
 
 - A mark or a [keyword of the Keywords page](#keywords-on-the-keywords-page) ignores an interface, such as every one whose description contains `shutdown`. A mark wins over a keyword.
-- A keyword never ignores an interface that carries a circuit; the interface is Other then. A keyword's WAN page flag gives no such shield: when `WAN` and `shutdown` both match, the interface is Ignored and leaves the WAN page.
+- A keyword never ignores an interface that carries a circuit; the interface takes the tier a policy rule gives then, else Other. A keyword's WAN page flag gives no such shield: when `WAN` and `shutdown` both match, the interface is Ignored and leaves the WAN page.
 - An interface that carries a circuit can't be ignored: it is a WAN circuit or has a circuit field, and the WAN rates need it.
-- **Stop ignoring** takes the mark away. The interface goes back to the tier its description gives, else Other. Its history starts again: its graphs show no data for the time it was ignored, never zero, and its first rate comes one poll after its first sample.
+- **Stop ignoring** takes the mark away. The interface goes back to the tier its description's keyword gives, then a policy rule's, else Other. Its history starts again: its graphs show no data for the time it was ignored, never zero, and its first rate comes one poll after its first sample.
 
 The rules are in Appendix [E.45](../../tool-blueprint.md#e45-device-state-interfaces-bulk-add-and-the-health-page), decisions 17 to 26.
 
@@ -159,6 +159,8 @@ match.ifalias = ["exact:", "user port"]
 
 Every rule needs a `name` and at least one of `action`, `settings`, or `annotations`. Unknown keys are errors, reported with their path, for example `interface_policy.rules[2].match.colour: unknown key`.
 
+**Each change is audited.** The collector reads the file at its start and at each reload. When the file differs from the version that it recorded last, it writes a `policy.change` [audit record](users.md#audit-records): a new file, a changed one, or one that is gone. A restart without a change writes none (SEC-018).
+
 `config_version` says which release's format the file uses. It is the same number as in `config.toml` and `inventory.toml` ([CFGM-007](../../tool-blueprint.md#284-configuration-layering-and-upgrade-merge)), and a file without it counts as version 1, the oldest format. When a release changes the format, the collector and `vakr policy` still read an older file: they convert it in memory. `vakr config upgrade`, which `vakr self-update` and the package's install script run, rewrites the file together with the other configuration files, or changes none of them. It keeps your comments and makes a backup; [the inventory guide](inventory.md#the-file-and-new-releases) has the details. A file from a newer release is refused. A rules file in JSON, which only `vakr policy` reads, has no version and is not converted.
 
 ### Scope
@@ -208,7 +210,7 @@ The form used in the blueprint's example, `exclude_ifname_patterns = ["Vlan*"]`,
 ### Actions
 
 - `action = "include"` or `"exclude"` turns performance collection on or off. Interfaces are monitored by default.
-- `annotations` sets `interest` (`"high"`, `"primary"` or `"secondary"`; `high_priority = true` means `high`), `sticky`, and `wan_circuit`. **Only `vakr policy explain` uses them: a rule changes no tier on the pages.** To change a tier there, use a keyword or a mark. Description keywords and your vakr annotations outrank these; see [Precedence](#precedence).
+- `annotations` sets `interest` (`"high"`, `"primary"` or `"secondary"`; `high_priority = true` means `high`), `sticky`, and `wan_circuit`. A rule's `interest` sets the tier on every page when no mark and no keyword gives one. A rule never makes an interface Ignored. The collector on the primary stores the tier at its next plan of each device: after `sudo systemctl reload vakr-collector` for a changed `policies.toml`, and within seconds of a change to a device's tags, site or groups. A rule's `sticky` and `wan_circuit` count only in `vakr policy explain`, not on the pages. Description keywords and your vakr annotations outrank rules; see [Precedence](#precedence).
 - `settings` changes collection settings, within the limits below.
 
 ### Settings and their limits
@@ -248,7 +250,9 @@ These three follow the classification order of [META-012](../../tool-blueprint.m
 3. the highest-precedence matching rule, then
 4. the default: `secondary`, not sticky, not a WAN circuit.
 
-So an interface described `ISP: ...` is Primary even if a rule says `secondary`. To move it to Other, mark it in vakr, or change the description. The pages use 1, 2 and 4: they don't read the rules.
+So an interface described `ISP: ...` is Primary even if a rule says `secondary`. To move it to Other, mark it in vakr, or change the description. For `interest`, the pages, the API and `vakr policy explain` use all four steps, from one rule (Appendix E.52). An Ignored interface stays Ignored whatever a rule says. For `sticky` and `wan_circuit`, the pages use 1, 2 and 4 only. A rule that matches `admin_status` or `oper_status` never sets a tier on the pages: vakr doesn't store those states, so the collector's plan can't match them.
+
+The collector stores each interface's tier from the rules when it plans the device. A device that vakr does not poll (Disabled or Retired) is not planned, so its interfaces keep the tier of its last plan until it is polled again. `vakr collector once` stores nothing.
 
 ## Pattern syntax and limits
 
@@ -320,7 +324,7 @@ A facts file lists interfaces; the keys match the rule match fields ([full examp
 device = { name = "edge-rtr1", address = "192.0.2.1", site = "nyc01", groups = ["wan-routers"] }
 interface = { ifindex = 20, ifname = "Vlan100", ifalias = "", iftype = 53, physical = false, admin_status = "up", oper_status = "up" }
 annotations = { tags = ["mgmt"] }          # optional: interest, high_priority, sticky, wan_circuit, display_rank, tags
-circuit = { carrier = "Carrier-X" }       # optional: carrier, carrier_circuit_id, enterprise_circuit_id, circuit_type, port_mbps, down_mbps, up_mbps
+circuit = { carrier = "Carrier-X" }       # optional: carrier, carrier_circuit_id, enterprise_circuit_id, circuit_type, port_mbps, down_mbps, up_mbps, circuit_hid
 ```
 
 Status values may be names (`lower_layer_down` or `lowerLayerDown`) or the numbers the agent sends (`7`).

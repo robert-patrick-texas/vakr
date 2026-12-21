@@ -91,10 +91,9 @@ def test_meta012_a_keyword_ignores_unless_marked_or_a_circuit() -> None:
     Raises:
         None
     """
-    said = FromDescription(IGNORED)
-    assert effective_interest(None, said) is IGNORED
-    assert effective_interest(PRIMARY, said) is PRIMARY
-    assert effective_interest(None, said, circuit=True) is OTHER
+    assert effective_interest(None, IGNORED) is IGNORED
+    assert effective_interest(PRIMARY, IGNORED) is PRIMARY
+    assert effective_interest(None, IGNORED, circuit=True) is OTHER
     assert on_wan_page(False, False, FromDescription(is_wan_circuit=True))
     assert not on_wan_page(False, True, FromDescription(is_wan_circuit=True))
     assert on_wan_page(True, False, FromDescription())
@@ -176,3 +175,63 @@ def test_meta011_an_interface_with_a_circuit_is_never_ignored(circuit: dict[str,
         InterfaceAnnotation(interest=IGNORED, **circuit)
     assert InterfaceAnnotation(interest=OTHER, **circuit).carries_circuit
     assert not InterfaceAnnotation(interest=IGNORED, sticky=True).carries_circuit
+
+
+@pytest.mark.parametrize(
+    ("mark", "keyword", "rule", "counts"),
+    [
+        (None, None, None, OTHER),  # the default
+        (None, None, HIGH, HIGH),  # a rule, when nothing above it speaks
+        (None, None, PRIMARY, PRIMARY),
+        (None, None, OTHER, OTHER),
+        (None, PRIMARY, HIGH, PRIMARY),  # a keyword outranks a rule
+        (None, OTHER, HIGH, OTHER),
+        (OTHER, PRIMARY, HIGH, OTHER),  # a mark outranks both
+        (HIGH, OTHER, OTHER, HIGH),
+        (None, IGNORED, HIGH, IGNORED),  # Ignored is still the strictest
+        (IGNORED, None, HIGH, IGNORED),
+        (None, None, IGNORED, OTHER),  # a rule never ignores (E.48 #20)
+    ],
+)
+def test_meta012_e52_the_mark_then_the_keyword_then_the_rule_then_other(
+    mark: InterestClass | None,
+    keyword: InterestClass | None,
+    rule: InterestClass | None,
+    counts: InterestClass,
+) -> None:
+    """META-012, E.52: the four sources in order, for each tier, on a whole interface.
+
+    Args:
+        mark: What a person or the file set.
+        keyword: What a description keyword gives.
+        rule: What the highest-precedence matching policy rule gives.
+        counts: The tier that counts.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert effective_interest(mark, keyword, rule) is counts
+    if rule is not IGNORED:
+        said, marked = FromDescription(keyword), InterfaceAnnotation(interest=mark)
+        iface = s.interface(new_id(DeviceId), annotation=marked, from_description=said,
+                            rule_interest=rule)  # fmt: skip
+        assert iface.interest is counts
+
+
+def test_e52_a_circuit_keeps_a_rule_s_tier_under_a_keyword_s_ignored() -> None:
+    """E.48 #21, E.52: a keyword never ignores a circuit; the rule's tier counts then.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert effective_interest(None, IGNORED, PRIMARY, circuit=True) is PRIMARY
+    assert effective_interest(None, IGNORED, PRIMARY) is IGNORED

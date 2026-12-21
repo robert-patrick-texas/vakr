@@ -11,7 +11,10 @@ Example:
     $ uv run pytest tests/unit/auth/test_login.py
 """
 
+from collections.abc import Callable
 from datetime import timedelta
+
+import pytest
 
 from tests.unit.auth.auth_testkit import SOURCE, AuthKit, cheap_hasher, new_password
 from vakr.auth import AuthKeys, LoginOutcome, Passwords, build_auth_services
@@ -19,6 +22,42 @@ from vakr.credentials.secret import Secret
 from vakr.domain.users import Role
 
 OTHER = "198.51.100.7"
+
+
+class _RacingPasswords(Passwords):
+    """Cheap hashing that runs an administrator's change while a password is checked."""
+
+    def __init__(self, during: Callable[[], object]) -> None:
+        """Keep the change to run.
+
+        Args:
+            during: Runs once after each check, as an admin acting mid-login would.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        super().__init__(cheap_hasher())
+        self._during = during
+
+    def verify(self, stored_hash: str, password: Secret) -> bool:
+        """Check the password, then run the change before the login goes on.
+
+        Args:
+            stored_hash: The account's PHC string.
+            password: The presented password.
+
+        Returns:
+            bool: Whether it matched.
+
+        Raises:
+            None
+        """
+        matched = super().verify(stored_hash, password)
+        self._during()
+        return matched
 
 
 def _fail(kit: AuthKit, username: str, source: str | None = SOURCE) -> tuple[LoginOutcome, float]:
@@ -261,3 +300,39 @@ def test_malformed_source_is_stored_as_unknown() -> None:
         assert _fail(kit, "alice", source)[0] is LoginOutcome.FAILED
     with kit.factory() as uow:
         assert uow.login_failures.count() == 1
+
+
+@pytest.mark.parametrize("change", ["disable", "new password"])
+def test_sec010_an_account_changed_during_the_check_gets_no_session(change: str) -> None:
+    """SEC-005, SEC-010: an account disabled or given a new password mid-login gets no session.
+
+    The hash check runs outside any transaction, so an admin can act while it
+    runs. The login reads the account again under the write lock and fails.
+
+    Args:
+        change: What the admin does while the old password is checked.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, pw = AuthKit.create(), new_password()
+    kit.add_user("root-admin", new_password())
+    kit.add_user("bob", pw, Role.OPERATOR)
+    users, admin = kit.services.users, "root-admin"
+    during = {
+        "disable": lambda: users.set_enabled("bob", False, actor=admin),
+        "new password": lambda: users.set_password("bob", Secret(new_password()), actor=admin),
+    }[change]
+    racing = build_auth_services(
+        kit.factory, clock=kit.clock, keys=AuthKeys.from_master(bytes(32)),
+        passwords=_RacingPasswords(during),
+    )  # fmt: skip
+    result = racing.login.login("bob", Secret(pw), source=SOURCE)
+    assert (result.outcome, result.issued) == (LoginOutcome.FAILED, None)
+    assert kit.audit_actions()[-1] == ("auth.login", "failure", "bob")
+    assert "account changed during login" in kit.audit_text()
+    with kit.factory() as uow:
+        assert uow.sessions.count() == 0

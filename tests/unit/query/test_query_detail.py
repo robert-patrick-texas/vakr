@@ -293,7 +293,7 @@ def test_summary_facts_cover_tui004() -> None:
     assert facts["SNMP requests"].text.startswith("3 sent, 3 answered, 0 timed out")
     assert facts["sysUpTime"].text == "41 d 16 h"
     assert facts["Comment"].text == "core switch"
-    assert facts["System description"].value is None
+    assert facts["System description"].reason == "not discovered yet"  # E.52
     assert facts["Last poll"].text == "30 s ago, complete"
     assert any("UPTIME-003" in n for n in view.notes)
 

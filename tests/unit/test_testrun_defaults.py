@@ -19,9 +19,40 @@ import os
 import subprocess
 from pathlib import Path
 
+import check_coverage
 from testrun_config import load_config
 
 ROOT = Path(__file__).resolve().parents[2]
+CRITICAL = (  # E.52 #15: 17.8's critical pure logic, by area
+    "src/vakr/logic/counters.py",
+    "src/vakr/logic/baseline.py",
+    "src/vakr/logic/rates.py",
+    "src/vakr/logic/uptime.py",
+    "src/vakr/discovery/reconcile/evidence.py",
+    "src/vakr/discovery/reconcile/candidates.py",
+    "src/vakr/discovery/reconcile/match.py",
+    "src/vakr/scheduler/hashing.py",
+    "src/vakr/scheduler/phase.py",
+    "src/vakr/scheduler/plan.py",
+    "src/vakr/scheduler/timeline.py",
+    "src/vakr/scheduler/admission.py",
+    "src/vakr/policy/resolve.py",
+    "src/vakr/policy/engine.py",
+    "src/vakr/domain/interest.py",
+    "src/vakr/auth/principal.py",
+    "src/vakr/auth/throttle.py",
+    "src/vakr/auth/csrf.py",
+    "src/vakr/auth/login.py",
+    "src/vakr/auth/sessions.py",
+    "src/vakr/auth/kiosk.py",
+    "src/vakr/auth/replication_tokens.py",
+    "src/vakr/ingest/framing.py",
+    "src/vakr/ingest/scan.py",
+    "src/vakr/ingest/cursor.py",
+    "src/vakr/ingest/reader.py",
+    "src/vakr/ingest/recovery.py",
+    "src/vakr/ingest/losses.py",
+)
 GATE_COMMANDS = (
     "ruff format --check",
     "ruff check",
@@ -30,6 +61,7 @@ GATE_COMMANDS = (
     "check_version.py",
     "check_docstrings.py",
     "coverage report --fail-under=90",
+    "check_coverage.py",
     "tools/md2html/md2html.py",
     "npm run lint && npm run check:svelte && npm run format:check && npm test",
     "npm run check:api && npm run build && npm run licenses",
@@ -60,6 +92,23 @@ def test_qg013_pyproject_holds_the_appendix_e40_defaults() -> None:
     assert (config.dist, rules.base) == ("worksteal", "origin/main")
     assert rules.tools == ("tools/*",)
     assert rules.documents == ("docs/**", "web/**", ".github/**", "*.md")
+
+
+def test_qg006_pyproject_holds_the_e52_critical_modules_and_floor() -> None:
+    """QG-006, Appendix E.52 #15 and #16: the gate's list and floor are the decisions' own.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    config = check_coverage.load_config(ROOT / "pyproject.toml")
+    assert config == check_coverage.Config(CRITICAL, 95.0)
+    assert all((ROOT / module).is_file() for module in CRITICAL)
 
 
 def test_qg014_every_always_entry_names_an_existing_test_file() -> None:

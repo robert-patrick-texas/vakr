@@ -11,15 +11,15 @@ Example:
     $ uv run pytest tests/unit/auth/test_sessions.py
 """
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
 
-from tests.unit.auth.auth_testkit import SOURCE, T0, AuthKit, new_password
+from tests.unit.auth.auth_testkit import SOURCE, T0, AuthKit, full_disk, new_password
 from vakr.adapters.memory.metadata_uow import MemoryUnitOfWork
 from vakr.auth import AuthSettings, IssuedSession
 from vakr.credentials.secret import Secret
-from vakr.domain.errors import StorageError
 from vakr.domain.users import Role
 
 US = timedelta(microseconds=1)
@@ -215,7 +215,7 @@ def test_sec010_privilege_and_password_changes_end_sessions(change: str) -> None
 
 
 def test_rejects_foreign_and_malformed_tokens() -> None:
-    """AUTH-002: kiosk-prefixed, empty, oversized, and non-ASCII tokens never authenticate.
+    """AUTH-002, SEC-010: foreign and malformed tokens never authenticate, rotate, or log out.
 
     Args:
         None
@@ -228,9 +228,14 @@ def test_rejects_foreign_and_malformed_tokens() -> None:
     """
     kit = AuthKit.create()
     issued = _signed_in(kit)
-    assert kit.services.sessions.validate(Secret("vkk_" + issued.token.reveal()[4:])) is None
+    sessions = kit.services.sessions
+    foreign = Secret("vkk_" + issued.token.reveal()[4:])
+    assert sessions.validate(foreign) is None
     for junk in ("", "vks_", "vks_" + "x" * 500, "vks_café", "Bearer abc"):
         assert kit.services.authenticate(Secret(junk)) is None
+    for token in (foreign, Secret("vks_café")):
+        assert sessions.rotate(token) is None
+        assert sessions.revoke(token) is False
     assert kit.services.authenticate(issued.token) is not None
 
 
@@ -304,22 +309,35 @@ def test_storage_trouble_on_touch_does_not_sign_the_user_out(
     kit = AuthKit.create()
     issued = _signed_in(kit)
     kit.clock.advance(timedelta(minutes=5))
-
-    def broken(_uow: object) -> None:
-        """Fail like a full disk.
-
-        Args:
-            _uow: The unit of work (``self``).
-
-        Returns:
-            None
-
-        Raises:
-            StorageError: Always.
-        """
-        raise StorageError("the disk or the database is full (SQLITE_FULL)", retryable=False)
-
-    monkeypatch.setattr(MemoryUnitOfWork, "commit", broken)
+    monkeypatch.setattr(MemoryUnitOfWork, "commit", full_disk)
     assert kit.services.authenticate(issued.token) is not None
     assert "could not record session use" in caplog.text
     assert issued.token.reveal() not in caplog.text
+
+
+def test_sec005_a_live_session_of_a_disabled_account_signs_nobody_in() -> None:
+    """SEC-005, AUTH-002: a disabled account's session never authenticates, even if left stored.
+
+    Disabling through vakr ends the account's sessions. An account disabled
+    another way, such as a direct edit of the database, leaves them stored:
+    each request checks the account too.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = AuthKit.create()
+    issued = _signed_in(kit, "bob")
+    with kit.factory() as uow:
+        bob = uow.users.get_by_username("bob")
+        assert bob is not None
+        uow.users.update(replace(bob, enabled=False))
+        uow.commit()
+    assert kit.services.authenticate(issued.token) is None
+    with kit.factory() as uow:
+        assert uow.sessions.get(issued.session.id) is not None  # still stored, still refused

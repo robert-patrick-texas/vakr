@@ -89,10 +89,13 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	const draft = $state({ ...before });
 	let refusal = $state<Refusal | null>(null);
 	let summary: HTMLElement | null = $state(null);
-	/** What "Not marked" comes to: the keyword's tier, else Other (E.42 decision 2). */
-	const unmarked = a.keyword_interest
-		? `Not marked: ${TIERS[a.keyword_interest]}, ${a.keyword ? `by keyword ${a.keyword}` : 'from its description'}.`
-		: 'Not marked: Other.';
+	/** What "Not marked" comes to, from the API's one rule (E.42 #2, E.52), and which step gives it. */
+	const unmarked =
+		a.keyword_interest === a.unmarked_interest
+			? `Not marked: ${TIERS[a.unmarked_interest]}, ${a.keyword ? `by keyword ${a.keyword}` : 'from its description'}.`
+			: a.rule_interest === a.unmarked_interest
+				? `Not marked: ${TIERS[a.unmarked_interest]}, by a policy rule.`
+				: 'Not marked: Other.';
 	const owner = a.editable ? null : a.managed_by_source;
 	const shut = (field: string) => a.closed_fields.includes(field);
 	const client = useQueryClient();

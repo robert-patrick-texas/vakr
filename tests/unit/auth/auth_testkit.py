@@ -22,6 +22,7 @@ import argon2
 from vakr.adapters.memory import memory_uow_factory
 from vakr.auth import AuthKeys, AuthServices, AuthSettings, Passwords, build_auth_services
 from vakr.credentials.secret import Secret
+from vakr.domain.errors import StorageError
 from vakr.domain.paging import PageRequest
 from vakr.domain.users import Role, User
 from vakr.ports.clock import ManualClock
@@ -44,6 +45,21 @@ def cheap_hasher(time_cost: int = 1) -> argon2.PasswordHasher:
         None
     """
     return argon2.PasswordHasher(time_cost=time_cost, memory_cost=8, parallelism=1)
+
+
+def full_disk(_uow: object) -> None:
+    """Fail a commit like a full disk; tests patch it over ``MemoryUnitOfWork.commit``.
+
+    Args:
+        _uow: The unit of work (``self``).
+
+    Returns:
+        None
+
+    Raises:
+        StorageError: Always.
+    """
+    raise StorageError("the disk or the database is full (SQLITE_FULL)", retryable=False)
 
 
 def new_password() -> str:

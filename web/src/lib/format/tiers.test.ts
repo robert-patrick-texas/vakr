@@ -47,3 +47,22 @@ describe('META-011, E.42: tiers in words', () => {
 		expect(TIERS.ignored).toBe('Ignored');
 	});
 });
+
+describe('META-012, E.52: a policy rule in words', () => {
+	it('META-012, E.52: names a policy rule after a mark and a keyword', () => {
+		const a = { interest: null, keyword_interest: null, rule_interest: 'high' } as const;
+		expect(tierSource({ ...a, effective_interest: 'high' })).toBe(
+			'High priority (by a policy rule)'
+		);
+		expect(tierSource({ ...a, keyword_interest: 'primary', effective_interest: 'primary' })).toBe(
+			'Primary (from its description)'
+		);
+		expect(tierSource({ ...a, interest: 'secondary', effective_interest: 'secondary' })).toBe(
+			'Other (marked)'
+		);
+		const circuit = { ...a, keyword_interest: 'ignored', rule_interest: 'primary' } as const;
+		expect(tierSource({ ...circuit, effective_interest: 'primary' })).toBe(
+			'Primary (by a policy rule)'
+		);
+	});
+});

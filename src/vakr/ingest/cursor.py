@@ -23,7 +23,7 @@ Example:
 
 import logging
 from collections.abc import Callable
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from vakr.ingest.framing import SEGMENT_HEADER_BYTES, decode_segment_header
 from vakr.ingest.incident_log import IncidentLog
@@ -187,8 +187,8 @@ class SegmentCursor:
         Raises:
             None
         """
-        if self._current is not None:
-            self.finished.append((self._current, self.next_seq - 1))
+        # take() calls this only while a segment is open, and open() set _current first.
+        self.finished.append((cast(SegmentRef, self._current), self.next_seq - 1))
         self.close()
 
     def _damaged(self) -> None:

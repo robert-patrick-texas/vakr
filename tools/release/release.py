@@ -18,16 +18,17 @@ to a release: it checks that the tree is clean, on the release branch, not
 yet tagged, and green in CI, and that the host has the configured build
 tools (Node and npm, ADR-035); runs the configured clean-container build;
 checksums and SSH-signs the artifacts; verifies that signature against the
-signers file the package ships; and only then tags, pushes, and creates the
+signers file the package ships; checks that every asset is there and the
+package holds what it must (QG-011); and only then tags, pushes, and creates the
 GitHub release with notes from the changelog, checked against the
 configured layout and followed by generated lines-of-code and versions
 tables (VER-005..007). Everything project-specific comes from
 ``release.toml`` (section 29).
 
 Dependencies:
-    release_config, release_checks, release_artifacts, release_publish,
-    release_notes, release_version, release_proc: Sibling modules;
-        standard library only.
+    release_config, release_checks, release_artifacts, release_contents,
+    release_publish, release_notes, release_version, release_proc: Sibling
+        modules; standard library only.
     External: git, gh (authenticated), ssh-keygen, the build command, cloc
         when ``[notes]`` is configured, and the ``build_tools`` it names.
 
@@ -40,6 +41,7 @@ Safety:
 Example:
     $ uv run tools/release/release.py --dry-run
     $ uv run tools/release/release.py --print-notes
+    $ uv run tools/release/release.py --check-contents dist
     $ uv run tools/release/release.py --print-version deb
     7.2.0~rc.1
 """
@@ -53,6 +55,7 @@ from pathlib import Path
 
 import release_artifacts as artifacts
 import release_checks as checks
+import release_contents as contents
 import release_currency as currency
 import release_notes
 from release_config import ConfigError, ReleaseConfig, load_config
@@ -128,7 +131,8 @@ def build_sign_verify(
     Raises:
         CommandError: If the build, signing, or a tool fails.
         artifacts.ArtifactError: If artifacts are missing, the real key is
-            absent outside a dry run, or verification fails.
+            absent outside a dry run, verification fails, or the contents
+            check fails (QG-011).
         ConfigError: If an artifact pattern is malformed.
     """
     env = {k: v for k, v in runner.env.items() if k != "VERSION_OVERRIDE"}
@@ -149,6 +153,8 @@ def build_sign_verify(
     print(f"verify against {signers}: {detail}")
     if not ok:
         raise artifacts.ArtifactError("signature does not verify against the trusted signers")
+    if not _report(contents.check_contents(cfg, version, out_dir, (sums.name, signature.name))):
+        raise artifacts.ArtifactError("the release's contents are incomplete (QG-011)")
     return [*staged, sums, signature]
 
 
@@ -174,8 +180,7 @@ def release(
     mode = "dry run" if dry_run else "release"
     print(f"{mode}: {cfg.package} {version.semver} ({version.tag}) to {cfg.repo}")
     outcomes = preflight(cfg, runner, version, environ)
-    for outcome in outcomes:
-        print(f"[{'ok' if outcome.ok else 'FAIL':>4}] {outcome.name}: {outcome.detail}")
+    _report(outcomes)
     blocked = [o for o in outcomes if not o.ok]
     if blocked and not dry_run:
         print(f"release: stopped by {len(blocked)} failed check(s); nothing was built")
@@ -204,6 +209,23 @@ def release(
     return 0
 
 
+def _report(outcomes: Sequence[checks.Outcome]) -> bool:
+    """Print one line per check outcome.
+
+    Args:
+        outcomes: Outcomes in the order to print.
+
+    Returns:
+        bool: True when every outcome passed.
+
+    Raises:
+        None
+    """
+    for outcome in outcomes:
+        print(f"[{'ok' if outcome.ok else 'FAIL':>4}] {outcome.name}: {outcome.detail}")
+    return all(outcome.ok for outcome in outcomes)
+
+
 def _read(path: Path) -> str:
     """Return a text file's content, or an empty string when it is missing.
 
@@ -223,7 +245,7 @@ def _read(path: Path) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse arguments and run a release, a dry run, or a version query.
+    """Parse arguments and run a release, a dry run, a version query, or a contents check.
 
     Args:
         argv: Arguments without the program name; ``None`` means ``sys.argv``.
@@ -240,10 +262,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="repository root")
     parser.add_argument("--dry-run", action="store_true", help="no tag, push, or release")
     parser.add_argument("--print-version", choices=VERSION_FORMS, metavar="FORM")
-    parser.add_argument("--version", help="version to print instead of reading VERSION")
+    parser.add_argument("--version", help="version to print or check instead of VERSION's")
     parser.add_argument(
         "--print-notes", action="store_true", help="print notes from built artifacts"
     )
+    parser.add_argument("--check-contents", type=Path, metavar="DIR", help="check a build's assets")
     args = parser.parse_args(argv)
     try:
         if args.print_version:
@@ -251,6 +274,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(ReleaseVersion.parse(source).render(args.print_version))
             return 0
         cfg = load_config(args.config, args.root.resolve())
+        if args.check_contents:
+            version = (
+                ReleaseVersion.parse(args.version)
+                if args.version
+                else read_version_file(cfg.version_file)
+            )
+            return 0 if _report(contents.check_contents(cfg, version, args.check_contents)) else 1
         if args.print_notes:
             with tempfile.TemporaryDirectory(prefix="release-") as tmp:
                 version = read_version_file(cfg.version_file)

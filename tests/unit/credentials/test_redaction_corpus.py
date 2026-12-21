@@ -5,9 +5,10 @@ and searches everything an operator or a log could see: exception ``str`` and
 ``repr``, formatted tracebacks with chained causes, tracebacks with captured
 local variables, CLI output, health-check summaries, log output through the
 standard ``logging`` module, ``repr``/``str``/f-strings of every type, and
-``json``/``pickle`` attempts (SEC-003, SEC-020). The API, diagnostics,
-support-bundle, and audit payloads do not exist yet; they must reuse
-``Secret`` and ``redact_text`` and extend this corpus when they arrive.
+``json``/``pickle`` attempts (SEC-003, SEC-020). The API's answers and logs,
+the field kit's bundle, and audit records have tests of their own (SEC-003,
+SEC-018, SEC-020).
+A new payload reuses ``Secret`` and ``redact_text`` and gets a test too.
 
 Dependencies:
     pytest: Fixtures and output capture.

@@ -14,7 +14,9 @@ keyboard and screen-reader users get the cursor time and values (12.6,
 
 A compact chart has no legend. Its owner shows the values itself: `onpoint`
 says which moment the cursor is on, and null once the pointer or the slider
-leaves. The line under the slider then names that moment (`moment`).
+leaves. The line under the slider then names that moment (`moment`). A list
+row's recent graph (`spark`, DASH-001) has no slider: its text alternative
+gives its words, and its row links to the full graph.
 
 Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout={fmt} />`
 -->
@@ -35,6 +37,8 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		readout: (i: number) => string;
 		/** A card's chart: the slider has the whole width, with its words under it. */
 		compact?: boolean;
+		/** A list row's chart: no slider, and as narrow as its cell. */
+		spark?: boolean;
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
 		onpoint?: ((at: number | null) => void) | undefined;
 		/** The cursor's moment in words, shown in place of the slider's. */
@@ -47,10 +51,13 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		label,
 		readout,
 		compact = false,
+		spark = false,
 		onpoint,
 		moment = null
 	}: Props = $props();
 	const HINT = 'Read values point by point';
+	/** Narrowest chart, in CSS pixels: a chart with axes needs room for their words. */
+	const narrowest = $derived(spark ? 60 : 200);
 	let host: HTMLDivElement;
 	let plot: uPlot | null = null;
 	let listening = new AbortController();
@@ -85,7 +92,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	 */
 	function build(): void {
 		destroy();
-		const width = Math.max(host.clientWidth, 200);
+		const width = Math.max(host.clientWidth, narrowest);
 		const live = liveOptions(() => options);
 		const drawClear = [paintBackground, ...(live.hooks?.drawClear ?? [])];
 		const hooks = { ...live.hooks, drawClear, setCursor: [report] };
@@ -108,7 +115,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		build();
 		const resize = new ResizeObserver(() => {
 			if (plot && Math.abs(plot.width - host.clientWidth) > 2) {
-				plot.setSize({ width: Math.max(host.clientWidth, 200), height: options.height });
+				plot.setSize({ width: Math.max(host.clientWidth, narrowest), height: options.height });
 			}
 		});
 		resize.observe(host);
@@ -143,7 +150,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 </script>
 
 <div class="canvas" role="img" aria-label={label} bind:this={host}></div>
-{#if count > 0}
+{#if count > 0 && !spark}
 	<label class={['cursor muted', { compact }]}>
 		<span data-testid="moment">{moment ?? HINT}</span>
 		<input

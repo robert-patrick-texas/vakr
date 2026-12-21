@@ -5,7 +5,8 @@ highest precedence first:
 
 - interest, sticky, and WAN circuit: explicit vakr annotation, then
   description keyword, then the highest-precedence matching rule, then the
-  default (``secondary``, not sticky, not WAN; META-011, META-012);
+  default (``secondary``, not sticky, not WAN; META-011, META-012). A
+  keyword's Ignored never counts on an interface with a circuit (E.48 #21);
 - monitoring: the highest-precedence matching rule with an action, then the
   default, which is to monitor;
 - settings: the highest-precedence matching rule that sets them; otherwise
@@ -29,6 +30,7 @@ Example:
 from typing import cast
 
 from vakr.domain.enums import InterestClass
+from vakr.domain.interest import keyword_counts
 from vakr.policy.classify import Classification
 from vakr.policy.facts import InterfaceFacts
 from vakr.policy.rules import Action, Rule
@@ -71,6 +73,23 @@ def rule_reason(rule: Rule) -> str:
     return f"highest-precedence matching rule ({where})"
 
 
+def carries_circuit(facts: InterfaceFacts) -> bool:
+    """Tell whether an interface carries a circuit, so no keyword ignores it (E.45 #19, E.48 #21).
+
+    Args:
+        facts: The interface.
+
+    Returns:
+        bool: ``True`` when it is marked a WAN circuit or holds a circuit's field.
+
+    Raises:
+        None
+    """
+    c = facts.circuit
+    fields = any(getattr(c, name) is not None for name in c.__slots__)
+    return fields or facts.annotations.wan_circuit is True
+
+
 def higher_offers(
     name: str, facts: InterfaceFacts, classification: Classification
 ) -> list[tuple[Candidate, str]]:
@@ -95,6 +114,8 @@ def higher_offers(
     if explicit is not None:
         found.append((Candidate(Source.ANNOTATION, explicit, "annotation"), _ANNOTATION_REASON))
     hit = classification.interest if name == "interest" else classification.flag(name)
+    if name == "interest" and hit:  # the one rule of a keyword on a circuit (E.48 #21)
+        hit = hit if keyword_counts(hit.keyword.interest, circuit=carries_circuit(facts)) else None
     if hit is not None:
         value = cast("TraceValue", hit.keyword.interest if name == "interest" else True)
         reason = f'description keyword {hit.keyword.text} matched "{hit.token}"; outranks rules'

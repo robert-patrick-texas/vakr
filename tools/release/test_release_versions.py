@@ -51,12 +51,13 @@ def _ar_member(name: str, data: bytes) -> bytes:
     return header + data + (b"\n" if len(data) % 2 else b"")
 
 
-def make_deb(path: Path, files: dict[str, str]) -> Path:
-    """Write a minimal ``.deb`` whose ``data.tar.zst`` holds ``files``.
+def make_deb(path: Path, files: dict[str, str], links: dict[str, str] | None = None) -> Path:
+    """Write a minimal ``.deb`` whose ``data.tar.zst`` holds ``files`` and ``links``.
 
     Args:
         path: Package file to create.
         files: Member path (``./opt/...``) to text content.
+        links: Member path to the target of a symbolic link.
 
     Returns:
         Path: ``path``.
@@ -70,6 +71,10 @@ def make_deb(path: Path, files: dict[str, str]) -> Path:
             info = tarfile.TarInfo(name)
             info.size = len(text.encode())
             tar.addfile(info, io.BytesIO(text.encode()))
+        for name, target in (links or {}).items():
+            info = tarfile.TarInfo(name)
+            info.type, info.linkname = tarfile.SYMTYPE, target
+            tar.addfile(info)
     parts = [_ar_member("debian-binary", b"2.0\n"), _ar_member("control.tar.gz", b"x")]
     path.write_bytes(b"!<arch>\n" + b"".join(parts) + _ar_member("data.tar.zst", buffer.getvalue()))
     return path

@@ -33,11 +33,11 @@ config_version = 5
 [[options]]
 key = "profile.name"
 type = "enum"
-choices = ["lite", "compact", "hybrid-small", "standard", "enterprise"]
+choices = ["compact"]
 default = "compact"
 since = "0.1.0"
 reload = "restart"
-description = "Deployment profile, which selects storage backends and sizing guidance. The MVP supports compact: SQLite metadata and telemetry for about 100 devices."
+description = "Deployment profile, which selects the storage backends and the sizing. Only compact exists: SQLite metadata and telemetry for about 100 devices. vakr config validate and the services refuse any other value (Appendix E.52)."
 
 [[options]]
 key = "node.role"
@@ -153,7 +153,7 @@ min = 1
 max = 3653
 default = 30
 since = "0.1.0"
-reload = "live"
+reload = "restart"
 description = "Days to keep full-resolution observations; older data survives only as rollups. The most is ten years."
 
 [[options]]
@@ -163,7 +163,7 @@ min = 1
 max = 3653
 default = 400
 since = "0.1.0"
-reload = "live"
+reload = "restart"
 description = "Days to keep rollups, which back long-range graphs. The most is ten years."
 
 [[options]]

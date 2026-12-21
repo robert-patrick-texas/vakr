@@ -34,7 +34,7 @@ Example:
     True
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import NamedTuple
@@ -45,7 +45,10 @@ from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId
 from vakr.domain.series import MAX_SERIES_POINTS, TimeWindow
 from vakr.query.history_limits import (
+    BATCH_MAX_SPAN,
+    BATCH_POINTS,
     DEFAULT_PRESET,
+    GRAPHS_PER_REQUEST,
     MAX_CUSTOM_RANGE,
     MAX_FUTURE_SKEW,
     MIN_CUSTOM_RANGE,
@@ -164,6 +167,28 @@ class GraphRequest:
         require_int(self.max_points, "max_points", minimum=1, maximum=MAX_SERIES_POINTS)
         if not isinstance(self.source, SourceChoice):
             raise ValidationError("source must be auto, native, or rollup", field="source")
+
+
+def batch_request(request: GraphRequest, count: int, now: datetime) -> GraphRequest:
+    """Bound a request for the graphs of several interfaces to what a row's graph needs (E.52).
+
+    Args:
+        request: The request that every graph of the batch shares.
+        count: How many interfaces it names, once each.
+        now: The current time (UTC), to resolve the range.
+
+    Returns:
+        GraphRequest: The request, with at most ``BATCH_POINTS`` points a series.
+
+    Raises:
+        ValidationError: If it names no interface or too many, or its range is
+            out of bounds or longer than ``BATCH_MAX_SPAN``.
+    """
+    require_int(count, "interface", minimum=1, maximum=GRAPHS_PER_REQUEST)
+    window, _ = request.range.resolve(now)
+    if window.duration > BATCH_MAX_SPAN:
+        raise ValidationError("several graphs cover at most 7 days", field="range")
+    return replace(request, max_points=min(request.max_points, BATCH_POINTS))
 
 
 class Plan(NamedTuple):

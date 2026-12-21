@@ -25,7 +25,6 @@ Example:
 """
 
 import getpass
-import os
 import sys
 from datetime import tzinfo
 from pathlib import Path
@@ -35,7 +34,7 @@ from vakr.auth.accounts import UserAdmin
 from vakr.auth.keys import KEY_FILE, AuthKeyError, load_or_create_keys
 from vakr.auth.passwords import Passwords
 from vakr.auth.settings import auth_settings_from_config
-from vakr.cli.inventory_support import local_actor
+from vakr.cli.actor import cli_actor as cli_actor
 from vakr.config.loader import load_effective_config
 from vakr.credentials.secret import Secret
 from vakr.domain.errors import ValidationError
@@ -45,25 +44,6 @@ from vakr.ports.clock import SystemClock
 from vakr.query.text import shown
 
 PASSWORD_ATTEMPTS = 3
-
-
-def cli_actor() -> str:
-    """Name the operator for audit records, seeing through ``sudo`` (SEC-018).
-
-    Args:
-        None
-
-    Returns:
-        str: ``cli:<sudo user> (sudo)`` under sudo, else ``cli:<login name>``.
-
-    Raises:
-        None
-    """
-    actor = local_actor()
-    invoker = "".join(c for c in os.environ.get("SUDO_USER", "") if c.isalnum() or c in "._-")
-    if actor == "cli:root" and invoker and invoker != "root":
-        return f"cli:{invoker[:64]} (sudo)"
-    return actor
 
 
 def user_admin(store: SqliteMetadataStore) -> UserAdmin:

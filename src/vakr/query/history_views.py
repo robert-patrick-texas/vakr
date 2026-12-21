@@ -210,3 +210,16 @@ class GraphView:
     reason: str | None
     generated_at: datetime
     notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class GraphBatchView:
+    """The graphs of several interfaces in one answer (DASH-001, E.52).
+
+    Attributes:
+        graphs: One graph for each interface asked for that exists, in the order asked.
+        missing: The interfaces asked for that do not exist.
+    """
+
+    graphs: tuple[GraphView, ...]
+    missing: tuple[UUID, ...]

@@ -179,7 +179,11 @@ class ReplicationTokenService:
                     uow.replication_tokens.touch(found.id, now)
                     uow.commit()
                 except StorageError as exc:
-                    _LOG.warning("could not record replication token use; retried later: %s", exc)
+                    _LOG.warning(
+                        "could not record replication token use; retried later: %s",
+                        exc,
+                        extra={"event_id": "auth.replication_token_use_unsaved"},
+                    )
         return Replicator(ReplicationTokenId(found.id), found.label)
 
     def tokens(self) -> tuple[ReplicationToken, ...]:

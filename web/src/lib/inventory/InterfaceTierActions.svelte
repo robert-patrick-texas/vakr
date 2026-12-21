@@ -5,7 +5,8 @@ Actions on the interfaces selected on a device's page (META-011, E.45 #20, #21; 
 The admin ticks interfaces in the Primary, Other and Ignored tables, picks an
 action, and applies it in one change, all or nothing: set High priority,
 Primary or Other, Ignore, or stop ignoring. Stop ignoring takes the mark away,
-so the interface goes back to the tier its description gives, else Other.
+so the interface goes back to the tier it has without a mark: its description's
+keyword, then a policy rule, else Other (E.52 #20).
 When `inventory.toml` governs a selected interface, or an interface to ignore
 carries a circuit, nothing changes and the notice names each one. The selection
 count is announced. The request carries the CSRF token and is never retried.
@@ -103,8 +104,8 @@ Example: `<InterfaceTierActions {deviceId} {selected} {labels} onClear={clear} /
 	</form>
 	<p id="tier-note" class="muted note">
 		vakr doesn't poll an Ignored interface: no traffic, status or graphs. Stop ignoring gives back
-		the tier its description gives, else Other. An interface with a circuit can't be ignored. At
-		most {MAX} interfaces per change.
+		the tier it has without a mark. An interface with a circuit can't be ignored. At most {MAX} interfaces
+		per change.
 	</p>
 	<p role="status" data-testid="tier-status">
 		{sentences(`${selected.length} selected.`, outcome)}

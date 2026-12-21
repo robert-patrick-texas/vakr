@@ -117,7 +117,7 @@ A separate `rollups` check reports whether the hourly rollup job keeps up, becau
 
 Every schema change is a numbered SQL file shipped inside the vakr package, such as `0001_initial.sql`. Each database has its own sequence. Each migration states what it changes, whether it is destructive, whether it runs in a single transaction, how to recover if it fails part-way, how its run time grows with the data, and which tests cover it ([blueprint 5.6](../../tool-blueprint.md#56-migration-rules)). `vakr db status` lists pending migrations with their descriptions and marks destructive ones.
 
-Each database records its migrations in its own `schema_migrations` table. A migration runs in three steps:
+Each database records its migrations in its own `schema_migrations` table. `vakr db migrate` also writes a `db.migrate` [audit record](users.md#audit-records) for each database that it migrated, with the person who ran it, in `metadata.db`. When it can't, for example for a `telemetry.db` with no `metadata.db` beside it, it says so on stderr: the migration stands, and the exit status stays 0 (SEC-018). A migration runs in three steps:
 
 1. vakr commits an `in_progress` row for the migration on its own.
 2. It runs the migration's statements and marks the row `applied`, in one transaction where SQLite allows it.

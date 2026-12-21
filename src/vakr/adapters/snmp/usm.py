@@ -201,7 +201,10 @@ class UsmEngine:
                 if transport is not None:  # PySNMP unregisters it but leaves its socket open
                     transport.close_transport()
             except PySnmpError, AttributeError, RuntimeError, OSError:
-                _LOG.debug("PySNMP raised while closing an SNMPv3 socket; it is closed anyway")
+                _LOG.debug(
+                    "PySNMP raised while closing an SNMPv3 socket; it is closed anyway",
+                    extra={"event_id": "snmp.close_failed"},
+                )
 
     def _receive(self, _dispatcher: Any, domain: Any, address: Any, whole: bytes) -> Any:
         """Hand a datagram to PySNMP if a session waits on its sender and it decodes.
@@ -221,7 +224,10 @@ class UsmEngine:
         sender = sender_key(address)
         if sender not in self._open:
             self.unexpected += 1
-            _LOG.debug("ignored an SNMPv3 datagram from an address no session waits on")
+            _LOG.debug(
+                "ignored an SNMPv3 datagram from an address no session waits on",
+                extra={"event_id": "snmp.unexpected_datagram"},
+            )
             return None
         self.sender = sender  # PySNMP calls the request's callback inside receive_message
         try:
@@ -231,7 +237,10 @@ class UsmEngine:
         except DECODE_ERRORS:
             # Neither the datagram nor the library's text is logged: either may hold key material.
             self.malformed += 1
-            _LOG.warning("discarded an undecodable SNMPv3 answer")
+            _LOG.warning(
+                "discarded an undecodable SNMPv3 answer",
+                extra={"event_id": "snmp.undecodable_answer"},
+            )
             return None
         finally:
             self.sender = None

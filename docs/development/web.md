@@ -100,7 +100,7 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 | Vitest | `npm test` | Unit logic: gaps and alignment, latency smoke, page states, filters, ranges and zones, units, retry policy, the build scripts |
 | API types | `npm run check:api` | No drift from `docs/api/openapi.json` |
 | Build | `npm run build` | The CSP manifest, the size budget, the lazy ECharts chunk |
-| Licences | `npm run licenses` | Every locked package under an allowlist compatible with Apache-2.0; bundled packages under the permissive subset and named in `packaging/copyright` |
+| Licences | `npm run licenses` | Every locked package under the allow list in `packaging/licenses.json`, which `make licenses` reads for the Python packages too; bundled packages under its `shipped` list and named in `packaging/copyright` |
 
 `make web-audit` runs `npm audit` once, for every package, runtime and development; high or critical findings fail it. `make check` runs it beside `make web-check`, and CI's `audit` job runs it on its own too ([Appendix E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes) decision 37).
 

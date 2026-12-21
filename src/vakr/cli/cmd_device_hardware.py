@@ -38,11 +38,12 @@ from vakr.cli.times import cli_zone
 from vakr.domain.model_catalog import model_label
 from vakr.domain.set_values import MissingReason
 from vakr.inventory.source.render import plain
-from vakr.query.hardware import REASON_WORDS, read_hardware
+from vakr.query.hardware import read_hardware
 from vakr.query.hardware_history import HardwareHistory, read_hardware_history
 from vakr.query.hardware_ports import port_label
 from vakr.query.hardware_views import HardwareView
 from vakr.query.jsonable import to_jsonable
+from vakr.query.labels import REASON_WORDS
 from vakr.query.text import shown
 
 DASH = "—"

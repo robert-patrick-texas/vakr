@@ -61,6 +61,7 @@ export type ErrorEnvelope = Schemas['ErrorEnvelope'];
 export type ErrorRow = Schemas['ErrorRow'];
 export type EventFeed = Schemas['EventFeed'];
 export type ExcludedRow = Schemas['ExcludedRow'];
+export type GraphBatchView = Schemas['GraphBatchView'];
 export type GraphKind = Schemas['GraphKind'];
 export type GraphView = Schemas['GraphView'];
 export type HealthInfo = Schemas['HealthInfo'];

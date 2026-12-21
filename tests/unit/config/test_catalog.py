@@ -69,13 +69,7 @@ def test_packaged_catalog_matches_appendix_e15_and_the_task_list() -> None:
     assert defaults["profile.name"] == "compact"
     profile = catalog.option("profile.name")
     assert profile is not None
-    assert profile.spec.choices == (
-        "lite",
-        "compact",
-        "hybrid-small",
-        "standard",
-        "enterprise",
-    )
+    assert profile.spec.choices == ("compact",)  # the only profile that exists (CONF-009, E.52)
     assert defaults["update.repository"] == "robert-patrick-texas/vakr"
     assert defaults["update.channel"] == "prerelease"
     assert (

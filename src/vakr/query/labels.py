@@ -7,7 +7,7 @@ baseline flags become short explanations, so a blank rate says *why* it is
 blank ("first sample", "agent restarted") instead of looking like zero.
 
 Dependencies:
-    vakr.domain.enums, vakr.domain.quality: The vocabularies being named.
+    vakr.domain.enums, quality, set_values: The vocabularies being named.
     vakr.logic.status: The status being shown.
 
 Safety:
@@ -29,8 +29,18 @@ from dataclasses import replace
 
 from vakr.domain.enums import IcmpState, IfAdminStatus, IfOperStatus, SnmpState
 from vakr.domain.quality import Quality
+from vakr.domain.set_values import MissingReason
 from vakr.logic.status import DeviceStatus
 from vakr.query.views import HealthView, Reading, StatusView
+
+REASON_WORDS = {
+    MissingReason.NOT_READ: "not read yet",
+    MissingReason.UNSUPPORTED: "not supported",
+    MissingReason.READ_FAILED: "read failed",
+    MissingReason.BLANK: "left blank",
+    MissingReason.NOT_FOUND: "not found",
+}
+"""Each reason for a missing stored value in a few words: the lists, the CLI, the web UI (E.46)."""
 
 _ICONS_BY_ROW = {1: "○", 2: "◐", 3: "?", 4: "✖", 10: "✔"}
 _DEGRADED_ICON = "▲"  # rows 5-9 and the split composite: amber, but evidence exists

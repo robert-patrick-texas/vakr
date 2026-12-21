@@ -24,7 +24,7 @@ Example:
     >>> upstream = Upstream(Fetcher(timeout=10))
     >>> latest = upstream.lookup("pypi", "ruff")  # doctest: +SKIP
     >>> latest.version.text  # doctest: +SKIP
-    '0.17.1'
+    '0.97.1'
 """
 
 import threading

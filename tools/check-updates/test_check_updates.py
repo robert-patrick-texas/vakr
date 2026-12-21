@@ -57,9 +57,9 @@ pypi = "pip-audit"
 FILES = {
     ".python-version": "3.15\n",
     "pyproject.toml": '[project]\nrequires-python = ">=3.15"\ndependencies = ["tomlkit>=0.13"]\n'
-    '[dependency-groups]\ndev = ["ruff>=0.17"]\n',
+    '[dependency-groups]\ndev = ["ruff>=0.97"]\n',
     "uv.lock": 'version = 1\n[[package]]\nname = "tomlkit"\nversion = "0.10.2"\n'
-    '[[package]]\nname = "ruff"\nversion = "0.17.1"\n'
+    '[[package]]\nname = "ruff"\nversion = "0.97.1"\n'
     '[[package]]\nname = "cffi"\nversion = "2.1.0"\n',
     "Makefile": "PIP_AUDIT := pip-audit==2.9.0\n",
     "cmd/probe/go.mod": "module probe\n\ngo 1.26\n",

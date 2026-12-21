@@ -14,7 +14,9 @@ occurrence that directly follows a version operator (``==``, ``>=``, ``<=``,
 ``~=``, ``!=``, ``===``) on a package name is skipped, unless the name is the
 project's own (``--project``), whose pin would be a hard-coded copy. So is a
 container image's tag that a digest follows (``ghcr.io/astral-sh/uv:0.6.1@sha256:...``):
-the digest pins that image, whose release the tag names.
+the digest pins that image, whose release the tag names. So is an npm pin in a
+``package.json`` (``"openapi-fetch": "0.6.1"``): a quoted package name, then the
+version in quotes. The key ``version``, the file's own, still counts.
 
 Dependencies:
     subprocess: Lists tracked files with ``git ls-files`` (argument list,
@@ -41,6 +43,8 @@ from pathlib import Path
 _PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:===|==|~=|!=|>=|<=)\s*$")
 # An image name ending right where its tag starts; it counts only when a digest follows.
 _IMAGE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*):$")
+# A quoted npm package name and a colon, ending right where the quoted version starts.
+_NPM = re.compile(r'"(?!version")(@?[A-Za-z0-9][A-Za-z0-9._~/-]*)"\s*:\s*"$')
 
 
 def tracked_files() -> list[Path]:
@@ -79,6 +83,8 @@ def is_copy(pattern: re.Pattern[str], line: str, project: str) -> bool:
     """
     for match in pattern.finditer(line):
         pin = _PIN.search(line, 0, match.start())
+        if pin is None and line.startswith('"', match.end()):
+            pin = _NPM.search(line, 0, match.start())
         if pin is None and line.startswith("@sha256:", match.end()):
             pin = _IMAGE.search(line, 0, match.start())
         if pin is None or pin.group(1).lower() == project.lower():

@@ -120,6 +120,27 @@ def test_ver001_an_image_tag_pinned_by_digest_is_not_a_copy(tmp_path: Path) -> N
     assert find_copies(VERSION, [path], [], "vakr") == [f"{path.as_posix()}:{n}" for n in (2, 3)]
 
 
+def test_ver001_an_npm_pin_is_not_a_copy(tmp_path: Path) -> None:
+    """VER-001: ``"openapi-fetch": "1.4.0"`` is skipped; ``"version"`` and the project's name fail.
+
+    Args:
+        tmp_path: The test directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    path = _write(
+        tmp_path,
+        "package.json",
+        '\t\t"openapi-fetch": "1.4.0",\n\t\t"@scope/pkg": "1.4.0"\n'
+        '\t"version": "1.4.0",\n\t"vakr": "1.4.0",\n\t"openapi-fetch": "^1.4.0",\n',
+    )
+    assert find_copies(VERSION, [path], [], "vakr") == [f"{path.as_posix()}:{n}" for n in (3, 4, 5)]
+
+
 def test_ver001_the_projects_own_pin_and_markup_still_count(tmp_path: Path) -> None:
     """VER-001: ``vakr==1.4.0``, ``<td>1.4.0``, and a pin followed by a bare copy fail.
 

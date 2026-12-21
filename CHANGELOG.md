@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.17.0 - 2026-12-21
 
 vakr polls and discovers devices with SNMPv3; a credential names its devices' port and context, and each collector can set its SNMP source address. vakr keeps a record of each interface state change, refuses loopback poll targets unless allowed, and checks the address of each poll against the allow and deny lists. The schedule report for MVP-ACC-01 counts every poll, and the compare with MRTG and SmokePing is removed, a breaking change for anyone who ran it.
 
@@ -42,6 +42,10 @@ vakr polls and discovers devices with SNMPv3; a credential names its devices' po
 - **Breaking: the compare with MRTG and SmokePing is removed** (MVP-ACC-03, MVP-ACC-04, Appendix E.51 decision 26). The Architect dropped both criteria (Appendix E.50 decision 22). `vakr acceptance export`, the field kit's `mrtg`, `smokeping` and `acceptance` profiles with their options, and `make acceptance-report` are gone. A field kit run that asks for one of those profiles stops with "unknown profile". No migration is needed: nothing in the configuration names them.
 - **A lab that polls `127.0.0.1` sets `security.allow_loopback_targets = true` before it upgrades.** Without it, `vakr config validate` and the services' start refuse an inventory with a loopback address.
 - **ICMP-T05 runs against the SNMP simulator** (ICMP-013, Appendix E.51 decision 24): no ping reply, then SNMP's answer, keeps ICMP failed and SNMP reachable.
+- **The update runs metadata migration 0022**, which adds the record of interface state changes. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No configuration migration is needed: the six new options (`freshness.stale_multiplier`, `freshness.min_margin`, `lifecycle.stale_after`, `security.allow_loopback_targets`, `snmp.source_ipv4` and `snmp.source_ipv6`) take their defaults, and `vakr config new-options` lists them. No manual update is needed, so the update timer installs this release.
+- **On two positions, update the primary, then the peer right after it.** Until both nodes run this release, they hold different metadata schemas, and the peer keeps its copy without new changes (E.13 decision 6).
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with hirdir 0.9.31.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release, or when one of these three moves.
 
 ## 0.16.0 - 2026-12-20
 

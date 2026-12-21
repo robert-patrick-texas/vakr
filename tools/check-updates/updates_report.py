@@ -24,7 +24,7 @@ Safety:
     secret can reach the report.
 
 Example:
-    >>> row = Result("ruff", "pypi", "0.17.1", "0.17.2", "update available")
+    >>> row = Result("ruff", "pypi", "0.97.1", "0.97.2", "update available")
     >>> exit_code([row], fail_on_outdated=True)
     1
 """

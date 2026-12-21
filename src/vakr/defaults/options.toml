@@ -360,7 +360,7 @@ type = "float"
 min = 1
 max = 10
 default = 2.5
-since = "0.16.0"
+since = "0.17.0"
 reload = "restart"
 description = "Data is stale when its age exceeds the larger of this multiple of the poll interval and the interval plus freshness.min_margin (TIME-006, Appendix E.3). The default 2.5 lets one late or missed poll pass; two make the data stale. Every view, the status, and the collector's health use this one rule. vakr-api reads it when it starts; each command reads it when it runs."
 
@@ -370,7 +370,7 @@ type = "duration"
 min = 0
 max = 600
 default = "30s"
-since = "0.16.0"
+since = "0.17.0"
 reload = "restart"
 description = "Smallest margin over one poll interval before data is stale (TIME-006, Appendix E.3). At the 60 s interval the multiplier decides: 150 s."
 
@@ -380,7 +380,7 @@ type = "duration"
 min = 86400
 max = 31536000
 default = "10d"
-since = "0.16.0"
+since = "0.17.0"
 reload = "restart"
 description = "How long an interface stays inactive before it becomes stale; a stale interface gets status checks only at the discovery cadence (LIFE-003, LIFE-004, Appendix E.6)."
 
@@ -562,7 +562,7 @@ key = "snmp.source_ipv4"
 type = "str"
 format = "ipv4"
 default = ""
-since = "0.16.0"
+since = "0.17.0"
 reload = "live"
 description = "IPv4 address this collector sends SNMP requests from, for an IPv4 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family then resolves in IPv4. vakr snmp --source wins for one command."
 
@@ -571,7 +571,7 @@ key = "snmp.source_ipv6"
 type = "str"
 format = "ipv6"
 default = ""
-since = "0.16.0"
+since = "0.17.0"
 reload = "live"
 description = "IPv6 address this collector sends SNMP requests from, for an IPv6 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family resolves in IPv6 when only this one is set."
 
@@ -767,7 +767,7 @@ description = "Addresses or CIDR networks that are never polled (15.5, SEC-015).
 key = "security.allow_loopback_targets"
 type = "bool"
 default = false
-since = "0.16.0"
+since = "0.17.0"
 reload = "live"
 description = "Allow loopback addresses (127.0.0.0/8, ::1) as poll targets, for a lab or a test (SEC-015, Appendix E.51). Off, a loopback address is refused in the inventory, and each poll checks the address it sends to, a resolved name's too. The allow and deny lists still apply."
 

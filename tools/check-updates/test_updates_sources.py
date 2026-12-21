@@ -74,7 +74,7 @@ def test_go_latest_uses_stable_releases_only(recorded: Loader) -> None:
 
 
 def test_pypi_latest_skips_prereleases_yanks_and_empty_releases(recorded: Loader) -> None:
-    """0.18.0rc1, yanked 0.17.2, and file-less 0.17.3 never count as latest (TOOLS-001).
+    """0.98.0rc1, yanked 0.97.2, and file-less 0.97.3 never count as latest (TOOLS-001).
 
     Args:
         recorded: Fixture loader.
@@ -86,7 +86,7 @@ def test_pypi_latest_skips_prereleases_yanks_and_empty_releases(recorded: Loader
         AssertionError: If the release or notes link is wrong.
     """
     latest = pypi_latest(recorded("pypi-ruff.json"), "ruff")
-    assert latest.version.text == "0.17.1"
+    assert latest.version.text == "0.97.1"
     assert latest.notes_url == "https://github.com/astral-sh/ruff/blob/main/CHANGELOG.md"
 
 

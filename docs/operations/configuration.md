@@ -112,14 +112,14 @@ Packaged entries:
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `freshness.stale_multiplier` | float, >= 1, <= 10 | `2.5` | restart | v0.16.0 | Data is stale when its age exceeds the larger of this multiple of the poll interval and the interval plus freshness.min_margin (TIME-006, Appendix E.3). The default 2.5 lets one late or missed poll pass; two make the data stale. Every view, the status, and the collector's health use this one rule. vakr-api reads it when it starts; each command reads it when it runs. |
-| `freshness.min_margin` | duration, >= 0s, <= 600s | `"30s"` | restart | v0.16.0 | Smallest margin over one poll interval before data is stale (TIME-006, Appendix E.3). At the 60 s interval the multiplier decides: 150 s. |
+| `freshness.stale_multiplier` | float, >= 1, <= 10 | `2.5` | restart | v0.17.0 | Data is stale when its age exceeds the larger of this multiple of the poll interval and the interval plus freshness.min_margin (TIME-006, Appendix E.3). The default 2.5 lets one late or missed poll pass; two make the data stale. Every view, the status, and the collector's health use this one rule. vakr-api reads it when it starts; each command reads it when it runs. |
+| `freshness.min_margin` | duration, >= 0s, <= 600s | `"30s"` | restart | v0.17.0 | Smallest margin over one poll interval before data is stale (TIME-006, Appendix E.3). At the 60 s interval the multiplier decides: 150 s. |
 
 ### `[lifecycle]`
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `lifecycle.stale_after` | duration, >= 86400s, <= 31536000s | `"10d"` | restart | v0.16.0 | How long an interface stays inactive before it becomes stale; a stale interface gets status checks only at the discovery cadence (LIFE-003, LIFE-004, Appendix E.6). |
+| `lifecycle.stale_after` | duration, >= 86400s, <= 31536000s | `"10d"` | restart | v0.17.0 | How long an interface stays inactive before it becomes stale; a stale interface gets status checks only at the discovery cadence (LIFE-003, LIFE-004, Appendix E.6). |
 
 ### `[scheduler]`
 
@@ -152,8 +152,8 @@ Packaged entries:
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
 | `snmp.port` | int, >= 1, <= 65535 | `161` | live | v0.2.0 | UDP port of SNMP agents (SNMP-016). A credential's own port wins for the devices that name it (Appendix E.51). |
-| `snmp.source_ipv4` | str (ipv4) | `""` | live | v0.16.0 | IPv4 address this collector sends SNMP requests from, for an IPv4 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family then resolves in IPv4. vakr snmp --source wins for one command. |
-| `snmp.source_ipv6` | str (ipv6) | `""` | live | v0.16.0 | IPv6 address this collector sends SNMP requests from, for an IPv6 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family resolves in IPv6 when only this one is set. |
+| `snmp.source_ipv4` | str (ipv4) | `""` | live | v0.17.0 | IPv4 address this collector sends SNMP requests from, for an IPv4 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family then resolves in IPv4. vakr snmp --source wins for one command. |
+| `snmp.source_ipv6` | str (ipv6) | `""` | live | v0.17.0 | IPv6 address this collector sends SNMP requests from, for an IPv6 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family resolves in IPv6 when only this one is set. |
 | `snmp.timeout` | duration, >= 1s, <= 30s | `"2s"` | live | v0.2.0 | How long to wait for each SNMP answer before the attempt counts as unanswered (SNMP-011, Appendix E.9). |
 | `snmp.retries` | int, >= 0, <= 5 | `1` | live | v0.2.0 | Complete new attempts after an unanswered SNMP request. Each retry is counted and flagged in the poll's quality (SNMP-018). |
 | `snmp.max_varbinds` | int, >= 5, <= 100 | `30` | live | v0.2.0 | Varbinds per SNMP request at the start of each session. After a tooBig answer vakr halves it, down to 5, for the rest of the session (SNMP-017, Appendix E.4). |
@@ -194,7 +194,7 @@ Packaged entries:
 |---|---|---|---|---|---|
 | `security.allowed_target_cidrs` | list[str] | `[]` | live | v0.2.0 | Networks, in CIDR form, that every poll target must fall in (15.5, SEC-015). Empty allows any unicast address but loopback, which security.allow_loopback_targets allows. Multicast, unspecified, and broadcast addresses are always refused. |
 | `security.denied_target_addresses` | list[str] | `["169.254.169.254/32", "fd00:ec2::254/128", "100.100.100.200/32"]` | live | v0.2.0 | Addresses or CIDR networks that are never polled (15.5, SEC-015). The defaults are the cloud metadata services, which answer anyone on the host. Setting this list replaces the defaults. |
-| `security.allow_loopback_targets` | bool | `false` | live | v0.16.0 | Allow loopback addresses (127.0.0.0/8, ::1) as poll targets, for a lab or a test (SEC-015, Appendix E.51). Off, a loopback address is refused in the inventory, and each poll checks the address it sends to, a resolved name's too. The allow and deny lists still apply. |
+| `security.allow_loopback_targets` | bool | `false` | live | v0.17.0 | Allow loopback addresses (127.0.0.0/8, ::1) as poll targets, for a lab or a test (SEC-015, Appendix E.51). Off, a loopback address is refused in the inventory, and each poll checks the address it sends to, a resolved name's too. The allow and deny lists still apply. |
 
 ### `[auth]`
 

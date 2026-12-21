@@ -6,7 +6,7 @@
 
 - The current state, next steps, open decisions and follow-ups are in `STATUS.md` when it exists (a local file, not committed). This section holds the standing direction.
 - The current goal is the MVP (blueprint §27). Follow the milestone order in §27.8, not the phase order in §20 (ADR-022).
-- MVP scope means the Compact profile (SQLite/SQLite), SNMPv2c, Cisco IOS XE, and 100 devices / ~1,600 interfaces. Anything in §27.4's "Deferred" list is out of scope unless the owner says otherwise.
+- MVP scope means the Compact profile (SQLite/SQLite), SNMPv2c and SNMPv3 (blueprint E.50 #24), Cisco IOS XE, and 100 devices / ~1,600 interfaces. Anything in §27.4's "Deferred" list is out of scope unless the owner says otherwise.
 - Default values come from Appendix E. Do not invent thresholds; if one is missing, add it to Appendix E in the same change.
 - Breaking changes are allowed before enterprise readiness (ADR-031). Config migrations (§28.4) and data migrations are still required.
 

@@ -40,6 +40,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 - **A flaky stop test was not reproduced:** `test_a_clean_stop_while_storage_refuses_writes_loses_nothing_it_spooled` passed 368 copies at 16 to 48 workers. It stays as it is (Appendix E.50, gaps).
 - **The traceability record says what is built** (QG-012, Appendix E.50 decisions 20 and 21). Each row of `docs/traceability.md` that was not plainly Implemented, Pass or Verified, 151 rows, was checked against the code and the tests. 74 are now Implemented, 22 Verified and 7 Pass; 41 stay In progress, each with a note that names what is left. Six rows that said Implemented, while their notes named a part not built, are now In progress too. Each status now means one thing, and a status carries no qualifier.
+- **The Architect decided each row that is not built** (QG-012, Appendix E.50 decisions 22 to 30). MVP acceptance drops the NetOps sign-off, the compare with MRTG and SmokePing, and the manual screen-reader pass, and SNMPv3 moves into the MVP. The rest of the blueprint's deferred list and eleven smaller items are approved as deferred, three rows are not applicable, and fourteen items come in a later round.
 
 ## 0.15.0 - 2026-12-20
 

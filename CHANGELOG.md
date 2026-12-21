@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.18.0 - 2026-12-21
 
 The High-priority page shows a small 24-hour graph in each row, a policy rule's tier now counts on every page, and a device's summary shows its system group. Each release has an SBOM and a check of its contents, and `make check` holds the critical modules to 95% branch coverage. `profile.name` now takes only `compact`, a breaking change for a file that names another profile.
 
@@ -33,6 +33,7 @@ The High-priority page shows a small 24-hour graph in each row, a policy rule's 
 - **The field kit is a required release asset** (QG-011). Before, a release without it went ahead.
 - **No sdist target** (QG-010, Appendix E.52 decision 8): `pyproject.toml` no longer configures one. vakr ships only the `.deb` and the field kit.
 - **The 42 requirements that had no row in the traceability record now have one** (QG-012, Appendix E.52 decisions 23 to 25), each with its status, its code, tests and documents, and what is left to build.
+- **Updates** (TOOLS-002): for the web UI's lint, eslint-plugin-jsdoc 65.9.1 (65.9.0).
 
 ### Fixed
 
@@ -48,6 +49,10 @@ The High-priority page shows a small 24-hour graph in each row, a policy rule's 
 - **The SBOM does not list the bundled Python interpreter and the libraries it links yet** (SEC-017, Appendix E.52 decision 13). The release notes' versions table names them.
 - **BAK-T01 checks a restored metadata backup in full** (Appendix E.52 decision 6): users, devices and interfaces with their identity history, keywords, dashboards, collection policies and the audit log keep their UUIDs and values.
 - **New scenario tests bring each critical module to the floor** (QG-006): an account disabled or given a new password mid-login, a stored session of a disabled account, foreign and revoked tokens, storage trouble while vakr records a token's use, the replication tokens' bound and lifetimes, damage in a spool segment found at start and while running, and a module swap at the same port.
+- **The update runs metadata migration 0023**, which stores the tier that the policy rules give each interface. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No configuration migration is needed, and this release adds no option. No manual update is needed, so the update timer installs this release.
+- **On two positions, update the primary, then the peer right after it.** Until both nodes run this release, they hold different metadata schemas, and the peer keeps its copy without new changes (E.13 decision 6).
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with hirdir 0.9.31.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release, or when one of these three moves.
 
 ## 0.17.0 - 2026-12-21
 

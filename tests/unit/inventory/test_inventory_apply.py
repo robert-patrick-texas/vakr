@@ -27,11 +27,11 @@ from vakr.domain.ids import CollectorId, new_id
 from vakr.domain.interfaces import FromDescription
 from vakr.domain.inventory import API_MANAGED
 from vakr.domain.paging import PageRequest
+from vakr.domain.targets import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.claim import ClaimError, claim_interface
 from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.errors import InventoryError
-from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.parse import parse_document
 from vakr.inventory.plan import make_plan

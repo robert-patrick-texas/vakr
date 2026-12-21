@@ -23,10 +23,10 @@ from tests.unit.inventory.inventory_fixtures import SAMPLE_INVENTORY, T0, discov
 from vakr.adapters.memory import memory_uow_factory
 from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.inventory import API_MANAGED, Device
+from vakr.domain.targets import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.claim import claim_interface
 from vakr.inventory.files import parse_inventory
-from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.import_apply import apply_import
 from vakr.inventory.import_file import parse_import
 from vakr.inventory.import_plan import import_snapshot, plan_import

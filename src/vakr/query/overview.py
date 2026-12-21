@@ -285,7 +285,7 @@ class OverviewQueries(StatusQueries):
             chosen = of_model(self._metadata, chosen, scope.model, self._catalog)
         if scope.hid is not None and not ended:  # a key may have been a retired device's before
             chosen = [r for r in chosen if r.admin_state is not AdminState.RETIRED] or chosen
-        listed = ordered(chosen, request.sort)
+        listed = ordered(chosen, request.sort, judged.inv.last_changes)
         page = listed[request.offset : request.offset + request.limit]
         return replace(
             judged.view,

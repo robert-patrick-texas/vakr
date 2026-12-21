@@ -68,8 +68,9 @@ zone named:
 - **Text written once for a person:** audit summaries, such as
   `created kiosk token noc-wall, expires 2027-01-09 14:03:22 EST`, and the acceptance
   reports' notes.
-- **The parallel-run comparison report** (`tools/acceptance`): its Markdown names each
-  time in `[report] timezone`, `America/New_York` by default.
+- **The parallel-run comparison report** (`tools/acceptance`): its Markdown named each
+  time in `[report] timezone`, `America/New_York` by default. Removed with the compare
+  tooling (blueprint E.51 #26).
 
 **What stays in UTC.** A value that code stores or reads back stays UTC ISO 8601: a state
 file, a record, an ISO time in JSON, a value a check compares. It is converted only where

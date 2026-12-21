@@ -108,14 +108,14 @@ def test_discovery_report_explains_gaps() -> None:
     Raises:
         None
     """
-    text = "\n".join(discovery_report(discovery(complete=False), "net"))
+    text = "\n".join(discovery_report(discovery(complete=False), "net", SnmpVersion.V2C))
     assert "stopped early: no answer from x within 2 s" in text
     assert "Some data did not arrive. Values shown as ? are missing, not zero." in text
     assert "Interface addresses are incomplete" in text
     assert "Interfaces with missing fields: 1 (ifAlias)" in text
     assert "sysDescr     ?" in text
     assert "1 d 00:00:00" in text
-    clean = "\n".join(discovery_report(discovery(complete=True), "net"))
+    clean = "\n".join(discovery_report(discovery(complete=True), "net", SnmpVersion.V2C))
     assert "did not arrive" not in clean
 
 

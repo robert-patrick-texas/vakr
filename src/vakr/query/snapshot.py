@@ -86,6 +86,7 @@ class Inventory:
         collectors: Collectors (positions), in repository order.
         interface_counts: ``(active, total)`` non-retired interfaces per device.
         counts_truncated: True when interfaces were too many to count.
+        last_changes: Each device's newest lifecycle transition, for the 7.7 order (TUI-002).
     """
 
     devices: tuple[Device, ...]
@@ -96,6 +97,7 @@ class Inventory:
     collectors: tuple[Collector, ...]
     interface_counts: dict[DeviceId, tuple[int, int]] = field(default_factory=dict)
     counts_truncated: bool = False
+    last_changes: dict[DeviceId, datetime] = field(default_factory=dict)
 
 
 def read_inventory(
@@ -113,7 +115,8 @@ def read_inventory(
         settings: Read bounds.
         include_retired: Also read ``RETIRED`` devices (7.5).
         devices: Read devices at all; the detail view reads its one device itself.
-        count: Also count interfaces per device (one bounded scan).
+        count: Also count interfaces per device (one bounded scan), and read each
+            device's newest lifecycle transition (one bounded query).
 
     Returns:
         Inventory: The records.
@@ -133,8 +136,9 @@ def read_inventory(
     tags, _ = pages(uow.tags.list_page, limits.max_devices)
     collectors, _ = pages(uow.collectors.list_page, MAX_PAGE_LIMIT)
     counts: dict[DeviceId, tuple[int, int]] = {}
-    counts_truncated = False
+    counts_truncated, changes = False, {}
     if count:
+        changes = uow.interfaces.last_changes(limits.max_devices)
         interfaces, counts_truncated = pages(
             lambda p: uow.interfaces.list_page(p, InterfaceFilter()), limits.max_interfaces_counted
         )
@@ -150,6 +154,7 @@ def read_inventory(
         tuple(collectors),
         counts,
         counts_truncated,
+        changes,
     )
 
 

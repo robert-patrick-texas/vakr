@@ -36,7 +36,7 @@ SCALAR_TYPES = ("str", "int", "float", "bool", "duration", "enum", "list[str]")
 VALUE_TYPES = (*SCALAR_TYPES, "list[table]")
 """Every type an option may declare."""
 
-TEXT_FORMATS = ("", "url", "timezone", "pattern")
+TEXT_FORMATS = ("", "url", "timezone", "pattern", "ipv4", "ipv6")
 """Extra checks for ``str`` values; ``""`` means none."""
 
 _DURATION_PART = re.compile(r"(\d+)(ms|s|m|h|d)")

@@ -32,9 +32,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from vakr.adapters.sqlite.metadata import METADATA_FILE, sqlite_uow_factory
+from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.cli.common import SubParsers
-from vakr.cli.inventory_support import StorageUnavailableError, require_store, tell
+from vakr.cli.inventory_support import StorageUnavailableError, open_store, tell
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.domain.errors import StorageError
 from vakr.lifecycle.configmerge import may_exist
@@ -155,14 +155,8 @@ def _in_force(keywords: KeywordSet) -> KeywordSet:
     # As ``guarded`` does: root would leave WAL files that the services cannot write.
     if (problem := drop_to_service_user()) is not None:
         raise StorageUnavailableError(problem)
-    path = InstallPaths.from_environment().state_dir / METADATA_FILE
-    try:  # ``exists`` says False for a folder that this account can't search
-        path.stat()
-    except FileNotFoundError:
+    if (store := open_store(required=False)) is None:
         return keywords
-    except OSError as exc:
-        raise StorageUnavailableError(f"{path}: {exc.strerror}; run it with sudo") from None
-    store = require_store()
     try:
         with sqlite_uow_factory(store)() as uow:
             return keywords.in_force(uow)

@@ -94,7 +94,7 @@ v1arch is the smallest current asyncio PySNMP API that speaks v2c, and it keeps 
 
 ## Security impact
 
-Communities come only from the credential provider by reference, per session, off the event loop, and are never accepted on the command line. Targets refuse multicast, unspecified, and broadcast addresses and are validated before use (15.5, SNMP-019). DNS lookups are bounded (5 s) and reported separately from device state (9.11). The canary test covers logs, `repr`s, exceptions, tracebacks with locals, decoy datagrams, PySNMP debug mode, and CLI output. CIDR allow and deny policy (15.5) belongs to the inventory layer and is not enforced here.
+Communities come only from the credential provider by reference, per session, off the event loop, and are never accepted on the command line. Targets refuse multicast, unspecified, and broadcast addresses and are validated before use (15.5, SNMP-019). DNS lookups are bounded (5 s) and reported separately from device state (9.11). The canary test covers logs, `repr`s, exceptions, tracebacks with locals, decoy datagrams, PySNMP debug mode, and CLI output. CIDR allow and deny policy (15.5) belongs to the inventory layer and is not enforced here (replaced: see "Update: SNMPv3").
 
 ## Performance impact
 
@@ -138,9 +138,13 @@ These are new options; no data migration is needed. The options' `since` value n
 Revisit when any of these holds:
 
 * PySNMP stops supporting the current Python, changes the v1arch API, or moves the overridden internals.
-* SNMPv3 work starts. Choose its transport, and decide whether v2c should move to the same API.
+* SNMPv3 work starts. Choose its transport, and decide whether v2c should move to the same API. (Resolved, see "Update: SNMPv3" below.)
 * Production field captures show agent behaviour the engine mishandles, such as GETBULK quirks or tooBig on small requests.
 * A collector needs many simultaneous sessions to one agent, which would make a shared dispatcher worthwhile.
 * The load check or production poll health shows poll p95 approaching the 15 s bound.
 
-Rolling back the library means replacing `transport.py`, `guards.py`, and `factory.py`. The port, engine, discovery, and collectors are unaffected.
+Rolling back the library means replacing `transport.py`, `guards.py`, `factory.py`, and the SNMPv3 modules `usm.py`, `usm_registry.py`, and `usm_transport.py`. The port, engine, discovery, and collectors are unaffected.
+
+## Update: SNMPv3 (blueprint Appendix E.51)
+
+The SNMPv3 revisit trigger fired, and Appendix E.51 decisions 1 to 8 resolve it. SNMPv3 uses PySNMP's `v3arch` `SnmpEngine`, one for each SNMPv3 credential, kept for the process and bounded (`adapters/snmp/usm.py`, `usm_registry.py`). Each engine sends through `UsmTransport` (`usm_transport.py`), a second `PduTransport` behind the same request engine, so batching, retries, size halving and the counts hold for both versions. The engine holds master keys, never a passphrase. SNMPv2c stays on `v1arch`, unchanged, because it keeps no community in a process-wide store and is lighter per request. The `v3arch` datastore concern above does not apply to SNMPv3: one engine serves one credential, and a changed credential gets a new engine. Each session also checks the address it resolves against the target guardrails, the CIDR allow and deny lists included (SEC-015, E.51).

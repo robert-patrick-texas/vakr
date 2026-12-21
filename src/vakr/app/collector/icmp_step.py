@@ -7,6 +7,12 @@ gets a bounded lookup, 9.11), runs one probe cycle through
 ``SnmpDeviceObservation`` that records the skip (9.2 "persist ICMP -> SNMP
 SKIPPED").
 
+The address it resolves, a DNS name's too, must pass the target guardrails
+(SEC-015, E.51); a refused one sends nothing and raises
+``IcmpRefusedError``, a configuration problem of the device, never a reply
+count. The scheduler records the step as skipped, so the collector stays
+healthy, and SNMP then refuses the same address.
+
 Collector trouble is never a reply count. When no probe could be sent at
 all (``ping_group_range`` excludes the collector, no route, an unresolvable
 name), the step raises, the scheduler records a collector-side ``ERROR``,
@@ -39,9 +45,10 @@ from vakr.collectors.snmp import skipped_snmp_observation
 from vakr.domain.enums import AddressFamily, ReachabilityStrategy
 from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
+from vakr.domain.targets import target_problem
 from vakr.logic.icmp import SnmpPlan
 from vakr.ports.icmp_types import CollectorFault
-from vakr.scheduler.steps import IcmpResult, PollContext
+from vakr.scheduler.steps import IcmpResult, PollContext, StepRefusedError
 
 RESOLVE_TIMEOUT_S = 2.0
 """Most time one DNS lookup of an ICMP target may take (E.22, as ``vakr icmp probe``)."""
@@ -55,6 +62,10 @@ class IcmpNotSentError(Exception):
 
 class IcmpResolutionError(Exception):
     """The poll address is a name that did not resolve in time (9.11)."""
+
+
+class IcmpRefusedError(StepRefusedError):
+    """The target guardrails refuse the poll address (SEC-015): a configuration problem."""
 
 
 async def resolve_address(device: Device, timeout_s: float = RESOLVE_TIMEOUT_S) -> str:
@@ -121,6 +132,7 @@ class CollectorIcmpStep:
 
         Raises:
             IcmpResolutionError: If the poll address does not resolve.
+            IcmpRefusedError: If the target guardrails refuse its address.
             IcmpNotSentError: If no probe could be sent (collector trouble).
         """
         device, strategy = ctx.target.device, ctx.target.strategy
@@ -129,6 +141,10 @@ class CollectorIcmpStep:
         except IcmpResolutionError:
             self._tally.fault("icmp_resolution", raised=True)
             raise
+        targets = self.collector.settings.targets
+        if targets is not None and (why := target_problem(address, targets)):
+            self._tally.device_fault("icmp_refused", device.name)  # listed, never a step error
+            raise IcmpRefusedError(f"the address {why}")
         context = IcmpContext(ctx.poll_id, ctx.collector_id, device.id, strategy, self._tally.state)
         cycle = await self.collector.collect(address, context)
         if cycle.observation is None:

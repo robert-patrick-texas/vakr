@@ -21,6 +21,7 @@ Example:
 """
 
 from enum import StrEnum
+from typing import Any
 
 from vakr.credentials.errors import CredentialValueError, Issue, display_key
 from vakr.credentials.keylines import KeyLines
@@ -29,7 +30,7 @@ from vakr.credentials.secret import Secret
 from vakr.credentials.vocabulary import AuthProtocol, PrivProtocol, SecurityLevel, check_name
 
 SNMP_TABLE = "credentials"
-_V2C_FIELDS = frozenset({"version", "community"})
+_V2C_FIELDS = frozenset({"version", "community", "port"})
 _V3_FIELDS = frozenset(
     {
         "version",
@@ -39,8 +40,12 @@ _V3_FIELDS = frozenset(
         "auth_secret",
         "privacy_protocol",
         "privacy_secret",
+        "port",
+        "context",
     }
 )
+V3_ONLY = 'applies only to SNMPv3 (version = "3")'
+"""Why a v2c entry may not name a context (E.51)."""
 
 
 class EntryValidator:
@@ -123,10 +128,11 @@ class EntryValidator:
             return None
         allowed = _V2C_FIELDS if version == "2c" else _V3_FIELDS
         for key in sorted(self.table.keys() - allowed):
-            self.issue(key, f"unknown field for SNMPv{version}")
+            self.issue(key, V3_ONLY if key in _V3_FIELDS else f"unknown field for SNMPv{version}")
         try:
             check_name(self.name)
-            credential = self._v2c() if version == "2c" else self._v3()
+            port = self.table.get("port")  # the credential checks it (E.51)
+            credential = self._v2c(port) if version == "2c" else self._v3(port)
         except CredentialValueError as exc:
             if exc.field == "name":
                 self.issue(None, f"name {exc.reason}")
@@ -135,11 +141,11 @@ class EntryValidator:
             return None
         return None if self.issues else credential
 
-    def _v2c(self) -> Credential | None:
+    def _v2c(self, port: Any) -> Credential | None:
         """Build an SNMPv2c credential.
 
         Args:
-            None
+            port: The ``port`` field as read, or ``None``; the credential checks it.
 
         Returns:
             Credential | None: The credential, or ``None`` if a field is invalid.
@@ -148,13 +154,13 @@ class EntryValidator:
             CredentialValueError: If the credential itself rejects a field.
         """
         community = self.secret("community", required=True)
-        return None if community is None else SnmpV2cCredential(self.name, community)
+        return None if community is None else SnmpV2cCredential(self.name, community, port)
 
-    def _v3(self) -> Credential | None:
+    def _v3(self, port: Any) -> Credential | None:
         """Build an SNMPv3 credential; ``SnmpV3Credential`` checks the combination.
 
         Args:
-            None
+            port: The ``port`` field as read, or ``None``; the credential checks it.
 
         Returns:
             Credential | None: The credential, or ``None`` if a field is invalid.
@@ -169,11 +175,11 @@ class EntryValidator:
         privacy = self.choice("privacy_protocol", PrivProtocol, required=False)
         auth_secret = self.secret("auth_secret", required=False)
         privacy_secret = self.secret("privacy_secret", required=False)
+        context = self.text("context", required=False)
         if len(self.issues) > start or username is None or level is None:
             return None
-        return SnmpV3Credential(
-            self.name, username, level, auth, auth_secret, privacy, privacy_secret
-        )
+        return SnmpV3Credential(self.name, username, level, auth, auth_secret, privacy,
+                                privacy_secret, port, context)  # fmt: skip
 
     def text(self, key: str, *, required: bool) -> str | None:
         """Return a non-empty string field, recording a problem otherwise.

@@ -6,14 +6,12 @@ An operator should never wait through ten minutes of SNMP walks only to
 learn that the bundle cannot be encrypted. Everything checkable up front is
 checked here, in this order: profile names, the device list, the peer, extra
 OIDs, the output directory, OpenSSL 3.0+ and the recipient certificate
-(FIELD-006), the MRTG and SmokePing configuration (whose credentials the
-bundle writer must know before the first member), then the SNMP community
-(prompting last, so nothing else can fail after the operator typed it),
-then the pseudonym key (FIELD-005). The time zone of the bundle name
-(``--timezone``, else the project's default) is checked first of all.
+(FIELD-006), then the SNMP community (prompting last, so nothing else can
+fail after the operator typed it), then the pseudonym key (FIELD-005). The
+time zone of the bundle name (``--timezone``, else the project's default)
+is checked first of all.
 
 Dependencies:
-    fieldkit_compare: MRTG and SmokePing configuration.
     fieldkit_crypto: OpenSSL preflight, certificate details, pseudonym key.
     fieldkit_snmpconf: Community, device-list, host, and OID validation.
 
@@ -30,16 +28,15 @@ import argparse
 from dataclasses import dataclass, field
 from datetime import UTC, tzinfo
 from pathlib import Path
-from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fieldkit_compare import CompareError, preflight_compare
 from fieldkit_crypto import certificate_info, load_or_create_key, preflight
 from fieldkit_run import BuildInfo
-from fieldkit_snmpconf import check_host, check_oid, parse_devices, read_community
+from fieldkit_snmpconf import SnmpAccess, check_host, check_oid, parse_devices
+from fieldkit_snmpv3 import snmp_access
 
-BASE_PROFILES = ("host", "snmp", "paths", "mrtg", "smokeping")
-"""Built-in profiles in run order; ``acceptance`` and the application profile run last."""
+BASE_PROFILES = ("host", "snmp", "paths")
+"""Built-in profiles in run order; the application profile runs last."""
 
 
 class PreflightError(Exception):
@@ -56,10 +53,8 @@ class Plan:
         recipient: Recipient certificate path, or ``None`` with ``--no-encrypt``.
         recipient_info: Subject, expiry, and fingerprint of the recipient.
         openssl: ``openssl version`` line, or ``""`` with ``--no-encrypt``.
-        community: SNMPv2c community, or ``""``; hidden from ``repr``.
+        snmp: SNMPv2c or SNMPv3 settings for the ``snmp`` profile; hidden from ``repr``.
         key: Pseudonym key, or ``None``; hidden from ``repr``.
-        parsed: MRTG and SmokePing configuration for those profiles.
-        secrets: Credentials found in that configuration; hidden from ``repr``.
         zone: The time zone of the bundle name (ADR-039).
     """
 
@@ -68,10 +63,8 @@ class Plan:
     recipient: Path | None = None
     recipient_info: dict[str, str] = field(default_factory=dict)
     openssl: str = ""
-    community: str = field(default="", repr=False)
+    snmp: SnmpAccess | None = field(default=None, repr=False)
     key: bytes | None = field(default=None, repr=False)
-    parsed: dict[str, Any] = field(default_factory=dict, repr=False)
-    secrets: list[str] = field(default_factory=list, repr=False)
     zone: tzinfo = UTC
 
 
@@ -106,14 +99,12 @@ def profile_names(info: BuildInfo) -> list[str]:
         info: Build information; adds the application profile if named.
 
     Returns:
-        list[str]: ``host``, ``snmp``, ``paths``, ``mrtg``, ``smokeping``,
-        ``acceptance`` (with an acceptance command), then the application.
+        list[str]: ``host``, ``snmp``, ``paths``, then the application.
 
     Raises:
         None
     """
-    accept = ["acceptance"] if info.acceptance_command and info.app_name else []
-    return [*BASE_PROFILES, *accept, *([info.app_name] if info.app_name else [])]
+    return [*BASE_PROFILES, *([info.app_name] if info.app_name else [])]
 
 
 def ordered_profiles(text: str, info: BuildInfo) -> list[str]:
@@ -193,12 +184,8 @@ def make_plan(args: argparse.Namespace, info: BuildInfo, work: Path) -> Plan:
         plan.openssl = preflight(args.openssl)
         plan.recipient = _recipient(args, info, work)
         plan.recipient_info = certificate_info(args.openssl, plan.recipient)
-    try:
-        plan.parsed, plan.secrets = preflight_compare(args, plan.profiles)
-    except CompareError as exc:
-        raise PreflightError(str(exc)) from None
     if "snmp" in plan.profiles:
-        plan.community = read_community(args.community_file)
+        plan.snmp = snmp_access(args)
     if args.pseudonymize:
         plan.key = load_or_create_key(Path.home() / ".config" / info.tool_name / "pseudonym.key")
     return plan

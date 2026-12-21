@@ -14,6 +14,7 @@ Example:
 """
 
 import json
+import os
 import secrets
 from pathlib import Path
 
@@ -213,3 +214,39 @@ def test_e41_19_a_name_with_a_direction_character_is_refused_in_the_file(
     assert (code, why in text) == (1, True), text
     code, text = _run(capsys, "config", "validate")
     assert (code, why in text) == (78, True), text
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
+def test_e50_30_a_database_folder_that_cannot_be_searched_exits_4(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """E.50 #30: the plan, validation and an import's dry run refuse a folder they can't search.
+
+    Before, they read such a folder as "no database yet" and planned against nothing. Now
+    each exits 4, names the folder and says to use ``sudo``, as ``vakr policy explain`` does.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    write_inventory(root / "etc/vakr")
+    state = root / "var/lib/vakr"
+    metadata_migrations(state / METADATA_FILE).migrate()
+    bulk = root / "bulk.toml"
+    bulk.write_text('config_version = 3\n[[sites]]\nname = "dal1"\n')
+    state.chmod(0)  # as /var/lib/vakr (0750 vakr:vakr) is to another account
+    try:
+        for argv in (("inventory", "plan", "--dev"), ("inventory", "validate", "--dev"),
+                     ("inventory", "import", str(bulk))):  # fmt: skip
+            code, text = _run(capsys, *argv)
+            found = (code, f"{state}: " in text, "run it with sudo" in text)
+            assert found == (4, True, True), (argv, text)
+    finally:
+        state.chmod(0o750)
+    assert _run(capsys, "inventory", "plan", "--dev")[0] == 0

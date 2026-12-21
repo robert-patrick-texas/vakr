@@ -7,7 +7,7 @@ missing token must not stop the collector, which never reads a bundle.
 
 Dependencies:
     vakr.config.loader: The effective configuration.
-    vakr.inventory.settings: The credential names and the guardrails.
+    vakr.inventory.settings, vakr.config.targets: The credential names and the guardrails.
 
 Safety:
     Holds the name of each token, never the token (SEC-001).
@@ -24,8 +24,9 @@ from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
 from vakr.config.loader import EffectiveConfig
-from vakr.inventory.guardrails import ALLOWED_KEY
-from vakr.inventory.settings import credential_names, target_policy
+from vakr.config.targets import target_policy
+from vakr.domain.targets import ALLOWED_KEY
+from vakr.inventory.settings import credential_names
 from vakr.inventory.source.bundle import PRODUCER
 from vakr.inventory.source.terms import Terms
 from vakr.inventory.upstream import ADDRESS_KEY

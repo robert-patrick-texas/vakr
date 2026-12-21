@@ -126,7 +126,7 @@ If you keep the file in version control, commit the rewritten file. If a deploym
 | `vakr inventory apply` | Makes those changes in one transaction and records who did it | Yes |
 | `vakr inventory list` | Lists stored devices, their state, and who manages them | No |
 
-`validate`, `plan`, and `apply` accept `--config-dir DIR`, `--file FILE`, and `--json`. Exit status: **0** success, **1** the file has problems or conflicts with stored records, **2** usage error, **4** the metadata database is unavailable (`apply` and `list` need it; run `vakr db migrate` on a new install, and see `vakr db status` otherwise).
+`validate`, `plan`, and `apply` accept `--config-dir DIR`, `--file FILE`, and `--json`. Exit status: **0** success, **1** the file has problems or conflicts with stored records, **2** usage error, **4** the metadata database is unavailable (`apply` and `list` need it; run `vakr db migrate` on a new install, and see `vakr db status` otherwise). `validate` and `plan` check against nothing when the database doesn't exist yet. When your account can't search its folder (`/var/lib/vakr`), they exit 4 too, name the folder, and say to run them with `sudo`. The import's dry run does the same.
 
 A plan lists each change on one line, in a fixed order, so you can review it like a diff:
 
@@ -168,10 +168,11 @@ Every device and site the file creates is marked `file:inventory.toml`. The web 
 Polling sends packets wherever the inventory says, so every IP address is checked when you validate ([15.5](../../tool-blueprint.md#155-network-target-guardrails)):
 
 - multicast, unspecified (`0.0.0.0`, `::`), and broadcast addresses are always refused;
+- loopback addresses (`127.0.0.0/8`, `::1`) are refused unless `security.allow_loopback_targets = true`, for a lab or a test. The lists below still apply;
 - addresses in `security.denied_target_addresses` are refused. The default denies the cloud metadata services `169.254.169.254`, `fd00:ec2::254`, and `100.100.100.200`;
-- if `security.allowed_target_cidrs` lists networks, every target must be in one of them. Empty, the default, allows any unicast address.
+- if `security.allowed_target_cidrs` lists networks, every target must be in one of them. Empty, the default, allows any unicast address but loopback.
 
-A DNS name is checked when the collector resolves it, because its address can change.
+The collector checks again at each poll, with the same rules, the address it sends to. So a DNS name is checked once it resolves, because its address can change, and a narrower list counts at the next poll. A refused target gets no packet. Its device shows **Unknown**, never **Down**, and the message names the address and the setting ([E.51](../../tool-blueprint.md#e51-snmpv3-collection-and-acceptance)). `vakr snmp` and `vakr icmp probe`, which you run by hand, apply only the fixed rules.
 
 ## Taking the inventory from hirdir
 
@@ -655,7 +656,8 @@ An import writes the same records the web UI writes. It never changes what `inve
 - a row that matches no stored record **creates** it, managed by `api:import`; the web UI can edit it afterwards like any record created there;
 - a row that matches a record created in the UI or by an earlier import **updates** it;
 - a row for a record that `inventory.toml` manages, or an interface you claimed for the file, is fine if it matches what is stored, and a **conflict** if it would change anything: change that record in `inventory.toml` instead;
-- anything the file leaves out stays as it is. An import never disables, retires, or deletes a record.
+- anything the file leaves out stays as it is. An import never disables, retires, or deletes a record;
+- a row that names a retired region or site, by its name or by its `uuid`, is refused. The message says how to restore it: `vakr site restore` or the site's page for a site, the region's page in the web UI for a region. A record that hirdir retired is restored in hirdir. An import never restores a record, so an old export can't undo a retirement by itself.
 
 Rows are matched like file entries: by `uuid` when the row has one, else by name. With a `uuid`, a row can rename a device and keep its graphs. An interface row may also give the interface's `uuid`, and then still finds the interface after it was renamed.
 

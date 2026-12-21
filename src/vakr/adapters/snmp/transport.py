@@ -21,6 +21,8 @@ Example:
 """
 
 import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from pyasn1.error import PyAsn1Error
@@ -36,9 +38,9 @@ from pysnmp.proto import errind
 
 from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.codec import decode_varbind, request_varbinds
-from vakr.adapters.snmp.guards import GuardedDispatcher, RedactedCommunity
+from vakr.adapters.snmp.guards import GuardedDispatcher, RedactedCommunity, close_dispatcher
 from vakr.adapters.snmp.pdu import Pdu, PduError, PduKind, Reply
-from vakr.ports.snmp import SnmpErrorKind
+from vakr.ports.snmp import SnmpErrorKind, SnmpSessionError, SnmpSettings, SnmpTarget
 
 GRACE_S = 1.0  # E.23: extra wait past the timeout before vakr stops waiting for PySNMP
 
@@ -164,9 +166,6 @@ class PysnmpTransport:
     def _require_socket(self) -> None:
         """Turn a timeout into a collector problem if the socket never opened.
 
-        PySNMP opens its socket in the background; a failure there would
-        otherwise look like an agent that never answers (invariant 2).
-
         Args:
             None
 
@@ -176,15 +175,34 @@ class PysnmpTransport:
         Raises:
             PduError: ``TRANSPORT`` when the UDP socket is not open.
         """
-        try:
-            socket = self._dispatcher.transport_dispatcher.get_transport(
-                self._endpoint.TRANSPORT_DOMAIN
-            )
-        except PySnmpError:
-            socket = None
-        if getattr(socket, "transport", None) is None:
-            what = "the collector could not open its UDP socket"
-            raise PduError(messages.collector(SnmpErrorKind.TRANSPORT, self._label, what))
+        dispatcher = self._dispatcher.transport_dispatcher
+        require_socket(dispatcher, self._endpoint.TRANSPORT_DOMAIN, self._label)
+
+
+def require_socket(dispatcher: Any, domain: tuple[int, ...], label: str) -> None:
+    """Turn a timeout into a collector problem if the socket never opened.
+
+    PySNMP opens its socket in the background; a failure there would
+    otherwise look like an agent that never answers (invariant 2).
+
+    Args:
+        dispatcher: PySNMP's transport dispatcher, or None once it closed.
+        domain: The transport domain of the socket.
+        label: The agent as ``address:port``.
+
+    Returns:
+        None
+
+    Raises:
+        PduError: ``TRANSPORT`` when the UDP socket is not open.
+    """
+    try:
+        socket = None if dispatcher is None else dispatcher.get_transport(domain)
+    except PySnmpError:
+        socket = None
+    if getattr(socket, "transport", None) is None:
+        what = "the collector could not open its UDP socket"
+        raise PduError(messages.collector(SnmpErrorKind.TRANSPORT, label, what))
 
 
 def _reason(exc: BaseException) -> str:
@@ -207,3 +225,58 @@ def _reason(exc: BaseException) -> str:
             return seen.strerror
         seen = seen.__cause__ or seen.__context__
     return "socket error"
+
+
+@asynccontextmanager
+async def open_v2c(
+    auth: RedactedCommunity, peer: tuple[str, int], target: SnmpTarget, settings: SnmpSettings
+) -> AsyncGenerator[PysnmpTransport]:
+    """Open an SNMPv2c transport with its own dispatcher, closed on exit.
+
+    Args:
+        auth: The community, wrapped for PySNMP.
+        peer: The agent's resolved address and port.
+        target: The agent, for its source address and label.
+        settings: The timeout.
+
+    Returns:
+        AsyncGenerator[PysnmpTransport]: Yields the transport once.
+
+    Raises:
+        SnmpSessionError: ``TRANSPORT`` if PySNMP cannot create the endpoint.
+    """
+    endpoint = await _endpoint(peer, target, settings)
+    dispatcher = GuardedDispatcher(peer, target.label)
+    try:
+        yield PysnmpTransport(dispatcher, auth, endpoint, target.label)
+    finally:
+        # Close the socket even when the poll timed out or was cancelled,
+        # so a network-wide outage cannot leak file descriptors.
+        close_dispatcher(dispatcher)
+
+
+async def _endpoint(peer: tuple[str, int], target: SnmpTarget, settings: SnmpSettings) -> Endpoint:
+    """Create PySNMP's endpoint for the agent, with retries off.
+
+    Args:
+        peer: Resolved address and port.
+        target: The agent, for the source address.
+        settings: The timeout.
+
+    Returns:
+        Endpoint: A UDP/IPv4 or UDP/IPv6 endpoint.
+
+    Raises:
+        SnmpSessionError: ``TRANSPORT`` if PySNMP cannot create it.
+    """
+    kind = Udp6TransportTarget if ":" in peer[0] else UdpTransportTarget
+    what: str | None = None
+    try:
+        endpoint = await kind.create(peer, timeout=settings.timeout_s, retries=0)
+    except PySnmpError, OSError:
+        what = "PySNMP could not create a UDP endpoint for the agent"
+    if what is not None:
+        raise SnmpSessionError(messages.collector(SnmpErrorKind.TRANSPORT, target.label, what))
+    if target.source_address is not None:
+        endpoint.set_local_address((target.source_address, 0))
+    return endpoint

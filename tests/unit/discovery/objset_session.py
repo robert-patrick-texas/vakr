@@ -17,6 +17,7 @@ Example:
 
 import asyncio
 from collections.abc import Sequence
+from typing import Any
 
 from tests.simulators.snmp.snmprec import Record
 from tests.unit.adapters.snmp.snmp_fakes import FakeTransport
@@ -151,7 +152,7 @@ class EngineSession:
         target: The agent, a documentation address.
     """
 
-    def __init__(self, records: Sequence[Record], **settings: int) -> None:
+    def __init__(self, records: Sequence[Record], **settings: Any) -> None:
         """Serve the records through the engine.
 
         Args:

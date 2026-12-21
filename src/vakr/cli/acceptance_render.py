@@ -65,7 +65,7 @@ def _schedule(c: CollectorSchedule, zone: tzinfo) -> list[str]:
     share = "—" if c.on_time_share is None else f"{c.on_time_share:.4%}"
     lines = [
         f"collector {c.collector}: {c.devices} devices, {c.records} poll records, "
-        f"{c.healthy} healthy-device slots, on time {share}",
+        f"{c.counted} slots counted, on time {share}",
         f"  start offset p50 {c.offset_p50_ms} ms, |p99| {c.offset_p99_ms} ms, "
         f"max {c.offset_max_ms} ms; excluded {c.excluded or 'none'}; "
         f"slots without a record {c.slots_without_record}",

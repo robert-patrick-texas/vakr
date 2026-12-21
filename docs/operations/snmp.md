@@ -1,6 +1,6 @@
 # SNMP polling and discovery
 
-vakr reads devices over SNMPv2c (SNMPv3 follows after the MVP). It does three things over SNMP:
+vakr reads devices over SNMPv2c or SNMPv3 (see [credentials](credentials.md#recommended-snmpv3-authpriv-with-sha-2-and-aes)). It does three things over SNMP:
 
 - **Discovery** reads what a device says about itself: the system group, every interface (name, description, type, speed, MAC, state), and the interface IP addresses. It runs when a device is added and every 24 hours after that (`snmp.rediscovery_interval`).
 - **Stage 1** runs on every poll, every 60 seconds by default. It reads `sysUpTime.0` and the admin and operational state of each known interface, by exact OID. It never walks whole tables.
@@ -11,6 +11,24 @@ Each device gets at most one SNMP request in flight at a time, because weak agen
 ## Credentials: by name only
 
 Devices never hold a community. They name a credential in `/etc/vakr/secrets/credentials.toml`, for example `network-v2c`. See [credentials](credentials.md) for the file, its permissions, and rotation. vakr reads the community from that file when it opens each SNMP session and forgets it when the session closes. It never logs a community, never puts one in an error message, and never accepts one on the command line: `vakr snmp` refuses `--community` and `-c` without repeating the value. If you typed a real community there, it is in your shell history, so rotate it.
+
+## Port, context, and source address
+
+Each poll, discovery, and `vakr snmp` command builds its target by one rule (Appendix E.51 decisions 9 to 12):
+
+- **Port:** the credential's `port`, else `snmp.port` (161). Put devices that listen on another port under a credential of their own.
+- **SNMPv3 context:** the credential's `context`, else the default context.
+- **Source address:** this collector's `snmp.source_ipv4` for an IPv4 device, and `snmp.source_ipv6` for an IPv6 device. Empty lets the kernel choose. A device named by a DNS name with no address family resolves in IPv4 when `snmp.source_ipv4` is set, else in IPv6 when only `snmp.source_ipv6` is. So once `snmp.source_ipv4` is set, give a device whose name has only IPv6 addresses `address_family = "ipv6"`.
+
+Each position sets its own source addresses in its own `config.toml`, so the device's access list can permit both:
+
+```toml
+[snmp]
+source_ipv4 = "192.0.2.10"
+source_ipv6 = "2001:db8::10"
+```
+
+`vakr config validate` refuses a value that is not one unicast address of its family. An address that this host doesn't have now is only a note: the collector then reports each poll as collector trouble ("cannot send from ..."), never as the device being down.
 
 ## Preparing Cisco IOS XE devices
 
@@ -72,8 +90,8 @@ IFINDEX  NAME                  TYPE  ADMIN  OPER  SPEED   COUNTERS   DESCRIPTION
 |---|---|
 | `TARGET` | IP address or DNS name of the device |
 | `--credential NAME` | Credential name in the credentials file (required) |
-| `--port`, `--timeout`, `--retries` | Override `snmp.port`, `snmp.timeout` (1 to 30 s), and `snmp.retries` (0 to 5) |
-| `--family ipv4\|ipv6`, `--source ADDRESS` | Address family for a DNS name; local address to send from |
+| `--port`, `--timeout`, `--retries` | Override the port (the credential's, else `snmp.port`), `snmp.timeout` (1 to 30 s), and `snmp.retries` (0 to 5) |
+| `--family ipv4\|ipv6`, `--source ADDRESS` | Address family for a DNS name; local address to send from, in place of `snmp.source_ipv4` or `snmp.source_ipv6` |
 | `--dev` | Development only: warn about unsafe credential-file permissions instead of refusing |
 
 | Exit status | Meaning |

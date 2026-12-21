@@ -242,10 +242,10 @@ async def poll_once(
         plans.adopt(target.device_id, loaded.plan, clock.now_utc())
     progress, began = PollProgress(), clock.monotonic()
     async with SocketIcmpProber(clock=clock, max_in_flight=icmp.max_in_flight) as prober:
-        steps = PollSteps(
-            CollectorIcmpStep(IcmpCollector(prober, icmp), tally),
-            CollectorSnmpStep(snmp_factory, snmp, plans, BaselineStore(), clock, tally, boot),
-        )
+        snmp_step = CollectorSnmpStep(snmp_factory, snmp, plans, BaselineStore(), clock, tally,
+                                      boot)  # fmt: skip
+        snmp_step.credentials = provider.summary  # port and context (E.51)
+        steps = PollSteps(CollectorIcmpStep(IcmpCollector(prober, icmp), tally), snmp_step)
         ctx = PollContext(new_id(PollId), loaded.collector.id, target, clock.now_utc())
         try:
             async with asyncio.timeout(loaded.deadline_s):

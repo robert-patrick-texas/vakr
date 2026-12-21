@@ -14,7 +14,9 @@ in its one transaction:
   rows that differ in membership and append-only tables so the snapshot's
   copy lands (entity rows are overwritten by the upsert);
 - removes the node-local rows that point at removed rows: sessions of a
-  removed account and operations on a removed device or collector.
+  removed account and operations on a removed device or collector. The
+  lifecycle transitions of a removed interface or device go by their
+  foreign keys' ``ON DELETE CASCADE`` (E.51).
 
 Collector records are never removed: each node's own record must stay,
 and an extra one is harmless. Every removed or overwritten row is listed

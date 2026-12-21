@@ -7,6 +7,7 @@ collection behaviour (CONF-009, section 11.4).
 
 Dependencies:
     re, urllib.parse: Pattern and URL checks from the standard library only.
+    addresses: The check of one unicast address, such as a source address.
     values: The specifications, durations, and the IANA time zone names.
 
 Safety:
@@ -20,9 +21,11 @@ Example:
 
 import re
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
+from .addresses import unicast_problem
 from .values import ValueSpec, known_zone, parse_duration
 
 
@@ -251,6 +254,8 @@ _FORMATS: Mapping[str, Callable[[str], str | None]] = {
     "url": _check_url,
     "timezone": _check_timezone,
     "pattern": _check_pattern,
+    "ipv4": partial(unicast_problem, 4, "192.0.2.10"),
+    "ipv6": partial(unicast_problem, 6, "2001:db8::10"),
 }
 
 _CHECKERS: Mapping[str, Callable[[ValueSpec, Any], str | None]] = {

@@ -65,6 +65,7 @@ LEVELS = {
     ("POST", "/api/v1/devices/retire"): ADMIN,
     ("POST", "/api/v1/devices/state"): STATE,  # ADR-040
     ("POST", "/api/v1/devices/batch"): ADMIN,  # E.45 #33
+    ("GET", "/api/v1/credentials"): ADMIN,  # E.51: names, never a secret
     ("GET", "/api/v1/operations"): VIEW,
     ("GET", "/api/v1/operations/{operation_uuid}"): VIEW,
     ("POST", "/api/v1/operations/{operation_uuid}/cancel"): STATE,  # E.49

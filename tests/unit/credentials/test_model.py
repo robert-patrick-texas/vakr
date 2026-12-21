@@ -48,7 +48,63 @@ def test_v2c_credential(fake: FakeSecrets) -> None:
     assert cred.security_level is None
     assert cred.is_recommended is False
     assert cred.secrets() == (Secret(fake.community),)
-    assert repr(cred) == "SnmpV2cCredential(name='network-v2c', community=Secret('***'))"
+    assert repr(cred) == "SnmpV2cCredential(name='network-v2c', community=Secret('***'), port=None)"
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"port": 0}, "port"),
+        ({"port": 65536}, "port"),
+        ({"port": True}, "port"),
+        ({"context": ""}, "context"),
+        ({"context": "x" * 33}, "context"),
+        ({"context": "\N{LATIN SMALL LETTER E WITH ACUTE}" * 17}, "context"),  # 34 octets
+    ],
+)
+def test_snmp016_port_and_context_are_bounded(changes: dict[str, Any], field: str) -> None:
+    """SNMP-016: a port is 1 to 65535 and a context at most 32 octets (E.51).
+
+    Args:
+        changes: The fields to set.
+        field: Field the error must name.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    v3 = SnmpV3Credential("core", "netmon", LEVEL.NO_AUTH_NO_PRIV, port=161, context="vlan-10")
+    assert (v3.port, v3.context) == (161, "vlan-10")
+    with pytest.raises(CredentialValueError) as info:
+        SnmpV3Credential("core", "netmon", LEVEL.NO_AUTH_NO_PRIV, **changes)
+    assert info.value.field == field
+    if field == "port":
+        with pytest.raises(CredentialValueError):
+            SnmpV2cCredential("core", Secret("placeholder"), changes["port"])
+
+
+@pytest.mark.parametrize(
+    "username",
+    ["", "u" * 33, "\N{LATIN SMALL LETTER E WITH ACUTE}" * 17],  # the last is 34 octets
+)
+def test_snmp002_a_user_name_is_1_to_32_octets(username: str) -> None:
+    """SNMP-002, RFC 3414: a user name is 1 to 32 octets, so PySNMP never refuses it (E.51).
+
+    Args:
+        username: A user name the credential must refuse.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert SnmpV3Credential("core", "u" * 32, LEVEL.NO_AUTH_NO_PRIV).username == "u" * 32
+    with pytest.raises(CredentialValueError) as info:
+        SnmpV3Credential("core", username, LEVEL.NO_AUTH_NO_PRIV)
+    assert info.value.field == "username"
 
 
 @pytest.mark.parametrize(

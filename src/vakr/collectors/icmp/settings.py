@@ -10,6 +10,7 @@ Dependencies:
     vakr.config: Effective configuration and catalog defaults.
     vakr.lifecycle.configmerge: Duration parsing.
     vakr.logic.icmp, vakr.ports.icmp: Thresholds and the probe request.
+    vakr.config.targets: The target guardrails each probe's address must pass (SEC-015).
 
 Safety:
     Read-only. An ``icmp.impaired_rtt_ms`` of 0 means "off", because the
@@ -27,7 +28,9 @@ from typing import Any
 
 from vakr.config import project
 from vakr.config.loader import EffectiveConfig
+from vakr.config.targets import target_policy
 from vakr.domain.enums import ReachabilityStrategy
+from vakr.domain.targets import TargetPolicy
 from vakr.lifecycle.configmerge import parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
 from vakr.ports.icmp import ProbeRequest
@@ -46,6 +49,8 @@ class IcmpSettings:
         timeout_s: Seconds to wait for each reply (``icmp.timeout``).
         max_in_flight: Collector-wide cap on waiting probes (``icmp.max_in_flight``).
         policy: Impairment thresholds (``icmp.impaired_*``).
+        targets: The target guardrails (SEC-015, E.51); ``None`` applies only
+            the fixed rules, as ``vakr icmp probe`` does.
     """
 
     probes: int = 5
@@ -53,6 +58,7 @@ class IcmpSettings:
     timeout_s: float = 1.0
     max_in_flight: int = 1024
     policy: IcmpPolicy = DEFAULT_POLICY
+    targets: TargetPolicy | None = None
 
     def request(self, target: str, source: str | None = None) -> ProbeRequest:
         """Build the probe request for one device.
@@ -110,11 +116,13 @@ def _value(config: EffectiveConfig, key: str) -> Any:
     return config.get(key, option.default)
 
 
-def settings_from_config(config: EffectiveConfig) -> IcmpSettings:
+def settings_from_config(config: EffectiveConfig, *, guarded: bool = True) -> IcmpSettings:
     """Build ``IcmpSettings`` from the ``[icmp]`` block.
 
     Args:
         config: Effective configuration, already validated by the catalog.
+        guarded: Read the target guardrails (SEC-015); ``vakr icmp probe``,
+            run by hand at an address a person names, passes False (E.51).
 
     Returns:
         IcmpSettings: The settings, with ``impaired_rtt_ms = 0`` read as off.
@@ -131,4 +139,5 @@ def settings_from_config(config: EffectiveConfig) -> IcmpSettings:
         timeout_s=parse_duration(_value(config, "icmp.timeout")),
         max_in_flight=int(_value(config, "icmp.max_in_flight")),
         policy=policy,
+        targets=target_policy(config) if guarded else None,
     )

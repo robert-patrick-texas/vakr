@@ -1,6 +1,0 @@
-*** Slaves ***
-secrets=/etc/smokeping/smokeping_secrets
-
-+boomer
-display_name=boomer
-color=0000ff

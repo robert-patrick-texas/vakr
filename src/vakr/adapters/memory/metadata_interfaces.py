@@ -19,7 +19,8 @@ Example:
     0
 """
 
-from dataclasses import replace
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from vakr.adapters.memory.metadata_repos import MemoryTable
@@ -27,7 +28,7 @@ from vakr.adapters.memory.metadata_store import Transaction
 from vakr.domain.control import AuditEvent, IdentityHistoryEntry
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.errors import DuplicateError, ValidationError
-from vakr.domain.ids import InterfaceId
+from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.interfaces import (
     INTERFACE_FIXED_FIELDS,
     INTERFACE_LIFECYCLE_FIELDS,
@@ -36,11 +37,28 @@ from vakr.domain.interfaces import (
     Interface,
 )
 from vakr.domain.inventory import ManagedBy
+from vakr.domain.lifecycle import MAX_TRANSITIONS, LifecycleTransition
 from vakr.domain.paging import Page, PageRequest, paginate
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.metadata.filters import AuditFilter, InterfaceFilter
 
 _LIFECYCLE_FIXED = tuple(f for f in INTERFACE_FIXED_FIELDS if f not in INTERFACE_LIFECYCLE_FIELDS)
+_LOG = "lifecycle_log"
+
+
+@dataclass(frozen=True, slots=True)
+class _Log:
+    """One interface's newest lifecycle transitions (LIFE-006), keyed by the interface.
+
+    Attributes:
+        id: The interface.
+        device_id: Its device, for the newest change per device.
+        entries: At most ``MAX_TRANSITIONS``, oldest first.
+    """
+
+    id: InterfaceId
+    device_id: DeviceId
+    entries: tuple[LifecycleTransition, ...]
 
 
 class MemoryInterfaceRepository(MemoryTable[Interface, InterfaceId, InterfaceFilter]):
@@ -86,8 +104,9 @@ class MemoryInterfaceRepository(MemoryTable[Interface, InterfaceId, InterfaceFil
         expected_version: int,
         at: datetime,
         inactive_since: datetime | None,
+        transitions: Sequence[LifecycleTransition] = (),
     ) -> Interface:
-        """Change lifecycle; see ``InterfaceRepository.set_lifecycle``.
+        """Change lifecycle and record its transitions; see ``InterfaceRepository``.
 
         Args:
             interface_id: The interface.
@@ -95,6 +114,7 @@ class MemoryInterfaceRepository(MemoryTable[Interface, InterfaceId, InterfaceFil
             expected_version: Version the caller read.
             at: Change time (UTC).
             inactive_since: Start of the unbroken INACTIVE/STALE period, or ``None``.
+            transitions: The transitions that led here, oldest first (LIFE-006).
 
         Returns:
             Interface: The stored interface.
@@ -105,7 +125,46 @@ class MemoryInterfaceRepository(MemoryTable[Interface, InterfaceId, InterfaceFil
         stored = self._stored(interface_id)
         changed = replace(stored, lifecycle=lifecycle, inactive_since=inactive_since,
                           updated_at=at, version=expected_version)  # fmt: skip
-        return self._replace(stored, changed, None, _LIFECYCLE_FIXED)
+        written = self._replace(stored, changed, None, _LIFECYCLE_FIXED)
+        if transitions:
+            entries = (*self.lifecycle_transitions(interface_id), *transitions)
+            log = _Log(interface_id, stored.device_id, entries[-MAX_TRANSITIONS:])
+            self._tx.put(_LOG, log, None)
+        return written
+
+    def lifecycle_transitions(self, interface_id: InterfaceId) -> tuple[LifecycleTransition, ...]:
+        """List an interface's lifecycle transitions, oldest first (LIFE-006).
+
+        Args:
+            interface_id: The interface.
+
+        Returns:
+            tuple[LifecycleTransition, ...]: At most ``MAX_TRANSITIONS``.
+
+        Raises:
+            None
+        """
+        log = self._tx.get(_LOG, interface_id)
+        return () if log is None else log.entries
+
+    def last_changes(self, limit: int) -> dict[DeviceId, datetime]:
+        """Return each device's newest lifecycle transition time (TUI-002).
+
+        Args:
+            limit: Most devices to return.
+
+        Returns:
+            dict[DeviceId, datetime]: Devices with at least one transition.
+
+        Raises:
+            None
+        """
+        newest: dict[DeviceId, datetime] = {}
+        for log in self._tx.records(_LOG):
+            at = max(t.effective_at for t in log.entries)
+            if log.device_id in newest or len(newest) < limit:
+                newest[log.device_id] = max(at, newest.get(log.device_id, at))
+        return newest
 
     def append_identity_history(self, entry: IdentityHistoryEntry) -> None:
         """Stage an identity decision.

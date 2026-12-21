@@ -7,13 +7,14 @@ system group says, how IF-MIB and ifXTable look on each platform, which
 IP-MIB table (``ipAddressTable`` or the deprecated ``ipAddrTable``) the
 agent fills, and what ENTITY-MIB and CISCO-STACKWISE-MIB say of a chassis
 or a switch stack (ADR-038). For each listed device this profile runs one
-``snmpbulkwalk -v2c -On -Ot -Oe -Cr10`` per subtree, then samples
+``snmpbulkwalk -On -Ot -Oe -Cr10`` per subtree, then samples
 ``sysUpTime`` a second time at least ``--uptime-gap`` seconds after the
 first, so development can check the agent's tick rate (uptime
 classification, section 8.8).
 
 Dependencies:
-    fieldkit_snmpconf: Private net-snmp configuration holding the community.
+    fieldkit_snmpconf: Private net-snmp configuration holding the credentials:
+        a community, or an SNMPv3 user (E.51), and the version and port.
     fieldkit_context: Run context, step log, and bundle.
     fieldkit_walk: One walk, bounded in records and in time.
 
@@ -23,8 +24,8 @@ Safety:
     planes. Each walk stops at ``--max-walk-records`` records or
     ``--walk-timeout`` seconds: the kit stops the walk program, so the
     device gets no more requests. Only GET and GETBULK requests are sent.
-    The community reaches net-snmp only through the private
-    ``snmp.conf``; it is never an argument.
+    The community and SNMPv3's passphrases reach net-snmp only through the
+    private ``snmp.conf``; none is ever an argument.
 
 Example:
     >>> parse_ticks(".1.3.6.1.2.1.1.3.0 = 214")
@@ -72,19 +73,22 @@ def parse_ticks(text: str) -> int | None:
 
 
 def _snmp_options(ctx: Context) -> list[str]:
-    """Return the shared net-snmp options; never includes the community.
+    """Return the shared net-snmp options; never a credential.
+
+    The version comes from the private ``snmp.conf`` (``defVersion``), so the
+    same options serve SNMPv2c and SNMPv3.
 
     Args:
         ctx: Run context.
 
     Returns:
-        list[str]: Version, output format, timeout, and retries.
+        list[str]: Output format, timeout, and retries.
 
     Raises:
         None
     """
     args = ctx.args
-    return ["-v2c", "-On", "-Ot", "-Oe", "-t", str(args.snmp_timeout), "-r", str(args.snmp_retries)]
+    return ["-On", "-Ot", "-Oe", "-t", str(args.snmp_timeout), "-r", str(args.snmp_retries)]
 
 
 def _uptime(ctx: Context, device: str, env: dict[str, str]) -> dict[str, Any]:
@@ -179,7 +183,7 @@ def collect_snmp(ctx: Context) -> None:
     """Run the ``snmp`` profile for every device in ``--devices``.
 
     Args:
-        ctx: Run context; ``ctx.devices`` and ``ctx.community`` were loaded
+        ctx: Run context; ``ctx.devices`` and ``ctx.snmp`` were loaded
             during preflight.
 
     Returns:
@@ -188,9 +192,9 @@ def collect_snmp(ctx: Context) -> None:
     Raises:
         ValueError: If no devices were given.
     """
-    if not ctx.devices:
+    if not ctx.devices or ctx.snmp is None:
         raise ValueError("the snmp profile needs --devices FILE")
-    with private_snmp_env(ctx.community, os.environ) as env:
+    with private_snmp_env(ctx.snmp, os.environ) as env:
         for index, device in enumerate(ctx.devices):
             if ctx.steps.expired():
                 skipped = len(ctx.devices) - index

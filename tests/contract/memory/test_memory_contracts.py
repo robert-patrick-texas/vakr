@@ -22,6 +22,7 @@ from tests.contract.contract_metadata_operations import OperationsContract
 from tests.contract.contract_metadata_regions import MetadataRegionsContract
 from tests.contract.contract_metadata_rules import MetadataRulesContract
 from tests.contract.contract_metadata_source import MetadataSourceContract
+from tests.contract.contract_metadata_transitions import MetadataTransitionsContract
 from tests.contract.contract_model_catalog import ModelCatalogContract
 from tests.contract.contract_ranking_projection import RankingProjectionContract
 from tests.contract.contract_rollup_source import RollupSourceContract
@@ -65,6 +66,10 @@ class TestMemoryMetadataIdentity(MetadataIdentityContract):
 
 class TestMemoryMetadataLifecycle(MetadataLifecycleContract):
     """LIFE-003 and E.6: the stale clock's start on the memory adapter."""
+
+
+class TestMemoryMetadataTransitions(MetadataTransitionsContract):
+    """LIFE-006 and TUI-002: the lifecycle record on the memory adapter."""
 
 
 class TestMemoryRollupSource(RollupSourceContract):

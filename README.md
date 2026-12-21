@@ -8,7 +8,7 @@
 - modern web dashboards and a terminal UI;
 - collection that keeps running through database outages and network partitions.
 
-> **Status:** MVP acceptance (milestone M6). Released packages install, collect, and serve the web UI. Acceptance on a production network, including a 14-day parallel run beside MRTG and SmokePing, is still to come.
+> **Status:** MVP acceptance (milestone M6). Released packages install, collect, and serve the web UI. Acceptance on a production network is still to come.
 
 ## Documents
 

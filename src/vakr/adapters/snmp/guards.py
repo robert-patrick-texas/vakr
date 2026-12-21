@@ -36,7 +36,25 @@ from pysnmp.error import PySnmpError
 from pysnmp.hlapi.v1arch.asyncio import CommunityData, SnmpDispatcher
 
 _LOG = logging.getLogger(__name__)
-_DECODE_ERRORS = (PyAsn1Error, PySnmpError, ValueError, TypeError, KeyError, IndexError)
+DECODE_ERRORS = (PyAsn1Error, PySnmpError, ValueError, TypeError, KeyError, IndexError)
+
+
+def sender_key(address: Any) -> tuple[str, int] | None:
+    """Return a datagram's sender as an address and port in their normal form.
+
+    Args:
+        address: PySNMP's transport address tuple.
+
+    Returns:
+        tuple[str, int] | None: The sender, or None if it cannot be read.
+
+    Raises:
+        None
+    """
+    try:
+        return (str(ipaddress.ip_address(address[0])), int(address[1]))
+    except ValueError, TypeError, IndexError:
+        return None
 
 
 class RedactedCommunity(CommunityData):
@@ -101,7 +119,7 @@ class GuardedDispatcher(SnmpDispatcher):
             None
         """
         super().__init__()
-        self._peer = (ipaddress.ip_address(peer[0]), peer[1])
+        self._peer = (str(ipaddress.ip_address(peer[0])), peer[1])
         self._label = label
         self.unexpected = 0
         self.malformed = 0
@@ -141,17 +159,13 @@ class GuardedDispatcher(SnmpDispatcher):
         Raises:
             None
         """
-        try:
-            sender = (ipaddress.ip_address(transportAddress[0]), int(transportAddress[1]))
-        except ValueError, TypeError, IndexError:
-            sender = None
-        if sender != self._peer:
+        if sender_key(transportAddress) != self._peer:
             self.unexpected += 1
             _LOG.debug("ignored an SNMP datagram that did not come from %s", self._label)
             return None
         try:
             rest = super()._recv_callback(snmpEngine, transportDomain, transportAddress, wholeMsg)
-        except _DECODE_ERRORS:
+        except DECODE_ERRORS:
             # The datagram may echo the community, so neither it nor the
             # exception text (which can quote it) is logged.
             rest = None

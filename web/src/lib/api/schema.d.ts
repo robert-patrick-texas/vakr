@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SNMP credentials, without secrets (admin)
+         * @description List the SNMP credentials that a device may name.
+         */
+        get: operations["credentials_api_v1_credentials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboards": {
         parameters: {
             query?: never;
@@ -1952,6 +1972,40 @@ export interface components {
             expected: number;
             /** Valid */
             valid: number;
+        };
+        /**
+         * CredentialList
+         * @description The SNMP credentials, in name order.
+         *
+         *     Attributes:
+         *         items: At most ``MAX_LISTED``.
+         */
+        CredentialList: {
+            /** Items */
+            items: components["schemas"]["CredentialOut"][];
+        };
+        /**
+         * CredentialOut
+         * @description One SNMP credential, without its secrets.
+         *
+         *     Attributes:
+         *         name: What a device's ``credential`` names.
+         *         version: ``2c`` or ``3``.
+         *         security_level: SNMPv3's level, such as ``authPriv``; ``None`` for v2c.
+         *         port: The credential's UDP port; ``None`` for ``snmp.port``.
+         *         context: SNMPv3's context name; ``None`` for the default context.
+         */
+        CredentialOut: {
+            /** Context */
+            context: string | null;
+            /** Name */
+            name: string;
+            /** Port */
+            port: number | null;
+            /** Security Level */
+            security_level: string | null;
+            /** Version */
+            version: string;
         };
         /**
          * CriteriaView
@@ -6448,6 +6502,62 @@ export interface operations {
             };
             /** @description no such collector */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    credentials_api_v1_credentials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialList"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

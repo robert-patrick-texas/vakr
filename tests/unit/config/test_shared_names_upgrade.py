@@ -18,6 +18,8 @@ from tests.contract.contracted_rates import ABOVE_THE_BOUND, ROUNDED
 from vakr.app.collector.inventory_service import load_policy
 from vakr.cli.main import main
 from vakr.config import project
+from vakr.credentials import CredentialSummary
+from vakr.domain.enums import SnmpVersion
 from vakr.domain.renamed_keys import RENAMED
 from vakr.inventory import settings
 from vakr.inventory.files import read_inventory
@@ -138,8 +140,8 @@ def test_files_of_the_previous_release_upgrade_in_one_run(
     Raises:
         None
     """
-    names = frozenset({"network-v2c"}), None
-    monkeypatch.setattr(settings, "credential_names", lambda *_a, **_k: names)
+    found = (CredentialSummary("network-v2c", "snmp", SnmpVersion.V2C),), None
+    monkeypatch.setattr(settings, "credential_summaries", lambda *_a, **_k: found)
     files = {"config.toml": CONFIG, "inventory.toml": INVENTORY, "policies.toml": POLICIES}
     paths = {name: root.config_dir / name for name in files}
     for name, text in files.items():

@@ -47,10 +47,10 @@ def test_check_valid_file(
     assert main(["credentials", "check"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0] == f"{install.path}: OK (strict permission checks passed)"
-    assert out[1].split() == ["NAME", "KIND", "VERSION", "SECURITY"]
-    assert out[2].split() == ["network-snmpv3", "snmp", "3", "authPriv"]
-    assert out[3].split() == ["network-v2c", "snmp", "2c", "-"]
-    assert out[4].split() == ["metadata-dsn", "secret", "-", "-"]
+    assert out[1].split() == ["NAME", "KIND", "VERSION", "SECURITY", "PORT", "CONTEXT"]
+    assert out[2].split() == ["network-snmpv3", "snmp", "3", "authPriv", "-", "-"]
+    assert out[3].split() == ["network-v2c", "snmp", "2c", "-", "-", "-"]
+    assert out[4].split() == ["metadata-dsn", "secret", "-", "-", "-", "-"]
     assert out[5].startswith("note: network-v2c: SNMPv3 authPriv with SHA-2 and AES")
     assert len(out) == 6
 
@@ -158,12 +158,41 @@ def test_list_prints_the_table(
     """
     install.write(v2c_table("core", fake.community))
     assert main(["credentials", "list"]) == 0
-    assert capsys.readouterr().out.splitlines()[1].split() == ["core", "snmp", "2c", "-"]
+    assert capsys.readouterr().out.splitlines()[1].split() == ["core", "snmp", "2c", "-", "-", "-"]
     install.write("# nothing yet\n")
     assert main(["credentials", "list"]) == 0
     assert capsys.readouterr().out.strip() == "(no credentials defined)"
     install.write("[credentials\n")
     assert main(["credentials", "list"]) == 1
+
+
+@pytest.mark.usefixtures("host_policy")
+def test_snmp016_check_shows_port_and_context_and_the_posture(
+    install: Install, fake: FakeSecrets, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """SNMP-016, SNMP-003: ``check`` shows an entry's port and context and notes MD5 and DES.
+
+    Args:
+        install: The relocated install.
+        fake: Fake secret values.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    install.write(
+        '[credentials.old]\nversion = "3"\nusername = "netmon"\nsecurity_level = "authPriv"\n'
+        f'auth_protocol = "MD5"\nauth_secret = "{fake.auth}"\nprivacy_protocol = "DES"\n'
+        f'privacy_secret = "{fake.privacy}"\nport = 1161\ncontext = "vlan-10"\n'
+    )
+    assert main(["credentials", "check"]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[2].split() == ["old", "snmp", "3", "authPriv", "1161", "vlan-10"]
+    assert "note: old: SNMPv3 authPriv with SHA-2 and AES is recommended" in out
+    assert not any(value in out for value in fake.values())
 
 
 def test_no_command_prints_a_secret() -> None:

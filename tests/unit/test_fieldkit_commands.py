@@ -31,8 +31,7 @@ from vakr.domain.paging import PageRequest
 KIT = tomllib.loads(
     (Path(__file__).parents[2] / "tools/fieldkit/fieldkit.toml").read_text(encoding="utf-8")
 )["fieldkit"]
-COMMANDS = [*KIT["app"]["commands"],
-            [*KIT["acceptance"]["command"], "--window", "2h", "--limit", "1000"]]  # fmt: skip
+COMMANDS = KIT["app"]["commands"]
 HID = "0193a8e2-6c1f-7a10-8b2c-3d4e5f001001"
 MARKERS = ("MARK-REGION", "MARK-SITE", "MARK-CODE", "MARK-CARRIER", "MARK-CKT", "MARK-ENT",
            "MARK-HOST", "MARK-FQDN", "MARK-OPERATOR", HID)  # fmt: skip

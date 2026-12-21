@@ -22,6 +22,7 @@ from vakr.domain.observations import IcmpObservation
 from vakr.domain.paging import PageRequest
 from vakr.domain.quality import Quality
 from vakr.domain.series import Metric, TimeWindow
+from vakr.domain.state import DEFAULT_FRESHNESS
 from vakr.ports.telemetry import TelemetryBackendFactory
 
 
@@ -77,13 +78,14 @@ class TelemetryStateContract:
         assert (state.observed_at, state.age) == (s.T0 + s.MINUTE, 2 * s.MINUTE)
         assert (state.collector_id, state.effective_interval_s) == (col, 120)
         assert state.quality == newest.quality | Quality.RETRIED
-        assert state.freshness is Freshness.FRESH
+        rule = DEFAULT_FRESHNESS  # TIME-006: the query layer judges age and interval with it
+        assert rule.judge(state.age, state.effective_interval_s) is Freshness.FRESH
         edge = current.device_state(dev, col, now=s.T0 + s.MINUTE + timedelta(seconds=300))
         late = current.device_state(dev, col, now=s.T0 + s.MINUTE + timedelta(seconds=301))
         assert edge is not None
-        assert edge.freshness is Freshness.FRESH
+        assert rule.judge(edge.age, edge.effective_interval_s) is Freshness.FRESH
         assert late is not None
-        assert late.freshness is Freshness.STALE
+        assert rule.judge(late.age, late.effective_interval_s) is Freshness.STALE
         assert current.device_state(s.device().id, col, now=s.T0) is None
         with pytest.raises(ValidationError):
             current.device_state(dev, col, now=s.T0.replace(tzinfo=None))
@@ -143,11 +145,8 @@ class TelemetryStateContract:
         state = backend.current.interface_state(i1, col, now=s.T0 + timedelta(seconds=700))
         assert state is not None
         assert state.observation == fresh
-        assert (state.device_id, state.effective_interval_s, state.freshness) == (
-            dev,
-            300,
-            Freshness.FRESH,
-        )
+        assert (state.device_id, state.effective_interval_s) == (dev, 300)
+        assert DEFAULT_FRESHNESS.judge(state.age, 300) is Freshness.FRESH
         first = backend.current.interface_states(dev, col, PageRequest(limit=1), now=s.T0)
         rest = backend.current.interface_states(
             dev, col, PageRequest(cursor=first.next_cursor), now=s.T0

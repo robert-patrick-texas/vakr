@@ -13,7 +13,7 @@ Dependencies:
     array, statistics: Compact per-day samples and medians.
 
 Safety:
-    Pure computation; memory is one float per healthy poll in the window.
+    Pure computation; memory is one float per counted poll in the window.
 
 Example:
     >>> slope([(0, 10.0), (1, 12.0), (2, 14.0)])
@@ -71,7 +71,7 @@ def slope(points: list[tuple[int, float]]) -> float | None:
 
 @dataclass(slots=True)
 class DayTally:
-    """Start offsets and slot phases of healthy-device polls, per UTC day.
+    """Start offsets and slot phases of counted polls, per UTC day.
 
     Attributes:
         offsets: Day index to start offsets in microseconds.

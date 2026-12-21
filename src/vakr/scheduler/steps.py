@@ -58,6 +58,15 @@ ANSWERED = frozenset({StepStatus.OK, StepStatus.PARTIAL})
 """Statuses that are evidence the target answered."""
 
 
+class StepRefusedError(Exception):
+    """The step refused this device's target: its own problem, not the collector's (E.51).
+
+    The scheduler records the step as skipped, names the error, and flags the
+    poll ``COLLECTOR_DEGRADED``; it is no step error, so one refused device
+    never changes the collector's health.
+    """
+
+
 @dataclass(frozen=True, slots=True)
 class PollContext:
     """What a step needs to know about the poll it serves.

@@ -4,6 +4,45 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+vakr polls and discovers devices with SNMPv3; a credential names its devices' port and context, and each collector can set its SNMP source address. vakr keeps a record of each interface state change, refuses loopback poll targets unless allowed, and checks the address of each poll against the allow and deny lists. The schedule report for MVP-ACC-01 counts every poll, and the compare with MRTG and SmokePing is removed, a breaking change for anyone who ran it.
+
+### New
+
+- **vakr polls and discovers devices with SNMPv3** (SNMP-001, SNMP-003, Appendix E.51 decisions 1 to 8): every security level, SHA-2 and AES as recommended, and MD5, SHA-1 and DES for older devices. Each request carries the credential's context name. vakr learns each device's engine ID once, keeps it, and learns it again after a reboot or a change. A wrong passphrase, an unknown user, a clock outside the time window, or an unknown context is a credential problem, never the device being down.
+- **`vakr snmp` polls and walks with an SNMPv3 credential** (SNMP-001, SNMP-016), with the credential's port and context, and says which SNMP version it used.
+- **`make snmp-load VAKR_SNMP_LOAD_V3=1`** runs the 100-device load check with SNMPv3 authPriv (SNMP-T02).
+- **A credential names its devices' UDP port, and an SNMPv3 credential its context** (SNMP-016, Appendix E.51 decision 9). Two optional keys of a `[credentials.NAME]` table: `port` (1 to 65535; else `snmp.port`) and `context` (SNMPv3 only, up to 32 octets). Old files stay valid. `vakr credentials check` and `list` show both, never a secret.
+- **Each collector has an SNMP source address for each family** (SNMP-016, Appendix E.51 decisions 10 and 11): `snmp.source_ipv4` and `snmp.source_ipv6` in its own `config.toml`. Empty, the default, lets the kernel choose. `vakr config validate` refuses a value that is not one unicast address of its family, and notes one that this host doesn't have.
+- **The device form says how vakr polls a device** (SNMP-016, Appendix E.51 decision 13): the SNMP credential field offers the credential names and says "SNMPv3, authPriv." or "SNMPv2c." for the one chosen. `GET /api/v1/credentials` (admin) lists them, never a secret.
+- **The field kit walks SNMPv3 devices** (FIELD-002, FIELD-004, Appendix E.51 decision 14): `--snmpv3-file FILE` takes the user, the security level, the protocols and passphrases and the context, with a vakr credential's key names, in a file that only you can read. `--snmp-port` sets the port. No passphrase goes on a command line or into the bundle.
+- **A record of each interface state change** (LIFE-006, Appendix E.51 decision 16). vakr keeps the prior and new state, the reason, the time, the source, and the administrator for an admin decision. Each interface keeps its newest 100. Metadata migration 0022 adds the table; the peer does not copy it.
+- **Settings for the freshness threshold** (TIME-006, Appendix E.51 decision 15): `freshness.stale_multiplier` (2.5) and `freshness.min_margin` (30 s). The defaults keep today's 150 s at the 60 s interval. Every view, the status, and a collector's health use the one rule.
+- **`lifecycle.stale_after`** (LIFE-003, Appendix E.51 decision 17): how long an interface stays down before it goes stale, 10 days by default.
+- **`security.allow_loopback_targets`** (SEC-015, Appendix E.51 decision 19): allows `127.0.0.0/8` and `::1` as poll targets, for a lab or a test.
+
+### Changed
+
+- **The collector no longer refuses an SNMPv3 credential** (Appendix E.51 decision 7). The credential alone sets the SNMP version of each session, and each poll records that version.
+- **One rule builds every SNMP target** (SNMP-016, Appendix E.51 decision 12): polling, discovery, rediscovery and `vakr snmp` take the port and the context from the credential, and the source address from this collector's key for the device's family. `vakr snmp --port` and `--source` still win for one command. A device named by a DNS name with no address family resolves in the family of the source address it takes.
+- **The device list puts the most recent change first** within a status (TUI-002, Appendix E.51 decision 18): the device whose interfaces changed state last, then names in natural order. The TUI, the web UI and the API share the order.
+- **Loopback is refused as a poll target by default** (SEC-015, NETSEC-001, Appendix E.51 decision 19). Before, any unicast address was allowed.
+- **Each poll checks the address it sends to** (SEC-015, Appendix E.51 decisions 20 and 21), a resolved DNS name's too, against the fixed rules, loopback, and the allow and deny lists. A refused target gets no packet. Its device shows Unknown, never Down, and the message names the address and the setting. The collector lists the device and stays healthy, so its other devices are not affected.
+- **`vakr acceptance schedule` counts every slot of every device that vakr polls** (MVP-ACC-01, Appendix E.51 decision 25). Device trouble and Maintenance no longer leave a slot out. Only a slot skipped because the device's previous poll was still running is left out. The JSON and the text say `counted` where they said `healthy`.
+- **An import restores no region** (META-014, Appendix E.51 decision 27). A TOML import or `inventory.toml` that names a retired region, also by its UUID, is refused and says how to restore it, as for a site.
+
+### Fixed
+
+- **The inventory commands refuse a database folder that they can't search** (Appendix E.51 decision 28). `vakr inventory plan` and `validate`, the import's dry run, and the two reads of hirdir's inventory exit 4, name the folder, and say to use `sudo`. Before, they planned as if there were no database.
+- **A pull's warning of unknown fields names at most five** (META-017, Appendix E.51 decision 29), each quoted, then a count of the rest.
+
+### Additional Notes
+
+- **Breaking: the compare with MRTG and SmokePing is removed** (MVP-ACC-03, MVP-ACC-04, Appendix E.51 decision 26). The Architect dropped both criteria (Appendix E.50 decision 22). `vakr acceptance export`, the field kit's `mrtg`, `smokeping` and `acceptance` profiles with their options, and `make acceptance-report` are gone. A field kit run that asks for one of those profiles stops with "unknown profile". No migration is needed: nothing in the configuration names them.
+- **A lab that polls `127.0.0.1` sets `security.allow_loopback_targets = true` before it upgrades.** Without it, `vakr config validate` and the services' start refuse an inventory with a loopback address.
+- **ICMP-T05 runs against the SNMP simulator** (ICMP-013, Appendix E.51 decision 24): no ping reply, then SNMP's answer, keeps ICMP failed and SNMP reachable.
+
 ## 0.16.0 - 2026-12-20
 
 `vakr site` manages sites from the command line, an export refuses a name that vakr would refuse to read, and `vakr policy explain` and `vakr-api` follow every keyword in force. An upgrade restarts only the services that ran, the views name refused writes, and the traceability record says what is built. vakr's copy of the shared format is contract 1.4.0.
@@ -609,7 +648,7 @@ The first M6 (MVP acceptance) release. It adds the tools that turn the parallel 
 - `inventory.toml` interface annotations accept an optional `uuid`, so an annotation keeps applying after its interface is renamed. Existing files need no change.
 - Developers:
   - `make resilience-test` runs the MVP-ACC-06 resilience system tests (restart, reboot, telemetry store unavailable, power loss) against the package (E.36; [resilience tests](docs/development/resilience-tests.md)).
-  - `make acceptance-report` turns the parallel-run field bundles in `inbox/` into the ACC-03 and ACC-04 report ([parallel run](docs/development/parallel-run.md)).
+  - `make acceptance-report` turns the parallel-run field bundles in `inbox/` into the ACC-03 and ACC-04 report (`docs/development/parallel-run.md`, removed in Appendix E.51).
   - The two-position harness has a promote scenario, MPOS-T05 (`MPOS_FEATURES=promote`).
 
 ### Changed
@@ -626,7 +665,7 @@ The first M6 (MVP acceptance) release. It adds the tools that turn the parallel 
 ### Notes for operators
 
 - From 0.5.0, nothing is needed: the update timer installs this release, or run `sudo vakr self-update`. `sudo vakr self-update --rollback` returns to 0.5.0, which reads the new telemetry schema because the migration is additive.
-- During the parallel run, run the field kit daily as described in [field data](docs/operations/field-data.md#the-parallel-run-with-mrtg-and-smokeping), and send the bundles as before.
+- During the parallel run, run the field kit daily as described in [field data](docs/operations/field-data.md), and send the bundles as before.
 
 ## 0.5.0 - 2026-10-27
 

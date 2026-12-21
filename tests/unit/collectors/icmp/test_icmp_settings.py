@@ -13,6 +13,7 @@ Example:
     $ uv run pytest tests/unit/collectors/icmp/test_icmp_settings.py
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,7 @@ from vakr.collectors.icmp.settings import (
 from vakr.config import project
 from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_config
 from vakr.domain.enums import ReachabilityStrategy
+from vakr.domain.targets import DEFAULT_DENIED, TargetPolicy
 from vakr.logic.icmp import DEFAULT_POLICY
 from vakr.ports.icmp import ProbeRequest
 
@@ -59,7 +61,8 @@ def test_packaged_defaults_are_appendix_e_and_match_the_code() -> None:
         None
     """
     settings = settings_from_config(EffectiveConfig(project.catalog().defaults()))
-    assert settings == IcmpSettings()
+    assert replace(settings, targets=None) == IcmpSettings()
+    assert settings.targets == TargetPolicy.parse([], DEFAULT_DENIED)  # SEC-015: loopback refused
     assert (settings.probes, settings.spacing_s, settings.timeout_s) == (5, 0.2, 1.0)
     assert settings.policy == DEFAULT_POLICY
     assert settings.max_in_flight == 1024

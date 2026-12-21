@@ -2,15 +2,16 @@
 
 Every scheduled slot leaves a ``DevicePoll`` record (SCHED-012, SCHED-017),
 so the scheduler's punctuality is measured from the records themselves:
-start offset = ``started_at - scheduled_at``. A slot counts toward the
-on-time share when its device was healthy (``unhealthy_reason`` is
-``None``); it is on time when it started within ±5 s, and a healthy slot
-that never started (not attempted, or skipped because the previous poll
-overran) counts against the share. Collector capacity is exactly what the
-criterion tests, so collector-side misses are never excluded.
+start offset = ``started_at - scheduled_at``. Every slot of every device
+that vakr polls counts toward the on-time share, whatever the device's
+health, Maintenance included (E.51). The one slot left out is one the
+scheduler skipped because the same device's previous poll was still
+running (``MISSED_OVERRUN``, SCHED-012). A slot that was not attempted
+for lack of capacity counts against the share: collector capacity is what
+the criterion tests.
 
 Dependencies:
-    vakr.domain: Poll execution states and quality flags.
+    vakr.domain: Poll execution states.
     vakr.ports.telemetry.acceptance: ``PollMark``.
     vakr.query.acceptance_drift, acceptance_limits, acceptance_views.
 
@@ -19,9 +20,9 @@ Safety:
 
 Example:
     >>> from vakr.domain.quality import Quality
-    >>> m = PollMark(0, 60, PollExecution.COMPLETE, Quality.MAINTENANCE, 0, 1)
-    >>> unhealthy_reason(m, None)
-    'maintenance'
+    >>> m = PollMark(0, 60, PollExecution.MISSED_OVERRUN, Quality.NOT_ATTEMPTED, None, None)
+    >>> left_out(m)
+    'previous_poll_running'
 """
 
 from collections import Counter
@@ -31,7 +32,6 @@ from datetime import UTC, datetime
 from itertools import pairwise
 
 from vakr.domain.enums import PollExecution
-from vakr.domain.quality import Quality
 from vakr.ports.telemetry.acceptance import PollMark
 from vakr.query.acceptance_drift import DayTally, phase_error
 from vakr.query.acceptance_limits import (
@@ -41,78 +41,25 @@ from vakr.query.acceptance_limits import (
 )
 from vakr.query.acceptance_views import Overlap
 
-_DEVICE_TROUBLE = (PollExecution.PARTIAL, PollExecution.FAILED)
-_DEGRADED, _MAINTENANCE = int(Quality.COLLECTOR_DEGRADED), int(Quality.MAINTENANCE)
-_BITS: dict[Quality, int] = {}
-
-
-def _has(quality: Quality, bit: int) -> bool:
-    """Tell whether flags hold a bit, without ``IntFlag`` arithmetic per poll.
-
-    A week holds a million polls with a handful of distinct flag values, and
-    ``Flag.__and__`` costs more than the rest of the tally.
-
-    Args:
-        quality: The flags.
-        bit: One flag as an integer.
-
-    Returns:
-        bool: Whether the bit is set.
-
-    Raises:
-        None
-    """
-    value = _BITS.get(quality)
-    if value is None:
-        value = _BITS.setdefault(quality, int(quality))
-    return bool(value & bit)
-
-
 MAX_OVERLAP_ROWS = 100
 """Overlaps listed per collector; every one is counted."""
 
 
-def device_trouble(mark: PollMark) -> bool:
-    """Tell whether a poll that ran shows the device, not the collector, in trouble.
-
-    Args:
-        mark: A poll.
-
-    Returns:
-        bool: Partial or failed without ``COLLECTOR_DEGRADED``, or longer than its interval.
-
-    Raises:
-        None
-    """
-    if mark.execution in _DEVICE_TROUBLE and not _has(mark.quality, _DEGRADED):
-        return True
-    if mark.started_us is None or mark.completed_us is None:
-        return False
-    return mark.completed_us - mark.started_us > mark.interval_s * US
-
-
-def unhealthy_reason(mark: PollMark, previous: PollMark | None) -> str | None:
-    """Return why a slot's device was not healthy (E.35), or ``None`` when it was.
+def left_out(mark: PollMark) -> str | None:
+    """Return why a slot is left out of the on-time share (E.51), or ``None`` when it counts.
 
     Args:
         mark: The slot's record.
-        previous: The device's latest earlier poll that started, if any.
 
     Returns:
-        str | None: ``maintenance``, ``device_trouble``, ``previous_poll_trouble``, or ``None``.
+        str | None: ``previous_poll_running`` for a slot skipped because the
+        device's previous poll was still running (SCHED-012), else ``None``.
 
     Raises:
         None
     """
-    if _has(mark.quality, _MAINTENANCE):
-        return "maintenance"
-    if mark.started_us is not None and device_trouble(mark):
-        return "device_trouble"
-    recent = previous is not None and (
-        mark.scheduled_us - previous.scheduled_us <= 2 * mark.interval_s * US
-    )
-    if recent and previous is not None and device_trouble(previous):
-        return "previous_poll_trouble"
+    if mark.execution is PollExecution.MISSED_OVERRUN:
+        return "previous_poll_running"
     return None
 
 
@@ -122,13 +69,13 @@ class ScheduleTally:
 
     Attributes:
         records: Poll records seen.
-        healthy: Healthy-device slots.
+        counted: Slots that count toward the on-time share.
         on_time: Of those, started within the tolerance.
         late: Started outside it.
         missed: Never started.
-        excluded: Unhealthy slots by reason.
+        excluded: Slots left out, by reason.
         intervals: Records by effective interval.
-        offsets_ok: Healthy slots at the reference interval, or not.
+        offsets_ok: Counted slots at the reference interval, or not.
         overlaps: Overlapping polls.
         overlap_rows: The first overlaps.
         duplicates: Slots recorded twice.
@@ -138,7 +85,7 @@ class ScheduleTally:
     """
 
     records: int = 0
-    healthy: int = 0
+    counted: int = 0
     on_time: int = 0
     late: int = 0
     missed: int = 0
@@ -185,7 +132,7 @@ class ScheduleTally:
             if mark.interval_s != anchor[1]:
                 anchor = (mark.scheduled_us, mark.interval_s)
             self._overlap(name, previous, mark)
-            self._slot(mark, previous, anchor, reference_s)
+            self._slot(mark, anchor, reference_s)
             if mark.started_us is not None:
                 previous = mark
 
@@ -212,14 +159,11 @@ class ScheduleTally:
                 ms = (previous.completed_us - mark.started_us) / 1_000
                 self.overlap_rows.append(Overlap(name, at, ms))
 
-    def _slot(
-        self, mark: PollMark, previous: PollMark | None, anchor: tuple[int, int], reference_s: int
-    ) -> None:
-        """Count one slot toward the on-time share, or as excluded.
+    def _slot(self, mark: PollMark, anchor: tuple[int, int], reference_s: int) -> None:
+        """Count one slot toward the on-time share, or as left out.
 
         Args:
             mark: The slot's record.
-            previous: The device's latest earlier poll that started.
             anchor: The device's reference slot and interval for phase.
             reference_s: The reference interval.
 
@@ -229,11 +173,11 @@ class ScheduleTally:
         Raises:
             None
         """
-        reason = unhealthy_reason(mark, previous)
+        reason = left_out(mark)
         if reason is not None:
             self.excluded[reason] += 1
             return
-        self.healthy += 1
+        self.counted += 1
         self.offsets_ok[mark.interval_s == reference_s] += 1
         if mark.started_us is None:
             self.missed += 1

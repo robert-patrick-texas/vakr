@@ -114,7 +114,8 @@ def list_rows(
             InterfaceListRow(
                 interface_ref(index, i),
                 interface_row(i, states.get(i.id), position, down.get(i.id),
-                              ping=pinged(index.devices.get(i.device_id))),
+                              ping=pinged(index.devices.get(i.device_id)),
+                              freshness=settings.freshness),
                 i.addresses,
                 i.if_index,
                 i.annotation.display_rank,

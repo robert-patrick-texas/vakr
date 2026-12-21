@@ -3,9 +3,9 @@
 Known answers from constructed poll records: an on-time week passes; 2%
 late fails the 99% share; an overlap and a slot recorded twice fail;
 start offsets that grow 200 ms a day fail drift while still inside ±5 s;
-and the healthy-device definition leaves out maintenance and device
-trouble but never the collector's own misses. One test runs the whole
-service over the reference adapters.
+and every slot counts, Maintenance and device trouble included, except one
+skipped because the device's previous poll was still running (E.51). One
+test runs the whole service over the reference adapters.
 
 Dependencies:
     pytest; tests.unit.query.acceptance_testkit; vakr.query.acceptance_*.
@@ -108,7 +108,7 @@ def tally_of(*devices: list[PollMark], days: float = 8) -> CollectorSchedule:
 
 
 def test_mvp_acc01_on_time_week_passes() -> None:
-    """MVP-ACC-01: every healthy-device poll on time over 8 days, no drift: pass.
+    """MVP-ACC-01: every poll on time over 8 days, no drift: pass.
 
     Args:
         None
@@ -120,7 +120,7 @@ def test_mvp_acc01_on_time_week_passes() -> None:
         None
     """
     section = tally_of(marks(8), marks(8, lambda k: 150_000 + (k % 7) * 1_000))
-    assert section.healthy == section.on_time == 2 * 8 * DAY_SLOTS
+    assert section.counted == section.on_time == 2 * 8 * DAY_SLOTS
     assert section.on_time_share == 1.0
     assert section.offset_p50_ms == 156.0  # nearest rank: the slower device's largest offset
     assert section.slots_without_record == 0
@@ -144,7 +144,7 @@ def test_mvp_acc01_two_percent_late_fails_the_share() -> None:
     late = marks(8, lambda k: 6 * US if k % 50 == 0 else 200_000)
     section = tally_of(late)
     assert section.late == 8 * DAY_SLOTS // 50 + 1
-    assert section.on_time_share == section.on_time / section.healthy < 0.99
+    assert section.on_time_share == section.on_time / section.counted < 0.99
     assert check(section, "on_time") is Verdict.FAIL
     assert section.offset_max_ms == 6_000.0
     assert section.verdict is Verdict.FAIL
@@ -174,7 +174,7 @@ def test_mvp_acc01_overlap_and_double_record_fail() -> None:
     assert section.overlap_rows[0].device == "r0"
     assert section.overlap_rows[0].overlap_ms == 1_000.0
     assert check(section, "overlap") is Verdict.FAIL
-    assert section.excluded == {"device_trouble": 1, "previous_poll_trouble": 1}
+    assert section.excluded == {}  # a long poll is no reason to leave a slot out (E.51)
 
 
 def test_mvp_acc01_slow_climb_is_drift_although_on_time() -> None:
@@ -216,8 +216,11 @@ def test_mvp_acc01_slot_phase_drift_is_drift() -> None:
     assert check(section, "drift") is Verdict.FAIL
 
 
-def test_mvp_acc01_healthy_devices_exclude_device_trouble_not_collector_misses() -> None:
-    """E.35 healthy device: maintenance and device trouble are left out; capacity misses count.
+def test_mvp_acc01_every_poll_counts_except_a_slot_skipped_for_an_overrun() -> None:
+    """MVP-ACC-01 by E.51 (E.50 #28): device trouble, Maintenance and capacity misses all count.
+
+    Only a slot that the scheduler skipped because the device's previous poll
+    was still running (``MISSED_OVERRUN``, SCHED-012) is left out.
 
     Args:
         None
@@ -229,15 +232,18 @@ def test_mvp_acc01_healthy_devices_exclude_device_trouble_not_collector_misses()
         None
     """
     states = {10: PollExecution.FAILED, 20: PollExecution.PARTIAL, 30: PollExecution.NOT_ATTEMPTED,
-              40: PollExecution.FAILED}  # fmt: skip
+              40: PollExecution.FAILED, 60: PollExecution.MISSED_OVERRUN}  # fmt: skip
     flags = {30: Quality.NOT_ATTEMPTED | Quality.COLLECTOR_DEGRADED,
-             40: Quality.COLLECTOR_DEGRADED, 50: Quality.MAINTENANCE}  # fmt: skip
+             40: Quality.COLLECTOR_DEGRADED, 50: Quality.MAINTENANCE,
+             60: Quality.NOT_ATTEMPTED}  # fmt: skip
     device = marks(1, execution=lambda k: states.get(k, PollExecution.COMPLETE),
-                   quality=lambda k: flags.get(k, Quality.NONE))  # fmt: skip
+                   quality=lambda k: flags.get(k, Quality.NONE),
+                   duration_us=lambda k: 70 * US if k == 59 else 3 * US)  # fmt: skip
     section = tally_of(device, days=1)
-    assert section.excluded == {"device_trouble": 2, "maintenance": 1, "previous_poll_trouble": 2}
-    assert section.missed == 1
-    assert section.healthy == DAY_SLOTS - 5
+    assert section.excluded == {"previous_poll_running": 1}
+    assert section.missed == 1  # the slot not attempted for capacity counts against vakr
+    assert section.counted == DAY_SLOTS - 1
+    assert section.on_time == DAY_SLOTS - 2
     assert check(section, "drift") is Verdict.INCOMPLETE
     assert section.verdict is Verdict.INCOMPLETE
 

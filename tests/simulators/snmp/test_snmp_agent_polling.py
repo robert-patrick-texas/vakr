@@ -1,5 +1,8 @@
 """SNMP-T03..T05, SNMP-T07, SNMP-T08, SNMP-T10, SNMP-T12: polling against the fault agent.
 
+The last scenario shows that the resolved credential sets the session's
+SNMP version (SNMP-001, E.51).
+
 Each scenario runs vakr's real PySNMP adapter, discovery, and Stage 1/2
 collectors against the in-process agent, which records every request and
 misbehaves on cue. The agent's clock is a ``ManualClock``, so counter
@@ -26,7 +29,7 @@ from vakr.collectors.snmp import InterfacePlan, PollPlan, plan_from_discovery, p
 from vakr.collectors.snmp.poll import snmp_state
 from vakr.discovery import discover
 from vakr.discovery.mib import IFX_COLUMNS, SYS_UPTIME
-from vakr.domain.enums import CounterFamily, SnmpState
+from vakr.domain.enums import CounterFamily, SnmpState, SnmpVersion
 from vakr.domain.quality import Quality
 from vakr.ports.clock import ManualClock
 
@@ -301,3 +304,40 @@ def test_snmp_t12_slow_agent_does_not_block_the_event_loop() -> None:
             return lag
 
     assert asyncio.run(scenario()) < 0.1
+
+
+def test_snmp_001_the_credential_decides_the_session_version() -> None:
+    """SNMP-001, E.51 #7: a target set for SNMPv3 that names an SNMPv2c credential polls v2c.
+
+    No session is refused for the version that an older description of the
+    credential gave its target.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> tuple[SnmpVersion, bool]:
+        """Open a session whose target says SNMPv3, and read the uptime.
+
+        Args:
+            None
+
+        Returns:
+            tuple[SnmpVersion, bool]: The session's version, and whether the GET completed.
+
+        Raises:
+            None
+        """
+        async with lab([router(1)]) as sim:
+            target = replace(sim.target("rtr-sim-001"), version=SnmpVersion.V3)
+            async with sim.factory.open(target, FAST) as session:
+                result = await session.get([SYS_UPTIME])
+                return session.target.version, result.complete
+
+    assert asyncio.run(scenario()) == (SnmpVersion.V2C, True)

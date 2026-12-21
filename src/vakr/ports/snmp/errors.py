@@ -59,17 +59,17 @@ class SnmpErrorKind(StrEnum):
     LIMIT = "limit"  # a configured bound stopped a walk
     ABANDONED = "abandoned"  # not sent: the agent stopped answering earlier in the request
     RESOLUTION = "resolution"  # the DNS name did not resolve (9.11)
-    CREDENTIAL = "credential"  # the credential could not be resolved
-    UNSUPPORTED = "unsupported"  # e.g. SNMPv3, which the MVP does not poll
+    CREDENTIAL = "credential"  # not resolved, or refused by the agent's USM (E.51)
     TRANSPORT = "transport"  # the collector could not open or use its socket
+    REFUSED = "refused"  # the target guardrails refuse the address (SEC-015, E.51)
 
 
 COLLECTOR_SIDE = frozenset(
     {
         SnmpErrorKind.RESOLUTION,
         SnmpErrorKind.CREDENTIAL,
-        SnmpErrorKind.UNSUPPORTED,
         SnmpErrorKind.TRANSPORT,
+        SnmpErrorKind.REFUSED,
     }
 )
 """Failures before any request reached the agent: never evidence about the target."""
@@ -99,8 +99,8 @@ class SnmpError:
             None
 
         Returns:
-            bool: True for resolution, credential, unsupported, and
-            transport failures.
+            bool: True for resolution, credential, unsupported, transport,
+            and refused-target failures.
 
         Raises:
             None

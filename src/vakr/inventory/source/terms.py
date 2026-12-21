@@ -1,7 +1,7 @@
 """What the configuration and the person who ran a command say of a plan (E.43).
 
 Dependencies:
-    vakr.inventory.guardrails: The networks that vakr may poll (15.5).
+    vakr.domain.targets: The networks that vakr may poll (15.5).
 
 Safety:
     Holds the name of a credential, never the secret (SEC-001).
@@ -13,7 +13,7 @@ Example:
 
 from dataclasses import dataclass, field
 
-from vakr.inventory.guardrails import TargetPolicy
+from vakr.domain.targets import TargetPolicy
 
 
 @dataclass(frozen=True, slots=True)

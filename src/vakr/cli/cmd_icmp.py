@@ -92,7 +92,7 @@ def configured_settings() -> IcmpSettings:
     """
     try:
         config = load_effective_config(InstallPaths.from_environment().config_dir, strict=False)
-        return settings_from_config(config)
+        return settings_from_config(config, guarded=False)  # the fixed rules only (E.51)
     except OSError, ValueError:
         return IcmpSettings()
 

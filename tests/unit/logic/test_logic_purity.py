@@ -38,7 +38,9 @@ ALLOWED_IMPORTS = {
     "math",
     "re",
     "vakr.domain.enums",
+    "vakr.domain.lifecycle",  # the transition record the metadata port stores (LIFE-006)
     "vakr.domain.quality",
+    "vakr.domain.state",  # the freshness rule, one copy (TIME-006, E.51)
     "vakr.logic",
 }
 FORBIDDEN_CALLS = {"now", "utcnow", "today", "time", "monotonic", "perf_counter", "open", "print"}

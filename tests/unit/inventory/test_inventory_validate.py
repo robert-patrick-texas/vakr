@@ -25,9 +25,9 @@ from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.ids import DeviceId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED, Device, Site
 from vakr.domain.region_tree import RegionTree
+from vakr.domain.targets import DEFAULT_DENIED, TargetPolicy, target_problem
 from vakr.inventory.errors import InventoryError, render_issues
 from vakr.inventory.files import inventory_path, read_inventory
-from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy, target_problem
 from vakr.inventory.model import InventoryFile
 from vakr.inventory.parse import parse_document
 from vakr.inventory.snapshot import EMPTY, Snapshot, StoredDevice

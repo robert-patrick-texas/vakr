@@ -8,8 +8,9 @@ TimescaleDB, and ClickHouse report the same state for the same data:
   collector never made says nothing about the target (invariant 2);
 - the *latest* observation has the greatest ``(timestamp, observation_id)``,
   so equal timestamps resolve the same way everywhere;
-- freshness uses the effective interval of the device's latest poll, or of
-  the sample's own poll for interfaces, else the 60 s default (E.3).
+- the effective interval is the device's latest poll's, or the sample's own
+  poll's for interfaces, else the 60 s default; the query layer judges
+  freshness from it and the age with ``FreshnessRule`` (E.3).
 
 Dependencies:
     vakr.domain.state: The read models and freshness rule.
@@ -38,7 +39,6 @@ from vakr.domain.state import (
     DEFAULT_EFFECTIVE_INTERVAL_S,
     CurrentDeviceState,
     CurrentInterfaceState,
-    freshness_at,
 )
 from vakr.domain.timestamps import require_utc
 
@@ -131,7 +131,6 @@ def build_device_state(
         collector_id=collector_id,
         observed_at=observed_at,
         age=now - observed_at,
-        freshness=freshness_at(now - observed_at, interval),
         effective_interval_s=interval,
         quality=quality,
         icmp=icmp,
@@ -165,7 +164,6 @@ def build_interface_state(
         collector_id=observation.collector_id,
         observed_at=observation.timestamp,
         age=age,
-        freshness=freshness_at(age, interval),
         effective_interval_s=interval,
         quality=observation.quality,
         observation=observation,

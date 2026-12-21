@@ -96,11 +96,13 @@ def apply_stage1_status(
                 continue  # discovery lost it after this Stage 1: its decision stands
             evidence = InterfaceEvidence(item.at, LifecycleSource.STAGE1, True,
                                          item.admin_status, item.oper_status)  # fmt: skip
-            record = apply_evidence(current_record(stored), evidence, stale_after).record
+            update = apply_evidence(current_record(stored), evidence, stale_after)
+            record = update.record
             if record.state is not stored.lifecycle:
                 uow.interfaces.set_lifecycle(stored.id, record.state,
                                              expected_version=stored.version, at=item.at,
-                                             inactive_since=record.inactive_since)  # fmt: skip
+                                             inactive_since=record.inactive_since,
+                                             transitions=update.transitions)  # fmt: skip
                 changed += 1
         uow.commit()
     return changed

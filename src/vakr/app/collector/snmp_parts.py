@@ -3,9 +3,11 @@
 Kept apart from ``vakr.app.collector.snmp_step`` so each rule is small and
 testable on its own:
 
-* ``snmp_target`` builds the agent address from the device record; a device
-  without a credential reference is a collector-side configuration gap
-  (``CREDENTIAL``), never a device fault (invariant 2);
+* ``snmp_target`` builds the agent's target from the device record, through
+  ``SnmpConfig.target`` (E.51), in a worker thread when it reads the
+  credential's port and context; a device without a credential reference is a
+  collector-side configuration gap (``CREDENTIAL``), never a device fault
+  (invariant 2);
 * ``split_eligible`` picks the interfaces Stage 2 samples: policy collects
   them, Stage 1 found them up/up *now* (SNMP-006, ADR-005), and their
   persistent identity is resolved. An up/up interface without one is counted
@@ -27,8 +29,10 @@ Example:
     'partial'
 """
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 
 from vakr.app.collector.plans import EMPTY_PLAN
 from vakr.collectors.snmp import (
@@ -39,6 +43,7 @@ from vakr.collectors.snmp import (
     Stage2Result,
     build_snmp_device_observation,
 )
+from vakr.collectors.snmp.config import SnmpConfig, SummaryLookup
 from vakr.domain.enums import SnmpState, SnmpVersion, UptimeContinuity
 from vakr.domain.errors import ValidationError
 from vakr.domain.inventory import Device
@@ -74,12 +79,16 @@ class Stage1Detail:
     max_varbinds: int
 
 
-def snmp_target(device: Device, port: int) -> SnmpTarget:
-    """Build the SNMP target of a device.
+async def snmp_target(
+    device: Device, config: SnmpConfig, lookup: SummaryLookup | None
+) -> SnmpTarget:
+    """Build the SNMP target of a device (E.51).
 
     Args:
         device: The inventory record.
-        port: ``snmp.port``.
+        config: ``[snmp]``: the default port and this collector's source addresses.
+        lookup: Describes the credential without its secrets; it reads a file,
+            so it runs in a worker thread. ``None`` for no description.
 
     Returns:
         SnmpTarget: The agent, naming the credential by reference.
@@ -91,8 +100,10 @@ def snmp_target(device: Device, port: int) -> SnmpTarget:
     if device.credential_ref is None:
         what = f"device {device.name} has no SNMP credential; set one or use icmp_only"
         raise SnmpSessionError(SnmpError(SnmpErrorKind.CREDENTIAL, what))
+    build = partial(config.target, device.poll_address, device.credential_ref,
+                    device.address_family, lookup=lookup)  # fmt: skip
     try:
-        return SnmpTarget(device.poll_address, device.credential_ref, port, device.address_family)
+        return build() if lookup is None else await asyncio.to_thread(build)
     except ValidationError as exc:
         raise SnmpSessionError(SnmpError(SnmpErrorKind.TRANSPORT, str(exc))) from None
 

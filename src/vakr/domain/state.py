@@ -23,10 +23,14 @@ Dependencies:
 Safety:
     Read models hold UUIDs and values only; never backend row IDs (API-002).
 
+The freshness rule (E.3, TIME-006) lives here, once: ``FreshnessRule``, with
+``freshness.stale_multiplier`` and ``freshness.min_margin`` as its settings.
+Every view, the E.2 status, and the collector health check judge with it.
+
 Example:
     >>> from datetime import timedelta
-    >>> stale_after(60), freshness_at(timedelta(seconds=151), 60)
-    (datetime.timedelta(seconds=150), <Freshness.STALE: 'stale'>)
+    >>> FreshnessRule().threshold_s(60), FreshnessRule().judge(timedelta(seconds=151), 60)
+    (150.0, <Freshness.STALE: 'stale'>)
 """
 
 from dataclasses import dataclass
@@ -57,12 +61,14 @@ from vakr.domain.timestamps import require_utc
 
 __all__ = [
     "DEFAULT_EFFECTIVE_INTERVAL_S",
+    "DEFAULT_FRESHNESS",
     "DEFAULT_PAGE_LIMIT",
     "MAX_PAGE_LIMIT",
     "MAX_SERIES_POINTS",
     "ROLLUP_BUCKET_SECONDS",
     "CurrentDeviceState",
     "CurrentInterfaceState",
+    "FreshnessRule",
     "Metric",
     "Page",
     "PageRequest",
@@ -71,58 +77,95 @@ __all__ = [
     "SeriesPoint",
     "SeriesResolution",
     "TimeWindow",
-    "freshness_at",
-    "stale_after",
 ]
 
 DEFAULT_EFFECTIVE_INTERVAL_S = 60
 """Interval assumed for freshness when no poll record says otherwise (E.3)."""
 
 
-def stale_after(effective_interval_s: int) -> timedelta:
-    """Return the age beyond which data is stale (Appendix E.3).
+STALE_MULTIPLIER = 2.5
+"""``freshness.stale_multiplier`` default (E.3)."""
+STALE_MIN_MARGIN_S = 30.0
+"""``freshness.min_margin`` default in seconds (E.3)."""
 
-    ``max(2.5 x interval, interval + 30 s)``: one late or missed poll does
-    not make data stale; two do.
 
-    Args:
-        effective_interval_s: Effective poll interval in seconds.
+@dataclass(frozen=True, slots=True)
+class FreshnessRule:
+    """When an observation stops counting as current (E.3, TIME-005, TIME-006).
 
-    Returns:
-        timedelta: The staleness threshold (150 s at the 60 s default).
+    Data is stale when its age exceeds ``max(multiplier x interval, interval +
+    min_margin_s)``: 150 s at the 60 s default, so one late or missed poll
+    passes and two do not. A negative age (a future timestamp) is never stale
+    (E.17 #14).
 
-    Raises:
-        None
+    Attributes:
+        multiplier: ``freshness.stale_multiplier``, 1 to 10.
+        min_margin_s: ``freshness.min_margin`` in seconds, 0 to 600.
     """
-    return max(
-        timedelta(seconds=effective_interval_s * 2.5), timedelta(seconds=effective_interval_s + 30)
-    )
+
+    multiplier: float = STALE_MULTIPLIER
+    min_margin_s: float = STALE_MIN_MARGIN_S
+
+    def __post_init__(self) -> None:
+        """Validate the rule.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            ValidationError: If a setting is outside its range.
+        """
+        if not 1 <= self.multiplier <= 10:
+            raise ValidationError("the stale multiplier must be 1 to 10", field="multiplier")
+        if not 0 <= self.min_margin_s <= 600:
+            raise ValidationError("the minimum margin must be 0 to 600 s", field="min_margin_s")
+
+    def threshold_s(self, interval_s: float) -> float:
+        """Return the age in seconds beyond which data is stale.
+
+        Args:
+            interval_s: Effective poll interval in seconds.
+
+        Returns:
+            float: ``max(multiplier x interval, interval + min_margin_s)``.
+
+        Raises:
+            ValueError: If the interval is not positive.
+        """
+        if interval_s <= 0:
+            raise ValueError("interval_s must be positive")
+        return max(self.multiplier * interval_s, interval_s + self.min_margin_s)
+
+    def judge(self, age: timedelta, interval_s: float) -> Freshness:
+        """Classify an observation's age as fresh or stale.
+
+        Args:
+            age: Time since the observation; negative when its clock ran ahead.
+            interval_s: Effective poll interval in seconds.
+
+        Returns:
+            Freshness: ``STALE`` when ``age`` exceeds the threshold; an age
+            exactly at it is still fresh.
+
+        Raises:
+            ValueError: If the interval is not positive.
+        """
+        stale = age.total_seconds() > self.threshold_s(interval_s)
+        return Freshness.STALE if stale else Freshness.FRESH
 
 
-def freshness_at(age: timedelta, effective_interval_s: int) -> Freshness:
-    """Classify an observation age as fresh or stale (TIME-005, TIME-006).
-
-    Args:
-        age: Time since the observation.
-        effective_interval_s: Effective poll interval in seconds.
-
-    Returns:
-        Freshness: ``STALE`` when ``age`` exceeds ``stale_after``.
-
-    Raises:
-        None
-    """
-    return Freshness.STALE if age > stale_after(effective_interval_s) else Freshness.FRESH
+DEFAULT_FRESHNESS = FreshnessRule()
+"""E.3's rule with its defaults."""
 
 
-def _require_state(
-    observed_at: datetime, freshness: Freshness, interval: int, quality: Quality
-) -> None:
+def _require_state(observed_at: datetime, interval: int, quality: Quality) -> None:
     """Check the fields both current-state models share.
 
     Args:
         observed_at: Time of the newest evidence.
-        freshness: Freshness classification.
         interval: Effective interval used for freshness.
         quality: Quality of the evidence.
 
@@ -133,7 +176,6 @@ def _require_state(
         ValidationError: If a field breaks its rule.
     """
     require_utc(observed_at, "observed_at")
-    require_enum(freshness, Freshness, "freshness")
     require_int(interval, "effective_interval_s", minimum=1)
     require_enum(quality, Quality, "quality")
 
@@ -146,8 +188,8 @@ class CurrentDeviceState:
         device_id: The device.
         collector_id: The collector whose evidence this is.
         observed_at: Time of the newest valid ICMP or SNMP observation.
-        age: ``now - observed_at`` at query time (negative if clocks disagree).
-        freshness: Fresh or stale per Appendix E.3.
+        age: ``now - observed_at`` at query time (negative if clocks disagree); the
+            query layer judges its freshness with ``FreshnessRule`` (E.3, TIME-005).
         effective_interval_s: Interval used for freshness (from ``poll``, else 60).
         quality: Union of the quality of ``icmp`` and ``snmp``.
         icmp: Latest valid ICMP observation, if any.
@@ -159,7 +201,6 @@ class CurrentDeviceState:
     collector_id: CollectorId
     observed_at: datetime
     age: timedelta
-    freshness: Freshness
     effective_interval_s: int
     quality: Quality
     icmp: IcmpObservation | None
@@ -180,7 +221,7 @@ class CurrentDeviceState:
         """
         require_uuid(self.device_id, "device_id")
         require_uuid(self.collector_id, "collector_id")
-        _require_state(self.observed_at, self.freshness, self.effective_interval_s, self.quality)
+        _require_state(self.observed_at, self.effective_interval_s, self.quality)
         require_instance(self.icmp, IcmpObservation, "icmp", optional=True)
         require_instance(self.snmp, SnmpDeviceObservation, "snmp", optional=True)
         require_instance(self.poll, DevicePoll, "poll", optional=True)
@@ -197,8 +238,7 @@ class CurrentInterfaceState:
         device_id: Its device.
         collector_id: The collector whose evidence this is.
         observed_at: Time of the sample.
-        age: ``now - observed_at`` at query time.
-        freshness: Fresh or stale per Appendix E.3.
+        age: ``now - observed_at`` at query time; judged with ``FreshnessRule``.
         effective_interval_s: Interval used for freshness (from the sample's poll, else 60).
         quality: Quality of the sample.
         observation: The sample itself.
@@ -209,7 +249,6 @@ class CurrentInterfaceState:
     collector_id: CollectorId
     observed_at: datetime
     age: timedelta
-    freshness: Freshness
     effective_interval_s: int
     quality: Quality
     observation: InterfaceObservation
@@ -228,5 +267,5 @@ class CurrentInterfaceState:
         """
         for name in ("interface_id", "device_id", "collector_id"):
             require_uuid(getattr(self, name), name)
-        _require_state(self.observed_at, self.freshness, self.effective_interval_s, self.quality)
+        _require_state(self.observed_at, self.effective_interval_s, self.quality)
         require_instance(self.observation, InterfaceObservation, "observation")

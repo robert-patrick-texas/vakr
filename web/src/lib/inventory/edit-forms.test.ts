@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiFailure } from '#lib/api/errors.ts';
 import type { DeviceRecordOut } from '#lib/api/types.ts';
 import {
+	credentialKind,
 	deviceDraft,
 	emptyDevice,
 	refusalOf,
@@ -76,6 +77,19 @@ describe('27.4: device bodies', () => {
 		expect(toDevicePatch(before, before, 3)).toEqual({ version: 3 });
 		const now = { ...before, interval: '', tags: 'wan', comment: ' lab ' };
 		expect(toDevicePatch(now, before, 3)).toEqual({ version: 3, interval: null, tags: ['wan'] });
+	});
+});
+
+describe('SNMP-016, E.51: the credential’s kind, never a secret', () => {
+	const listed = [
+		{ name: 'core-v3', version: '3', security_level: 'authPriv', port: 1161, context: 'vlan-10' },
+		{ name: 'edge-v2c', version: '2c', security_level: null, port: null, context: null }
+	];
+	it('names SNMPv3 with its level, SNMPv2c alone, and nothing for an unknown name', () => {
+		expect(credentialKind(listed, ' core-v3 ')).toBe('SNMPv3, authPriv');
+		expect(credentialKind(listed, 'edge-v2c')).toBe('SNMPv2c');
+		expect(credentialKind(listed, 'absent')).toBeNull();
+		expect(credentialKind([], '')).toBeNull();
 	});
 });
 

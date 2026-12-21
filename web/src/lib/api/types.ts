@@ -43,6 +43,7 @@ export type DeviceCreate = Schemas['DeviceCreate'];
 export type DeviceMove = Schemas['DeviceMove'];
 export type DevicePatch = Schemas['DevicePatch'];
 export type DeviceRecordOut = Schemas['DeviceRecordOut'];
+export type CredentialOut = Schemas['CredentialOut'];
 export type WidgetView = Schemas['WidgetView'];
 export type CollectorHealth = Schemas['CollectorHealthView'];
 export type CollectorOut = Schemas['CollectorOut'];

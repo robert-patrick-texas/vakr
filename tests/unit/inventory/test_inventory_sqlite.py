@@ -29,8 +29,8 @@ from vakr.adapters.sqlite.metadata import (
 from vakr.domain.enums import ReconcileOutcome
 from vakr.domain.ids import CollectorId, new_id
 from vakr.domain.paging import PageRequest
+from vakr.domain.targets import TargetPolicy
 from vakr.inventory.apply import apply_inventory
-from vakr.inventory.guardrails import TargetPolicy
 from vakr.inventory.parse import parse_document
 from vakr.inventory.reads import device_interfaces, open_reviews
 from vakr.inventory.service import InventoryService

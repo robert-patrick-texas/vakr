@@ -43,6 +43,8 @@ from vakr.api.app import create_app
 from vakr.app.api.build import build_parts
 from vakr.app.collector.service import CollectorService
 from vakr.auth import Passwords
+from vakr.config.loader import load_effective_config
+from vakr.config.targets import target_policy
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.users import Role
 from vakr.inventory.validate import Checks
@@ -81,7 +83,8 @@ def test_27_4_a_device_added_through_the_api_is_discovered_and_polled(tmp_path: 
         async with lab([router(1)]) as sim:
             paths = make_root(tmp_path, sim.port)
             api = build_parts(paths, passwords=Passwords(cheap_hasher()))
-            api.context.inventory_checks = lambda: Checks(frozenset({NAME}))
+            lab_targets = target_policy(load_effective_config(paths.config_dir))  # the lab's
+            api.context.inventory_checks = lambda: Checks(frozenset({NAME}), targets=lab_targets)
             client = peer_client(create_app(api.context), Role.ADMIN)
             run = await start(paths, sim)
             store = SqliteTelemetryStore(paths.state_dir / TELEMETRY_FILE)

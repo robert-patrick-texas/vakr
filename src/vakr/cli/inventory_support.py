@@ -150,13 +150,22 @@ def open_store(*, required: bool = True) -> SqliteMetadataStore | None:
         SqliteMetadataStore | None: The store, or ``None`` when absent and not required.
 
     Raises:
-        StorageUnavailableError: If it is missing and required, or cannot be opened.
+        StorageUnavailableError: If it is missing and required, if this account can't look
+            for it, such as in a folder that it can't search (E.50 #30), or if it cannot be
+            opened.
     """
     path = InstallPaths.from_environment().state_dir / METADATA_FILE
-    if not path.exists():
+    try:  # ``exists`` says False for a folder that this account can't search
+        path.stat()
+    except FileNotFoundError:
         if required:
-            raise StorageUnavailableError(f"{path} does not exist; run `vakr db migrate` first")
+            raise StorageUnavailableError(
+                f"{path} does not exist; run `vakr db migrate` first"
+            ) from None
         return None
+    except OSError as exc:  # a plan against no database would be wrong
+        hint = "; run it with sudo" if isinstance(exc, PermissionError) else ""
+        raise StorageUnavailableError(f"{path.parent}: {exc.strerror}{hint}") from None
     try:
         return SqliteMetadataStore(path)
     except (MigrationError, StorageError) as exc:
@@ -247,7 +256,8 @@ def findings_for(inv: InventoryFile, checks: Checks) -> tuple[Findings, list[str
         tuple[Findings, list[str]]: Findings and a note when storage was absent.
 
     Raises:
-        StorageUnavailableError: If the database exists but cannot be opened.
+        StorageUnavailableError: If this account can't search the database's folder, or
+            the database exists but cannot be opened.
     """
     store = open_store(required=False)
     if store is None:

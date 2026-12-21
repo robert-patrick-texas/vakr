@@ -92,7 +92,7 @@ The rule is coarse on purpose: a missed test is worse than a slow run. Only thre
 2. **A test file outside the tools** runs by itself.
 3. **A document** (anything under `docs/`, `web/` or `.github/`, or a Markdown file at the top of the repository) runs the test files that name it.
 
-A name counts as a whole word in the text of any Python file: `fieldkit.toml`, or a module name such as `acc_render`. Three checks then widen the run:
+A name counts as a whole word in the text of any Python file: `fieldkit.toml`, or a module name such as `fieldkit_snmp`. Three checks then widen the run:
 
 - When code that is not a test names the changed file (or, for a tool file, any module of the tool), every test runs. Code in another tool folder runs that tool's tests instead.
 - When a file outside the selection names a selected test file (it imports it), every test runs.

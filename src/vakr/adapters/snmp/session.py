@@ -13,7 +13,7 @@ Dependencies:
 
 Safety:
     A session's ``repr`` names the agent and the credential *name* only.
-    After ``close`` the transport forgets the community and every request
+    After ``close`` the transport forgets the credential and every request
     fails as a collector problem.
 
 Example:
@@ -24,13 +24,32 @@ Example:
 
 import asyncio
 from collections.abc import Sequence
+from typing import Protocol
 
 from vakr.adapters.snmp import getbatch, walking
 from vakr.adapters.snmp.engine import RequestEngine
-from vakr.adapters.snmp.transport import PysnmpTransport
+from vakr.adapters.snmp.pdu import PduTransport
 from vakr.ports.snmp import GetResult, Oid, SnmpStats, SnmpTarget, WalkResult
 
 type PeerKey = tuple[str, int]
+
+
+class Transport(PduTransport, Protocol):
+    """A PDU transport that can drop its credential: SNMPv2c or SNMPv3."""
+
+    def forget(self) -> None:
+        """Drop the credential; later sends fail as a collector problem.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        ...
 
 
 class DeviceLocks:
@@ -103,11 +122,9 @@ class DeviceLocks:
 
 
 class PysnmpSession:
-    """An open SNMPv2c conversation with one agent (``SnmpSession``)."""
+    """An open SNMPv2c or SNMPv3 conversation with one agent (``SnmpSession``)."""
 
-    def __init__(
-        self, target: SnmpTarget, engine: RequestEngine, transport: PysnmpTransport
-    ) -> None:
+    def __init__(self, target: SnmpTarget, engine: RequestEngine, transport: Transport) -> None:
         """Wrap an engine and its transport.
 
         Args:

@@ -23,6 +23,20 @@ const CATALOG_TTL = 5 * 60 * 1000;
 export const CATALOG_PAGE = 500;
 
 /**
+ * The SNMP credentials a device may name, without secrets (admin; E.51).
+ *
+ * @returns Query options; a caller who is not an admin gets an error and no list.
+ */
+export function credentialsQuery() {
+	return {
+		queryKey: ['catalog', 'credentials'] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/credentials')),
+		staleTime: CATALOG_TTL,
+		retry: false
+	};
+}
+
+/**
  * Every site, retired ones included, with code, region, and time zone.
  *
  * @returns Query options.

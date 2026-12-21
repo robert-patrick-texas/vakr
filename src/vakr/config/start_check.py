@@ -240,10 +240,14 @@ def host_notes(config: EffectiveConfig, units: dict[str, Unit]) -> list[str]:
         None
     """
     from vakr.api.settings import api_settings_from_config
+    from vakr.collectors.snmp.config import SOURCE_KEYS
     from vakr.config.api_serve import bind_error
 
     api = api_settings_from_config(config, InstallPaths.from_environment())
     notes = _in_folders(config, HOME + TMP)
+    for key in SOURCE_KEYS.values():  # the collector names a missing one at each poll (E.51)
+        if (address := config.get(key)) and bind_error(address, 0) is not None:
+            notes.append(f"{key}: this host can't use {address} now")
     if _api_unit(units) is not None:
         return notes  # start_problem checked it (E.49 #25)
     if config.get("api.socket_path") and not api.socket_path.parent.is_dir():

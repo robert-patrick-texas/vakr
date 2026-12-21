@@ -23,6 +23,7 @@ from vakr.domain.errors import ConflictError, NotFoundError, ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId, TagId, new_id
 from vakr.domain.inventory import API_MANAGED
 from vakr.domain.paging import PageRequest
+from vakr.domain.targets import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.edits.annotations import AnnotationEditor
 from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
@@ -30,7 +31,6 @@ from vakr.inventory.edits.devices import DeviceEditor
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.records import find_device, find_interface
 from vakr.inventory.errors import InventoryError
-from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
 from vakr.inventory.service import InventoryService
 from vakr.inventory.validate import Checks

@@ -9,8 +9,10 @@ per-device poll p95 well under the 15 s bound of blueprint 4.2.
 
 It takes about half a minute on a 4 vCPU host, mostly in snmpsim, so it is
 opt-in: ``VAKR_SNMP_LOAD=1 uv run pytest tests/simulators/snmp/test_snmp_load.py -s``
-or ``make snmp-load``. The default run covers the same path with 11
-devices (``test_snmpsim_collection.py``).
+or ``make snmp-load``. With ``VAKR_SNMP_LOAD_V3=1`` as well, every device is
+polled with one SNMPv3 authPriv credential (SHA-256 and AES-128, made-up
+passphrases), each in its own context (SNMP-001, E.51). The default run
+covers the same path with 11 devices (``test_snmpsim_collection.py``).
 
 Dependencies:
     tests.simulators.snmp: The dataset, snmpsim runner, and load helper.
@@ -22,6 +24,7 @@ Example:
 import asyncio
 import os
 import platform
+import secrets
 import sys
 from pathlib import Path
 
@@ -30,7 +33,10 @@ import pytest
 from tests.simulators.snmp.iosxe_dataset import device_records, reference_fleet
 from tests.simulators.snmp.loadkit import run_cycle
 from tests.simulators.snmp.simkit import fake_community
-from tests.simulators.snmp.snmpsim_server import snmpsim
+from tests.simulators.snmp.snmpsim_server import V3User, snmpsim
+from vakr.credentials import Secret
+from vakr.credentials.model import SnmpV3Credential
+from vakr.credentials.vocabulary import AuthProtocol, PrivProtocol, SecurityLevel
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("VAKR_SNMP_LOAD") != "1", reason="opt-in load check: set VAKR_SNMP_LOAD=1"
@@ -53,12 +59,21 @@ def test_mvp_fleet_within_one_interval(tmp_path: Path, capsys: pytest.CaptureFix
     fleet = reference_fleet()
     communities = {spec.name: fake_community() for spec in fleet}
     devices = {communities[spec.name]: device_records(spec) for spec in fleet}
-    with snmpsim(tmp_path, devices) as port:
-        report = asyncio.run(run_cycle(port, communities, concurrency=32))
+    users, v3 = (), None
+    if os.environ.get("VAKR_SNMP_LOAD_V3") == "1":
+        auth, priv = (f"load-{secrets.token_hex(8)}" for _ in range(2))
+        users = (V3User("loaduser", auth=("SHA256", auth), priv=("AES128", priv)),)
+        v3 = SnmpV3Credential(
+            "load-v3", "loaduser", SecurityLevel.AUTH_PRIV,
+            AuthProtocol.SHA256, Secret(auth), PrivProtocol.AES128, Secret(priv),
+        )  # fmt: skip
+    with snmpsim(tmp_path, devices, users) as port:
+        report = asyncio.run(run_cycle(port, communities, concurrency=32, v3=v3))
     durations = sorted(report.poll_durations_s)
     with capsys.disabled():
         print(
-            f"\nSNMP load check on {platform.machine()}, {os.cpu_count()} CPUs, "
+            f"\nSNMP load check ({'SNMPv3 authPriv' if v3 else 'SNMPv2c'}) on "
+            f"{platform.machine()}, {os.cpu_count()} CPUs, "
             f"Python {sys.version.split()[0]}: {report.devices} devices, "
             f"{report.interfaces} up/up interfaces sampled; discovery {report.discovery_s:.1f} s, "
             f"poll cycle {report.poll_s:.1f} s; per-device poll p50 "

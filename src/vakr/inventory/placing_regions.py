@@ -38,7 +38,7 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.model import RegionEntry
 from vakr.inventory.ownership import CONF008, NOT_WRITTEN
 from vakr.inventory.places import RegionNames
-from vakr.inventory.placing_match import Matcher, Scope, Spot
+from vakr.inventory.placing_match import Matcher, Scope, Spot, retired_problem
 
 _ROUNDS = MAX_REGION_DEPTH + 2  # one for each level, and one that finds nothing to change
 
@@ -205,7 +205,7 @@ def _check_places(entries: Sequence[RegionEntry], match: Matcher[Region], scope:
         if (first := claimed.setdefault(region.id, at)) != at:
             found.problems.append(Issue(f"{at}.name", f"names the same region as {first}"))
             continue
-        if now is not None and (why := _owner_problem(entry, now, scope)):
+        if now is not None and (why := _owner_problem(now, scope)):
             found.problems.append(Issue(f"{at}.{'uuid' if entry.uuid else 'name'}", why))
         if why := name_problem(region.name, now.name if now else None):
             found.problems.append(Issue(f"{at}.name", why))
@@ -219,11 +219,10 @@ def _check_places(entries: Sequence[RegionEntry], match: Matcher[Region], scope:
                 told.add(why)
 
 
-def _owner_problem(entry: RegionEntry, now: Region, scope: Scope) -> str | None:
+def _owner_problem(now: Region, scope: Scope) -> str | None:
     """Say why an entry may not be a stored region.
 
     Args:
-        entry: The entry.
         now: The region.
         scope: Who places it.
 
@@ -233,9 +232,8 @@ def _owner_problem(entry: RegionEntry, now: Region, scope: Scope) -> str | None:
     Raises:
         None
     """
-    if now.retired and (entry.uuid is None or not scope.importing):  # by UUID: E.50's gaps
-        return (f"region {now.name!r} ({now.id}) has this name and is retired: rename or "
-                "restore it")  # fmt: skip
+    if why := retired_problem("region", now, "its page in the web UI"):  # also by UUID (E.50 #29)
+        return why
     if not scope.importing and now.managed_by != scope.owner:
         return f"region {now.name!r} is {now.managed_by.words}; {CONF008}; {NOT_WRITTEN}"
     return None

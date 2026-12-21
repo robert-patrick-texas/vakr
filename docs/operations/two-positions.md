@@ -33,6 +33,7 @@ Contents:
 | TLS trust | The peer verifies the primary's certificate like any outbound HTTPS. A private CA goes in with `sudo vakr tls trust-ca` on the peer ([updates](updates.md)). |
 | Proxy | `network.https_proxy` and `network.no_proxy` apply, as for self-update. |
 | Release | Both nodes must run the same vakr release: the peer refuses metadata from another schema version. |
+| SNMP source addresses | Each node's own `snmp.source_ipv4` and `snmp.source_ipv6`, in its own `config.toml`, when the host has several network paths. Permit both nodes' addresses in each device's SNMP access list ([SNMP](snmp.md#port-context-and-source-address)). |
 
 Configuration files stay node-local. Copy `/etc/vakr/policies.toml` and any `[interface_classification]` keywords from the primary to the peer, so both classify interfaces the same way, then run `sudo systemctl reload vakr-collector` on the peer to apply them without a restart.
 

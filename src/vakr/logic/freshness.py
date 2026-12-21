@@ -2,13 +2,15 @@
 
 The newest value is not the current state if it is old: a device last seen
 reachable twenty minutes ago is "unknown now", not "up". Freshness derives
-from the effective polling interval (TIME-006). An observation is stale when
+from the effective polling interval (TIME-006) by the one rule,
+``vakr.domain.state.FreshnessRule``: by default an observation is stale when
 its age exceeds ``max(2.5 x interval, interval + 30 s)``, which is 150 s at
-the 60 s default: one late or missed poll is tolerated, two are not.
+the 60 s default.
 
 Dependencies:
     dataclasses, datetime: Immutable result; timezone-aware times.
     vakr.domain.quality: The ``STALE`` flag.
+    vakr.domain.state: The rule and its settings.
 
 Safety:
     Pure: callers pass ``now``. Naive datetimes are refused, because every
@@ -28,9 +30,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from vakr.domain.quality import Quality
-
-STALE_MULTIPLIER = 2.5  # E.3
-STALE_MIN_MARGIN_S = 30.0  # E.3
+from vakr.domain.state import DEFAULT_FRESHNESS, FreshnessRule
 
 
 def require_aware(value: datetime, name: str) -> None:
@@ -48,29 +48,6 @@ def require_aware(value: datetime, name: str) -> None:
     """
     if value.utcoffset() is None:
         raise ValueError(f"{name} must be timezone-aware (UTC)")
-
-
-def stale_threshold_s(
-    interval_s: float,
-    multiplier: float = STALE_MULTIPLIER,
-    min_margin_s: float = STALE_MIN_MARGIN_S,
-) -> float:
-    """Return the age beyond which an observation is stale (E.3).
-
-    Args:
-        interval_s: Effective polling interval in seconds.
-        multiplier: Interval multiple (configurable, TIME-006).
-        min_margin_s: Minimum margin over one interval (configurable).
-
-    Returns:
-        float: ``max(multiplier x interval, interval + min_margin_s)``.
-
-    Raises:
-        ValueError: If the interval is not positive.
-    """
-    if interval_s <= 0:
-        raise ValueError("interval_s must be positive")
-    return max(multiplier * interval_s, interval_s + min_margin_s)
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,8 +71,7 @@ def assess_freshness(
     observed_at: datetime | None,
     now: datetime,
     interval_s: float,
-    multiplier: float = STALE_MULTIPLIER,
-    min_margin_s: float = STALE_MIN_MARGIN_S,
+    rule: FreshnessRule = DEFAULT_FRESHNESS,
 ) -> Freshness:
     """Report the age and freshness of an observation (E.3).
 
@@ -103,8 +79,7 @@ def assess_freshness(
         observed_at: When the observation was made, or None if never.
         now: The current time.
         interval_s: Effective polling interval in seconds.
-        multiplier: Interval multiple (configurable, TIME-006).
-        min_margin_s: Minimum margin over one interval (configurable).
+        rule: The freshness settings (TIME-006); E.3's defaults when omitted.
 
     Returns:
         Freshness: Stale when never observed or when the age exceeds the
@@ -114,7 +89,7 @@ def assess_freshness(
         ValueError: If a datetime is naive or the interval is not positive.
     """
     require_aware(now, "now")
-    threshold = stale_threshold_s(interval_s, multiplier, min_margin_s)
+    threshold = rule.threshold_s(interval_s)
     if observed_at is None:
         return Freshness(None, threshold, True, Quality.STALE)
     require_aware(observed_at, "observed_at")

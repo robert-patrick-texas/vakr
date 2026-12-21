@@ -153,6 +153,7 @@ def _file_owns_something() -> bool:
         bool: ``True`` when a missing file would be a mistake.
 
     Raises:
+        StorageUnavailableError: If this account can't search the database's folder.
         StorageError: If storage can't be read.
     """
     store = open_store(required=False)
@@ -216,6 +217,8 @@ def source_part(config: EffectiveConfig, *, write: bool, yes: bool = False) -> P
         PullError: If the kept bundle can't be used.
         ValueError: When a setting is wrong, or a person didn't agree to a large stop.
         DomainError: If storage fails or refuses a write.
+        StorageUnavailableError: If this account can't search the database's folder, or
+            the database can't be opened.
     """
     paths, clock = InstallPaths.from_environment(), SystemClock()
     bundle, terms = kept_source(config)

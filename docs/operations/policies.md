@@ -223,7 +223,7 @@ The form used in the blueprint's example, `exclude_ifname_patterns = ["Vlan*"]`,
 | `snmp_timeout` | duration | 1s to 30s | SNMP request timeout (default 2s) |
 | `snmp_retries` | integer | 0 to 5 | SNMP retries (default 1) |
 | `adaptive_polling` | `true`/`false` | | Adaptive interval changes |
-| `stale_after` | duration | 1d to 365d | Time inactive before an interface is stale (default 10d) |
+| `stale_after` | duration | 1d to 365d | Time inactive before an interface is stale (default 10d); for every interface, set `lifecycle.stale_after` in `config.toml` |
 
 Durations are written `30s`, `5m`, `1h`, `1d`, or combined (`1h30m`). A value outside its range fails validation instead of overloading a device. Settings no rule changes keep the configured defaults. The 30-second minimum comes from the collection requirements; the other ranges are vakr's documented limits, proposed for Appendix E.
 

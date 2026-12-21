@@ -26,7 +26,7 @@ from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.inventory import Device
 from vakr.domain.paging import PageRequest
 from vakr.domain.source import HIRDIR, FromSource
-from vakr.inventory.guardrails import TargetPolicy
+from vakr.domain.targets import TargetPolicy
 
 KNOWN_AS = "0193a8f0-1d2e-7b30-9c4d-5e6f7a001001"
 """vakr's ID of the router, in hirdir's registration."""

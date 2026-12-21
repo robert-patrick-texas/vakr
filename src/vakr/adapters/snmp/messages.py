@@ -139,7 +139,7 @@ def collector(kind: SnmpErrorKind, label: str, what: str) -> SnmpError:
     """Describe a collector-side failure, which says nothing about the device.
 
     Args:
-        kind: ``TRANSPORT``, ``CREDENTIAL``, ``RESOLUTION``, or ``UNSUPPORTED``.
+        kind: ``TRANSPORT``, ``CREDENTIAL``, ``RESOLUTION``, or ``REFUSED``.
         label: The agent.
         what: What failed, without any secret.
 

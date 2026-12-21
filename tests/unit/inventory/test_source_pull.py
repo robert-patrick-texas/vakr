@@ -37,7 +37,7 @@ from vakr.inventory.source.kept import (
     read_record,
     stamp,
 )
-from vakr.inventory.source.pull import PullError, last_bundle, pull
+from vakr.inventory.source.pull import MAX_LOGGED, PullError, last_bundle, pull
 from vakr.inventory.source.settings import SourceSettings
 from vakr.lifecycle.egress.client import EgressSettings, HttpsClient
 from vakr.lifecycle.egress.errors import EgressError
@@ -300,8 +300,37 @@ def test_e43_unknown_fields_are_logged_by_name(
     here = tmp_path / "bundle.json"
     here.write_bytes(changed("devices.0.model", "MARK-VALUE"))  # platform is known since 1.4.0
     pull(SourceSettings(str(here)), None, None, tmp_path / "state", ManualClock(NOW))
-    assert "devices.model" in caplog.text
+    assert "'devices.model'" in caplog.text
     assert "MARK-VALUE" not in caplog.text
+
+
+def test_e43_the_log_names_a_few_unknown_fields_then_counts_the_rest(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """E.43 #3, E.51: one log line names at most ``MAX_LOGGED`` fields, quoted, then a count.
+
+    Args:
+        tmp_path: Directory for the files.
+        caplog: The log.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    given = replacement()
+    given |= {f"extra{n}\x1b[2J{'n' * 80}": "MARK-VALUE" for n in range(30)}
+    here = tmp_path / "bundle.json"
+    here.write_bytes(raw(given))
+    pull(SourceSettings(str(here)), None, None, tmp_path / "state", ManualClock(NOW))
+    (said,) = [r.getMessage() for r in caplog.records if "doesn't know" in r.getMessage()]
+    assert said.endswith(f" and at least {20 - MAX_LOGGED} more")  # a reading keeps 20 (E.43 #3)
+    assert said.count("'extra") == MAX_LOGGED
+    assert "'extra0?[2J" in said  # printable, quoted
+    assert "\x1b" not in said
+    assert "MARK-VALUE" not in said
+    assert len(said) < 100 + MAX_LOGGED * 70
 
 
 def test_e43_a_damaged_record_counts_as_none(tmp_path: Path) -> None:

@@ -3,7 +3,8 @@
 ``check`` applies the strict permission policy, parses the TOML, validates
 every field, and checks that each SNMPv3 credential's security level, protocols,
 and secrets fit together. ``list`` shows what the file defines. Both print
-names, kinds, versions, and security levels, never a value. There is
+names, kinds, versions, security levels, ports, and contexts, never a value.
+A dash in PORT means ``snmp.port`` (E.51). There is
 deliberately no command that prints a secret: an operator who needs a value
 reads the file with ``sudoedit``.
 
@@ -32,13 +33,14 @@ from vakr.credentials.errors import (
     CredentialFileUnreadableError,
     CredentialPermissionError,
 )
-from vakr.credentials.provider import CredentialSummary, FileCredentialProvider
+from vakr.credentials.provider import FileCredentialProvider
+from vakr.credentials.summary import CredentialSummary
 
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 EXIT_MISSING = 2
 POSTURE_NOTE = "SNMPv3 authPriv with SHA-2 and AES is recommended where devices support it"
-_HEADINGS = ("NAME", "KIND", "VERSION", "SECURITY")
+_HEADINGS = ("NAME", "KIND", "VERSION", "SECURITY", "PORT", "CONTEXT")
 
 
 def register(subparsers: SubParsers) -> None:
@@ -168,6 +170,8 @@ def _print_table(entries: Sequence[CredentialSummary]) -> None:
             e.kind,
             e.version.value if e.version else "-",
             e.security_level.value if e.security_level else "-",
+            str(e.port or "-"),
+            e.context or "-",
         )
         for e in entries
     ]

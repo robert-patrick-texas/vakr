@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 
 from vakr.domain.quality import Quality
 from vakr.scheduler.machine import SKIPPED_BY, Event, Phase, icmp_event, stage1_event, transition
-from vakr.scheduler.steps import PollContext, PollSteps, SnmpResult, StepStatus
+from vakr.scheduler.steps import PollContext, PollSteps, SnmpResult, StepRefusedError, StepStatus
 
 type NowUs = Callable[[], int]
 
@@ -149,6 +149,9 @@ async def _guarded[T](
 ) -> T | None:
     """Await a step, recording a collector-side exception as ``ERROR`` and reporting it.
 
+    A ``StepRefusedError`` is the device's own problem: the step is recorded
+    as skipped, with the error named, and is not reported.
+
     Args:
         call: The step coroutine.
         ctx: The poll.
@@ -164,6 +167,10 @@ async def _guarded[T](
     """
     try:
         return await call
+    except StepRefusedError as exc:  # this device's guardrail refusal (SEC-015, E.51)
+        progress.end(StepStatus.SKIPPED, now_us(), type(exc).__name__)
+        progress.quality |= Quality.COLLECTOR_DEGRADED
+        return None
     except Exception as exc:  # noqa: BLE001 - any step bug is collector trouble, never target state
         phase = progress.current
         progress.end(StepStatus.ERROR, now_us(), type(exc).__name__)

@@ -18,7 +18,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from vakr.domain.quality import Quality
-from vakr.logic.freshness import assess_freshness, stale_threshold_s
+from vakr.domain.state import FreshnessRule
+from vakr.logic.freshness import assess_freshness
 
 NOW = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
 
@@ -72,7 +73,7 @@ def test_never_observed_is_stale() -> None:
 
 
 def test_configurable_multiplier_and_margin() -> None:
-    """TIME-006: the multiplier and minimum margin are parameters.
+    """TIME-006: the multiplier and minimum margin are settings of the one rule.
 
     Args:
         None
@@ -83,14 +84,14 @@ def test_configurable_multiplier_and_margin() -> None:
     Raises:
         None
     """
-    assert stale_threshold_s(60, multiplier=3.0) == 180.0
-    assert stale_threshold_s(60, min_margin_s=120.0) == 180.0
+    assert assess_freshness(NOW, NOW, 60, FreshnessRule(multiplier=3.0)).threshold_s == 180.0
+    assert assess_freshness(NOW, NOW, 60, FreshnessRule(min_margin_s=120.0)).threshold_s == 180.0
 
 
 @pytest.mark.parametrize(
     "call",
     [
-        pytest.param(lambda: stale_threshold_s(0), id="zero interval"),
+        pytest.param(lambda: assess_freshness(NOW, NOW, 0), id="zero interval"),
         pytest.param(lambda: assess_freshness(NOW, NOW.replace(tzinfo=None), 60), id="naive now"),
         pytest.param(lambda: assess_freshness(NOW.replace(tzinfo=None), NOW, 60), id="naive time"),
     ],

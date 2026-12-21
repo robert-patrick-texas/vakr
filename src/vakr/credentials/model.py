@@ -8,7 +8,7 @@ so the default dataclass ``repr`` of a credential is already redacted.
 SNMPv3 objects check their own coherence: ``noAuthNoPriv`` carries no
 protocols or secrets, ``authNoPriv`` authentication only, ``authPriv`` both,
 and each passphrase has at least 8 characters (RFC 3414 section 11.2).
-``CredentialSummary`` is the non-secret description that commands print.
+Each may name its agents' UDP port, and an SNMPv3 one a context name (E.51).
 
 Dependencies:
     vakr.domain.enums: ``SnmpVersion``.
@@ -20,7 +20,7 @@ Safety:
 
 Example:
     >>> SnmpV2cCredential("network-v2c", Secret("placeholder"))
-    SnmpV2cCredential(name='network-v2c', community=Secret('***'))
+    SnmpV2cCredential(name='network-v2c', community=Secret('***'), port=None)
 """
 
 from dataclasses import dataclass
@@ -35,7 +35,10 @@ from vakr.credentials.vocabulary import (
     AuthProtocol,
     PrivProtocol,
     SecurityLevel,
+    check_context,
     check_name,
+    check_port,
+    check_username,
 )
 from vakr.domain.enums import SnmpVersion
 
@@ -69,10 +72,12 @@ class SnmpV2cCredential:
     Attributes:
         name: Credential name that device records reference.
         community: The community string.
+        port: UDP port of the agents that use it; ``None`` for ``snmp.port``.
     """
 
     name: str
     community: Secret
+    port: int | None = None
 
     def __post_init__(self) -> None:
         """Validate the name and community.
@@ -84,11 +89,12 @@ class SnmpV2cCredential:
             None
 
         Raises:
-            CredentialValueError: If the name is invalid or the community is
-                not a non-empty ``Secret``.
+            CredentialValueError: If the name or port is invalid, or the
+                community is not a non-empty ``Secret``.
         """
         check_name(self.name)
         _require_secret("community", self.community)
+        check_port(self.port)
 
     @property
     def version(self) -> SnmpVersion:
@@ -152,7 +158,7 @@ class SnmpV2cCredential:
 
 @dataclass(frozen=True, slots=True)
 class SnmpV3Credential:
-    """An SNMPv3 USM credential (SNMP-002); post-MVP polling, complete now.
+    """An SNMPv3 USM credential (SNMP-002); the collector polls with it (E.51).
 
     Attributes:
         name: Credential name that device records reference.
@@ -162,6 +168,8 @@ class SnmpV3Credential:
         auth_secret: Authentication passphrase, set unless ``noAuthNoPriv``.
         privacy_protocol: Privacy protocol, set only for ``authPriv``.
         privacy_secret: Privacy passphrase, set only for ``authPriv``.
+        port: UDP port of the agents that use it; ``None`` for ``snmp.port``.
+        context: Context name of each request; ``None`` for the default context.
     """
 
     name: str
@@ -171,6 +179,8 @@ class SnmpV3Credential:
     auth_secret: Secret | None = None
     privacy_protocol: PrivProtocol | None = None
     privacy_secret: Secret | None = None
+    port: int | None = None
+    context: str | None = None
 
     def __post_init__(self) -> None:
         """Validate the name, user name, and protocol/secret combination.
@@ -185,8 +195,9 @@ class SnmpV3Credential:
             CredentialValueError: On the first incoherent field.
         """
         check_name(self.name)
-        if not isinstance(self.username, str) or not self.username:
-            raise CredentialValueError("username", "must be a non-empty string")
+        check_port(self.port)
+        check_context(self.context)
+        check_username(self.username)
         if not isinstance(self.security_level, SecurityLevel):
             raise CredentialValueError("security_level", "must be a SecurityLevel")
         uses_auth = self.security_level is not SecurityLevel.NO_AUTH_NO_PRIV
@@ -278,23 +289,3 @@ class SnmpV3Credential:
 
 type Credential = SnmpV2cCredential | SnmpV3Credential
 """Any credential a provider can resolve."""
-
-
-@dataclass(frozen=True, slots=True)
-class CredentialSummary:
-    """Non-secret description of one entry, for ``vakr credentials`` output.
-
-    Attributes:
-        name: Entry name.
-        kind: ``snmp`` for a credential, ``secret`` for a ``[secrets]`` entry.
-        version: SNMP version, or ``None`` for a named secret.
-        security_level: SNMPv3 security level, or ``None``.
-        recommended: Whether an SNMP credential meets SNMP-003; ``None`` for
-            a named secret.
-    """
-
-    name: str
-    kind: str
-    version: SnmpVersion | None = None
-    security_level: SecurityLevel | None = None
-    recommended: bool | None = None

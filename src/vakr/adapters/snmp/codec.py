@@ -24,9 +24,10 @@ from typing import Any
 
 from pyasn1.type import univ
 from pysnmp.proto import rfc1902, rfc1905
+from pysnmp.proto.api import v2c
 
 from vakr.adapters.snmp import messages
-from vakr.adapters.snmp.pdu import PduError
+from vakr.adapters.snmp.pdu import Pdu, PduError, PduKind
 from vakr.domain.errors import ValidationError
 from vakr.ports.snmp import Oid, ValueKind, VarBind
 
@@ -73,6 +74,30 @@ def request_varbinds(oids: tuple[Oid, ...]) -> list[Any]:
         None
     """
     return [(rfc1902.ObjectName(oid), univ.Null("")) for oid in oids]
+
+
+def request_pdu(pdu: Pdu) -> Any:
+    """Build PySNMP's request PDU for the SNMPv3 path, with a fresh request ID.
+
+    Args:
+        pdu: The request.
+
+    Returns:
+        Any: A GET, GETNEXT, or GETBULK request PDU.
+
+    Raises:
+        None
+    """
+    if pdu.kind is PduKind.GETBULK:
+        request = v2c.GetBulkRequestPDU()
+        v2c.apiBulkPDU.set_defaults(request)
+        v2c.apiBulkPDU.set_non_repeaters(request, 0)
+        v2c.apiBulkPDU.set_max_repetitions(request, pdu.max_repetitions)
+    else:
+        request = v2c.GetNextRequestPDU() if pdu.kind is PduKind.GETNEXT else v2c.GetRequestPDU()
+        v2c.apiPDU.set_defaults(request)
+    v2c.apiPDU.set_varbinds(request, request_varbinds(pdu.oids))
+    return request
 
 
 def decode_varbind(name: Any, value: Any, label: str = "the agent") -> VarBind:

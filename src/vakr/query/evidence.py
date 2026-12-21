@@ -24,7 +24,7 @@ Safety:
 Example:
     >>> from datetime import UTC, datetime
     >>> now = datetime(2026, 10, 20, tzinfo=UTC)
-    >>> collector_state(None, now, 60) is None
+    >>> collector_state(None, now, QuerySettings()) is None
     True
 """
 
@@ -34,6 +34,7 @@ from datetime import datetime
 
 from vakr.domain.enums import (
     CollectorState,
+    Freshness,
     IcmpState,
     PollExecution,
     ReachabilityStrategy,
@@ -48,7 +49,6 @@ from vakr.domain.observations import (
 )
 from vakr.domain.quality import Quality
 from vakr.domain.state import CurrentDeviceState
-from vakr.logic.freshness import stale_threshold_s
 from vakr.logic.icmp import ProbeGroup, summarise_probes
 from vakr.logic.status import (
     CompositeStatus,
@@ -60,6 +60,7 @@ from vakr.logic.status import (
 from vakr.logic.status_table import ROW_SEVERITY, StatusEvidence
 from vakr.query.settings import QuerySettings
 
+STALE = Freshness.STALE
 _CUT_SHORT = frozenset({PollExecution.NOT_ATTEMPTED, PollExecution.CANCELLED})
 """Last polls that read as unknown: never started, or cut short by shutdown."""
 
@@ -69,14 +70,14 @@ TELEMETRY_REFUSES = "Unknown — telemetry refusing writes"
 
 
 def collector_state(
-    health: CollectorHealthObservation | None, now: datetime, interval_s: float
+    health: CollectorHealthObservation | None, now: datetime, settings: QuerySettings
 ) -> CollectorState | None:
     """Judge a collector from its latest health report.
 
     Args:
         health: The newest report, or ``None`` if it never reported.
         now: Reference time (UTC).
-        interval_s: Interval for the E.3 threshold (``polling.default_interval``).
+        settings: The freshness rule, at ``polling.default_interval`` (E.3).
 
     Returns:
         CollectorState | None: The reported state; ``UNAVAILABLE`` when the
@@ -87,7 +88,7 @@ def collector_state(
     """
     if health is None:
         return None
-    if (now - health.timestamp).total_seconds() > stale_threshold_s(interval_s):
+    if settings.freshness.judge(now - health.timestamp, settings.default_interval_s) is STALE:
         return CollectorState.UNAVAILABLE
     return health.state
 
@@ -104,6 +105,7 @@ class Judgement:
         interval_s: Effective interval used for freshness.
         collector: Collector condition used for row 3.
         status: The E.2 result.
+        freshness: The state's freshness by the one rule (E.3); ``None`` without a state.
     """
 
     state: CurrentDeviceState | None
@@ -113,6 +115,7 @@ class Judgement:
     interval_s: int
     collector: CollectorState
     status: DeviceStatus
+    freshness: Freshness | None = None
 
     @property
     def snmp_polled(self) -> bool:
@@ -232,8 +235,9 @@ def judge(
         icmp_impairments=impairments,
         interval_s=float(interval),
     )
-    status = device_status(evidence, now, settings.restart_window_s)
-    return Judgement(state, icmp, snmp, strategy, interval, collector, status)
+    status = device_status(evidence, now, settings.restart_window_s, settings.freshness)
+    fresh = None if state is None else settings.freshness.judge(now - state.observed_at, interval)
+    return Judgement(state, icmp, snmp, strategy, interval, collector, status, fresh)
 
 
 def telemetry_unavailable(status: DeviceStatus) -> DeviceStatus:

@@ -74,15 +74,21 @@ def common_arguments(action: argparse.ArgumentParser) -> None:
     action.add_argument("target", metavar="TARGET", help="IP address or DNS name of the device")
     action.add_argument(
         "--credential", required=True, metavar="NAME",
-        help="name of an SNMPv2c credential in the credentials file (never the community)",
+        help="name of a credential in the credentials file (never a secret)",
     )  # fmt: skip
-    action.add_argument("--port", type=int, metavar="PORT", help="UDP port (default snmp.port)")
+    action.add_argument(
+        "--port", type=int, metavar="PORT",
+        help="UDP port (default: the credential's port, else snmp.port)",
+    )  # fmt: skip
     action.add_argument(
         "--timeout", type=float, metavar="SECONDS", help="seconds per attempt, 1-30"
     )
     action.add_argument("--retries", type=int, metavar="N", help="retries after a timeout, 0-5")
     action.add_argument("--family", choices=[f.value for f in AddressFamily], help="address family")
-    action.add_argument("--source", metavar="ADDRESS", help="local address to send from")
+    action.add_argument(
+        "--source", metavar="ADDRESS",
+        help="local address to send from (default: snmp.source_ipv4 or snmp.source_ipv6)",
+    )  # fmt: skip
     action.add_argument(
         "--dev", action="store_true",
         help="development mode: warn about unsafe credential-file permissions instead of failing",

@@ -24,7 +24,7 @@
  */
 import { ApiFailure, describeFailure } from '#lib/api/errors.ts';
 import { ADMIN_STATE_LABELS } from '#lib/state/filters.ts';
-import type { DeviceCreate, DevicePatch, DeviceRecordOut } from '#lib/api/types.ts';
+import type { CredentialOut, DeviceCreate, DevicePatch, DeviceRecordOut } from '#lib/api/types.ts';
 import { createBody, patchBody } from './bodies.ts';
 
 export const DEVICE_FIELDS = [
@@ -50,6 +50,29 @@ export const STATE_CHOICES = (['enabled', 'maintenance', 'ping', 'disabled'] as 
 export type SettableState = (typeof STATE_CHOICES)[number][0];
 /** The device form's inputs, all text. */
 export type DeviceDraft = Record<DeviceField, string>;
+
+/**
+ * Name a credential's SNMP version, and SNMPv3's security level, never a secret (E.51).
+ *
+ * @param credential - One credential the API lists.
+ * @returns Such as `SNMPv3, authPriv` or `SNMPv2c`.
+ */
+export function kindOf(credential: CredentialOut): string {
+	const level = credential.security_level ?? 'noAuthNoPriv';
+	return credential.version === '3' ? `SNMPv3, ${level}` : 'SNMPv2c';
+}
+
+/**
+ * Name the kind of the credential the form holds.
+ *
+ * @param credentials - The credentials the API lists.
+ * @param name - The name the form holds.
+ * @returns As `kindOf`; `null` for a name the list lacks.
+ */
+export function credentialKind(credentials: readonly CredentialOut[], name: string): string | null {
+	const found = credentials.find((c) => c.name === name.trim());
+	return found ? kindOf(found) : null;
+}
 
 /** What a refused save means for the form. */
 export interface Refusal {

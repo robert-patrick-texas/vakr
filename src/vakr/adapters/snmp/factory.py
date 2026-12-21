@@ -1,27 +1,27 @@
-"""Open PySNMP SNMPv2c sessions: credential, address, socket, and lock (15.2).
+"""Open PySNMP sessions, SNMPv2c or SNMPv3: credential, address, socket, and lock (15.2).
 
 ``PysnmpSessionFactory.open`` does, in order and only for the session's
 lifetime:
 
-1. turns off library packet debugging, which would print the community;
-2. refuses versions this release cannot poll (SNMPv3 is post-MVP);
-3. resolves a DNS name with a bounded lookup, observed as a resolution
+1. turns off library packet debugging, which would print secrets;
+2. resolves a DNS name with a bounded lookup, observed as a resolution
    failure rather than as the device being down (9.11);
+3. checks the optional source address can be bound, so a bad one is a
+   collector problem instead of an endless timeout;
 4. resolves the credential *by name* in a worker thread, because the file
    provider does blocking I/O (SNMP-015);
-5. checks the optional source address can be bound, so a bad one is a
-   collector problem instead of an endless timeout;
-6. creates the dispatcher, transport, engine, and session, sharing the
-   device's lock with every other open session to it (SNMP-012).
+5. opens the transport for the credential's version: an SNMPv2c dispatcher
+   of its own, or the SNMPv3 credential's kept USM engine (E.51);
+6. creates the engine and session, sharing the device's lock with every
+   other open session to it (SNMP-012).
 
-Leaving the context closes the socket and drops the community, even when
+Leaving the context closes the socket and drops the credential, even when
 the poll was cancelled or timed out.
 
 Dependencies:
     asyncio, ipaddress, socket: Lookups and the source-address check.
-    pysnmp: Endpoints for UDP over IPv4 and IPv6.
-    vakr.credentials: The resolver and v2c credential type.
-    vakr.adapters.snmp: Transport, engine, and session.
+    vakr.credentials: The resolver and credential types.
+    vakr.adapters.snmp: Transports, engine, session, and USM engines.
 
 Safety:
     Every failure becomes ``SnmpSessionError`` with an operator message that
@@ -37,24 +37,19 @@ import ipaddress
 import socket
 from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-
-from pysnmp.error import PySnmpError
-from pysnmp.hlapi.v1arch.asyncio import Udp6TransportTarget, UdpTransportTarget
+from dataclasses import replace
 
 from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.engine import RequestEngine
-from vakr.adapters.snmp.guards import (
-    GuardedDispatcher,
-    RedactedCommunity,
-    close_dispatcher,
-    quiet_library_debug,
-)
-from vakr.adapters.snmp.session import DeviceLocks, PeerKey, PysnmpSession
-from vakr.adapters.snmp.transport import Endpoint, PysnmpTransport
+from vakr.adapters.snmp.guards import RedactedCommunity, quiet_library_debug
+from vakr.adapters.snmp.session import DeviceLocks, PeerKey, PysnmpSession, Transport
+from vakr.adapters.snmp.transport import open_v2c
+from vakr.adapters.snmp.usm_registry import UsmEngines, open_v3
 from vakr.credentials import CredentialError, CredentialReference, CredentialResolver
-from vakr.credentials.model import SnmpV2cCredential
+from vakr.credentials.model import Credential, SnmpV3Credential
 from vakr.domain.enums import AddressFamily, SnmpVersion
 from vakr.domain.errors import ValidationError
+from vakr.domain.targets import target_problem
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.snmp import SnmpErrorKind, SnmpSession, SnmpSessionError, SnmpSettings, SnmpTarget
 
@@ -63,7 +58,7 @@ _FAMILIES = {AddressFamily.IPV4: socket.AF_INET, AddressFamily.IPV6: socket.AF_I
 
 
 class PysnmpSessionFactory:
-    """Opens SNMPv2c sessions with PySNMP (``SnmpSessionFactory``)."""
+    """Opens SNMPv2c and SNMPv3 sessions with PySNMP (``SnmpSessionFactory``)."""
 
     def __init__(
         self,
@@ -89,6 +84,7 @@ class PysnmpSessionFactory:
         self._clock = SystemClock() if clock is None else clock
         self._resolve_timeout_s = resolve_timeout_s
         self._locks = DeviceLocks()
+        self._usm = UsmEngines()
 
     def __repr__(self) -> str:
         """Describe the factory without its resolver.
@@ -138,33 +134,49 @@ class PysnmpSessionFactory:
             SnmpSessionError: If the session cannot be opened.
         """
         quiet_library_debug()
-        if target.version is not SnmpVersion.V2C:
-            what = "SNMPv3 polling arrives after the MVP; use an SNMPv2c credential for now"
-            raise SnmpSessionError(
-                messages.collector(SnmpErrorKind.UNSUPPORTED, target.label, what)
-            )
         peer = await self._resolve(target)
+        if settings.targets is not None and (why := target_problem(peer[0], settings.targets)):
+            what = f"the address {why}"  # SEC-015: a resolved name's address too
+            raise SnmpSessionError(messages.collector(SnmpErrorKind.REFUSED, target.label, what))
         _check_source(target)
-        auth = await self._community(target)
+        credential = await self._credential(target)
+        if target.version is not credential.version:  # the credential decides (E.51)
+            context = target.context if credential.version is SnmpVersion.V3 else None
+            target = replace(target, version=credential.version, context=context)
+        opened = self._transport(credential, peer, target, settings)
         lock = self._locks.acquire(peer)
-        dispatcher: GuardedDispatcher | None = None
-        session: PysnmpSession | None = None
         try:
-            endpoint = await _endpoint(peer, target, settings)
-            dispatcher = GuardedDispatcher(peer, target.label)
-            transport = PysnmpTransport(dispatcher, auth, endpoint, target.label)
-            del auth  # the transport holds the only reference until close
-            engine = RequestEngine(transport, settings, lock, self._clock, target.label)
-            session = PysnmpSession(target, engine, transport)
-            yield session
+            async with opened as transport:
+                engine = RequestEngine(transport, settings, lock, self._clock, target.label)
+                session = PysnmpSession(target, engine, transport)
+                try:
+                    yield session
+                finally:
+                    session.close()
         finally:
-            # Close the socket even when the poll timed out or was cancelled,
-            # so a network-wide outage cannot leak file descriptors.
-            if session is not None:
-                session.close()
-            if dispatcher is not None:
-                close_dispatcher(dispatcher)
             self._locks.release(peer)
+
+    def _transport(
+        self, credential: Credential, peer: PeerKey, target: SnmpTarget, settings: SnmpSettings
+    ) -> AbstractAsyncContextManager[Transport]:
+        """Choose the transport for the credential's SNMP version.
+
+        Args:
+            credential: The resolved credential.
+            peer: The agent's resolved address and port.
+            target: The agent.
+            settings: The request budget.
+
+        Returns:
+            AbstractAsyncContextManager[Transport]: Opens and closes the transport.
+
+        Raises:
+            None
+        """
+        if isinstance(credential, SnmpV3Credential):
+            return open_v3(self._usm, credential, peer, target)
+        auth = RedactedCommunity(credential.community.reveal(), mpModel=1)
+        return open_v2c(auth, peer, target, settings)
 
     async def _resolve(self, target: SnmpTarget) -> PeerKey:
         """Resolve the target to one IP address, with a bounded DNS lookup (9.11).
@@ -202,21 +214,20 @@ class PysnmpSessionFactory:
             raise SnmpSessionError(messages.collector(SnmpErrorKind.RESOLUTION, target.label, what))
         return (address, target.port)
 
-    async def _community(self, target: SnmpTarget) -> RedactedCommunity:
+    async def _credential(self, target: SnmpTarget) -> Credential:
         """Resolve the credential by name, off the event loop (15.2, SNMP-015).
 
         Args:
             target: The agent, naming its credential.
 
         Returns:
-            RedactedCommunity: The community, wrapped for PySNMP.
+            Credential: The SNMPv2c or SNMPv3 credential.
 
         Raises:
-            SnmpSessionError: ``CREDENTIAL`` if it cannot be resolved, or
-                ``UNSUPPORTED`` if it is not an SNMPv2c credential.
+            SnmpSessionError: ``CREDENTIAL`` if it cannot be resolved.
         """
         what: str | None = None
-        credential = None
+        credential: Credential | None = None
         resolver = self._resolver
         if resolver is None:
             what = "no credential provider is configured"
@@ -227,14 +238,10 @@ class PysnmpSessionFactory:
         except CredentialError as exc:
             # Credential errors never contain values; they name files and keys.
             what = f"credential {target.credential!r} is not usable: {exc}"
-        if what is not None:
+        if what is not None or credential is None:
+            what = what or f"credential {target.credential!r} did not resolve"
             raise SnmpSessionError(messages.collector(SnmpErrorKind.CREDENTIAL, target.label, what))
-        if not isinstance(credential, SnmpV2cCredential):
-            what = f"credential {target.credential!r} is SNMPv3, which this release cannot poll yet"
-            raise SnmpSessionError(
-                messages.collector(SnmpErrorKind.UNSUPPORTED, target.label, what)
-            )
-        return RedactedCommunity(credential.community.reveal(), mpModel=1)
+        return credential
 
 
 def _check_source(target: SnmpTarget) -> None:
@@ -260,30 +267,3 @@ def _check_source(target: SnmpTarget) -> None:
             what = f"cannot send from {target.source_address} ({exc.strerror or 'bind failed'})"
     if what is not None:
         raise SnmpSessionError(messages.collector(SnmpErrorKind.TRANSPORT, target.label, what))
-
-
-async def _endpoint(peer: PeerKey, target: SnmpTarget, settings: SnmpSettings) -> Endpoint:
-    """Create PySNMP's endpoint for the agent, with retries off.
-
-    Args:
-        peer: Resolved address and port.
-        target: The agent, for the source address.
-        settings: The timeout.
-
-    Returns:
-        Endpoint: A UDP/IPv4 or UDP/IPv6 endpoint.
-
-    Raises:
-        SnmpSessionError: ``TRANSPORT`` if PySNMP cannot create it.
-    """
-    kind = Udp6TransportTarget if ":" in peer[0] else UdpTransportTarget
-    what: str | None = None
-    try:
-        endpoint = await kind.create(peer, timeout=settings.timeout_s, retries=0)
-    except PySnmpError, OSError:
-        what = "PySNMP could not create a UDP endpoint for the agent"
-    if what is not None:
-        raise SnmpSessionError(messages.collector(SnmpErrorKind.TRANSPORT, target.label, what))
-    if target.source_address is not None:
-        endpoint.set_local_address((target.source_address, 0))
-    return endpoint

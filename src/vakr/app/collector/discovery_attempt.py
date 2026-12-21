@@ -33,7 +33,7 @@ from typing import Protocol, runtime_checkable
 from vakr.app.collector.discovery_sets import SetReadingInventory, read_sets
 from vakr.app.collector.inventory import InventorySource
 from vakr.app.collector.snmp_parts import snmp_target
-from vakr.collectors.snmp.config import SnmpConfig
+from vakr.collectors.snmp.config import SnmpConfig, SummaryLookup
 from vakr.discovery import discover
 from vakr.discovery.model import DiscoveryResult
 from vakr.domain.errors import NotFoundError
@@ -106,7 +106,7 @@ class Attempt:
 
 async def attempt(
     inventory: InventorySource, factory: SnmpSessionFactory, clock: Clock,
-    config: SnmpConfig | None, device: Device,
+    config: SnmpConfig | None, device: Device, credentials: SummaryLookup | None = None,
 ) -> Attempt:  # fmt: skip
     """Walk one device and record an answered result.
 
@@ -116,6 +116,7 @@ async def attempt(
         clock: Monotonic and UTC time.
         config: Current ``[snmp]`` settings, or ``None`` before they load.
         device: The device.
+        credentials: Describes its credential, for the port and context (E.51).
 
     Returns:
         Attempt: The outcome.
@@ -126,7 +127,8 @@ async def attempt(
     if config is None:
         return Attempt(FAILED, "no SNMP settings loaded")
     try:
-        async with factory.open(snmp_target(device, config.port), config.settings) as session:
+        target = await snmp_target(device, config, credentials)
+        async with factory.open(target, config.settings) as session:
             found = await discover(session, clock, config.settings.abandon_after)
             if found.answered and isinstance(inventory, SetReadingInventory):  # the primary
                 reprobe = config.capability_reprobe_interval
@@ -136,7 +138,10 @@ async def attempt(
     except NotFoundError:
         return Attempt(GONE, "removed from inventory")
     if not found.answered:
-        return Attempt(FAILED, "the agent did not answer", found)
+        # A refusal inside the session, such as a wrong SNMPv3 passphrase, is
+        # the collector's problem and says so; silence alone is "did not answer".
+        side = next((t.error for t in found.subtables if t.error and t.error.collector_side), None)
+        return Attempt(FAILED, "the agent did not answer" if side is None else side.message, found)
     now = clock.now_utc()
     try:
         if isinstance(inventory, ReportingInventory):

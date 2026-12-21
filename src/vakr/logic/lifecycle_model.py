@@ -1,13 +1,15 @@
 """Interface lifecycle vocabulary, records, and default polling (E.6, LIFE-001, LIFE-004).
 
 ``vakr.logic.lifecycle`` holds the transition rules; this module holds what
-they read and return: the reasons, the sources a transition can come from
-(LIFE-006), the per-interface record, the evidence from Stage 1 and
-discovery, and the default collection each state receives. ACTIVE and
-INACTIVE interfaces get Stage 1 status checks every poll; only ACTIVE ones
-get Stage 2 counters (SNMP-006). STALE ones drop to the discovery cadence
-(LIFE-004). RETIRED ones leave default polling, and every state keeps its
-history and stays visible to discovery so identities still reconcile.
+they read and return: the reasons, the sources a transition can come from,
+and the transition (LIFE-006; these three live in ``vakr.domain.lifecycle``
+so the metadata port can store them), the per-interface record, the
+evidence from Stage 1 and discovery, and the default collection each state
+receives. ACTIVE and INACTIVE interfaces get Stage 1 status checks every
+poll; only ACTIVE ones get Stage 2 counters (SNMP-006). STALE ones drop to
+the discovery cadence (LIFE-004). RETIRED ones leave default polling, and
+every state keeps its history and stays visible to discovery so identities
+still reconcile.
 
 Dependencies:
     dataclasses, datetime, enum: Immutable records and aware times.
@@ -26,30 +28,22 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from vakr.domain.enums import IfAdminStatus, IfOperStatus, InterfaceLifecycle
+from vakr.domain.lifecycle import LifecycleReason, LifecycleSource, LifecycleTransition
+
+__all__ = [
+    "STALE_AFTER",
+    "InterfaceEvidence",
+    "LifecycleReason",
+    "LifecycleRecord",
+    "LifecycleSource",
+    "LifecycleTransition",
+    "LifecycleUpdate",
+    "PollingEligibility",
+    "StatusCadence",
+    "polling_eligibility",
+]
 
 STALE_AFTER = timedelta(days=10)  # E.6: lifecycle.stale_after = "10d" (LIFE-003)
-
-
-class LifecycleReason(StrEnum):
-    """Why an interface is in its current lifecycle state."""
-
-    UP_UP = "up_up"
-    RECONCILED = "reconciled"  # rediscovery matched an existing identity
-    ADMIN_DOWN = "admin_down"
-    OPER_NOT_UP = "oper_not_up"  # down, lowerLayerDown, notPresent, dormant, testing
-    NOT_DISCOVERED = "not_discovered"
-    STALE_AFTER = "stale_after"  # transition reason only; the record keeps the cause
-    RETIRED_BY_ADMIN = "retired_by_admin"
-    RESTORED_BY_ADMIN = "restored_by_admin"
-
-
-class LifecycleSource(StrEnum):
-    """What produced a transition (LIFE-006)."""
-
-    STAGE1 = "stage1"
-    DISCOVERY = "discovery"
-    TIMER = "timer"
-    ADMIN = "admin"
 
 
 class StatusCadence(StrEnum):
@@ -94,27 +88,6 @@ class InterfaceEvidence:
     present: bool = True
     admin: IfAdminStatus | None = None
     oper: IfOperStatus | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class LifecycleTransition:
-    """One recorded lifecycle change (LIFE-006).
-
-    Attributes:
-        prior: State before.
-        new: State after.
-        reason: Why it changed.
-        effective_at: When the change took effect.
-        source: What produced it.
-        actor: Administrator for admin actions; None otherwise.
-    """
-
-    prior: InterfaceLifecycle
-    new: InterfaceLifecycle
-    reason: LifecycleReason
-    effective_at: datetime
-    source: LifecycleSource
-    actor: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

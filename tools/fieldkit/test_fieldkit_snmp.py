@@ -147,7 +147,7 @@ def test_community_never_in_argv_environment_or_bundle(snmp_env: dict[str, Path]
     for call in calls:
         assert all(TEST_COMMUNITY not in a for a in call["argv"])
         assert "-c" not in call["argv"]
-        assert "-v2c" in call["argv"]
+        assert not any(a.startswith("-v") for a in call["argv"][1:])  # defVersion decides (E.51)
         assert all(TEST_COMMUNITY not in v for v in call["env"].values())
         assert call["conf"] == f"defVersion 2c\ndefCommunity {TEST_COMMUNITY}\n"
         assert (call["conf_mode"], call["dir_mode"]) == (0o600, 0o700)
@@ -157,7 +157,8 @@ def test_community_never_in_argv_environment_or_bundle(snmp_env: dict[str, Path]
     assert all(TEST_COMMUNITY.encode() not in data for data in content.values())
     manifest = json.loads(content["manifest.json"])
     assert any("redacted" in note for note in manifest["notes"])
-    assert manifest["parameters"]["community_source"] == "file"
+    assert manifest["parameters"]["snmp_credentials"] == {"version": "2c", "source": "file",
+                                                          "port": 161}  # fmt: skip
     assert manifest["errors"] == []
     uptime = json.loads(content["snmp/10.20.30.5/uptime.json"])
     assert uptime["second"]["ticks"] >= uptime["first"]["ticks"]

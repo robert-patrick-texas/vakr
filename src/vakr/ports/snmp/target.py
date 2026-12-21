@@ -70,7 +70,7 @@ class SnmpTarget:
         credential: Name of the credential in the credentials file.
         port: UDP port of the agent.
         family: Address family to use when a name resolves to both.
-        version: SNMP version; the MVP adapter supports only ``V2C``.
+        version: SNMP version; the session takes it from the credential (E.51).
         source_address: Local IP address to send from, when the collector
             has several network paths (9.11).
         context: SNMPv3 context name; must be ``None`` for v2c.

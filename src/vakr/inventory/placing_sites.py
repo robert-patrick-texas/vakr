@@ -29,7 +29,7 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.model import SiteEntry
 from vakr.inventory.ownership import CONF008
 from vakr.inventory.places import site_path
-from vakr.inventory.placing_match import Scope, Spot
+from vakr.inventory.placing_match import Scope, Spot, retired_problem
 
 
 def place_site(entry: SiteEntry, region_id: RegionId | None, now: Site | None, scope: Scope
@@ -138,12 +138,9 @@ def _owner_problem(now: Site, scope: Scope) -> str | None:
     Raises:
         None
     """
-    if now.retired and now.managed_by.is_source:  # only the source restores its site
-        where = now.managed_by.label
-        return f"site {now.name!r} ({now.id}) is retired in {where}: restore it there"
-    if now.retired:  # an import restores no site, also by its UUID (E.50 #12)
-        return (f"site {now.name!r} ({now.id}) is retired: rename or restore it first "
-                f"(`vakr site restore {now.id}`, or its page in the web UI)")  # fmt: skip
+    restore = f"`vakr site restore {now.id}`, or its page in the web UI"
+    if why := retired_problem("site", now, restore):  # an import restores no site (E.50 #12)
+        return why
     if not scope.importing and now.managed_by != scope.owner:
         return f"site {now.name!r} ({now.id}) is {now.managed_by.words}; {CONF008}"
     return None

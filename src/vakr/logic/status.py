@@ -47,6 +47,7 @@ from vakr.domain.enums import (
     StatusColor,
     strategy_in_force,
 )
+from vakr.domain.state import DEFAULT_FRESHNESS, FreshnessRule
 from vakr.logic.freshness import assess_freshness, require_aware
 from vakr.logic.natural import natural_key
 from vakr.logic.status_table import PARTITION_SEVERITY, ROW_SEVERITY, ROWS, Facts, StatusEvidence
@@ -89,7 +90,10 @@ class DeviceStatus:
 
 
 def device_status(
-    evidence: StatusEvidence, now: datetime, restart_window_s: float = RECENT_RESTART_WINDOW_S
+    evidence: StatusEvidence,
+    now: datetime,
+    restart_window_s: float = RECENT_RESTART_WINDOW_S,
+    freshness: FreshnessRule = DEFAULT_FRESHNESS,
 ) -> DeviceStatus:
     """Evaluate the E.2 table for one collector's evidence; the first match wins.
 
@@ -97,6 +101,7 @@ def device_status(
         evidence: What the collector knows about the device.
         now: The current time.
         restart_window_s: How long a detected restart keeps row 9 active.
+        freshness: The freshness rule for row 3 (E.3, TIME-006).
 
     Returns:
         DeviceStatus: Bucket, colour, label, matched row, and severity.
@@ -104,7 +109,7 @@ def device_status(
     Raises:
         ValueError: If a datetime is naive or the interval is not positive.
     """
-    stale = assess_freshness(evidence.observed_at, now, evidence.interval_s).stale
+    stale = assess_freshness(evidence.observed_at, now, evidence.interval_s, freshness).stale
     reset_at = evidence.last_reset_at
     if reset_at is not None:
         require_aware(reset_at, "last_reset_at")
@@ -195,13 +200,15 @@ def composite_status(per_position: Sequence[PositionStatus]) -> CompositeStatus:
 
 
 def device_sort_key(
-    status: DeviceStatus, last_change: datetime | None, display_name: str
+    bucket: StatusBucket, severity: int, last_change: datetime | None, display_name: str
 ) -> tuple[int, int, tuple[int, float], tuple[tuple[str | int, ...], str]]:
     """Return the device-list sort key (7.7): bucket, severity, recency, name.
 
     Args:
-        status: The device's status (per position or composite).
-        last_change: When its state last changed; None sorts after any time.
+        bucket: The device's status bucket (per position or composite).
+        severity: Its E.2 severity; lower is more severe.
+        last_change: When its state last changed (TUI-002: its interfaces' newest
+            lifecycle transition); None sorts after any time.
         display_name: Name shown in the list, compared in natural order.
 
     Returns:
@@ -216,4 +223,4 @@ def device_sort_key(
     else:
         require_aware(last_change, "last_change")
         recency = (0, -last_change.timestamp())
-    return _BUCKET_ORDER[status.bucket], status.severity, recency, natural_key(display_name)
+    return _BUCKET_ORDER[bucket], severity, recency, natural_key(display_name)

@@ -8,7 +8,8 @@ it. An import may mean any record; a row that leaves out the place, where more
 than one record or row has the name, must say which.
 
 A record that another entry names by its UUID is never meant by a name, so an
-old name is free for a new record. A retired record is never moved.
+old name is free for a new record. A retired record is never moved, and
+``retired_problem`` words the one refusal of an entry that names it.
 
 Dependencies:
     vakr.inventory.model: Entries and owners.
@@ -57,6 +58,31 @@ class Scope:
             None
         """
         return self.owner == IMPORT_OWNER
+
+
+def retired_problem(kind: str, now: Site | Region, restore: str) -> str | None:
+    """Say why an entry may not name a retired region or site (E.50 #12, #29).
+
+    An import or a file restores nothing, also by UUID: an export leaves retired
+    records out, so a file that names one is an old copy, and a person decides.
+
+    Args:
+        kind: ``region`` or ``site``.
+        now: The stored record.
+        restore: How a person restores it in vakr, such as its page in the web UI.
+
+    Returns:
+        str | None: The reason with the way out, or ``None`` when it is not retired.
+
+    Raises:
+        None
+    """
+    if not now.retired:
+        return None
+    if now.managed_by.is_source:  # only the source restores its record
+        where = now.managed_by.label
+        return f"{kind} {now.name!r} ({now.id}) is retired in {where}: restore it there"
+    return f"{kind} {now.name!r} ({now.id}) is retired: rename or restore it first ({restore})"
 
 
 @dataclass(frozen=True, slots=True)

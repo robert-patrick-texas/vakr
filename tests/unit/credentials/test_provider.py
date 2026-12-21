@@ -30,15 +30,17 @@ from vakr.credentials.errors import (
     CredentialPermissionError,
 )
 from vakr.credentials.keylines import KeyLines
-from vakr.credentials.model import CredentialSummary, SnmpV3Credential
+from vakr.credentials.model import SnmpV3Credential
 from vakr.credentials.parse import syntax_phrase
 from vakr.credentials.port import CredentialResolver
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.credentials.secret import Secret
+from vakr.credentials.summary import CredentialSummary
 from vakr.credentials.vocabulary import CredentialReference, SecurityLevel
 from vakr.domain.enums import SnmpVersion
 
 NAME_ERROR = "name must start with a letter or digit and use only letters, digits, '.', '_' and '-'"
+PORT = "must be a whole number from 1 to 65535"
 
 
 def _provider(install: Install) -> FileCredentialProvider:
@@ -103,6 +105,35 @@ def test_resolves_v2c_v3_and_named_secrets(install: Install, fake: FakeSecrets) 
         CredentialSummary("network-v2c", "snmp", SnmpVersion.V2C, None, False),
         CredentialSummary("metadata-dsn", "secret"),
     )
+
+
+def test_snmp016_port_and_context_round_trip(install: Install, fake: FakeSecrets) -> None:
+    """SNMP-016, SNMP-T11: a credential's port and context reach its summary, never a secret.
+
+    Args:
+        install: The relocated install.
+        fake: Fake secret values.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    v2c = v2c_table("edge", fake.community) + "port = 1161\n"
+    v3 = v3_table("core", fake.auth, fake.privacy) + 'port = 10161\ncontext = "vlan-10"\n'
+    install.write(v2c + v3)
+    provider = _provider(install)
+    core = provider.summary(CredentialReference("core"))
+    assert (core.version, core.port, core.context) == (SnmpVersion.V3, 10161, "vlan-10")
+    assert core.security_level is SecurityLevel.AUTH_PRIV
+    edge = provider.summary(CredentialReference("edge"))
+    assert (edge.version, edge.port, edge.context) == (SnmpVersion.V2C, 1161, None)
+    assert provider.summaries() == (core, edge)
+    shown = repr(provider.summaries())
+    assert not any(value in shown for value in fake.values())
+    with pytest.raises(CredentialNotFoundError):
+        provider.summary(CredentialReference("absent"))
 
 
 def test_unknown_names_raise_not_found(install: Install, fake: FakeSecrets) -> None:
@@ -188,6 +219,25 @@ def test_unknown_keys_and_missing_fields_name_line_and_key(
             'version = "3"\nusername = "u"\nsecurity_level = "authNoPriv"\n'
             'auth_protocol = "SHA256"\nauth_secret = "short"\n',
             "7: credentials.c.auth_secret: must be at least 8 characters",
+        ),
+        *(
+            (f'version = "2c"\ncommunity = "x"\nport = {port}\n', f"5: credentials.c.port: {PORT}")
+            for port in ("0", "65536", '"161"', "true", "161.5")
+        ),
+        (
+            'version = "2c"\ncommunity = "x"\ncontext = "vlan-10"\n',
+            '5: credentials.c.context: applies only to SNMPv3 (version = "3")',
+        ),
+        (
+            'version = "3"\nusername = "u"\nsecurity_level = "noAuthNoPriv"\ncontext = "'
+            + "x" * 33
+            + '"\n',
+            "6: credentials.c.context: must be at most 32 octets",
+        ),
+        (
+            'version = "3"\nusername = "u"\nsecurity_level = "noAuthNoPriv"\n'
+            'context = "vlan\\t10"\n',
+            "6: credentials.c.context: must be printable text",
         ),
     ],
 )

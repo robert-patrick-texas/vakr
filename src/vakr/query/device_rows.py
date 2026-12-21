@@ -254,7 +254,7 @@ def device_row(
     seen = in_position_order(seen)
     best = shown(seen)
     j = best.judgement
-    stale = j.state is not None and j.state.freshness is Freshness.STALE
+    stale = j.freshness is Freshness.STALE
     icmp, loss, latency = (mark_stale(r, stale) for r in icmp_readings(j))
     found = inventory.sites.get(device.site_id) if device.site_id else None
     site, region = _place(inventory, found)
@@ -275,8 +275,8 @@ def device_row(
         tags=tuple(sorted(inventory.tags[t].name for t in device.tags if t in inventory.tags)),
         admin_state=device.admin_state,
         status=status_view(status),
-        freshness=Reading(j.state.freshness.value, j.state.freshness.value)
-        if j.state
+        freshness=Reading(j.freshness.value, j.freshness.value)
+        if j.freshness is not None
         else missing("never observed"),
         age=Reading(age_text(age_s), age_s) if age_s is not None else missing("never observed"),
         observed_at=j.state.observed_at if j.state else None,

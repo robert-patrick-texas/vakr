@@ -32,6 +32,7 @@ from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_conf
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import ValidationError
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
+from vakr.domain.state import DEFAULT_FRESHNESS, FreshnessRule
 from vakr.lifecycle.configmerge import known_zone, parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
 from vakr.logic.status import RECENT_RESTART_WINDOW_S
@@ -81,6 +82,7 @@ class QuerySettings:
         strategy: ``polling.reachability_strategy``.
         icmp_policy: ICMP thresholds, for the "Packet loss / Latency" label.
         restart_window_s: How long a detected restart keeps a device amber.
+        freshness: The freshness rule, ``freshness.*`` (E.3, TIME-006).
         timezone: ``time.timezone``, the master time zone (ADR-039).
         limits: Read bounds.
         local_collector: This node's collector name (``scheduler.collector_name``,
@@ -94,6 +96,7 @@ class QuerySettings:
     strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED
     icmp_policy: IcmpPolicy = DEFAULT_POLICY
     restart_window_s: float = RECENT_RESTART_WINDOW_S
+    freshness: FreshnessRule = DEFAULT_FRESHNESS
     timezone: str = DEFAULT_ZONE
     limits: QueryLimits = field(default_factory=QueryLimits)
     local_collector: str = ""
@@ -146,10 +149,28 @@ def settings_from_config(config: EffectiveConfig, hostname: str | None = None) -
         default_interval_s=int(parse_duration(_get(config, "polling.default_interval"))),
         strategy=ReachabilityStrategy(_get(config, "polling.reachability_strategy")),
         icmp_policy=policy,
+        freshness=freshness_from_config(config),
         timezone=str(_get(config, "time.timezone")),
         local_collector=local,
         spool=_spool(config),
     )
+
+
+def freshness_from_config(config: EffectiveConfig) -> FreshnessRule:
+    """Read the freshness rule's settings (TIME-006, E.3).
+
+    Args:
+        config: Effective configuration.
+
+    Returns:
+        FreshnessRule: ``freshness.stale_multiplier`` and ``freshness.min_margin``.
+
+    Raises:
+        ValueError: If a value is outside the rule's range (only with an
+            unvalidated configuration).
+    """
+    return FreshnessRule(float(_get(config, "freshness.stale_multiplier")),
+                         parse_duration(_get(config, "freshness.min_margin")))  # fmt: skip
 
 
 def _spool(config: EffectiveConfig) -> SpoolSettings | None:

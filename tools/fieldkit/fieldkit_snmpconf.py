@@ -1,13 +1,14 @@
 # Copyright 2026 Robert Patrick
 # SPDX-License-Identifier: Apache-2.0
-r"""Keep the SNMP community out of argv, the process table, and the bundle (FIELD-004).
+r"""Keep SNMP secrets out of argv, the process table, and the bundle (FIELD-004).
 
 ``snmpbulkwalk -c COMMUNITY`` would put the community in ``/proc/<pid>/cmdline``
 where any local user can read it with ``ps``. Instead the field kit reads
 the community from a file only its owner can read (or from a hidden
 prompt), writes it to an ``snmp.conf`` (``defVersion 2c`` and
 ``defCommunity``) at mode 0600 inside a private 0700 temporary directory,
-and points net-snmp there with ``SNMPCONFPATH``. ``SNMP_PERSISTENT_DIR``
+and points net-snmp there with ``SNMPCONFPATH``. SNMPv3 settings take the
+same way (``fieldkit_snmpv3``): ``SnmpAccess`` holds the file's lines. ``SNMP_PERSISTENT_DIR``
 points at the same directory, so net-snmp writes no state under ``~/.snmp``
 or ``/var/lib/snmp`` (FIELD-009). The directory is deleted when collection
 ends. This was verified against net-snmp 5.9.4 and a local ``snmpd``:
@@ -38,6 +39,7 @@ import sys
 import tempfile
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 
 _DEVICE_RE = re.compile(r"^(?:(?:udp6?|tcp6?):)?[A-Za-z0-9\[][A-Za-z0-9._:\[\]%-]*$")
@@ -45,7 +47,55 @@ _OID_RE = re.compile(r"^\.?[0-9]+(?:\.[0-9]+)+$")
 
 
 class CredentialError(Exception):
-    """The community is missing, unprotected, or unusable; never carries it."""
+    """The SNMP credentials are missing, unprotected, or unusable; never carries them."""
+
+
+@dataclass(frozen=True)
+class SnmpAccess:
+    """How net-snmp reaches the devices: the lines of the private ``snmp.conf``.
+
+    Attributes:
+        version: ``2c`` or ``3``.
+        source: Where the credentials came from: ``file`` or ``prompt``.
+        lines: The file's directives; hidden from ``repr``.
+        secrets: The values the bundle writer redacts; hidden from ``repr``.
+    """
+
+    version: str
+    source: str
+    lines: tuple[str, ...] = field(repr=False)
+    secrets: tuple[str, ...] = field(repr=False)
+
+
+def check_conf_value(what: str, value: str, limit: int = 255, minimum: int = 1) -> None:
+    """Refuse a value that net-snmp's ``snmp.conf`` cannot carry verbatim.
+
+    Args:
+        what: The value's name for the message, such as ``the SNMP community``.
+        value: Candidate value.
+        limit: Most characters.
+        minimum: Fewest characters.
+
+    Returns:
+        None
+
+    Raises:
+        CredentialError: If the value is too short, too long, or contains
+            characters net-snmp would alter. The message never holds it.
+    """
+    if not value:
+        raise CredentialError(f"{what} is empty")
+    if len(value) < minimum:
+        raise CredentialError(f"{what} is shorter than {minimum} characters")
+    if len(value) > limit:
+        raise CredentialError(f"{what} is longer than {limit} characters")
+    if any(not 0x20 <= ord(c) <= 0x7E for c in value):
+        raise CredentialError(f"{what} must be printable ASCII")
+    if value != value.strip() or value.startswith('"'):
+        raise CredentialError(
+            f"{what} starts or ends with a blank or starts with a double quote, "
+            "which net-snmp's config parser would change"
+        )
 
 
 def validate_community(value: str) -> None:
@@ -61,17 +111,28 @@ def validate_community(value: str) -> None:
         CredentialError: If the value is empty, too long, or contains
             characters net-snmp would alter.
     """
-    if not value:
-        raise CredentialError("the SNMP community is empty")
-    if len(value) > 255:
-        raise CredentialError("the SNMP community is longer than 255 characters")
-    if any(not 0x20 <= ord(c) <= 0x7E for c in value):
-        raise CredentialError("the SNMP community must be printable ASCII")
-    if value != value.strip() or value.startswith('"'):
-        raise CredentialError(
-            "the SNMP community starts or ends with a blank or starts with a double quote, "
-            "which net-snmp's config parser would change"
-        )
+    check_conf_value("the SNMP community", value)
+
+
+def read_private(path: Path) -> str:
+    """Read a file of SNMP secrets that only its owner can read.
+
+    Args:
+        path: ``--community-file`` or ``--snmpv3-file``.
+
+    Returns:
+        str: The file's text.
+
+    Raises:
+        CredentialError: If it is not a regular file, or group or others may read it.
+        OSError: If it cannot be read.
+    """
+    mode = path.stat().st_mode
+    if not stat.S_ISREG(mode):
+        raise CredentialError(f"{path} is not a regular file")
+    if mode & 0o044:
+        raise CredentialError(f"{path} is readable by group or others; run: chmod 600 {path}")
+    return path.read_text(encoding="utf-8")
 
 
 def read_community(path: Path | None) -> str:
@@ -95,23 +156,18 @@ def read_community(path: Path | None) -> str:
             raise CredentialError("give --community-file FILE (no terminal for a prompt)")
         value = getpass.getpass("SNMPv2c community (input hidden): ")
     else:
-        mode = path.stat().st_mode
-        if not stat.S_ISREG(mode):
-            raise CredentialError(f"{path} is not a regular file")
-        if mode & 0o044:
-            raise CredentialError(f"{path} is readable by group or others; run: chmod 600 {path}")
-        lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+        lines = (line.strip() for line in read_private(path).splitlines())
         value = next((line for line in lines if line and not line.startswith("#")), "")
     validate_community(value)
     return value
 
 
 @contextmanager
-def private_snmp_env(community: str, base: Mapping[str, str]) -> Generator[dict[str, str]]:
-    """Provide a child environment whose net-snmp config holds the community.
+def private_snmp_env(access: SnmpAccess, base: Mapping[str, str]) -> Generator[dict[str, str]]:
+    """Provide a child environment whose net-snmp config holds the credentials.
 
     Args:
-        community: Validated SNMPv2c community.
+        access: Validated SNMPv2c or SNMPv3 settings.
         base: Environment to extend, normally ``os.environ``.
 
     Returns:
@@ -125,10 +181,10 @@ def private_snmp_env(community: str, base: Mapping[str, str]) -> Generator[dict[
         conf = directory / "snmp.conf"
         fd = os.open(conf, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="ascii") as handle:
-            handle.write(f"defVersion 2c\ndefCommunity {community}\n")
+            handle.write("".join(f"{line}\n" for line in access.lines))
         env = dict(base)
         # Only this directory is searched, so ~/.snmp and /etc/snmp cannot
-        # override the community or version.
+        # override the credentials or version.
         env["SNMPCONFPATH"] = str(directory)
         env["SNMP_PERSISTENT_DIR"] = str(directory)
         yield env

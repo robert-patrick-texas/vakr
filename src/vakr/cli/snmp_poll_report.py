@@ -172,9 +172,9 @@ def poll_report(
     last = polls[-1]
     s1, s2 = last.stage1, last.stage2
     up = sum(status.up_up for status in s1.statuses)
-    state = snmp_state(last).value
+    state, version = snmp_state(last).value, last.version.value
     lines = [
-        f"SNMP poll of {last.target} with credential {credential!r} (SNMPv2c): {state}",
+        f"SNMP poll of {last.target} with credential {credential!r} (SNMPv{version}): {state}",
         f"Stage 1: sysUpTime {uptime_text(s1.sys_uptime_ticks)} ({UPTIME_NOTE});",
         f"  {len(s1.statuses)} interfaces checked, {up} admin up and oper up;",
         f"  {effort_text(s1.stats)}",

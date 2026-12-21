@@ -91,9 +91,10 @@ openapi:
 
 # Opt-in SNMP load check: the 100-device MVP fleet from snmpsim within one 60 s
 # interval (blueprint 4.2, 27.2). Takes about 30 s; not part of `make check`.
+# `make snmp-load VAKR_SNMP_LOAD_V3=1` polls every device with SNMPv3 authPriv (E.51).
 .PHONY: snmp-load
 snmp-load:
-	VAKR_SNMP_LOAD=1 uv run pytest -p no:cacheprovider -s tests/simulators/snmp/test_snmp_load.py
+	VAKR_SNMP_LOAD=1 VAKR_SNMP_LOAD_V3=$(VAKR_SNMP_LOAD_V3) uv run pytest -p no:cacheprovider -s tests/simulators/snmp/test_snmp_load.py
 
 # Generated web output (builds and test reports) is never published, nor is the copy of
 # another project in contract/netops. .github/workflows/pages.yml leaves the copy out too.
@@ -248,13 +249,3 @@ resilience-test:
 .PHONY: hirdir-test
 hirdir-test:
 	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) tests/system/hirdir/run.sh
-
-# Parallel-run evidence (MVP-ACC-03, MVP-ACC-04): compare the field bundles in inbox/
-# with MRTG and SmokePing and write the Markdown and JSON reports (tools/acceptance).
-TY_PATHS += --extra-search-path tools/acceptance
-# The reports go into inbox/ unless ACCEPTANCE_OUT names a directory; only a report from
-# pseudonymized bundles may go elsewhere (E.34 decision 11).
-ACCEPTANCE_OUT ?=
-.PHONY: acceptance-report
-acceptance-report:
-	uv run tools/acceptance/acceptance_report.py $(if $(ACCEPTANCE_OUT),--output $(ACCEPTANCE_OUT))

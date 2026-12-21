@@ -23,11 +23,13 @@ Example:
 
 import json
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime
 
 from vakr.adapters.sqlite.encoding import blob_to_uuid, decode_time, encode_time, optional_blob
 from vakr.adapters.sqlite.errors import ErrorContext
+from vakr.adapters.sqlite.metadata import transitions as lifecycle_log
 from vakr.adapters.sqlite.metadata.paging import Clause, KeyOrder, Listing, Part, fetch_page
 from vakr.adapters.sqlite.metadata.table import SqliteTable
 from vakr.domain.control import IdentityHistoryEntry
@@ -42,6 +44,7 @@ from vakr.domain.interfaces import (
     Interface,
 )
 from vakr.domain.inventory import ManagedBy
+from vakr.domain.lifecycle import LifecycleTransition
 from vakr.domain.paging import Page, PageRequest
 from vakr.ports.metadata.filters import InterfaceFilter
 
@@ -158,8 +161,9 @@ class SqliteInterfaceRepository(SqliteTable[Interface, InterfaceId, InterfaceFil
         expected_version: int,
         at: datetime,
         inactive_since: datetime | None,
+        transitions: Sequence[LifecycleTransition] = (),
     ) -> Interface:
-        """Change lifecycle; history is always kept (LIFE-002).
+        """Change lifecycle and record its transitions; history is always kept (LIFE-002).
 
         Args:
             interface_id: The interface.
@@ -167,6 +171,7 @@ class SqliteInterfaceRepository(SqliteTable[Interface, InterfaceId, InterfaceFil
             expected_version: Version the caller read.
             at: Change time (UTC), stored as ``updated_at``.
             inactive_since: Start of the unbroken INACTIVE/STALE period, or ``None``.
+            transitions: The transitions that led here, oldest first (LIFE-006).
 
         Returns:
             Interface: The stored interface.
@@ -180,7 +185,37 @@ class SqliteInterfaceRepository(SqliteTable[Interface, InterfaceId, InterfaceFil
         stored = self._stored(interface_id)
         changed = replace(stored, lifecycle=lifecycle, inactive_since=inactive_since,
                           updated_at=at, version=expected_version)  # fmt: skip
-        return self._replace(stored, changed, None, _LIFECYCLE_FIXED)
+        written = self._replace(stored, changed, None, _LIFECYCLE_FIXED)
+        lifecycle_log.store(self._tx, written, transitions)
+        return written
+
+    def lifecycle_transitions(self, interface_id: InterfaceId) -> tuple[LifecycleTransition, ...]:
+        """List an interface's lifecycle transitions, oldest first (LIFE-006).
+
+        Args:
+            interface_id: The interface.
+
+        Returns:
+            tuple[LifecycleTransition, ...]: At most ``MAX_TRANSITIONS``.
+
+        Raises:
+            StorageError: If a stored row is no longer valid.
+        """
+        return lifecycle_log.read(self._tx, interface_id)
+
+    def last_changes(self, limit: int) -> dict[DeviceId, datetime]:
+        """Return each device's newest lifecycle transition time (TUI-002).
+
+        Args:
+            limit: Most devices to return.
+
+        Returns:
+            dict[DeviceId, datetime]: Devices with at least one transition.
+
+        Raises:
+            StorageError: If SQLite fails.
+        """
+        return lifecycle_log.last_changes(self._tx, limit)
 
     def append_identity_history(self, entry: IdentityHistoryEntry) -> None:
         """Record an identity decision (IFID-005).

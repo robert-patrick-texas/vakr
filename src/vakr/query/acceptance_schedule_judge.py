@@ -1,11 +1,12 @@
 """Judge one collector's schedule tally against MVP-ACC-01 (E.35 thresholds).
 
 Four checks, each ``pass``, ``fail``, or ``incomplete``: the on-time share
-of healthy-device polls (at least 99% within ±5 s), same-device overlap
-(none, and no slot recorded twice), drift (the daily median start offset
-and slot phase each change by at most 100 ms a day, over at least 7 UTC
-days), and the workload (every healthy-device poll at the 60 s reference
-interval; device and interface counts are shown against the reference).
+of the counted slots (at least 99% within ±5 s; E.51 says which slots
+count), same-device overlap (none, and no slot recorded twice), drift (the
+daily median start offset and slot phase each change by at most 100 ms a
+day, over at least 7 UTC days), and the workload (every counted poll at the
+60 s reference interval; device and interface counts are shown against the
+reference).
 
 Dependencies:
     math: Nearest-rank percentiles.
@@ -82,11 +83,11 @@ def _on_time(t: ScheduleTally) -> Check:
     Raises:
         None
     """
-    if not t.healthy:
-        return Check("on_time", Verdict.INCOMPLETE, "no healthy-device polls in the window")
-    share = t.on_time / t.healthy
+    if not t.counted:
+        return Check("on_time", Verdict.INCOMPLETE, "no counted slots in the window")
+    share = t.on_time / t.counted
     verdict = Verdict.PASS if share >= ON_TIME_MIN_SHARE else Verdict.FAIL
-    detail = (f"{share:.4%} of {t.healthy} healthy-device polls started within "
+    detail = (f"{share:.4%} of {t.counted} counted slots started within "
               f"±{ON_TIME_TOLERANCE_US // 1_000_000} s ({t.late} late, {t.missed} never "
               f"started); at least {ON_TIME_MIN_SHARE:.0%} required")  # fmt: skip
     return Check("on_time", verdict, detail)
@@ -158,11 +159,11 @@ def _workload(t: ScheduleTally, interfaces: int | None) -> Check:
     """
     size = (f"{t.devices} devices, {'unknown' if interfaces is None else interfaces} "
             f"interfaces (reference {REFERENCE_DEVICES} and {REFERENCE_INTERFACES})")  # fmt: skip
-    if not t.healthy:
-        return Check("workload", Verdict.INCOMPLETE, f"no healthy-device polls; {size}")
+    if not t.counted:
+        return Check("workload", Verdict.INCOMPLETE, f"no counted slots; {size}")
     other = t.offsets_ok[False]
     verdict = Verdict.PASS if other == 0 else Verdict.FAIL
-    detail = (f"{other} healthy-device polls ran at an interval other than "
+    detail = (f"{other} counted polls ran at an interval other than "
               f"{REFERENCE_INTERVAL_S} s; {size}")  # fmt: skip
     return Check("workload", verdict, detail)
 
@@ -186,8 +187,8 @@ def judge(t: ScheduleTally, collector: str, interfaces: int | None) -> Collector
     offsets = list(t.days.all_offsets())
     absolute = [abs(v) for v in offsets]
     return CollectorSchedule(
-        collector, t.devices, interfaces, t.records, t.healthy, t.on_time, t.late, t.missed,
-        dict(sorted(t.excluded.items())), (t.on_time / t.healthy) if t.healthy else None,
+        collector, t.devices, interfaces, t.records, t.counted, t.on_time, t.late, t.missed,
+        dict(sorted(t.excluded.items())), (t.on_time / t.counted) if t.counted else None,
         _ms(nearest_rank(offsets, 0.5)) if offsets else None,
         _ms(nearest_rank(absolute, 0.99)) if absolute else None,
         _ms(max(absolute)) if absolute else None,

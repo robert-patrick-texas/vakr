@@ -113,6 +113,7 @@ class CollectorService:
                                            self.baselines, clock, self.tally,
                                            parts.boot_id)  # fmt: skip
         self.snmp_step.rates = RateSettings.from_config(parts.config)
+        self.snmp_step.credentials = parts.provider.summary  # port and context (E.51)
         self.outbox = Outbox(parts.scheduler.queue_capacity, clock)
         steps = PollSteps(self.icmp_step, self.snmp_step, self.tally.step_error)
         self.scheduler = Scheduler(clock, parts.scheduler, self.ids, steps, self.outbox,
@@ -123,6 +124,7 @@ class CollectorService:
         self.discovery = ManualDiscoveryRunner(parts.inventory, parts.snmp_factory, self.plans,
                                                clock, self.timings, name)  # fmt: skip
         self.discovery.config = parts.snmp
+        self.discovery.credentials = parts.provider.summary
         self.replanner = Replanner(parts.inventory, self.scheduler, self.discovery, self.plans,
                                    self.baselines, parts.uow_factory, clock,
                                    self.timings.poll_interval_override_s)  # fmt: skip

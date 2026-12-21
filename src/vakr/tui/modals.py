@@ -44,7 +44,7 @@ HELP_TEXT = """[b]Keys[/b]
 
 [b]Values[/b]
   —             not available; the device screen says why. It is never zero.
-  (stale)       older than the freshness threshold: 2.5 polls, at least poll + 30 s.
+  (stale)       older than the freshness threshold; by default 2.5 polls, at least poll + 30 s.
   sysUpTime     how long the SNMP agent has run, not proof of chassis uptime.
 
 Press Escape to close."""

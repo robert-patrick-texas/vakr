@@ -73,7 +73,7 @@ class DayDrift:
 
     Attributes:
         day: ``YYYY-MM-DD``.
-        polls: Polls that started, of healthy devices.
+        polls: Counted polls that started.
         median_offset_ms: Median start offset (start minus schedule).
         median_phase_ms: Median slot phase error against each device's first slot.
     """
@@ -108,13 +108,13 @@ class CollectorSchedule:
         devices: Devices with poll records in the window.
         interfaces: Interfaces sampled, from the newest health report, if any.
         records: Poll records read.
-        healthy: Records that count toward the on-time share (E.35 definition).
-        on_time: Healthy-device polls that started within the tolerance.
-        late: Healthy-device polls that started outside it.
-        missed: Healthy-device slots that never started.
-        excluded: Records left out, by reason.
-        on_time_share: ``on_time / healthy``, if any.
-        offset_p50_ms: Median start offset of healthy-device polls.
+        counted: Slots that count toward the on-time share (E.51).
+        on_time: Counted polls that started within the tolerance.
+        late: Counted polls that started outside it.
+        missed: Counted slots that never started.
+        excluded: Slots left out, by reason.
+        on_time_share: ``on_time / counted``, if any.
+        offset_p50_ms: Median start offset of counted polls.
         offset_p99_ms: 99th percentile of the absolute start offset.
         offset_max_ms: Largest absolute start offset.
         overlaps: Same-device polls that ran at once.
@@ -133,7 +133,7 @@ class CollectorSchedule:
     devices: int
     interfaces: int | None
     records: int
-    healthy: int
+    counted: int
     on_time: int
     late: int
     missed: int

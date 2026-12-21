@@ -3,8 +3,9 @@
 The default order is the 7.7 order: Attention, then Active, then
 Offline/Retired; within a bucket by E.2 severity, then most recent state
 change, then natural display name, then device UUID, so the order is
-total and repeatable (E.29 decision 1). State changes are not recorded yet,
-so that key is the same for every device today and the name decides.
+total and repeatable (E.29 decision 1). A device's most recent change is
+the newest lifecycle transition of its interfaces (LIFE-006, E.51); a device
+with none sorts after those with one.
 
 Other sorts keep the device UUID as the last key for the same reason:
 ``name`` (natural order), ``site`` (its name, then its region's path, so two
@@ -32,22 +33,23 @@ Example:
     ('status', 100)
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from vakr.domain.checks import require_int
 from vakr.domain.enums import StatusBucket
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import CollectorId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.logic.natural import natural_key
+from vakr.logic.status import device_sort_key
 from vakr.query.views import BucketCounts, DeviceRow
 
 MAX_SEARCH_LENGTH = 256
-_BUCKET_RANK = {StatusBucket.ATTENTION: 0, StatusBucket.ACTIVE: 1, StatusBucket.OFFLINE: 2}
 
 
 class DeviceSort(StrEnum):
@@ -166,20 +168,22 @@ def matches(row: DeviceRow, request: DeviceListRequest) -> bool:
 type SortKey = tuple[Any, ...]
 
 
-def _status_key(row: DeviceRow) -> SortKey:
-    """Return the 7.7 key: bucket, severity, (no state-change time yet), name, UUID.
+def _status_key(row: DeviceRow, changes: Mapping[DeviceId, datetime]) -> SortKey:
+    """Return the 7.7 key: bucket, severity, most recent change first, name, UUID.
 
     Args:
         row: A device row.
+        changes: Each device's newest lifecycle transition (TUI-002, LIFE-006).
 
     Returns:
-        SortKey: Smaller sorts first.
+        SortKey: Smaller sorts first; a device with no change sorts after any time.
 
     Raises:
-        None
+        ValueError: If a change time is naive.
     """
     s = row.status
-    return (_BUCKET_RANK[s.bucket], s.severity, natural_key(row.name), str(row.device_id))
+    key = device_sort_key(s.bucket, s.severity, changes.get(row.device_id), row.name)
+    return (*key, str(row.device_id))
 
 
 def _name_key(row: DeviceRow) -> SortKey:
@@ -231,26 +235,31 @@ def _age_key(row: DeviceRow) -> SortKey:
 
 
 SORT_KEYS: dict[DeviceSort, Callable[[DeviceRow], SortKey]] = {
-    DeviceSort.STATUS: _status_key,
     DeviceSort.NAME: _name_key,
     DeviceSort.SITE: _site_key,
     DeviceSort.AGE: _age_key,
 }
 
 
-def ordered(rows: Iterable[DeviceRow], sort: DeviceSort) -> list[DeviceRow]:
+def ordered(
+    rows: Iterable[DeviceRow], sort: DeviceSort, changes: Mapping[DeviceId, datetime] | None = None
+) -> list[DeviceRow]:
     """Sort rows by the requested order.
 
     Args:
         rows: Device rows.
         sort: The order.
+        changes: Each device's newest lifecycle transition, for the 7.7 order.
 
     Returns:
         list[DeviceRow]: Sorted copy.
 
     Raises:
-        None
+        ValueError: If a change time is naive.
     """
+    if sort is DeviceSort.STATUS:
+        known = changes or {}
+        return sorted(rows, key=lambda row: _status_key(row, known))
     return sorted(rows, key=SORT_KEYS[sort])
 
 

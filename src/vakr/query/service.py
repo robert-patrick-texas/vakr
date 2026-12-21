@@ -12,9 +12,8 @@ Dependencies:
     vakr.query.*: Snapshot reads, judgements, rows, listing, detail facts.
 
 Safety:
-    Read-only and synchronous: every method blocks on storage, so async
-    callers (the TUI) run it with ``asyncio.to_thread``. Every read is
-    bounded (E.29).
+    Read-only and synchronous: every method blocks on storage, so async callers
+    (the TUI) run it with ``asyncio.to_thread``. Every read is bounded (E.29).
 
 Example:
     >>> from vakr.adapters.memory import memory_telemetry_factory, memory_uow_factory
@@ -126,7 +125,8 @@ class StatusQueries:
             )
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings)
         rows = [self._row(d, inv, snap, now)[0] for d in inv.devices]
-        matching = ordered((r for r in rows if matches(r, request)), request.sort)
+        matching = ordered((r for r in rows if matches(r, request)), request.sort,
+                           inv.last_changes)  # fmt: skip
         page = matching[request.offset : request.offset + request.limit]
         return DeviceListView(
             rows=with_observed(self._metadata, page, self._catalog),
@@ -173,7 +173,8 @@ class StatusQueries:
         shown_id = best.collector.id if best.collector else None
         down = down_statuses(self._telemetry if snap.available else None, interfaces, shown_id,
                              states, now)  # fmt: skip
-        table = [interface_row(i, states.get(i.id), position, down.get(i.id), ping=pinged(device))
+        table = [interface_row(i, states.get(i.id), position, down.get(i.id), ping=pinged(device),
+                               freshness=self._settings.freshness)
                  for i in sorted(interfaces, key=order_key)]  # fmt: skip
         state = best.judgement.state
         warnings = quality_words(state.quality) if state is not None else ()
@@ -260,7 +261,7 @@ class StatusQueries:
         collectors = []
         for c in inv.collectors:
             report = snap.health.get(c.id)
-            judged = collector_state(report, now, self._settings.default_interval_s)
+            judged = collector_state(report, now, self._settings)
             if report is None or judged is None:
                 none = missing("no health report yet")
                 collectors.append(CollectorHealthView(c.id, c.position, none, none, none))

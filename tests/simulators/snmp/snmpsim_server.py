@@ -1,13 +1,15 @@
 """Run the real snmpsim responder over simulator records (ADR-034).
 
 snmpsim picks a data file by community: a request with community ``X`` is
-answered from ``X.snmprec``. The records are written under a temporary
-directory with communities generated at test time, so no community is ever
-committed or placed on a command line (the command line names only the
-directory). The responder listens on 127.0.0.1 and is stopped when the
-context exits. It binds port 0, so the kernel picks a free port as it binds,
-and the port is read from ``/proc`` (Linux): no other socket can take a port
-between a probe and the bind (E.50 #19).
+answered from ``X.snmprec``. An SNMPv3 request picks it by context name
+``X`` instead. The records are written under a temporary directory with
+communities generated at test time, and the SNMPv3 users (made-up
+passphrases) go in an arguments file there, so no community or passphrase
+is ever committed or placed on a command line. The responder listens on
+127.0.0.1 and is stopped when the context exits. It binds port 0, so the
+kernel picks a free port as it binds, and the port is read from ``/proc``
+(Linux): no other socket can take a port between a probe and the bind
+(E.50 #19).
 
 Dependencies:
     subprocess, socket, /proc: The responder process, its readiness probe, and its port.
@@ -40,6 +42,39 @@ READY_TIMEOUT_S = 60.0
 PROBE_TIMEOUT_S = 0.1
 """How long one readiness probe, or one wait for the responder to bind its port, lasts."""
 SYS_UPTIME = (1, 3, 6, 1, 2, 1, 1, 3, 0)
+
+
+@dataclass(frozen=True)
+class V3User:
+    """One SNMPv3 user for snmpsim, with made-up passphrases (SNMP-T02).
+
+    Attributes:
+        name: The USM user name.
+        auth: snmpsim's authentication protocol and passphrase, or None.
+        priv: snmpsim's privacy protocol and passphrase, or None.
+    """
+
+    name: str
+    auth: tuple[str, str] | None = None
+    priv: tuple[str, str] | None = None
+
+    def args(self) -> list[str]:
+        """Return snmpsim's options for this user.
+
+        Args:
+            None
+
+        Returns:
+            list[str]: ``--v3-user`` and its key and protocol options.
+
+        Raises:
+            None
+        """
+        lines = [f"--v3-user={self.name}"]
+        for kind, pair in (("auth", self.auth), ("priv", self.priv)):
+            if pair is not None:
+                lines += [f"--v3-{kind}-proto={pair[0]}", f"--v3-{kind}-key={pair[1]}"]
+        return lines
 
 
 @dataclass(frozen=True)
@@ -131,12 +166,21 @@ def _answers(port: int, community: str) -> bool:
 
 
 @contextmanager
-def snmpsim(workdir: Path, devices: Mapping[str, Sequence[Record]]) -> Generator[int]:
+def snmpsim(
+    workdir: Path,
+    devices: Mapping[str, Sequence[Record]],
+    users: Sequence[V3User] = (),
+    port: int = 0,
+    engine_id: str = "auto",
+) -> Generator[int]:
     """Serve each community's records with snmpsim until the context exits.
 
     Args:
         workdir: An empty temporary directory.
-        devices: Records by community.
+        devices: Records by community (or SNMPv3 context name).
+        users: SNMPv3 users; none gives snmpsim's own default user.
+        port: The UDP port; 0 lets the kernel choose.
+        engine_id: The SNMPv3 engine ID in hex, or ``auto``.
 
     Returns:
         Generator[int]: Yields the UDP port on 127.0.0.1.
@@ -145,15 +189,18 @@ def snmpsim(workdir: Path, devices: Mapping[str, Sequence[Record]]) -> Generator
         RuntimeError: If the responder does not answer within 60 seconds.
     """
     data = workdir / "data"
-    data.mkdir()
+    data.mkdir(exist_ok=True)
     for community, records in devices.items():
         write_snmprec(data / f"{community}.snmprec", records)
+    options = [f"--v3-engine-id={engine_id}", f"--data-dir={data}"]
+    options.append(f"--agent-udpv4-endpoint=127.0.0.1:{port}")
+    args = workdir / "snmpsim.args"
+    args.write_text("\n".join(options + [a for u in users for a in u.args()]), encoding="utf-8")
     argv = [
         str(responder_path()),
-        f"--data-dir={data}",
         f"--cache-dir={workdir / 'cache'}",
-        "--agent-udpv4-endpoint=127.0.0.1:0",
         "--log-level=error",
+        f"--args-from-file={args}",
     ]
     with (workdir / "snmpsim.log").open("wb") as log:
         process = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT)  # noqa: S603

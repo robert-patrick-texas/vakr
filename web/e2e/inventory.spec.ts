@@ -103,6 +103,28 @@ test('META-008, CONF-008: problems show beside their fields; a file-managed devi
 	await expect(page.getByRole('button', { name: 'Retire device' })).toBeDisabled();
 });
 
+test('SNMP-016, E.51: the device form names an SNMPv3 credential and its level', async ({
+	page
+}) => {
+	await signIn(page);
+	const items = [
+		{ name: 'core-v3', version: '3', security_level: 'authPriv', port: null, context: null },
+		{ name: 'edge-v2c', version: '2c', security_level: null, port: null, context: null }
+	];
+	await page.route('**/api/v1/credentials', (route) => route.fulfill({ json: { items } }));
+	await page.goto('/devices');
+	await page.getByRole('link', { name: 'Add a device' }).click();
+	const field = page.getByLabel('SNMP credential');
+	const note = page.locator('#dev-credential-note');
+	await expect(page.locator('#dev-credential-list option')).toHaveCount(2);
+	await field.fill('core-v3');
+	await expect(note).toContainText('SNMPv3, authPriv.');
+	await field.fill('edge-v2c');
+	await expect(note).toContainText('SNMPv2c.');
+	await field.fill('typed-by-hand');
+	await expect(note).not.toContainText('SNMPv');
+});
+
 test('MPOS-003: on a peer the refusal names the primary', async ({ page }) => {
 	await signIn(page);
 	await page.route('**/api/v1/devices', (route) =>

@@ -37,6 +37,7 @@ Example:
     (True, True)
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -46,6 +47,7 @@ from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.domain.ids import CollectorId, DeviceId, GroupId, InterfaceId, PolicyId, SiteId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Collector, Device, Group, ManagedBy, Site, Tag
+from vakr.domain.lifecycle import LifecycleTransition
 from vakr.domain.paging import Page, PageRequest
 from vakr.ports.metadata.base import EntityRepository, HandedOver, NamedRepository
 from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilter, NoFilter
@@ -162,6 +164,7 @@ class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilt
         expected_version: int,
         at: datetime,
         inactive_since: datetime | None,
+        transitions: Sequence[LifecycleTransition] = (),
     ) -> Interface:
         """Change an interface's lifecycle; history is always kept (LIFE-002).
 
@@ -172,6 +175,9 @@ class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilt
             at: Change time (UTC), stored as ``updated_at``.
             inactive_since: Start of the unbroken INACTIVE/STALE period, as
                 ``vakr.logic.lifecycle`` computed it; ``None`` for ACTIVE and RETIRED.
+            transitions: The transitions that led here, oldest first, stored in
+                the same unit of work; each interface keeps the newest
+                ``MAX_TRANSITIONS`` (LIFE-006, E.51).
 
         Returns:
             Interface: The stored interface, with ``version`` incremented.
@@ -213,6 +219,35 @@ class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilt
 
         Raises:
             ValidationError: If ``page.cursor`` is invalid.
+        """
+        ...
+
+    def lifecycle_transitions(self, interface_id: InterfaceId) -> tuple[LifecycleTransition, ...]:
+        """List an interface's stored lifecycle transitions, oldest first (LIFE-006).
+
+        Args:
+            interface_id: The interface.
+
+        Returns:
+            tuple[LifecycleTransition, ...]: At most ``MAX_TRANSITIONS``; empty for
+            unknown interfaces.
+
+        Raises:
+            None
+        """
+        ...
+
+    def last_changes(self, limit: int) -> dict[DeviceId, datetime]:
+        """Return each device's newest lifecycle transition time, in one read (TUI-002).
+
+        Args:
+            limit: Most devices to return; the device list reads at most this many.
+
+        Returns:
+            dict[DeviceId, datetime]: Devices with at least one stored transition.
+
+        Raises:
+            None
         """
         ...
 

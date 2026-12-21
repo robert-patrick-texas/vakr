@@ -15,7 +15,7 @@ Example:
 """
 
 import secrets
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from vakr.credentials import (
@@ -25,6 +25,7 @@ from vakr.credentials import (
     Secret,
     SnmpV2cCredential,
 )
+from vakr.credentials.model import SnmpV3Credential
 
 
 def fake_community(prefix: str = "simc") -> str:
@@ -43,17 +44,20 @@ def fake_community(prefix: str = "simc") -> str:
 
 
 class StaticResolver:
-    """A ``CredentialResolver`` over an in-memory map of v2c communities.
+    """A ``CredentialResolver`` over in-memory v2c communities and SNMPv3 credentials.
 
     Attributes:
         calls: How many times ``resolve`` ran.
     """
 
-    def __init__(self, communities: Mapping[str, str]) -> None:
-        """Wrap each community in a credential.
+    def __init__(
+        self, communities: Mapping[str, str], extra: Sequence[SnmpV3Credential] = ()
+    ) -> None:
+        """Wrap each community in a credential, and add the SNMPv3 ones.
 
         Args:
             communities: Credential name to community.
+            extra: SNMPv3 credentials, by their own names.
 
         Returns:
             None
@@ -61,9 +65,10 @@ class StaticResolver:
         Raises:
             None
         """
-        self._credentials = {
+        self._credentials: dict[str, Credential] = {
             name: SnmpV2cCredential(name, Secret(value)) for name, value in communities.items()
         }
+        self._credentials.update({c.name: c for c in extra})
         self.calls = 0
 
     def __repr__(self) -> str:
@@ -87,7 +92,7 @@ class StaticResolver:
             ref: The reference.
 
         Returns:
-            Credential: The v2c credential.
+            Credential: The credential.
 
         Raises:
             CredentialNotFoundError: If the name is unknown.

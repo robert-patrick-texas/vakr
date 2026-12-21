@@ -35,11 +35,14 @@ from vakr.domain.enums import (
 )
 from vakr.domain.ids import AuditEventId, IdentityHistoryId, InterfaceId, ReviewId, new_id
 from vakr.domain.interfaces import Interface
+from vakr.domain.lifecycle import LifecycleReason, LifecycleSource, LifecycleTransition
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.reviews import IdentityReview, ReviewState
 from vakr.inventory.reads import device_interfaces
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
+
+ADMIN = LifecycleSource.ADMIN
 
 
 class ReviewError(ValueError):
@@ -125,9 +128,18 @@ def _release_index(
         )
         if detached.lifecycle is InterfaceLifecycle.ACTIVE:
             # Its stale clock starts at the decision that took its ifIndex (E.6 NOT_DISCOVERED).
+            moved = LifecycleTransition(
+                InterfaceLifecycle.ACTIVE,
+                InterfaceLifecycle.INACTIVE,
+                LifecycleReason.NOT_DISCOVERED,
+                now,
+                ADMIN,
+                actor,
+            )
             uow.interfaces.set_lifecycle(detached.id, InterfaceLifecycle.INACTIVE,
                                          expected_version=detached.version,
-                                         at=detached.updated_at, inactive_since=now)  # fmt: skip
+                                         at=detached.updated_at, inactive_since=now,
+                                         transitions=(moved,))  # fmt: skip
 
 
 def _close(uow: MetadataUnitOfWork, review: IdentityReview, state: ReviewState,
@@ -197,8 +209,11 @@ def map_review(
         ))  # fmt: skip
         if moved.lifecycle in (InterfaceLifecycle.INACTIVE, InterfaceLifecycle.STALE):
             active = InterfaceLifecycle.ACTIVE
+            back = LifecycleTransition(moved.lifecycle, active, LifecycleReason.RECONCILED, now,
+                                       ADMIN, actor)  # fmt: skip
             moved = uow.interfaces.set_lifecycle(moved.id, active, expected_version=moved.version,
-                                                 at=now, inactive_since=None)  # fmt: skip
+                                                 at=now, inactive_since=None,
+                                                 transitions=(back,))  # fmt: skip
         _close(uow, review, ReviewState.MAPPED, moved, now, actor)
         uow.commit()
     return moved

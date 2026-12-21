@@ -37,7 +37,8 @@ class _Counters:
     """Mutable effort counters behind ``RequestEngine.stats``.
 
     Attributes:
-        requests: PDUs sent.
+        requests: Attempts sent; an SNMPv3 attempt counts once, whatever
+            its RFC 3414 handshakes (E.51).
         responses: PDUs answered.
         timeouts: Attempts without an answer.
         retries: Attempts after a timeout.

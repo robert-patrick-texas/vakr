@@ -12,7 +12,7 @@ Rows change only the fields they give (``given``), so every comparison
 here is a patch: pairs whose field the row wrote and whose values differ.
 
 Dependencies:
-    vakr.inventory.guardrails, validate: Target policy and checks.
+    vakr.domain.targets, validate: Target policy and checks.
     vakr.domain.addressing: Poll address rules.
 
 Safety:
@@ -32,8 +32,8 @@ from vakr.domain.circuits import RATE_FIELDS
 from vakr.domain.enums import AdminState, ManagedByKind, ReachabilityStrategy
 from vakr.domain.errors import ValidationError
 from vakr.domain.ownership import ManagedBy
+from vakr.domain.targets import target_problem
 from vakr.inventory.errors import Issue
-from vakr.inventory.guardrails import target_problem
 from vakr.inventory.model import (
     IMPORT_OWNER,
     AnnotationEntry,

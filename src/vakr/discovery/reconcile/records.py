@@ -46,6 +46,7 @@ from vakr.logic.lifecycle_model import (
     LifecycleReason,
     LifecycleRecord,
     LifecycleSource,
+    LifecycleUpdate,
 )
 
 type Described = tuple[frozenset[TagId], FromDescription]
@@ -238,7 +239,7 @@ def current_record(stored: Interface) -> LifecycleRecord:
 
 def next_lifecycle(
     stored: Interface, row: DiscoveredInterface | None, now: datetime, stale_after: timedelta
-) -> LifecycleRecord:
+) -> LifecycleUpdate:
     """Lifecycle after this discovery: present with its status, missing, or just older.
 
     Args:
@@ -248,18 +249,18 @@ def next_lifecycle(
         stale_after: ``lifecycle.stale_after`` (LIFE-003).
 
     Returns:
-        LifecycleRecord: The new state and stale-clock start; unchanged when
-        the evidence proves nothing.
+        LifecycleUpdate: The new state and stale-clock start, unchanged when
+        the evidence proves nothing, and the transitions to record (LIFE-006).
 
     Raises:
         None
     """
     record = current_record(stored)
     if row is None and stored.if_index is None:
-        return tick(record, now, stale_after).record
+        return tick(record, now, stale_after)
     admin, oper = (None, None) if row is None else (row.admin_status, row.oper_status)
     evidence = InterfaceEvidence(now, LifecycleSource.DISCOVERY, row is not None, admin, oper)
-    return apply_evidence(record, evidence, stale_after).record
+    return apply_evidence(record, evidence, stale_after)
 
 
 def history(

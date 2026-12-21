@@ -21,6 +21,7 @@ Example:
 from datetime import timedelta
 
 from vakr.domain.quality import Quality
+from vakr.domain.state import DEFAULT_FRESHNESS
 
 US = 1_000_000
 """Microseconds per second."""
@@ -55,7 +56,7 @@ ON_TIME_TOLERANCE_US = 5 * US
 """A poll is on time when it starts within ±5 s of its scheduled time (27.6)."""
 
 ON_TIME_MIN_SHARE = 0.99
-"""At least 99% of healthy-device polls start on time (27.6)."""
+"""At least 99% of the counted slots start on time (27.6, E.51)."""
 
 REFERENCE_INTERVAL_S = 60
 """The reference workload's poll interval (27.2)."""
@@ -79,8 +80,11 @@ DRIFT_MIN_POLLS_PER_DAY = 60
 GAP_FACTOR = 1.5
 """Consecutive records further apart than 1.5 intervals leave slots without a record (E.19)."""
 
-HEALTH_SILENCE_US = 150 * US
-"""Collector silent: health reports more than max(2.5 * 60 s, 60 s + 30 s) apart (E.3, E.27)."""
+HEALTH_SILENCE_US = round(DEFAULT_FRESHNESS.threshold_s(60) * US)
+"""Collector silent: health reports more than E.3's 150 s apart at the 60 s interval (E.27).
+
+E.3's defaults, not the ``freshness.*`` settings, so acceptance evidence does not
+change with a setting (E.51 #15)."""
 
 SPOOL_FULL_PCT = 95.0
 """A not-attempted poll while the spool was this full was refused for storage (E.24)."""

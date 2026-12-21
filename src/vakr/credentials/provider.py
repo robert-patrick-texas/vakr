@@ -43,11 +43,12 @@ from vakr.credentials.errors import (
     CredentialFileUnreadableError,
     CredentialNotFoundError,
 )
-from vakr.credentials.model import Credential, CredentialSummary
+from vakr.credentials.model import Credential
 from vakr.credentials.parse import CredentialSet, parse_credentials
 from vakr.credentials.policy import FilePolicy, Signature, signature
 from vakr.credentials.protected import read_protected
 from vakr.credentials.secret import Secret
+from vakr.credentials.summary import CredentialSummary, summarize
 from vakr.credentials.vocabulary import CredentialReference, ProviderKind
 from vakr.paths import InstallPaths
 
@@ -177,12 +178,23 @@ class FileCredentialProvider:
             CredentialError: If the file is missing, unreadable, unsafe, or invalid.
         """
         data = self._current()
-        snmp = (
-            CredentialSummary(c.name, "snmp", c.version, c.security_level, c.is_recommended)
-            for c in sorted(data.credentials.values(), key=lambda c: c.name)
-        )
-        named = (CredentialSummary(n, "secret") for n in sorted(data.secrets))
-        return (*snmp, *named)
+        snmp = (summarize(c) for c in sorted(data.credentials.values(), key=lambda c: c.name))
+        return (*snmp, *(CredentialSummary(n, "secret") for n in sorted(data.secrets)))
+
+    def summary(self, ref: CredentialReference) -> CredentialSummary:
+        """Describe one credential without its secrets, for an SNMP target (E.51).
+
+        Args:
+            ref: Reference from a device record.
+
+        Returns:
+            CredentialSummary: Its version, security level, port, and context.
+
+        Raises:
+            CredentialNotFoundError: If no credential has that name.
+            CredentialError: If the file is missing, unreadable, unsafe, or invalid.
+        """
+        return summarize(self.resolve(ref))
 
     @property
     def warnings(self) -> tuple[str, ...]:

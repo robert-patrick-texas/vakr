@@ -23,19 +23,22 @@ Example:
 """
 
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 from vakr.app.collector.inventory import InventoryContext, InventorySource
 from vakr.config.loader import EffectiveConfig
 from vakr.inventory.service import InventoryService
 from vakr.inventory.service_sets import SetReadingService
-from vakr.lifecycle.configmerge import may_exist
+from vakr.lifecycle.configmerge import may_exist, parse_duration
+from vakr.logic.lifecycle_model import STALE_AFTER
 from vakr.policy.files import POLICIES_FILE, load_policy_file
 from vakr.policy.keywords import keywords_from_config
 from vakr.policy.rules import Policy
 from vakr.policy.scope import unapplied_settings
 
 _LOG = logging.getLogger(__name__)
+STALE_KEY = "lifecycle.stale_after"
 
 
 def load_policy(config_dir: Path) -> Policy:
@@ -75,7 +78,24 @@ def open_service(context: InventoryContext) -> InventorySource:
         policy,
         context.clock,
         keywords=keywords_from_config(context.config),
+        stale_after=stale_after_from_config(context.config),
     )
+
+
+def stale_after_from_config(config: EffectiveConfig) -> timedelta:
+    """Read ``lifecycle.stale_after``: how long an interface is inactive before STALE (LIFE-003).
+
+    Args:
+        config: The effective configuration; a missing key gives E.6's 10 days.
+
+    Returns:
+        timedelta: The threshold.
+
+    Raises:
+        ValueError: If the value is not a duration (only with an unvalidated configuration).
+    """
+    value = config.get(STALE_KEY)
+    return STALE_AFTER if value is None else timedelta(seconds=parse_duration(value))
 
 
 def reload_service(inventory: InventorySource, config: EffectiveConfig, config_dir: Path) -> None:

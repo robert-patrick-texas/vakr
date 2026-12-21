@@ -13,6 +13,7 @@ Example:
 """
 
 import asyncio
+from typing import Any
 
 import pytest
 
@@ -31,7 +32,7 @@ from vakr.ports.snmp import (
 )
 
 
-def engine(script: Script, lock: asyncio.Lock | None = None, **settings: int) -> RequestEngine:
+def engine(script: Script, lock: asyncio.Lock | None = None, **settings: Any) -> RequestEngine:
     """Build an engine over a fake transport.
 
     Args:

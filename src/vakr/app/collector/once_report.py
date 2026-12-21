@@ -78,7 +78,7 @@ def _icmp_line(result: OnceResult) -> str:
     """
     obs = _first(result, IcmpObservation)
     errors = [s.error for s in result.progress.steps
-              if s.status is StepStatus.ERROR and s.phase is Phase.ICMP]  # fmt: skip
+              if s.error and s.phase is Phase.ICMP]  # fmt: skip
     if obs is None:
         why = errors[0] if errors else "not configured for this device"
         return f"ICMP: no probe was sent ({why}); collector-side, not a device fault"

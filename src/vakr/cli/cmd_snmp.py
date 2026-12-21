@@ -43,7 +43,7 @@ from vakr.collectors.snmp.poll import SnmpPollResult, poll_device, snmp_state
 from vakr.config.loader import load_effective_config
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.discovery import DiscoveryResult, discover
-from vakr.domain.enums import AddressFamily, SnmpState
+from vakr.domain.enums import AddressFamily, SnmpState, SnmpVersion
 from vakr.domain.errors import ValidationError
 from vakr.domain.quality import Quality
 from vakr.paths import InstallPaths
@@ -53,7 +53,7 @@ from vakr.ports.snmp import SnmpError, SnmpSessionError, SnmpSettings, SnmpTarge
 EXIT_OK, EXIT_PARTIAL, EXIT_USAGE, EXIT_NO_ANSWER, EXIT_COLLECTOR = 0, 1, 2, 4, 5
 MAX_RATE_AFTER_S = 300.0
 _NO_ANSWER_HINT = (
-    "This does not mean the device is down: the community may be wrong, an ACL may drop this "
+    "This does not mean the device is down: the credential may be wrong, an ACL may drop this "
     "collector's requests, or SNMP may be off. Check reachability with ping separately."
 )
 
@@ -115,7 +115,11 @@ def _request(args: argparse.Namespace) -> _Request | None:
         None
     """
     paths = InstallPaths.from_environment()
-    cfg = snmp_config(load_effective_config(paths.config_dir, strict=False))
+    try:
+        cfg = snmp_config(load_effective_config(paths.config_dir, strict=False), guarded=False)
+    except ValueError as exc:  # a malformed setting, never a traceback
+        print(f"vakr: {exc}; run `vakr config validate`", file=sys.stderr)
+        return None
     timeout = cfg.settings.timeout_s if args.timeout is None else args.timeout
     retries = cfg.settings.retries if args.retries is None else args.retries
     rate_after = getattr(args, "rate_after", 0.0)
@@ -124,20 +128,22 @@ def _request(args: argparse.Namespace) -> _Request | None:
         problems.append("--timeout must be from 1 to 30 seconds")
     if rate_after and not 1 <= rate_after <= MAX_RATE_AFTER_S:
         problems.append("--rate-after must be from 1 to 300 seconds")
+    provider = FileCredentialProvider(paths.secrets_dir, development=args.dev)
     try:
         settings = SnmpSettings(timeout, retries, cfg.settings.max_varbinds,
                                 max_repetitions=cfg.settings.max_repetitions,
                                 max_walk_rows=cfg.settings.max_walk_rows)  # fmt: skip
         family = None if args.family is None else AddressFamily(args.family)
-        port = cfg.port if args.port is None else args.port
-        target = SnmpTarget(args.target, args.credential, port, family, source_address=args.source)
+        # The one rule of every target (E.51); --port and --source win for this command.
+        target = cfg.target(args.target, args.credential, family, lookup=provider.summary,
+                            port=args.port, source=args.source)  # fmt: skip
     except ValidationError as exc:
         problems.append(str(exc))
     if problems:
+        provider.forget()
         for problem in problems:
             print(f"vakr: {problem}", file=sys.stderr)
         return None
-    provider = FileCredentialProvider(paths.secrets_dir, development=args.dev)
     return _Request(target, settings, provider, rate_after)
 
 
@@ -191,11 +197,12 @@ async def _run(request: _Request, polls: int) -> int:
     # Imported here because loading PySNMP takes a noticeable fraction of a second.
     from vakr.adapters.snmp import PysnmpSessionFactory
 
-    clock, results = SystemClock(), []
+    clock, results, version = SystemClock(), [], request.target.version
     try:
         async with PysnmpSessionFactory(request.provider).open(
             request.target, request.settings
         ) as s:
+            version = s.target.version  # the credential's (E.51)
             discovery = await discover(s, clock)
             plan = plan_from_discovery(discovery)
             for n in range(polls if discovery.answered else 0):
@@ -207,7 +214,7 @@ async def _run(request: _Request, polls: int) -> int:
         return _collector_problem(exc.error)
     finally:
         request.provider.forget()
-    return _report(request, discovery, results)
+    return _report(request, discovery, results, version)
 
 
 def _collector_problem(error: SnmpError) -> int:
@@ -226,13 +233,19 @@ def _collector_problem(error: SnmpError) -> int:
     return EXIT_COLLECTOR
 
 
-def _report(request: _Request, discovery: DiscoveryResult, polls: Sequence[SnmpPollResult]) -> int:
+def _report(
+    request: _Request,
+    discovery: DiscoveryResult,
+    polls: Sequence[SnmpPollResult],
+    version: SnmpVersion,
+) -> int:
     """Print the report and choose the exit status.
 
     Args:
         request: The request.
         discovery: The discovery result.
         polls: Poll results, possibly empty.
+        version: The SNMP version the session used.
 
     Returns:
         int: The exit status.
@@ -251,10 +264,10 @@ def _report(request: _Request, discovery: DiscoveryResult, polls: Sequence[SnmpP
     if polls and snmp_state(polls[0]) is SnmpState.ERROR:
         reason = polls[0].error.message if polls[0].error else "nothing usable came back"
         print(f"{request.target.label} answered, but with nothing usable: {reason}.")
-        print("Check the SNMP view configured on the device for this community.")
+        print("Check the SNMP view configured on the device for this credential.")
         return EXIT_NO_ANSWER
     credential = request.target.credential
     lines = poll_report(discovery, polls, credential) if polls else []
-    print("\n".join(lines or discovery_report(discovery, credential)))
+    print("\n".join(lines or discovery_report(discovery, credential, version)))
     incomplete = any(p.quality & (Quality.PARTIAL_RESPONSE | Quality.MISSING_FIELDS) for p in polls)
     return EXIT_PARTIAL if incomplete or not discovery.complete else EXIT_OK

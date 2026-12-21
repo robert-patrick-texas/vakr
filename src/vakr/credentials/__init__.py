@@ -35,16 +35,12 @@ from vakr.credentials.errors import (
     CredentialPermissionError,
     CredentialValueError,
 )
-from vakr.credentials.model import (
-    Credential,
-    CredentialSummary,
-    SnmpV2cCredential,
-    SnmpV3Credential,
-)
+from vakr.credentials.model import Credential, SnmpV2cCredential, SnmpV3Credential
 from vakr.credentials.port import CredentialResolver
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.credentials.redact import RedactingFilter, redact_text
 from vakr.credentials.secret import Secret
+from vakr.credentials.summary import CredentialSummary
 from vakr.credentials.vocabulary import (
     AuthProtocol,
     CredentialReference,

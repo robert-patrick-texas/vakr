@@ -30,7 +30,7 @@ from vakr.domain.series import (
     metric_value,
 )
 from vakr.domain.series_assembly import NativeSample, assemble_series, resolution_spans
-from vakr.domain.state import CurrentDeviceState, freshness_at, stale_after
+from vakr.domain.state import CurrentDeviceState, FreshnessRule
 from vakr.ports.clock import ManualClock, SystemClock
 from vakr.ports.telemetry.results import (
     RetentionPolicy,
@@ -236,11 +236,34 @@ def test_e3_freshness_threshold() -> None:
     Raises:
         None
     """
-    assert stale_after(60) == timedelta(seconds=150)
-    assert stale_after(10) == timedelta(seconds=40)
-    assert freshness_at(timedelta(seconds=150), 60) is Freshness.FRESH
-    assert freshness_at(timedelta(seconds=150, microseconds=1), 60) is Freshness.STALE
-    assert freshness_at(timedelta(seconds=-5), 60) is Freshness.FRESH
+    rule = FreshnessRule()
+    assert rule.threshold_s(60) == 150.0
+    assert rule.threshold_s(10) == 40.0
+    assert rule.judge(timedelta(seconds=150), 60) is Freshness.FRESH
+    assert rule.judge(timedelta(seconds=150, microseconds=1), 60) is Freshness.STALE
+    assert rule.judge(timedelta(seconds=-5), 60) is Freshness.FRESH
+
+
+def test_time006_freshness_settings_change_the_threshold() -> None:
+    """TIME-006, E.51: the multiplier and the minimum margin are settings, in range.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert FreshnessRule(multiplier=3.0).threshold_s(60) == 180.0
+    assert FreshnessRule(min_margin_s=120.0).threshold_s(60) == 180.0
+    assert FreshnessRule(4.0).judge(timedelta(seconds=200), 60) is Freshness.FRESH
+    for bad in ({"multiplier": 0.5}, {"multiplier": 11.0}, {"min_margin_s": -1.0}):
+        with pytest.raises(ValidationError):
+            FreshnessRule(**bad)
+    with pytest.raises(ValueError, match="interval_s"):
+        FreshnessRule().threshold_s(0)
 
 
 def test_projection_builders() -> None:
@@ -268,8 +291,7 @@ def test_projection_builders() -> None:
     with pytest.raises(ValidationError):
         build_interface_state(sample, effective_interval_s=None, now=datetime(2026, 1, 1))
     with pytest.raises(ValidationError):
-        CurrentDeviceState(DEV, COL, s.T0, timedelta(0), Freshness.FRESH, 60, Quality.NONE,
-                           None, None, None)  # fmt: skip
+        CurrentDeviceState(DEV, COL, s.T0, timedelta(0), 60, Quality.NONE, None, None, None)
 
 
 def test_assembly_spans_gaps_and_dedup() -> None:

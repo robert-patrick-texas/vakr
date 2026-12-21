@@ -140,7 +140,7 @@ def every_position(
     seen = []
     for c in collectors:
         key = (c.id, device.id)
-        reported = collector_state(snap.health.get(c.id), now, settings.default_interval_s)
+        reported = collector_state(snap.health.get(c.id), now, settings)
         j = judge(device, snap.states.get(key), reported, snap.resets.get(key), settings, now)
         seen.append(Seen(c, _relabel(j, snap, c.id)))
     fallback = _relabel(judge(device, None, None, None, settings, now), snap)

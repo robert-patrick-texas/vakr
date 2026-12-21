@@ -24,7 +24,9 @@ from tests.simulators.snmp.simkit import StaticResolver
 from vakr.adapters.snmp import PysnmpSessionFactory
 from vakr.collectors.snmp import PollPlan, SnmpPollResult, plan_from_discovery, poll_device
 from vakr.collectors.snmp.poll import ANSWERED, snmp_state
+from vakr.credentials.model import SnmpV3Credential
 from vakr.discovery import DiscoveryResult, discover
+from vakr.domain.enums import SnmpVersion
 from vakr.logic.stats import p95
 from vakr.ports.clock import SystemClock
 from vakr.ports.snmp import SnmpSettings, SnmpTarget
@@ -112,13 +114,20 @@ class _Runner:
             return await poll_device(session, plan, SystemClock())
 
 
-async def run_cycle(port: int, communities: Mapping[str, str], concurrency: int = 32) -> LoadReport:
+async def run_cycle(
+    port: int,
+    communities: Mapping[str, str],
+    concurrency: int = 32,
+    v3: SnmpV3Credential | None = None,
+) -> LoadReport:
     """Discover every device, then poll each one once.
 
     Args:
         port: The simulator's UDP port on 127.0.0.1.
         communities: Community by device name.
         concurrency: Devices handled at once (the scheduler's global bound).
+        v3: An SNMPv3 credential for every device; each device's community
+            is then its context name (snmpsim picks the data file by it).
 
     Returns:
         LoadReport: Timings and counts.
@@ -126,9 +135,15 @@ async def run_cycle(port: int, communities: Mapping[str, str], concurrency: int 
     Raises:
         None
     """
-    factory = PysnmpSessionFactory(StaticResolver(communities))
+    factory = PysnmpSessionFactory(StaticResolver(communities, () if v3 is None else (v3,)))
     runner = _Runner(factory, asyncio.Semaphore(concurrency), SnmpSettings())
-    targets = [SnmpTarget("127.0.0.1", name, port=port) for name in communities]
+    if v3 is None:
+        targets = [SnmpTarget("127.0.0.1", name, port=port) for name in communities]
+    else:
+        targets = [
+            SnmpTarget("127.0.0.1", v3.name, port=port, version=SnmpVersion.V3, context=context)
+            for context in communities.values()
+        ]
     started = time.monotonic()
     found = await asyncio.gather(*(runner.discover(t) for t in targets))
     discovered = time.monotonic()

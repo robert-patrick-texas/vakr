@@ -29,7 +29,7 @@ from vakr.domain.enums import AdminState, Freshness, IfAdminStatus, IfOperStatus
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
-from vakr.domain.state import CurrentInterfaceState
+from vakr.domain.state import DEFAULT_FRESHNESS, CurrentInterfaceState, FreshnessRule
 from vakr.logic.capacity import Capacity
 from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.query.detail_views import InterfaceRow
@@ -139,14 +139,16 @@ class _Measured(NamedTuple):
 
 
 def _measured(
-    state: CurrentInterfaceState, caps: tuple[Capacity | None, Capacity | None], no_cap: str
-) -> _Measured:
+    state: CurrentInterfaceState, caps: tuple[Capacity | None, Capacity | None], no_cap: str,
+    freshness: FreshnessRule,
+) -> _Measured:  # fmt: skip
     """Return the sampled columns of a row with a current sample.
 
     Args:
         state: The sample.
         caps: What inbound and outbound are measured against, if known.
         no_cap: Why there is no capacity, when there is none.
+        freshness: The freshness rule (E.3).
 
     Returns:
         _Measured: Readings, each marked stale when the sample is stale.
@@ -174,7 +176,7 @@ def _measured(
         errors=_errors(state, why),
         age=Reading(age_text(age), age),
     )
-    stale = state.freshness is Freshness.STALE
+    stale = freshness.judge(state.age, state.effective_interval_s) is Freshness.STALE
     return _Measured(*(mark_stale(r, stale) for r in readings))
 
 
@@ -199,6 +201,7 @@ def _over(reading: Reading, over: bool) -> Reading:
 def interface_row(
     interface: Interface, state: CurrentInterfaceState | None, position: str,
     status: StatusMark | None = None, *, ping: bool = False,
+    freshness: FreshnessRule = DEFAULT_FRESHNESS,
 ) -> InterfaceRow:  # fmt: skip
     """Assemble one interface-table row.
 
@@ -209,6 +212,7 @@ def interface_row(
         status: Its newest Stage 1 status record, when that is newer than the sample
             and not up/up (``interface_status.down_statuses``).
         ping: Its device is in the Ping state; the state says so, and older values stay stale.
+        freshness: The freshness rule (E.3, TIME-006); E.3's defaults when omitted.
 
     Returns:
         InterfaceRow: The row.
@@ -221,7 +225,7 @@ def interface_row(
     if state is None:
         m = _Measured(*([missing(f"no sample from {position}")] * len(_Measured._fields)))
     else:
-        m = _measured(state, caps, no_cap)
+        m = _measured(state, caps, no_cap, freshness)
     if status is not None:
         # Stage 1 read it not up/up after its last sample (E.6, E.35): that is the state now.
         text = if_state_text(int_status(IfAdminStatus, status.admin_status),

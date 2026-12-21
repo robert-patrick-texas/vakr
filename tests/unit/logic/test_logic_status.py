@@ -455,7 +455,7 @@ def test_device_list_order() -> None:
         ("split", split, t),
         ("ok-a", UP, t),
     ]
-    ordered = sorted(devices, key=lambda d: device_sort_key(d[1], d[2], d[0]))
+    ordered = sorted(devices, key=lambda d: device_sort_key(d[1].bucket, d[1].severity, d[2], d[0]))
     assert [d[0] for d in ordered] == [
         "down",
         "split",
@@ -479,7 +479,8 @@ def test_device_list_order() -> None:
         ),
         pytest.param(lambda: device_status(OK_EVIDENCE, NOW.replace(tzinfo=None)), id="naive now"),
         pytest.param(
-            lambda: device_sort_key(UP, NOW.replace(tzinfo=None), "x"), id="naive change time"
+            lambda: device_sort_key(UP.bucket, UP.severity, NOW.replace(tzinfo=None), "x"),
+            id="naive change time",
         ),
     ],
 )

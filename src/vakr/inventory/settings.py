@@ -2,7 +2,8 @@
 
 ``inventory.file`` locates the file (empty: ``inventory.toml`` in the
 configuration directory, 11.1). ``security.allowed_target_cidrs`` and
-``security.denied_target_addresses`` are the target guardrails (15.5).
+``security.denied_target_addresses`` are the target guardrails (15.5), read by
+``vakr.config.targets.target_policy``.
 Credential *names* come from the protected provider; a provider that
 cannot be read is reported, never guessed around.
 
@@ -15,7 +16,8 @@ the configuration directory that is checked (the installed one, relocated by
 
 Dependencies:
     vakr.credentials: The provider, for names only.
-    vakr.inventory.files, guardrails, validate: Reading and checks.
+    vakr.config.targets: The target guardrails.
+    vakr.inventory.files, validate: Reading and checks.
 
 Safety:
     Reads credential names, never secret values; messages from the
@@ -23,8 +25,8 @@ Safety:
 
 Example:
     >>> from vakr.config.loader import EffectiveConfig
-    >>> target_policy(EffectiveConfig({})).denied[0].with_prefixlen
-    '169.254.169.254/32'
+    >>> configured_path(EffectiveConfig({}), Path("/etc/vakr")).name
+    'inventory.toml'
 """
 
 from collections.abc import Mapping, Sequence
@@ -32,8 +34,10 @@ from pathlib import Path
 from typing import Any
 
 from vakr.config.loader import EffectiveConfig
+from vakr.config.targets import target_policy
 from vakr.credentials.errors import CredentialError
 from vakr.credentials.provider import FileCredentialProvider
+from vakr.credentials.summary import CredentialSummary
 from vakr.inventory.errors import InventoryError, Issue, render_issues
 from vakr.inventory.files import (
     INVENTORY_FILE,
@@ -41,7 +45,6 @@ from vakr.inventory.files import (
     read_inventory,
     read_raw,
 )
-from vakr.inventory.guardrails import ALLOWED_KEY, DEFAULT_DENIED, DENIED_KEY, TargetPolicy
 from vakr.inventory.parse import parse_document
 from vakr.inventory.upstream import upstream_of
 from vakr.inventory.validate import Checks, file_problems, name_warnings, validate_alone
@@ -49,23 +52,6 @@ from vakr.lifecycle.configmerge.lines import key_lines
 from vakr.paths import InstallPaths
 
 FILE_KEY = "inventory.file"
-
-
-def target_policy(config: EffectiveConfig) -> TargetPolicy:
-    """Build the target guardrails from configuration.
-
-    Args:
-        config: The effective configuration.
-
-    Returns:
-        TargetPolicy: Allow and deny networks.
-
-    Raises:
-        ValueError: If an entry is not an address or CIDR.
-    """
-    allowed = config.get(ALLOWED_KEY) or []
-    denied = config.get(DENIED_KEY, list(DEFAULT_DENIED))
-    return TargetPolicy.parse(list(allowed), list(denied or []))
 
 
 def credential_names(
@@ -84,11 +70,31 @@ def credential_names(
     Raises:
         None
     """
+    found, why = credential_summaries(secrets_dir, development=development)
+    return (None if found is None else frozenset(s.name for s in found)), why
+
+
+def credential_summaries(
+    secrets_dir: Path | None, *, development: bool = False
+) -> tuple[tuple[CredentialSummary, ...] | None, str | None]:
+    """Describe the SNMP credentials without their secrets (E.51).
+
+    Args:
+        secrets_dir: Directory of ``credentials.toml``; ``None`` for the installed one.
+        development: Tolerate unsafe permissions (developer workstations only).
+
+    Returns:
+        tuple[tuple[CredentialSummary, ...] | None, str | None]: The
+        credentials, or ``None`` and why the provider could not be read.
+
+    Raises:
+        None
+    """
     try:
         found = FileCredentialProvider(secrets_dir, development=development).summaries()
     except CredentialError as exc:
         return None, str(exc)
-    return frozenset(s.name for s in found if s.kind == "snmp"), None
+    return tuple(s for s in found if s.kind == "snmp"), None
 
 
 def checks_for(config: EffectiveConfig, secrets_dir: Path | None, *, development: bool) -> Checks:
@@ -105,8 +111,9 @@ def checks_for(config: EffectiveConfig, secrets_dir: Path | None, *, development
     Raises:
         ValueError: If a guardrail entry is invalid.
     """
-    names, why = credential_names(secrets_dir, development=development)
-    return Checks(names, why, target_policy(config), upstream_of(config))
+    found, why = credential_summaries(secrets_dir, development=development)
+    names = None if found is None else frozenset(s.name for s in found)
+    return Checks(names, why, target_policy(config), upstream_of(config), found or ())
 
 
 def configured_path(config: EffectiveConfig, config_dir: Path) -> Path:

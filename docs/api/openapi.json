@@ -886,6 +886,78 @@
         "title": "CoverageView",
         "type": "object"
       },
+      "CredentialList": {
+        "description": "The SNMP credentials, in name order.\n\nAttributes:\n    items: At most ``MAX_LISTED``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CredentialOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CredentialList",
+        "type": "object"
+      },
+      "CredentialOut": {
+        "description": "One SNMP credential, without its secrets.\n\nAttributes:\n    name: What a device's ``credential`` names.\n    version: ``2c`` or ``3``.\n    security_level: SNMPv3's level, such as ``authPriv``; ``None`` for v2c.\n    port: The credential's UDP port; ``None`` for ``snmp.port``.\n    context: SNMPv3's context name; ``None`` for the default context.",
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "security_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Level"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "security_level",
+          "port",
+          "context"
+        ],
+        "title": "CredentialOut",
+        "type": "object"
+      },
       "CriteriaView": {
         "description": "A widget's filters, with the names they refer to (for headings and kiosk text).\n\nAttributes:\n    site: Site name with its region, such as ``Dallas (Americas > Central)``, if\n        filtered by site.\n    region: The path of the region, if filtered by region.\n    tag: Tag name, if filtered by tag.\n    group: Group name, if filtered by group.\n    carrier: Carrier, if filtered by carrier.\n    wan_only: Only WAN circuits.\n    interest: ``high``, ``primary``, or ``secondary``, if filtered by interest.\n    text: The whole filter in words, such as ``site Dallas DC1, WAN only``.",
         "properties": {
@@ -9925,6 +9997,68 @@
         "summary": "One collector's health",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/credentials": {
+      "get": {
+        "description": "List the SNMP credentials that a device may name.",
+        "operationId": "credentials_api_v1_credentials_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "SNMP credentials, without secrets (admin)",
+        "tags": [
+          "devices"
         ]
       }
     },

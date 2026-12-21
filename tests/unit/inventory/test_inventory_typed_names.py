@@ -19,9 +19,9 @@ import pytest
 
 from vakr.domain.ids import DeviceId, SiteId, new_id
 from vakr.domain.inventory import API_MANAGED, Device, Site
+from vakr.domain.targets import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.edits.fields import over, parse_one
 from vakr.inventory.errors import InventoryError
-from vakr.inventory.guardrails import DEFAULT_DENIED, TargetPolicy
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.parse import parse_document
 from vakr.inventory.parse_fields import MAX_NAME

@@ -2,9 +2,8 @@
 
 The request engine (batching, retries, tooBig handling) is the same for every
 SNMP version and library; only "send this PDU and wait for its reply" is
-specific. ``PduTransport`` is that seam. The PySNMP v2c transport implements
-it today, an SNMPv3 transport can later, and unit tests drive the engine
-with a scripted fake.
+specific. ``PduTransport`` is that seam. The PySNMP v2c and SNMPv3 transports
+implement it, and unit tests drive the engine with a scripted fake.
 
 Dependencies:
     dataclasses, enum, typing: Values and the transport protocol.

@@ -24,7 +24,7 @@ Problems fail validation; warnings (a device without a credential) are
 printed and do not.
 
 Dependencies:
-    vakr.inventory.guardrails, interface_names, placing, snapshot: Target policy,
+    vakr.domain.targets, interface_names, placing, snapshot: Target policy,
         how names compare, places, and stored records.
 
 Safety:
@@ -40,10 +40,11 @@ Example:
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from vakr.credentials.summary import CredentialSummary
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.regions import name_problem
+from vakr.domain.targets import TargetPolicy, target_problem
 from vakr.inventory.errors import Issue
-from vakr.inventory.guardrails import TargetPolicy, target_problem
 from vakr.inventory.interface_names import interface_key
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.ownership import addition_problems, ownership_problems
@@ -63,12 +64,14 @@ class Checks:
         credentials_problem: Why the provider could not be read.
         targets: The target guardrails (15.5).
         upstream: The inventory source, which then adds every new record (E.43 #16).
+        summaries: The same credentials without their secrets, for the device form (E.51).
     """
 
     credentials: frozenset[str] | None = frozenset()
     credentials_problem: str | None = None
     targets: TargetPolicy = field(default_factory=TargetPolicy)
     upstream: Upstream | None = None
+    summaries: tuple[CredentialSummary, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

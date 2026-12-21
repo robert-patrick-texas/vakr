@@ -1,6 +1,6 @@
 # Credentials
 
-vakr needs secrets to do its job: an SNMPv2c community (MVP), SNMPv3 user passphrases (after the MVP), and, on larger profiles, database connection strings. They live in one protected file, **`/etc/vakr/secrets/credentials.toml`**, and nowhere else (CONF-007, SEC-002). Device definitions in `config.toml` or `inventory.toml` only *name* a credential, for example `credential = "network-v2c"` (SEC-001), so you can rotate a community without touching a single device record.
+vakr needs secrets to do its job: an SNMPv2c community, SNMPv3 user passphrases, and, on larger profiles, database connection strings. They live in one protected file, **`/etc/vakr/secrets/credentials.toml`**, and nowhere else (CONF-007, SEC-002). Device definitions in `config.toml` or `inventory.toml` only *name* a credential, for example `credential = "network-v2c"` (SEC-001), so you can rotate a community without touching a single device record.
 
 vakr never shows a secret value: not in logs, error messages, tracebacks, `vakr` command output, health checks, the API, support bundles, or audit records (SEC-003). There is no command that prints one. To see a value, read the file with `sudoedit`.
 
@@ -9,11 +9,11 @@ vakr never shows a secret value: not in logs, error messages, tracebacks, `vakr`
 ```toml
 # /etc/vakr/secrets/credentials.toml: mode 0640, owner root:vakr
 
-[credentials.network-v2c]          # MVP: SNMPv2c
+[credentials.network-v2c]          # SNMPv2c
 version = "2c"
 community = "<community>"
 
-[credentials.network-snmpv3]       # after the MVP: SNMPv3
+[credentials.network-snmpv3]       # SNMPv3, recommended
 version = "3"
 username = "netmon"
 security_level = "authPriv"
@@ -21,6 +21,8 @@ auth_protocol = "SHA256"
 auth_secret = "<auth passphrase>"
 privacy_protocol = "AES128"
 privacy_secret = "<privacy passphrase>"
+port = 1161                        # optional: else snmp.port (161)
+context = "vlan-10"                # optional, SNMPv3 only
 
 [secrets]                          # named strings, such as database DSNs
 metadata-dsn = "<dsn>"
@@ -35,10 +37,12 @@ Each `[credentials.NAME]` table is one SNMP credential, and `NAME` is what devic
 |---|---|---|
 | `version` | both | `"2c"` or `"3"` (strings, with quotes) |
 | `community` | 2c | the community string; required |
-| `username` | 3 | USM user name; required |
+| `username` | 3 | USM user name, 1 to 32 octets; required |
 | `security_level` | 3 | `noAuthNoPriv`, `authNoPriv`, or `authPriv`; required |
 | `auth_protocol`, `auth_secret` | 3 | `MD5`, `SHA` (SHA-1), `SHA224`, `SHA256`, `SHA384`, or `SHA512`, and a passphrase of at least 8 characters; required for `authNoPriv` and `authPriv`, not allowed for `noAuthNoPriv` |
 | `privacy_protocol`, `privacy_secret` | 3 | `DES`, `AES128`, `AES192`, or `AES256`, and a passphrase of at least 8 characters; required for `authPriv`, not allowed otherwise |
+| `port` | both | the UDP port of the devices that name this credential, 1 to 65535; optional, else `snmp.port` (161) |
+| `context` | 3 | the SNMPv3 context name of each request, 1 to 32 octets of printable text; optional, else the default context. A v2c entry with `context` is refused |
 
 Any other key is an error. An error message names the file, the line, and the key, never the value. A TOML syntax error on a line that holds a secret reports only the line number and a fixed description such as `TOML syntax error: unterminated string`.
 
@@ -98,8 +102,10 @@ If you edit the file directly as root instead, make sure your editor doesn't lea
 
 | Command | What it does |
 |---|---|
-| `vakr credentials check [--dev]` | Checks permissions, TOML syntax, every field, and that each SNMPv3 credential's level, protocols, and secrets fit together. Prints names, kinds, versions, and security levels, plus a note for every credential that isn't the recommended SNMPv3 posture. |
-| `vakr credentials list [--dev]` | Prints the names, kinds, and versions the file defines. |
+| `vakr credentials check [--dev]` | Checks permissions, TOML syntax, every field, and that each SNMPv3 credential's level, protocols, and secrets fit together. Prints names, kinds, versions, security levels, ports, and contexts, plus a note for every credential that isn't the recommended SNMPv3 posture. |
+| `vakr credentials list [--dev]` | Prints the names, kinds, versions, security levels, ports, and contexts the file defines. |
+
+In the PORT column, a dash means `snmp.port`; in the CONTEXT column, the default context. The web UI's device form shows the same kind for the credential that a device names, such as "SNMPv3, authPriv.", never a secret (Appendix E.51 decision 13).
 
 Both commands exit with `0` when the file is valid, `1` when they find problems, and `2` when the file is missing or can't be read. Run them as root or as a member of the `vakr` group.
 
@@ -139,6 +145,16 @@ If the edited file is invalid or unsafe, vakr stops using the old values as well
 
 SNMPv2c sends the community in clear text in every packet, so anyone who can capture traffic on the management path can read it. Until you move to SNMPv3, restrict SNMP on each device to the vakr pollers with an access list, and use a read-only community.
 
-SNMPv3 support follows the MVP. When it arrives, use `security_level = "authPriv"` with a SHA-2 authentication protocol (`SHA256` or stronger) and AES privacy (`AES128` or stronger), wherever your devices support them (SNMP-003). `vakr credentials check` notes every credential that falls short of this, including every SNMPv2c credential. MD5, SHA-1, and DES are accepted for older devices but aren't recommended.
+vakr polls with SNMPv3 (SNMP-001, Appendix E.51). Use `security_level = "authPriv"` with a SHA-2 authentication protocol (`SHA256` or stronger) and AES privacy (`AES128` or stronger), wherever your devices support them (SNMP-003). `vakr credentials check` notes every credential that falls short of this, including every SNMPv2c credential. MD5, SHA-1, and DES are accepted for older devices but aren't recommended. `AES192` and `AES256` extend the key the way Cisco IOS XE does.
+
+A matching Cisco IOS XE setup, with a made-up user and passphrases:
+
+```text
+snmp-server view vakr-view iso included
+snmp-server group vakr-ro v3 priv read vakr-view
+snmp-server user netmon vakr-ro v3 auth sha256 <auth passphrase> priv aes 128 <privacy passphrase>
+```
+
+vakr learns each device's engine ID with its first request and keeps it. It learns it again when the device reboots or gets a new engine ID. A wrong passphrase, an unknown user, a clock outside the time window, or a context the device doesn't know is a credential problem: vakr reports it as such, never as the device being down.
 
 See also: [installation](install.md) for the directory layout, and [configuration](configuration.md) for the settings that refer to credentials.

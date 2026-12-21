@@ -197,7 +197,6 @@ Guides: [install](operations/install.md), [updates](operations/updates.md), [con
 - **`vakr self-update`** from signed GitHub releases. It verifies the signature, backs up configuration and the metadata database, installs, checks health, and rolls back automatically on failure. An optional daily timer, a version hold, `--rollback`, an offline `--file` install, and support for proxies and enterprise TLS inspection are all included.
 - **Configuration migrations.** `vakr config upgrade` applies a release's configuration changes and keeps your comments and formatting. `vakr config new-options` lists what a release added.
 - **The field kit.** One read-only command collects facts about a production host, its devices, and vakr itself into one encrypted bundle for the developers. It can pseudonymize the bundle.
-- **Parallel-run reports.** These compare vakr's data with MRTG and SmokePing during a side-by-side run. See [the parallel run](operations/field-data.md#the-parallel-run-with-mrtg-and-smokeping).
 
 ## Planned after the MVP
 
@@ -231,7 +230,7 @@ It also has no alerting or notification engine. CheckMK, Nagios, or Prometheus a
 
 ## Compared with MRTG and SmokePing
 
-vakr was built to take over the jobs of [MRTG](https://oss.oetiker.ch/mrtg/) and [SmokePing](https://oss.oetiker.ch/smokeping/), so it is tested against them in a parallel run before acceptance. The table compares their documented defaults and usual configuration, from the [MRTG configuration reference](https://oss.oetiker.ch/mrtg/doc/mrtg-reference.en.html) and the [SmokePing configuration guide](https://oss.oetiker.ch/smokeping/doc/smokeping_config.en.html) (checked 2026-10-28), with the current vakr release. Both tools are highly configurable, and add-ons extend them further.
+vakr was built to take over the jobs of [MRTG](https://oss.oetiker.ch/mrtg/) and [SmokePing](https://oss.oetiker.ch/smokeping/). The table compares their documented defaults and usual configuration, from the [MRTG configuration reference](https://oss.oetiker.ch/mrtg/doc/mrtg-reference.en.html) and the [SmokePing configuration guide](https://oss.oetiker.ch/smokeping/doc/smokeping_config.en.html) (checked 2026-10-28), with the current vakr release. Both tools are highly configurable, and add-ons extend them further.
 
 | Capability | MRTG | SmokePing | vakr |
 |---|---|---|---|
@@ -265,4 +264,4 @@ vakr was built to take over the jobs of [MRTG](https://oss.oetiker.ch/mrtg/) and
 - Both run on many platforms, have built-in threshold or alert actions, and have decades of use behind them.
 - SmokePing can measure from many slave locations, where vakr has two positions.
 
-**Running them side by side.** vakr can run beside an existing MRTG and SmokePing installation. During MVP acceptance, a 14-day parallel run compares their numbers interface by interface and device by device ([blueprint E.34](../tool-blueprint.md#e34-parallel-run-comparison-mvp-acc-03-mvp-acc-04), [parallel-run reports](development/parallel-run.md)).
+**Running them side by side.** vakr can run beside an existing MRTG and SmokePing installation.

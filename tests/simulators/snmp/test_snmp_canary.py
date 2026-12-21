@@ -30,13 +30,13 @@ from tests.simulators.snmp.iosxe_dataset import device_records, router
 from tests.simulators.snmp.simkit import StaticResolver, fake_community
 from tests.simulators.snmp.simlab import FAST, lab, threaded_agent
 from tests.unit.credentials.credentials_testkit import Install, v2c_table
-from vakr.adapters.snmp import PysnmpSessionFactory, factory
+from vakr.adapters.snmp import PysnmpSessionFactory, transport
 from vakr.adapters.snmp.session import PysnmpSession
+from vakr.adapters.snmp.transport import PysnmpTransport
 from vakr.cli.main import main
 from vakr.collectors.snmp import plan_from_discovery, poll_device
 from vakr.credentials import CredentialReference, SnmpV2cCredential
 from vakr.discovery import discover
-from vakr.domain.enums import SnmpVersion
 from vakr.ports.snmp import SnmpError, SnmpErrorKind, SnmpSessionError, SnmpTarget
 
 
@@ -140,6 +140,7 @@ def test_canary_never_appears_in_logs_reprs_or_results(caplog: pytest.LogCapture
                 polled = await poll_device(session, plan_from_discovery(found), sim.factory._clock)
                 assert isinstance(session, PysnmpSession)
                 transport = session._transport
+                assert isinstance(transport, PysnmpTransport)
                 seen.extend([repr(sim.factory), repr(session), repr(transport)])
                 seen.extend(
                     [repr(transport._dispatcher), repr(transport._auth), repr(found), repr(polled)]
@@ -194,7 +195,6 @@ def test_canary_never_appears_in_failures(
             port = sim.port
         targets = [
             SnmpTarget("127.0.0.1", "missing", port=port),
-            SnmpTarget("127.0.0.1", "rtr-sim-001", port=port, version=SnmpVersion.V3),
             SnmpTarget("127.0.0.1", "rtr-sim-001", port=port, source_address="192.0.2.99"),
             SnmpTarget("no-such-host.invalid", "rtr-sim-001", port=port),
         ]
@@ -218,7 +218,7 @@ def test_canary_never_appears_in_failures(
             """
             raise SnmpSessionError(SnmpError(SnmpErrorKind.TRANSPORT, "endpoint failed"))
 
-        monkeypatch.setattr(factory, "_endpoint", broken)
+        monkeypatch.setattr(transport, "_endpoint", broken)
         with pytest.raises(SnmpSessionError) as caught:
             async with wrong.open(SnmpTarget("127.0.0.1", "rtr-sim-001", port=port), FAST):
                 pass

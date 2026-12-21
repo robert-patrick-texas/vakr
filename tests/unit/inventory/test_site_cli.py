@@ -4,7 +4,8 @@ Runs the real commands against a relocated install (``VAKR_ROOT``) with a SQLite
 metadata database: a site is added, listed, shown, changed, renamed, retired and restored,
 each change audited as ``cli:<login>``. A site that devices hold refuses to retire and says
 how many; a file-managed site refuses naming the file; a peer refuses naming the primary; a
-TOML import that names a retired site by its UUID refuses and says how to restore it.
+TOML import that names a retired site by its UUID refuses and says how to restore it, and so
+does one that names a retired region (E.50 #29).
 
 Dependencies:
     pytest; vakr.cli.main; the SQLite metadata adapter.
@@ -401,3 +402,44 @@ def test_e50_an_import_does_not_restore_a_retired_site(
     code, text = run(capsys, "inventory", "import", str(bulk), "--apply")
     assert (code, "is retired in hirdir: restore it there" in text) == (1, True), text
     assert "vakr site restore" not in text
+
+
+def test_e50_29_an_import_does_not_restore_a_retired_region(
+    root: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """E.50 #29 (META-014, META-015): an import refuses a retired region, by name or by UUID.
+
+    The message names the region and the way to restore it, as for a site
+    (E.50 #12). A region that hirdir retired is restored in hirdir.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+        tmp_path: Where the import file goes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    gone = samples.region("Texas", retired=True)
+    theirs = samples.region("Ohio", managed_by=HIRDIR, retired=True)
+    store = opened(root)
+    try:
+        with sqlite_uow_factory(store)() as uow:
+            uow.regions.add(gone)
+            uow.regions.add(theirs)
+            uow.commit()
+    finally:
+        store.close()
+    bulk = tmp_path / "bulk.toml"
+    for key in (f'uuid = "{gone.id}"\ndescription = "back"', 'description = "back"'):
+        bulk.write_text(f'config_version = 3\n[[regions]]\nname = "Texas"\n{key}\n')
+        code, text = run(capsys, "inventory", "import", str(bulk), "--apply")
+        assert code == 1, text
+        assert f"region 'Texas' ({gone.id}) is retired: rename or restore it first" in text
+        assert "its page in the web UI" in text
+    bulk.write_text(f'config_version = 3\n[[regions]]\nname = "Ohio"\nuuid = "{theirs.id}"\n')
+    code, text = run(capsys, "inventory", "import", str(bulk), "--apply")
+    assert (code, "is retired in hirdir: restore it there" in text) == (1, True), text

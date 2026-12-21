@@ -85,9 +85,9 @@ def type_label(spec: ValueSpec) -> str:
     if spec.choices:
         label += ": " + " | ".join(spec.choices)
     if spec.minimum is not None:
-        label += f", >= {spec.minimum:g}{unit}"
+        label += f", >= {spec.minimum:.15g}{unit}"
     if spec.maximum is not None:
-        label += f", <= {spec.maximum:g}{unit}"
+        label += f", <= {spec.maximum:.15g}{unit}"
     if spec.text_format:
         label += f" ({spec.text_format})"
     return label

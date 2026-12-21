@@ -23,6 +23,7 @@ from collections.abc import Iterable, Sequence
 from enum import IntEnum
 
 from vakr.discovery.model import DiscoveredInterface, DiscoveryResult, SubtableStatus
+from vakr.domain.enums import SnmpVersion
 from vakr.ports.snmp import SnmpStats
 
 UNKNOWN = "?"
@@ -164,12 +165,13 @@ def interface_rows(interfaces: Iterable[DiscoveredInterface]) -> list[str]:
     return table(rows)
 
 
-def discovery_report(result: DiscoveryResult, credential: str) -> list[str]:
+def discovery_report(result: DiscoveryResult, credential: str, version: SnmpVersion) -> list[str]:
     """Render a discovery result.
 
     Args:
         result: The result.
         credential: The credential name used.
+        version: The SNMP version the session used.
 
     Returns:
         list[str]: Report lines.
@@ -180,7 +182,7 @@ def discovery_report(result: DiscoveryResult, credential: str) -> list[str]:
     s = result.system
     up = sum(i.up_up for i in result.interfaces)
     lines = [
-        f"SNMP discovery of {result.target} with credential {credential!r} (SNMPv2c)",
+        f"SNMP discovery of {result.target} with credential {credential!r} (SNMPv{version.value})",
         f"The agent answered: {effort_text(result.stats)}.",
         "",
         f"  sysName      {_value(s.sys_name)}",

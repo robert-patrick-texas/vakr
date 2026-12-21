@@ -54,6 +54,9 @@ port = {port}
 timeout = "1s"
 retries = 0
 
+[security]
+allow_loopback_targets = true  # the simulator answers on 127.0.0.1 (SEC-015)
+
 [spool]
 ingest_interval = "1s"
 fsync_interval = "100ms"

@@ -20,7 +20,9 @@ unless the device is in maintenance (E.44 #13).
 Each stage opens its own short session; Stage 2 starts at the request size
 Stage 1 ended at (SNMP-017). A session that cannot open is collector
 trouble: Stage 1 records it as ``UNKNOWN`` with ``COLLECTOR_DEGRADED``
-(E.23), never as the device being down.
+(E.23), never as the device being down. A session that the target
+guardrails refuse is that device's own problem (SEC-015, E.51): it is
+listed as ``snmp_refused``, and the collector stays healthy.
 
 Dependencies:
     vakr.collectors.snmp: Stage 1, Stage 2, observation builders.
@@ -61,17 +63,19 @@ from vakr.collectors.snmp import (
     run_stage2,
     uptime_continuity,
 )
-from vakr.collectors.snmp.config import SnmpConfig
+from vakr.collectors.snmp.config import SnmpConfig, SummaryLookup
 from vakr.domain.enums import SnmpState, UptimeContinuity
 from vakr.domain.quality import Quality
 from vakr.domain.status_observations import InterfaceStatusObservation
 from vakr.ports.clock import Clock
-from vakr.ports.snmp import SnmpSessionError, SnmpSessionFactory
-from vakr.scheduler.steps import PollContext, SnmpResult, StepStatus
+from vakr.ports.snmp import SnmpErrorKind, SnmpSessionError, SnmpSessionFactory
+from vakr.scheduler.steps import PollContext, SnmpResult, StepRefusedError, StepStatus
 
 UNKNOWN = UptimeContinuity.UNKNOWN
 DROPPED = "snmp_stage2 sample_dropped"
 """The device-side kind of a dropped sample, in the log and the recent problems (E.44 #13)."""
+REFUSED = "snmp_refused"
+"""The device-side kind of a session the target guardrails refuse (SEC-015, E.51)."""
 
 
 class CollectorSnmpStep:
@@ -80,6 +84,8 @@ class CollectorSnmpStep:
     Attributes:
         config: Current ``[snmp]`` settings; replaced on reload.
         rates: Current ``[rates]`` limits; replaced on reload.
+        credentials: Describes a credential without its secrets, for its port
+            and context (E.51); ``None`` builds targets without them.
     """
 
     def __init__(
@@ -111,6 +117,7 @@ class CollectorSnmpStep:
         """
         self.config = config
         self.rates = RateSettings()
+        self.credentials: SummaryLookup | None = None
         self._factory, self._plans, self._baselines = factory, plans, baselines
         self._clock, self._tally, self._boot_id = clock, tally, boot_id
         self.status = StatusTracker()
@@ -134,12 +141,16 @@ class CollectorSnmpStep:
         settings = replace(self.config.settings, retries=0) if fallback else self.config.settings
         started_at, started = clock.now_utc(), clock.monotonic()
         try:
-            target = snmp_target(device, self.config.port)
+            target = await snmp_target(device, self.config, self.credentials)
             async with self._factory.open(target, settings) as session:
+                target = session.target  # its version is the credential's (E.51)
                 stage1 = await run_stage1(session, plan, clock)
                 size = session.max_varbinds
         except SnmpSessionError as exc:
-            self._tally.fault("snmp_session", device.name)
+            if exc.error.kind is SnmpErrorKind.REFUSED:  # the device's own setting
+                self._tally.device_fault(REFUSED, device.name)
+            else:
+                self._tally.fault("snmp_session", device.name)
             obs = collector_failure(
                 ctx, exc.error, started_at, started, clock.monotonic() - started
             )
@@ -224,6 +235,7 @@ class CollectorSnmpStep:
         Raises:
             TypeError: If ``stage1`` did not come from this step.
             SnmpSessionError: If the session cannot open (collector trouble).
+            StepRefusedError: If the target guardrails refuse its address.
         """
         detail = stage1.detail
         if not isinstance(detail, Stage1Detail):
@@ -239,9 +251,12 @@ class CollectorSnmpStep:
                     self._clock,
                     settings.abandon_after,
                 )
-        except SnmpSessionError:
-            self._tally.fault("snmp_session", raised=True)  # step_error counts it once
-            raise
+        except SnmpSessionError as exc:
+            if exc.error.kind is not SnmpErrorKind.REFUSED:
+                self._tally.fault("snmp_session", raised=True)  # step_error counts it once
+                raise
+            self._tally.device_fault(REFUSED, device.name)  # its name resolved elsewhere
+            raise StepRefusedError(exc.error.message) from None
         self._plans.learn(device.id, found.changes)
         context = DeriveContext(
             ctx.poll_id,

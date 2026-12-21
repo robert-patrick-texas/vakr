@@ -8,6 +8,7 @@ operators set them under ``[snmp]`` in the configuration.
 Dependencies:
     math: Finiteness check.
     vakr.domain.errors: ``ValidationError``.
+    vakr.domain.targets: The addresses a session may reach (SEC-015).
 
 Safety:
     Every limit is bounded, so no setting can make a request unbounded.
@@ -21,6 +22,7 @@ import math
 from dataclasses import dataclass
 
 from vakr.domain.errors import ValidationError
+from vakr.domain.targets import TargetPolicy
 
 DEFAULT_TIMEOUT_S = 2.0  # E.9, SNMP-011
 DEFAULT_RETRIES = 1  # E.9, SNMP-011
@@ -69,6 +71,8 @@ class SnmpSettings:
         max_walk_rows: Most varbinds one subtree walk may return.
         abandon_after: Consecutive unanswered requests after which the rest
             of the same request is abandoned instead of sent.
+        targets: The target guardrails the resolved address must pass (SEC-015,
+            E.51); ``None`` applies only the fixed rules, as ``vakr snmp`` does.
     """
 
     timeout_s: float = DEFAULT_TIMEOUT_S
@@ -78,6 +82,7 @@ class SnmpSettings:
     max_repetitions: int = DEFAULT_MAX_REPETITIONS
     max_walk_rows: int = DEFAULT_MAX_WALK_ROWS
     abandon_after: int = DEFAULT_ABANDON_AFTER
+    targets: TargetPolicy | None = None
 
     def __post_init__(self) -> None:
         """Validate the budget.
@@ -103,6 +108,8 @@ class SnmpSettings:
         require_int(self.max_repetitions, "max_repetitions", 1, MAX_REPETITIONS_LIMIT)
         require_int(self.max_walk_rows, "max_walk_rows", 1, MAX_WALK_ROWS_LIMIT)
         require_int(self.abandon_after, "abandon_after", 1, MAX_ABANDON_AFTER)
+        if self.targets is not None and not isinstance(self.targets, TargetPolicy):
+            raise ValidationError("targets must be a TargetPolicy", field="targets")
 
     @property
     def attempts(self) -> int:

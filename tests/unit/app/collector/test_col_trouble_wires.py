@@ -3,7 +3,8 @@
 OBS-002, OBS-003, META-025 (E.44 #3, #13): an SNMP fault names its device;
 a Stage 2 session failure counts once, though the step raises after it; a
 Ping device runs no SNMP step, so its missing SNMP is never a problem; a
-Disabled device gets no poll at all.
+Disabled device gets no poll at all. SEC-015 (E.51 #21): a Stage 2 session
+that the target guardrails refuse is the device's problem, not a fault.
 
 Dependencies:
     pytest; the SNMP simulator lab; vakr.app.collector; vakr.scheduler.
@@ -26,12 +27,26 @@ from vakr.app.collector.tally import FaultTally
 from vakr.domain.enums import AdminState, ReachabilityStrategy
 from vakr.ports.snmp import SnmpError, SnmpErrorKind, SnmpSessionError
 from vakr.scheduler.runner import PollProgress, run_poll
-from vakr.scheduler.steps import IcmpResult, PollContext, PollSteps, SnmpResult
+from vakr.scheduler.steps import IcmpResult, PollContext, PollSteps, SnmpResult, StepRefusedError
 from vakr.scheduler.targets import PollDefaults, target_for
 
 
 class Refuses:
     """A session factory whose sessions never open, as on a lost socket."""
+
+    def __init__(self, kind: SnmpErrorKind = SnmpErrorKind.TRANSPORT) -> None:
+        """Choose why sessions fail.
+
+        Args:
+            kind: The collector-side kind of every failure.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.kind = kind
 
     def open(self, target: object, settings: object) -> object:
         """Refuse the session.
@@ -46,9 +61,7 @@ class Refuses:
         Raises:
             SnmpSessionError: Always.
         """
-        raise SnmpSessionError(
-            SnmpError(SnmpErrorKind.TRANSPORT, f"no socket ({target}, {settings})")
-        )
+        raise SnmpSessionError(SnmpError(self.kind, f"no socket ({target}, {settings})"))
 
 
 def test_obs002_snmp_faults_name_the_device_and_a_raised_one_counts_once() -> None:
@@ -93,6 +106,47 @@ def test_obs002_snmp_faults_name_the_device_and_a_raised_one_counts_once() -> No
             assert dict(period.counts) == {"snmp_session": 1, "snmp_stage2 SnmpSessionError": 1}
             assert list(period.devices) == ["dev001"]
             assert tally.lifetime["snmp_session"] == 2
+
+    asyncio.run(scenario())
+
+
+def test_sec015_a_stage2_refusal_lists_the_device_and_counts_no_fault() -> None:
+    """SEC-015, E.51 #21: Stage 2 refused (a name that now resolves elsewhere) is the device's.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Answer Stage 1, then refuse Stage 2's session.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        async with lab([router(1)]) as sim:
+            plans, tally = PlanBook(), FaultTally(now_us=lambda: 7)
+            step = snmp_step(sim, plans, tally)
+            device = make_device(1, poll_address="127.0.0.1", credential_ref=NAME)
+            plans.adopt(device.id, await _plan(sim), device.created_at)
+            ctx = poll_ctx(make_target(device))
+            first = await step.stage1(ctx, fallback=False)
+            step._factory = Refuses(SnmpErrorKind.REFUSED)  # ty: ignore[invalid-assignment]
+            with pytest.raises(StepRefusedError):
+                await step.stage2(ctx, first)
+            assert tally.take_period().total == 0
+            assert dict(tally.take_device_period().counts) == {"snmp_refused": 1}
 
     asyncio.run(scenario())
 

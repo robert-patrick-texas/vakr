@@ -108,6 +108,19 @@ Packaged entries:
 | `polling.default_interval` | duration, >= 30s, <= 3600s | `"60s"` | live | v0.2.0 | Poll interval for devices without their own interval (SCHED-010). Each poll is anchored to its intended slot, not to when the previous poll finished. The range matches the policy limits of Appendix E.18. |
 | `polling.reachability_strategy` | enum: icmp_gated \| snmp_fallback \| icmp_only \| snmp_only | `"icmp_gated"` | live | v0.2.0 | How ICMP gates SNMP for devices without their own strategy (ICMP-006 to ICMP-014). icmp_gated skips SNMP after 0 or 1 of 5 replies; snmp_fallback then makes one low-cost Stage 1 attempt; icmp_only never uses SNMP; snmp_only never pings. |
 
+### `[freshness]`
+
+| Option | Type | Default | Reload | Added in | Description |
+|---|---|---|---|---|---|
+| `freshness.stale_multiplier` | float, >= 1, <= 10 | `2.5` | restart | v0.16.0 | Data is stale when its age exceeds the larger of this multiple of the poll interval and the interval plus freshness.min_margin (TIME-006, Appendix E.3). The default 2.5 lets one late or missed poll pass; two make the data stale. Every view, the status, and the collector's health use this one rule. vakr-api reads it when it starts; each command reads it when it runs. |
+| `freshness.min_margin` | duration, >= 0s, <= 600s | `"30s"` | restart | v0.16.0 | Smallest margin over one poll interval before data is stale (TIME-006, Appendix E.3). At the 60 s interval the multiplier decides: 150 s. |
+
+### `[lifecycle]`
+
+| Option | Type | Default | Reload | Added in | Description |
+|---|---|---|---|---|---|
+| `lifecycle.stale_after` | duration, >= 86400s, <= 31536000s | `"10d"` | restart | v0.16.0 | How long an interface stays inactive before it becomes stale; a stale interface gets status checks only at the discovery cadence (LIFE-003, LIFE-004, Appendix E.6). |
+
 ### `[scheduler]`
 
 | Option | Type | Default | Reload | Added in | Description |
@@ -138,14 +151,16 @@ Packaged entries:
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `snmp.port` | int, >= 1, <= 65535 | `161` | live | v0.2.0 | UDP port of SNMP agents (SNMP-016). |
+| `snmp.port` | int, >= 1, <= 65535 | `161` | live | v0.2.0 | UDP port of SNMP agents (SNMP-016). A credential's own port wins for the devices that name it (Appendix E.51). |
+| `snmp.source_ipv4` | str (ipv4) | `""` | live | v0.16.0 | IPv4 address this collector sends SNMP requests from, for an IPv4 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family then resolves in IPv4. vakr snmp --source wins for one command. |
+| `snmp.source_ipv6` | str (ipv6) | `""` | live | v0.16.0 | IPv6 address this collector sends SNMP requests from, for an IPv6 target (SNMP-016, Appendix E.51). Each position sets its own. Empty: the kernel chooses. A DNS name with no address family resolves in IPv6 when only this one is set. |
 | `snmp.timeout` | duration, >= 1s, <= 30s | `"2s"` | live | v0.2.0 | How long to wait for each SNMP answer before the attempt counts as unanswered (SNMP-011, Appendix E.9). |
 | `snmp.retries` | int, >= 0, <= 5 | `1` | live | v0.2.0 | Complete new attempts after an unanswered SNMP request. Each retry is counted and flagged in the poll's quality (SNMP-018). |
 | `snmp.max_varbinds` | int, >= 5, <= 100 | `30` | live | v0.2.0 | Varbinds per SNMP request at the start of each session. After a tooBig answer vakr halves it, down to 5, for the rest of the session (SNMP-017, Appendix E.4). |
 | `snmp.max_repetitions` | int, >= 1, <= 100 | `25` | live | v0.2.0 | GETBULK max-repetitions for discovery walks (Appendix E.9). It never exceeds snmp.max_varbinds. |
 | `snmp.max_walk_rows` | int, >= 100, <= 100000 | `10000` | live | v0.2.0 | Most rows one discovery walk of a table column may return. A walk that reaches it stops, keeps the rows it has, and marks the table partial (Appendix E.23). |
-| `snmp.rediscovery_interval` | duration, >= 30s, <= 2.592e+06s | `"24h"` | live | v0.2.0 | How often each device is rediscovered (DISC-002). Policy rules and devices can override it within 30s to 30d (Appendix E.18). |
-| `snmp.capability_reprobe_interval` | duration, >= 3600s, <= 7.776e+06s | `"7d"` | live | v0.2.0 | How long vakr trusts a learned counter limitation, such as an interface without 64-bit counters, before asking for the missing counters again (DISC-009, Appendix E.9). |
+| `snmp.rediscovery_interval` | duration, >= 30s, <= 2592000s | `"24h"` | live | v0.2.0 | How often each device is rediscovered (DISC-002). Policy rules and devices can override it within 30s to 30d (Appendix E.18). |
+| `snmp.capability_reprobe_interval` | duration, >= 3600s, <= 7776000s | `"7d"` | live | v0.2.0 | How long vakr trusts a learned counter limitation, such as an interface without 64-bit counters, before asking for the missing counters again (DISC-009, Appendix E.9). |
 
 ### `[tui]`
 
@@ -177,8 +192,9 @@ Packaged entries:
 
 | Option | Type | Default | Reload | Added in | Description |
 |---|---|---|---|---|---|
-| `security.allowed_target_cidrs` | list[str] | `[]` | live | v0.2.0 | Networks, in CIDR form, that every poll target must fall in (15.5, SEC-015). Empty allows any unicast address. Multicast, unspecified, and broadcast addresses are always refused. |
+| `security.allowed_target_cidrs` | list[str] | `[]` | live | v0.2.0 | Networks, in CIDR form, that every poll target must fall in (15.5, SEC-015). Empty allows any unicast address but loopback, which security.allow_loopback_targets allows. Multicast, unspecified, and broadcast addresses are always refused. |
 | `security.denied_target_addresses` | list[str] | `["169.254.169.254/32", "fd00:ec2::254/128", "100.100.100.200/32"]` | live | v0.2.0 | Addresses or CIDR networks that are never polled (15.5, SEC-015). The defaults are the cloud metadata services, which answer anyone on the host. Setting this list replaces the defaults. |
+| `security.allow_loopback_targets` | bool | `false` | live | v0.16.0 | Allow loopback addresses (127.0.0.0/8, ::1) as poll targets, for a lab or a test (SEC-015, Appendix E.51). Off, a loopback address is refused in the inventory, and each poll checks the address it sends to, a resolved name's too. The allow and deny lists still apply. |
 
 ### `[auth]`
 
@@ -186,7 +202,7 @@ Packaged entries:
 |---|---|---|---|---|---|
 | `auth.session_idle_timeout` | duration, >= 300s, <= 86400s | `"30m"` | restart | v0.3.0 | A signed-in session ends after this long without a request (SEC-010, Appendix E.12). Must not exceed auth.session_lifetime. Use is recorded at most once a minute, so a session can end up to a minute earlier, never later. |
 | `auth.session_lifetime` | duration, >= 600s, <= 604800s | `"12h"` | restart | v0.3.0 | A signed-in session ends this long after login however active it is, and the user signs in again (absolute expiry, SEC-010, Appendix E.12). |
-| `auth.kiosk_token_lifetime` | duration, >= 86400s, <= 3.1536e+07s | `"30d"` | restart | v0.3.0 | How long a kiosk token for an unattended display stays valid after an admin creates it (Appendix E.12). Kiosk tokens have the viewer role and no idle expiry. |
+| `auth.kiosk_token_lifetime` | duration, >= 86400s, <= 31536000s | `"30d"` | restart | v0.3.0 | How long a kiosk token for an unattended display stays valid after an admin creates it (Appendix E.12). Kiosk tokens have the viewer role and no idle expiry. |
 | `auth.login_throttle_after` | int, >= 1, <= 100 | `5` | restart | v0.3.0 | From this many consecutive failed logins for one account from one address, each failure is answered after a delay and the next attempt must wait as long: 1 s, doubling with each further failure, up to auth.login_throttle_max_delay (SEC-012, Appendix E.12). A successful login clears the count. |
 | `auth.login_throttle_max_delay` | duration, >= 1s, <= 300s | `"30s"` | restart | v0.3.0 | Longest delay before the next login attempt for one account from one address (SEC-012, Appendix E.12). |
 | `auth.login_failure_reset` | duration, >= 60s, <= 86400s | `"15m"` | restart | v0.3.0 | A run of failed logins with no new failure for this long is forgotten, and the next failure counts from one again (SEC-012, Appendix E.12). |

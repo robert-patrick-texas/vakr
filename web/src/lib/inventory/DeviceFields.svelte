@@ -59,7 +59,10 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 </script>
 
 <script lang="ts">
+	import { createQuery } from '@tanstack/svelte-query';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
+	import { credentialsQuery } from '#lib/query/reads-catalog.ts';
+	import { credentialKind, kindOf } from './edit-forms.ts';
 	import FormField from './FormField.svelte';
 
 	interface Props {
@@ -86,6 +89,16 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 		retired = false
 	}: Props = $props();
 	const options = filterOptions();
+	const credentials = createQuery(() => ({
+		...credentialsQuery(),
+		enabled: fields.includes('credential')
+	}));
+	const known = $derived(credentials.data?.items ?? []);
+	/** The chosen credential's version and level before the usual note (E.51). */
+	const credentialNote = $derived.by(() => {
+		const kind = credentialKind(known, draft.credential);
+		return kind ? `${kind}. ${NOTES.credential}` : NOTES.credential;
+	});
 
 	/**
 	 * The problem or ownership note of a field.
@@ -103,7 +116,7 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 	<FormField
 		id="dev-{field}"
 		label={LABELS[field]}
-		note={notes[field] ?? NOTES[field]}
+		note={notes[field] ?? (field === 'credential' ? credentialNote : NOTES[field])}
 		problem={problem(field)}
 	>
 		{#if field === 'comment'}
@@ -139,8 +152,14 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 				autocomplete="off"
 				aria-describedby="dev-{field}-note"
 				aria-invalid={problems[field] ? 'true' : undefined}
+				list={field === 'credential' ? 'dev-credential-list' : undefined}
 				bind:value={draft[field]}
 			/>
+			{#if field === 'credential'}
+				<datalist id="dev-credential-list">
+					{#each known as c (c.name)}<option value={c.name}>{kindOf(c)}</option>{/each}
+				</datalist>
+			{/if}
 		{/if}
 	</FormField>
 {/each}

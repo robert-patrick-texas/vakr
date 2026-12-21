@@ -32,7 +32,7 @@ from vakr.inventory.source.kept import (
     stamp,
 )
 from vakr.inventory.source.records import Bundle
-from vakr.inventory.source.rows import BundleError
+from vakr.inventory.source.rows import MAX_UNKNOWN, BundleError
 from vakr.inventory.source.settings import SourceSettings
 from vakr.lifecycle.egress.client import EgressSettings
 from vakr.ports.clock import Clock
@@ -40,6 +40,8 @@ from vakr.ports.clock import Clock
 _LOG = logging.getLogger(__name__)
 MAX_AHEAD = timedelta(minutes=5)
 """How far hirdir's clock may be ahead of this node's (E.43)."""
+MAX_LOGGED = 5
+"""Unknown field names that the pull's log line names; a count stands for the rest (E.51)."""
 
 
 class PullError(Exception):
@@ -67,9 +69,12 @@ def pull(settings: SourceSettings, token: Secret | None, egress: EgressSettings 
     try:
         data = fetch(settings, token, egress)
         bundle = checked(data, settings.audience, read_record(state_dir), clock)
-        if bundle.unknown:
+        if names := bundle.unknown:  # each cut and printable already (E.43 #3)
+            more = "at least " if len(names) >= MAX_UNKNOWN else ""  # a reading keeps 20
+            rest = f" and {more}{len(names) - MAX_LOGGED} more" if len(names) > MAX_LOGGED else ""
+            shown = ", ".join(map(repr, names[:MAX_LOGGED]))
             _LOG.warning("the bundle has fields that this release of vakr doesn't know, and "
-                         "ignores: %s", ", ".join(bundle.unknown))  # fmt: skip
+                         "ignores: %s%s", shown, rest)  # fmt: skip
         keep_bundle(state_dir, data)
         keep_record(state_dir, tried_at=tried, pulled_at=tried, error=None)
     except (FetchError, BundleError) as exc:

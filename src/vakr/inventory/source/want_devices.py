@@ -10,7 +10,7 @@ out. One that waits stays as it is, but for a stop: when hirdir disables a
 device, nothing holds that back.
 
 Dependencies:
-    vakr.inventory.guardrails: The networks that vakr may poll (15.5).
+    vakr.domain.targets: The networks that vakr may poll (15.5).
     vakr.inventory.source.draft, who, twins, fits, settle: The plan in the making.
 
 Safety:
@@ -28,7 +28,7 @@ from vakr.domain.enums import AdminState
 from vakr.domain.errors import ValidationError
 from vakr.domain.inventory import Device
 from vakr.domain.source import HIRDIR
-from vakr.inventory.guardrails import target_problem
+from vakr.domain.targets import target_problem
 from vakr.inventory.source.device_fields import from_source, new_device
 from vakr.inventory.source.draft import Draft
 from vakr.inventory.source.end_devices import end_devices, say_the_rest

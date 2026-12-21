@@ -4,7 +4,7 @@ The MVP is accepted on evidence from the production node itself (blueprint 27.6)
 
 | Command | Criterion | Default window | Passes when |
 |---|---|---|---|
-| `vakr acceptance schedule` | MVP-ACC-01 | 7 days | At least 99% of healthy-device polls start within ±5 s of schedule, no device is polled twice at once, the daily medians show no drift, and every healthy-device poll runs at 60 s |
+| `vakr acceptance schedule` | MVP-ACC-01 | 7 days | At least 99% of the counted slots start within ±5 s of schedule, no device is polled twice at once, the daily medians show no drift, and every counted poll runs at 60 s |
 | `vakr acceptance gaps` | MVP-ACC-10 | 14 days | Every period without data, per device, ICMP target, and interface, is explained by recorded evidence |
 | `vakr acceptance coverage` | MVP-ACC-02 | 14 days (events) | Every monitored interface has traffic, packet, and error data at 1 h, 24 h, 7 d, 30 d, and 400 d, and no reload or counter discontinuity produced a spike |
 
@@ -43,12 +43,12 @@ The text output ends with one line to grep for: `RESULT MVP-ACC-01: PASS`, `FAIL
 The scheduler records every slot it owns as a poll record (SCHED-012, SCHED-017), with its scheduled time, start, and completion. The report reads those records.
 
 - **Start offset** is the start minus the scheduled time. A poll is **on time** when the offset is within ±5 s.
-- **Healthy device.** A slot counts toward the on-time share unless its device was in trouble: the poll carries `MAINTENANCE`; or the poll, or the device's previous poll within two intervals, ended `PARTIAL` or `FAILED` without `COLLECTOR_DEGRADED`, or ran longer than its interval. A slot that never started (not attempted for capacity, or skipped because the previous poll overran) counts against the share: collector capacity is what the criterion tests, so collector-side misses are never excluded. A device that answers nothing to ICMP still completes its poll quickly, so it stays in the measure.
+- **Counted slots.** The report judges the scheduler, not the devices. Every slot of every device that vakr polls counts: full polling, Ping only, SNMP only, and Maintenance, whatever the device answered. It leaves out only a slot that vakr skipped because the same device's previous poll was still running (`missed_overrun`, SCHED-012). The text names that count as `excluded`. A slot not attempted for lack of capacity counts against the share: collector capacity is what the criterion tests. Disabled and retired devices have no polls. A poll starts when its first packet leaves. Device health is in the views that show it: the status, ping loss and latency, the gaps report and the Health page (blueprint E.51).
 - **Overlap** is a poll that started before the same device's previous poll finished; a slot recorded twice also counts. Both must be zero.
-- **Drift.** For each UTC day the report takes the median start offset and the median slot phase (how far each slot sits from the device's first slot in the window, modulo the interval) and fits a least-squares line through the daily medians. Each slope must stay within ±100 ms a day, over at least 7 UTC days that hold at least 60 healthy-device polls each. With fewer days, drift is `incomplete`, and so is the report. A wall-clock step of more than 1 s moves slot labels once (E.25 #3); the per-day rows show whether a slope is a step or a trend.
-- **Workload.** Every healthy-device poll must run at the 60 s reference interval. The device and interface counts are shown beside the reference workload (100 devices, about 1,600 interfaces, blueprint 27.2) for comparison only.
+- **Drift.** For each UTC day the report takes the median start offset and the median slot phase (how far each slot sits from the device's first slot in the window, modulo the interval) and fits a least-squares line through the daily medians. Each slope must stay within ±100 ms a day, over at least 7 UTC days that hold at least 60 counted polls each. With fewer days, drift is `incomplete`, and so is the report. A wall-clock step of more than 1 s moves slot labels once (E.25 #3); the per-day rows show whether a slope is a step or a trend.
+- **Workload.** Every counted poll must run at the 60 s reference interval. The device and interface counts are shown beside the reference workload (100 devices, about 1,600 interfaces, blueprint 27.2) for comparison only.
 
-Slots with no record at all are counted and left to `vakr acceptance gaps`, which explains them.
+Slots with no record at all are not in the share. The text shows them as slots without a record, and `vakr acceptance gaps` explains them.
 
 ## Gaps (MVP-ACC-10)
 

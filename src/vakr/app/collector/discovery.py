@@ -35,7 +35,7 @@ from vakr.app.collector.discovery_due import Outcome, discoverable
 from vakr.app.collector.inventory import InventorySource
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.timings import ServiceTimings
-from vakr.collectors.snmp.config import SnmpConfig
+from vakr.collectors.snmp.config import SnmpConfig, SummaryLookup
 from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.ports.clock import Clock
@@ -50,6 +50,7 @@ class DiscoveryRunner:
 
     Attributes:
         config: Current ``[snmp]`` settings; replaced on reload.
+        credentials: Describes a credential without its secrets (E.51).
         on_plan: Awaited with a device ID after its plan changed.
         completed: Discoveries recorded since start.
         failed: Discoveries that got no answer or could not run.
@@ -79,6 +80,7 @@ class DiscoveryRunner:
         self._inventory, self._factory, self._plans = inventory, factory, plans
         self._clock, self._timings, self._name = clock, timings, collector_name
         self.config: SnmpConfig | None = None
+        self.credentials: SummaryLookup | None = None
         self.on_plan: Callable[[DeviceId], Awaitable[None]] | None = None
         self.completed = self.failed = 0
         self._targets: dict[DeviceId, PollTarget] = {}
@@ -289,7 +291,8 @@ class DiscoveryRunner:
             StorageError: If inventory cannot store the result.
         """
         device = target.device
-        done = await attempt(self._inventory, self._factory, self._clock, self.config, device)
+        done = await attempt(self._inventory, self._factory, self._clock, self.config, device,
+                             self.credentials)  # fmt: skip
         if done.report is not None and done.at is not None:
             self._plans.adopt(device.id, done.report.plan, done.at)
             if self.on_plan is not None:

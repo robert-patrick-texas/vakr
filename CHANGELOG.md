@@ -31,6 +31,7 @@ vakr polls and discovers devices with SNMPv3; a credential names its devices' po
 - **Each poll checks the address it sends to** (SEC-015, Appendix E.51 decisions 20 and 21), a resolved DNS name's too, against the fixed rules, loopback, and the allow and deny lists. A refused target gets no packet. Its device shows Unknown, never Down, and the message names the address and the setting. The collector lists the device and stays healthy, so its other devices are not affected.
 - **`vakr acceptance schedule` counts every slot of every device that vakr polls** (MVP-ACC-01, Appendix E.51 decision 25). Device trouble and Maintenance no longer leave a slot out. Only a slot skipped because the device's previous poll was still running is left out. The JSON and the text say `counted` where they said `healthy`.
 - **An import restores no region** (META-014, Appendix E.51 decision 27). A TOML import or `inventory.toml` that names a retired region, also by its UUID, is refused and says how to restore it, as for a site.
+- **Updates** (TOOLS-002): for the web UI's build, vite 8.4.5 (8.4.4).
 
 ### Fixed
 

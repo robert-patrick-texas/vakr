@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.16.0 - 2026-12-20
 
 `vakr site` manages sites from the command line, an export refuses a name that vakr would refuse to read, and `vakr policy explain` and `vakr-api` follow every keyword in force. An upgrade restarts only the services that ran, the views name refused writes, and the traceability record says what is built. vakr's copy of the shared format is contract 1.4.0.
 
@@ -23,6 +23,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 - **`vakr policy explain` uses the Keywords page's keywords too** (META-012, Appendix E.50 decision 14), as the collector does. On a node, run it with `sudo`; it exits 4 when the database exists but can't be read.
 - **`vakr-api` takes a change to the configuration files' keywords without a restart** (META-012, Appendix E.50 decision 15). The Keywords page, the try box and the next keyword change use it within 5 seconds.
 - **vakr's copy of the shared format is contract 1.4.0** (CFG-016, Appendix E.50 decision 17; netops-contract `f9c68bd`). The `platform` of a model and of a device is known and passed over: vakr monitors without it. Nothing that vakr sends to hirdir changes.
+- **Updates** (TOOLS-002): for the web UI, @tanstack/svelte-table 9.3.3 (9.3.2).
 
 ### Fixed
 
@@ -34,13 +35,18 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 - **Two timing tests no longer fail when a garbage collection lands in their window** (QG-013, SNMP-T12, OBS-001, Appendix E.50 decision 18). In the full suite, each test worker holds hundreds of thousands of objects from earlier tests, and a full collection over them stops it for up to half a second. `test_snmp_t12_slow_agent_does_not_block_the_event_loop` and `test_registration_and_health_cadence` now keep those objects out of their collections (the `frozen_heap` fixture). Their bounds are unchanged.
 - **Test servers no longer use a port that was probed and let go** (QG-013, Appendix E.50 decision 19). The API and configuration tests hold their port until the test ends (the `loopback_port` fixture). snmpsim binds port 0, and the tests read its port from `/proc`. The silent-device test holds a socket that never answers.
 - **The read of a series with no rows has its own test** (invariant 1), so the coverage total no longer changes with the order of two threads in another test.
+- **The two-position update test fits a release with no metadata migration** (MPOS-T06). It expected the node still on the older release to stop copying at every update. Two nodes exchange metadata whenever they hold the same schema (E.13 decision 6), so the test now reads both schemas and checks that the older node goes on copying when they match.
 - **Status lines keep the space between sentences** (UI-011, Appendix E.50 decision 16). **Change selected interfaces** showed "2 selected.Changed 2"; it and the other selection status lines now read "2 selected. Changed 2".
 
 ### Additional Notes
 
+- The update changes no database schema and no configuration. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
+- **The update from 0.15.0 already follows the new restart rule:** it restarts only the services that ran. On two positions, update the primary, then the peer right after it.
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with hirdir 0.9.29. A node still on 0.15.0 logs a bundle's `platform` as a field it doesn't know, and keeps working.
 - **A flaky stop test was not reproduced:** `test_a_clean_stop_while_storage_refuses_writes_loses_nothing_it_spooled` passed 368 copies at 16 to 48 workers. It stays as it is (Appendix E.50, gaps).
 - **The traceability record says what is built** (QG-012, Appendix E.50 decisions 20 and 21). Each row of `docs/traceability.md` that was not plainly Implemented, Pass or Verified, 151 rows, was checked against the code and the tests. 74 are now Implemented, 22 Verified and 7 Pass; 41 stay In progress, each with a note that names what is left. Six rows that said Implemented, while their notes named a part not built, are now In progress too. Each status now means one thing, and a status carries no qualifier.
 - **The Architect decided each row that is not built** (QG-012, Appendix E.50 decisions 22 to 30). MVP acceptance drops the NetOps sign-off, the compare with MRTG and SmokePing, and the manual screen-reader pass, and SNMPv3 moves into the MVP. The rest of the blueprint's deferred list and eleven smaller items are approved as deferred, three rows are not applicable, and fourteen items come in a later round.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-17). typescript-eslint 8.76.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.1 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release.
 
 ## 0.15.0 - 2026-12-20
 

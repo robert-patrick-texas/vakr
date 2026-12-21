@@ -8,7 +8,8 @@
 #     upload rate (metadata migration 0014). Copying stops, and west says why; both nodes go
 #     on showing every device Active, and the other node keeps its copy. With the primary
 #     updated first, east sets a third device to Ping (metadata migration 0015), and the old
-#     peer keeps it as it was.
+#     peer keeps it as it was. An update with no metadata migration leaves both nodes on one
+#     schema, so west goes on copying, the Ping state too (E.13 decision 6).
 #  3. Update the other node; with the peer updated first, east now sets the Ping state. The
 #     copies agree again: High priority, both rates, and the Ping state, on both.
 # shellcheck shell=bash
@@ -47,6 +48,10 @@ discovered() {
 }
 tiers_of() { on "$1" "${PROBE[@]}" tiers; }
 has_tier() { tiers_of "$1" | awk -F'\t' -v t="$2" -v n="$3" '$1 == t && $2 == n {ok = 1} END {exit !ok}'; }
+metadata_schema() {
+    # metadata_schema NODE: the schema version of the node's metadata.db.
+    on "$1" vakr db status metadata | awk '$1 == "schema:" {print $2; exit}'
+}
 pull_says_why() {
     # The peer's record of its metadata pull names both schemas and the way out.
     on west cat /var/lib/vakr/replication/metadata-pull.json | grep -q "run the same vakr release on both"
@@ -59,6 +64,7 @@ polls_on() {
 
 mpos_t06() {
     local first=east second=west device=${names[0]} pinged=${names[2]} port port2 old_high=high rates=1
+    local schema_a schema_b
     local lone=$'100000000\tNone' filled=$'100000000\t100000000'
     [ "${MPOS_UPDATE_FIRST:-primary}" = peer ] && first=west second=east
     section "MPOS-T06: update ${MPOS_UPDATE_FIRST:-primary} first; the peer never reads another schema"
@@ -81,7 +87,13 @@ mpos_t06() {
         equals "$(rates_of west "${names[1]}" "$port2")" "$lone"
 
     check "$first updates from $old_version" update_node "$first"
-    check "west says why it copies nothing" wait_until 180 pull_says_why
+    schema_a=$(metadata_schema "$first") schema_b=$(metadata_schema "$second")
+    if [ -n "$schema_a" ] && [ "$schema_a" = "$schema_b" ]; then
+        # Two nodes exchange metadata on the same schema, whatever their releases (E.13 #6).
+        check "west goes on copying: both hold metadata schema $schema_a" wait_until 180 pull_works
+    else
+        check "west says why it copies nothing" wait_until 180 pull_says_why
+    fi
     check "$first stores the mark as high" has_tier "$first" high 1
     check "$second keeps it as $old_high" has_tier "$second" "$old_high" 1
     if_rates "$first fills the upload rate (metadata migration 0014)" \
@@ -96,10 +108,15 @@ mpos_t06() {
         check "east marks a second interface Primary" on east vakr interface annotate \
             "${names[1]}" "$(port_of "${names[1]}")" --interest primary
         check "east sets $pinged to Ping in its inventory file (metadata migration 0015)" set_ping "$pinged"
-        hold 75 "one metadata pull of the old peer"
-        check "west still holds the copy from before" has_tier west "$old_high" 1
-        if_rates "and its blank upload rate" equals "$(rates_of west "${names[1]}" "$port2")" "$lone"
-        check "and $pinged stays enabled" equals "$(state_of west "$pinged")" enabled
+        if [ -n "$schema_a" ] && [ "$schema_a" = "$schema_b" ]; then
+            check "west copies them on the same schema" wait_until 180 converged
+            check "and has $pinged in Ping" equals "$(state_of west "$pinged")" ping
+        else
+            hold 75 "one metadata pull of the old peer"
+            check "west still holds the copy from before" has_tier west "$old_high" 1
+            if_rates "and its blank upload rate" equals "$(rates_of west "${names[1]}" "$port2")" "$lone"
+            check "and $pinged stays enabled" equals "$(state_of west "$pinged")" enabled
+        fi
     fi
 
     check "$second updates from $old_version" update_node "$second"

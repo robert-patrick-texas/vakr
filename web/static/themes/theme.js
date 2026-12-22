@@ -7,8 +7,8 @@
 //   <script src="theme.js" data-key="sunstone.theme" data-default="dark"></script>
 //
 // A theme is a data-theme attribute on <html>. "system" leaves it off, so the page follows
-// the device's light or dark. The choice is kept in local storage only. Where storage is
-// blocked, it lasts for the page.
+// the device's light or dark. The choice is kept in local storage only. Where the browser
+// blocks that, no choice could be kept, so the menu is hidden.
 //
 // <theme-menu></theme-menu> is the button and its menu. window.theme is the rest: see
 // theme.d.ts. Every change of the look sends "themechange" on window.
@@ -26,6 +26,7 @@
   const fallback = known(wanted) ? wanted : "system";
   const menus = new Set();
 
+  let blocked = false; // true where the browser blocks local storage
   let kept = true; // false once a choice could not be saved: storage then has nothing to say
   let chosen = saved();
   let held = null;
@@ -37,7 +38,8 @@
       const id = localStorage.getItem(key);
       return known(id) ? id : fallback;
     } catch {
-      return fallback; // storage is blocked
+      blocked = true;
+      return fallback;
     }
   }
 
@@ -105,6 +107,9 @@
     get dark() {
       return THEMES.find((t) => t.id === shown).scheme === "dark";
     },
+    get blocked() {
+      return blocked;
+    },
     choose,
     hold,
     release: () => hold(null),
@@ -161,6 +166,8 @@
     };
 
     connectedCallback() {
+      this.hidden = blocked;
+      if (blocked) return;
       if (!this.#button) this.#build();
       menus.add(this);
       document.addEventListener("click", this.#outside);
@@ -169,6 +176,7 @@
     }
 
     disconnectedCallback() {
+      if (blocked) return;
       this.#close(false);
       menus.delete(this);
       document.removeEventListener("click", this.#outside);

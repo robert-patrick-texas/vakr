@@ -12,6 +12,8 @@ interface ThemeApi {
   readonly shown: Exclude<ThemeId, "system">;
   /** True where the theme on the page draws on dark surfaces. */
   readonly dark: boolean;
+  /** True where the browser blocks local storage. No choice could be kept, so <theme-menu> is hidden. */
+  readonly blocked: boolean;
   /** Choose a theme and save the choice, as the menu does. */
   choose(id: ThemeId): void;
   /** Show this theme whatever is chosen, until release(). The choice is kept. */

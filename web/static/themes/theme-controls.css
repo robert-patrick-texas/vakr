@@ -321,6 +321,11 @@ theme-menu {
   display: inline-block;
 }
 
+/* Where the browser blocks storage: see theme.js. */
+theme-menu[hidden] {
+  display: none;
+}
+
 .t-menu-button {
   display: block;
   padding: 5px;

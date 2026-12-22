@@ -107,7 +107,7 @@ A theme changes how the pages look: the colours, the type and the corners. It ne
 
 - **Match system** is the choice until you make one: Light, or Dark while your device asks for dark.
 - **The browser keeps your choice,** and nothing is sent to vakr. Another browser or another device has its own choice. Signing out does not change it.
-- **If your browser blocks storage,** the choice lasts until you load the page again.
+- **If your browser blocks storage,** it cannot keep a choice. There is no theme button then, and the page follows your device.
 - **A page prints in Light,** whatever the theme.
 - **A wall display** gets its theme when you set it up ([kiosk displays](kiosk.md#setting-a-display-up)).
 

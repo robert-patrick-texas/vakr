@@ -165,9 +165,7 @@ test('WEB-T12, UI-011: the menu works from the keyboard', async ({ page }) => {
 	expect((await look(page)).theme).toBe(await page.evaluate(() => window.theme.list.at(-1)?.id));
 });
 
-test('WEB-T12: where the browser blocks storage, the choice lasts for the page', async ({
-	page
-}) => {
+test('WEB-T12: where the browser blocks storage, there is no theme menu', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	await page.addInitScript(() => {
@@ -177,15 +175,14 @@ test('WEB-T12: where the browser blocks storage, the choice lasts for the page',
 			}
 		});
 	});
+	await page.goto('/login');
+	await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+	await expect(page.locator('theme-menu')).toBeHidden();
 	await signIn(page);
 	await page.goto('/devices');
 	await settled(page);
-	await choose(page, 'Federal');
-	await page.getByRole('link', { name: 'Sites', exact: true }).click();
-	await settled(page);
-	expect((await look(page)).theme).toBe('federal');
-	await page.reload();
-	await settled(page);
+	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(page.locator('theme-menu')).toBeHidden();
 	expect((await look(page)).theme).toBeNull();
 	expect(errors).toEqual([]);
 });

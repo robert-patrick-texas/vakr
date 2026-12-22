@@ -175,11 +175,15 @@ Example: `<DashboardEditor initial={newDraft()} id={null} version={null} names={
 		</ul>
 	{/if}
 	<div class="row">
-		<button type="submit" disabled={found.length > 0 || save.isPending}>Save</button>
+		<button type="submit" class="t-primary" disabled={found.length > 0 || save.isPending}>
+			Save
+		</button>
 		<a href={id ? `/dashboards/${id}` : '/dashboards'}>Cancel</a>
 		{#if id !== null}
 			{#if confirmDelete}
-				<button type="button" onclick={() => remove.mutate()}>Yes, delete {draft.name}</button>
+				<button type="button" class="t-danger" onclick={() => remove.mutate()}>
+					Yes, delete {draft.name}
+				</button>
 				<button type="button" onclick={() => (confirmDelete = false)}>Keep it</button>
 			{:else}
 				<button type="button" onclick={() => (confirmDelete = true)}>Delete dashboard</button>
@@ -201,6 +205,6 @@ Example: `<DashboardEditor initial={newDraft()} id={null} version={null} names={
 		margin-bottom: var(--gap);
 	}
 	.problems {
-		color: var(--fg-muted);
+		color: var(--ink-muted);
 	}
 </style>

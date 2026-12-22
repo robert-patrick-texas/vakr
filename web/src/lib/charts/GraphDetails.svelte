@@ -136,7 +136,7 @@ Example: `<GraphDetails title="Traffic" series={view.series} unit={view.unit} wi
 		padding-left: 1.1rem;
 	}
 	.letter {
-		font-family: var(--mono);
+		font-family: var(--font-mono);
 		border: 1px solid var(--border);
 		padding: 0 0.25em;
 		margin-right: 0.3em;

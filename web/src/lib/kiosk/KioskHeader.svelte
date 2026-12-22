@@ -67,7 +67,7 @@ Example: `<KioskHeader title="WAN circuits" updatedAt={query.dataUpdatedAt} refr
 	.fresh,
 	.position {
 		margin: 0;
-		color: var(--fg-muted);
+		color: var(--ink-secondary);
 	}
 	.position {
 		margin-left: auto;

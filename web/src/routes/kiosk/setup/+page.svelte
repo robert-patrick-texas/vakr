@@ -77,10 +77,10 @@ room. On success the display goes to the kiosk chooser.
 		required
 		bind:value={token}
 	/>
-	<button type="submit" disabled={busy || token.trim() === ''}>Set up</button>
+	<button type="submit" class="t-primary" disabled={busy || token.trim() === ''}>Set up</button>
 </form>
 {#if problem}
-	<p class="notice notice-amber" role="alert" data-state="kiosk-refused">{problem}</p>
+	<p class="notice t-message t-attention" role="alert" data-state="kiosk-refused">{problem}</p>
 {/if}
 
 <style>
@@ -93,6 +93,6 @@ room. On success the display goes to the kiosk chooser.
 	}
 	.setup input {
 		min-width: 28rem;
-		font-family: var(--mono);
+		font-family: var(--font-mono);
 	}
 </style>

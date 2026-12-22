@@ -24,7 +24,7 @@ Example: `<BulkAdded answer={added} />`
 </script>
 
 <div
-	class="notice notice-gray"
+	class="notice t-message t-neutral"
 	role="status"
 	tabindex="-1"
 	data-testid="bulk-added"

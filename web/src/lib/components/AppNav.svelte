@@ -73,13 +73,17 @@ Example: `<AppNav current="/devices" />`
 	}
 </script>
 
-<header class="bar">
+<header class="bar t-header">
 	<a class="brand" href="/">vakr</a>
 	<nav aria-label="Main">
 		<ul>
 			{#each items as item (item.href)}
 				<li>
-					<a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+					<a
+						class="t-tab"
+						href={item.href}
+						aria-current={isCurrent(item.href) ? 'page' : undefined}
+					>
 						{item.label}
 					</a>
 				</li>
@@ -116,38 +120,41 @@ Example: `<AppNav current="/devices" />`
 		align-items: center;
 		gap: 0.5rem 1rem;
 		padding: 0.5rem 1rem;
-		border-bottom: 1px solid var(--border);
-		background: var(--bg-raised);
 	}
 	.brand {
 		font-weight: 700;
 		font-size: 1.15rem;
 		text-decoration: none;
-		color: var(--fg);
 	}
 	nav ul {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.25rem 0.9rem;
+		gap: 0.25rem 0;
 		list-style: none;
-		margin: 0;
+		margin: 0 -0.45rem;
 		padding: 0;
 	}
 	/* At least 24 px high, so a link in a second row is a target of its own (WCAG 2.5.8). */
 	nav a {
 		display: inline-block;
 		min-height: 24px;
-		text-decoration: none;
-		padding: 0.15rem 0.1rem;
+		padding: 0.15rem 0.55rem;
 	}
 	nav a[aria-current='page'] {
 		font-weight: 700;
-		border-bottom: 3px solid var(--link);
 	}
+	/* The box gives up some of its width before the bar breaks into two rows, as it would with
+	   the wide capitals of the Military tabs. */
 	.search {
 		display: flex;
+		flex: 1 1 14rem;
+		min-width: 0;
+		max-width: max-content;
 		gap: 0.3rem;
 		margin-left: auto;
+	}
+	.search input {
+		flex: 1;
 	}
 	.who {
 		display: flex;

@@ -38,7 +38,7 @@ Admins get an Edit link; everyone gets the kiosk address of this dashboard.
 	{#snippet children(d)}
 		<header class="heading">
 			<h1>{d.name}</h1>
-			{#if isAdmin()}<a class="button" href="/dashboards/{d.dashboard_id}/edit">Edit</a>{/if}
+			{#if isAdmin()}<a class="t-button" href="/dashboards/{d.dashboard_id}/edit">Edit</a>{/if}
 		</header>
 		{#if d.description}<p>{d.description}</p>{/if}
 		<p class="muted" data-testid="dashboard-freshness">

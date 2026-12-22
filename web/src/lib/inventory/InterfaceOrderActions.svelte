@@ -75,7 +75,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 	}));
 </script>
 
-<section class="card order" aria-labelledby="order-h">
+<section class="card t-panel order" aria-labelledby="order-h">
 	<h3 id="order-h">Order</h3>
 	<p id="order-note" class="muted note">
 		Type a number in the Order box: {ORDER_RANGE.min} to {ORDER_RANGE.max.toLocaleString('en')},
@@ -101,13 +101,13 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 	</form>
 	<p role="status" data-testid="order-status">{sentences(`${count} changed.`, outcome)}</p>
 	{#if change.invalid.length}
-		<p class="notice notice-red">
+		<p class="notice t-message t-error">
 			Use a whole number from {ORDER_RANGE.min} to {ORDER_RANGE.max.toLocaleString('en')}:
 			{change.invalid.map(nameOf).join(', ')}.
 		</p>
 	{/if}
 	{#if refused}
-		<div class="notice notice-red" role="alert">
+		<div class="notice t-message t-error" role="alert">
 			<strong>Not saved.</strong>
 			{refused.summary}
 			{#if refused.which.length}<p>Refused: {refused.which.join(', ')}.</p>{/if}

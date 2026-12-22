@@ -47,11 +47,11 @@ Example:
 	.note {
 		margin: 0;
 		font-size: 0.85rem;
-		color: var(--fg-muted);
+		color: var(--ink-muted);
 	}
 	.problem {
-		color: var(--fg);
-		border-left: 3px solid var(--red-fg);
+		color: var(--ink);
+		border-left: 3px solid var(--edge-error);
 		padding-left: 0.4rem;
 	}
 </style>

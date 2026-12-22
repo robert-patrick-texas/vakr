@@ -35,7 +35,7 @@ Example: `<OverviewPanels overview={data} />`
 	};
 </script>
 
-<section class="card" aria-labelledby="summary-h">
+<section class="card t-panel" aria-labelledby="summary-h">
 	<h2 id="summary-h">Device state</h2>
 	<p class="row">
 		<Link href={devicesHref({ bucket: ['attention'] })}>
@@ -64,7 +64,7 @@ Example: `<OverviewPanels overview={data} />`
 	</p>
 </section>
 
-<section class="card" aria-labelledby="events-h">
+<section class="card t-panel" aria-labelledby="events-h">
 	<h2 id="events-h">Recent events</h2>
 	{#each overview.events as feed (feed.kind)}
 		<h3>{FEEDS[feed.kind] ?? feed.kind} ({feed.total})</h3>
@@ -92,7 +92,7 @@ Example: `<OverviewPanels overview={data} />`
 </section>
 
 {#if !kiosk}
-	<section class="card" aria-labelledby="filters-h">
+	<section class="card t-panel" aria-labelledby="filters-h">
 		<h2 id="filters-h">Quick filters</h2>
 		<p>
 			<a href="/wan">WAN circuits ({overview.filters.wan_circuits})</a> ·

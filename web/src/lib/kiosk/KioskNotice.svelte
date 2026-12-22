@@ -21,15 +21,15 @@ Example: `<KioskNotice state="signed-out" title="Not signed in">...</KioskNotice
 
 	const { state, title, children }: Props = $props();
 	const tone: Record<Props['state'], string> = {
-		'signed-out': 'amber',
-		unavailable: 'red',
-		invalid: 'amber',
-		loading: 'gray'
+		'signed-out': 't-attention',
+		unavailable: 't-error',
+		invalid: 't-attention',
+		loading: 't-neutral'
 	};
 </script>
 
 <section
-	class="kiosk-notice notice notice-{tone[state]}"
+	class="kiosk-notice notice t-message {tone[state]}"
 	role={state === 'loading' ? undefined : 'alert'}
 	aria-busy={state === 'loading' ? 'true' : undefined}
 	data-state="kiosk-{state}"

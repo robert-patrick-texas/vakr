@@ -24,7 +24,7 @@ Example: `<DecidedThere labels={['Name', 'Site']} kind={record.form} hid={record
 </script>
 
 {#if labels.length > 0}
-	<p class="notice notice-gray" data-testid="decided-by-source">
+	<p class="notice t-message t-neutral" data-testid="decided-by-source">
 		hirdir decides the {listed(labels)}.
 		{#if inventorySource()}
 			Change that there.

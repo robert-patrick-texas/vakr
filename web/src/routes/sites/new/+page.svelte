@@ -41,5 +41,5 @@ refuses them anyway.
 	</p>
 	<SiteForm record={null} onSaved={(answer) => (added = answer)} />
 {:else}
-	<p class="notice notice-amber">Only an admin can add sites.</p>
+	<p class="notice t-message t-attention">Only an admin can add sites.</p>
 {/if}

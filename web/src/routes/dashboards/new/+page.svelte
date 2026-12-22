@@ -17,5 +17,5 @@ Operators are told who can create dashboards; the API refuses them anyway.
 {#if isAdmin()}
 	<DashboardEditor initial={newDraft()} id={null} version={null} names={{}} />
 {:else}
-	<p class="notice notice-amber">Only an admin can create dashboards.</p>
+	<p class="notice t-message t-attention">Only an admin can create dashboards.</p>
 {/if}

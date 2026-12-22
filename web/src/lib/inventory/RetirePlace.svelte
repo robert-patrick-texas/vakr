@@ -97,7 +97,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 	}));
 </script>
 
-<section class="card" aria-labelledby="retire-h">
+<section class="card t-panel" aria-labelledby="retire-h">
 	<h2 id="retire-h">Retire</h2>
 	{#if record.closed_fields.includes('retired')}
 		<p data-testid="retired-by-source">
@@ -128,6 +128,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 			<button
 				id="retire-yes"
 				type="button"
+				class="t-danger"
 				onclick={() => retiring.mutate()}
 				disabled={retiring.isPending}
 			>
@@ -141,7 +142,7 @@ Example: `<RetirePlace noun="site" {record} {held} {retired} {keeps} retire={sen
 		{/if}
 	{/if}
 	{#if refused}
-		<div id="retire-refused" class="notice notice-red" role="alert" tabindex="-1">
+		<div id="retire-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not saved.</strong>
 			{refused.summary}
 			{#if refused.conflict}

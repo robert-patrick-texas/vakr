@@ -98,17 +98,17 @@ full screen (UI-013), so a wall display never lands on a sign-in form.
 	{#if session.status === 'signed-in' && !onLogin && !kiosk}
 		<AppNav current={page.url.pathname} {version} {node} />
 	{/if}
-	<main id="main" tabindex="-1" class={{ wide: kiosk }}>
+	<main id="main" tabindex="-1" class={{ 't-content': !onLogin, wide: kiosk }}>
 		{#if kiosk}
 			{@render children()}
 		{:else if problem}
-			<div class="notice notice-red" role="alert" data-state="unavailable">
+			<div class="notice t-message t-error" role="alert" data-state="unavailable">
 				<strong>Backend unavailable.</strong>
 				{problem}
 				<button type="button" onclick={check}>Try again</button>
 			</div>
 		{:else if session.status === 'unknown'}
-			<p class="muted" aria-busy="true" data-state="loading">Checking your session…</p>
+			<p class="muted t-content" aria-busy="true" data-state="loading">Checking your session…</p>
 		{:else if session.status === 'signed-in' || onLogin}
 			{@render children()}
 		{:else}
@@ -129,8 +129,10 @@ full screen (UI-013), so a wall display never lands on a sign-in form.
 	main:focus {
 		outline: none;
 	}
+	/* A wall display is one plain page to its last line: no pattern under a short dashboard. */
 	main.wide {
 		max-width: none;
+		min-height: 100vh;
 	}
 	.skip {
 		position: absolute;
@@ -141,7 +143,7 @@ full screen (UI-013), so a wall display never lands on a sign-in form.
 		left: 0.5rem;
 		top: 0.5rem;
 		z-index: 10;
-		background: var(--bg);
+		background: var(--surface);
 		padding: 0.3rem 0.6rem;
 	}
 </style>

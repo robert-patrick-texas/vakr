@@ -44,7 +44,7 @@ Example: `<EditPlace noun="site" {record} where={(r) => r.region && `In ${r.regi
 
 <p><a href="/sites">← Sites</a></p>
 {#if !isAdmin()}
-	<p class="notice notice-amber">Only an admin can change {noun}s.</p>
+	<p class="notice t-message t-attention">Only an admin can change {noun}s.</p>
 {:else}
 	<PageStatus state={shown} label={noun === 'site' ? 'Site' : 'Region'}>
 		{#snippet children(d)}

@@ -30,7 +30,7 @@ Example: `<WidgetEditor bind:widget={draft.widgets[n]} index={n} count={n2} ... 
 	const WINDOWS = ['15m', '1h', '6h', '24h'] as const;
 </script>
 
-<fieldset class="widget-editor card" data-widget-editor={widget.kind}>
+<fieldset class="widget-editor card t-panel" data-widget-editor={widget.kind}>
 	<legend>Widget {index + 1}: {KIND_NAMES[widget.kind]}</legend>
 	<div class="row">
 		<label for="{id}-title">Title</label>

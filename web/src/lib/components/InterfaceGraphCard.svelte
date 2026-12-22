@@ -90,10 +90,10 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	}
 </script>
 
-<article class="card graph-card" bind:this={card} data-interface={row.ref.name}>
+<article class="card t-panel graph-card" bind:this={card} data-interface={row.ref.name}>
 	<h3>
 		<Link href={interfaceHref(row.ref.interface_id, range)}>{row.ref.name}</Link>
-		{#each row.ref.markers as m (m)}<span class="tag">{markerWord(m)}</span>{/each}
+		{#each row.ref.markers as m (m)}<span class="tag t-badge">{markerWord(m)}</span>{/each}
 	</h3>
 	<p class="now" data-testid="figures">
 		<span>In <ReadingText reading={now.in} compact /></span>
@@ -151,8 +151,6 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	.tag {
 		font-size: 0.75rem;
 		font-weight: 400;
-		border: 1px solid var(--border);
-		border-radius: 4px;
 		padding: 0 0.25rem;
 		margin-left: 0.3rem;
 	}

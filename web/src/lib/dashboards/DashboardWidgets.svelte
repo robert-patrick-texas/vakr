@@ -61,7 +61,7 @@ Example: `<DashboardWidgets view={answer} />`
 </script>
 
 {#each view.widgets as w, n (n)}
-	<section class="widget card" aria-labelledby="widget-{n}" data-widget={w.kind}>
+	<section class="widget card t-panel" aria-labelledby="widget-{n}" data-widget={w.kind}>
 		<h2 id="widget-{n}">{w.title}</h2>
 		{#if w.kind === 'pinned_interfaces'}
 			<PinnedTable title={w.title} entries={w.entries} />

@@ -130,7 +130,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 
 {#if hw.data}
 	{const v = $derived(hw.data)}
-	<section class="card" aria-labelledby="hardware-h" data-testid="hardware">
+	<section class="card t-panel" aria-labelledby="hardware-h" data-testid="hardware">
 		<h2 id="hardware-h">Hardware</h2>
 		<div class="table-wrap">
 			<table class="density-compact" data-testid="hardware-compare">
@@ -239,7 +239,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 <style>
 	.differs th,
 	.differs td {
-		background: var(--amber-bg);
+		background: var(--fill-attention);
 	}
 	.sub {
 		font-size: 1rem;

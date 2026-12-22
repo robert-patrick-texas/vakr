@@ -21,7 +21,7 @@ refuses admin changes from operators anyway.
 
 <h1>Admin</h1>
 {#if !isAdmin()}
-	<div class="notice notice-amber" role="alert" data-state="denied">
+	<div class="notice t-message t-attention" role="alert" data-state="denied">
 		<strong>Permission denied.</strong> This page is for admins. Your role can read every monitoring page.
 	</div>
 {:else}

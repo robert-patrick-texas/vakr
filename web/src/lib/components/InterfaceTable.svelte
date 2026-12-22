@@ -90,7 +90,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	/>
 {/snippet}
 {#snippet indicators(r: InterfaceListRow)}
-	{#each r.ref.markers as m (m)}<span class="tag">{markerWord(m)}</span>{/each}
+	{#each r.ref.markers as m (m)}<span class="tag t-badge">{markerWord(m)}</span>{/each}
 	{#if r.ref.keyword}<span class="muted small">by keyword {r.ref.keyword}</span>{/if}
 {/snippet}
 {#snippet device(r: InterfaceListRow)}<Link href={deviceHref(r.ref.device_id)}>
@@ -190,8 +190,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 <style>
 	.tag {
 		display: inline-block;
-		border: 1px solid var(--border);
-		border-radius: 4px;
 		padding: 0 0.3rem;
 		margin: 0 0.2rem 0.1rem 0;
 		font-size: 0.8em;

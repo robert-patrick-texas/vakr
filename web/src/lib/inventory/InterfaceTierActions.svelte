@@ -84,7 +84,7 @@ Example: `<InterfaceTierActions {deviceId} {selected} {labels} onClear={clear} /
 	}));
 </script>
 
-<section class="card bulk" aria-labelledby="tier-h">
+<section class="card t-panel bulk" aria-labelledby="tier-h">
 	<h3 id="tier-h">Change selected interfaces</h3>
 	<form
 		class="row"
@@ -111,7 +111,7 @@ Example: `<InterfaceTierActions {deviceId} {selected} {labels} onClear={clear} /
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	{#if refused}
-		<div class="notice notice-red" role="alert">
+		<div class="notice t-message t-error" role="alert">
 			<strong>Not changed.</strong>
 			{refused.summary}
 			{#if refused.which.length}<p>Refused: {refused.which.join(', ')}.</p>{/if}

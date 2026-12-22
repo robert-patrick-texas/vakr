@@ -31,7 +31,7 @@ Retiring, the soft delete, asks for confirmation first.
 
 <p><a href={deviceHref(id)}>← Back to the device</a></p>
 {#if !isAdmin()}
-	<p class="notice notice-amber">Only an admin can change devices.</p>
+	<p class="notice t-message t-attention">Only an admin can change devices.</p>
 {:else}
 	<PageStatus state={shown} label="Device">
 		{#snippet children(d)}

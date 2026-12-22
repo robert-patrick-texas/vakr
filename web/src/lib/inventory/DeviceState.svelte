@@ -83,7 +83,7 @@ Example: `<DeviceState deviceId={id} />`
 
 {#if record.data}
 	{const r = $derived(record.data)}
-	<section class="card" aria-labelledby="device-state-h">
+	<section class="card t-panel" aria-labelledby="device-state-h">
 		<h2 id="device-state-h">State</h2>
 		<dl class="facts">
 			<dt>Counts</dt>
@@ -118,7 +118,7 @@ Example: `<DeviceState deviceId={id} />`
 		{/if}
 		<p id="device-state-status" role="status" tabindex="-1">{outcome ?? ''}</p>
 		{#if refused}
-			<div id="device-state-refused" class="notice notice-red" role="alert" tabindex="-1">
+			<div id="device-state-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 				<strong>Not saved.</strong>
 				{refused}
 			</div>

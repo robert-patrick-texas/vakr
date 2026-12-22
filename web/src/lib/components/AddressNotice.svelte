@@ -23,7 +23,7 @@ Example: `<AddressNotice read={filters} />`
 </script>
 
 {#if ignored.names.length > 0}
-	<p class="notice notice-amber" data-testid="ignored-parameters">
+	<p class="notice t-message t-attention" data-testid="ignored-parameters">
 		Ignored in the address: {ignored.names.join(', ')}{ignored.more > 0
 			? ` and ${ignored.more} more`
 			: ''}. This page has no such filter, or cannot read its value.

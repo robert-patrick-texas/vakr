@@ -35,7 +35,7 @@ Example: `<SavedNotice record={saved} created={false} />`
 </script>
 
 <div
-	class="notice notice-gray"
+	class="notice t-message t-neutral"
 	role="status"
 	tabindex="-1"
 	data-testid="device-saved"

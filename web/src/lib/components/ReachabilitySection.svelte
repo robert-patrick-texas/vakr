@@ -47,7 +47,7 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} />`
 			<section class="position" aria-label="Latency from {position.position}">
 				<h3>From {position.position}</h3>
 				{#if position.median.points.length === 0 && position.probes.length === 0}
-					<p class="notice notice-gray" data-state="empty">
+					<p class="notice t-message t-neutral" data-state="empty">
 						No latency data from {position.position} in this window.
 					</p>
 				{:else}

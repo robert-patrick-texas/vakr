@@ -46,7 +46,7 @@ state; it never turns into devices being down (UI-014, UI-015).
 	{#snippet children(o)}
 		<div class="grid">
 			<OverviewPanels overview={o} zone={o.top_utilization.window.timezone} />
-			<section class="card" aria-labelledby="health-h">
+			<section class="card t-panel" aria-labelledby="health-h">
 				<h2 id="health-h">Collectors, spool, and databases</h2>
 				<HealthPanel health={o.health} />
 				<p><a href="/health">Collector details</a></p>
@@ -90,8 +90,10 @@ state; it never turns into devices being down (UI-014, UI-015).
 				<a href="/rankings?window={window}">Full rankings</a>
 			</div>
 			<div class="grid wide">
-				<div class="card"><RankingTables kind="utilization" view={o.top_utilization} /></div>
-				<div class="card"><RankingTables kind="errors" view={o.top_errors} /></div>
+				<div class="card t-panel">
+					<RankingTables kind="utilization" view={o.top_utilization} />
+				</div>
+				<div class="card t-panel"><RankingTables kind="errors" view={o.top_errors} /></div>
 			</div>
 		</section>
 	{/snippet}

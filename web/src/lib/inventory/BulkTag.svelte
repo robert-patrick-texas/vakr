@@ -81,7 +81,7 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 	}));
 </script>
 
-<section class="card bulk" aria-labelledby="bulk-h">
+<section class="card t-panel bulk" aria-labelledby="bulk-h">
 	<h2 id="bulk-h">Tag selected interfaces</h2>
 	<form
 		class="row"
@@ -117,7 +117,7 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	{#if refused}
-		<div class="notice notice-red" role="alert">
+		<div class="notice t-message t-error" role="alert">
 			<strong>Not tagged.</strong>
 			{refused.summary}
 			{#if refused.which.length}<p>Managed by a file: {refused.which.join(', ')}.</p>{/if}

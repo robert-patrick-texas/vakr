@@ -51,9 +51,9 @@ Example: `<SiteList />`
 	<tr class="region">
 		<th scope="rowgroup" style:--depth={g.depth}>
 			<span class="sr-only">Region {r.parent ? `${r.parent.path} > ` : ''}</span>{r.name}
-			{#if r.retired}<span class="tag">Retired</span>{/if}
+			{#if r.retired}<span class="tag t-badge">Retired</span>{/if}
 			{#if g.empty}<span class="muted">(empty)</span>{/if}
-			{#if g.loop}<span class="tag">In a loop: choose another parent</span>{/if}
+			{#if g.loop}<span class="tag t-badge">In a loop: choose another parent</span>{/if}
 		</th>
 		<td>{r.code ?? '—'}</td>
 		<td></td>
@@ -65,10 +65,10 @@ Example: `<SiteList />`
 	<tr>
 		<th scope="row" style:--depth={depth}>
 			{s.name}{#if s.region}<span class="sr-only">{` (${s.region.path})`}</span>{/if}
-			{#if s.retired}<span class="tag">Retired</span>{/if}
+			{#if s.retired}<span class="tag t-badge">Retired</span>{/if}
 		</th>
 		<td>
-			{#if s.code}{s.code}{:else}<span class="tag">No code</span>{/if}
+			{#if s.code}{s.code}{:else}<span class="tag t-badge">No code</span>{/if}
 		</td>
 		<td>{s.time_zone ?? '—'}</td>
 		{@render links({ site: s.id }, siteLabel(s), `/sites/${s.id}/edit`)}
@@ -144,11 +144,8 @@ Example: `<SiteList />`
 		padding-left: calc(0.4rem + var(--depth, 0) * 1rem);
 	}
 	/* A region is a band across the table; its sites stand under it on the plain background. */
-	th[scope='row'] {
-		background: none;
-	}
 	.region > * {
-		background: var(--bg-sunken);
+		background: var(--surface-alt);
 		border-top: 2px solid var(--border);
 	}
 	.region th {
@@ -160,8 +157,6 @@ Example: `<SiteList />`
 	}
 	.tag {
 		display: inline-block;
-		border: 1px solid var(--border);
-		border-radius: 4px;
 		padding: 0 0.3rem;
 		margin-left: 0.4rem;
 		font-size: 0.8em;

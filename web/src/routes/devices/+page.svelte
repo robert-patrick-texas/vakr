@@ -139,7 +139,7 @@ hirdir's (META-020).
 	{/if}
 {/if}
 {#if browsing.length > 0}
-	<p class="notice notice-gray" data-testid="browsing">
+	<p class="notice t-message t-neutral" data-testid="browsing">
 		Browsing by {browsing.join(', ')}. <a href="/devices">Show all devices</a>
 	</p>
 {/if}

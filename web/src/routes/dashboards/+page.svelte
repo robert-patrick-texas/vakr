@@ -24,19 +24,19 @@ dashboards (UI-007) come in a later release; the page says so.
 
 <h1>Dashboards</h1>
 <div class="grid">
-	<a class="card tile" href="/">
+	<a class="card t-panel tile" href="/">
 		<h2>Overview</h2>
 		<p>Device state, health, high priority, WAN, top utilization and errors, events.</p>
 	</a>
-	<a class="card tile" href="/rankings">
+	<a class="card t-panel tile" href="/rankings">
 		<h2>Rankings</h2>
 		<p>Top utilization (p95) and top errors for 15 minutes to 24 hours, with filters.</p>
 	</a>
-	<a class="card tile" href="/high-priority">
+	<a class="card t-panel tile" href="/high-priority">
 		<h2>High-priority interfaces</h2>
 		<p>Every High priority interface with current values.</p>
 	</a>
-	<a class="card tile" href="/wan">
+	<a class="card t-panel tile" href="/wan">
 		<h2>WAN circuits</h2>
 		<p>Circuits with carrier, carrier circuit ID, capacity, and current use.</p>
 	</a>
@@ -45,7 +45,7 @@ dashboards (UI-007) come in a later release; the page says so.
 <section aria-labelledby="custom-h">
 	<div class="heading">
 		<h2 id="custom-h">Custom dashboards</h2>
-		{#if isAdmin()}<a class="button" href="/dashboards/new">New dashboard</a>{/if}
+		{#if isAdmin()}<a class="t-button" href="/dashboards/new">New dashboard</a>{/if}
 	</div>
 	<PageStatus
 		state={shown}
@@ -74,11 +74,10 @@ dashboards (UI-007) come in a later release; the page says so.
 <style>
 	.tile {
 		text-decoration: none;
-		color: var(--fg);
 	}
 	.tile h2 {
 		margin-top: 0;
-		color: var(--link);
+		color: var(--ink-link);
 	}
 	.heading {
 		display: flex;

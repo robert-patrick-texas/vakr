@@ -69,7 +69,7 @@ Example: `<RetireDevice record={record} />`
 	}));
 </script>
 
-<section class="card" aria-labelledby="retire-h">
+<section class="card t-panel" aria-labelledby="retire-h">
 	<h2 id="retire-h">Retire</h2>
 	{#if record.closed_fields.includes('retired')}
 		<p data-testid="retired-by-source">
@@ -95,6 +95,7 @@ Example: `<RetireDevice record={record} />`
 			<button
 				id="retire-yes"
 				type="button"
+				class="t-danger"
 				onclick={() => retire.mutate()}
 				disabled={retire.isPending}
 			>
@@ -108,7 +109,7 @@ Example: `<RetireDevice record={record} />`
 		{/if}
 	{/if}
 	{#if refused}
-		<div id="retire-refused" class="notice notice-red" role="alert" tabindex="-1">
+		<div id="retire-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not saved.</strong>
 			{refused.summary}
 			{#if refused.conflict}

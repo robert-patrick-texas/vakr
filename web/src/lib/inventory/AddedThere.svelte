@@ -17,7 +17,7 @@ Example: `<AddedThere places={false} />`
 	const name = $derived(inventorySource()?.name);
 </script>
 
-<p class="notice notice-gray" data-testid="added-by-source">
+<p class="notice t-message t-neutral" data-testid="added-by-source">
 	{#if places}
 		{name} adds the sites and regions. Each one comes with its first device: tick vakr’s box on a device
 		there.

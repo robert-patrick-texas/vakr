@@ -12,7 +12,7 @@ fallback), so an unknown address is reported here, in the app's frame.
 <svelte:head><title>Not found · vakr</title></svelte:head>
 
 <h1>{page.status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
-<p class="notice notice-gray" role="alert" data-state="not-found">
+<p class="notice t-message t-neutral" role="alert" data-state="not-found">
 	{page.status === 404
 		? `There is no page at ${page.url.pathname}.`
 		: (page.error?.message ?? 'The page failed.')}

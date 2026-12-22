@@ -71,15 +71,15 @@ returns to the page they were on (`next`, same origin only).
 
 <svelte:head><title>Sign in · vakr</title></svelte:head>
 
-<section class="login card">
+<section class="login card t-panel">
 	<h1>Sign in to vakr</h1>
 	{#if session.ended === 'expired'}
-		<p class="notice notice-amber" role="status" data-state="session-ended">
+		<p class="notice t-message t-attention" role="status" data-state="session-ended">
 			Your session ended (it expired, was idle too long, or was signed out elsewhere). Sign in again
 			to continue where you were.
 		</p>
 	{:else if session.ended === 'signed-out'}
-		<p class="notice notice-gray" role="status">You are signed out.</p>
+		<p class="notice t-message t-neutral" role="status">You are signed out.</p>
 	{/if}
 	<form onsubmit={submit}>
 		<label for="username">Username</label>
@@ -101,8 +101,10 @@ returns to the page they were on (`next`, same origin only).
 			maxlength="1024"
 			bind:value={password}
 		/>
-		{#if error}<p class="notice notice-red" role="alert">{error}</p>{/if}
-		<button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+		{#if error}<p class="notice t-message t-error" role="alert">{error}</p>{/if}
+		<button type="submit" class="t-primary" disabled={busy}>
+			{busy ? 'Signing in…' : 'Sign in'}
+		</button>
 	</form>
 </section>
 

@@ -56,7 +56,7 @@ Example: `<AnnotationPanel interfaceId={id} />`
 	}
 </script>
 
-<section class="card" aria-labelledby="class-h">
+<section class="card t-panel" aria-labelledby="class-h">
 	<h2 id="class-h">Classification</h2>
 	<PageStatus state={shown} label="Classification">
 		{#snippet children(a)}
@@ -101,7 +101,7 @@ Example: `<AnnotationPanel interfaceId={id} />`
 				{#if last}
 					<p
 						id="annotation-saved"
-						class="notice notice-gray"
+						class="notice t-message t-neutral"
 						role="status"
 						tabindex="-1"
 						data-testid="annotation-saved"

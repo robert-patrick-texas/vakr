@@ -121,9 +121,9 @@ reviews. Facts from stale evidence say so.
 			</dl>
 		</header>
 
-		{#each d.warnings as w (w)}<p class="notice notice-amber" role="note">{w}</p>{/each}
+		{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
 
-		<section class="card" aria-labelledby="summary-h">
+		<section class="card t-panel" aria-labelledby="summary-h">
 			<h2 id="summary-h">Summary</h2>
 			<dl class="facts" data-testid="device-facts">
 				{#each d.facts as fact, i (i)}
@@ -169,7 +169,7 @@ reviews. Facts from stale evidence say so.
 		</section>
 
 		{#if reviews.data && reviews.data.items.length > 0}
-			<section class="card" aria-labelledby="reviews-h">
+			<section class="card t-panel" aria-labelledby="reviews-h">
 				<h2 id="reviews-h">Identity reviews</h2>
 				<p>
 					{reviews.data.items.length} interface identity decision(s) wait for an admin.

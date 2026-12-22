@@ -103,7 +103,7 @@ Example: `<KioskTokens />`
 	}
 </script>
 
-<section aria-labelledby="kiosk-h" class="card">
+<section aria-labelledby="kiosk-h" class="card t-panel">
 	<h2 id="kiosk-h">Kiosk tokens</h2>
 	<p>
 		A kiosk token signs one wall display in, read-only, without a password. Paste it at
@@ -122,11 +122,13 @@ Example: `<KioskTokens />`
 		<select id="kiosk-lifetime" bind:value={lifetime}>
 			{#each LIFETIMES as [value, text] (value)}<option {value}>{text}</option>{/each}
 		</select>
-		<button type="submit" disabled={create.isPending || label.trim() === ''}>Create token</button>
+		<button type="submit" class="t-primary" disabled={create.isPending || label.trim() === ''}>
+			Create token
+		</button>
 	</form>
 
 	{#if issued}
-		<div class="notice notice-amber issued" role="region" aria-label="New kiosk token">
+		<div class="notice t-message t-attention issued" role="region" aria-label="New kiosk token">
 			<p><strong>Kiosk token for {issued.kiosk.label}</strong>, shown only now:</p>
 			<p><code class="token" data-testid="kiosk-new-token">{issued.token}</code></p>
 			<p>
@@ -166,7 +168,7 @@ Example: `<KioskTokens />`
 								<td>{t.created_by}</td>
 								<td>
 									{#if confirming?.id === t.id}
-										<button type="button" onclick={() => revoke.mutate(t)}>
+										<button type="button" class="t-danger" onclick={() => revoke.mutate(t)}>
 											Yes, revoke {t.label}
 										</button>
 										<button type="button" onclick={() => (confirming = null)}>Cancel</button>

@@ -46,7 +46,7 @@ reads the newer version and opens the editor on it.
 
 <p><a href="/dashboards/{id}">← Back to the dashboard</a></p>
 {#if !isAdmin()}
-	<p class="notice notice-amber">Only an admin can change dashboards.</p>
+	<p class="notice t-message t-attention">Only an admin can change dashboards.</p>
 {:else}
 	<PageStatus state={shown} label="Dashboard">
 		{#snippet children(d)}

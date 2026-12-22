@@ -151,7 +151,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	}}
 >
 	{#if owner}
-		<p class="notice notice-amber" data-testid="managed-by-file">
+		<p class="notice t-message t-attention" data-testid="managed-by-file">
 			Managed by {owner}: change its <code>[[interface_annotations]]</code> entry there and run
 			<code>vakr inventory apply</code> (META-008).
 		</p>
@@ -229,7 +229,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		</div>
 	</fieldset>
 	{#if refusal}
-		<div class="notice notice-red" role="alert" tabindex="-1" bind:this={summary}>
+		<div class="notice t-message t-error" role="alert" tabindex="-1" bind:this={summary}>
 			<strong>Not saved.</strong>
 			{refusal.summary}
 			{#if refusal.conflict}<button type="button" onclick={onReload}>
@@ -237,5 +237,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 				</button>{/if}
 		</div>
 	{/if}
-	{#if !owner}<button type="submit" disabled={save.isPending}>Save annotation</button>{/if}
+	{#if !owner}<button type="submit" class="t-primary" disabled={save.isPending}>
+			Save annotation
+		</button>{/if}
 </form>

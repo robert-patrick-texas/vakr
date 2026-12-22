@@ -157,7 +157,7 @@ text: the page shows them as text only.
 
 <h1>Keywords</h1>
 {#if !isAdmin()}
-	<div class="notice notice-amber" role="alert" data-state="denied">
+	<div class="notice t-message t-attention" role="alert" data-state="denied">
 		<strong>Permission denied.</strong> This page is for admins.
 	</div>
 {:else}
@@ -166,7 +166,7 @@ text: the page shows them as text only.
 		mark on the interface still wins. An interface with a circuit is never ignored by a keyword.
 	</p>
 
-	<section aria-labelledby="keyword-form-h" class="card">
+	<section aria-labelledby="keyword-form-h" class="card t-panel">
 		<h2 id="keyword-form-h">{editing ? `Change ${editing.text}` : 'Add a keyword'}</h2>
 		<form
 			class="grid"
@@ -211,7 +211,7 @@ text: the page shows them as text only.
 			<label><input type="checkbox" bind:checked={draft.sticky} /> Sticky</label>
 			<p id="kw-problem" class="muted" data-testid="keyword-problem">{problem ?? ''}</p>
 			<p>
-				<button type="submit" disabled={save.isPending || problem !== null}>
+				<button type="submit" class="t-primary" disabled={save.isPending || problem !== null}>
 					{editing ? 'Save' : 'Add'}
 				</button>
 				{#if editing}<button type="button" onclick={reset}>Cancel</button>{/if}
@@ -259,7 +259,9 @@ text: the page shows them as text only.
 									{#if k.source !== 'database'}
 										<span class="muted">Read-only</span>
 									{:else if confirming?.id === k.id}
-										<button type="button" onclick={() => remove.mutate(k)}>Yes, remove</button>
+										<button type="button" class="t-danger" onclick={() => remove.mutate(k)}>
+											Yes, remove
+										</button>
 										<button type="button" onclick={() => (confirming = null)}>Cancel</button>
 									{:else}
 										<button type="button" onclick={() => edit(k)}>Change</button>

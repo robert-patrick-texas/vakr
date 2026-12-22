@@ -34,24 +34,24 @@ Example:
 
 	const { state, children, emptyText = 'Nothing to show.', label = '' }: Props = $props();
 	const tone: Record<string, string> = {
-		loading: 'gray',
-		'signed-out': 'gray',
-		denied: 'amber',
-		'not-found': 'gray',
-		unavailable: 'red',
-		failed: 'amber'
+		loading: 't-neutral',
+		'signed-out': 't-neutral',
+		denied: 't-attention',
+		'not-found': 't-neutral',
+		unavailable: 't-error',
+		failed: 't-attention'
 	};
 </script>
 
 {#if state.kind === 'ready'}
 	{#if state.stale}
-		<p class="notice notice-amber" role="status" data-state="stale">
+		<p class="notice t-message t-attention" role="status" data-state="stale">
 			<strong>Stale:</strong>
 			{state.stale}
 		</p>
 	{/if}
 	{#if state.partial.length > 0}
-		<div class="notice notice-amber" role="status" data-state="partial">
+		<div class="notice t-message t-attention" role="status" data-state="partial">
 			<strong>Partial{label ? ` ${label.toLowerCase()}` : ''}:</strong>
 			<ul>
 				{#each state.partial as note (note)}<li>{note}</li>{/each}
@@ -59,16 +59,20 @@ Example:
 		</div>
 	{/if}
 	{#if state.empty}
-		<p class="notice notice-gray" data-state="empty">{emptyText}</p>
+		<p class="notice t-message t-neutral" data-state="empty">{emptyText}</p>
 	{:else}
 		{@render children(state.data)}
 	{/if}
 {:else if state.kind === 'loading'}
-	<p class="notice notice-gray muted" aria-busy="true" data-state="loading">
+	<p class="notice t-message t-neutral muted" aria-busy="true" data-state="loading">
 		Loading{label ? ` ${label.toLowerCase()}` : ''}…
 	</p>
 {:else}
-	<div class="notice notice-{tone[state.kind] ?? 'amber'}" role="alert" data-state={state.kind}>
+	<div
+		class="notice t-message {tone[state.kind] ?? 't-attention'}"
+		role="alert"
+		data-state={state.kind}
+	>
 		<strong>{state.title}.</strong>
 		{state.detail}
 		{#if state.kind === 'signed-out'}<a href="/login">Sign in</a>{/if}

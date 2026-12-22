@@ -37,12 +37,12 @@ decision controls.
 <AddressNotice read={{ device }} />
 {#if device}<p><a href="/identity-reviews">Show reviews of every device</a></p>{/if}
 {#if !isAdmin()}
-	<p class="notice notice-gray">You can read these reviews; an admin decides them.</p>
+	<p class="notice t-message t-neutral">You can read these reviews; an admin decides them.</p>
 {/if}
 <PageStatus state={shown} label="Identity reviews" emptyText="No identity review is open.">
 	{#snippet children(d)}
 		{#each d.items as r (r.id)}
-			<article class="card review" data-review={r.id}>
+			<article class="card t-panel review" data-review={r.id}>
 				<h2>
 					<a href={deviceHref(r.device_id)}>{r.device}</a>: ifIndex {r.if_index}
 					<span class="muted">{r.if_name} {r.if_descr !== r.if_name ? `(${r.if_descr})` : ''}</span>

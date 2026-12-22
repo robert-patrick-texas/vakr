@@ -62,7 +62,7 @@ Operators are told who can add devices; the API refuses them anyway.
 		<BulkAddForm onAdded={(answer) => (many = answer)} />
 	{/if}
 {:else}
-	<p class="notice notice-amber">Only an admin can add devices.</p>
+	<p class="notice t-message t-attention">Only an admin can add devices.</p>
 {/if}
 
 <style>

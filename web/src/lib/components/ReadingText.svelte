@@ -35,13 +35,13 @@ Example: `<ReadingText reading={row.loss} compact />`
 	}
 	.missing,
 	.stale {
-		color: var(--fg-muted);
+		color: var(--ink-muted);
 	}
 	.stale {
 		font-style: italic;
 	}
 	.why {
 		font-size: 0.85em;
-		color: var(--fg-muted);
+		color: var(--ink-muted);
 	}
 </style>

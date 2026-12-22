@@ -49,12 +49,12 @@ Example: `<KioskRankings settings={{ refreshMs: null, window: '1h' }} />`
 	{onPause}
 />
 <div class="grid wide">
-	<section class="card" aria-label="Top utilization">
+	<section class="card t-panel" aria-label="Top utilization">
 		<PageStatus state={util} label="Utilization ranking">
 			{#snippet children(v)}<RankingTables kind="utilization" view={v} />{/snippet}
 		</PageStatus>
 	</section>
-	<section class="card" aria-label="Top errors">
+	<section class="card t-panel" aria-label="Top errors">
 		<PageStatus state={errs} label="Error ranking">
 			{#snippet children(v)}<RankingTables kind="errors" view={v} />{/snippet}
 		</PageStatus>

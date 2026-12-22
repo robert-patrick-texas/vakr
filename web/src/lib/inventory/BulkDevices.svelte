@@ -159,7 +159,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	}));
 </script>
 
-<section class="card bulk" aria-labelledby="bulk-devices-h">
+<section class="card t-panel bulk" aria-labelledby="bulk-devices-h">
 	<h2 id="bulk-devices-h">Change selected devices</h2>
 	<form
 		class="row"
@@ -216,6 +216,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 			<button
 				id="bulk-retire-yes"
 				type="button"
+				class="t-danger"
 				onclick={() => retire.mutate()}
 				disabled={retire.isPending}
 			>
@@ -241,7 +242,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	{#if refused}
-		<div id="bulk-devices-refused" class="notice notice-red" role="alert" tabindex="-1">
+		<div id="bulk-devices-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not changed.</strong>
 			{refused.summary}
 			{#if refused.which.length}<ul>

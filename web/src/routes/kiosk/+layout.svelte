@@ -58,7 +58,7 @@ says so, so an admin can hand over a new one in time.
 		{@render children()}
 	{:else if session.status === 'signed-in'}
 		{#if ending}
-			<p class="notice notice-amber" role="status" data-state="kiosk-expiring">
+			<p class="notice t-message t-attention" role="status" data-state="kiosk-expiring">
 				This display's kiosk token expires {formatZoned(ending, masterZone())}. Ask an admin for a
 				new one before then (<code>sudo vakr kiosk create LABEL</code>) and paste it at
 				<a href="/kiosk/setup">set up this display</a>.

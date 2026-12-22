@@ -199,8 +199,6 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 		margin-bottom: 0.6rem;
 	}
 	fieldset {
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
 		padding: 0.2rem 0.6rem;
 		margin: 0;
 	}

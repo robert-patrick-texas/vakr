@@ -29,7 +29,7 @@ Example: `<InterfaceFacts detail={answer} />`
 </script>
 
 <div class="grid facts-grid">
-	<section class="card" aria-labelledby="ident-h">
+	<section class="card t-panel" aria-labelledby="ident-h">
 		<h2 id="ident-h">Identity and circuit</h2>
 		<dl class="facts">
 			<dt>UUID</dt>
@@ -74,7 +74,7 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dd>{dash(i.comment)}</dd>
 		</dl>
 	</section>
-	<section class="card" aria-labelledby="now-h">
+	<section class="card t-panel" aria-labelledby="now-h">
 		<h2 id="now-h">Current values ({detail.position})</h2>
 		{#if c === null}
 			<p class="muted">

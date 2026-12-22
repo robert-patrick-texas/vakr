@@ -32,7 +32,7 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 
 <div class="grid">
 	{#each [['Tags', 'tag', tags], ['Groups', 'group', groups]] as const as [title, key, q] (key)}
-		<section class="card" aria-label={title}>
+		<section class="card t-panel" aria-label={title}>
 			<h2>{title}</h2>
 			<PageStatus state={pageState(q, { isEmpty })} label={title} emptyText="None defined.">
 				{#snippet children(d)}
@@ -48,7 +48,7 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 			</PageStatus>
 		</section>
 	{/each}
-	<section class="card" aria-labelledby="carrier-h">
+	<section class="card t-panel" aria-labelledby="carrier-h">
 		<h2 id="carrier-h">Carriers</h2>
 		<PageStatus state={pageState(overview)} label="Carriers">
 			{#snippet children(o)}
@@ -62,7 +62,7 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 			{/snippet}
 		</PageStatus>
 	</section>
-	<section class="card" aria-labelledby="admin-h">
+	<section class="card t-panel" aria-labelledby="admin-h">
 		<h2 id="admin-h">Admin state</h2>
 		<ul>
 			{#each ADMIN_STATES as s (s)}

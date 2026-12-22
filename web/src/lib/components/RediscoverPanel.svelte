@@ -111,7 +111,7 @@ Example: `<RediscoverPanel deviceId={id} />`
 	}
 </script>
 
-<section class="card" aria-labelledby="rediscover-h" data-testid="rediscovery">
+<section class="card t-panel" aria-labelledby="rediscover-h" data-testid="rediscovery">
 	<h2 id="rediscover-h">Rediscovery</h2>
 	<p class="muted">
 		Walk the device's interface tables now instead of at its next scheduled rediscovery. A collector
@@ -146,5 +146,5 @@ Example: `<RediscoverPanel deviceId={id} />`
 			Cancel
 		</button>
 	{/if}
-	{#if refusal}<p class="notice notice-amber" role="alert">{refusal}</p>{/if}
+	{#if refusal}<p class="notice t-message t-attention" role="alert">{refusal}</p>{/if}
 </section>

@@ -98,7 +98,7 @@ Example: `<RangePicker range={range} zone="America/Chicago" onChange={(r) => set
 		<span class="muted">({zone})</span>
 		<button type="submit">Apply</button>
 		<button type="button" onclick={() => (open = false)}>Cancel</button>
-		{#if problem}<p class="notice notice-red" role="alert">{problem}</p>{/if}
+		{#if problem}<p class="notice t-message t-error" role="alert">{problem}</p>{/if}
 	</form>
 {/if}
 

@@ -41,5 +41,5 @@ refuses them anyway.
 	</p>
 	<RegionForm record={null} onSaved={(answer) => (added = answer)} />
 {:else}
-	<p class="notice notice-amber">Only an admin can add regions.</p>
+	<p class="notice t-message t-attention">Only an admin can add regions.</p>
 {/if}

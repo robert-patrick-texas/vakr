@@ -95,7 +95,7 @@ Example: `<ReviewDecision review={r} />`
 			<p class="muted">No candidate: decide with <code>vakr interface review</code> on the node.</p>
 		{/if}
 	{:else}
-		<p role="alert" class="notice notice-amber">
+		<p role="alert" class="notice t-message t-attention">
 			Confirm: {pending.text}? This changes the interface's identity history.
 		</p>
 		<button

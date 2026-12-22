@@ -25,9 +25,16 @@ Example: `<StatusBadge color="red" icon="✖" label="Down" />`
 	}
 
 	const { color, icon, label, small = false }: Props = $props();
+	/** The shared style's family of each 12.8 colour. */
+	const FAMILY: Record<StatusColor, string> = {
+		red: 't-error',
+		amber: 't-attention',
+		green: 't-good',
+		gray: 't-neutral'
+	};
 </script>
 
-<span class={['status', `status-${color}`, { small }]} data-status={color}>
+<span class={['status t-badge', FAMILY[color], { small }]} data-status={color}>
 	<span class="icon" aria-hidden="true">{icon}</span>
 	<span class="label">{label}</span>
 </span>
@@ -37,8 +44,6 @@ Example: `<StatusBadge color="red" icon="✖" label="Down" />`
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35em;
-		border: 1px solid currentColor;
-		border-radius: 999px;
 		padding: 0.05rem 0.55rem;
 		font-weight: 600;
 		white-space: nowrap;
@@ -48,24 +53,10 @@ Example: `<StatusBadge color="red" icon="✖" label="Down" />`
 		padding: 0 0.45rem;
 	}
 	.icon {
-		font-family: var(--font);
+		font-family: var(--font-body);
 		line-height: 1;
 	}
-	.status-red {
-		color: var(--red-fg);
-		background: var(--red-bg);
-	}
-	.status-amber {
-		color: var(--amber-fg);
-		background: var(--amber-bg);
-	}
-	.status-green {
-		color: var(--green-fg);
-		background: var(--green-bg);
-	}
-	.status-gray {
-		color: var(--gray-fg);
-		background: var(--gray-bg);
+	.t-neutral {
 		border-style: dashed;
 	}
 </style>

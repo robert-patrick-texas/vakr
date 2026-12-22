@@ -73,7 +73,7 @@ Example: `<OpenedForm record={d} read={() => query.refetch()}>{#snippet children
 
 <div bind:this={box} tabindex="-1">
 	{#if record.version > on.version}
-		<p class="notice notice-amber" role="status" data-testid="newer-version">
+		<p class="notice t-message t-attention" role="status" data-testid="newer-version">
 			There is a newer version. Reload shows it and replaces what you typed.
 			<button type="button" onclick={() => void reload()}>Reload</button>
 		</p>

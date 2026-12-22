@@ -102,8 +102,6 @@ Example: `<CriteriaFields bind:criteria={w.criteria} interfaces {options} idPref
 		grid-template-columns: max-content minmax(10rem, 20rem);
 		gap: 0.4rem 0.8rem;
 		align-items: center;
-		border: 1px solid var(--border);
-		border-radius: 4px;
 		padding: 0.6rem;
 	}
 	.check {

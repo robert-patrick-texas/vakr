@@ -116,7 +116,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 <InterfaceFilters {filters} options={options.value} onChange={applyFilters} ranking />
 
 <div class="grid wide">
-	<section class="card" aria-label="Top utilization">
+	<section class="card t-panel" aria-label="Top utilization">
 		<PageStatus
 			state={pageState(utilization, { partial: (d) => completenessNotes(d, 'ranking') })}
 			label="Ranking"
@@ -128,7 +128,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 			<a href={exportHref('utilization', 'json')} download>JSON</a>
 		</p>
 	</section>
-	<section class="card" aria-label="Top errors">
+	<section class="card t-panel" aria-label="Top errors">
 		<PageStatus
 			state={pageState(errors, { partial: (d) => completenessNotes(d, 'ranking') })}
 			label="Ranking"

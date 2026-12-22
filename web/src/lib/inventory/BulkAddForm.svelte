@@ -197,8 +197,8 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 	{#if checked}
 		<div
 			class={[
-				'notice',
-				{ 'notice-red': problems > 0 && !stale, 'notice-gray': problems === 0 || stale }
+				'notice t-message',
+				{ 't-error': problems > 0 && !stale, 't-neutral': problems === 0 || stale }
 			]}
 			role={problems && !stale ? 'alert' : 'status'}
 			tabindex="-1"
@@ -219,7 +219,7 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 			{#each checked.warnings as message (message)}<p><strong>Warning:</strong> {message}</p>{/each}
 		</div>
 		{#if checked.lines.length}
-			<div class="card">
+			<div class="card t-panel">
 				<table>
 					<caption class="sr-only">The devices checked</caption>
 					<thead>
@@ -255,7 +255,7 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 	<div class="row">
 		<button type="button" onclick={check} disabled={run.isPending}>Check</button>
 		{#if ready}
-			<button type="submit" disabled={run.isPending}>
+			<button type="submit" class="t-primary" disabled={run.isPending}>
 				Add {some(checked?.lines.length ?? 0, 'device')}
 			</button>
 		{/if}
@@ -277,12 +277,12 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 	.box textarea {
 		width: 100%;
 		box-sizing: border-box;
-		font-family: var(--mono, monospace);
+		font-family: var(--font-mono);
 	}
 	.note {
 		margin: 0;
 		font-size: 0.85rem;
-		color: var(--fg-muted);
+		color: var(--ink-muted);
 	}
 	legend {
 		font-weight: 600;

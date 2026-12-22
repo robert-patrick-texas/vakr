@@ -56,7 +56,7 @@ Example: `<KioskOverview settings={{ refreshMs: null, window: '15m' }} />`
 		<div class="grid">
 			<OverviewPanels overview={o} zone={o.top_utilization.window.timezone} />
 		</div>
-		<section class="card health" aria-labelledby="k-health-h">
+		<section class="card t-panel health" aria-labelledby="k-health-h">
 			<h2 id="k-health-h">Collectors, spool, and databases</h2>
 			<HealthPanel health={o.health} />
 		</section>
@@ -77,8 +77,10 @@ Example: `<KioskOverview settings={{ refreshMs: null, window: '15m' }} />`
 		<section aria-labelledby="k-top-h">
 			<h2 id="k-top-h">Top utilization and errors ({settings.window})</h2>
 			<div class="grid wide">
-				<div class="card"><RankingTables kind="utilization" view={o.top_utilization} /></div>
-				<div class="card"><RankingTables kind="errors" view={o.top_errors} /></div>
+				<div class="card t-panel">
+					<RankingTables kind="utilization" view={o.top_utilization} />
+				</div>
+				<div class="card t-panel"><RankingTables kind="errors" view={o.top_errors} /></div>
 			</div>
 		</section>
 	{/snippet}

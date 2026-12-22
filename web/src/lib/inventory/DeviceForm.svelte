@@ -104,7 +104,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	}}
 >
 	{#if owner}
-		<p class="notice notice-amber" data-testid="managed-by-file">
+		<p class="notice t-message t-attention" data-testid="managed-by-file">
 			Managed by {owner}: change it there and run <code>vakr inventory apply</code> (META-008).
 		</p>
 	{/if}
@@ -127,7 +127,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		</div>
 	</fieldset>
 	{#if refusal}
-		<div class="notice notice-red" role="alert" tabindex="-1" bind:this={summary}>
+		<div class="notice t-message t-error" role="alert" tabindex="-1" bind:this={summary}>
 			<strong>Not saved.</strong>
 			{refusal.summary}
 			{#if refusal.conflict && onReload}
@@ -136,7 +136,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		</div>
 	{/if}
 	<div class="row">
-		{#if editable}<button type="submit" disabled={save.isPending}>
+		{#if editable}<button type="submit" class="t-primary" disabled={save.isPending}>
 				{current ? 'Save changes' : 'Add device'}
 			</button>{/if}
 		<a href={current ? deviceHref(current.id) : '/devices'}>

@@ -71,7 +71,7 @@ Example: `<PinToDashboard interfaceId={id} />`
 	}));
 </script>
 
-<section aria-labelledby="pin-h" class="card pin">
+<section aria-labelledby="pin-h" class="card t-panel pin">
 	<h2 id="pin-h">Pin to dashboard</h2>
 	{#if boards.data && boards.data.rows.length > 0}
 		<form

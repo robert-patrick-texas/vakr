@@ -143,9 +143,11 @@ Example: `<SiteList />`
 		overflow-wrap: anywhere;
 		padding-left: calc(0.4rem + var(--depth, 0) * 1rem);
 	}
-	/* A region is a band across the table; its sites stand under it on the plain background. */
+	/* A region is a band across the table; its sites stand under it on the plain background.
+	   The band has the shade of a row under the pointer: `--surface-alt` can't be told from the
+	   surface in a dark theme. */
 	.region > * {
-		background: var(--surface-alt);
+		background: color-mix(in srgb, var(--ink) 6%, var(--surface));
 		border-top: 2px solid var(--border);
 	}
 	.region th {

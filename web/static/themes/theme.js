@@ -216,7 +216,8 @@
       this.#button.setAttribute("aria-expanded", "true");
       this.#menu.classList.remove("t-menu-from-left");
       this.#menu.classList.toggle("t-menu-from-left", this.#menu.getBoundingClientRect().left < 0);
-      if (focus) this.#items.find((item) => item.value === chosen).focus();
+      // Safari moves no focus on a click. The keys below need it on the button at least.
+      (focus ? this.#items.find((item) => item.value === chosen) : this.#button).focus();
     }
 
     #close(refocus) {

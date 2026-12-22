@@ -86,6 +86,12 @@
   border-color: var(--edge-error);
 }
 
+/* The page's red can't be seen on Military's dark header. Half of it is the header's text
+   here: build.py checks that share. */
+:where(.t-header :is(input, select, textarea))[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--edge-error) 50%, var(--ink));
+}
+
 :where(input, progress) {
   accent-color: var(--action);
 }

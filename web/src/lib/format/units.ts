@@ -72,6 +72,18 @@ export function overCapacity(use: readonly unknown[]): boolean {
 }
 
 /**
+ * Format how many in a million: with its decimals while it is small, so that a few never read
+ * as none (E.54 #5).
+ *
+ * @param n - The rate, or `null` when unknown.
+ * @returns Such as `0.25`, `12.3`, `12,346`, `under 0.01`, `0` for none, or `—`.
+ */
+export function perMillion(n: number | null | undefined): string {
+	if (n === null || n === undefined || !Number.isFinite(n) || n === 0 || n >= 100) return count(n);
+	return n < 0.005 ? 'under 0.01' : threeDigits(n);
+}
+
+/**
  * Format an integer count with thousands separators.
  *
  * @param n - The count, or `null`.

@@ -71,6 +71,24 @@ def test_ages_are_coarse_and_future_times_are_shown(seconds: float, text: str) -
     assert age_text(seconds) == text
 
 
+def test_a_rate_above_zero_never_reads_as_zero() -> None:
+    """12.5, TUI-005, E.54 #5: a rate that rounds to 0 says "under 1"; only a measured zero is 0.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert packets_per_second(0) == "0 pps"
+    assert packets_per_second(0.17) == "under 1 pps"
+    assert packets_per_second(0.6) == "1 pps"
+    assert bits_per_second(0.4) == "under 1 b/s"
+
+
 def test_small_formats() -> None:
     """Milliseconds, packets, interface states, and UTC timestamps (TIME-004).
 

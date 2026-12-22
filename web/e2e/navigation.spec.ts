@@ -61,9 +61,11 @@ test('UI-008: rankings, high priority, and WAN circuits', async ({ page }) => {
 	await page.goto('/rankings?window=1h&rows=25');
 	await settled(page);
 	await expect(page.getByText('Top errors over 1h (east)')).toBeVisible();
-	await expect(
-		page.locator('table:has(caption:text("Top errors")) tbody tr').first()
-	).toContainText('Gi1/0/5');
+	const worst = page.locator('table:has(caption:text("Top errors")) tbody tr');
+	await expect(worst.first()).toContainText('Gi1/0/5');
+	// 18 errors among many packets are few in a million, and never none.
+	await expect(worst.nth(1)).toContainText('18 (18 / 0)');
+	await expect(worst.nth(1).locator('td').nth(3)).toHaveText(/^(\d+\.\d+|under 0\.01)$/);
 	await page.goto('/high-priority');
 	await settled(page);
 	await expect(page.locator('table tbody tr')).toHaveCount(1);

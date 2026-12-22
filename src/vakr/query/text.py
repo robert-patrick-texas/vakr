@@ -4,7 +4,8 @@ Rates use SI prefixes on bits per second, as interface speeds are quoted
 (``1 Gb/s`` is 10^9 b/s). Ages and uptimes are short and coarse, because an
 operator scanning a list needs "3 min", not "187.4 s". Every formatter takes
 a real number; missing values never reach them, so a missing rate can never
-print as ``0 b/s`` (invariant 1). A measured zero still prints as zero.
+print as ``0 b/s`` (invariant 1). A measured zero still prints as zero, and only
+that does: a rate that would round to 0 reads ``under 1 pps`` (E.54 #5).
 ``local_time`` and ``shown`` write a time in the master time zone, on the
 24-hour clock, with the zone named (ADR-039).
 
@@ -41,7 +42,7 @@ def _si(value: float, unit: str) -> str:
         unit: Unit suffix, such as ``b/s``.
 
     Returns:
-        str: For example ``"12.3 Mb/s"``; ``"0 b/s"`` for a measured zero.
+        str: For example ``"12.3 Mb/s"``; ``"0 b/s"`` for a measured zero alone.
 
     Raises:
         None
@@ -50,7 +51,8 @@ def _si(value: float, unit: str) -> str:
     while abs(scaled) >= 999.5 and index < len(_PREFIXES) - 1:
         scaled, index = scaled / 1000, index + 1
     if index == 0:
-        return f"{scaled:.0f} {unit}"
+        whole = f"{scaled:.0f}"
+        return f"{'under 1' if whole == '0' and scaled > 0 else whole} {unit}"
     digits = 2 if abs(scaled) < 10 else 1 if abs(scaled) < 100 else 0
     return f"{scaled:.{digits}f} {_PREFIXES[index]}{unit}"
 

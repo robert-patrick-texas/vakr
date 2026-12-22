@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { bitRate, count, overCapacity, percent } from '#lib/format/units.ts';
+import { bitRate, count, overCapacity, perMillion, percent } from '#lib/format/units.ts';
 import { age, formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
 import { query, safeNext } from '#lib/links.ts';
 import { MAX_RETRIES, retryDelay, shouldRetry } from '#lib/query/policy.ts';
@@ -180,6 +180,15 @@ describe('12.6: SI network units; missing is a dash', () => {
 		expect(overCapacity([16, 281.2])).toBe(true);
 		expect(overCapacity([100, 99.9])).toBe(false);
 		expect(overCapacity([null, undefined, '—'])).toBe(false);
+	});
+
+	it('never shows a rate per million above zero as 0 (DASH-004)', () => {
+		expect(perMillion(0.4)).toBe('0.40');
+		expect(perMillion(12.34)).toBe('12.3');
+		expect(perMillion(12345.6)).toBe('12,346');
+		expect(perMillion(0.0004)).toBe('under 0.01');
+		expect(perMillion(0)).toBe('0');
+		expect(perMillion(null)).toBe('—');
 	});
 });
 

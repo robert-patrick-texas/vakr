@@ -14,7 +14,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 <script lang="ts">
 	import type { ErrorRanking, UtilizationRanking } from '#lib/api/types.ts';
 	import { interfaceHref } from '#lib/links.ts';
-	import { bitRate, count, percent } from '#lib/format/units.ts';
+	import { bitRate, count, perMillion, percent } from '#lib/format/units.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import Link from './Link.svelte';
 	import OverCapacity from './OverCapacity.svelte';
@@ -98,7 +98,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 						<td class="num">{r.rank}</td>
 						<td>{@render subject(r.interface)}</td>
 						<td class="num">{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})</td>
-						<td class="num">{r.per_million === null ? '—' : count(r.per_million)}</td>
+						<td class="num">{perMillion(r.per_million)}</td>
 						<td>{@render coverage(r.coverage)}</td>
 					</tr>
 				{/each}

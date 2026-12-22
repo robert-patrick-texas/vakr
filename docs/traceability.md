@@ -680,6 +680,7 @@ The web UI is the static SvelteKit app in `web/` (ADR-035): pages in `web/src/ro
 | META-008, UI-011 (the note of a managed field) | Implemented | `FormField.svelte` (`owner`), `DeviceFields.svelte`, `PlaceForm.svelte`, `AnnotationForm.svelte` | `inventory.spec.ts`, `sites.spec.ts`, `regions.spec.ts` | `web-ui.md` | E.54 #1. "Problem:" stands for a real problem alone. |
 | DISC-003, META-008 (the words of the Admin page) | Implemented | `routes/admin/+page.svelte` | `rediscovery.spec.ts` | `web-ui.md` | E.54 #2. |
 | UI-011 (the summary of a refused save) | Implemented | `inventory/edit-forms.ts` (`refusalOf`) | `edit-forms.test.ts`, `inventory.spec.ts`, `sites.spec.ts`, `regions.spec.ts` | `web-ui.md` | E.54 #3. |
+| RATE-008, UI-011, WEB-T09 (use over the capacity) | Implemented | `OverCapacity.svelte`, `format/units.ts` (`overCapacity`), `WanTable.svelte`, `InterfaceTable.svelte`, `InterfaceFacts.svelte`, `RankingTables.svelte`, `PinnedTable.svelte` | `circuits.spec.ts`, `params.test.ts` | `web-ui.md` | E.54 #4. Over 100% only; no threshold is set, and no quality flag. `vakr status` and `vakr tui` show the number alone. |
 
 ## Manual inventory entry (M6)
 

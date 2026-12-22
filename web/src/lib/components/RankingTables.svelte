@@ -17,6 +17,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 	import { bitRate, count, percent } from '#lib/format/units.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import Link from './Link.svelte';
+	import OverCapacity from './OverCapacity.svelte';
 
 	type Props =
 		| { kind: 'utilization'; view: UtilizationRanking; limit?: number }
@@ -73,6 +74,8 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 								{@render capacity('in', r.in_capacity_bps, r.in_capacity_source)}
 								{@render capacity('out', r.out_capacity_bps, r.out_capacity_source)}
 							{/if}
+							<!-- Here and not under the p95 columns: they are narrower than the mark. -->
+							<OverCapacity use={[r.in_p95_pct, r.out_p95_pct]} />
 						</td>
 						<td>{@render coverage(r.coverage)}</td>
 					</tr>

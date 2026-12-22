@@ -15,6 +15,7 @@ Example: `<InterfaceFacts detail={answer} />`
 	import { TIERS } from '#lib/format/tiers.ts';
 	import { bitRate } from '#lib/format/units.ts';
 	import CapacityText from './CapacityText.svelte';
+	import OverCapacity from './OverCapacity.svelte';
 	import ReadingText from './ReadingText.svelte';
 
 	interface Props {
@@ -87,7 +88,10 @@ Example: `<InterfaceFacts detail={answer} />`
 				<dt>In / out</dt>
 				<dd><ReadingText reading={c.in_rate} /> / <ReadingText reading={c.out_rate} /></dd>
 				<dt>Utilization in / out</dt>
-				<dd><ReadingText reading={c.in_util} /> / <ReadingText reading={c.out_util} /></dd>
+				<dd>
+					<ReadingText reading={c.in_util} /> / <ReadingText reading={c.out_util} />
+					<OverCapacity use={[c.in_util.value, c.out_util.value]} />
+				</dd>
 				<dt>Packets in / out</dt>
 				<dd><ReadingText reading={c.in_pps} /> / <ReadingText reading={c.out_pps} /></dd>
 				<dt>Errors</dt>

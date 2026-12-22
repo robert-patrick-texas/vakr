@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
+import { adminCsrf } from './kiosk-support.ts';
 import { expect, fixtures, picture, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
@@ -85,4 +86,36 @@ test('META-007: search finds a circuit by either ID, and says which one matched'
 		await expect(hit).toContainText(id);
 		await expect(hit).toContainText(which);
 	}
+});
+
+// The last test of the file: it leaves GLX-77 with a capacity that the seed's traffic is always over.
+test('RATE-008, WEB-T09: use over the capacity has a mark and words, and other use has none', async ({
+	page,
+	request
+}) => {
+	const url = `/api/v1/interfaces/${fixtures().interfaces['edge-a/Gi0/0/0']}/annotation`;
+	const headers = await adminCsrf(request);
+	const { version } = await (await request.get(url)).json();
+	const data = { version, capacity_override_bps: 10_000_000 };
+	expect((await request.patch(url, { data, headers })).status()).toBe(200);
+	for (const [path, over, within] of [
+		['/wan', /GLX-77/, null],
+		['/interfaces?search=edge-a', /edge-a Gi0\/0\/0 /, /edge-a Gi0\/0\/1 /],
+		['/rankings?window=1h&rows=100', /edge-a Gi0\/0\/0 /, /core1 Gi0\/0\/3 /]
+	] as const) {
+		await page.goto(path);
+		await settled(page);
+		const mark = page.getByRole('row', { name: over }).first().getByTestId('over-capacity');
+		await expect(mark).toHaveText(/▲\s*Over capacity/);
+		await expect(mark.locator('[data-status]')).toHaveAttribute('data-status', 'amber');
+		if (within)
+			await expect(
+				page.getByRole('row', { name: within }).first().getByTestId('over-capacity')
+			).toHaveCount(0);
+	}
+	await openInterface(page, 'edge-a/Gi0/0/0');
+	await expect(page.getByTestId('current-values').getByTestId('over-capacity')).toBeVisible();
+	await openInterface(page, 'core1/Gi0/0/3');
+	await expect(page.getByTestId('current-values')).toBeVisible();
+	await expect(page.getByTestId('over-capacity')).toHaveCount(0);
 });

@@ -4,7 +4,8 @@ WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-0
 
 Shared by the WAN page and its kiosk dashboard; on a kiosk display the
 device and interface names are plain text (UI-013). Every value is the
-API's `Reading`, so a missing rate says why, never 0. A site has its region's
+API's `Reading`, so a missing rate says why, never 0. Use over the capacity
+has a mark and words (E.54 #4). A site has its region's
 path under it, because two sites may share a name (META-015).
 
 Example: `<WanTable rows={page.rows} position={page.position} />`
@@ -15,6 +16,7 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import CapacityText from './CapacityText.svelte';
 	import Link from './Link.svelte';
+	import OverCapacity from './OverCapacity.svelte';
 	import ReadingText from './ReadingText.svelte';
 
 	type Circuit = InterfaceListRow;
@@ -66,6 +68,7 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 					<td class="num">
 						<ReadingText reading={r.current.in_util} compact />&nbsp;/
 						<ReadingText reading={r.current.out_util} compact />
+						<OverCapacity use={[r.current.in_util.value, r.current.out_util.value]} />
 					</td>
 					<td><ReadingText reading={r.current.state} compact /></td>
 					<td class="num"><ReadingText reading={r.current.age} compact /></td>

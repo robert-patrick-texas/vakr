@@ -62,6 +62,16 @@ export function percent(pct: number | null | undefined): string {
 }
 
 /**
+ * Tell whether any use is over its capacity (E.54 #4).
+ *
+ * @param use - Percent of the capacity in each direction; anything but a number is not known.
+ * @returns True when a known one is over 100%.
+ */
+export function overCapacity(use: readonly unknown[]): boolean {
+	return use.some((pct) => typeof pct === 'number' && pct > 100);
+}
+
+/**
  * Format an integer count with thousands separators.
  *
  * @param n - The count, or `null`.

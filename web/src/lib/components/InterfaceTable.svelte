@@ -26,6 +26,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import DataTable from './DataTable.svelte';
 	import CapacityText from './CapacityText.svelte';
 	import Link from './Link.svelte';
+	import OverCapacity from './OverCapacity.svelte';
 	import ReadingText from './ReadingText.svelte';
 	import type { Column } from './table.ts';
 
@@ -123,7 +124,11 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	<ReadingText reading={r.current.out_pps} compact />
 {/snippet}
 {#snippet errors(r: InterfaceListRow)}<ReadingText reading={r.current.errors} compact />{/snippet}
-{#snippet capacity(r: InterfaceListRow)}<CapacityText current={r.current} compact />{/snippet}
+{#snippet capacity(r: InterfaceListRow)}
+	<CapacityText current={r.current} compact />
+	<!-- Here and not under the use: that column is narrower than the mark. -->
+	<OverCapacity use={[r.current.in_util.value, r.current.out_util.value]} />
+{/snippet}
 {#snippet addresses(r: InterfaceListRow)}<span class="mono small">
 		{r.addresses.join(', ') || '—'}
 	</span>{/snippet}

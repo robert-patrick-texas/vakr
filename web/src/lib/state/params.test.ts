@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { bitRate, count, percent } from '#lib/format/units.ts';
+import { bitRate, count, overCapacity, percent } from '#lib/format/units.ts';
 import { age, formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
 import { query, safeNext } from '#lib/links.ts';
 import { MAX_RETRIES, retryDelay, shouldRetry } from '#lib/query/policy.ts';
@@ -174,6 +174,12 @@ describe('12.6: SI network units; missing is a dash', () => {
 		expect(percent(42.123)).toBe('42.1%');
 		expect(count(12345)).toBe('12,345');
 		expect(count(undefined)).toBe('—');
+	});
+
+	it('finds use over the capacity in either direction, and never in a missing value (RATE-008)', () => {
+		expect(overCapacity([16, 281.2])).toBe(true);
+		expect(overCapacity([100, 99.9])).toBe(false);
+		expect(overCapacity([null, undefined, '—'])).toBe(false);
 	});
 });
 

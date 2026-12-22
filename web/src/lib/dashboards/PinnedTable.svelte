@@ -15,6 +15,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import Link from '#lib/components/Link.svelte';
+	import OverCapacity from '#lib/components/OverCapacity.svelte';
 	import ReadingText from '#lib/components/ReadingText.svelte';
 
 	interface Props {
@@ -56,6 +57,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 						<td class="num">
 							<ReadingText reading={r.current.in_util} compact /> /
 							<ReadingText reading={r.current.out_util} compact />
+							<OverCapacity use={[r.current.in_util.value, r.current.out_util.value]} />
 						</td>
 						<td class="num"><ReadingText reading={r.current.errors} compact /></td>
 						<td class="num"><ReadingText reading={r.current.age} compact /></td>

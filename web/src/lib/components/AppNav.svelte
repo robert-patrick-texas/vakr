@@ -163,6 +163,9 @@ Example: `<AppNav current="/devices" />`
 		gap: 0.6rem;
 		align-items: center;
 	}
+	.who button {
+		white-space: nowrap;
+	}
 	.version {
 		font-size: 0.85em;
 	}

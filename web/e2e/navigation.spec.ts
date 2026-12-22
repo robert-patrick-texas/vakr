@@ -32,6 +32,25 @@ test('UI-017: an interface history is two interactions from the search box', asy
 	await expect(page.locator('[data-graph="traffic"]')).toBeVisible();
 });
 
+test('12.1, UI-017: a search hit says which field matched, in the words of the pages', async ({
+	page
+}) => {
+	const core1 = fixtures().devices['core1'] ?? '';
+	await signIn(page);
+	for (const [text, kind, words] of [
+		['ACME internet', 'Interface', 'matched alias'],
+		['Gi0/0/1', 'Interface', 'matched name'],
+		['192.0.2', 'Device', 'matched poll address'],
+		[core1, 'Device', 'matched UUID']
+	] as const) {
+		await page.goto(`/search?q=${encodeURIComponent(text)}`);
+		await settled(page);
+		const hit = page.locator('ul.hits li').filter({ hasText: kind }).first();
+		await expect(hit).toContainText(words);
+	}
+	await expect(page.locator('ul.hits li')).toHaveCount(1); // the whole UUID names one record
+});
+
 test('UI-008, 12.2: the overview has every panel the API supports', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/');

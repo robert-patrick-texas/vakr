@@ -2,10 +2,12 @@
 @component
 Global search results (12.1, UI-017).
 
-Plain, case-insensitive substring search over devices (name, address,
-UUID), interfaces (name, alias, description), regions, sites, carriers,
-circuits, tags, and groups. Each hit links to its page, so any interface's history
-is two interactions from the search box (UI-017).
+Plain, case-insensitive substring search over devices (name, address),
+interfaces (name, alias, description), regions, sites, carriers, circuits,
+tags, and groups; a device's or an interface's UUID is found when it is
+whole. Each hit says which field matched, in the pages' words (E.54 #6), and
+links to its page, so any interface's history is two interactions from the
+search box (UI-017).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -32,8 +34,13 @@ is two interactions from the search box (UI-017).
 		tag: 'Tag',
 		group: 'Group'
 	};
-	/** The two IDs a circuit is found by; every other field is named as the API names it. */
+	/** The pages' words for the API's field names. A name that is not here, such as `code`, is a word. */
 	const FIELDS: Record<string, string> = {
+		id: 'UUID',
+		poll_address: 'poll address',
+		if_name: 'name',
+		if_alias: 'alias',
+		if_descr: 'description',
 		carrier_circuit_id: 'carrier circuit ID',
 		enterprise_circuit_id: 'enterprise circuit ID'
 	};

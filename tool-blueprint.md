@@ -1685,7 +1685,7 @@ Authenticated navigation shall include:
 
 The bar also holds the theme menu (UI-018).
 
-A global search shall match device name/address/UUID, interface name/alias/description, site, carrier, circuit ID, tag, and group. Search results are permission filtered.
+A global search shall match device name/address/UUID, interface name/alias/description, site, carrier, circuit ID, tag, and group. A UUID matches only when it is typed whole (Appendix E.54). Search results are permission filtered.
 
 ### 12.2 Overview dashboard
 
@@ -4397,7 +4397,7 @@ These are the bounds and choices of the M4 read services in `vakr.query`: `Histo
 | State timeline | The last 7 days of the request, at most 10,080 samples | constant |
 | Per-probe "smoke" | Windows of at most 1,200 polls (the point cap) | follows `max_points` |
 | Synchronous export | 20,000 rows and 4 MiB | constant; larger is refused (API-012) |
-| Search | Plain case-insensitive substring, 256 characters (E.29), 50 hits per kind | 1 to 500 hits per kind |
+| Search | Plain case-insensitive substring, 256 characters (E.29), 50 hits per kind; a UUID is compared whole (E.54 #6) | 1 to 500 hits per kind |
 | Global interface list page | 100 / 500 (E.19) | 1 to 500 |
 
 Decisions taken with the M4 query services:
@@ -5995,3 +5995,4 @@ This round mends places where a page said something that was not so, or left som
    - **It is a view and no finding.** It changes no device state and sets no quality flag: only what the port can carry judges a sample (E.41 #14, RATE-T10). Use that is not known has no mark.
    - **Where it stands.** It has a line of its own, under the use where that column has the room, and under the capacity in the interface lists and the rankings. So no table is wider than before.
 5. **A value above 0 never reads as 0** (DASH-004, 12.5). The errors per million packets in the rankings keep their decimals while they are small, such as 0.95 or 0.04, and read "under 0.01" below that. They were rounded to a whole number, so 18 errors stood beside "0". The API's texts had the same fault: a rate that rounds to 0 now reads "under 1 pps" or "under 1 b/s", in the web UI, `vakr status` and `vakr tui`. A plain "0" is a measured zero. A utilization keeps its fixed decimals, such as "0.0%", which show how exact it is.
+6. **A search hit says which field matched, in the pages' words** (12.1, UI-017). A hit says "matched alias", "matched description", "matched name", "matched poll address" or "matched UUID". It showed the API's names, such as "matched if_alias". The API keeps its names. **A UUID matches only when it is typed whole** (amends 12.1 and E.28's substring rule): a letter or two found records by an ID that the hit does not show. A whole UUID, from a log or an API answer, still finds its record.

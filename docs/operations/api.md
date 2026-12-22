@@ -234,7 +234,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/rankings/errors` | viewer | Top N by valid error deltas, with errors per million packets when known |
 | `GET /api/v1/high-priority` | viewer | The High priority interfaces in list order; paged |
 | `GET /api/v1/wan-circuits` | viewer | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
-| `GET /api/v1/search?q=` | viewer | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
+| `GET /api/v1/search?q=` | viewer | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; a device's or an interface's UUID matches only whole; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |
 | `GET /api/v1/exports/interfaces/{interface_uuid}/history/{kind}` | viewer | The graph as a CSV or JSON file (`format`); same parameters as the graph |
 | `GET /api/v1/exports/devices/{device_uuid}/history/reachability` | viewer | Latency and loss as a file |
 | `GET /api/v1/exports/rankings/{utilization\|errors}` | viewer | A ranking as a file |

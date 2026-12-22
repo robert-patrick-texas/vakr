@@ -213,6 +213,30 @@ def test_12_1_search_kinds_and_sec019_plain_text() -> None:
     assert CatalogQueries(Fleet().uow, None).search("anything").hits == ()
 
 
+def test_12_1_search_matches_an_id_only_when_it_is_whole() -> None:
+    """12.1, UI-017, E.54 #6: a piece of a UUID finds nothing; the whole one finds its record.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = _fleet()
+    service = catalog(fleet)
+    with fleet.uow() as uow:
+        core = next(d for d in uow.devices.list_page(PageRequest()).items if d.name == "core1")
+        port = uow.interfaces.list_page(PageRequest(), InterfaceFilter()).items[0]
+    for piece in (str(core.id)[:8], str(core.id)[:-1], str(port.id)[1:]):
+        assert service.search(piece).hits == (), piece
+    for whole, kind in ((core.id, "device"), (port.id, "interface")):
+        (hit,) = service.search(f" {str(whole).upper()} ").hits
+        assert (hit.kind.value, hit.id, hit.matched) == (kind, str(whole), "id")
+
+
 def test_12_2_overview_summary_feeds_and_filters() -> None:
     """12.2, TIME-005, UI-014: counts with freshness; feeds that cannot be shown say why.
 

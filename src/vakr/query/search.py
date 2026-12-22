@@ -4,17 +4,19 @@ The text is case-folded and matched as a plain substring, never as a
 pattern, so no input can make matching expensive (SEC-019); it is at most
 256 characters (E.29). It matches:
 
-- devices by name, poll address, or UUID;
-- interfaces by ``ifName``, ``ifAlias``, ``ifDescr``, or UUID;
+- devices by name, poll address, or whole UUID;
+- interfaces by ``ifName``, ``ifAlias``, ``ifDescr``, or whole UUID;
 - regions and sites by name, code, or path (``vakr.query.search_places``);
 - carriers, carrier circuit IDs and enterprise circuit IDs from interface
   annotations; tags and groups by name.
 
 Each kind keeps at most ``per_kind`` hits in natural order, with the full
-match count in ``totals``. Interface and circuit hits carry the interface
-UUID, so a client opens the interface's full history straight from the
-result (UI-017). Retired records are searchable: their history is kept
-(7.5). Search results are filtered by permission in the API layer (12.1).
+match count in ``totals``. A UUID is compared whole: a letter or two would find
+records by an ID that no page shows beside the hit (E.54 #6). Interface and
+circuit hits carry the interface UUID, so a client opens the interface's full
+history straight from the result (UI-017). Retired records are searchable: their
+history is kept (7.5). Search results are filtered by permission in the API
+layer (12.1).
 
 Dependencies:
     vakr.query.catalog_index, catalog_scope, catalog_views: Index, refs, views.
@@ -33,6 +35,7 @@ Example:
 
 from collections.abc import Callable, Iterable
 from datetime import datetime
+from uuid import UUID
 
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex, Named
@@ -53,24 +56,26 @@ ORDER = (
 """Kinds in the order results are listed."""
 
 
-def _first(needle: str, fields: Iterable[tuple[str, str]]) -> str | None:
+def _first(needle: str, fields: Iterable[tuple[str, str]], key: UUID | None = None) -> str | None:
     """Return the name of the first field whose text contains the needle.
 
     Args:
         needle: Case-folded search text.
         fields: ``(field name, text)`` pairs.
+        key: The record's UUID, compared whole and last, if the search finds it by that.
 
     Returns:
-        str | None: The matching field's name, or ``None``.
+        str | None: The matching field's name, ``id`` for the UUID, or ``None``.
 
     Raises:
         None
     """
-    return next((name for name, text in fields if needle in text.casefold()), None)
+    found = next((name for name, text in fields if needle in text.casefold()), None)
+    return found or ("id" if key is not None and needle == str(key) else None)
 
 
 def _devices(index: CatalogIndex, needle: str) -> list[SearchHit]:
-    """Match devices by name, poll address, or UUID.
+    """Match devices by name, poll address, or whole UUID.
 
     Args:
         index: The inventory.
@@ -84,9 +89,7 @@ def _devices(index: CatalogIndex, needle: str) -> list[SearchHit]:
     """
     hits = []
     for d in sorted(index.devices.values(), key=lambda d: (natural_key(d.name), str(d.id))):
-        field = _first(
-            needle, (("name", d.name), ("poll_address", d.poll_address), ("id", str(d.id)))
-        )
+        field = _first(needle, (("name", d.name), ("poll_address", d.poll_address)), d.id)
         if field:
             site = index.sites.get(d.site_id) if d.site_id else None
             hits.append(
@@ -103,7 +106,7 @@ def _devices(index: CatalogIndex, needle: str) -> list[SearchHit]:
 
 
 def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list[SearchHit]]:
-    """Match interfaces by names, alias, description, or UUID, and circuits by either circuit ID.
+    """Match interfaces by their texts or whole UUID, and circuits by either circuit ID.
 
     Args:
         index: The inventory.
@@ -125,8 +128,8 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                 ("if_name", i.if_name),
                 ("if_alias", i.if_alias),
                 ("if_descr", i.if_descr),
-                ("id", str(i.id)),
             ),
+            i.id,
         )
         if field:
             found.append(

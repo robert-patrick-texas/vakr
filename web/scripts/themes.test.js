@@ -18,11 +18,14 @@ const THEMES = ['light', 'dark', 'america', 'energy', 'federal', 'military', 'te
 const PLAIN = ['--page', '--surface', '--surface-alt', '--fill-selected', 'row under the pointer'];
 const FILLS = ['--fill-good', '--fill-attention', '--fill-error', '--fill-neutral'];
 const HEADER = ['--header-background', '--header-surface'];
+/** The tints of app.css behind a marker on a graph, over the page or a box. */
+const BANDS = ['--band', '--band-gap'];
 
 /** Each colour that words have in vakr, and what they stand on: 4.5 to 1 (WCAG 1.4.3). */
 const WORDS = {
 	'--ink': [...PLAIN, ...FILLS],
-	'--ink-secondary': [...PLAIN, ...FILLS],
+	// Also the letters and the capacity lines' labels that a graph's canvas shows.
+	'--ink-secondary': [...PLAIN, ...FILLS, ...BANDS],
 	'--ink-muted': [...PLAIN, ...FILLS],
 	'--ink-link': [...PLAIN, ...FILLS],
 	'--ink-good': [...PLAIN, '--fill-good'],
@@ -119,6 +122,25 @@ function luminance(colour) {
 }
 
 /**
+ * Say what is seen behind words or an edge in one theme.
+ *
+ * @param theme - The theme.
+ * @param back - The variable behind them, or `row under the pointer`.
+ * @returns Each opaque colour that it can be.
+ */
+function backgrounds(theme, back) {
+	const [[page], [surface]] = ['--page', '--surface'].map((name) => colours(theme.get(name)));
+	const share = (name, part) => [...colours(theme.get(name))[0].slice(0, 3), part];
+	if (back === 'row under the pointer') return [over(share('--ink', 0.06), surface)];
+	if (BANDS.includes(back)) {
+		const own = declared(readFileSync(new URL('app.css', SOURCE), 'utf8')).get(back);
+		const [, name, percent] = /var\((--[\w-]+)\) (\d+)%/.exec(own);
+		return [page, surface].map((under) => over(share(name, percent / 100), under));
+	}
+	return colours(theme.get(back)).map((colour) => over(colour, page));
+}
+
+/**
  * Measure a pair in one theme, at the lowest contrast of the background's colours.
  *
  * @param theme - The theme.
@@ -127,17 +149,7 @@ function luminance(colour) {
  * @returns The contrast, 1 to 21.
  */
 function contrast(theme, front, back) {
-	const [page] = colours(theme.get('--page'));
-	const behind =
-		back === 'row under the pointer'
-			? [
-					over(
-						[...colours(theme.get('--ink'))[0].slice(0, 3), 0.06],
-						colours(theme.get('--surface'))[0]
-					)
-				]
-			: colours(theme.get(back)).map((colour) => over(colour, page));
-	const ratios = behind.map((under) => {
+	const ratios = backgrounds(theme, back).map((under) => {
 		const [a, b] = [luminance(over(colours(theme.get(front))[0], under)), luminance(under)];
 		return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 	});
@@ -220,7 +232,9 @@ describe('the copy of the shared themes', () => {
 
 describe('contrast in all seven themes (UI-011)', () => {
 	it('measures as WCAG does', () => {
-		const theme = declared('--page: #ffffff; --ink: #767676; --veil: rgba(0, 0, 0, 0.5);');
+		const theme = declared(
+			'--page: #ffffff; --surface: #ffffff; --ink: #767676; --veil: rgba(0, 0, 0, 0.5);'
+		);
 		expect(contrast(theme, '--ink', '--page')).toBeCloseTo(4.54, 2);
 		expect(contrast(theme, '--page', '--page')).toBe(1);
 		expect(contrast(theme, '--veil', '--page')).toBeCloseTo(3.98, 1);
@@ -243,6 +257,15 @@ describe("vakr's own styles", () => {
 	it('colour edges only as the table says', () => {
 		const property = /(?<![\w-])(?:border(?!-radius)|outline)[\w-]*:([^;}]+)/g;
 		expect(notInTable(property, [...Object.keys(EDGES), ...DIVIDERS])).toEqual([]);
+	});
+
+	it('write no colour out, and give none a second value for dark', () => {
+		const literal =
+			/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(|:[^;{}]*\b(?:white|black|gr[ae]y|silver|red|green|blue|orange|yellow)\b[^;{}]*;|prefers-color-scheme/gi;
+		const written = ownStyles().flatMap(({ name, css }) =>
+			[...css.matchAll(literal)].map(([found]) => `${name}: ${found}`)
+		);
+		expect(written).toEqual([]);
 	});
 
 	it('read no variable that nothing declares', () => {

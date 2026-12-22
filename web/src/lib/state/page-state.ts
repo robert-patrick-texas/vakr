@@ -96,7 +96,8 @@ export function pageState<T>(query: QueryLike<T>, rules: StateRules<T> = {}): Pa
 		data,
 		empty: rules.isEmpty?.(data) ?? false,
 		stale: notes.length > 0 ? notes.join(' ') : null,
-		partial: rules.partial?.(data) ?? []
+		// Two parts of one answer can give the same note: once is enough, and a list needs it so.
+		partial: [...new Set(rules.partial?.(data) ?? [])]
 	};
 }
 

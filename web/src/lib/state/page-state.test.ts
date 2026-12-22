@@ -61,6 +61,16 @@ describe('UI-014: pageState', () => {
 	});
 });
 
+describe('UI-014: partial notes', () => {
+	it('says a note once when two parts of an answer give the same one', () => {
+		const same = { available: false, reason: 'no telemetry' };
+		const state = pageState(query({}), {
+			partial: () => [...completenessNotes(same, 'a'), ...completenessNotes(same, 'b')]
+		});
+		expect(state).toMatchObject({ kind: 'ready', partial: ['Not available: no telemetry.'] });
+	});
+});
+
 describe('UI-015, invariant 2: healthNotes and completeness', () => {
 	it('says nothing when every part is healthy', () => {
 		const health: HealthView = { metadata: ok, telemetry: ok, collectors: [] };

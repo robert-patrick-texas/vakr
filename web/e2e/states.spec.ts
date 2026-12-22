@@ -38,6 +38,19 @@ test('UI-014: without telemetry, devices are Unknown, never Down, and graphs say
 	);
 });
 
+test('UI-014: without telemetry the Overview opens, and says why once', async ({
+	page,
+	degraded
+}) => {
+	await signIn(page, 'e2e-admin', degraded.url);
+	await page.goto(`${degraded.url}/`);
+	const partial = page.locator('[data-state="partial"]');
+	await expect(partial).toContainText('Telemetry unavailable');
+	// Both rankings give this note.
+	await expect(partial.getByText('Not available')).toHaveCount(1);
+	await expect(page.getByRole('heading', { name: 'WAN circuits' })).toBeVisible();
+});
+
 test('UI-014: no answer from vakr-api is backend trouble, not device trouble', async ({ page }) => {
 	await signIn(page);
 	await page.route('**/api/v1/devices?**', (route) => route.abort('connectionrefused'));

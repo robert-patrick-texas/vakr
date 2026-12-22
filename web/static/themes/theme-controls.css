@@ -406,10 +406,15 @@ theme-menu {
 
 /* ---- On paper ------------------------------------------------------------------- */
 
-/* theme.js prints in the light theme. The backdrop and the frame stay on the screen. */
+/* theme.js prints in the light theme. The backdrop, the frame and the fade around the content
+   stay on the screen. */
 @media print {
   .t-backdrop,
   .t-frame::before {
     display: none;
+  }
+
+  .t-content {
+    box-shadow: none;
   }
 }

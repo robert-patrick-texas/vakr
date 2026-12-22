@@ -53,7 +53,8 @@ export function inspectHtml(html) {
 }
 
 /**
- * List the files `index.html` loads before the app runs.
+ * List the files `index.html` loads before the app runs: the app's own, and those the head
+ * names, such as the shared themes (E.53).
  *
  * @param html - The fallback page.
  * @returns Paths relative to the build root.
@@ -63,6 +64,9 @@ export function initialFiles(html) {
 	for (const match of html.matchAll(/<link[^>]+href="\/([^"]+)"[^>]*>/gi)) {
 		const tag = match[0];
 		if (/rel="(modulepreload|stylesheet)"/i.test(tag) && match[1]) files.add(match[1]);
+	}
+	for (const match of html.matchAll(/<script[^>]+src="\/([^"]+)"/gi)) {
+		if (match[1]) files.add(match[1]);
 	}
 	for (const match of html.matchAll(/import\("\/([^"]+)"\)/g)) {
 		if (match[1]) files.add(match[1]);

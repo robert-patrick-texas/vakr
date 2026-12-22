@@ -1,13 +1,14 @@
 <!--
 @component
-Global navigation, global search, and the signed-in user (12.1).
+Global navigation, global search, the signed-in user (12.1), and the theme menu (UI-018).
 
 The items are those of 12.1: Overview, Devices, Interfaces, Sites,
 Dashboards, Health, Search, and Admin for admins only (the API
 still checks every admin request; hiding the link is not the control). The
 current page is marked with `aria-current="page"`. The search box submits
 to the search page; any interface's full history is two interactions away
-(search, then the hit), UI-017.
+(search, then the hit), UI-017. `<theme-menu>` is the shared element of
+`static/themes/theme.js`, which the page's head loads (E.53).
 
 Example: `<AppNav current="/devices" />`
 -->
@@ -110,6 +111,7 @@ Example: `<AppNav current="/devices" />`
 		{/if}
 		{#if node}<span class="muted version">{node}</span>{/if}
 		{#if version}<span class="muted version">vakr {version}</span>{/if}
+		<theme-menu></theme-menu>
 	</div>
 </header>
 

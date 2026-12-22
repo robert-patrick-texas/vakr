@@ -132,6 +132,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 - **Downloads** of any graph's window as CSV or JSON.
 - **Admin tasks in the browser:** add and edit sites and devices, move or retire many devices at once, classify interfaces, decide identity reviews, and start a rediscovery.
 - **Keyboard and screen-reader support.** A keyboard slider reads a graph point by point, and a table under each graph gives its exact values. Refreshes update in place without stealing focus.
+- **Seven themes.** Each person chooses one in the browser: Light, Dark, America, Energy, Federal, Military or Texas. Until then the pages follow the device's light or dark. The browser keeps the choice; nothing is stored on the server.
 - **Nothing to install in the browser.** The pages ship in the package and load nothing from the internet.
 - **TLS through your reverse proxy.** vakr serves HTTP on loopback, and nginx (an example configuration is included) or your site's proxy terminates TLS.
 

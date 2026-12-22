@@ -8,7 +8,7 @@
 | `make test` | The full test suite on parallel workers, with the 90% coverage gate and the 95% branch gate on each critical module. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
-| `make web-e2e` | The web UI's browser tests, in a container with no network. Run it when the web UI or the API changes, and in each update round. | WEB-T01 to WEB-T11 |
+| `make web-e2e` | The web UI's browser tests, in a container with no network. Run it when the web UI or the API changes, and in each update round. | WEB-T01 to WEB-T12 |
 | `make package-test` | The package builds, installs, upgrades, and removes cleanly. Run it when packaging changes, and in each update round. | PKG-002 to PKG-005 |
 | `make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote` | The two-position tests with a 120 s partition, about 13 minutes. Run it between releases when a change touches replication, node roles, promotion, or the scheduler. | MPOS-T01 to MPOS-T05 |
 | `make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication MPOS_OLD_DEB=<the last release's package>` | Updates a pair one node at a time, about 8 minutes. Run it twice, the second time with `MPOS_UPDATE_FIRST=peer`, when a release has a metadata migration. | MPOS-T06 |
@@ -130,7 +130,7 @@ A tool's code reached only through a subprocess or a string built at run time, a
 
 ## Browser tests
 
-`make web-e2e` runs the web UI's Playwright suite (WEB-T01 to WEB-T11). It is not part of `make check`. It runs on one Playwright worker for each CPU, at most 16, and gives each spec file fresh servers on ports the operating system picks (blueprint Appendix E.40 decision 5). So a spec file never depends on another file's changes, and runs from two checkouts can go side by side.
+`make web-e2e` runs the web UI's Playwright suite (WEB-T01 to WEB-T12). It is not part of `make check`. It runs on one Playwright worker for each CPU, at most 16, and gives each spec file fresh servers on ports the operating system picks (blueprint Appendix E.40 decision 5). So a spec file never depends on another file's changes, and runs from two checkouts can go side by side.
 
 It runs in a container with no network, so it can run beside `make package-test` and other work that starts containers: on the host, each such start or stop makes Chromium fail the requests it has in flight. `VAKR_E2E_CONTAINER=0` runs it on the host, as CI does. [Developing the web UI](web.md#end-to-end-tests) has the details.
 

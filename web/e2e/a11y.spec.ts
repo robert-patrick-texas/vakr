@@ -3,7 +3,7 @@
  * UI-011, 12.8).
  *
  * axe-core checks WCAG 2.0 to 2.2 A and AA rules on every main page, in the
- * light and the dark theme and with reduced motion. The keyboard test walks
+ * light and the dark theme and with reduced motion (`themes-a11y.spec.ts` has the other five). The keyboard test walks
  * the skip link, the navigation, and a sortable header. WEB-T09 checks that
  * every status has an icon and words, and that no two meanings share an
  * icon, so the state reads in grayscale and for colour-blind users.
@@ -11,30 +11,9 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, mainPages, settled, signIn, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-/**
- * The pages axe checks.
- *
- * @returns Paths.
- */
-function pages(): string[] {
-	const fx = fixtures();
-	return [
-		'/',
-		'/devices',
-		`/devices/${fx.devices['core1']}?range=6h`,
-		'/interfaces',
-		`/interfaces/${fx.interfaces['core1/Gi0/0/1']}?range=6h`,
-		'/rankings',
-		'/wan',
-		'/health',
-		'/identity-reviews',
-		'/search?q=core'
-	];
-}
 
 for (const scheme of ['light', 'dark'] as const) {
 	test(`WEB-T08: axe finds no WCAG A/AA violation (${scheme} theme)`, async ({ page }) => {
@@ -43,7 +22,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		const login = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 		expect(login.violations.map((v) => v.id)).toEqual([]);
 		await signIn(page);
-		for (const path of pages()) {
+		for (const path of mainPages()) {
 			await page.goto(path);
 			await settled(page);
 			const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();

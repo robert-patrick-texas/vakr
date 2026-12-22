@@ -1,0 +1,261 @@
+/**
+ * The shared themes in `static/themes/`: the copy is whole, and vakr's colour pairs can be read in
+ * all seven (UI-018, UI-011, WEB-T12; Appendix E.53).
+ *
+ * `WORDS` and `EDGES` hold the pairs that vakr uses. The last tests read vakr's own styles, so a
+ * rule that colours words or an edge with anything else fails here until its pair is in a table.
+ *
+ * @packageDocumentation
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const COPY = new URL('../static/themes/', import.meta.url);
+const SOURCE = new URL('../src/', import.meta.url);
+const THEMES = ['light', 'dark', 'america', 'energy', 'federal', 'military', 'texas'];
+
+const PLAIN = ['--page', '--surface', '--surface-alt', '--fill-selected', 'row under the pointer'];
+const FILLS = ['--fill-good', '--fill-attention', '--fill-error', '--fill-neutral'];
+const HEADER = ['--header-background', '--header-surface'];
+
+/** Each colour that words have in vakr, and what they stand on: 4.5 to 1 (WCAG 1.4.3). */
+const WORDS = {
+	'--ink': [...PLAIN, ...FILLS],
+	'--ink-secondary': [...PLAIN, ...FILLS],
+	'--ink-muted': [...PLAIN, ...FILLS],
+	'--ink-link': [...PLAIN, ...FILLS],
+	'--ink-good': [...PLAIN, '--fill-good'],
+	'--ink-attention': [...PLAIN, '--fill-attention'],
+	'--ink-error': [...PLAIN, '--fill-error'],
+	'--ink-neutral': [...PLAIN, '--fill-neutral'],
+	// On a pressed button, and on a bar of the state timeline.
+	'--on-brand': ['--action'],
+	'--page': ['--ink-good', '--ink-attention', '--ink-error', '--ink-neutral'],
+	'--header-ink': HEADER,
+	'--header-ink-secondary': HEADER
+};
+
+/** Each edge, mark and line that must be seen, and what is beside it: 3 to 1 (WCAG 1.4.11). */
+const EDGES = {
+	'--edge-control': PLAIN,
+	'--edge-good': PLAIN,
+	'--edge-attention': PLAIN,
+	'--edge-error': PLAIN,
+	'--edge-neutral': PLAIN,
+	'--focus-ring': PLAIN,
+	'--action': PLAIN,
+	'--ink-link': PLAIN,
+	'--series-in': ['--page', '--surface'],
+	'--series-out': ['--page', '--surface'],
+	'--series-3': ['--page', '--surface'],
+	'--series-4': ['--page', '--surface'],
+	'--header-edge-control': HEADER,
+	'--header-ink': HEADER
+};
+
+/** Lines that only divide: nothing is lost where they are faint. */
+const DIVIDERS = ['--border'];
+
+/**
+ * Read the variables a block of CSS declares.
+ *
+ * @param css - The declarations.
+ * @returns Values by name.
+ */
+function declared(css) {
+	return new Map([...css.matchAll(/(--[\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+}
+
+/**
+ * Read one theme of the copy.
+ *
+ * @param id - The theme.
+ * @returns Values by variable.
+ */
+function readTheme(id) {
+	const css = readFileSync(new URL('themes.css', COPY), 'utf8');
+	const block = new RegExp(`\\[data-theme="${id}"\\]\\s*\\{([^}]*)\\}`).exec(css);
+	return declared(block?.[1] ?? '');
+}
+
+/**
+ * Read each colour of a value: one for a colour, several for a gradient.
+ *
+ * @param value - A theme's value.
+ * @returns Red, green, blue (0 to 255) and opacity.
+ */
+function colours(value) {
+	return [...value.matchAll(/#([0-9a-f]{6})\b|rgba?\(([^)]+)\)/gi)].map(([, hex, rgb]) =>
+		hex
+			? [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(1)
+			: rgb.split(',').map(Number)
+	);
+}
+
+/**
+ * Lay a colour over an opaque one.
+ *
+ * @param top - Red, green, blue and opacity.
+ * @param under - The opaque colour.
+ * @returns The colour that is seen.
+ */
+function over(top, under) {
+	const alpha = top[3] ?? 1;
+	return under.slice(0, 3).map((c, i) => top[i] * alpha + c * (1 - alpha));
+}
+
+/**
+ * Say how light a colour is (WCAG 2.2, relative luminance).
+ *
+ * @param colour - Red, green and blue.
+ * @returns 0 to 1.
+ */
+function luminance(colour) {
+	const [r, g, b] = colour.map((c) =>
+		c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4
+	);
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Measure a pair in one theme, at the lowest contrast of the background's colours.
+ *
+ * @param theme - The theme.
+ * @param front - The variable of the words or the edge.
+ * @param back - The variable behind it, or `row under the pointer`.
+ * @returns The contrast, 1 to 21.
+ */
+function contrast(theme, front, back) {
+	const [page] = colours(theme.get('--page'));
+	const behind =
+		back === 'row under the pointer'
+			? [
+					over(
+						[...colours(theme.get('--ink'))[0].slice(0, 3), 0.06],
+						colours(theme.get('--surface'))[0]
+					)
+				]
+			: colours(theme.get(back)).map((colour) => over(colour, page));
+	const ratios = behind.map((under) => {
+		const [a, b] = [luminance(over(colours(theme.get(front))[0], under)), luminance(under)];
+		return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+	});
+	return Math.min(...ratios);
+}
+
+/**
+ * List the pairs under a limit, in every theme.
+ *
+ * @param pairs - Backgrounds by front colour.
+ * @param limit - The least contrast.
+ * @returns One line for each pair that fails.
+ */
+function tooFaint(pairs, limit) {
+	return THEMES.flatMap((id) => {
+		const theme = readTheme(id);
+		return Object.entries(pairs).flatMap(([front, backs]) =>
+			backs
+				.map((back) => ({ back, ratio: contrast(theme, front, back) }))
+				.filter(({ ratio }) => !(ratio >= limit))
+				.map(({ back, ratio }) => `${id}: ${front} on ${back} is ${ratio.toFixed(2)}`)
+		);
+	});
+}
+
+/**
+ * Read vakr's own styles: `app.css` and the style block of each component.
+ *
+ * @returns Of each file its name, its styles without comments, and the variables that its
+ * markup sets (`style:--name`).
+ */
+function ownStyles() {
+	return readdirSync(SOURCE, { recursive: true })
+		.filter((name) => /\.(css|svelte)$/.test(name))
+		.map((name) => {
+			const text = readFileSync(new URL(name, SOURCE), 'utf8');
+			const css = name.endsWith('.css')
+				? text
+				: (/<style>([\s\S]*)<\/style>/.exec(text)?.[1] ?? '');
+			const set = [...text.matchAll(/style:(--[\w-]+)/g)].map((m) => m[1]);
+			return { name, css: css.replace(/\/\*[\s\S]*?\*\//g, ''), set };
+		});
+}
+
+/**
+ * List the theme colours that vakr's rules give to one property and no table allows.
+ *
+ * @param property - The property, in a form that captures its value.
+ * @param allowed - Variables that a table holds.
+ * @returns File and variable.
+ */
+function notInTable(property, allowed) {
+	const theme = readTheme('light');
+	return ownStyles().flatMap(({ name, css }) =>
+		[...css.matchAll(property)]
+			.flatMap(([, value]) => [...value.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))
+			.filter((variable) => theme.has(variable) && !allowed.includes(variable))
+			.map((variable) => `${name}: ${variable}`)
+	);
+}
+
+describe('the copy of the shared themes', () => {
+	it('is whole and unchanged: each file matches SHA256SUMS, and no other file is there', () => {
+		const sums = readFileSync(new URL('SHA256SUMS', COPY), 'utf8').trim().split('\n');
+		const listed = Object.fromEntries(sums.map((line) => line.split(/\s+/).reverse()));
+		const names = readdirSync(COPY).filter((name) => !['SHA256SUMS', 'SOURCE'].includes(name));
+		const found = names.map((name) => [
+			name,
+			createHash('sha256')
+				.update(readFileSync(new URL(name, COPY)))
+				.digest('hex')
+		]);
+		expect(Object.fromEntries(found)).toEqual(listed);
+	});
+
+	it('holds the seven themes', () => {
+		for (const id of THEMES) expect(readTheme(id).size, id).toBeGreaterThan(100);
+	});
+});
+
+describe('contrast in all seven themes (UI-011)', () => {
+	it('measures as WCAG does', () => {
+		const theme = declared('--page: #ffffff; --ink: #767676; --veil: rgba(0, 0, 0, 0.5);');
+		expect(contrast(theme, '--ink', '--page')).toBeCloseTo(4.54, 2);
+		expect(contrast(theme, '--page', '--page')).toBe(1);
+		expect(contrast(theme, '--veil', '--page')).toBeCloseTo(3.98, 1);
+	});
+
+	it('gives words 4.5 to 1', () => {
+		expect(tooFaint(WORDS, 4.5)).toEqual([]);
+	});
+
+	it('gives edges, marks and lines 3 to 1', () => {
+		expect(tooFaint(EDGES, 3)).toEqual([]);
+	});
+});
+
+describe("vakr's own styles", () => {
+	it('colour words only as the table says', () => {
+		expect(notInTable(/(?<![\w-])color:([^;}]+)/g, Object.keys(WORDS))).toEqual([]);
+	});
+
+	it('colour edges only as the table says', () => {
+		const property = /(?<![\w-])(?:border(?!-radius)|outline)[\w-]*:([^;}]+)/g;
+		expect(notInTable(property, [...Object.keys(EDGES), ...DIVIDERS])).toEqual([]);
+	});
+
+	it('read no variable that nothing declares', () => {
+		const styles = ownStyles();
+		const known = new Set([
+			...readTheme('light').keys(),
+			...styles.flatMap(({ css, set }) => [...declared(css).keys(), ...set])
+		]);
+		const unknown = styles.flatMap(({ name, css }) =>
+			[...css.matchAll(/var\((--[\w-]+)/g)]
+				.filter(([, variable]) => !known.has(variable))
+				.map(([, variable]) => `${name}: ${variable}`)
+		);
+		expect(unknown).toEqual([]);
+	});
+});

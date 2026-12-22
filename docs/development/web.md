@@ -7,6 +7,7 @@ The web UI is a static SvelteKit app in `web/`, built to plain files that `vakr-
 - [Build](#build)
 - [Running it during development](#running-it-during-development)
 - [API types](#api-types)
+- [Themes](#themes)
 - [Checks in make check](#checks-in-make-check)
 - [End-to-end tests](#end-to-end-tests)
 - [How the API serves the build](#how-the-api-serves-the-build)
@@ -40,6 +41,7 @@ TypeScript stays on the 6.x line: TypeScript 7 is out, but SvelteKit 3.1, svelte
 | `web/src/lib/kiosk/` | The kiosk dashboards (UI-013): what each reads (`boards.ts`), their components, and the full-screen notices. Shared components render links through `Link.svelte`, which is plain text under the kiosk layout. |
 | `web/src/lib/charts/` | The only code that imports uPlot or ECharts (ADR-035 #10): data shaping (`series.ts`, `latency.ts`), options, and the chart components. |
 | `web/src/lib/components/` | Tables (TanStack Table), status badges, readings, filters, panels. |
+| `web/static/themes/` | The shared themes, a copy that nobody edits ([Themes](#themes)). |
 | `web/scripts/` | Build helpers: the CSP manifest and size budget, the API type drift check, the licence check, and two Vite plugins. |
 | `web/e2e/` | Playwright tests. |
 | `tests/e2e/` (repository root) | The Python harness that seeds a fresh install and runs `vakr api serve` for those tests. |
@@ -55,7 +57,7 @@ $ make web-build            # cd web && npm run build
 `npm run build` runs `vite build` (adapter-static: `index.html` as the single-page fallback, content-hashed files under `_app/immutable/`, precompressed `.br` and `.gz` copies) and then `scripts/csp-manifest.js`, which writes `build/vakr-web.json`:
 
 - `script_hashes`: the SHA-256 of SvelteKit's inline bootstrap script. `vakr-api` adds them to `script-src`; there is no `unsafe-inline` or `unsafe-eval`.
-- `initial`: the gzip size of the JavaScript and CSS the fallback page loads before the app runs. The build fails above the E.31 budget (120 KiB JavaScript, 16 KiB CSS).
+- `initial`: the gzip size of the JavaScript and CSS the fallback page loads before the app runs, the theme files included. The build fails above the E.31 budget (120 KiB JavaScript, 16 KiB CSS).
 - `lazy`: chunks loaded on demand, found by the `vakr-lazy-chunk:<name>` mark their module exports; the build fails if one is in the initial bundle (the ECharts chunk must never be).
 - `bundled`: the npm packages in the client build, recorded by `scripts/vite-bundled-packages.ts`.
 
@@ -88,6 +90,28 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 
 `npm run check:api` (part of `make check`) regenerates into a temporary file and fails when the checked-in types differ, so the client can never drift from the contract. The generated file is excluded from ESLint and Prettier; the drift check is its gate.
 
+## Themes
+
+The seven themes, the style of buttons, boxes, tables, messages and badges, and the theme menu come from `texas2step-themes`, a repository that other tools share ([Appendix E.53](../../tool-blueprint.md#e53-themes-of-the-web-ui)). `web/static/themes/` holds a copy, whole and unchanged. `SOURCE` names its version and commit. **Never edit the copy:** `scripts/themes.test.js` compares it with `SHA256SUMS` and fails.
+
+To change a colour or add a theme, change it in `texas2step-themes` and build it there. Then, in that repository, renew the copy and look at vakr's pages:
+
+```console
+$ python3 copy.py ../vakr/web/static/themes            # write the files
+$ python3 copy.py --check ../vakr/web/static/themes    # say which version is there, and what differs
+```
+
+The head of `web/src/app.html` loads the files. `theme.js` puts the saved theme on `<html>` before the body is read, defines `<theme-menu>`, and gives the page `window.theme` (its types are in `theme.d.ts`). The choice is in local storage under `vakr.theme`.
+
+Rules for vakr's own styles:
+
+- Take each colour, corner and font from a theme variable, such as `var(--ink-muted)` or `var(--radius-small)`. Write no colour out, and give none a second value for dark: each theme has its own.
+- Use the shared style first, and add a rule only for what vakr needs of its own, such as a size or a place.
+- Words take an `ink` colour. An `edge`, a `status` or a `series` colour is for lines and marks: words in it can't be read in every theme.
+- A new pair of colours goes in the tables of `scripts/themes.test.js`, which measures it in all seven themes.
+- What is drawn on a canvas keeps its old colours, so it listens for `themechange` on `window`, reads the variables again and draws again.
+- A page with no navigation bar gets the menu from `ThemeCorner.svelte`. A kiosk page gets none.
+
 ## Checks in make check
 
 `make check` runs `make web-check` beside the Python gates:
@@ -97,7 +121,7 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 | ESLint | `npm run lint` | `max-lines` 300 and `max-lines-per-function` 50 (blueprint 17.2); a TSDoc block with `@packageDocumentation` opening every `.ts`/`.js` module and an `<!-- @component -->` comment opening every component (17.3); TSDoc on every exported function (17.4); Svelte's raw-HTML tag forbidden (15.4); no `style` attributes (CSP); no chart library imported outside `src/lib/charts/` (ADR-035 #10) |
 | svelte-check | `npm run check:svelte` | TypeScript strict across components and modules, warnings fail |
 | Prettier | `npm run format:check` | Formatting (`npm run format` fixes it) |
-| Vitest | `npm test` | Unit logic: gaps and alignment, latency smoke, page states, filters, ranges and zones, units, retry policy, the build scripts |
+| Vitest | `npm test` | Unit logic: gaps and alignment, latency smoke, page states, filters, ranges and zones, units, retry policy, the build scripts, the copy of the themes and their contrast |
 | API types | `npm run check:api` | No drift from `docs/api/openapi.json` |
 | Build | `npm run build` | The CSP manifest, the size budget, the lazy ECharts chunk |
 | Licences | `npm run licenses` | Every locked package under the allow list in `packaging/licenses.json`, which `make licenses` reads for the Python packages too; bundled packages under its `shipped` list and named in `packaging/copyright` |
@@ -132,6 +156,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `interface-detail.spec.ts` | WEB-T04 (gaps and markers, never zero), WEB-T06 (native versus rollup, the zone), WEB-T03 (filters kept on the way back), the lazy ECharts chunk |
 | `states.spec.ts` | WEB-T07: partial, no telemetry, no answer, database unavailable, stale after a failed refresh, empty, denied; focus kept across a refresh |
 | `a11y.spec.ts` | WEB-T08 (axe, WCAG 2.0 to 2.2 A/AA, light and dark, reduced motion; keyboard path), WEB-T09 (icon and words, no icon for two colours) |
+| `themes.spec.ts`, `themes-a11y.spec.ts` | WEB-T12 (UI-018): a chosen theme on every page and after a reload, before the first paint, from the keyboard, with storage blocked, on a graph and on a kiosk display; no cookie and no request; axe on the main pages in the other five themes and with the menu open |
 | `security.spec.ts` | WEB-T10: no request leaves the origin, no CSP violation on any page, CSP and 15.4 headers, cache headers, envelopes |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |
 | `edit-races.spec.ts` | A background read that began before a save never brings the old values back (DB-003), and a form that is behind its page says so |
@@ -164,6 +189,7 @@ HTML carries the page CSP: the API's same-origin policy plus the bootstrap's has
 - Fetch only through `#lib/api/client.ts` and a query in `#lib/query/`; add the endpoint to the API (route, schema, tests, `make openapi`, `npm run gen:api`) before the page uses it.
 - Show every block of data through `PageStatus` with a `pageState(...)`, so loading, empty, stale, partial, denied, and unavailable are handled the same way everywhere (UI-014). Never render `null` as 0; show the API's `Reading.text` and its reason.
 - Status needs colour, icon, and words: use `StatusBadge`.
+- Colours come from the theme's variables ([Themes](#themes)).
 - No inline `style` attributes; use classes, or `style:` directives, which the CSP allows.
 - Charts only in `src/lib/charts/`; ECharts only where uPlot cannot draw the visualization, imported with `import()` and listed in E.31.
 - Tables of server pages use `DataTable` (TanStack Table) with `aria-sort` and an announcement for every sortable header.

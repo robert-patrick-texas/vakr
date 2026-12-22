@@ -6,6 +6,7 @@ vakr's web UI shows devices, interfaces, graphs, rankings, and vakr's own health
 - [Pages](#pages)
 - [What the page states mean](#what-the-page-states-mean)
 - [Graphs](#graphs)
+- [Themes](#themes)
 - [Keyboard and screen readers](#keyboard-and-screen-readers)
 - [Refresh](#refresh)
 - [Who sees what](#who-sees-what)
@@ -26,7 +27,7 @@ Sign in with a local account: `sudo vakr setup` creates the first admin, and `su
 
 ## Pages
 
-The bar at the top has every section, a search box, your name and role, the release, and **Sign out**. The current section is underlined and announced as the current page.
+The bar at the top has every section, a search box, your name and role, the release, **Sign out**, and the theme button. The current section is marked, and announced as the current page.
 
 | Page | Address | What it shows |
 |---|---|---|
@@ -97,6 +98,19 @@ Each row of the High-priority page has a small graph of the interface's traffic 
 - **A row without a graph says why:** **Loads when shown** (not asked for yet), **Loading…**, **Load failed** with the reason, **Not available** with the reason (vakr can't read its telemetry; this says nothing about the interface), or **No data** (every point of the 24 hours is a gap). **Stale** beside a graph means its last refresh failed.
 - **Screen readers** hear the span, the last inbound and outbound values and their time, and how many points have no data.
 
+## Themes
+
+A theme changes how the pages look: the colours, the type and the corners. It never changes what a page shows or what a colour means. Red still means a failure, amber a warning or an unknown state, and green a healthy one, each with its icon and words.
+
+1. Choose the theme button, at the right end of the bar. On the sign-in page it is in the top right corner.
+2. Choose **Light**, **Dark**, **America**, **Energy**, **Federal**, **Military** or **Texas**. The page changes at once.
+
+- **Match system** is the choice until you make one: Light, or Dark while your device asks for dark.
+- **The browser keeps your choice,** and nothing is sent to vakr. Another browser or another device has its own choice. Signing out does not change it.
+- **If your browser blocks storage,** the choice lasts until you load the page again.
+- **A page prints in Light,** whatever the theme.
+- **A wall display** gets its theme when you set it up ([kiosk displays](kiosk.md#setting-a-display-up)).
+
 ## Keyboard and screen readers
 
 - **Tab** reaches every control, and the focused one is outlined. The first **Tab** reaches **Skip to content**.
@@ -105,6 +119,7 @@ Each row of the High-priority page has a small graph of the interface's traffic 
 - Each graph has a text description, a table of exact values, and the point-by-point slider.
 - On a narrow screen, such as a phone, no page scrolls sideways. A table wider than the screen scrolls in its own box, which **Tab** reaches and the arrow keys scroll.
 - After a save, a retirement, or a change to many devices, the focus goes to the message that says what happened, or to the next control. It never falls back to the top of the page.
+- The theme button says what is chosen ("Theme: Texas"). **Down arrow** opens its menu, the arrow keys move in it, **Enter** chooses, and **Escape** closes it.
 - Statuses are read as words ("Down", "Unknown — collector unavailable"); the icons are decorative.
 - With "reduce motion" set in the operating system, nothing animates.
 

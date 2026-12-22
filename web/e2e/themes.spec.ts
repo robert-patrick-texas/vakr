@@ -200,12 +200,16 @@ test('WEB-T12: a graph on the page draws again in the new colours, as it was lef
 	const light = await picture(traffic);
 	await slider.fill('20');
 	const says = await slider.getAttribute('aria-valuetext');
+	const legend = traffic.locator('.u-legend');
+	const values = await legend.innerText();
+	expect(values).toContain('bit/s'); // the values under the cursor
 	await choose(page, 'Texas');
 	// Compared here, so that a failure does not print the pictures.
 	await expect.poll(async () => (await picture(traffic)) === light).toBe(false);
 	const { colour } = await look(page);
 	expect([await paper(traffic), await paper(timeline)]).toEqual([colour, colour]);
 	await expect(line).toHaveClass(/u-off/);
+	expect(await legend.innerText()).toBe(values);
 	await expect(slider).toHaveValue('20');
 	await expect(slider).toHaveAttribute('aria-valuetext', says ?? '');
 	await choose(page, 'Light');

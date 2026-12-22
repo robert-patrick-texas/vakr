@@ -55,6 +55,8 @@ At most 100 kiosk tokens can exist. Every create, revoke, and display setup is i
 2. Paste the token into **Kiosk token** and choose **Set up**. The field hides what you paste.
 3. The display goes to the kiosk chooser. Pick a dashboard or a rotation, and make that address the browser's start page.
 
+A display follows its device: Light, or Dark while the device asks for dark. To give it another [theme](web-ui.md#themes), open `/kiosk/setup` on it and choose one with the button in the top right corner. You need no new token for that. The dashboards themselves have no theme button. The browser keeps the choice, also when the token is replaced.
+
 The browser keeps an `HttpOnly` cookie, so the display survives reboots and power cuts without being set up again. Setup works only over HTTPS, or over plain HTTP on the monitoring node itself; the token is never part of an address, so it does not end up in history or bookmarks.
 
 For a dedicated display, start Chromium in kiosk mode with a profile of its own, so the cookie persists:

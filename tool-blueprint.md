@@ -988,6 +988,7 @@ ADR-038 (Appendix E.46 #13, #19, #20): POLICY-003's match fields include ten fac
 | UI-015 | The UI shall not imply certainty when data is stale, partial, unknown, or from an unhealthy collector. |
 | UI-016 | After the device summary, the device page shall offer an interface-graph view with one compact traffic/error graph card per monitored interface, ordered as UI-006 says and lazy-loaded/paginated so large devices remain responsive. |
 | UI-017 | Device pages shall render Primary interfaces, High priority ones among them (META-011), in full above the fold. Other interfaces shall appear in a searchable, paginated "Other interfaces" section that loads on demand, Ignored interfaces in an "Ignored interfaces" section that loads on demand, and any interface's full history shall be reachable within two interactions from global search. An admin shall be able to select one, several or all interfaces shown and change their tier in one step, and each row shall show the current `ifIndex` for display only (Appendix E.45). |
+| UI-018 | The web UI shall offer the shared themes (Light, Dark, America, Energy, Federal, Military and Texas) in a menu on every page that has a navigation bar, on the sign-in page and at a kiosk display's setup. Until a person chooses one, the page follows the device's light or dark. The choice shall be kept in the browser alone, with no cookie and nothing on the server, and shall be on the page before it is drawn. A theme changes the look only: no value, control or meaning of a colour changes with it (Appendix E.53). |
 
 ### 8.19 TUI requirements
 
@@ -1682,6 +1683,8 @@ Authenticated navigation shall include:
 - Search
 - Admin (admin only)
 
+The bar also holds the theme menu (UI-018).
+
 A global search shall match device name/address/UUID, interface name/alias/description, site, carrier, circuit ID, tag, and group. Search results are permission filtered.
 
 ### 12.2 Overview dashboard
@@ -1834,6 +1837,7 @@ Public dashboards:
 - Auto-refresh preserves keyboard focus and does not repeatedly announce unchanged content.
 - Motion can be reduced through `prefers-reduced-motion`.
 - Graphs include non-visual summaries and downloadable data.
+- These meanings hold in every theme (UI-018). Words keep a contrast of 4.5 to 1, and edges and graph lines 3 to 1 (Appendix E.53).
 
 ### 12.9 Performance budgets
 
@@ -2611,6 +2615,7 @@ A test is mandatory when marked in the tables below. Tests shall be deterministi
 | WEB-T09 | Accessibility | Non-color state | State remains unambiguous in grayscale/color-blind simulation and screen-reader labels | UI-011 |
 | WEB-T10 | Security | Local assets/CSP | No external runtime asset requests; CSP and headers pass assertions | UI-012, SEC-013 |
 | WEB-T11 | UI/Performance | Device interface graph view | Compact graph cards render in required order, lazy-load in bounded pages, and do not issue one unbounded query for all interfaces | UI-016, UI-006 |
+| WEB-T12 | UI | Themes | A chosen theme applies at once, is on every page and stays after a reload; it is there before the first paint; it sets no cookie and sends nothing; the menu works by keyboard, and with storage blocked; a graph draws again in the new colours; the copy of the theme files is whole; words and edges keep WCAG's contrast in every theme | UI-018, UI-011 |
 | TIME-T01 | Unit | Master time zone source | The zone is `time.timezone`, `America/New_York` by default; the host's zone (`TZ`) changes nothing; an unknown name gives the default zone | TIME-002 |
 | TIME-T02 | Unit | Config migration 1 to 2 | An empty `time.timezone` at version 1 loads, and `config upgrade` writes, as `America/New_York`; another zone is kept; an empty zone at version 2 is refused | TIME-002, CFGM-002 |
 | TIME-T03 | Contract | Session answer | Sign-in, `GET /api/v1/auth/session`, and the kiosk exchange name the master time zone; times in the answer stay UTC | TIME-003, TIME-004 |
@@ -4525,8 +4530,8 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Cache headers | `/_app/immutable/*`: `public, max-age=31536000, immutable`; other files and HTML: `no-cache` with a strong `ETag` (304); `/api/`: `no-store` | constant (ADR-035 #4) |
 | Single-page fallback | any GET outside `/api/` and `/_app/` that is not a file: `index.html`, 200 | a missing `/_app/` file is 404 with the envelope; `/api/` never reaches this route |
 | Content coding | `br`, then `gzip`, from files precompressed at build time | `Vary: Accept-Encoding`; `q=0` refuses a coding |
-| Initial JS budget (gzip) | 120 KiB; measured 49.3 KiB (16 files) at M4, 50.6 KiB with kiosk mode | the build fails above it (`web/scripts/csp-manifest.js`) |
-| Initial CSS budget (gzip) | 16 KiB; measured 1.8 KiB at M4 | the build fails above it |
+| Initial JS budget (gzip) | 120 KiB; measured 49.3 KiB (16 files) at M4, 50.6 KiB with kiosk mode, 61.7 KiB with the themes' script (E.53 #8) | the build fails above it (`web/scripts/csp-manifest.js`) |
+| Initial CSS budget (gzip) | 16 KiB; measured 1.8 KiB at M4; the themes' three stylesheets add 10.2 KiB (E.53 #8) | the build fails above it |
 | ECharts chunk | lazy; 154 KiB gzip (461 KiB raw) at M4 | loaded only by the interface page's state timeline; the build fails if it is in the initial bundle (decision 4) |
 | Refresh: overview, device and interface lists, high priority, WAN | 30 s | `refetchInterval`; paused while the tab is hidden, one refresh when shown |
 | Refresh: device and interface detail, collector health | 30 s | collector health is stale after 150 s at the 60 s default interval (E.3) |
@@ -5950,3 +5955,30 @@ This round's decisions: operations (#1 to #11), supply (#12 to #14), coverage (#
 23. **Each requirement has a row** (builds E.50 #27's last item). The 42 requirement IDs that `docs/traceability.md` named nowhere each have a row, judged by E.50 #20 and #25 at this round's base. SEC-017's row comes with this round's licence check and SBOM. The other 41 IDs have 30 new rows, and SCALE-003 and ICMP-009 joined existing rows (#25). As this round joined them, they read: 20 `Implemented`; 3 `Verified` (SEC-004 by the package test, MPOL-004 and MPOL-007 by the two-position test, both on the release package of 2026-12-20); 4 `In progress`; 2 `Deferred`; and 12 `Deferred-approved`. The 4 `In progress` are ARCH-003 (the all-in-one Lite mode), CONF-010 (a reload's structured diff and refusal), API-003 (a reader for other tools) and SVC-008 (BAK-T02 and two restore runbooks). MPOL-005 reads `Implemented` with this round's time-sync check (#2). The 2 `Deferred` are SEC-008 and SCALE-004 (#25). Each ID not built in full went to the Architect with what is missing and a proposal: the four, the two, the 12 deferred whole, and six built but for a deferred part (PROD-005, SCALE-002, CONF-002, STORE-001, STORE-002 and OBS-008). SEC-017 reads `In progress` too (#13).
 24. **How a broad requirement, a scope statement and a requirement for room are judged** (extends E.50 #20). A broad requirement, such as PROD-001, PROD-004 or CONF-001, reads `Implemented` when each row that it names is built or approved. Its row names those rows and adds no test of its own. A scope statement, such as PROD-002 and PROD-003, asks for an absence, which no test can show. It is judged by the document that states the boundary (`docs/features.md`, "Out of scope") and by a `git grep` of `src/` at the commit judged, as E.50 #20 lets the release guide stand in for VER-004's test. A requirement that only asks the design to leave room, such as SEC-007, is judged by the code's boundary, the tests of that boundary and a search. **Why:** a row that copied the evidence of twenty other rows would go stale with each of them, and a test that searches for features vakr does not have tests only the search.
 25. **One piece of evidence has one row** (extends E.50 #25's "How a row reads"). An ID whose evidence is another row's joins that row's requirement cell: SCALE-003 joins SCHED-013 (one queue and one pool), and ICMP-009 joins the 12.6 latency smoke row. Requirements deferred or built together share a row: PROD-002/003, ADAPT-002..007, and API-010, DASH-008, DASH-009 and SEC-014 (public dashboards). STORE-001 and STORE-002 read `Implemented`, as E.50 #25 says of the IDs with no row: SQLite for the Compact profile is built, and the PostgreSQL, ClickHouse and TimescaleDB adapters are deferred. SEC-008 reads `Deferred`, not `Deferred-approved`: its roles come with the PostgreSQL adapters that 27.4 defers, but E.50 #25 does not name it, so his word decides. SCALE-004 is in the same place: it asks for SCHED-015's cost model, which E.50 #25 defers, but E.50 #25 does not name it, so it has its own row and reads `Deferred` until his word.
+
+### E.53 Themes of the web UI
+
+This round's decisions: where the themes come from (#1), the menu and the choice (#2 to #5), what a theme may change (#6 and #7), the build and its checks (#8 and #9), and the limits (#10). They build UI-018 and ADR-035 decision 22. Every new setting and bound is a row of this table; the round adds no configuration key and changes nothing on the server.
+
+| Setting or bound | Value | Why or notes |
+|---|---|---|
+| Themes | Seven: Light, Dark, America, Energy, Federal, Military, Texas | The set that vakr shares with other tools (#1) |
+| Look of a person who has chosen none | Match system: Light, or Dark where the device asks for dark | The owner's choice of 2026-12-21; vakr followed the device before too (#4) |
+| `vakr.theme` in the browser's local storage | One theme's name, or `system` | The only thing kept. No cookie, no request, nothing in the database (#3) |
+| The theme files (`web/static/themes/`) | Seven files, 63 KB, with `SHA256SUMS` and `SOURCE` | A copy that nobody edits (#1) |
+| What they add to the first load, gzip | 3.0 KiB of script and 10.2 KiB of CSS | Counted in the budgets of E.31 (#8) |
+| Cache header of the theme files | `no-cache` with an `ETag` | Their names stay when they change, so a browser asks each time (#8) |
+| Contrast of words / of edges, marks and graph lines | 4.5 to 1 / 3 to 1, in every theme | WCAG 2.2, 1.4.3 and 1.4.11 (#9) |
+
+1. **The themes are a pinned copy** (the owner, 2026-12-21). They come from `texas2step-themes`, which other tools of the owner use too, so one change there reaches each tool at its next copy. `web/static/themes/` holds the files whole and unchanged: the colours (`themes.css`), the parts and controls (`theme-parts.css`, `theme-controls.css`), two pictures, the menu (`theme.js`) and its types. `SOURCE` names the version and the commit. A test compares each file with `SHA256SUMS`, so a change made here fails `make check`. **Why a copy and no package:** the browser loads nothing from elsewhere (UI-012), and plain CSS and one script serve tools that share no framework. ESLint, Prettier, the version check and the line count leave the copy out.
+2. **The menu is one button.** `<theme-menu>` is an element of `theme.js`. It stands last in the navigation bar, and in the top right corner of the sign-in page and of `/kiosk/setup` (`ThemeCorner.svelte`), where it takes no room from the page. Its accessible name says what is chosen ("Theme: Texas"). It offers Match system and the seven themes as a menu of choices: the arrow keys, Home and End move, Enter chooses, Escape closes.
+3. **The choice stays in the browser** (the owner, 2026-12-21). Local storage keeps it under `vakr.theme`. It follows the browser, not the account: another browser has its own, and signing out leaves it. Another open tab changes with it. Where the browser blocks storage, the choice lasts until the page is loaded again. **Why no cookie and no field of the account:** a look is no secret and no setting of the monitor, and the server would gain a write, a migration and an audit question for it.
+4. **With no choice, the page follows the device,** and changes when the device does.
+5. **The theme is there before the first paint.** `theme.js` is a plain script in the head, before the body, and it sets the theme on `<html>` at once. So a person never sees the page flash from one look to another. It is a file of vakr's own origin, so the policy needs no new hash (ADR-035 #13).
+6. **A theme never changes a meaning.** Red, amber, green and gray keep the meanings of 12.8 in every theme, each with its icon and words. Inbound stays a solid line and outbound a dashed one. No page gains, loses or moves a value.
+7. **A graph draws again when the theme changes.** Graphs are drawn on a canvas, which keeps the colours it was drawn with. Each one listens for the shared `themechange` event, reads the colours again and draws, with its range, its zoom and its cursor as they were. It asks the API for nothing. The event also comes when the device changes, another tab chooses, or the page is printed: a page prints in Light.
+8. **The first load counts the theme files.** `csp-manifest.js` counted the stylesheets and modules that the page names. It now counts a script that the head names too, so the budget holds all that loads before the app runs.
+9. **The contrast is checked twice.** `web/scripts/themes.test.js` holds the pairs of colours that vakr uses and measures each in all seven themes. It also reads vakr's own styles: a rule that colours words or an edge with a colour that no pair names fails. axe checks the main pages in all seven themes (`a11y.spec.ts`, `themes-a11y.spec.ts`).
+10. **A kiosk display has no menu** but at its setup. Nobody stands at a wall display, and a stray tap must not change it (E.31 #14). The display follows its device until someone opens `/kiosk/setup` on it and chooses; the choice then stays with that browser, and a new token does not change it.
+
+**Not built:** a theme for an account or for everyone, a theme in a kiosk address, and themes of a site's own. Each would be a new decision.

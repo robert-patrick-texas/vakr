@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted 2026-10-21 (owner: SvelteKit, uPlot, ECharts, and TanStack, keeping FastAPI) |
+| Status | Accepted 2026-10-21 (owner: SvelteKit, uPlot, ECharts, and TanStack, keeping FastAPI). Amended 2026-12-21: themes (decision 22, the owner) |
 | Date | 2026-10-21 |
 | Supersedes | The presentation half of ADR-013 (Jinja templates, HTMX, ECharts as the time-series default). ADR-013's FastAPI and Textual parts stand. |
 | Decides | How the web UI is built, packaged, served, secured, typed, and tested; which chart and data libraries it uses |
-| Requirements | Blueprint 2 (web stack row), 8.18 (UI-001 to UI-017), 12, 15.4, 19.7 (WEB-T01 to WEB-T11), 27.4, 27.8 (M4); SEC-013, SEC-017, UI-011, UI-012, TOOLS-001, QG-008 |
+| Requirements | Blueprint 2 (web stack row), 8.18 (UI-001 to UI-018), 12, 15.4, 19.7 (WEB-T01 to WEB-T12), 27.4, 27.8 (M4); SEC-013, SEC-017, UI-011, UI-012, TOOLS-001, QG-008 |
 
 ## Context
 
@@ -76,6 +76,15 @@ The owner asked for an alternative: SvelteKit for the pages, keeping FastAPI; uP
 ### Performance (12.9)
 
 21. **What the budget measures.** The page shell is static, so 12.9's "first HTML within 1 second p95" is read as "the page's primary data is shown within 1 second p95". That includes the API answer, so the API's bounds (E.28, E.30) still decide it. The bounds for initial JS and CSS size, graph cards per page, and refresh intervals are in Appendix E.31.
+
+### Themes (UI-018, amendment of 2026-12-21)
+
+22. **Seven shared themes, from a pinned copy** (Appendix E.53).
+    * The files come from `texas2step-themes` and are kept whole and unchanged in `web/static/themes/`, with their sums and their source. The pages name colours, corners and fonts by the theme's variables alone, so a new theme needs no change in vakr.
+    * They are plain CSS and one script, not Svelte components, because tools with another framework use the same files.
+    * The script and the stylesheets are files of vakr's own origin in the page's head. So decision 12 holds, decision 13's policy does not change, and decision 21's budget counts them.
+    * The choice is kept in the browser's local storage under `vakr.theme`. No cookie is set, and nothing is stored on the server.
+    * Charts take their colours from the theme and draw again when it changes, inside decision 10's components.
 
 ## Consequences
 

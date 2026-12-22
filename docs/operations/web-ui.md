@@ -27,7 +27,7 @@ Sign in with a local account: `sudo vakr setup` creates the first admin, and `su
 
 ## Pages
 
-The bar at the top has every section, a search box, your name and role, the release, **Sign out**, and the theme button. The current section is underlined and announced as the current page.
+The bar at the top has every section, a search box, your name and role, the release, **Sign out**, and the theme button. The current section is marked, and announced as the current page.
 
 | Page | Address | What it shows |
 |---|---|---|

@@ -13,7 +13,6 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/test_bak_t01_restore.py
 """
 
-import shutil
 from contextlib import closing
 from datetime import UTC
 from pathlib import Path
@@ -22,7 +21,11 @@ from tests.contract import contract_auth_samples as a
 from tests.contract import contract_samples as s
 from tests.contract.contract_dashboards import dashboard
 from tests.contract.contract_keywords import keyword
-from tests.unit.adapters.sqlite.sqlite_testkit import manager, migrated_store
+from tests.unit.adapters.sqlite.sqlite_testkit import (
+    manager,
+    migrated_store,
+    restore_as_the_guide_says,
+)
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.app.collector.policy_audit import version_id
 from vakr.auth.audit import record
@@ -63,12 +66,7 @@ def test_bak_t01_a_restored_backup_keeps_users_keywords_policies_and_identity_hi
         stored = (uow.interfaces.get(iface.id), uow.audit.list_page(PageRequest(limit=10)).items)
     copy = manager(db).backup(tmp_path / "backups", UTC)
     store.close()
-    aside = tmp_path / "broken"  # the guide's restore: the old files aside, the copy in place
-    aside.mkdir()
-    for name in (METADATA_FILE, f"{METADATA_FILE}-wal", f"{METADATA_FILE}-shm"):
-        if (tmp_path / name).exists():
-            shutil.move(tmp_path / name, aside / name)
-    shutil.copyfile(copy, db)
+    restore_as_the_guide_says(copy, db)
     restored = SqliteMetadataStore(db)
     with closing(restored), sqlite_uow_factory(restored)() as uow:
         assert uow.users.get(user.id) == user

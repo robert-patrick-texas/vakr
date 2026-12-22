@@ -28,7 +28,9 @@ decision controls.
 	});
 	const trail = new CursorTrail();
 	const query = createQuery(() => reviewsQuery(device, trail.cursor));
-	const shown = $derived(pageState(query, { isEmpty: (d) => d.items.length === 0 }));
+	const isEmpty = (d: { items: unknown[] }) => d.items.length === 0;
+	$effect(() => trail.leaveEmpty(query, isEmpty));
+	const shown = $derived(pageState(query, { isEmpty }));
 </script>
 
 <svelte:head><title>Identity reviews · vakr</title></svelte:head>

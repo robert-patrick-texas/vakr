@@ -44,8 +44,8 @@ test('META-001, ADR-038: a stack shows its members and marks the one difference'
 	await expect(two).toContainText('Differs');
 	await expect(two).toContainText('(hirdir: FOC0000Z102)');
 	await expect(members.getByText('Differs')).toHaveCount(1);
-	await expect(part.getByTestId('hardware-system')).toContainText('stack-1.example.net');
-	// The Summary shows the same stored system group, as text (DISC-004, E.52).
+	// The Summary alone shows the stored system group, as text (DISC-004, E.52, E.55 #18).
+	await expect(part).not.toContainText('stack-1.example.net');
 	const summary = page.getByTestId('device-facts');
 	await expect(summary.locator('dt:text-is("System name") + dd')).toHaveText('stack-1.example.net');
 	await expect(summary.locator('dt:text-is("Object ID") + dd')).toHaveText(
@@ -71,10 +71,8 @@ test('DISC-008: a device with no ENTITY-MIB shows a dash and the reason, never a
 	await expect(compare.locator('[data-row="Vendor"] td').first()).toHaveText('Cisco');
 	await expect(compare.locator('[data-row="Members"]')).toContainText('—');
 	await expect(page.getByTestId('hardware-members')).toHaveCount(0);
-	const contact = page.getByTestId('hardware-system').locator('dt:text-is("Contact") + dd');
-	await expect(contact).toHaveText('— (not found)');
-	const summary = page.getByTestId('device-facts').locator('dt:text-is("Contact") + dd');
-	await expect(summary).toHaveText('— (not found)'); // the Summary gives the same reason (E.52)
+	const contact = page.getByTestId('device-facts').locator('dt:text-is("Contact") + dd');
+	await expect(contact).toHaveText('— (not found)'); // the Summary gives the reason too (E.52)
 	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['edge-a']}`);
 	await settled(page);
 	await expect(page.getByTestId('hardware-compare').locator('[data-row="PID"]')).toContainText(

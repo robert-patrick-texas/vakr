@@ -65,6 +65,10 @@ install_python() {
         "$lib"/{tcl,tk,itcl,thread}* "$lib"/lib{tcl,tk}* "$lib/pkgconfig" "$lib"/libpython3* \
         "$stdlib"/config-"$PYVER"-* "$OPT/python/include" "$stdlib"/site-packages/pip* \
         "$OPT/python/bin"/{idle,pip,pydoc}* "$OPT/python/bin"/python*-config
+    # Parts that vakr never uses, each with a project of its own inside (E.55 #12):
+    # _dbm holds Berkeley DB, _uuid holds libuuid (Python's uuid works without it),
+    # and ensurepip holds pip. No -f: a part that moved stops the build.
+    rm -r "/opt/vakr/python/lib/python${PYVER:?}"/{lib-dynload/_dbm.*,lib-dynload/_uuid.*,ensurepip}
     "$PY" --version
 }
 
@@ -167,13 +171,15 @@ install_web() {
 write_sbom() {
     # The release's SBOM (SEC-017, QG-011), a release asset beside the package:
     # the venv's Python packages, each licence read from its metadata and held
-    # to packaging/licenses.json (QG-008), and the npm packages the web UI
-    # bundles. Its date is SOURCE_DATE_EPOCH, so builds of one commit match.
+    # to packaging/licenses.json (QG-008), the npm packages the web UI
+    # bundles, and with --runtime the packaged interpreter and its libraries,
+    # as it states them itself. Its date is SOURCE_DATE_EPOCH, so builds of
+    # one commit match.
     log "writing the SBOM (CycloneDX JSON)"
     # With the project, so the export holds vakr's own dependency links.
     uv export "${SHIPPED[@]}" --format cyclonedx1.5 -o /build/python.cdx.json
     (cd web && npm sbom --package-lock-only --sbom-format cyclonedx) >/build/web.cdx.json
-    "$OPT/venv/bin/python3" tools/sbom/sbom.py build --python-bom /build/python.cdx.json \
+    "$OPT/venv/bin/python3" tools/sbom/sbom.py build --runtime --python-bom /build/python.cdx.json \
         --npm-bom /build/web.cdx.json --npm-bundled web/build/vakr-web.json \
         --policy packaging/licenses.json --copyright packaging/copyright \
         --name vakr --version "$VAKR_VERSION" --license Apache-2.0 \

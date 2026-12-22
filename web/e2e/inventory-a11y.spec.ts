@@ -47,6 +47,10 @@ for (const scheme of ['light', 'dark'] as const) {
 		await settled(page);
 		await page.getByLabel('Select access2').check();
 		await scan('/devices (selected)');
+		await page.getByLabel('Search', { exact: true }).fill('no such device');
+		await page.getByRole('button', { name: 'Apply', exact: true }).click();
+		await expect(page.getByTestId('selected-away')).toContainText('access2'); // E.55 #16
+		await scan('/devices (selected, not in the list)');
 		expect(found).toEqual([]);
 	});
 }

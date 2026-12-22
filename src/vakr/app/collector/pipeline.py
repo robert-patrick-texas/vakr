@@ -61,7 +61,7 @@ def flatten(result: PollResult) -> list[Observation]:
             _LOG.error(
                 "dropped a %s that is not an observation",
                 type(item).__name__,
-                extra={"event_id": "collector.bad_observation"},
+                extra={"event_id": "collector.bad_observation", "poll_id": result.poll.poll_id},
             )
             continue
         found.append(item)  # ty: ignore[invalid-argument-type]

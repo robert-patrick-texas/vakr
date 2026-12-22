@@ -427,7 +427,11 @@ def test_reload_refuses_an_invalid_candidate_and_applies_a_valid_one(
             raise ValueError("bad policy")
 
         monkeypatch.setattr(inventory_seam, "INVENTORY_RELOAD", refuse)
-        assert await service.reload()  # collection goes on with the previous policy
+        config.write_text(config.read_text().replace("probes = 3", "probes = 4"))
+        running = service.parts.config
+        assert not await service.reload()  # collection goes on with all it had (CFG-003)
+        assert service.parts.config is running
+        assert service.icmp_step.collector.settings.probes == 3
         await parts.spool.close()
         await parts.close()
 
@@ -632,8 +636,11 @@ def test_identity_survives_and_conflicts_are_refused(tmp_path: Path) -> None:
     assert resolve_identity(uow, other, "east", "east").id == first.id  # adopted by name
     stranger = {"format": "vakr-collector-identity", "collector_id": str(uuid4())}
     save_checkpoint(stranger, identity_path(other))
-    with pytest.raises(IdentityConflictError):
+    with pytest.raises(IdentityConflictError, match=r"if you restored .*collector/identity\.json"):
         resolve_identity(uow, other, "east", "east")
+    identity_path(other).unlink()  # the way back that the message names (E.55 #22)
+    assert resolve_identity(uow, other, "east", "east").id == first.id
+    save_checkpoint(stranger, identity_path(other))
     identity_path(other).write_text("{}")
     with pytest.raises(ValueError, match="identity file"):
         resolve_identity(uow, other, "east", "east")

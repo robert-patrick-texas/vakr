@@ -36,6 +36,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from vakr.domain.ids import PollId
 from vakr.domain.polls import TROUBLED
 
 _LOG = logging.getLogger("vakr.collector")
@@ -248,12 +249,13 @@ class TracebackGate:
         return True
 
 
-def log_traceback(kind: str, device: str, exc: BaseException) -> None:
+def log_traceback(kind: str, device: str, poll_id: PollId, exc: BaseException) -> None:
     """Log a step's traceback as message text, so the redaction filter masks secrets in it.
 
     Args:
         kind: Step and exception type.
         device: The device's name.
+        poll_id: The poll whose step raised.
         exc: The exception.
 
     Returns:
@@ -264,4 +266,4 @@ def log_traceback(kind: str, device: str, exc: BaseException) -> None:
     """
     text = "".join(traceback.format_exception(exc)).rstrip()
     _LOG.error("%s on %s; traceback, once an hour for this kind: %s", kind, device, text,
-               extra={"event_id": "collector.step_failed"})  # fmt: skip
+               extra={"event_id": "collector.step_failed", "poll_id": poll_id})  # fmt: skip

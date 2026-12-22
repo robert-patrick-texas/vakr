@@ -118,7 +118,7 @@ A theme changes how the pages look: the colours, the type and the corners. It ne
 - Graph ranges are a group of buttons; the chosen one is marked pressed.
 - Each graph has a text description, a table of exact values, and the point-by-point slider.
 - On a narrow screen, such as a phone, no page scrolls sideways. A table wider than the screen scrolls in its own box, which **Tab** reaches and the arrow keys scroll.
-- After a save, a retirement, or a change to many devices, the focus goes to the message that says what happened, or to the next control. It never falls back to the top of the page.
+- After a save, a retirement, or a change to many devices or interfaces, the focus goes to the message that says what happened, or to the next control. It never falls back to the top of the page.
 - The theme button says what is chosen ("Theme: Texas"). **Down arrow** opens its menu, the arrow keys move in it, **Enter** chooses, and **Escape** closes it.
 - Statuses are read as words ("Down", "Unknown — collector unavailable"); the icons are decorative.
 - With "reduce motion" set in the operating system, nothing animates.
@@ -174,7 +174,7 @@ An admin adds a region with **Sites** → **Add a region**, and changes, moves, 
 
 ## Moving and retiring many devices
 
-On **Devices**, an operator or an admin ticks devices (or **Select all on this page**); the selection lasts across pages and filters. **Set state** gives them one state: Active, Maintenance, Ping (ICMP only) or Disabled ([device states](inventory.md#device-states)). It works on every device, also one from `inventory.toml` or hirdir; the source's stricter state still counts. An admin also has **Move to site**, which gives every selected device one site or no site, and **Retire**, which retires them after one more confirmation. One change covers up to 500 devices and is all or nothing: if a move or a retirement names a device that `inventory.toml` or hirdir manages, or any device fails its checks, nothing changes and the page names those devices. To empty a site before you retire it, open its **Edit** page and follow **Show these devices**.
+On **Devices**, an operator or an admin ticks devices (or **Select all on this page**); the selection lasts across pages and filters, and the panel names the selected devices that the list does not show. **Set state** gives them one state: Active, Maintenance, Ping (ICMP only) or Disabled ([device states](inventory.md#device-states)). It works on every device, also one from `inventory.toml` or hirdir; the source's stricter state still counts. An admin also has **Move to site**, which gives every selected device one site or no site, and **Retire**, which retires them after one more confirmation. One change covers up to 500 devices and is all or nothing: if a move or a retirement names a device that `inventory.toml` or hirdir manages, or any device fails its checks, nothing changes and the page names those devices. The panel stays when a change empties the list, and says what the change did. When a change empties the last page of a longer list, the page before it shows. To empty a site before you retire it, open its **Edit** page and follow **Show these devices**.
 
 **State** on a device's page shows what counts, such as "Disabled (by hirdir)", vakr's own state, and the source's state. An operator or an admin sets vakr's state there.
 
@@ -198,7 +198,7 @@ The circuit's fields describe the circuit on this interface:
 - **Rates** are 0.01 to 10,000,000 Mb/s, with two decimals at most.
 - **Utilization** in each direction is measured against the first of these that is set: the capacity override, the circuit's rate in that direction, the circuit port speed, then the speed the device reports. Every page names the one it used. Lists, WAN circuits, and rankings show two capacities, **in** and **out**, when they differ. Use over 100% in either direction has the mark **▲ Over capacity** in its row. It is no alarm: it changes no state.
 
-To work through the interfaces nobody has classified, open **Interfaces**, tick **Only not yet classified**, select the rows (or **Select all on this page**), name the vakr tags to add or remove, and choose **Apply**. One change covers up to 500 interfaces and is all or nothing: if `inventory.toml` governs any of them, nothing changes and the page names them. Tagged interfaces leave the "not yet classified" list. The same filter is under **Show other interfaces** on each device's page.
+To work through the interfaces nobody has classified, open **Interfaces**, tick **Only not yet classified**, select the rows (or **Select all on this page**), name the vakr tags to add or remove, and choose **Apply**. One change covers up to 500 interfaces and is all or nothing: if `inventory.toml` governs any of them, nothing changes and the page names them. Tagged interfaces leave the "not yet classified" list; when none is left, the panel still says what you did. The same filter is under **Show other interfaces** on each device's page.
 
 ### A device's interfaces
 
@@ -219,11 +219,10 @@ The **Hardware** part of a device's page shows what the device reports, beside w
 - **A stack** is a device that reports more than one switch. A Catalyst 9300 alone is single, though it reports a stack entry. The form is compared only where hirdir records a single device or a stack.
 - **Stack members** is a table of each switch: its number, role, state, model, serial number, and whether it is the active switch. A member is part of the device, never a device of its own.
 - **Stack ports** is a table of each stack port of a Cisco stack: its switch, its name, and its state (`up`, `down` or `forced_down`). The device names a stack port only by its `ifIndex`. vakr shows the name of the interface that had that `ifIndex` at the last discovery, else "ifIndex" and the number. The switch comes from the name, such as 1 for `StackPort1/1`; a name without a switch number shows none.
-- **System** shows the system group: name, description, object ID, contact and location.
 - **Changes** lists what the device reported differently at a later discovery, newest first: when, the set, the object, the row, the value before and after, and what read it. "—" alone means no value: it appeared or went. The newest 10 show at first; **Show all** shows every change that vakr keeps, up to 200 for each device. A device that changed nothing says "None yet." The list is read again when the page shows a new discovery, not every 30 s.
 - **A missing value** shows "—" and a short reason: **not read yet**, **not supported**, **read failed**, **left blank** or **not found**. It is never an empty cell or a zero.
 
-The page shows the text a device reports as plain text only. `vakr device hardware DEVICE` prints the same on the node, and `--history` prints the changes ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)).
+The page shows the text a device reports as plain text only. The system name, description, object ID, contact and location are in the page's **Summary**, each on one line of at most 255 characters. `vakr device hardware DEVICE` prints all of it on the node, with the whole values, and `--history` prints the changes ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)).
 
 ## Kiosk displays
 

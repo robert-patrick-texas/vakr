@@ -143,6 +143,9 @@ test('E.37, META-008: bulk moves and retirements are all or nothing', async ({ p
 	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-a`) })).toContainText('Austin');
 	// A device inventory.toml manages refuses the whole change; nothing moves.
 	await page.getByLabel(`Select ${prefix}-a`).check();
+	await listDevices(page, `${prefix}-none`); // an empty list keeps the selection (E.55 #16)
+	await expect(page.getByText('No device matches these filters.')).toBeVisible();
+	await expect(status).toContainText('1 selected');
 	await listDevices(page, 'edge-b');
 	await page.getByLabel('Select edge-b').check();
 	await expect(status).toContainText('2 selected');
@@ -157,8 +160,10 @@ test('E.37, META-008: bulk moves and retirements are all or nothing', async ({ p
 	await page.getByLabel('Select all 2 on this page').check();
 	await page.getByRole('button', { name: 'Retire 2' }).click();
 	await page.getByRole('button', { name: 'Yes, retire 2 device(s)' }).click();
-	await expect(status).toContainText('Retired 2 device(s)');
+	// The change emptied the list, and the panel still says what it did (E.55 #16).
 	await expect(page.getByText('No device matches these filters.')).toBeVisible();
+	await expect(status).toContainText('0 selected. Retired 2 device(s)');
+	await expect(status).toBeFocused();
 });
 
 test('E.44, META-025: Set state gives the selected devices one state', async ({
@@ -187,8 +192,8 @@ test('E.44, META-025: Set state gives the selected devices one state', async ({
 	await page.getByLabel('Select all 2 on this page').check();
 	await page.getByLabel('Set state').selectOption('Active');
 	await page.getByRole('button', { name: 'Set 2' }).click();
-	await expect(status).toContainText('Set 2 device(s) to Active');
 	await expect(page.getByText('No device matches these filters.')).toBeVisible();
+	await expect(status).toContainText('Set 2 device(s) to Active'); // on an empty list (E.55 #16)
 	// Leave the devices retired for the specs that follow.
 	await page.getByLabel('Admin state').selectOption('');
 	await settled(page);

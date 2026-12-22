@@ -34,6 +34,9 @@ The rules, in the order ``DiscoveryRunner`` applies them:
    device's stored reads, which the primary's collector reads at its start
    (``discovery_start``, E.48 #7): so a change made while the collector was
    stopped is rule 5 too.
+6. **A changed interval**, the device's own or the default at a reload, puts
+   the device on the grid of its new interval (rule 4) at once, spread over it.
+   A device whose discoveries fail keeps its next try (rule 1).
 
 Outcomes are kept in memory only. After a restart the grid and the
 first-discovery spread take over again.
@@ -42,6 +45,7 @@ Dependencies:
     math: Ceiling division for the next slot.
     vakr.scheduler.hashing: The E.11 hash.
     vakr.policy.settings: The E.18 ``discovery_interval`` limits.
+    vakr.collectors.snmp.config: ``snmp.rediscovery_interval``.
 
 Safety:
     Pure.
@@ -57,6 +61,7 @@ import math
 from dataclasses import dataclass
 from uuid import UUID
 
+from vakr.collectors.snmp.config import SnmpConfig
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.inventory import Device
 from vakr.policy.settings import SETTING_LIMITS
@@ -132,12 +137,12 @@ def clamp_discovery_interval(seconds: int) -> int:
     return min(max(seconds, MIN_DISCOVERY_S), MAX_DISCOVERY_S)
 
 
-def discovery_interval_s(device: Device, default_s: float) -> int:
+def discovery_interval_s(device: Device, config: SnmpConfig | None) -> int:
     """Return a device's rediscovery interval (DISC-002).
 
     Args:
         device: The device; ``discovery_interval_s`` overrides the default.
-        default_s: ``snmp.rediscovery_interval`` in seconds.
+        config: ``[snmp]``, for ``snmp.rediscovery_interval``; ``None`` for its default.
 
     Returns:
         int: Whole seconds, clamped to E.18.
@@ -145,6 +150,9 @@ def discovery_interval_s(device: Device, default_s: float) -> int:
     Raises:
         None
     """
+    default_s = DEFAULT_REDISCOVERY_S
+    if config is not None:
+        default_s = config.rediscovery_interval.total_seconds()
     return clamp_discovery_interval(device.discovery_interval_s or round(default_s))
 
 

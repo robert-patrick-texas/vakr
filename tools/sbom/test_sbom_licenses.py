@@ -274,6 +274,7 @@ def test_qg_008_allow_list_file_is_validated(tmp_path: Path) -> None:
     entry = {"licence": "BSD-3-Clause", "metadata": "BSD"}
     path.write_text(json.dumps({"shipped": ["MIT"], "declared": {"a": "MIT", "b": entry}}))
     policy = load_policy(path)
+    assert policy.runtime == {}
     assert (policy.declared, policy.said) == ({"a": "MIT", "b": "BSD-3-Clause"}, {"b": "BSD"})
     for bad in [
         "[]",
@@ -281,6 +282,8 @@ def test_qg_008_allow_list_file_is_validated(tmp_path: Path) -> None:
         '{"shipped": [], "tools": [], "declared": []}',
         '{"shipped": [], "declared": {"b": {"licence": "MIT"}}}',
         '{"shipped": [], "declared": {"b": {"licence": "MIT", "metadata": ""}}}',
+        '{"shipped": [], "runtime": ["zlib"]}',
+        '{"shipped": [], "runtime": {"zlib": "zlib License"}}',
         "{",
     ]:
         path.write_text(bad)

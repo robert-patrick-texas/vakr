@@ -15,6 +15,7 @@ Example:
     2
 """
 
+import shutil
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -136,6 +137,29 @@ def migrated_store(path: Path, settings: SqliteSettings | None = None) -> Sqlite
     """
     metadata_migrations(path).migrate()
     return SqliteMetadataStore(path) if settings is None else SqliteMetadataStore(path, settings)
+
+
+def restore_as_the_guide_says(copy: Path, db: Path) -> None:
+    """Restore a backup by the steps of ``docs/operations/database.md#restore``.
+
+    The old file and its WAL go aside, and the copy takes their place.
+
+    Args:
+        copy: The backup.
+        db: The database file, whose store is closed.
+
+    Returns:
+        None
+
+    Raises:
+        OSError: If a file cannot be moved or copied.
+    """
+    aside = db.parent / "broken"
+    aside.mkdir()
+    for name in (db.name, f"{db.name}-wal", f"{db.name}-shm"):
+        if (db.parent / name).exists():
+            shutil.move(db.parent / name, aside / name)
+    shutil.copyfile(copy, db)
 
 
 def factory(store: SqliteMetadataStore) -> MetadataUnitOfWorkFactory:

@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from vakr.app.collector.problems import ProblemList
 from vakr.app.collector.trouble import FaultPeriod, TracebackGate, log_traceback
 from vakr.domain.enums import CollectorState
+from vakr.domain.ids import PollId
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.clock import SystemClock
 from vakr.scheduler.steps import PollContext
@@ -97,7 +98,9 @@ class FaultTally:
         if device:
             self.problems.add(self.now_us(), device, reason)
 
-    def device_fault(self, kind: str, device: str, detail: str = "") -> None:
+    def device_fault(
+        self, kind: str, device: str, detail: str = "", poll_id: PollId | None = None
+    ) -> None:
         """Count a device-side problem: logged and listed, but the collector stays healthy.
 
         Args:
@@ -105,6 +108,7 @@ class FaultTally:
             device: The device's name.
             detail: Why, such as the value that can't be stored; logged once
                 an hour for its kind, so the operator sees what the device sent.
+            poll_id: The poll that ``detail`` is about, for that log line.
 
         Returns:
             None
@@ -116,7 +120,8 @@ class FaultTally:
         self.problems.add(self.now_us(), device, kind)
         if detail and self.gate.due(kind, self.monotonic()):
             _LOG.warning("%s on %s, once an hour for this kind: %s", kind, device, detail,
-                         extra={"event_id": "collector.sample_dropped"})  # fmt: skip
+                         extra={"event_id": "collector.sample_dropped",
+                                "poll_id": poll_id})  # fmt: skip
 
     def step_error(self, phase: str, ctx: PollContext, exc: Exception) -> None:
         """Count a step that raised, and log its traceback once an hour for its kind.
@@ -136,7 +141,7 @@ class FaultTally:
         self.period.add(kind, device)
         self.problems.add(self.now_us(), device, kind)
         if self.gate.due(kind, self.monotonic()):
-            log_traceback(kind, device, exc)
+            log_traceback(kind, device, ctx.poll_id, exc)
 
     def take_period(self) -> FaultPeriod:
         """Return and reset the failures counted since the last call.

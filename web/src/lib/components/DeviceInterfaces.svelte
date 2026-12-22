@@ -101,6 +101,11 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		enabled: view === 'graphs'
 	}));
 	const isEmpty = (d: { rows: unknown[] }) => d.rows.length === 0;
+	const shown = $derived(
+		[primary, rest, ignored].flatMap((q) => q.data?.rows ?? []).map((r) => r.ref.interface_id)
+	);
+	$effect(() => other.leaveEmpty(rest, isEmpty));
+	$effect(() => ignoredTrail.leaveEmpty(ignored, isEmpty));
 </script>
 
 {#snippet section(rows: InterfaceListRow[], caption: string)}
@@ -130,7 +135,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 
 {#if view === 'table'}
 	{#if admin}
-		<InterfaceTierActions {deviceId} {selected} {labels} onClear={() => (selected = [])} />
+		<InterfaceTierActions {deviceId} {selected} {labels} {shown} onClear={() => (selected = [])} />
 	{/if}
 	{#if orderer}
 		<InterfaceOrderActions

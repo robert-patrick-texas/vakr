@@ -7,6 +7,11 @@ the stable event ID (``journalctl -u vakr-collector | grep
 
     <4>[discovery.no_result] vakr.app.collector.discovery: discovery of core1 got ...
 
+A line about one poll names the poll before its message (E.55), so it stands
+in the same place however long the message is:
+
+    <3>[collector.step_failed] vakr.collector: poll 0190a3c4-...: snmp_stage2 ...
+
 journald adds the timestamp and unit. A ``RedactingFilter`` on the handler
 removes any loaded secret from every line as a second line of defence
 (SEC-003); first-line defence is that no code formats a secret at all.
@@ -41,13 +46,13 @@ PRIORITIES = {
 
 
 class JournalFormatter(logging.Formatter):
-    """Formats ``<priority>[event_id] logger: message`` lines."""
+    """Formats ``<priority>[event_id] logger: [poll ID: ]message`` lines."""
 
     def format(self, record: logging.LogRecord) -> str:
         """Render one record as a single journald line.
 
         Args:
-            record: The log record; ``event_id`` comes from ``extra``.
+            record: The log record; ``event_id`` and ``poll_id`` come from ``extra``.
 
         Returns:
             str: The line; newlines in the message are flattened.
@@ -57,7 +62,8 @@ class JournalFormatter(logging.Formatter):
         """
         priority = PRIORITIES.get(record.levelno, 6)
         event = getattr(record, "event_id", None) or "log"
-        text = record.getMessage()
+        poll = getattr(record, "poll_id", None)
+        text = record.getMessage() if poll is None else f"poll {poll}: {record.getMessage()}"
         if record.exc_info and record.exc_info[0] is not None:
             text += f" ({record.exc_info[0].__name__})"  # type only: tracebacks may quote values
         return f"<{priority}>[{event}] {record.name}: {text}".replace("\n", " | ")

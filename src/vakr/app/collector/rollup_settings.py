@@ -51,15 +51,16 @@ class RollupSettings:
     """The job's bounds (Appendix E.10). Immutable.
 
     Attributes:
-        fallback_interval_s: ``polling.default_interval``; sets the expected
-            count of a device with no poll record in the schedule lookback.
+        fallback_interval_s: Gives ``polling.default_interval``, read at each
+            bucket so a reload counts; sets the expected count of a device
+            with no poll record in the schedule lookback.
         max_buckets: Buckets per pass.
         budget_s: Seconds per pass; the bucket in progress finishes.
         page_limit: Subjects per read.
         settle: How long after its end a bucket is complete.
     """
 
-    fallback_interval_s: int = 60
+    fallback_interval_s: Callable[[], int] = lambda: 60
     max_buckets: int = MAX_BUCKETS_PER_PASS
     budget_s: float = PASS_BUDGET_S
     page_limit: int = MAX_PAGE_LIMIT

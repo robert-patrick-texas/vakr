@@ -14,7 +14,8 @@ retires them after one more confirmation. One change covers at most 500
 devices and is all or nothing: when a move or a retirement names a device that
 `inventory.toml` or hirdir manages, or any device fails its checks, nothing
 changes and the refusal names the devices. A selection lasts across pages
-until it is applied or cleared. Retired sites are not offered. Requests carry
+until it is applied or cleared, and the panel names the devices of it that the
+list does not show (E.55 #16). Retired sites are not offered. Requests carry
 the CSRF token and are never retried. Each press leaves the keyboard on what it
 brought: the question, the outcome, or the refusal (UI-011).
 
@@ -31,6 +32,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
 	import { sentences } from '#lib/format/sentences.ts';
+	import SelectedAway from './SelectedAway.svelte';
 
 	/** Devices one change may name (E.37). */
 	const MAX = 500;
@@ -59,7 +61,9 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	const open = $derived(options.value.sites.filter((s) => !s.retired));
 	let target = $state('');
 	let chosen = $state<SettableState | ''>('');
-	let asking = $state(false);
+	/** The selection that "Yes, retire" asks about; any other selection is asked about again. */
+	let askedFor = $state.raw<string[] | null>(null);
+	const asking = $derived(askedFor === selected);
 	let outcome = $state<string | null>(null);
 	let refused = $state<{ summary: string; which: string[] } | null>(null);
 	const allOnPage = $derived(rows.length > 0 && rows.every((r) => selected.includes(r.device_id)));
@@ -86,8 +90,14 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	 * @param on - Whether to ask.
 	 */
 	function ask(on: boolean): void {
-		asking = on;
+		askedFor = on ? selected : null;
 		void focusOn(on ? 'bulk-retire-yes' : 'bulk-retire-ask');
+	}
+
+	/** Clear the selection. That disables the button pressed, so the count takes the focus. */
+	function clear(): void {
+		onClear();
+		void focusOn('bulk-devices-status');
 	}
 
 	/**
@@ -97,14 +107,12 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	 */
 	function done(said: string): void {
 		refused = null;
-		asking = false;
 		outcome = said;
 		announce(said);
 		for (const key of ['devices', 'device', 'device-record', 'site-record']) {
 			void client.invalidateQueries({ queryKey: [key] });
 		}
-		onClear();
-		void focusOn('bulk-devices-status');
+		clear();
 	}
 
 	/**
@@ -119,7 +127,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 		const summary = invalid ? 'Correct the problems below, then try again.' : r.summary;
 		refused = { summary, which };
 		outcome = null;
-		asking = false;
+		askedFor = null;
 		announce(summary);
 		void focusOn('bulk-devices-refused');
 	}
@@ -228,7 +236,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 				Retire {selected.length}
 			</button>
 		{/if}
-		<button type="button" onclick={onClear} disabled={selected.length === 0}>
+		<button type="button" onclick={clear} disabled={selected.length === 0}>
 			Clear selection
 		</button>
 	</form>
@@ -241,6 +249,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
+	<SelectedAway {selected} {labels} shown={rows.map((r) => r.device_id)} />
 	{#if refused}
 		<div id="bulk-devices-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not changed.</strong>

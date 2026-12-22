@@ -238,17 +238,24 @@ test('META-013: bulk tagging works through the interfaces not yet classified', a
 	await expect(page.getByLabel('Only not yet classified')).toBeChecked();
 	await page.getByLabel('Select all 2 on this page').check();
 	await expect(page.getByTestId('bulk-status')).toContainText('2 selected');
+	// A refused tag names its box and the reason, and takes the focus (E.55 #20, #21).
+	const alert = page.getByRole('alert');
+	await page.getByLabel('Tags to add').fill('e2e bulk');
+	await page.getByRole('button', { name: 'Apply to 2' }).click();
+	await expect(alert).toContainText("Not tagged. Tags to add: 'e2e bulk': use 1-64 letters");
+	await expect(alert).toBeFocused();
 	await page.getByLabel('Tags to add').fill('e2e-bulk');
 	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interface(s)');
+	// The change emptied the list, and the panel still says what it did (E.55 #16).
 	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
+	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interface(s)');
+	await expect(page.getByTestId('bulk-status')).toBeFocused();
 	await page.goto('/interfaces?search=edge-b');
 	await settled(page);
 	await page.getByLabel('Select edge-b Gi0/0/0').check();
 	await page.getByLabel('Select edge-b Gi0/0/1').check();
 	await page.getByLabel('Tags to add').fill('e2e-bulk');
 	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	const alert = page.getByRole('alert');
 	await expect(alert).toContainText('inventory.toml');
 	await expect(alert).toContainText('Managed by a file: edge-b Gi0/0/1');
 	await retag(request, ids, 'e2e-bulk', false);

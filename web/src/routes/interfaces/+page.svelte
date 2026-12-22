@@ -7,7 +7,9 @@ is chosen. Filters, sort, and page size live in the URL, and links to an
 interface keep them, so Back returns to the same filtered list. Pages are
 the API's (at most 500 rows, E.19); nothing loads every interface. Admins
 can select interfaces and add or remove vakr tags on them at once, with
-"Only not yet classified" narrowing the list to what is left (META-013).
+"Only not yet classified" narrowing the list to what is left (META-013). From the
+first selection the panel stays, so it says what a change did when that change
+empties the list (E.55 #16).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -41,9 +43,11 @@ can select interfaces and add or remove vakr tags on them at once, with
 	});
 
 	const query = createQuery(() => interfacesQuery({ ...filters, cursor: trail.cursor }));
+	const isEmpty = (d: { rows: unknown[] }) => d.rows.length === 0;
+	$effect(() => trail.leaveEmpty(query, isEmpty));
 	const shown = $derived(
 		pageState(query, {
-			isEmpty: (d) => d.rows.length === 0,
+			isEmpty,
 			partial: (d) => [
 				...(d.telemetry.value === 'ok'
 					? []
@@ -53,7 +57,10 @@ can select interfaces and add or remove vakr tags on them at once, with
 		})
 	);
 
+	const rows = $derived(query.data?.rows ?? []);
 	let selected = $state<string[]>([]);
+	/** Whether a row was ever selected: from then on the panel stays (E.55 #16). */
+	let used = $state(false);
 	const labels: Record<string, string> = {};
 
 	/**
@@ -65,6 +72,7 @@ can select interfaces and add or remove vakr tags on them at once, with
 	function select(row: InterfaceListRow, on: boolean): void {
 		const id = row.ref.interface_id;
 		labels[id] = `${row.ref.device} ${row.ref.name}`;
+		used = true;
 		selected = on ? [...new Set([...selected, id])] : selected.filter((s) => s !== id);
 	}
 
@@ -84,18 +92,19 @@ can select interfaces and add or remove vakr tags on them at once, with
 <h1>Interfaces</h1>
 <AddressNotice read={filters} />
 <InterfaceFilters {filters} options={options.value} onChange={apply} classify />
+<!-- Outside PageStatus, which shows no content for an empty list. -->
+{#if isAdmin() && (rows.length > 0 || used)}
+	<BulkTag
+		{rows}
+		{selected}
+		{labels}
+		onSelectPage={(on) => rows.forEach((r) => select(r, on))}
+		onClear={() => (selected = [])}
+	/>
+{/if}
 <PageStatus state={shown} label="Interfaces" emptyText="No interface matches these filters.">
 	{#snippet children(d)}
 		<p class="muted">Current values from position {d.position}.</p>
-		{#if isAdmin()}
-			<BulkTag
-				rows={d.rows}
-				{selected}
-				{labels}
-				onSelectPage={(on) => d.rows.forEach((r) => select(r, on))}
-				onClear={() => (selected = [])}
-			/>
-		{/if}
 		<InterfaceTable
 			rows={d.rows}
 			showDevice

@@ -202,7 +202,7 @@ class RollupJob:
             StorageError: If the database is unavailable.
         """
         span, window = (start, ROLLUP_BUCKET_SECONDS), TimeWindow(start, start + _width())
-        fallback = self._settings.fallback_interval_s
+        fallback = self._settings.fallback_interval_s()
         schedules: dict[tuple[UUID, UUID], PollSlot | None] = {}
         buckets: list[RollupBucket] = []
         thin = 0
@@ -270,6 +270,6 @@ def collector_job(parts: CollectorParts, clock: Clock, ingester: Ingester) -> Ro
     Raises:
         None
     """
-    settings = RollupSettings(fallback_interval_s=parts.scheduler.defaults.interval_s)
+    settings = RollupSettings(fallback_interval_s=lambda: parts.scheduler.defaults.interval_s)
     return RollupJob(parts.telemetry.rollup_source, parts.telemetry.rollups, settings,
                      monotonic=clock.monotonic, pending=spool_pending(ingester))  # fmt: skip

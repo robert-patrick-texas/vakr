@@ -1,5 +1,5 @@
 {
-	"about": "The one licence allow list of vakr's packages (QG-008, Appendix E.52). web/scripts/check-licenses.js and tools/sbom read it. 'shipped': licences a package the .deb ships may carry, Python or npm. 'tools': licences also allowed for build and test tools, which are never shipped. 'declared': the licence of a shipped Python package whose metadata names none that the check can read, read from its licence file by a person. A value of {licence, metadata} also records what the metadata says, such as 'BSD'; the check refuses an entry once the metadata says something else.",
+	"about": "The one licence allow list of vakr's packages (QG-008, Appendix E.52). web/scripts/check-licenses.js and tools/sbom read it. 'shipped': licences a package the .deb ships may carry, Python or npm. 'tools': licences also allowed for build and test tools, which are never shipped. 'declared': the licence of a shipped Python package whose metadata names none that the check can read, read from its licence file by a person. A value of {licence, metadata} also records what the metadata says, such as 'BSD'; the check refuses an entry once the metadata says something else. 'runtime': the bundled CPython and each library linked into it, with the licence a person read in that project's own files (Appendix E.55); it widens no other list, and the package build stops on a part with no entry.",
 	"shipped": ["0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MIT-0", "PSF-2.0"],
 	"tools": [
 		"BlueOak-1.0.0",
@@ -12,5 +12,19 @@
 	],
 	"declared": {
 		"pysnmp": "BSD-2-Clause"
+	},
+	"runtime": {
+		"bzip2": "bzip2-1.0.6",
+		"cpython": "Python-2.0.1",
+		"expat": "MIT",
+		"libedit": "BSD-3-Clause AND BSD-2-Clause AND ISC",
+		"libffi": "MIT",
+		"mpdecimal": "BSD-2-Clause",
+		"ncurses": "X11-distribute-modifications-variant",
+		"openssl": "Apache-2.0",
+		"sqlite": "blessing",
+		"xz": "0BSD",
+		"zlib": "Zlib",
+		"zstd": "(BSD-3-Clause OR GPL-2.0-only) AND MIT"
 	}
 }

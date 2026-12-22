@@ -1,10 +1,10 @@
 <!--
 @component
 A device's hardware on its page (ADR-038, META-001, DISC-008): what the device reports beside
-what hirdir declares, each difference marked, a stack's members and stack ports as tables, the
-system group, and the changes (E.46 #64). A missing value shows "—" and a short reason, never an
-empty cell. A stack port is named by the interface that has its ifIndex in the last discovery,
-for display only, else "ifIndex N" (E.46 #65).
+what hirdir declares, each difference marked, a stack's members and stack ports as tables, and
+the changes (E.46 #64). The system group is in the page's Summary (E.55 #18). A missing value
+shows "—" and a short reason, never an empty cell. A stack port is named by the interface that
+has its ifIndex in the last discovery, for display only, else "ifIndex N" (E.46 #65).
 
 Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 -->
@@ -30,14 +30,6 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 		blank: 'left blank',
 		not_found: 'not found'
 	};
-
-	const SYSTEM = [
-		['Name', 'name'],
-		['Description', 'descr'],
-		['Object ID', 'object_id'],
-		['Contact', 'contact'],
-		['Location', 'location']
-	] as const;
 
 	const { deviceId, zone }: Props = $props();
 	const hw = createQuery(() => hardwareQuery(deviceId));
@@ -223,13 +215,6 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 			</div>
 		{/if}
 
-		<h3 class="sub">System</h3>
-		<dl class="facts" data-testid="hardware-system">
-			{#each SYSTEM as [label, key] (key)}
-				<dt>{label}</dt>
-				<dd>{@render value(v.system[key], why(v.system.reasons, key))}</dd>
-			{/each}
-		</dl>
 		{#key deviceId}
 			<HardwareChanges {deviceId} newest={newestRead(v.reads)} {zone} />
 		{/key}
@@ -240,10 +225,6 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	.differs th,
 	.differs td {
 		background: var(--fill-attention);
-	}
-	.sub {
-		font-size: 1rem;
-		margin: 0.8rem 0 0.3rem;
 	}
 	caption {
 		text-align: left;

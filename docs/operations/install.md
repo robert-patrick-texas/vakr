@@ -217,6 +217,6 @@ Self-update, manual updates with `vakr self-update`, offline installs, and rollb
 | `sudo apt remove vakr` | Stops vakr's units and removes `/opt/vakr` and the integration files. Keeps `/etc/vakr`, `/var/lib/vakr`, and `/var/cache/vakr` (PKG-005). |
 | `sudo apt purge vakr` | Also removes `/etc/vakr`, `/var/cache/vakr`, and your enablement links for vakr units. Keeps the telemetry history in `/var/lib/vakr` and prints a notice (PKG-005). |
 
-The `vakr` user and groups stay after a purge, so files left in `/var/lib/vakr` keep an owner. To delete the history as well, run `vakr data purge` (once that command exists) before removing the package, or delete `/var/lib/vakr` yourself afterwards.
+The `vakr` user and groups stay after a purge, so files left in `/var/lib/vakr` keep an owner. To delete the history as well, run `sudo rm -r /var/lib/vakr` after the purge.
 
 Maintainers: the build and release process is in [Releasing vakr](../development/release.md).

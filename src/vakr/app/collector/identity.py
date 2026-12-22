@@ -115,8 +115,10 @@ def ensure_collector(
             return named  # first start on this disk: adopt the registered identity
         if named is not None:
             raise IdentityConflictError(
-                f"collector {name!r} is registered as {named.id}, but this node's identity "
-                f"is {collector_id}; remove one of them or set another scheduler.collector_name"
+                f"collector {name!r} is registered as {named.id}, but this node's identity is "
+                f"{collector_id}; if you restored this node's metadata, move collector/identity"
+                ".json out of the state directory, and the collector takes the registered "
+                "identity; else set another scheduler.collector_name"
             )
         record = Collector(collector_id or new_id(CollectorId), name, position, COLLECTOR_OWNER)
         try:

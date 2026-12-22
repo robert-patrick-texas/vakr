@@ -22,6 +22,7 @@ test('E.45 #20: an admin ignores interfaces and takes them back', async ({ page 
 	await expect(status).toHaveText('4 selected.');
 	await page.getByRole('button', { name: 'Clear selection' }).click();
 	await expect(status).toHaveText('0 selected.');
+	await expect(status).toBeFocused(); // the keyboard keeps its place (E.55 #21)
 
 	await page.getByRole('button', { name: 'Show other interfaces' }).click();
 	await page.getByLabel('Select core1 Gi1/0/1', { exact: true }).check();
@@ -31,6 +32,7 @@ test('E.45 #20: an admin ignores interfaces and takes them back', async ({ page 
 	await page.getByRole('button', { name: 'Apply to 2' }).click();
 	// The selection clears, and the two sentences keep their space (E.50).
 	await expect(status).toHaveText('0 selected. Changed 2; 0 already so.');
+	await expect(status).toBeFocused();
 	const other = page.locator('table:has(caption:text("Other interfaces"))');
 	await expect(other.getByRole('link', { name: 'Gi1/0/1', exact: true })).toHaveCount(0);
 
@@ -44,6 +46,7 @@ test('E.45 #20: an admin ignores interfaces and takes them back', async ({ page 
 	const refused = page.getByRole('alert').filter({ hasText: 'Not changed.' });
 	await expect(refused).toContainText("carries a circuit, so it can't be ignored");
 	await expect(refused).toContainText('Refused: Gi0/0/1.');
+	await expect(refused).toBeFocused();
 	await page.getByRole('button', { name: 'Clear selection' }).click();
 
 	await page.getByLabel('Select all 2 ignored interfaces shown').check();

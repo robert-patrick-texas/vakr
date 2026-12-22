@@ -11,9 +11,10 @@ link in the Model column, E.49 #2) is the same list with that filter (UI-009), n
 top. `/devices?hid=`, the address that hirdir links to, opens the device with that key
 (META-016). The list refreshes every 30 s in place. Operators and
 admins can select devices, on any page, and set their state at once (ADR-040); admins
-can also move them to a site or retire them (E.37). With hirdir as the inventory
-source, it adds the devices; those take a state, but a move or a retirement is
-hirdir's (META-020).
+can also move them to a site or retire them (E.37). From the first selection the panel
+stays, so it says what a change did when that change empties the list (E.55 #16). With
+hirdir as the inventory source, it adds the devices; those take a state, but a move or a
+retirement is hirdir's (META-020).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -52,9 +53,11 @@ hirdir's (META-020).
 	});
 
 	const query = createQuery(() => devicesQuery({ ...filters, cursor: trail.cursor }));
+	const isEmpty = (d: { rows: unknown[] }) => d.rows.length === 0;
+	$effect(() => trail.leaveEmpty(query, isEmpty));
 	const shown = $derived(
 		pageState(query, {
-			isEmpty: (d) => d.rows.length === 0,
+			isEmpty,
 			partial: (d) => [...healthNotes(d.health), ...completenessNotes(d, 'device list')]
 		})
 	);
@@ -87,7 +90,10 @@ hirdir's (META-020).
 			.filter((x): x is string => x !== null)
 	);
 
+	const rows = $derived(query.data?.rows ?? []);
 	let selected = $state<string[]>([]);
+	/** Whether a row was ever selected: from then on the panel stays (E.55 #16). */
+	let used = $state(false);
 	const labels: Record<string, string> = {};
 
 	/**
@@ -98,6 +104,7 @@ hirdir's (META-020).
 	 */
 	function select(row: DeviceRow, on: boolean): void {
 		labels[row.device_id] = row.name;
+		used = true;
 		selected = on
 			? [...new Set([...selected, row.device_id])]
 			: selected.filter((s) => s !== row.device_id);
@@ -152,6 +159,17 @@ hirdir's (META-020).
 	operators={query.data?.operators ?? []}
 	onChange={apply}
 />
+<!-- Outside PageStatus, which shows no content for an empty list. -->
+{#if canSetState() && (rows.length > 0 || used)}
+	<BulkDevices
+		{rows}
+		{selected}
+		{labels}
+		admin={isAdmin()}
+		onSelectPage={(on) => rows.forEach((r) => select(r, on))}
+		onClear={() => (selected = [])}
+	/>
+{/if}
 <PageStatus state={shown} label="Devices" emptyText="No device matches these filters.">
 	{#snippet children(d)}
 		<p class="row counts" aria-label="Matching devices by bucket">
@@ -159,16 +177,6 @@ hirdir's (META-020).
 			<span>Active: <strong>{d.counts.active}</strong></span>
 			<span>Offline/Retired: <strong>{d.counts.offline}</strong></span>
 		</p>
-		{#if canSetState() && (d.rows.length > 0 || selected.length > 0)}
-			<BulkDevices
-				rows={d.rows}
-				{selected}
-				{labels}
-				admin={isAdmin()}
-				onSelectPage={(on) => d.rows.forEach((r) => select(r, on))}
-				onClear={() => (selected = [])}
-			/>
-		{/if}
 		<DeviceTable
 			rows={d.rows}
 			sort={filters.sort ?? 'status'}

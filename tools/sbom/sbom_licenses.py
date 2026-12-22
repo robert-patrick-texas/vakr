@@ -11,6 +11,8 @@ copyright file must name the package. A licence that the metadata does not
 state, or states in words that are no SPDX expression, is declared in the
 allow list file by a person. The entry records what the metadata says, if
 anything, and holds only while it says that, so a later change is seen.
+The parts of a bundled interpreter have no metadata, so the file's
+``runtime`` table holds the licence of each.
 
 Dependencies:
     importlib.metadata: The metadata of the interpreter running the tool,
@@ -36,7 +38,7 @@ from importlib import metadata
 from pathlib import Path
 
 from sbom_metadata import metadata_licence, metadata_says
-from sbom_spdx import allowed
+from sbom_spdx import allowed, well_formed
 
 SHOWN_LIMIT = 100
 """Characters of a name or licence string from metadata shown in a message (E.52)."""
@@ -59,11 +61,14 @@ class Policy:
         said: Package name to what its metadata says (``metadata_says``),
             for a declared entry that records it; an entry without one holds
             while the metadata says nothing.
+        runtime: Each part of a bundled interpreter to the licence a person
+            read in that project's own files.
     """
 
     shipped: frozenset[str]
     declared: Mapping[str, str]
     said: Mapping[str, str] = field(default_factory=dict)
+    runtime: Mapping[str, str] = field(default_factory=dict)
 
 
 def read_text(path: Path) -> str:
@@ -114,11 +119,12 @@ def load_policy(path: Path) -> Policy:
 
     Args:
         path: JSON with a ``shipped`` list and a ``declared`` table, whose
-            values are a licence or ``{"licence": ..., "metadata": ...}``;
-            other keys, such as the ``tools`` list of the npm check, are not read.
+            values are a licence or ``{"licence": ..., "metadata": ...}``,
+            and a ``runtime`` table of licences; other keys, such as the
+            ``tools`` list of the npm check, are not read.
 
     Returns:
-        Policy: The parsed list and table.
+        Policy: The parsed list and tables.
 
     Raises:
         PolicyError: If the file is unreadable or a key is missing or mistyped.
@@ -126,14 +132,19 @@ def load_policy(path: Path) -> Policy:
     data = read_json(path)
     shipped = data.get("shipped") if isinstance(data, dict) else None
     declared = data.get("declared", {}) if isinstance(data, dict) else None
+    runtime = data.get("runtime", {}) if isinstance(data, dict) else None
     if not isinstance(shipped, list) or not all(isinstance(i, str) for i in shipped):
         raise PolicyError(f"{path}: shipped must be a list of licence IDs")
     if not isinstance(declared, dict) or not all(map(_entry, declared.values())):
         raise PolicyError(f"{path}: declared must map package names to a licence or "
                           '{"licence": ..., "metadata": ...}')  # fmt: skip
+    if not isinstance(runtime, dict) or not all(
+        isinstance(v, str) and well_formed(v) for v in runtime.values()
+    ):
+        raise PolicyError(f"{path}: runtime must map each part's name to an SPDX expression")
     licences = {n: v if isinstance(v, str) else v["licence"] for n, v in declared.items()}
     said = {n: v["metadata"] for n, v in declared.items() if isinstance(v, dict)}
-    return Policy(frozenset(shipped), licences, said)
+    return Policy(frozenset(shipped), licences, said, runtime)
 
 
 def _entry(value: object) -> bool:
@@ -203,7 +214,7 @@ def check_packages(
         problems += found
         if licence:
             licences[name] = licence
-        if copyright_text is not None and not _named(name, copyright_text):
+        if copyright_text is not None and not named(name, copyright_text):
             problems.append(f"{label}: shipped but not named in the copyright file")
     stale = sorted(set(policy.declared) - names)
     problems += [f"{shown(name)}: declared but not shipped" for name in stale]
@@ -243,7 +254,7 @@ def _licence(
     return licence, []
 
 
-def _named(name: str, text: str) -> bool:
+def named(name: str, text: str) -> bool:
     """Tell whether the copyright file names a package, as a whole word.
 
     Args:

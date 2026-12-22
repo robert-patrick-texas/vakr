@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Join the Python and npm CycloneDX SBOMs into the one SBOM of a release (SEC-017, QG-011).
 
-A release ships Python packages in its virtual environment and npm packages
-inside its web UI's built files. ``uv export --format cyclonedx1.5`` and
+A release ships Python packages in its virtual environment, npm packages
+inside its web UI's built files, and often its own interpreter
+(``sbom_runtime``). ``uv export --format cyclonedx1.5`` and
 ``npm sbom --sbom-format cyclonedx`` each describe one side; this module
 keeps the npm packages the build really bundles, adds each Python
 package's licence (uv's export carries none), and writes one document with
@@ -28,7 +29,7 @@ Example:
 
 import re
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -144,8 +145,9 @@ def merge(
     bundled: Iterable[str],
     licences: Mapping[str, str],
     root: Mapping[str, str],
+    runtime: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
-    """Build the release's SBOM from the Python and npm documents.
+    """Build the release's SBOM from the Python and npm documents, and the runtime's parts.
 
     Args:
         python: uv's export of the shipped Python packages.
@@ -153,9 +155,12 @@ def merge(
         bundled: Names of the npm packages the build ships; others are left out.
         licences: Each Python package's licence, from the licence check.
         root: The release: ``name``, ``version``, ``license``, and ``epoch``.
+        runtime: The bundled interpreter's component, then one for each of its
+            libraries; empty for a release that bundles none.
 
     Returns:
-        dict[str, Any]: The CycloneDX document.
+        dict[str, Any]: The CycloneDX document. The release depends on the
+        interpreter, and the interpreter on its libraries.
 
     Raises:
         PolicyError: If the two documents differ in spec version, a
@@ -169,6 +174,10 @@ def merge(
     deps = _dependencies(python, ref, keep)
     for key, on in _dependencies(npm, ref, keep).items():
         deps[key] = sorted({*deps.get(key, []), *on})
+    if runtime:
+        interpreter, *held = (str(part["bom-ref"]) for part in runtime)
+        deps[ref] = sorted({*deps.get(ref, []), interpreter})
+        deps[interpreter] = sorted(held)
     epoch = int(root["epoch"])
     return {
         "bomFormat": "CycloneDX",
@@ -183,7 +192,7 @@ def merge(
                 **{"version": root["version"], "licenses": licence_entry(root["license"])},
             },
         },
-        "components": components,
+        "components": [*components, *runtime],
         "dependencies": [{"ref": key, "dependsOn": on} for key, on in deps.items()],
     }
 

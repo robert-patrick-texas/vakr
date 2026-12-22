@@ -8,21 +8,27 @@ vakr tags to add and to remove, and applies them in one change of at most
 `inventory.toml` governs any selected interface, nothing changes and the
 refusal names the file and the interfaces. Combined with the "Only not yet
 classified" filter, this works through the interfaces whose descriptions
-carry no keyword. The request carries the CSRF token and is never retried.
+carry no keyword. A refused tag says which box and why. The request carries the
+CSRF token and is never retried. Each press leaves the keyboard on what it brought:
+the outcome, the refusal, or the count (UI-011, E.55 #21).
 
 Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { InterfaceListRow, TagChangeOut } from '#lib/api/types.ts';
 	import { names } from './bodies.ts';
 	import { refusalOf } from './edit-forms.ts';
 	import { sentences } from '#lib/format/sentences.ts';
+	import SelectedAway from './SelectedAway.svelte';
 
 	/** Interfaces one change may name (E.37). */
 	const MAX = 500;
+	/** The two boxes by the API's field names, for a refusal (E.55 #20). */
+	const BOXES: Record<string, string> = { add: 'Tags to add', remove: 'Tags to remove' };
 
 	interface Props {
 		/** The rows on this page. */
@@ -52,6 +58,12 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 			(names(add).length > 0 || names(remove).length > 0)
 	);
 
+	/** Clear the selection. That disables the button pressed, so the count takes the focus. */
+	function clear(): void {
+		onClear();
+		void focusOn('bulk-status');
+	}
+
 	const apply = createMutation(() => ({
 		mutationFn: () =>
 			unwrap(
@@ -66,17 +78,25 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 			for (const key of ['interfaces', 'device-interfaces', 'annotation', 'tags']) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}
-			onClear();
+			clear();
 		},
 		onError: (error: unknown) => {
 			const r = refusalOf(error, 'selection');
-			const which = Object.keys(r.fields)
+			const keys = Object.keys(r.fields);
+			const which = keys
 				.map((key) => /^interfaces\[(\d+)\]$/.exec(key)?.[1])
 				.filter((n): n is string => n !== undefined)
 				.map((n) => labels[selected[Number(n)] ?? ''] ?? `interface ${Number(n) + 1}`);
-			refused = { summary: r.summary, which };
+			// The API names a box as `add`, or as `add.0` for its first tag.
+			const why = keys.flatMap((key) => {
+				const box = BOXES[key.split('.')[0] ?? ''];
+				return box ? [`${box}: ${r.fields[key]}.`] : [];
+			});
+			const summary = why.length ? why.join(' ') : r.summary;
+			refused = { summary, which };
 			outcome = null;
-			announce(r.summary);
+			announce(summary);
+			void focusOn('bulk-refused');
 		}
 	}));
 </script>
@@ -106,18 +126,19 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 			Tags to remove <input bind:value={remove} maxlength="4096" aria-describedby="bulk-note" />
 		</label>
 		<button type="submit" disabled={!ready || apply.isPending}>Apply to {selected.length}</button>
-		<button type="button" onclick={onClear} disabled={selected.length === 0}>
+		<button type="button" onclick={clear} disabled={selected.length === 0}>
 			Clear selection
 		</button>
 	</form>
 	<p id="bulk-note" class="muted note">
 		Comma-separated vakr tags. Tags from descriptions are not changed. At most {MAX} interfaces per change.
 	</p>
-	<p role="status" data-testid="bulk-status">
+	<p id="bulk-status" role="status" tabindex="-1" data-testid="bulk-status">
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
+	<SelectedAway {selected} {labels} shown={rows.map((r) => r.ref.interface_id)} />
 	{#if refused}
-		<div class="notice t-message t-error" role="alert">
+		<div id="bulk-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not tagged.</strong>
 			{refused.summary}
 			{#if refused.which.length}<p>Managed by a file: {refused.which.join(', ')}.</p>{/if}

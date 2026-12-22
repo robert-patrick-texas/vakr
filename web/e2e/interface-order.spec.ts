@@ -37,6 +37,7 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 	await expect(status).toHaveText('3 changed.');
 	await page.getByRole('button', { name: 'Save order' }).click();
 	await expect(status).toHaveText('0 changed. Saved 3.');
+	await expect(status).toBeFocused(); // the keyboard keeps its place (E.55 #21)
 	// Sticky interfaces lead their tier, ordered by number; WAN circuits lead Other.
 	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/2', 'Te1/0/1', 'Gi0/0/4']);
 	const rest = other.locator('tbody tr td:nth-child(3) a');
@@ -48,6 +49,11 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 		'Gi1/0/1'
 	]);
 	await expect(page.getByLabel('Order of core1 Gi1/0/20', { exact: true })).toHaveValue('5');
+
+	await box.fill('6');
+	await page.getByRole('button', { name: 'Undo changes' }).click();
+	await expect(status).toBeFocused();
+	await expect(box).toHaveValue('5');
 
 	for (const name of ['Te1/0/1', 'Te1/0/2', 'Gi1/0/20']) {
 		await page.getByLabel(`Order of core1 ${name}`, { exact: true }).fill('');

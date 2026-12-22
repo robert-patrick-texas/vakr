@@ -5,11 +5,13 @@ component, and the IDs that apply, such as a request ID, and never a secret
 (SVC-006, SEC-003). The first test reads every log call under ``src/``: a
 call without an event ID would print ``[log]``, which nobody can search
 for. The second sends real requests through the API with the service's
-journald formatter, and reads what reaches the journal.
+journald formatter, and reads what reaches the journal. The third does the
+same with the collector's lines about one poll: each names the poll.
 
 Dependencies:
     ast, re: The scan of the sources.
     tests.unit.api.api_testkit: A real API app.
+    vakr.app.collector: The code that logs about a poll.
     vakr.service.logs: The journald formatter that both services install.
 
 Example:
@@ -17,13 +19,21 @@ Example:
 """
 
 import ast
+import contextlib
 import io
 import logging
 import re
+from collections.abc import Generator
 from pathlib import Path
 
+from tests.contract.contract_samples import poll
 from tests.unit.api.api_testkit import ApiKit
+from tests.unit.app.collector.col_fakes import make_device, make_target, poll_ctx
+from vakr.app.collector.pipeline import flatten
+from vakr.app.collector.tally import FaultTally
+from vakr.app.collector.trouble import log_summary
 from vakr.domain.users import Role
+from vakr.scheduler.records import PollResult
 from vakr.service.logs import configure_service_logging
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "vakr"
@@ -105,6 +115,30 @@ def _log_calls(tree: ast.Module) -> list[tuple[int, str | None]]:
     return found
 
 
+@contextlib.contextmanager
+def _journal(*secrets: str) -> Generator[io.StringIO]:
+    """Collect vakr's lines as the services write them to the journal.
+
+    Args:
+        *secrets: What the redacting filter knows.
+
+    Returns:
+        Generator[io.StringIO]: Yields the lines.
+
+    Raises:
+        None
+    """
+    stream = io.StringIO()
+    levels = [(lg, lg.level) for lg in map(logging.getLogger, ("vakr", "pysnmp"))]
+    handler = configure_service_logging(lambda: secrets, stream=stream)
+    try:
+        yield stream
+    finally:
+        logging.getLogger("vakr").removeHandler(handler)
+        for lg, level in levels:  # later tests in this worker raise caplog to DEBUG
+            lg.setLevel(level)
+
+
 def test_log_t01_every_log_call_in_src_names_a_stable_event_id() -> None:
     """LOG-T01, SVC-006: no call under src/ logs without a fixed event ID.
 
@@ -148,17 +182,10 @@ def test_log_t01_a_request_line_carries_its_ids_and_no_secret() -> None:
     kit = ApiKit.create()
     password = kit.add_user("alice", Role.OPERATOR)
     client = kit.client()
-    stream = io.StringIO()
-    levels = [(lg, lg.level) for lg in map(logging.getLogger, ("vakr", "pysnmp"))]
-    handler = configure_service_logging(lambda: (), stream=stream)
-    try:
+    with _journal() as stream:
         ok = kit.login(client, "alice")
         typo = "wrong-" + password[::-1]
         bad = client.post("/api/v1/auth/login", json={"username": "alice", "password": typo})
-    finally:
-        logging.getLogger("vakr").removeHandler(handler)
-        for lg, level in levels:  # later tests in this worker raise caplog to DEBUG
-            lg.setLevel(level)
     lines = stream.getvalue().splitlines()
     assert lines
     assert [line for line in lines if not LINE.match(line)] == []
@@ -171,3 +198,44 @@ def test_log_t01_a_request_line_carries_its_ids_and_no_secret() -> None:
     assert tokens  # the sign-in set its session and CSRF cookies
     for secret in (password, typo, *tokens):
         assert secret not in text
+
+
+def test_log_t01_a_line_about_one_poll_carries_its_id_and_no_secret() -> None:
+    """LOG-T01, SVC-006, SEC-003, E.55: the poll ID stands before the message, whatever its length.
+
+    The summary of a health period counts many polls, so it names none. The
+    traceback quotes an exception, so there the filter masks the secret; a step's
+    object that is no observation is named by its type alone.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    secret = "not-a-real-community"  # noqa: S105 - a made-up one
+    ctx = poll_ctx(make_target(make_device(1)))
+    record = poll(ctx.target.device_id, ctx.collector_id, ctx.scheduled_at)
+    tally = FaultTally(now_us=lambda: 0)
+    with _journal(secret) as stream:
+        tally.step_error("snmp_stage2", ctx, RuntimeError(f"no session\nfor {secret}"))
+        tally.device_fault("snmp_stage2 sample_dropped", "dev001", "ifIndex 5: too wide",
+                           ctx.poll_id)  # fmt: skip
+        assert flatten(PollResult(record, 0, observations=(f"text with {secret}",))) == [record]
+        log_summary(tally.take_period(), 60)
+    lines = stream.getvalue().splitlines()
+    assert [line for line in lines if not LINE.match(line)] == []
+    starts = (
+        f"<3>[collector.step_failed] vakr.collector: poll {ctx.poll_id}: snmp_stage2 Runtime",
+        f"<4>[collector.sample_dropped] vakr.collector: poll {ctx.poll_id}: snmp_stage2 sample",
+        f"<3>[collector.bad_observation] vakr.app.collector.pipeline: poll {record.poll_id}: "
+        "dropped a str that is not an observation",
+        "<4>[collector.faults] vakr.collector: 1 collector-side failure",
+    )
+    assert len(lines) == len(starts)
+    for line, start in zip(lines, starts, strict=True):
+        assert line.startswith(start)
+    assert secret not in stream.getvalue()

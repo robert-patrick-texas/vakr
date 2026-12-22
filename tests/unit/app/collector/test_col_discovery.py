@@ -23,7 +23,7 @@ from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import FAST, lab
 from tests.unit.app.collector.col_fakes import make_device, make_target
 from vakr.app.collector.discovery import DiscoveryRunner
-from vakr.app.collector.discovery_attempt import OK
+from vakr.app.collector.discovery_attempt import FAILED, OK
 from vakr.app.collector.discovery_due import (
     clamp_discovery_interval,
     discoverable,
@@ -37,7 +37,8 @@ from vakr.app.collector.discovery_due import (
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.timings import ServiceTimings
 from vakr.collectors.snmp import PollPlan
-from vakr.collectors.snmp.config import SnmpConfig
+from vakr.collectors.snmp.config import SnmpConfig, snmp_config
+from vakr.config.loader import EffectiveConfig
 from vakr.discovery import DiscoveryResult
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import NotFoundError
@@ -47,6 +48,21 @@ from vakr.ports.clock import ManualClock, SystemClock
 from vakr.ports.snmp import SnmpSession, SnmpSessionFactory, SnmpSettings, SnmpTarget
 
 DAY = 86_400
+
+
+def every(interval: str) -> SnmpConfig:
+    """Build ``[snmp]`` settings with a rediscovery interval.
+
+    Args:
+        interval: ``snmp.rediscovery_interval``, such as ``2h``.
+
+    Returns:
+        SnmpConfig: The settings.
+
+    Raises:
+        None
+    """
+    return snmp_config(EffectiveConfig({"snmp": {"rediscovery_interval": interval}}))
 
 
 def test_disc_t02_rediscovery_sits_on_a_stable_spread_grid() -> None:
@@ -62,8 +78,9 @@ def test_disc_t02_rediscovery_sits_on_a_stable_spread_grid() -> None:
         None
     """
     device = make_device(1)
-    assert discovery_interval_s(device, DAY) == DAY
-    assert discovery_interval_s(make_device(2, discovery_interval_s=3600), DAY) == 3600
+    assert discovery_interval_s(device, None) == DAY
+    assert discovery_interval_s(device, every("2h")) == 7200
+    assert discovery_interval_s(make_device(2, discovery_interval_s=3600), every("2h")) == 3600
     assert clamp_discovery_interval(1) == 30
     assert clamp_discovery_interval(10**9) == 30 * DAY
     now = 1_800_000_000.0
@@ -359,6 +376,68 @@ def test_e46_a_new_address_or_key_is_discovered_soon(change: dict) -> None:
     assert 0 <= soon < spread
     runner.replan([make_target(new)])  # the next re-plan keeps it
     assert runner.due_in(device.id) == soon
+
+
+@pytest.mark.parametrize("walked", [False, True], ids=["planned", "walked"])
+def test_disc002_a_reload_moves_each_device_to_its_new_interval(walked: bool) -> None:
+    """DISC-002, CONF-010, E.55: a new default counts at the reload, not after the next walk.
+
+    Before, each device kept its due time, up to 30 days away. A device with an
+    interval of its own keeps its slot, and so does each device when nothing changed.
+
+    Args:
+        walked: The collector discovered the device since it started.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    runner, device = _planned_runner()
+    own = make_device(2, discovery_interval_s=7200)
+    targets = [make_target(device), make_target(own)]
+    runner.config = every("30d")
+    runner.replan(targets)
+    if walked:
+        runner._settle(targets[0], OK, "")
+    far, kept = runner.due_in(device.id), runner.due_in(own.id)
+    assert far is not None
+    assert far > 7200
+    runner.config = every("2h")  # as reload_service sets it; it then asks for a re-plan
+    runner.replan(targets)
+    now = datetime(2026, 12, 1, tzinfo=UTC).timestamp()
+    slot = rediscovery_at_s(now, 7200, "lab", device.id) - now  # spread, not every device at once
+    assert runner.due_in(device.id) == slot
+    assert runner.due_in(own.id) == kept
+    runner.replan(targets)
+    assert runner.due_in(device.id) == slot
+
+
+def test_disc002_a_reload_keeps_the_next_try_of_a_failing_device() -> None:
+    """DISC-002, E.55: a new interval does not start the backoff of a silent device again.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    runner, device = _planned_runner()
+    target = make_target(device)
+    for _ in range(9):
+        runner._settle(target, FAILED, "no answer")
+    clock = cast("ManualClock", runner._clock)
+    clock.advance(timedelta(seconds=3000))  # most of the hour between two tries is over
+    left = runner.due_in(device.id)
+    assert left is not None
+    assert left < 3600
+    runner.config = every("2h")
+    runner.replan([target])
+    assert runner.due_in(device.id) == left
 
 
 def test_e46_a_key_changed_while_out_of_discovery_is_seen_on_return() -> None:

@@ -7,13 +7,15 @@ empties it to clear the number. A lower number comes first inside the interface'
 sticky and WAN circuits. **Save order** sends every number that changed, in one request, all or
 nothing; a box that is not a whole number in range is named, and nothing is sent. When
 `inventory.toml` governs an interface, nothing changes and the notice names it. The request
-carries the CSRF token and is never retried.
+carries the CSRF token and is never retried. Each press leaves the keyboard on what it brought:
+the outcome, the refusal, or the count (UI-011, E.55 #21).
 
 Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={clear} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import type { TagChangeOut } from '#lib/api/types.ts';
@@ -42,6 +44,12 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 	let refused = $state<{ summary: string; which: string[] } | null>(null);
 	let sent: string[] = [];
 
+	/** Forget what was typed. That disables the button pressed, so the count takes the focus. */
+	function clear(): void {
+		onDone();
+		void focusOn('order-status');
+	}
+
 	const save = createMutation(() => ({
 		mutationFn: () => {
 			sent = Object.keys(change.body);
@@ -59,7 +67,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 			for (const key of ['device-interfaces', 'interfaces']) {
 				void client.invalidateQueries({ queryKey: [key] });
 			}
-			onDone();
+			clear();
 		},
 		onError: (error: unknown) => {
 			const r = refusalOf(error, 'order');
@@ -71,6 +79,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 			refused = { summary, which };
 			outcome = null;
 			announce(summary);
+			void focusOn('order-refused');
 		}
 	}));
 </script>
@@ -95,11 +104,13 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 		>
 			Save order
 		</button>
-		<button type="button" onclick={onDone} disabled={Object.keys(numbers).length === 0}>
+		<button type="button" onclick={clear} disabled={Object.keys(numbers).length === 0}>
 			Undo changes
 		</button>
 	</form>
-	<p role="status" data-testid="order-status">{sentences(`${count} changed.`, outcome)}</p>
+	<p id="order-status" role="status" tabindex="-1" data-testid="order-status">
+		{sentences(`${count} changed.`, outcome)}
+	</p>
 	{#if change.invalid.length}
 		<p class="notice t-message t-error">
 			Use a whole number from {ORDER_RANGE.min} to {ORDER_RANGE.max.toLocaleString('en')}:
@@ -107,7 +118,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 		</p>
 	{/if}
 	{#if refused}
-		<div class="notice t-message t-error" role="alert">
+		<div id="order-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not saved.</strong>
 			{refused.summary}
 			{#if refused.which.length}<p>Refused: {refused.which.join(', ')}.</p>{/if}

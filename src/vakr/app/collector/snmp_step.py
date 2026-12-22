@@ -270,6 +270,6 @@ class CollectorSnmpStep:
         capacity = partial(self._plans.capacity, device.id)
         observations, dropped = derive_all(found.samples, self._baselines, capacity, context)
         if dropped and not ctx.target.maintenance:  # in maintenance, what it sends is no problem
-            self._tally.device_fault(DROPPED, device.name, dropped[0])
+            self._tally.device_fault(DROPPED, device.name, dropped[0], ctx.poll_id)
         quality = found.quality | (Quality.MISSING_FIELDS if dropped else Quality.NONE)
         return SnmpResult(stage2_status(found), observations=observations, quality=quality)

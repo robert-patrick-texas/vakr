@@ -1,9 +1,10 @@
 """``vakr device hardware DEVICE``: a device's hardware, beside what hirdir declares (ADR-038).
 
-Prints the same facts as ``GET /api/v1/devices/{uuid}/hardware`` and the
-device page's Hardware part: the form, the vendor, PID and serial number as
-the device reports them and as hirdir declares them, each difference, the
-system group, a stack's members and ports, and the chassis and stack entries.
+Prints the same facts as ``GET /api/v1/devices/{uuid}/hardware``: the form,
+the vendor, PID and serial number as the device reports them and as hirdir
+declares them, each difference, the system group, a stack's members and
+ports, and the chassis and stack entries. The device page's Hardware part
+shows them too, except the system group, which its Summary has (E.55 #18).
 A missing value prints as "—" with its reason (DISC-008). ``--history``
 prints the changes instead, newest first, in the master time zone (E.46 #64).
 ``--json`` prints the API's JSON. ``DEVICE`` is a name, a UUID, or a key in

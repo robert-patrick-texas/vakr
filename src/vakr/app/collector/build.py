@@ -37,7 +37,7 @@ from vakr.app.collector.baselines import BaselineStore
 from vakr.app.collector.checkpoint import boot_id, checkpoint_path, load_baselines
 from vakr.app.collector.identity import IdentityConflictError, resolve_identity
 from vakr.app.collector.inventory import InventoryContext, InventorySource, open_inventory
-from vakr.app.collector.preflight import PreflightError
+from vakr.app.collector.preflight import PreflightError, files_error
 from vakr.collectors.icmp.settings import IcmpSettings
 from vakr.collectors.icmp.settings import settings_from_config as icmp_settings
 from vakr.collectors.snmp.config import SnmpConfig, snmp_config
@@ -293,5 +293,4 @@ async def _inventory(context: InventoryContext) -> InventorySource:
     except StorageError as exc:
         raise PreflightError("inventory", f"cannot open inventory: {exc}") from None
     except PolicyError as exc:
-        message = f"invalid collection rules: {exc}; run `vakr policy validate`"
-        raise PreflightError("policies", message) from None
+        raise files_error(exc) from None

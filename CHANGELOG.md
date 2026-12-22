@@ -4,6 +4,47 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+A reload of the collector says which options it applied and which wait for a restart, and a log line about one poll names that poll. The database guide shows how to restore vakr on a new host and how to check a restore, and the SBOM lists the bundled Python with its libraries. The panels that change many devices or interfaces at once stay on the page, and the API answers faster on a connection that stays open.
+
+### New
+
+- **A reload of the collector names each option that it applied** (CONF-010, Appendix E.55 decisions 1 and 2). The log line `collector.reloaded` lists the changed options: those that count now, and those that wait for a restart. It gives keys, never a value, and says when no option changed.
+- **A log line about one poll names the poll** (SVC-006, Appendix E.55 decisions 6 and 7). `collector.step_failed`, `collector.sample_dropped` and `collector.bad_observation` give the poll's ID before the message, so one search finds every line about that poll. The poll's stored results carry the same ID. The [collector guide](docs/operations/collector.md#following-one-poll) shows how.
+- **Two runbooks for a restore** in the database guide (SVC-008, Appendix E.55 decisions 9 to 11). One restores vakr to a clean installation: what a backup does not hold, and how the collector keeps its history on a host with another name. The other checks the data and the identity after a restore.
+
+### Changed
+
+- **A reload with an invalid `policies.toml` is refused whole** (CFG-003, CONF-003, Appendix E.55 decision 1). Before, the other changed options applied, and only the rules stayed as they were. Now nothing changes, and the log line `collector.reload_refused` names the file, the line and the problem. The line `collector.reload_inventory_failed` is gone.
+- **The SBOM lists the bundled Python and the libraries inside it** (SEC-017, Appendix E.55 decisions 12 to 14): CPython, OpenSSL, SQLite, zlib, expat, mpdecimal, ncurses and zstd with their versions, and bzip2, libedit, libffi and xz by name. Each has its licence, from a list of its own in `packaging/licenses.json`, and the package build stops on a new library or one with no entry.
+- **The package leaves out three parts of the bundled Python that vakr never uses** (Appendix E.55 decision 12): `_dbm` with Berkeley DB, `_uuid` with libuuid, and `ensurepip` with its copy of pip. The installed package is about 4 MB smaller.
+- **A device's page shows its system values once** (DISC-004, Appendix E.55 decision 18): the name, description, object ID, contact and location are in the Summary, and no longer in Hardware too. The API and `vakr device hardware` give them as before.
+- **Updates** (TOOLS-002): TanStack Svelte Table 9.3.7 (9.3.6) in the web UI.
+
+### Fixed
+
+- **An option that needs a restart keeps its old value until the restart** (CONF-010, MPOS-003, Appendix E.55 decision 4). After a reload, the collector already used a new `node.primary_url` or `network.https_proxy` for its pulls from the other position. A reload after `vakr node promote --no-restart` could make the collector stop and start again. The next reload also no longer named the options that still waited.
+- **A new `snmp.rediscovery_interval` counts at the reload** (DISC-002, Appendix E.55 decision 5). Before, each device kept its old time, up to 30 days away.
+- **A new `polling.default_interval` reaches the rollups at the reload** (RET-009, Appendix E.55 decision 5). They counted the expected samples of a device without a recent poll by the old interval.
+- **Two reloads close together end with the newest files** (CONF-003, Appendix E.55 decision 1). Both ran at once, so the first could put its older values over the newer ones.
+- **The restore steps in the database guide work for an account outside the `vakr` group** (SVC-008, Appendix E.55 decision 11). `cd /var/lib/vakr` and the check of a backup were refused. The steps now use `sudo` and whole paths.
+- **The database guide no longer says that self-update backs up all databases.** It backs up the metadata and `/etc/vakr`, never telemetry (UPD-002).
+- **A collector that refuses its identity after a restore says how to go on** (MPOL-006, Appendix E.55 decision 22). It advised another collector name, which starts a new history. It now says to move `collector/identity.json` away, so the old history goes on.
+- **The notice after `apt purge vakr` names a command that exists** (PKG-005, Appendix E.55 decision 23). It named `vakr data purge`, which vakr does not have. It now gives `sudo rm -r /var/lib/vakr`.
+- **The package's copyright file names every library inside the bundled Python**, with its notice and licence text (QG-008, Appendix E.55 decision 15). It left out libedit, and held no licence text of the others.
+- **The panel that changes the selected devices stays when the change empties the list** (UI-011, UI-014, Appendix E.55 decision 16). It vanished with its message, so the page did not say what it had done. The panel that tags interfaces had the same fault. A selection also stays in sight when a filter matches nothing, and the panel names the selected rows that the list does not show.
+- **A change that empties the last page of a list shows the page before it** (UI-014, Appendix E.55 decision 16). The page said that nothing matched, and had no button to go back. This holds for devices, interfaces, a device's interfaces, and identity reviews.
+- **"Yes, retire" stands only for the devices it asked about** (META-009, Appendix E.55 decision 16). It stayed after **Clear selection**, and then stood for the next devices selected.
+- **A refused tag says why** (META-013, Appendix E.55 decision 20). The panel that tags interfaces said "Correct the marked fields." and marked none. It now names the box and the reason.
+- **The keyboard keeps its place after a change to many interfaces** (UI-011, Appendix E.55 decision 21): the focus goes to the outcome or the refusal. It fell to the top of the page.
+- **The API answers about 40 ms faster on a connection that stays open** (Appendix E.55 decision 17), as a reverse proxy or a script can keep it. In a test on one host, the median answer took 0.5 ms, where it took 42 ms before.
+
+### Additional Notes
+
+- **Developers:** a test restores a telemetry backup and compares each observation, rollup, current state and ranking (BAK-T02, STATE-002, Appendix E.55 decision 8).
+- **Four requirements are deferred past the MVP** (Appendix E.55 decision 19): work assigned by estimated cost (SCALE-004), separate database roles (SEC-008), the all-in-one Lite mode (ARCH-003), and a read-only token for other tools (API-003). Nothing that works today changes.
+
 ## 0.19.0 - 2026-12-22
 
 The web UI has seven themes, chosen from a menu on each page, and its buttons, boxes, tables and messages have one style. The Overview opens on an install with no telemetry database, use over the capacity has a mark, and a value above 0 never reads as 0.

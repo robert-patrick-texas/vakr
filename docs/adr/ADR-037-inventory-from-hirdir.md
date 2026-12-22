@@ -284,7 +284,10 @@ no longer has no row, because a row would register it there again (added 2026-12
   inventory, current state, history, WAN circuits and exports, and can change nothing
   (API-T08). It is apart from kiosk tokens. The database roles of SEC-008 follow with
   PostgreSQL. Until the reader is built, no other tool reads vakr: a kiosk token has the
-  operator role, and is not for machines (the Architect, 2026-12-12).
+  operator role, and is not for machines (the Architect, 2026-12-12). *Amended by Appendix
+  E.55 #19:* the reader and the database roles are deferred past the MVP. Until the
+  reader is built, another tool reads the API with a viewer account, which can change
+  nothing.
 - **Stable paging.** The lists take `sort=id`, an order by vakr's `id` that does not
   change while a reader walks the pages.
 - **An events feed.** `/api/v1/events` (§14) is moved ahead for sunstone: device state

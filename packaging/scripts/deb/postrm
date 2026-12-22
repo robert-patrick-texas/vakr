@@ -36,8 +36,8 @@ case "$1" in
         reload_systemd
         if [ -d /var/lib/vakr ]; then
             echo "vakr: removed configuration in /etc/vakr."
-            echo "vakr: kept telemetry history in /var/lib/vakr (PKG-005). To delete it, run"
-            echo "vakr: 'vakr data purge' before removing vakr, or remove the directory yourself."
+            echo "vakr: kept telemetry history in /var/lib/vakr (PKG-005). To delete it, run:"
+            echo "vakr:   sudo rm -r /var/lib/vakr"
         fi
         ;;
     upgrade | failed-upgrade | abort-install | abort-upgrade | disappear)

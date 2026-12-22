@@ -36,7 +36,7 @@
 ## Releases
 
 - **Never mark a release pre-release**, and never give a version an `-rc` suffix, unless the owner asks. `tools/release/release.toml` keeps `prerelease = "never"`; don't pass `--prerelease` to `gh release`. Local test builds (`VERSION_OVERRIDE`) use the next patch version, as `packaging/package-test.sh` does, and go outside `dist/` (for example `dist/s0-fix/`), which holds release copies.
-- **Release notes:** a summary of one to three sentences, then `###` New, Changed, Fixed and Additional Notes in that order, leaving out empty ones. Write the CHANGELOG section in that layout; the preflight stops a release that breaks it. `tools/release` appends the lines-of-code and versions tables: never write them by hand, and don't regenerate them for 0.6.2 or earlier releases. A dependency held back after a failed test is named under Additional Notes.
+- **Release notes:** a summary of one to three sentences, then `###` New, Changed, Fixed and Additional Notes in that order, leaving out empty ones. Write the CHANGELOG section in that layout; the preflight stops a release that breaks it. `tools/release` appends the lines-of-code and versions tables: never write them by hand, and don't regenerate them for 0.6.2 or earlier releases. Don't publish the flaws of other projects, in the notes or in any tracked file: the versions are enough. Name one only where vakr tracks it as critical. A dependency held back after a failed test is named under Additional Notes.
 - **The owner signs and publishes** with `uv run tools/release/release.py`; agents never sign. While the owner may run it, keep this checkout on `main` with a clean tree, or the preflight stops.
 - **After each release**, run `make github-update-test` (FROM defaults to the previous release).
 

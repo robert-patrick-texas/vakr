@@ -91,6 +91,10 @@ class Listeners:
 def open_tcp(address: str, port: int) -> socket.socket:
     """Listen on an IPv4 or IPv6 address.
 
+    The protocol is named: asyncio sets ``TCP_NODELAY`` on a connection only when
+    its listener's is ``IPPROTO_TCP``. Without the option, each answer after the
+    first on a kept-open connection waits about 40 ms (E.55 #17).
+
     Args:
         address: IP literal.
         port: TCP port.
@@ -102,7 +106,7 @@ def open_tcp(address: str, port: int) -> socket.socket:
         PreflightError: If the address cannot be bound.
     """
     family = socket.AF_INET6 if ":" in address else socket.AF_INET
-    sock = socket.socket(family, socket.SOCK_STREAM)
+    sock = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
     try:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if family == socket.AF_INET6:

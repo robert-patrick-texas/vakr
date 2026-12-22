@@ -4,22 +4,39 @@ Upstream-Contact: https://github.com/robert-patrick-texas/vakr/issues
 Source: https://github.com/robert-patrick-texas/vakr
 Comment:
  The package bundles its own Python runtime under /opt/vakr (ADR-025). Each
- bundled component's full license text ships beside it; the paragraphs below
- say where.
+ bundled component's full license text is in this file or ships beside it; the
+ paragraphs below say where.
 
 Files: *
 Copyright: 2026 Robert Patrick
 License: Apache-2.0
 
 Files: opt/vakr/python/*
-Copyright: 2001-2026 Python Software Foundation and contributors
-License: PSF-2.0
+Copyright: 2001-2026 Python Software Foundation and contributors; and the
+ authors of the libraries below
+License: Python-2.0.1 and Apache-2.0 and blessing and MIT and Zlib and 0BSD and BSD-2-Clause and BSD-3-Clause and ISC and bzip2-1.0.6 and X11-distribute-modifications-variant
 Comment:
- CPython built by the python-build-standalone project
- (https://github.com/astral-sh/python-build-standalone), which links several
- libraries into the interpreter (among them OpenSSL, SQLite, zlib, bzip2, xz,
- zstd, libffi, expat, ncurses, and mpdecimal), each under its own permissive
- license as documented by that project.
+ CPython (cpython, Python-2.0.1) built by the python-build-standalone project
+ (https://github.com/astral-sh/python-build-standalone), which links these
+ libraries into it. The release's SBOM, vakr-sbom.cdx.json, lists the same
+ ones, with each version that the interpreter states.
+ .
+ bzip2: bzip2-1.0.6. 1996-2019 Julian R Seward.
+ expat: MIT. 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper;
+ 2001-2025 Expat maintainers.
+ libedit: BSD-3-Clause. 1992, 1993 The Regents of the University of California;
+ parts by The NetBSD Foundation, Inc., and 2015 Joerg Sonnenberger,
+ BSD-2-Clause; its strlcpy.c ISC, 1998 Todd C. Miller.
+ libffi: MIT. 1996-2026 Anthony Green, Red Hat, Inc and others.
+ mpdecimal: BSD-2-Clause. 2008-2024 Stefan Krah.
+ ncurses: X11-distribute-modifications-variant. 2018-2024 Thomas E. Dickey;
+ 1998-2018 Free Software Foundation, Inc.
+ openssl: Apache-2.0. 1998-2026 The OpenSSL Project Authors.
+ sqlite: blessing. Its authors disclaim copyright.
+ xz: 0BSD. The XZ Utils authors and contributors (liblzma alone).
+ zlib: Zlib. 1995-2026 Jean-loup Gailly and Mark Adler.
+ zstd: BSD-3-Clause, which vakr chooses over its GPL-2.0-only. Meta Platforms,
+ Inc. and affiliates; its divsufsort.c MIT, 2003-2008 Yuta Mori.
 
 Files: opt/vakr/venv/lib/python3.*/site-packages/cryptography*
 Copyright: Individual contributors to the cryptography project
@@ -196,18 +213,180 @@ License: Apache-2.0
  be found in "/usr/share/common-licenses/Apache-2.0".
 
 License: PSF-2.0
- Python Software Foundation License Version 2. The complete text, with the
- history of the software and the licenses of earlier Python releases, is in
+ Python Software Foundation License Version 2. The complete text is in
  LICENSE.txt in the bundled standard library, /opt/vakr/python/lib/python3.*/.
 
+License: Python-2.0.1
+ Python Software Foundation License Version 2, with the history of the software
+ and the licenses of earlier Python releases. The complete text is in
+ LICENSE.txt in the bundled standard library, /opt/vakr/python/lib/python3.*/.
+
+License: ISC
+ Permission to use, copy, modify, and distribute this software for any
+ purpose with or without fee is hereby granted, provided that the above
+ copyright notice and this permission notice appear in all copies.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS" AND TODD C. MILLER DISCLAIMS ALL
+ WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES
+ OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL TODD C. MILLER BE LIABLE
+ FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
+ OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+License: X11-distribute-modifications-variant
+ Permission is hereby granted, free of charge, to any person obtaining a
+ copy of this software and associated documentation files (the
+ "Software"), to deal in the Software without restriction, including
+ without limitation the rights to use, copy, modify, merge, publish,
+ distribute, distribute with modifications, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included
+ in all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ IN NO EVENT SHALL THE ABOVE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ .
+ Except as contained in this notice, the name(s) of the above copyright
+ holders shall not be used in advertising or otherwise to promote the
+ sale, use or other dealings in this Software without prior written
+ authorization.
+
+License: Zlib
+ This software is provided 'as-is', without any express or implied
+ warranty.  In no event will the authors be held liable for any damages
+ arising from the use of this software.
+ .
+ Permission is granted to anyone to use this software for any purpose,
+ including commercial applications, and to alter it and redistribute it
+ freely, subject to the following restrictions:
+ .
+ 1. The origin of this software must not be misrepresented; you must not
+    claim that you wrote the original software. If you use this software
+    in a product, an acknowledgment in the product documentation would be
+    appreciated but is not required.
+ 2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+ 3. This notice may not be removed or altered from any source distribution.
+
+License: blessing
+ The author disclaims copyright to this source code. In place of a legal
+ notice, here is a blessing: May you do good and not evil. May you find
+ forgiveness for yourself and forgive others. May you share freely, never
+ taking more than you give.
+
+License: bzip2-1.0.6
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions
+ are met:
+ .
+ 1. Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+ .
+ 2. The origin of this software must not be misrepresented; you must
+    not claim that you wrote the original software.  If you use this
+    software in a product, an acknowledgment in the product
+    documentation would be appreciated but is not required.
+ .
+ 3. Altered source versions must be plainly marked as such, and must
+    not be misrepresented as being the original software.
+ .
+ 4. The name of the author may not be used to endorse or promote
+    products derived from this software without specific prior written
+    permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
+ OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+ DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+ GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 License: BSD-2-Clause
- The 2-clause BSD license. The complete text for each component is in its
- dist-info/licenses directory named above.
+ The 2-clause BSD license. The complete text for each Python package is in its
+ dist-info/licenses directory named above. For a library of the runtime it is:
+ .
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions
+ are met:
+ .
+ 1. Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+ 2. Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+ FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ SUCH DAMAGE.
 
 License: BSD-3-Clause
- The 3-clause BSD license. The complete text for each component is in its
- dist-info/licenses directory named above.
+ The 3-clause BSD license. The complete text for each Python package is in its
+ dist-info/licenses directory named above. For a library of the runtime it is:
+ .
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions
+ are met:
+ 1. Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+ 2. Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+ 3. Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+ TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR
+ CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ SUCH DAMAGE.
 
 License: MIT
- The MIT (Expat) license. The complete text for each component is in its
- dist-info/licenses directory named above.
+ The MIT (Expat) license. The complete text for each Python package is in its
+ dist-info/licenses directory named above. For a library of the runtime it is:
+ .
+ Permission is hereby granted, free of charge, to any person obtaining
+ a copy of this software and associated documentation files (the
+ "Software"), to deal in the Software without restriction, including
+ without limitation the rights to use, copy, modify, merge, publish,
+ distribute, sublicense, and/or sell copies of the Software, and to
+ permit persons to whom the Software is furnished to do so, subject to
+ the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included
+ in all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

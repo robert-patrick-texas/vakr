@@ -44,10 +44,11 @@ from vakr.credentials import (
     FileCredentialProvider,
 )
 from vakr.domain.errors import StorageError
+from vakr.policy.errors import PolicyError
 from vakr.ports.migrations import MigrationError, SchemaTooNewError
 
 MAX_ISSUES = 5
-"""Configuration problems listed at most; ``vakr config validate`` lists all."""
+"""Problems of the files listed at most; the command that the message names lists all."""
 
 
 class PreflightError(Exception):
@@ -75,6 +76,27 @@ class PreflightError(Exception):
         self.check, self.message = check, message
 
 
+def files_error(exc: ConfigError | PolicyError) -> PreflightError:
+    """Word invalid files, the same for a refused start and a refused reload.
+
+    Args:
+        exc: Every problem of the options, or of ``policies.toml``.
+
+    Returns:
+        PreflightError: The first problems, and the command that lists all.
+
+    Raises:
+        None
+    """
+    check, lead, command = "config", "", "vakr config validate"
+    if isinstance(exc, PolicyError):
+        check, lead, command = "policies", "invalid collection rules: ", "vakr policy validate"
+    shown = "; ".join(str(issue) for issue in exc.issues[:MAX_ISSUES])
+    more = len(exc.issues) - MAX_ISSUES
+    tail = f" (+{more} more)" if more > 0 else ""
+    return PreflightError(check, f"{lead}{shown}{tail}; run `{command}`")
+
+
 def check_config(config_dir: Path) -> EffectiveConfig:
     """Load the configuration strictly and run the cross-option rules.
 
@@ -90,10 +112,7 @@ def check_config(config_dir: Path) -> EffectiveConfig:
     try:
         config = load_effective_config(config_dir)
     except ConfigError as exc:
-        shown = "; ".join(str(issue) for issue in exc.issues[:MAX_ISSUES])
-        more = len(exc.issues) - MAX_ISSUES
-        tail = f" (+{more} more)" if more > 0 else ""
-        raise PreflightError("config", f"{shown}{tail}; run `vakr config validate`") from None
+        raise files_error(exc) from None
     except OSError as exc:
         where = exc.filename or config_dir
         raise PreflightError("config", f"cannot read {where} ({exc.strerror})") from None

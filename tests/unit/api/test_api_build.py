@@ -3,10 +3,12 @@
 A missing or unusable telemetry database is tolerated: the API serves
 inventory with telemetry "unavailable". An unsafe key file, a bad ``[api]``
 section, a stale or foreign socket file, and a missing run directory are
-refused with the check's name.
+refused with the check's name. A connection that the TCP listener takes has
+``TCP_NODELAY`` (E.55 #17).
 
 Dependencies:
-    vakr.app.api.build, vakr.app.api.listeners; tests.unit.api.test_api_server (layout).
+    httpx2; vakr.api.peer, vakr.app.api.build, vakr.app.api.listeners;
+    tests.unit.api.api_testkit (``serving``), test_api_server (layout).
 
 Example:
     $ uv run pytest tests/unit/api/test_api_build.py
@@ -14,12 +16,16 @@ Example:
 
 import socket
 from pathlib import Path
+from typing import Any
 
+import httpx2
 import pytest
 
+from tests.unit.api.api_testkit import ApiKit, serving
 from tests.unit.api.test_api_server import install
 from tests.unit.auth.auth_testkit import cheap_hasher
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE
+from vakr.api.peer import HeaderLimitProtocol
 from vakr.app.api.build import build_parts, incident_reader
 from vakr.app.api.listeners import open_listeners, open_tcp, open_unix
 from vakr.app.collector.preflight import PreflightError
@@ -158,6 +164,49 @@ def test_listeners_open_both_or_neither(tmp_path: Path, loopback_port: int) -> N
     finally:
         off.close()
     assert not (tmp_path / "api.sock").exists()
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "::1"])
+def test_e55_a_tcp_connection_never_waits_to_fill_a_packet(address: str) -> None:
+    """E.55 #17: each connection has ``TCP_NODELAY``, on IPv4 and IPv6, under vakr's protocol.
+
+    Args:
+        address: The loopback address to listen on.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    seen: list[int] = []
+
+    class Recording(HeaderLimitProtocol):
+        """The TCP listener's protocol, which notes the option of each connection."""
+
+        def connection_made(self, transport: Any) -> None:
+            """Note the option, then start the connection.
+
+            Args:
+                transport: The connection's transport.
+
+            Returns:
+                None
+
+            Raises:
+                None
+            """
+            sock = transport.get_extra_info("socket")
+            seen.append(sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
+            super().connection_made(transport)
+
+    listener = open_tcp(address, 0)
+    host = f"[{address}]" if ":" in address else address
+    url = f"http://{host}:{listener.getsockname()[1]}/api/v1/health/live"
+    with serving(ApiKit.create().app, listener, http=Recording):
+        assert httpx2.get(url).status_code == 200
+    assert len(seen) == 1
+    assert seen[0] != 0
 
 
 def test_overview_incidents_reader_is_read_only_and_tolerant(tmp_path: Path) -> None:

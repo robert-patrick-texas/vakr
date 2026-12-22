@@ -31,7 +31,7 @@ from collections.abc import Awaitable, Callable, Iterable
 
 from vakr.app.collector import discovery_due as due_rules
 from vakr.app.collector.discovery_attempt import FAILED, GONE, OK, Attempt, attempt
-from vakr.app.collector.discovery_due import Outcome, discoverable
+from vakr.app.collector.discovery_due import Outcome, PolledAs, discoverable
 from vakr.app.collector.inventory import InventorySource
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.timings import ServiceTimings
@@ -85,8 +85,9 @@ class DiscoveryRunner:
         self.completed = self.failed = 0
         self._targets: dict[DeviceId, PollTarget] = {}
         self._known: dict[DeviceId, Device] = {}
-        self.read_as: dict[DeviceId, due_rules.PolledAs] = {}
+        self.read_as: dict[DeviceId, PolledAs] = {}
         self._due: dict[DeviceId, float] = {}
+        self._intervals: dict[DeviceId, int] = {}
         self._outcomes: dict[DeviceId, Outcome] = {}
         self._running: dict[DeviceId, asyncio.Task[Attempt]] = {}
         self._wake = asyncio.Event()
@@ -122,14 +123,16 @@ class DiscoveryRunner:
         """
         every = {t.device_id: t for t in targets}
         found = {d: t for d, t in every.items() if discoverable(t)}
-        due: dict[DeviceId, float] = {}
+        due, intervals = dict[DeviceId, float](), dict[DeviceId, int]()
         for device_id, target in found.items():
             was, now = self._known.get(device_id, target.device), target.device
             walked = self.read_as.get(device_id, was.polled_as)  # held only for one not yet known
-            same = was.discovery_interval_s == now.discovery_interval_s
-            keep = same and device_id in self._due and not due_rules.replaced(walked, now)
-            due[device_id] = self._due[device_id] if keep else self._schedule(target, walked)
-        self._targets, self._due = found, due
+            interval = intervals[device_id] = due_rules.discovery_interval_s(now, self.config)
+            moved = self._intervals.get(device_id, interval) != interval  # its own, or a reload's
+            moved = moved and not self._outcomes.get(device_id, Outcome()).failures  # rule 1 stays
+            keep = not moved and device_id in self._due and not due_rules.replaced(walked, now)
+            due[device_id] = self._due[device_id] if keep else self._schedule(target, walked, moved)
+        self._targets, self._due, self._intervals = found, due, intervals
         self._outcomes = {d: o for d, o in self._outcomes.items() if d in found}
         # Kept while a device is out of discovery, so a change made then is rule 5 on its return.
         known = {d: k for d, k in self._known.items() if d in every}
@@ -138,12 +141,13 @@ class DiscoveryRunner:
         self.read_as = {d: a for d, a in self.read_as.items() if d in out}
         self._wake.set()
 
-    def _schedule(self, target: PollTarget, walked: due_rules.PolledAs) -> float:
+    def _schedule(self, target: PollTarget, walked: PolledAs, moved: bool = False) -> float:
         """Return a device's next due time on the monotonic clock (``discovery_due`` rules).
 
         Args:
             target: The device.
             walked: The address and key as discovery last knew them: a new one is rule 5.
+            moved: The device's interval changed (rule 6).
 
         Returns:
             float: Monotonic seconds.
@@ -159,14 +163,10 @@ class DiscoveryRunner:
             return mono + due_rules.retry_delay_s(
                 outcome.failures, t.discovery_retry_min_s, t.discovery_retry_max_s
             )
-        config = self.config
-        default = due_rules.DEFAULT_REDISCOVERY_S
-        if config is not None:
-            default = config.rediscovery_interval.total_seconds()
-        interval = due_rules.discovery_interval_s(target.device, default)
-        if outcome.succeeded:
+        interval = due_rules.discovery_interval_s(target.device, self.config)
+        if outcome.succeeded and not moved:
             return mono + interval  # even when inventory still has no plan (rule 2)
-        if not self._plans.has(device_id):
+        if not outcome.succeeded and not self._plans.has(device_id):
             return mono + due_rules.first_delay_s(self._name, device_id, t.discovery_spread_s)
         wall = self._clock.now_utc().timestamp()
         return mono + (due_rules.rediscovery_at_s(wall, interval, self._name, device_id) - wall)

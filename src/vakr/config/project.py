@@ -20,15 +20,18 @@ Example:
     'prerelease'
 """
 
+from collections.abc import Callable
 from functools import cache
 from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 from vakr.lifecycle.configmerge import (
     Catalog,
     ConfigLayout,
     LoadResult,
     Migration,
+    Option,
     load_config,
     parse_catalog,
     parse_migrations,
@@ -163,6 +166,25 @@ def migrations() -> tuple[Migration, ...]:
     """
     origin = f"vakr.defaults/{MIGRATIONS_FILE}"
     return parse_migrations(resource_text(MIGRATIONS_FILE), catalog().config_version, origin)
+
+
+def changed_options(
+    before: Callable[[str], Any], after: Callable[[str], Any]
+) -> tuple[Option, ...]:
+    """List the options whose value changed: the diff of two configurations (CONF-010).
+
+    Args:
+        before: Gives an option's old value by its key, such as ``EffectiveConfig.get``.
+        after: Gives its new value.
+
+    Returns:
+        tuple[Option, ...]: The changed options, each with its key and its
+        ``reload`` class, in catalog order.
+
+    Raises:
+        None
+    """
+    return tuple(o for o in catalog().options if before(o.key) != after(o.key))
 
 
 def layout(config_dir: Path) -> ConfigLayout:

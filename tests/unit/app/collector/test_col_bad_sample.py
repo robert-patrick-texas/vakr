@@ -161,14 +161,14 @@ def test_e44_a_bad_value_in_stage2_is_the_device_not_the_collector(
 
     monkeypatch.setattr(derive, "build_interface_observation", refuse_5)
 
-    async def scenario() -> None:
+    async def scenario() -> PollId:
         """Poll the simulated router once.
 
         Args:
             None
 
         Returns:
-            None
+            PollId: The poll.
 
         Raises:
             None
@@ -190,11 +190,13 @@ def test_e44_a_bad_value_in_stage2_is_the_device_not_the_collector(
             assert [(p.device, p.what) for p in tally.problems.latest(7)] == (
                 [(device.name, DROPPED)] if listed else []
             )
+            return ctx.poll_id
 
     caplog.set_level(logging.WARNING, logger="vakr.collector")
-    asyncio.run(scenario())
-    said = [r.getMessage() for r in caplog.records
-            if getattr(r, "event_id", "") == "collector.sample_dropped"]  # fmt: skip
-    assert len(said) == listed
+    poll_id = asyncio.run(scenario())
+    lines = [r for r in caplog.records
+             if getattr(r, "event_id", "") == "collector.sample_dropped"]  # fmt: skip
+    assert [getattr(r, "poll_id", None) for r in lines] == [poll_id] * listed  # SVC-006, E.55
+    said = [r.getMessage() for r in lines]
     assert all(f"{DROPPED} on " in s and ": ifIndex 5: out_packets must be at most" in s
                for s in said)  # fmt: skip

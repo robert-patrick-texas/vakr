@@ -250,8 +250,8 @@ def _options_step(before: LoadResult | None, after: LoadResult) -> str | None:
     """
     if before is None:
         return f"next: run `{RESTART}` to use the new settings"
-    changed = {option.reload for option in project.catalog().options
-               if before.values[option.key] != after.values[option.key]}  # fmt: skip
+    diff = project.changed_options(before.values.get, after.values.get)
+    changed = {option.reload for option in diff}
     if "restart" in changed:
         return f"next: run `{RESTART}` to use the new settings"
     if changed:  # vakr-api reads every option at its start only

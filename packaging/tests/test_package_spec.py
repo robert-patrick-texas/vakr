@@ -237,6 +237,8 @@ def test_postrm_purge_keeps_telemetry_history() -> None:
     assert "rm -rf /etc/vakr /var/cache/vakr" in postrm
     assert "rm -rf /var/lib/vakr" not in postrm
     assert "kept telemetry history in /var/lib/vakr" in postrm
+    assert "sudo rm -r /var/lib/vakr" in postrm  # the notice names no deferred command (E.55 #23)
+    assert "vakr data purge" not in postrm
 
 
 def test_lintian_overrides_are_justified_and_confined() -> None:

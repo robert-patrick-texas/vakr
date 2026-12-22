@@ -19,10 +19,23 @@ From then on `vakr.target` starts the collector at boot, and `systemctl restart 
 | Start | `sudo systemctl start vakr-collector` | The startup checks run. The unit counts as started only once they pass and polling has begun. |
 | Stop | `sudo systemctl stop vakr-collector` | A graceful drain, described below. It normally takes a few seconds and never more than about a minute. |
 | Restart | `sudo systemctl restart vakr-collector` | Stop, then start. Traffic rates carry on across the restart. |
-| Reload | `sudo systemctl reload vakr-collector` | Re-reads `/etc/vakr`. An invalid file is refused, and the running settings stay. |
+| Reload | `sudo systemctl reload vakr-collector` | Re-reads `/etc/vakr`. One invalid file, `policies.toml` too, refuses the whole reload, and the running settings stay. |
 | Status | `systemctl status vakr-collector` | Shows whether it is running and its last status line. |
 
-**Reload** applies the options marked `live` in the [configuration reference](configuration.md) at once: ICMP probing and thresholds, SNMP timeouts and request sizes, rediscovery intervals, the `[rates]` limits, and the `[polling]` defaults. Options marked `restart`, such as `scheduler.workers` or the spool sizes, take effect only after a restart. The log names them. Inventory changes need no reload, because the collector notices them within five seconds.
+**Reload** applies the options marked `live` in the [configuration reference](configuration.md) at once: ICMP probing and thresholds, SNMP timeouts and request sizes, rediscovery intervals, the `[rates]` limits, and the `[polling]` defaults. An option marked `restart`, such as `scheduler.workers`, the spool sizes or the retention, keeps its running value until you restart the collector. So a reload never deletes stored data (CONF-010). Inventory changes need no reload, because the collector notices them within five seconds.
+
+**The log says what a reload did.** It names each changed option, and never its value:
+
+```console
+$ journalctl -u vakr-collector -n 20 | grep collector.reload
+... [collector.reloaded] vakr.app.collector.reload: configuration reloaded; applied: icmp.probes, rates.max_gap_intervals; needs a restart: scheduler.workers
+```
+
+- `applied`: these options count from now on.
+- `needs a restart`: these options still have their old value. Each reload names them again until you run `sudo systemctl restart vakr-collector`, or set them back.
+- `no option changed`: the files give the collector the same options as before. If you expected a change, run `vakr config show-effective --sources`: it names the file that sets each value.
+
+`vakr-api` takes no reload. Restart it when it uses an option that you changed: `sudo systemctl try-restart vakr-api`.
 
 **Stopping** follows a fixed order, so nothing that was collected is lost:
 
@@ -88,7 +101,10 @@ Its exit status follows the Nagios convention: 0 OK, 1 warning, 2 down, 3 unknow
 | `/var/lib/vakr/spool/<UUID>/trouble.json` | The collector's state, why it is not healthy, and its recent problems, rewritten at each health report. `vakr check health` and the web UI read it. |
 | `/var/lib/vakr/metadata.db`, `telemetry.db` | The databases. See [databases](database.md). |
 
-**Identity.** On first start the collector registers itself in the metadata database under `scheduler.collector_name` (the host's short name by default) and writes `identity.json`. If the state directory is lost but the metadata database survives, the collector adopts the registered UUID of its name again. If `identity.json` names one UUID but the metadata database has the same collector name under another UUID, the collector refuses to start (`identity`), because merging them would mix two histories. Restore the right `identity.json`, or give this node another `scheduler.collector_name`.
+**Identity.** On first start the collector registers itself in the metadata database under `scheduler.collector_name` (the host's short name by default) and writes `identity.json`. If the state directory is lost but the metadata database survives, the collector adopts the registered UUID of its name again. If `identity.json` names one UUID but the metadata database has the same collector name under another UUID, the collector refuses to start (`identity`), because merging them would mix two histories. The cure depends on the cause:
+
+- **You restored this node's metadata,** and the collector had run on this host before. Move `identity.json` away, and start vakr. The collector takes the registered UUID, and its history goes on ([restore to a clean installation](database.md#restore-to-a-clean-installation)). Another name would start a new history.
+- **Two nodes use one name.** Give this node another `scheduler.collector_name` ([two collectors of one name](two-positions.md#two-collectors-of-one-name)). Don't move `identity.json` here: two collectors would then write with one UUID.
 
 ## Reading the log
 
@@ -106,7 +122,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.preflight_warning` | A startup condition that does not stop collection, such as no credentials file. |
 | `collector.icmp_refused` | The host refused ICMP Echo while the collector ran; it stopped with status 78 until the sysctl is fixed. |
 | `collector.replanned` | Inventory changed: how many devices are planned, added, removed, and kept. |
-| `collector.reloaded`, `collector.reload_refused` | `systemctl reload` applied the new configuration, or refused an invalid one. |
+| `collector.reloaded`, `collector.reload_refused` | `systemctl reload` took the new configuration, or refused it whole. The first names each changed option: applied, or waiting for a restart. The second names the file and the problem, for the options and for `policies.toml`. Correct the file, and reload again. |
 | `collector.policy_audit_unsaved` | The collector took up a changed `policies.toml`, but could not write its [audit record](users.md#audit-records). It tries again at the next start or reload. |
 | `collector.inventory_unavailable` | The metadata database could not be read. Polling continues with the last plan. |
 | `discovery.no_result`, `discovery.recovered` | A device's discovery got no answer (logged once until it works again), and when it does. |
@@ -120,9 +136,30 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.state` | The collector's state changed, with the reasons. Logged once for each change. |
 | `collector.faults` | Collector-side failures in the last health period: the count by kind and at most five devices, "and N more". One line for each health report, whatever the number of devices. A health report comes every 60 s, or every poll interval when that is shorter. A second line, which says "device-side", counts what devices sent that vakr could not use, such as `snmp_stage2 sample_dropped`; it never makes the collector degraded. |
 | `collector.step_failed` | A step raised an exception: the step, the device, and the traceback. Logged for the first failure of each kind, then at most once an hour for that kind. |
+| `collector.bad_observation` | A step gave a result that is no observation: a fault in vakr. The rest of the poll is stored. Send the line with a bug report. |
 | `collector.sample_dropped` | A device sent a value that can't be stored, so the collector dropped that interface's sample: the device, the ifIndex, the field and the value. Logged at most once an hour. The collector stays healthy. |
 
 Every log line of vakr starts with such an event ID: a test reads each log call of the code and fails on one without an ID (LOG-T01). The lines of the SNMP adapter start with `snmp.`, those of sign-ins and sessions with `auth.`. No log line ever contains a community or any other secret.
+
+### Following one poll
+
+Each poll has an ID. A line about one poll names it before the message:
+
+```console
+$ journalctl -u vakr-collector | grep collector.step_failed
+... [collector.step_failed] vakr.collector: poll 0190a3c4-0000-7000-8000-00000000f001: snmp_stage2 ValidationError on core1; traceback, once an hour for this kind: ...
+```
+
+To see every line about that poll, copy the ID and search for it:
+
+```console
+$ journalctl -u vakr-collector | grep 'poll 0190a3c4-0000-7000-8000-00000000f001'
+```
+
+The poll's stored record and its results carry the same ID, as `poll_id` ([observations](../architecture/domain.md)). Send the ID with a bug report.
+
+- `collector.step_failed`, `collector.sample_dropped` and `collector.bad_observation` name their poll. The first two are logged at most once an hour for each kind, so most failed polls have no line of their own.
+- `collector.faults` counts the failures of many polls, so it names no poll. It names the devices.
 
 ## When the collector is degraded
 

@@ -146,30 +146,127 @@ Never edit `schema_migrations` by hand. vakr compares it with the migrations it 
 
 ## Backup
 
-Run `vakr db backup` whenever you want a copy. It uses SQLite's online backup API, so services keep running and the copy is consistent. Before the copy is given its final name, vakr checks that it opens, passes `PRAGMA quick_check`, and is at the expected schema version. `vakr db migrate` takes the same backup of each database it is about to migrate, and self-update archives all databases before every update.
+Run `sudo vakr db backup` whenever you want a copy. It uses SQLite's online backup API, so services keep running and the copy is consistent. Before the copy is given its final name, vakr checks that it opens, passes `PRAGMA quick_check`, and is at the expected schema version. `vakr db migrate` takes the same backup of each database it is about to migrate. Self-update puts the metadata database and `/etc/vakr` in [its own archive](updates.md#files) before every update.
 
-A telemetry backup is as large as the telemetry file, about 40 GB at the MVP workload, and takes several minutes. The 100 GB volume has room for one copy beside the live file; move older copies off the host. If space is short, back up the metadata only (`vakr db backup metadata`): it is small, and it is what you cannot rebuild, whereas telemetry is history.
+A telemetry backup is as large as the telemetry file, about 40 GB at the MVP workload, and takes several minutes. The 100 GB volume has room for one copy beside the live file; move older copies off the host. If space is short, back up the metadata only (`sudo vakr db backup metadata`): it is small, and it is what you cannot rebuild, whereas telemetry is history.
 
-Copy backups off the host on your normal schedule. Back up `/etc/vakr/secrets/credentials.toml` separately, with stronger protection.
+Copy backups off the host on your normal schedule. A backup of `metadata.db` alone is not enough for [a clean installation](#restore-to-a-clean-installation). It does not hold these:
+
+| Not in the backup | Where it comes from |
+|---|---|
+| `/etc/vakr/`: `config.toml`, `conf.d/`, `inventory.toml`, `policies.toml` and the trusted CAs | Your copy of the directory (below). |
+| `/etc/vakr/secrets/`: `credentials.toml` and, on two positions, `replication.token` | The same copy. vakr never prints a secret, so a lost one must be set again on the devices or issued again. |
+| What the collectors measured | A backup of `telemetry.db`. Without one, the graphs begin at the restore. |
+| Observations that still wait in the [spool](spool.md) | Nowhere: they are lost with the host. |
+| The collector's UUID, in `/var/lib/vakr/collector/identity.json` | The metadata has it too. A collector without this file takes the UUID that its name has in the metadata, so [keep the name](#restore-to-a-clean-installation). |
+| `/var/lib/vakr/auth.key` | vakr makes a new one ([users](users.md#where-the-secrets-live)). Accounts and passwords stay. |
+| `/var/lib/vakr/inventory/`: the last bundle, if [hirdir gives the inventory](inventory.md#taking-the-inventory-from-hirdir) | hirdir: pull it again. |
+| Members of `vakr-admin` and `vakr-view`, `net.ipv4.ping_group_range`, the units' drop-ins in `/etc/systemd/system/`, the reverse proxy and its certificate | The setup of the host ([installing](install.md#first-run)). |
+
+Copy the configuration too, and a list of the devices with their UUIDs, to compare after a restore:
+
+```sh
+sudo sh -c 'umask 077; tar -C / -czf /root/vakr-etc.tar.gz etc/vakr'
+sudo sh -c 'vakr inventory list --all --json >/root/vakr-devices.json'
+```
+
+The first file holds the SNMP credentials. Give it stronger protection than the database backups.
 
 ## Restore
 
-To restore a database from a backup (the steps are the same for `metadata.db` and `telemetry.db`):
+To put a backup back on the host it came from, follow these steps. They are for `metadata.db`; for `telemetry.db`, write `telemetry` for `metadata` in steps 2 to 4. After the loss of a host, see [the clean installation](#restore-to-a-clean-installation).
 
-1. Stop vakr: `sudo systemctl stop vakr.target`.
-2. Check the backup: `vakr db status --database /var/lib/vakr/backups/<name>-<time>.db`. It should report `current`, or `pending` if the backup came from an older release.
+1. Stop vakr: `sudo systemctl stop vakr.target`. If you use the timers, stop them as well, and start them again at the end: `sudo systemctl stop vakr-update.timer vakr-inventory.timer`.
+2. Find the backup with `sudo ls /var/lib/vakr/backups`, and check it: `sudo vakr db status --database /var/lib/vakr/backups/metadata-<time>.db`. It should report `current`, or `pending` if the backup came from an older release.
 3. Move the current files aside, including the WAL. A WAL left beside the restored file would be applied to the wrong database.
 
    ```sh
-   cd /var/lib/vakr
-   sudo mkdir -p broken && sudo mv metadata.db metadata.db-wal metadata.db-shm broken/ 2>/dev/null
+   sudo mkdir /var/lib/vakr/broken
+   sudo sh -c 'mv /var/lib/vakr/metadata.db* /var/lib/vakr/broken/'
    ```
 
-4. Put the backup in place: `sudo install -o vakr -g vakr -m 0640 backups/metadata-<time>.db metadata.db`.
-5. Run `vakr db status`, and `sudo -u vakr vakr db migrate` if it reports pending migrations.
-6. Start vakr: `sudo systemctl start vakr.target`.
+   If `broken` exists from an earlier restore, use another name. For the second database of one restore, leave out `mkdir`.
 
-The restore keeps every UUID, so dashboards, history, and telemetry still match their devices and interfaces. Restoring an older telemetry backup leaves a gap from the backup time to the restore; the collectors and the peer's replication fill only what they still hold.
+4. Put the backup in place: `sudo install -o vakr -g vakr -m 0640 /var/lib/vakr/backups/metadata-<time>.db /var/lib/vakr/metadata.db`.
+5. Run `sudo vakr db status`, and `sudo vakr db migrate` if it reports pending migrations.
+6. Start vakr: `sudo systemctl start vakr.target`.
+7. [Check the data and the identity](#check-after-a-restore). When all is well, delete the old files: `sudo rm -r /var/lib/vakr/broken`.
+
+The restore keeps every UUID, so dashboards, history, and telemetry still match their devices and interfaces. A device or an interface that is newer than the metadata backup is not in it. It gets a new UUID when it is added or discovered again, and its older history no longer shows. (A device that hirdir knows by its UUID keeps it; its interfaces do not.) Restoring an older telemetry backup leaves a gap from the backup time to the restore; the collectors and the peer's replication fill only what they still hold.
+
+**On two positions,** restore the metadata on the primary only: the peer copies the older records within a minute. The peer's own copy is newer than any backup, so [promote the peer](two-positions.md#losing-the-primary) instead if you can.
+
+## Restore to a clean installation
+
+Use these steps when the old host is lost. You need a backup of `metadata.db` and your copy of `/etc/vakr` ([what a backup does not hold](#backup)). A backup of `telemetry.db` is optional.
+
+**On two positions, don't restore first.** The other node has the metadata already. If the primary is lost, [promote the peer](two-positions.md#losing-the-primary). Then set up the new host [as a peer](two-positions.md#setting-up-the-peer), under a `scheduler.collector_name` that [no collector has yet](two-positions.md#two-collectors-of-one-name).
+
+1. Make sure that vakr does not run on the old host, and can't start there again. Two collectors with one UUID would each write a part of the same history.
+   - If the host still runs: `sudo systemctl disable --now vakr.target vakr-collector.service vakr-api.service vakr-inventory.timer vakr-update.timer`.
+   - If it is down but may come back, keep it switched off or off the network. vakr starts when it boots.
+2. [Install vakr](install.md) on the new host: the release that wrote the backup, or a newer one. Don't start a service yet, and leave out `vakr setup`: the accounts are in the backup.
+3. Copy the backups, `vakr-etc.tar.gz` and `vakr-devices.json` to `/root` on the new host. Then put each backup where vakr may read it:
+
+   ```sh
+   sudo install -o vakr -g vakr -m 0600 /root/metadata-<time>.db /var/lib/vakr/backups/
+   ```
+
+4. Put the configuration back and check it. The second command changes only files of an older format.
+
+   ```sh
+   sudo tar -C / -xzpf /root/vakr-etc.tar.gz
+   sudo vakr config upgrade
+   sudo vakr config validate
+   sudo vakr credentials check
+   ```
+
+   If the new host has another address, the configuration may still name the old one. Correct `snmp.source_ipv4`, `snmp.source_ipv6` and `api.listen_address` where they are set. Permit the new address in [each device's SNMP access list](snmp.md#preparing-cisco-ios-xe-devices).
+
+5. Restore the metadata with steps 2 to 5 of [Restore](#restore), on the empty database that the installation made. If you have a telemetry backup, do the same with it.
+6. Read the collector's name: `sudo vakr acceptance gaps --window 1h | grep '^collector '` prints `collector NAME:` for each collector in the metadata. The name of this host's collector is `scheduler.collector_name`, or by default the host's short name (`hostname -s`).
+7. **If the two names differ, set the old one** before the first start. Run `sudo vakr config edit config.toml` and add this. The command then suggests a restart: leave that for step 9.
+
+   ```toml
+   [scheduler]
+   collector_name = "vakr-old"
+   ```
+
+   Under another name the collector registers as a new one with a new UUID. The old data then belongs to another collector: the traffic graphs begin again, and the views show a second position that no longer reports.
+8. Look for an identity from an earlier start on this host: `sudo ls /var/lib/vakr/collector`. On a clean installation this directory does not exist yet. If it holds `identity.json`, move that file away, because it wins over the name: `sudo mv /var/lib/vakr/collector/identity.json /root/`.
+9. Start vakr: `sudo systemctl enable --now vakr-collector.service vakr-api.service vakr.target`.
+10. If hirdir gives the inventory, get its bundle again: `sudo vakr inventory pull`. Read `sudo vakr inventory plan`, then run `sudo vakr inventory apply`: with `apply = "auto"`, the timer waits for this first one.
+11. Enable the timers that the old host used: `sudo systemctl enable --now vakr-update.timer vakr-inventory.timer`.
+12. [Check the data and the identity](#check-after-a-restore). When all is well, delete the copy of the secrets: `sudo rm /root/vakr-etc.tar.gz`.
+
+**To test a backup only,** use a spare host and stop after step 8. `sudo vakr status` and the first four checks below read the databases without a service. So the test polls no device, and it asks nothing of the other position or of hirdir. The spare host now holds the SNMP credentials: when you are done, run `sudo apt purge vakr` and `sudo rm /root/vakr-etc.tar.gz`.
+
+**If you started under a wrong name,** stop vakr, move `identity.json` away as in step 8, and do steps 5 to 9 again. That start added a second collector to the metadata, and only the restore takes it out. Its spool stays, so `vakr check health` says "(2 spools)" and "(2 collectors)". That does no harm.
+
+## Check after a restore
+
+Run these commands in this order. Wait two poll intervals after the start, about two minutes, before the checks of the running collector.
+
+| Check | Command | Good output |
+|---|---|---|
+| Both files are sound | `sudo vakr db status` | `current` and `integrity: ok` for each database, and exit status 0. |
+| The accounts are there | `sudo vakr user list` | Each account, with its role. |
+| The devices kept their UUIDs | `sudo sh -c 'vakr inventory list --all --json \| diff /root/vakr-devices.json -'` | Nothing. Each line that differs is a change made between the backup and the list, or a rediscovery since. |
+| The inventory file matches | `sudo vakr inventory plan` | `no changes`. Else read the plan before any `vakr inventory apply`: it disables each device that the file lacks. With hirdir, `no bundle yet` means that you must pull it first. |
+| The collector kept its identity | `sudo cat /var/lib/vakr/collector/identity.json`, then `sudo vakr status` | The old name in `name`. The second line of `vakr status` names each collector, by `node.position` if you set one: only those that you know, and this host's is `healthy`. |
+| Polling works | `sudo vakr status` | Each device as before the loss, and an age of about one poll interval. |
+| The interfaces kept their UUIDs | `sudo vakr interface review list` | `no open identity reviews`, or only reviews that you know. |
+| vakr itself is well | `sudo vakr check health` | `VAKR OK`. |
+
+After a restore of `telemetry.db`, check these too:
+
+| Check | Command | Good output |
+|---|---|---|
+| Every partition is sound | `sudo vakr db status telemetry --full` | `integrity: ok (PRAGMA quick_check)`. On a 40 GB file this takes several minutes. |
+| The history is back | `sudo vakr acceptance gaps --window 7d` | Each gap has a cause that you know. The time from the backup to the start is a gap of each device. Its cause is `host_restarted` on a new host, and `collector_stopped` if the host has not restarted since the backup. The last line says `PASS`. The report leaves out the last five minutes ([acceptance reports](acceptance.md)). |
+| The graphs show it | An interface's page in the web UI, with a range that starts before the backup | The traffic up to the backup, a gap, and the traffic since the start. The gap is empty, never zero. |
+
+Current state needs no step of its own: vakr reads it from the observations. The collector builds the [ranking projection](rollups.md#ranking-projection) again at its first start.
 
 ## Integrity checks
 

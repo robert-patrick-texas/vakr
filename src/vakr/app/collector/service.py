@@ -137,6 +137,7 @@ class CollectorService:
         self.upkeep = TelemetryUpkeep(parts.telemetry, clock, self.timings, job, projector)
         self.failed = self.exit_code = None
         self._stop, self.loops_stop, self.reloads = asyncio.Event(), asyncio.Event(), set()
+        self._reloading = asyncio.Lock()
 
     def request_stop(self) -> None:
         """Begin graceful shutdown (SIGTERM, SIGINT).
@@ -293,4 +294,5 @@ class CollectorService:
         Raises:
             None
         """
-        return await reload_service(self)
+        async with self._reloading:  # in turn, so the files as read last are in force
+            return await reload_service(self)

@@ -26,7 +26,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import { onMount } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
-	import { openPictureMenu, paintBackground } from './picture-menu.ts';
+	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
 	import { liveOptions, type ChartOptions } from './uplot-options.ts';
 
 	interface Props {
@@ -103,7 +103,13 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		const live = liveOptions(() => options);
 		const drawClear = [paintBackground, ...(live.hooks?.drawClear ?? [])];
 		const hooks = { ...live.hooks, drawClear, setCursor: [report] };
-		const series = live.series.map((s) => (off.has(s.label) ? { ...s, show: false } : s));
+		// uPlot fills a point's dot with white, in a dark theme too: it takes the page's colour.
+		const dot: uPlot.Series.Points = { fill: (u) => backgroundOf(u.root) };
+		const series = live.series.map((s) => ({
+			...s,
+			points: { ...dot, ...s.points },
+			...(off.has(s.label) ? { show: false } : {})
+		}));
 		plot = new uPlot({ ...live, series, hooks, width }, data, host);
 		openPictureMenu(plot.over, listening.signal);
 		signature = layoutOf(options);

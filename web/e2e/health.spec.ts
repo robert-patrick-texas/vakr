@@ -131,6 +131,30 @@ test('OBS-001, OBS-004, E.45: graphs over a range, the slowest devices and reque
 	).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('UI-018, WEB-T12: in a dark theme, the dots of a graph with few points are not white', async ({
+	page
+}) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await signIn(page);
+	await answerPerf(page, []);
+	await page.goto('/health');
+	await settled(page);
+	const drawing = page.locator('figure[data-graph="cpu"] canvas');
+	const count = (light: boolean) =>
+		drawing.evaluate((c, white) => {
+			const canvas = c as HTMLCanvasElement;
+			const all = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+			const at = [...(all ?? [])];
+			const paper = at.slice(0, 3);
+			const same = (i: number, want: number[]) => want.every((v, k) => at[i + k] === v);
+			let n = 0;
+			for (let i = 0; i < at.length; i += 4) if (same(i, white ? [255, 255, 255] : paper)) n += 1;
+			return n;
+		}, light);
+	expect(await count(false)).toBeGreaterThan(1000); // the theme's own colour is behind the lines
+	expect(await count(true)).toBe(0);
+});
+
 test('E.45 #45: an operator reads the measures; the API answers five graphs', async ({ page }) => {
 	await signIn(page, OPERATOR);
 	const answer = await page.request.get('/api/v1/health/performance?range=24h');

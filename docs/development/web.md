@@ -157,7 +157,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `interface-detail.spec.ts` | WEB-T04 (gaps and markers, never zero), WEB-T06 (native versus rollup, the zone), WEB-T03 (filters kept on the way back), the lazy ECharts chunk |
 | `states.spec.ts` | WEB-T07: partial, no telemetry, no answer, database unavailable, stale after a failed refresh, empty, denied; focus kept across a refresh |
 | `a11y.spec.ts` | WEB-T08 (axe, WCAG 2.0 to 2.2 A/AA, light and dark, reduced motion; keyboard path), WEB-T09 (icon and words, no icon for two colours) |
-| `themes.spec.ts`, `themes-a11y.spec.ts` | WEB-T12 (UI-018): a chosen theme on every page and after a reload, before the first paint, from the keyboard, with storage blocked, on a graph and on a kiosk display; no cookie and no request; axe on the main pages in the other five themes and with the menu open |
+| `themes.spec.ts`, `themes-a11y.spec.ts` | WEB-T12 (UI-018): a chosen theme on every page and after a reload, before the first paint, from the keyboard, with storage blocked, on a graph and on a kiosk display; a name in a heading keeps its letters; no cookie and no request; axe on the main pages in the other five themes and with the menu open |
 | `security.spec.ts` | WEB-T10: no request leaves the origin, no CSP violation on any page, CSP and 15.4 headers, cache headers, envelopes |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |
 | `edit-races.spec.ts` | A background read that began before a save never brings the old values back (DB-003), and a form that is behind its page says so |

@@ -216,6 +216,16 @@ test('WEB-T12: a graph on the page draws again in the new colours, as it was lef
 	await expect.poll(async () => (await picture(traffic)) === light).toBe(true);
 });
 
+test('WEB-T12, UI-018: a name in a heading keeps its letters in every theme', async ({ page }) => {
+	await signIn(page);
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}`);
+	for (const theme of THEMES) {
+		await choose(page, theme);
+		// innerText gives the letters as they are drawn, in capitals too.
+		expect(await page.locator('h1').innerText(), theme).toBe('core1 › Gi0/0/2');
+	}
+});
+
 test('WEB-T12, WEB-T10: every theme comes from vakr itself, within the policy', async ({
 	page,
 	baseURL

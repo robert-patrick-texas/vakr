@@ -23,6 +23,14 @@
      theme-menu     the theme button and its menu, made by theme.js
 */
 
+/* ---- Headings ---------------------------------------------------------------- */
+
+/* A heading in these projects is often a record's name, such as Gi0/0/1. No theme's capitals
+   change its letters: this wins over the heading-case of theme-parts.css. */
+.t-page :is(h1, h2, h3) {
+  text-transform: none;
+}
+
 /* ---- Links and buttons ------------------------------------------------------ */
 
 :where(a:any-link) {
@@ -96,12 +104,23 @@
   accent-color: var(--action);
 }
 
+/* Chromium draws a slider and a progress bar with a white track where the accent is too dark
+   for a dark one. This much ink keeps the track dark in the dark themes. */
+:where(input[type="range"], progress) {
+  accent-color: color-mix(in srgb, var(--action) 75%, var(--ink));
+}
+
 :where(button:disabled, input:disabled, select:disabled, textarea:disabled),
 :is(.t-primary, .t-danger):disabled {
   color: var(--ink-muted);
   background: var(--surface-alt);
   border-color: var(--border);
   cursor: not-allowed;
+}
+
+/* Chromium fades a disabled select. It may be the one place that shows its value. */
+:where(select:disabled) {
+  opacity: 1;
 }
 
 :where(fieldset) {
@@ -361,8 +380,10 @@ theme-menu {
   visibility: visible;
 }
 
-/* A swatch carries data-theme, so it wears that theme: the page, a card and the brand. */
+/* A swatch carries data-theme, so it wears that theme: the page, a card and the brand. It
+   keeps those colours where the device forces its own (Windows contrast themes). */
 .t-swatch {
+  forced-color-adjust: none;
   position: relative;
   display: grid;
   grid-auto-columns: 1fr;

@@ -68,6 +68,27 @@ export function fixtures(): Fixtures {
 }
 
 /**
+ * The pages that axe checks in every theme (WEB-T08, WEB-T12).
+ *
+ * @returns Paths.
+ */
+export function mainPages(): string[] {
+	const fx = fixtures();
+	return [
+		'/',
+		'/devices',
+		`/devices/${fx.devices['core1']}?range=6h`,
+		'/interfaces',
+		`/interfaces/${fx.interfaces['core1/Gi0/0/1']}?range=6h`,
+		'/rankings',
+		'/wan',
+		'/health',
+		'/identity-reviews',
+		'/search?q=core'
+	];
+}
+
+/**
  * The password the config generated for an account.
  *
  * @param user - `e2e-admin` or `e2e-operator`.

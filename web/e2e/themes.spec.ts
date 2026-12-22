@@ -1,0 +1,247 @@
+/**
+ * The theme menu and the seven shared themes (WEB-T12, UI-018; Appendix E.53): the choice, where it
+ * is kept, the keyboard, a browser that blocks storage, the graphs, and the kiosk.
+ *
+ * @packageDocumentation
+ */
+import type { Page } from '@playwright/test';
+import { newToken, setUp, shown } from './kiosk-support.ts';
+import {
+	expect,
+	fixtures,
+	picture,
+	settled,
+	signIn,
+	test,
+	watchCsp,
+	watchOrigins
+} from './support.ts';
+
+const THEMES = ['Light', 'Dark', 'America', 'Energy', 'Federal', 'Military', 'Texas'];
+
+/**
+ * The theme button. Its name says what is chosen.
+ *
+ * @param page - The page.
+ * @param chosen - The choice, such as `Texas`.
+ * @returns The button.
+ */
+function button(page: Page, chosen: string) {
+	return page.getByRole('button', { name: `Theme: ${chosen}`, exact: true });
+}
+
+/**
+ * Choose a theme in the menu.
+ *
+ * @param page - The page.
+ * @param theme - Its name in the menu.
+ */
+async function choose(page: Page, theme: string): Promise<void> {
+	await page.getByRole('button', { name: /^Theme: / }).click();
+	await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
+	await expect(button(page, theme)).toBeVisible();
+}
+
+/**
+ * The theme on the page and the colour behind it.
+ *
+ * @param page - The page.
+ * @returns The theme's id, or null while the page follows the device, and the colour.
+ */
+function look(page: Page): Promise<{ theme: string | null; colour: string }> {
+	return page.evaluate(() => ({
+		theme: document.documentElement.getAttribute('data-theme'),
+		colour: getComputedStyle(document.body).backgroundColor
+	}));
+}
+
+test('WEB-T12: a choice applies at once, is on every page, and stays in this browser alone', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto('/devices');
+	await settled(page);
+	const before = await look(page);
+	expect(before.theme).toBeNull();
+	const cookies = await page.context().cookies();
+	const changes: string[] = [];
+	page.on('request', (r) => {
+		if (r.method() !== 'GET') changes.push(`${r.method()} ${r.url()}`);
+	});
+
+	await choose(page, 'Texas');
+	const after = await look(page);
+	expect(after.theme).toBe('texas');
+	expect(after.colour).not.toBe(before.colour);
+
+	await page.getByRole('link', { name: 'Interfaces', exact: true }).click();
+	await settled(page);
+	expect(await look(page)).toEqual(after);
+	await page.reload();
+	await settled(page);
+	expect(await look(page)).toEqual(after);
+	await expect(button(page, 'Texas')).toBeVisible();
+
+	expect(await page.context().cookies()).toEqual(cookies);
+	expect(changes).toEqual([]);
+	expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ 'vakr.theme': 'texas' });
+
+	await choose(page, 'Match system');
+	expect(await look(page)).toEqual(before);
+});
+
+test('WEB-T12: the saved theme is on the page before anything is drawn', async ({ page }) => {
+	await page.addInitScript(() => {
+		localStorage.setItem('vakr.theme', 'military');
+		const seen = window as unknown as { __atBody?: string };
+		new MutationObserver(() => {
+			if (document.body) seen.__atBody ??= document.documentElement.dataset['theme'] ?? 'none';
+		}).observe(document, { childList: true, subtree: true });
+	});
+	await page.goto('/login');
+	await expect(page.getByLabel('Username')).toBeVisible();
+	expect(await page.evaluate(() => (window as unknown as { __atBody?: string }).__atBody)).toBe(
+		'military'
+	);
+});
+
+test('WEB-T12: with no choice, the page follows the device', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto('/login');
+	await expect(button(page, 'Match system')).toBeVisible();
+	const light = await look(page);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	const dark = await look(page);
+	expect([light.theme, dark.theme]).toEqual([null, null]);
+	expect(dark.colour).not.toBe(light.colour);
+	await choose(page, 'Light');
+	expect(await look(page)).toEqual({ theme: 'light', colour: light.colour });
+});
+
+test('WEB-T12, UI-011: the menu works from the keyboard', async ({ page }) => {
+	await signIn(page);
+	await page.goto('/devices');
+	await settled(page);
+	const item = (name: string) => page.getByRole('menuitemradio', { name, exact: true });
+	await button(page, 'Match system').focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(item('Match system')).toBeFocused();
+	await expect(item('Match system')).toHaveAttribute('aria-checked', 'true');
+	await page.keyboard.press('ArrowDown');
+	await expect(item('Light')).toBeFocused();
+	await page.keyboard.press('End');
+	await expect(item('Texas')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu', { name: 'Theme' })).toBeHidden();
+	await expect(button(page, 'Match system')).toBeFocused();
+	expect((await look(page)).theme).toBeNull();
+
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await expect(button(page, 'Texas')).toBeFocused();
+	expect((await look(page)).theme).toBe('texas');
+});
+
+test('WEB-T12: where the browser blocks storage, the choice lasts for the page', async ({
+	page
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.addInitScript(() => {
+		Object.defineProperty(window, 'localStorage', {
+			get: () => {
+				throw new DOMException('Storage is blocked', 'SecurityError');
+			}
+		});
+	});
+	await signIn(page);
+	await page.goto('/devices');
+	await settled(page);
+	await choose(page, 'Federal');
+	await page.getByRole('link', { name: 'Sites', exact: true }).click();
+	await settled(page);
+	expect((await look(page)).theme).toBe('federal');
+	await page.reload();
+	await settled(page);
+	expect((await look(page)).theme).toBeNull();
+	expect(errors).toEqual([]);
+});
+
+test('WEB-T12: a graph on the page draws again in the new colours, at the same place', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?range=6h`);
+	const traffic = page.locator('[data-graph="traffic"]');
+	const slider = traffic.getByRole('slider');
+	await expect(slider).toBeVisible();
+	await choose(page, 'Light');
+	const light = await picture(traffic);
+	await slider.fill('20');
+	const says = await slider.getAttribute('aria-valuetext');
+	await choose(page, 'Texas');
+	// Compared here, so that a failure does not print the pictures.
+	await expect.poll(async () => (await picture(traffic)) === light).toBe(false);
+	await expect(slider).toHaveValue('20');
+	await expect(slider).toHaveAttribute('aria-valuetext', says ?? '');
+	await choose(page, 'Light');
+	await expect.poll(async () => (await picture(traffic)) === light).toBe(true);
+});
+
+test('WEB-T12, WEB-T10: every theme comes from vakr itself, within the policy', async ({
+	page,
+	baseURL
+}) => {
+	const violations = await watchCsp(page);
+	const foreign = watchOrigins(page, new URL(baseURL ?? '').origin);
+	await signIn(page);
+	await page.goto('/devices');
+	await settled(page);
+	const colours = new Set<string>();
+	for (const theme of THEMES) {
+		await choose(page, theme);
+		colours.add((await look(page)).colour);
+	}
+	await page.waitForLoadState('networkidle');
+	expect(colours.size).toBe(THEMES.length);
+	expect(await violations()).toEqual([]);
+	expect(foreign).toEqual([]);
+
+	for (const [name, type] of [
+		['theme.js', 'text/javascript'],
+		['themes.css', 'text/css'],
+		['backdrop-grain.svg', 'image/svg+xml']
+	]) {
+		const answer = await page.request.get(`/themes/${name}`);
+		expect(answer.status(), name).toBe(200);
+		const h = answer.headers();
+		expect(h['content-type'], name).toContain(type);
+		// The names stay when the files change, so a browser asks each time.
+		expect(h['cache-control'], name).toBe('no-cache');
+		expect(h['content-encoding'], name).toMatch(/^(br|gzip)$/);
+	}
+});
+
+test('WEB-T12, UI-013: a kiosk display takes the theme chosen at its setup, and has no menu', async ({
+	page,
+	request
+}) => {
+	const menus = page.locator('theme-menu');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await setUp(page, (await newToken(request)).token);
+	await page.goto('/kiosk/wan');
+	await shown(page);
+	await expect(menus).toHaveCount(0);
+	const device = await look(page);
+	expect(device.theme).toBeNull();
+
+	await page.goto('/kiosk/setup');
+	await choose(page, 'Light');
+	await page.goto('/kiosk/wan');
+	await shown(page);
+	await expect(menus).toHaveCount(0);
+	const chosen = await look(page);
+	expect(chosen.theme).toBe('light');
+	expect(chosen.colour).not.toBe(device.colour);
+});

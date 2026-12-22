@@ -168,6 +168,21 @@ test('DISC-003: a device no collector would discover is refused with the reason'
 	await expect(page.getByTestId('rediscovery-status')).toHaveCount(0);
 });
 
+test('DISC-003, META-008: the Admin page uses the button’s words and says what can be edited', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto('/admin');
+	await settled(page);
+	const main = page.locator('#main');
+	await expect(main).toContainText('Discover now on a device');
+	await expect(main).not.toContainText('Rediscover now');
+	await expect(main).not.toContainText('not in this release');
+	await expect(main).toContainText(
+		'Devices, sites, regions and interfaces are edited on their pages'
+	);
+});
+
 test('API-011: the Admin page lists recent operations', async ({ page }) => {
 	await signIn(page);
 	const device = fixtures().devices['core1'] ?? '';

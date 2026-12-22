@@ -2,12 +2,12 @@
 @component
 Admin tasks available in the web UI (12.1 "Admin", admin only).
 
-In this release the admin changes through the API are the identity
-review decision, manual rediscovery (on each device's page; the newest
-operations are listed here, DISC-003), and kiosk tokens for wall
-displays (UI-013). The collectors' trouble and the health checks are on
-the Health page (E.45 #44). Everything else an admin does (accounts, inventory,
-configuration) is on the node with `vakr`, and the page says where. An
+The page links to the identity reviews and the keywords, lists the newest
+rediscoveries (asked for on a device's page, DISC-003), and manages kiosk
+tokens for wall displays (UI-013). The collectors' trouble and the health
+checks are on the Health page (E.45 #44). Devices, sites, regions and
+interfaces are edited on their pages (E.54 #2). Accounts, the inventory file
+and configuration are on the node with `vakr`, and the page says so. An
 operator who opens this address is told the page is for admins; the API
 refuses admin changes from operators anyway.
 -->
@@ -30,17 +30,17 @@ refuses admin changes from operators anyway.
 			<a href="/identity-reviews">Identity reviews</a>: map a renumbered interface to its history,
 			or give it a new identity.
 		</li>
-		<li>Rediscovery: <em>Rediscover now</em> on a device's page walks it at once.</li>
+		<li>Rediscovery: <em>Discover now</em> on a device's page walks it at once.</li>
 		<li>
 			<a href="/admin/keywords">Keywords</a>: which words in a description give an interface a tier,
 			a tag or the WAN page.
 		</li>
 	</ul>
 	<p class="muted">
-		Accounts (<code>vakr user</code>), inventory (<code>/etc/vakr/inventory.toml</code> and
-		<code>vakr inventory apply</code>), and configuration are managed on the node; metadata editing
-		is not in this release. Custom dashboards are built on the <a href="/dashboards">dashboards</a>
-		page.
+		Accounts (<code>vakr user</code>), the inventory file (<code>/etc/vakr/inventory.toml</code> and
+		<code>vakr inventory apply</code>), and configuration are managed on the node. Devices, sites,
+		regions and interfaces are edited on their pages, except what the file or hirdir manages. Custom
+		dashboards are built on the <a href="/dashboards">dashboards</a> page.
 	</p>
 	<p>Trouble and the health checks are on the <a href="/health">Health</a> page.</p>
 	<OperationsTable />

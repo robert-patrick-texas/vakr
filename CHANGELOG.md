@@ -20,7 +20,7 @@ The web UI has seven themes, chosen from a menu on each page, and its buttons, b
 - **Search says which field matched in plain words, and finds a UUID only when you type it whole** (UI-017, Appendix E.54 decision 6). Before, a few letters or digits could match a part of any UUID.
 - **The Admin page names the "Discover now" button** and says what can be edited on the pages (DISC-003, META-008).
 - **Developers:** `web/static/themes/` is a pinned copy of the shared themes. A test compares it with its sums and measures vakr's colour pairs in all seven themes. The size budget of the first load also counts a script that the page's head names. The version check and the line count leave the copy out (Appendix E.53).
-- **Updates** (TOOLS-002): SvelteKit 3.6.0 (3.5.3) and TanStack Svelte Table 9.3.6 (9.3.3) in the web UI. For its build, lint and tests: adapter-static 4.0.2 (4.0.1), vite-plugin-svelte 7.4.0 (7.3.3), svelte-check 4.8.2 (4.8.1), typescript-eslint 8.77.0 (8.76.0), eslint-plugin-jsdoc 65.9.2 (65.9.1), globals 17.15.1 (17.15.0) and hypothesis 6.177.3 (6.177.1). The package is built with the newest images of Go 1.27.5 and Node.js 26.15.1.
+- **Updates** (TOOLS-002): SvelteKit 3.6.0 (3.5.3) and TanStack Svelte Table 9.3.6 (9.3.3) in the web UI, and pygments 2.21.1 (2.21.0), which `vakr tui` brings. For its build, lint and tests: adapter-static 4.0.2 (4.0.1), vite-plugin-svelte 7.4.0 (7.3.3), svelte-check 4.8.2 (4.8.1), typescript-eslint 8.77.0 (8.76.0), eslint-plugin-jsdoc 65.9.2 (65.9.1), globals 17.15.1 (17.15.0) and hypothesis 6.177.3 (6.177.1). The package is built with the newest images of Go 1.27.5 and Node.js 26.15.1.
 
 ### Fixed
 

@@ -110,7 +110,7 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 - `high_priority` and `wan`: up to 25 rows each;
 - `top_utilization` and `top_errors`: the 15-minute window by default;
 - `events`: four feeds;
-- `filters`: carriers, sites (with their region in the text), regions (by path), tags, groups, and the WAN circuit count.
+- `filters`: carriers, sites (with their region in the text), regions (by path), tags, groups, and the WAN circuit count. Retired sites, regions and interfaces are left out.
 
 The event feeds are `restart` (management-agent restarts detected within `status.recent_restart_window`, per position), `rediscovery`, `identity_review` (open reviews, newest first), and `telemetry_loss` (spool incidents of the last 24 hours, from the injected reader). The `rediscovery` feed is always `available=False`, because no store records discovery runs yet. A feed without a source says so in `reason` and is never just empty (UI-014).
 

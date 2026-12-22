@@ -683,6 +683,7 @@ The web UI is the static SvelteKit app in `web/` (ADR-035): pages in `web/src/ro
 | RATE-008, UI-011, WEB-T09 (use over the capacity) | Implemented | `OverCapacity.svelte`, `format/units.ts` (`overCapacity`), `WanTable.svelte`, `InterfaceTable.svelte`, `InterfaceFacts.svelte`, `RankingTables.svelte`, `PinnedTable.svelte` | `circuits.spec.ts`, `params.test.ts` | `web-ui.md` | E.54 #4. Over 100% only; no threshold is set, and no quality flag. `vakr status` and `vakr tui` show the number alone. |
 | DASH-004, 12.5 (a value above 0 never reads as 0) | Implemented | `format/units.ts` (`perMillion`), `RankingTables.svelte`, `query/text.py` (`_si`) | `params.test.ts`, `navigation.spec.ts`, `test_query_text.py` | `web-ui.md`, `status-and-tui.md` | E.54 #5. A utilization keeps its fixed decimals. |
 | 12.1, UI-017 (what a search hit says, and a whole UUID) | Implemented | `query/search.py` (`_first`), `routes/search/+page.svelte` | `test_catalog_overview.py`, `navigation.spec.ts` | `web-ui.md`, `api.md`, `queries.md` | E.54 #6. The API's field names stay as they were. |
+| UI-009, META-014 (no retired choice in the quick filters) | Implemented | `query/overview_parts.py` (`filter_options`) | `test_region_filter.py`, `test_catalog_overview.py` | `web-ui.md`, `queries.md` | E.54 #7. |
 
 ## Manual inventory entry (M6)
 

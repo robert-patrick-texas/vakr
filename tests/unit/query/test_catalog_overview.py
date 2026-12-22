@@ -271,6 +271,27 @@ def test_12_2_overview_summary_feeds_and_filters() -> None:
     assert view.health.telemetry_ok
 
 
+def test_ui009_quick_filters_leave_retired_circuits_out() -> None:
+    """UI-009, E.54 #7: a retired circuit gives no carrier, and the WAN count is the WAN page's.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = _fleet()
+    old = fleet.device("old1", own_admin_state=AdminState.RETIRED, poll_address="192.0.2.98")
+    gone = InterfaceAnnotation(is_wan_circuit=True, carrier="Gone ISP")
+    fleet.interface(old, "Gi0/0/0", if_type=6, if_high_speed=100, annotation=gone)
+    filters = overview(fleet).overview().filters
+    assert filters.carriers == ("ACME",)
+    assert filters.wan_circuits == catalog(fleet).wan_circuits().total == 1
+
+
 def test_ui009_browse_devices_by_group() -> None:
     """UI-009: the device list filtered by site, carrier, or admin state.
 

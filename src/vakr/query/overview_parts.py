@@ -4,10 +4,12 @@
 first), and per freshness of the newest evidence (TIME-005): fresh, stale,
 or never observed. ``filter_options`` lists the quick-filter choices of
 12.2 widget 8: carriers, sites, regions, tags, groups, and the WAN circuit
-count.
+count. A retired record gives no choice, for the list behind it would be empty
+(E.54 #7).
 
 Dependencies:
-    vakr.query.listing, catalog_index, overview_views: Counts, index, views.
+    vakr.query.listing, catalog_index, catalog_scope, overview_views: Counts, index, the
+    interfaces that a list shows with no filter, views.
 
 Safety:
     Pure.
@@ -24,6 +26,7 @@ from uuid import UUID
 from vakr.domain.regions import join_path
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
+from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.listing import bucket_counts
 from vakr.query.overview_views import DeviceSummary, FilterOptions, StateCount
 from vakr.query.views import DeviceRow
@@ -70,7 +73,7 @@ def summary(rows: list[DeviceRow], truncated: bool) -> DeviceSummary:
 
 
 def filter_options(index: CatalogIndex) -> FilterOptions:
-    """List the quick-filter choices (12.2 widget 8).
+    """List the quick-filter choices (12.2 widget 8), retired records left out.
 
     Args:
         index: The inventory.
@@ -81,7 +84,8 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
     Raises:
         None
     """
-    carriers = {i.annotation.carrier for i in index.interfaces if i.annotation.carrier}
+    listed = InterfaceScope().select(index)
+    carriers = {i.annotation.carrier for i in listed if i.annotation.carrier}
 
     def pairs(choices: Iterable[tuple[UUID, str]]) -> tuple[tuple[str, str], ...]:
         """Return the choices in natural order of their text.
@@ -100,9 +104,10 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
 
     return FilterOptions(
         tuple(sorted(carriers, key=natural_key)),
-        pairs((s.id, index.site_label(s)) for s in index.sites.values()),
-        pairs((r.id, join_path(index.regions.names(r.id))) for r in index.regions.regions),
+        pairs((s.id, index.site_label(s)) for s in index.sites.values() if not s.retired),
+        pairs((r.id, join_path(index.regions.names(r.id)))
+              for r in index.regions.regions if not r.retired),
         pairs((t.id, t.name) for t in index.tags.values()),
         pairs((g.id, g.name) for g in index.groups.values()),
-        sum(1 for i in index.interfaces if i.on_wan_page),
-    )
+        sum(1 for i in listed if i.on_wan_page),
+    )  # fmt: skip

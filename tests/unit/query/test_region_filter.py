@@ -183,7 +183,7 @@ def test_meta014_a_site_with_no_region_says_so() -> None:
 
 
 def test_ui009_quick_filters_offer_regions_and_tell_sites_apart() -> None:
-    """UI-009, META-014, META-015: regions by path, and each site with its region.
+    """UI-009, META-014, META-015, E.54 #7: regions by path, sites with their region, none retired.
 
     Args:
         None
@@ -202,11 +202,10 @@ def test_ui009_quick_filters_offer_regions_and_tell_sites_apart() -> None:
         (str(ids["Texas"]), "Americas > Central > Texas"),
         (str(ids["EMEA"]), "EMEA"),
         (str(ids["Central EU"]), "EMEA > Central"),
-        (str(ids["Old"]), "EMEA > Old"),
     )
     assert [name for _, name in filters.sites] == [
-        "Closed (EMEA > Old)", "Dallas (Americas > Central > Texas)", "Lab (Americas > Central)",
-        "Lab (EMEA > Central)", "Paris (EMEA)"]  # fmt: skip
+        "Dallas (Americas > Central > Texas)", "Lab (Americas > Central)", "Lab (EMEA > Central)",
+        "Paris (EMEA)"]  # fmt: skip
 
 
 @pytest.mark.parametrize(

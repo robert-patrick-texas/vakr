@@ -17,7 +17,15 @@ import {
 	watchOrigins
 } from './support.ts';
 
-const THEMES = ['Light', 'Dark', 'America', 'Energy', 'Federal', 'Military', 'Texas'];
+/**
+ * What the menu offers beside Match system.
+ *
+ * @param page - The page.
+ * @returns The names, in the menu's order.
+ */
+function themes(page: Page): Promise<string[]> {
+	return page.evaluate(() => window.theme.list.slice(1).map((t) => t.label));
+}
 
 /**
  * The theme button. Its name says what is chosen.
@@ -143,7 +151,8 @@ test('WEB-T12, UI-011: the menu works from the keyboard', async ({ page }) => {
 	await page.keyboard.press('ArrowDown');
 	await expect(item('Light')).toBeFocused();
 	await page.keyboard.press('End');
-	await expect(item('Texas')).toBeFocused();
+	const last = (await themes(page)).at(-1) ?? '';
+	await expect(item(last)).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('menu', { name: 'Theme' })).toBeHidden();
 	await expect(button(page, 'Match system')).toBeFocused();
@@ -152,8 +161,8 @@ test('WEB-T12, UI-011: the menu works from the keyboard', async ({ page }) => {
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
-	await expect(button(page, 'Texas')).toBeFocused();
-	expect((await look(page)).theme).toBe('texas');
+	await expect(button(page, last)).toBeFocused();
+	expect((await look(page)).theme).toBe(await page.evaluate(() => window.theme.list.at(-1)?.id));
 });
 
 test('WEB-T12: where the browser blocks storage, the choice lasts for the page', async ({
@@ -219,7 +228,7 @@ test('WEB-T12: a graph on the page draws again in the new colours, as it was lef
 test('WEB-T12, UI-018: a name in a heading keeps its letters in every theme', async ({ page }) => {
 	await signIn(page);
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}`);
-	for (const theme of THEMES) {
+	for (const theme of await themes(page)) {
 		await choose(page, theme);
 		// innerText gives the letters as they are drawn, in capitals too.
 		expect(await page.locator('h1').innerText(), theme).toBe('core1 › Gi0/0/2');
@@ -236,12 +245,13 @@ test('WEB-T12, WEB-T10: every theme comes from vakr itself, within the policy', 
 	await page.goto('/devices');
 	await settled(page);
 	const colours = new Set<string>();
-	for (const theme of THEMES) {
+	const all = await themes(page);
+	for (const theme of all) {
 		await choose(page, theme);
 		colours.add((await look(page)).colour);
 	}
 	await page.waitForLoadState('networkidle');
-	expect(colours.size).toBe(THEMES.length);
+	expect(colours.size).toBe(all.length);
 	expect(await violations()).toEqual([]);
 	expect(foreign).toEqual([]);
 

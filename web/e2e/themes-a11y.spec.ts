@@ -1,5 +1,5 @@
 /**
- * axe on the main pages in the five themes that `a11y.spec.ts` leaves out, and with the menu open
+ * axe on the main pages in the themes that `a11y.spec.ts` leaves out, and with the menu open
  * (WEB-T08, WEB-T12; UI-011, UI-018).
  *
  * Each page loads once and then wears one theme after another, as a person would change it. A theme
@@ -12,10 +12,9 @@ import type { Page } from '@playwright/test';
 import { expect, mainPages, settled, signIn, test } from './support.ts';
 
 const RULES = ['color-contrast', 'link-in-text-block', 'target-size'];
-const THEMES = ['america', 'energy', 'federal', 'military', 'texas'] as const;
 
 /**
- * Check the open page in each of the five themes.
+ * Check the open page in each of those themes.
  *
  * @param page - The page.
  * @param name - What to call it in a message.
@@ -23,7 +22,10 @@ const THEMES = ['america', 'energy', 'federal', 'military', 'texas'] as const;
  */
 async function faults(page: Page, name: string): Promise<string[]> {
 	const found: string[] = [];
-	for (const theme of THEMES) {
+	const others = await page.evaluate(() =>
+		window.theme.list.map((t) => t.id).filter((id) => !['system', 'light', 'dark'].includes(id))
+	);
+	for (const theme of others) {
 		await page.evaluate((id) => window.theme.choose(id), theme);
 		// Legacy mode runs in the page itself, which is twice as fast; vakr has no frames.
 		const result = await new AxeBuilder({ page }).setLegacyMode().withRules(RULES).analyze();

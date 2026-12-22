@@ -1,6 +1,6 @@
 /**
  * The shared themes in `static/themes/`: the copy is whole, and vakr's colour pairs can be read in
- * all seven (UI-018, UI-011, WEB-T12; Appendix E.53).
+ * every one (UI-018, UI-011, WEB-T12; Appendix E.53).
  *
  * `WORDS` and `EDGES` hold the pairs that vakr uses. The last tests read vakr's own styles, so a
  * rule that colours words or an edge with anything else fails here until its pair is in a table.
@@ -13,7 +13,10 @@ import { describe, expect, it } from 'vitest';
 
 const COPY = new URL('../static/themes/', import.meta.url);
 const SOURCE = new URL('../src/', import.meta.url);
-const THEMES = ['light', 'dark', 'america', 'energy', 'federal', 'military', 'texas'];
+/** Every theme the copy holds, so that a new one is measured too. */
+const THEMES = [
+	...readFileSync(new URL('themes.css', COPY), 'utf8').matchAll(/^\[data-theme="(\w+)"\]/gm)
+].map(([, id]) => id);
 
 const PLAIN = ['--page', '--surface', '--surface-alt', '--fill-selected', 'row under the pointer'];
 const FILLS = ['--fill-good', '--fill-attention', '--fill-error', '--fill-neutral'];
@@ -226,11 +229,13 @@ describe('the copy of the shared themes', () => {
 	});
 
 	it('holds the seven themes', () => {
+		const seven = ['light', 'dark', 'america', 'energy', 'federal', 'military', 'texas'];
+		expect(THEMES).toEqual(expect.arrayContaining(seven));
 		for (const id of THEMES) expect(readTheme(id).size, id).toBeGreaterThan(100);
 	});
 });
 
-describe('contrast in all seven themes (UI-011)', () => {
+describe('contrast in every theme (UI-011)', () => {
 	it('measures as WCAG does', () => {
 		const theme = declared(
 			'--page: #ffffff; --surface: #ffffff; --ink: #767676; --veil: rgba(0, 0, 0, 0.5);'

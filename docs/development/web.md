@@ -108,7 +108,7 @@ Rules for vakr's own styles:
 - Take each colour, corner and font from a theme variable, such as `var(--ink-muted)` or `var(--radius-small)`. Write no colour out, and give none a second value for dark: each theme has its own.
 - Use the shared style first, and add a rule only for what vakr needs of its own, such as a size or a place.
 - Words take an `ink` colour, on a canvas too. An `edge`, a `status` or a `series` colour is for lines and marks: words in it can't be read in every theme.
-- A new pair of colours goes in the tables of `scripts/themes.test.js`, which measures it in all seven themes.
+- A new pair of colours goes in the tables of `scripts/themes.test.js`, which measures it in every theme that the copy holds.
 - What is drawn on a canvas keeps its old colours, so it must draw again when the theme changes. Take the colours from `readPalette()` or `themeColor()` in `uplot-options.ts`: an effect or a `$derived` that reads them runs again on `themechange`.
 - Give no element a `transition` that `prefers-reduced-motion` only shortens: a colour read just after a change of theme is then the old one.
 - A page with no navigation bar gets the menu from `ThemeCorner.svelte`. A kiosk page gets none.

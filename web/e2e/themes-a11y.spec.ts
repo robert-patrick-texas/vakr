@@ -15,27 +15,6 @@ const RULES = ['color-contrast', 'link-in-text-block', 'target-size'];
 const THEMES = ['america', 'energy', 'federal', 'military', 'texas'] as const;
 
 /**
- * Put a theme on the open page, at once on every element.
- *
- * Under reduced motion app.css gives every element a transition of 0.01 ms, so a colour that is
- * inherited goes down the page one level at a time. Each level is brought to its end here.
- *
- * @param page - The page.
- * @param theme - The theme.
- */
-async function wear(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
-	await page.evaluate((id) => {
-		window.theme.choose(id);
-		for (let level = 0; level < 100; level++) {
-			const running = document.getAnimations();
-			if (running.length === 0) return;
-			running.forEach((animation) => animation.finish());
-		}
-		throw new Error('the page is still changing');
-	}, theme);
-}
-
-/**
  * Check the open page in each of the five themes.
  *
  * @param page - The page.
@@ -45,7 +24,7 @@ async function wear(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
 async function faults(page: Page, name: string): Promise<string[]> {
 	const found: string[] = [];
 	for (const theme of THEMES) {
-		await wear(page, theme);
+		await page.evaluate((id) => window.theme.choose(id), theme);
 		// Legacy mode runs in the page itself, which is twice as fast; vakr has no frames.
 		const result = await new AxeBuilder({ page }).setLegacyMode().withRules(RULES).analyze();
 		found.push(

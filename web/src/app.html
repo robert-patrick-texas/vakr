@@ -6,10 +6,15 @@
 		<meta name="color-scheme" content="light dark" />
 		<meta name="referrer" content="no-referrer" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="%sveltekit.assets%/themes/themes.css" />
+		<link rel="stylesheet" href="%sveltekit.assets%/themes/theme-parts.css" />
+		<link rel="stylesheet" href="%sveltekit.assets%/themes/theme-controls.css" />
+		<script src="%sveltekit.assets%/themes/theme.js" data-key="vakr.theme"></script>
 		<title>vakr</title>
 		%sveltekit.head%
 	</head>
-	<body data-sveltekit-preload-data="hover">
+	<body class="t-page t-frame" data-sveltekit-preload-data="hover">
+		<div class="t-backdrop"></div>
 		<noscript>
 			<p class="noscript">
 				vakr's web UI needs JavaScript. The API answers at /api/v1 and `vakr status` works on the

@@ -1,0 +1,409 @@
+/* texas2step themes: one look for buttons, boxes, tables, messages, badges and panels.
+
+   Use with themes.css and theme-parts.css, and load it before your own stylesheet. Every
+   rule reads the theme variables, and no rule names a theme.
+
+   Plain elements are styled with zero specificity (:where), so any rule of your own wins.
+   Nothing here sets a width, a grid, a padding or a size of text: those stay yours.
+
+     button, input, select, textarea, table, fieldset, dialog, a    styled as they are
+     .t-button      a link or label drawn as a button
+     .t-primary     the main button of a form
+     .t-danger      a button that destroys something
+     .t-striped     a table with every other row shaded
+     .t-selected    a selected row, where aria-selected or aria-current can't say so
+     .t-panel       a dense box: a form, a list, a side panel (.t-card is the roomy one)
+     .t-message     a message, with one of the five families beside it
+     .t-badge       a badge, with one of the five families beside it
+     .t-good .t-attention .t-warning .t-error .t-neutral
+                    the families: green, amber, orange, red and grey. No family means neutral
+     .t-family-ink  a word in its family's colour
+     .t-content     the page colour behind the content, so no pattern shows through it
+     .t-popup       a menu or list that opens from the header, in the page's colours
+     theme-menu     the theme button and its menu, made by theme.js
+*/
+
+/* ---- Links and buttons ------------------------------------------------------ */
+
+:where(a:any-link) {
+  color: var(--ink-link);
+}
+
+:where(button, input:is([type="button"], [type="submit"], [type="reset"]), .t-button) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge-control);
+  border-radius: var(--radius-small);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* What the pointer is on: build.py reads the share of ink here for its contrast check. */
+:where(button, .t-button, .t-menu-item):where(:hover, :focus-visible):where(:not(:disabled)),
+:where(tbody tr:hover) {
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+}
+
+:where(button[aria-pressed="true"], [role="tab"][aria-selected="true"]),
+.t-primary {
+  color: var(--on-brand);
+  background: var(--action);
+  border-color: var(--action);
+}
+
+:where(button[aria-pressed="true"], [role="tab"][aria-selected="true"]):where(:hover, :focus-visible) {
+  background: var(--action);
+}
+
+.t-primary:hover {
+  background: color-mix(in srgb, var(--action) 88%, #000);
+}
+
+.t-danger {
+  color: var(--ink-error);
+  border-color: var(--edge-error);
+}
+
+/* ---- Boxes ------------------------------------------------------------------- */
+
+:where(
+  input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="image"]),
+  select,
+  textarea
+) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge-control);
+  border-radius: var(--radius-small);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+:where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--edge-error);
+}
+
+:where(input, progress) {
+  accent-color: var(--action);
+}
+
+:where(button:disabled, input:disabled, select:disabled, textarea:disabled),
+:is(.t-primary, .t-danger):disabled {
+  color: var(--ink-muted);
+  background: var(--surface-alt);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+
+:where(fieldset) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+/* ---- Tables ------------------------------------------------------------------ */
+
+:where(table) {
+  background: var(--surface);
+}
+
+:where(th, td) {
+  border-bottom: 1px solid var(--border);
+}
+
+:where(thead th) {
+  color: var(--ink);
+  background: var(--surface-alt);
+}
+
+:where(.t-striped > tbody > tr:nth-child(even):not(:hover)) {
+  background: var(--surface-alt);
+}
+
+:where(tr[aria-selected="true"], tr[aria-current="true"]),
+.t-selected {
+  background: var(--fill-selected);
+}
+
+:where(tr[aria-selected="true"], tr[aria-current="true"], tr.t-selected) > :where(:first-child),
+.t-selected:not(tr) {
+  box-shadow: inset 3px 0 0 var(--action);
+}
+
+/* ---- Messages, badges and panels --------------------------------------------- */
+
+.t-good {
+  --family-ink: var(--ink-good);
+  --family-fill: var(--fill-good);
+  --family-edge: var(--edge-good);
+}
+
+.t-attention {
+  --family-ink: var(--ink-attention);
+  --family-fill: var(--fill-attention);
+  --family-edge: var(--edge-attention);
+}
+
+.t-warning {
+  --family-ink: var(--ink-warning);
+  --family-fill: var(--fill-warning);
+  --family-edge: var(--edge-warning);
+}
+
+.t-error {
+  --family-ink: var(--ink-error);
+  --family-fill: var(--fill-error);
+  --family-edge: var(--edge-error);
+}
+
+/* The two parts name neutral themselves, so that a badge with no family inside a message
+   is neutral and not in the message's colours. */
+:where(.t-message, .t-badge),
+.t-neutral {
+  --family-ink: var(--ink-neutral);
+  --family-fill: var(--fill-neutral);
+  --family-edge: var(--edge-neutral);
+}
+
+.t-message,
+.t-badge {
+  background: var(--family-fill);
+  border: 1px solid var(--family-edge);
+  border-radius: var(--radius-small);
+}
+
+.t-message {
+  color: var(--ink);
+  border-left-width: 4px;
+}
+
+.t-badge,
+.t-family-ink {
+  color: var(--family-ink);
+}
+
+.t-panel,
+:where(dialog) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+:where(dialog)::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Around the content ------------------------------------------------------ */
+
+/* The backdrop shows around this, never through it. The shadow is the page colour, so the
+   glow fades out before the first word instead of stopping at a line. */
+.t-content {
+  background: var(--page);
+  box-shadow: 0 0 20px 10px var(--page);
+}
+
+/* ---- Header ------------------------------------------------------------------ */
+
+/* The page's own colours under a second name, for a popup to take back. */
+:root,
+[data-theme] {
+  --page-page: var(--page);
+  --page-surface: var(--surface);
+  --page-surface-alt: var(--surface-alt);
+  --page-border: var(--border);
+  --page-ink: var(--ink);
+  --page-ink-secondary: var(--ink-secondary);
+  --page-ink-muted: var(--ink-muted);
+  --page-ink-link: var(--ink-link);
+  --page-action: var(--action);
+  --page-on-brand: var(--on-brand);
+  --page-edge-control: var(--edge-control);
+  --page-focus-ring: var(--focus-ring);
+}
+
+/* What theme-parts.css begins: the controls above read on a dark masthead too. A pressed
+   button there is the header's text and surface the other way round. The header's small
+   print takes the header's second ink, because America's header-ink-muted can't be read on
+   its own header. */
+.t-header {
+  --page: var(--header-surface);
+  --surface-alt: var(--header-surface);
+  --ink-muted: var(--header-ink-secondary);
+  --ink-link: var(--header-ink);
+  --action: var(--header-ink);
+  --on-brand: var(--header-surface);
+  --edge-control: var(--header-edge-control);
+  --focus-ring: var(--header-ink);
+}
+
+/* Over what the page keeps in view, so an open menu is not covered. Under 10, which the
+   projects give to a link that skips the header: it lies over the header. */
+:where(.t-header) {
+  z-index: 9;
+}
+
+/* What opens from the header, and a message or a dialog in it, take the page's colours back. */
+.t-popup,
+.t-message,
+dialog {
+  --page: var(--page-page);
+  --surface: var(--page-surface);
+  --surface-alt: var(--page-surface-alt);
+  --border: var(--page-border);
+  --ink: var(--page-ink);
+  --ink-secondary: var(--page-ink-secondary);
+  --ink-muted: var(--page-ink-muted);
+  --ink-link: var(--page-ink-link);
+  --action: var(--page-action);
+  --on-brand: var(--page-on-brand);
+  --edge-control: var(--page-edge-control);
+  --focus-ring: var(--page-focus-ring);
+  color-scheme: var(--color-scheme);
+}
+
+.t-popup {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- The theme menu ------------------------------------------------------------ */
+
+theme-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.t-menu-button {
+  display: block;
+  padding: 5px;
+}
+
+.t-menu-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.t-menu-button circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.t-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 228px;
+  padding: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Set by theme.js where the menu would pass the left side of the window. */
+.t-menu-from-left {
+  right: auto;
+  left: 0;
+}
+
+.t-menu[hidden] {
+  display: none;
+}
+
+.t-menu-title {
+  padding: 4px 10px 6px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.t-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  font: inherit;
+  text-align: left;
+}
+
+.t-menu-item[aria-checked="true"] {
+  font-weight: 650;
+}
+
+.t-menu-item svg {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  visibility: hidden;
+}
+
+.t-menu-item[aria-checked="true"] svg {
+  visibility: visible;
+}
+
+/* A swatch carries data-theme, so it wears that theme: the page, a card and the brand. */
+.t-swatch {
+  position: relative;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  flex: none;
+  width: 36px;
+  height: 24px;
+  overflow: hidden;
+  background: var(--page);
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.t-swatch > span {
+  background: var(--page);
+}
+
+.t-swatch[data-theme]::before,
+.t-swatch[data-theme]::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+}
+
+.t-swatch[data-theme]::before {
+  top: 4px;
+  width: 15px;
+  height: 8px;
+  background: var(--surface);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.t-swatch[data-theme]::after {
+  right: 4px;
+  bottom: 4px;
+  height: 5px;
+  background: var(--brand-gradient);
+  border-radius: 3px;
+}
+
+/* ---- On paper ------------------------------------------------------------------- */
+
+/* theme.js prints in the light theme. The backdrop and the frame stay on the screen. */
+@media print {
+  .t-backdrop,
+  .t-frame::before {
+    display: none;
+  }
+}

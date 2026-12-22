@@ -1,0 +1,195 @@
+/* texas2step themes: the parts each theme decorates, as plain classes. Optional.
+
+   Use with themes.css (or one file from css/). Every rule reads the theme variables, and
+   no rule names a theme: a theme that has no frame, line or pattern sets it to none or
+   0px, so the same rules serve every theme. Copy the ones you need, rename the classes to
+   suit, or leave this file out and use the variables in your own CSS.
+
+     .t-page        the page: background, text colour and body font. The size is the project's.
+     .t-backdrop    an empty element first in .t-page: glows, a pattern and grain behind it all
+     .t-frame       America's navy and red rules around the window (on <body>)
+     .t-header      the header; inside it the theme's header colours replace the page's
+     .t-tab         a tab in the header; the current one carries aria-current
+     .t-brand-text  the highlighted part of the site name, filled through the text
+     .t-mark        the star tile, with .t-mark-1/2/3 on its gradient stops and .t-mark-star
+     .t-card        a card
+     .t-notice      the notice line across the top
+     .t-start       the start button
+*/
+
+.t-page {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+.t-page :is(h1, h2, h3),
+.t-heading {
+  font-family: var(--font-display);
+  letter-spacing: var(--heading-letter-spacing);
+  text-transform: var(--heading-case);
+  font-stretch: var(--heading-stretch);
+}
+
+/* Zero specificity, so a rule of your own such as main:focus { outline: none } wins. */
+:where(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Backdrop --------------------------------------------------------------- */
+
+.t-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--backdrop);
+}
+
+.t-backdrop::before,
+.t-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.t-backdrop::before {
+  background: var(--backdrop-pattern);
+  opacity: var(--backdrop-pattern-opacity);
+  -webkit-mask-image: var(--backdrop-pattern-mask);
+  mask-image: var(--backdrop-pattern-mask);
+}
+
+.t-backdrop::after {
+  background-image: var(--backdrop-grain);
+  opacity: var(--backdrop-grain-opacity);
+}
+
+/* ---- Window frame ----------------------------------------------------------- */
+
+.t-frame::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--frame-top-color), var(--frame-top-color)) top / 100% var(--frame-top-width) no-repeat,
+    linear-gradient(var(--frame-side-color), var(--frame-side-color)) left / var(--frame-side-width) 100% no-repeat,
+    linear-gradient(var(--frame-side-color), var(--frame-side-color)) right / var(--frame-side-width) 100% no-repeat;
+}
+
+/* ---- Header ----------------------------------------------------------------- */
+
+/* Zero specificity, so a header of your own can be sticky instead. */
+:where(.t-header) {
+  position: relative;
+}
+
+.t-header {
+  /* Inside the header, the header's colours stand in for the page's, so everything in it
+     (links, buttons, the current tab) reads on a dark masthead without rules of its own. */
+  --surface: var(--header-surface);
+  --ink: var(--header-ink);
+  --ink-secondary: var(--header-ink-secondary);
+  --ink-muted: var(--header-ink-muted);
+  --border: var(--header-border);
+  color-scheme: var(--header-scheme);
+  color: var(--ink);
+  background: var(--header-background);
+  -webkit-backdrop-filter: var(--header-filter);
+  backdrop-filter: var(--header-filter);
+  border-bottom: var(--header-rule-width) solid var(--header-rule-color);
+}
+
+.t-header::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: var(--header-line-height);
+  background: var(--header-line);
+  box-shadow: var(--header-line-glow);
+  pointer-events: none;
+}
+
+.t-tab {
+  border-radius: var(--radius-pill);
+  color: var(--ink-secondary);
+  font-size: var(--tab-font-size);
+  letter-spacing: var(--tab-letter-spacing);
+  text-transform: var(--tab-case);
+  text-decoration: none;
+}
+
+.t-tab:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.t-tab[aria-current] {
+  color: var(--ink);
+  background: var(--tab-current-background);
+  box-shadow: var(--tab-current-shadow);
+}
+
+.t-brand-text {
+  font-style: normal;
+  padding: 0 1px;
+  background: var(--brand-text-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Star mark -------------------------------------------------------------- */
+
+.t-mark {
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--mark-glow) 35%, transparent));
+}
+
+.t-mark-1 {
+  stop-color: var(--mark-1);
+}
+
+.t-mark-2 {
+  stop-color: var(--mark-2);
+}
+
+.t-mark-3 {
+  stop-color: var(--mark-3);
+}
+
+.t-mark-star {
+  fill: var(--mark-star);
+}
+
+/* ---- Cards, notice, start --------------------------------------------------- */
+
+.t-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--border), var(--shadow);
+}
+
+.t-notice {
+  background: var(--notice-background);
+  color: var(--notice-ink);
+}
+
+.t-start {
+  border: 0;
+  border-radius: 50%;
+  color: var(--on-brand);
+  background: var(--start-gradient);
+  box-shadow:
+    0 18px 50px -12px color-mix(in srgb, var(--accent-2) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.25s var(--ease);
+}
+
+.t-start:hover {
+  transform: scale(1.03);
+}

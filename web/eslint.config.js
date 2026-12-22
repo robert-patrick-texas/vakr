@@ -38,7 +38,8 @@ export default ts.config(
 			'node_modules/',
 			'playwright-report/',
 			'test-results/',
-			'src/lib/api/schema.d.ts'
+			'src/lib/api/schema.d.ts',
+			'static/themes/'
 		]
 	},
 	js.configs.recommended,

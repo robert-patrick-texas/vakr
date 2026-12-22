@@ -64,7 +64,7 @@ test('META-006, DB-003: an admin adds and changes a site', async ({ page, reques
 	await settled(page);
 	await page.getByLabel('Time zone').fill('Mars/Olympus');
 	await page.getByRole('button', { name: 'Save changes' }).click();
-	await expect(page.getByRole('alert')).toContainText('Correct the fields');
+	await expect(page.getByRole('alert')).toContainText('Correct the marked fields.');
 	await expect(page.locator('#site-time_zone-note')).toContainText('IANA');
 	await expect(page.getByLabel('Time zone')).toHaveAttribute('aria-invalid', 'true');
 	await page.getByLabel('Time zone').fill('Europe/Berlin');

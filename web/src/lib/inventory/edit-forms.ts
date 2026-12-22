@@ -174,7 +174,7 @@ export function refusalOf(error: unknown, noun: string): Refusal {
 	}
 	if (error.kind === 'invalid') {
 		const summary = Object.keys(fields).length
-			? 'Correct the fields marked below.'
+			? 'Correct the marked fields.'
 			: sentence(error.message);
 		return { summary, fields, conflict: false };
 	}

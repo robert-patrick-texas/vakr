@@ -58,7 +58,7 @@ test('META-014, META-009: an admin adds, moves, retires and restores a region', 
 	await page.getByLabel('Name', { exact: true }).fill('CENTRAL');
 	await page.getByLabel('Parent').selectOption('Americas');
 	await page.getByRole('button', { name: 'Add region' }).click();
-	await expect(page.getByRole('alert')).toContainText('Correct the fields');
+	await expect(page.getByRole('alert')).toContainText('Correct the marked fields.');
 	await expect(page.getByRole('alert')).toBeFocused();
 	await expect(page.getByLabel('Name', { exact: true })).toHaveAttribute('aria-invalid', 'true');
 	await page.getByLabel('Name', { exact: true }).fill(name);

@@ -131,7 +131,7 @@ describe('META-008, MPOS-003: refusals in the form’s words', () => {
 		};
 		const r = refusalOf(new ApiFailure('invalid', 422, bad), 'device');
 		expect(r.fields).toEqual({ address: 'not an address' });
-		expect(r.summary).toBe('Correct the fields marked below.');
+		expect(r.summary).toBe('Correct the marked fields.');
 		expect(refusalOf(new Error('x'), 'device').summary).toBe('Saving failed.');
 	});
 });

@@ -679,6 +679,7 @@ The web UI is the static SvelteKit app in `web/` (ADR-035): pages in `web/src/ro
 | ADR-035 #16–#18 (supply chain) | Implemented | `web/package-lock.json`, `web/.node-version`, `web/.npmrc`, `Makefile` (`web-audit`), `web/scripts/check-licenses.js`, `tools/check-updates/updates_npm.py`, `updates_node.py` | `build-scripts.test.js`, `tools/check-updates/test_updates_npm.py`, `test_updates_node.py`, CI `audit` job | `development/web.md` | `npm ci --ignore-scripts` everywhere. |
 | META-008, UI-011 (the note of a managed field) | Implemented | `FormField.svelte` (`owner`), `DeviceFields.svelte`, `PlaceForm.svelte`, `AnnotationForm.svelte` | `inventory.spec.ts`, `sites.spec.ts`, `regions.spec.ts` | `web-ui.md` | E.54 #1. "Problem:" stands for a real problem alone. |
 | DISC-003, META-008 (the words of the Admin page) | Implemented | `routes/admin/+page.svelte` | `rediscovery.spec.ts` | `web-ui.md` | E.54 #2. |
+| UI-011 (the summary of a refused save) | Implemented | `inventory/edit-forms.ts` (`refusalOf`) | `edit-forms.test.ts`, `inventory.spec.ts`, `sites.spec.ts`, `regions.spec.ts` | `web-ui.md` | E.54 #3. |
 
 ## Manual inventory entry (M6)
 

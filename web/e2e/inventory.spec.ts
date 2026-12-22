@@ -89,7 +89,7 @@ test('META-008, CONF-008: problems show beside their fields; a file-managed devi
 	await page.goto('/devices/new');
 	await nameAndAddress(page, 'core1', '169.254.169.254');
 	await page.getByRole('button', { name: 'Add device' }).click();
-	await expect(page.getByRole('alert')).toContainText('Correct the fields');
+	await expect(page.getByRole('alert')).toContainText('Correct the marked fields.');
 	await expect(page.locator('#dev-name-note')).toContainText('Problem:');
 	await expect(page.locator('#dev-name-note')).toContainText('already the name of device');
 	await expect(page.locator('#dev-address-note')).toContainText('denied');

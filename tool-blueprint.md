@@ -5982,3 +5982,9 @@ This round's decisions: where the themes come from (#1), the menu and the choice
 10. **A kiosk display has no menu** but at its setup. Nobody stands at a wall display, and a stray tap must not change it (E.31 #14). The display follows its device until someone opens `/kiosk/setup` on it and chooses; the choice then stays with that browser, and a new token does not change it.
 
 **Not built:** a theme for an account or for everyone, a theme in a kiosk address, and themes of a site's own. Each would be a new decision.
+
+### E.54 Small faults of the pages
+
+This round mends places where a page said something that was not so, or left something out. No page changes its layout. The round adds no setting, no bound and no configuration key.
+
+1. **A field that a file manages is no problem** (META-008, UI-011). On the edit page of a record that `inventory.toml` manages, the note of each field says "Managed by inventory.toml." in the plain style of a note. It read "Problem: Managed by inventory.toml." in the colour of an error, though nothing was wrong. "Problem:" and the colour now stand for a real problem alone. This holds for devices, sites, regions and an interface's annotation.

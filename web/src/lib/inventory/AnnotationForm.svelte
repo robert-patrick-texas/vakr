@@ -107,14 +107,14 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	});
 
 	/**
-	 * The problem or ownership note of a field.
+	 * The problem of a field.
 	 *
 	 * @param field - The field.
 	 * @returns The message, or `null`.
 	 */
 	function problem(field: string): string | null {
 		const own = (local as Record<string, string | null>)[field] ?? null;
-		return own ?? refusal?.fields[field] ?? (owner ? `Managed by ${owner}.` : null);
+		return own ?? refusal?.fields[field] ?? null;
 	}
 
 	const save = createMutation(() => ({
@@ -162,14 +162,20 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	<fieldset disabled={owner !== null}>
 		<legend class="sr-only">Annotation fields</legend>
 		<div class="grid">
-			<FormField id="ann-interest" label="Interest" note={unmarked} problem={problem('interest')}>
+			<FormField
+				id="ann-interest"
+				label="Interest"
+				note={unmarked}
+				problem={problem('interest')}
+				{owner}
+			>
 				<select id="ann-interest" aria-describedby="ann-interest-note" bind:value={draft.interest}>
 					<option value="">Not marked</option>
 					{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
 				</select>
 			</FormField>
 			{#each FLAGS.filter(([f]) => !shut(f)) as [field, label, note] (field)}
-				<FormField id="ann-{field}" {label} {note} problem={problem(field)}>
+				<FormField id="ann-{field}" {label} {note} problem={problem(field)} {owner}>
 					<input
 						id="ann-{field}"
 						type="checkbox"
@@ -184,6 +190,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 					label="Circuit type"
 					note="What the carrier provides."
 					problem={problem('circuit_type')}
+					{owner}
 				>
 					<select
 						id="ann-circuit_type"
@@ -201,14 +208,14 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 				</FormField>
 			{/if}
 			{#each TEXTS.filter(([f]) => !shut(f)) as [field, label, note] (field)}
-				<FormField id="ann-{field}" {label} {note} problem={problem(field)}>
+				<FormField id="ann-{field}" {label} {note} problem={problem(field)} {owner}>
 					<input
 						id="ann-{field}"
 						maxlength={MAX_LENGTHS[field] ?? 255}
 						inputmode={INPUT_MODES[field]}
 						autocomplete="off"
 						aria-describedby="ann-{field}-note"
-						aria-invalid={problem(field) && !owner ? 'true' : undefined}
+						aria-invalid={problem(field) ? 'true' : undefined}
 						bind:value={draft[field]}
 					/>
 				</FormField>
@@ -218,6 +225,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 				label="Comment"
 				note="Up to 4,096 characters."
 				problem={problem('comment')}
+				{owner}
 			>
 				<textarea
 					id="ann-comment"

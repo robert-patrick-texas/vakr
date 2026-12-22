@@ -109,7 +109,7 @@ Example: `<PlaceForm noun="site" {record} {fields} {before} {regions} {save} {on
 					'aria-describedby': `${id}-note`,
 					'aria-invalid': invalid ? ('true' as const) : undefined
 				})}
-				<FormField {id} {label} {note} problem={invalid ?? (owner ? `Managed by ${owner}.` : null)}>
+				<FormField {id} {label} {note} problem={invalid} {owner}>
 					{#if field === 'description'}
 						<textarea rows="2" maxlength="4096" {...said} bind:value={draft[field]}></textarea>
 					{:else if field === choice.field}

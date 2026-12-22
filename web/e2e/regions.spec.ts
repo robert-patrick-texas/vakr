@@ -130,7 +130,8 @@ test('META-008, SEC-006: a file’s region is read-only, and operators change no
 	await settled(page);
 	await expect(page.getByTestId('managed-by-file')).toContainText('inventory.toml');
 	await expect(page.getByLabel('Name', { exact: true })).toBeDisabled();
-	await expect(page.locator('#region-parent-note')).toContainText('Managed by inventory.toml');
+	await expect(page.locator('#region-parent-note')).toHaveText('Managed by inventory.toml.');
+	await expect(page.locator('.inventory-form .problem')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 	await page.context().clearCookies();
 	await signIn(page, OPERATOR);

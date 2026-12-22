@@ -677,6 +677,7 @@ The web UI is the static SvelteKit app in `web/` (ADR-035): pages in `web/src/ro
 | 15.4 (web pages) | Implemented | `api/web.py`, `eslint.config.js` (`svelte/no-at-html-tags`, `vakr/no-inline-style`) | `test_api_web.py`, `security.spec.ts` | `web-access.md` | Pages never change state on GET (405 for other methods). |
 | 12.3 filters (API) | Implemented | `query/listing.py` (`FreshnessFilter`), `api/params_devices.py` | `test_api_device_filters.py` | `api.md` | E.31 #6. |
 | ADR-035 #16–#18 (supply chain) | Implemented | `web/package-lock.json`, `web/.node-version`, `web/.npmrc`, `Makefile` (`web-audit`), `web/scripts/check-licenses.js`, `tools/check-updates/updates_npm.py`, `updates_node.py` | `build-scripts.test.js`, `tools/check-updates/test_updates_npm.py`, `test_updates_node.py`, CI `audit` job | `development/web.md` | `npm ci --ignore-scripts` everywhere. |
+| META-008, UI-011 (the note of a managed field) | Implemented | `FormField.svelte` (`owner`), `DeviceFields.svelte`, `PlaceForm.svelte`, `AnnotationForm.svelte` | `inventory.spec.ts`, `sites.spec.ts`, `regions.spec.ts` | `web-ui.md` | E.54 #1. "Problem:" stands for a real problem alone. |
 
 ## Manual inventory entry (M6)
 

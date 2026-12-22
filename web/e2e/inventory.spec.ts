@@ -90,6 +90,7 @@ test('META-008, CONF-008: problems show beside their fields; a file-managed devi
 	await nameAndAddress(page, 'core1', '169.254.169.254');
 	await page.getByRole('button', { name: 'Add device' }).click();
 	await expect(page.getByRole('alert')).toContainText('Correct the fields');
+	await expect(page.locator('#dev-name-note')).toContainText('Problem:');
 	await expect(page.locator('#dev-name-note')).toContainText('already the name of device');
 	await expect(page.locator('#dev-address-note')).toContainText('denied');
 	await expect(page.getByLabel('Poll address')).toHaveAttribute('aria-invalid', 'true');
@@ -98,7 +99,9 @@ test('META-008, CONF-008: problems show beside their fields; a file-managed devi
 	await settled(page);
 	await expect(page.getByTestId('managed-by-file')).toContainText('inventory.toml');
 	await expect(page.getByLabel('Poll address')).toBeDisabled();
-	await expect(page.locator('#dev-address-note')).toContainText('Managed by inventory.toml');
+	// The file's word is a plain note: nothing is wrong with the field.
+	await expect(page.locator('#dev-address-note')).toHaveText('Managed by inventory.toml.');
+	await expect(page.locator('.inventory-form .problem')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Retire device' })).toBeDisabled();
 });
@@ -195,6 +198,7 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await settled(page);
 	await expect(page.getByTestId('managed-by-file')).toContainText('inventory.toml');
 	await expect(page.getByLabel('Carrier', { exact: true })).toBeDisabled();
+	await expect(page.locator('#ann-carrier-note')).toHaveText('Managed by inventory.toml.');
 });
 
 test('META-011, E.42: an admin marks a tier, and a mark beats the description', async ({

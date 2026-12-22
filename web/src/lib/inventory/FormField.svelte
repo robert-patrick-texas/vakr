@@ -5,7 +5,8 @@ One labelled field of an inventory form, with its note or its problem beside it 
 The input is the child; give it `id={id}` and `aria-describedby="{id}-note"`,
 and `aria-invalid` when `problem` is set. The note always exists, so the
 reference is never dangling. A problem says "Problem:" in words, not only
-in colour (WEB-T09), and a field a file manages says which file.
+in colour (WEB-T09). A field that a file manages has no problem: its note
+says which file (E.54 #1).
 
 Example:
 ```svelte
@@ -24,17 +25,20 @@ Example:
 		note: string;
 		/** The API's or the form's message for this field. */
 		problem?: string | null;
+		/** The file that manages the record, if one does: its name replaces the note. */
+		owner?: string | null;
 		children: Snippet;
 	}
 
-	const { id, label, note, problem = null, children }: Props = $props();
+	const { id, label, note, problem = null, owner = null, children }: Props = $props();
 </script>
 
 <label for={id}>{label}</label>
 <div class="field">
 	{@render children()}
 	<p id="{id}-note" class={['note', { problem: problem !== null }]}>
-		{#if problem !== null}<strong>Problem:</strong> {problem}{:else}{note}{/if}
+		{#if problem !== null}<strong>Problem:</strong>
+			{problem}{:else if owner}Managed by {owner}.{:else}{note}{/if}
 	</p>
 </div>
 

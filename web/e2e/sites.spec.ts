@@ -267,7 +267,8 @@ test('META-008: a site inventory.toml manages is read-only', async ({ page }) =>
 	await settled(page);
 	await expect(page.getByTestId('managed-by-file')).toContainText('inventory.toml');
 	await expect(page.getByLabel('Region')).toBeDisabled();
-	await expect(page.locator('#site-region-note')).toContainText('Managed by inventory.toml');
+	await expect(page.locator('#site-region-note')).toHaveText('Managed by inventory.toml.');
+	await expect(page.locator('.inventory-form .problem')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 	await expect(page.getByTestId('site-holds')).toContainText('name this site');
 });

@@ -4,8 +4,8 @@ The fields of the device form, each with its label and its note or problem (27.4
 
 The one-device form shows them all, and the bulk add the ones every device
 shares (E.45): one place for their labels, inputs, choices and notes. A
-problem replaces the field's note; with `owner`, a field with no problem
-says which file manages it (META-008).
+problem replaces the field's note; with `owner`, the note says which file
+manages the field (META-008).
 
 Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 -->
@@ -99,16 +99,6 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 		const kind = credentialKind(known, draft.credential);
 		return kind ? `${kind}. ${NOTES.credential}` : NOTES.credential;
 	});
-
-	/**
-	 * The problem or ownership note of a field.
-	 *
-	 * @param field - The field.
-	 * @returns The message, or `null`.
-	 */
-	function problem(field: Field): string | null {
-		return problems[field] ?? (owner ? `Managed by ${owner}.` : null);
-	}
 </script>
 
 {#each fields as field (field)}
@@ -117,7 +107,8 @@ Example: `<DeviceFields fields={['site', 'tags']} bind:draft problems={{}} />`
 		id="dev-{field}"
 		label={LABELS[field]}
 		note={notes[field] ?? (field === 'credential' ? credentialNote : NOTES[field])}
-		problem={problem(field)}
+		problem={problems[field]}
+		{owner}
 	>
 		{#if field === 'comment'}
 			<textarea

@@ -1,7 +1,7 @@
 /**
  * Shared helpers of the end-to-end tests: the `test` every spec file uses, seeded UUIDs,
  * sign-in, and watchers for CSP violations and requests that leave the origin (WEB-T01 to
- * WEB-T11).
+ * WEB-T12).
  *
  * `test` gives each spec file fresh servers (`servers.ts`): `baseURL` is the file's
  * `normal` server, the `degraded` fixture is its `no-telemetry` server, and `joined` its

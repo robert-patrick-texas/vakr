@@ -1,6 +1,6 @@
 /**
  * Fresh seeded servers for each spec file, started by the Playwright worker that runs the
- * file (WEB-T01 to WEB-T11).
+ * file (WEB-T01 to WEB-T12).
  *
  * A server is `python -m tests.e2e.serve`, run from the repository root: a real
  * `vakr api serve` on a freshly seeded SQLite install, on a loopback port the operating

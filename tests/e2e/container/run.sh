@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run the Playwright suite (WEB-T01 to WEB-T11) in a container with no network.
+# Run the Playwright suite (WEB-T01 to WEB-T12) in a container with no network.
 #
 #     tests/e2e/container/run.sh [arguments for `playwright test`]
 #

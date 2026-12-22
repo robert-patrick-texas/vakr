@@ -1,5 +1,5 @@
 /**
- * Playwright end-to-end tests of the web UI against a real `vakr api serve` (WEB-T01 to WEB-T11).
+ * Playwright end-to-end tests of the web UI against a real `vakr api serve` (WEB-T01 to WEB-T12).
  *
  * The tests run on one worker for each CPU, at most 16. Each spec file gets fresh servers,
  * started by the worker that runs it (`e2e/servers.ts`): `python -m tests.e2e.serve` from

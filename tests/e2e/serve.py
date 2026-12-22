@@ -1,4 +1,4 @@
-"""Run a real ``vakr api serve`` on a freshly seeded install for Playwright (WEB-T01 to WEB-T11).
+"""Run a real ``vakr api serve`` on a freshly seeded install for Playwright (WEB-T01 to WEB-T12).
 
 ``python -m tests.e2e.serve --port PORT --web-dir DIR --fixtures-out FILE
 [--scenario normal|no-telemetry|hirdir]``:

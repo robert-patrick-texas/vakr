@@ -1,4 +1,4 @@
-"""The e2e harness holds its port, and a stop while it starts leaves no server (WEB-T01 to WEB-T11).
+"""The e2e harness holds its port, and a stop while it starts leaves no server (WEB-T01 to WEB-T12).
 
 Each Playwright worker starts its own servers with ``--port 0``
 (``web/e2e/servers.ts``). ``hold_port`` binds the port the operating system
@@ -30,7 +30,7 @@ from vakr.app.api.listeners import open_tcp
 
 
 def test_held_port_is_free_for_the_api_listener_only() -> None:
-    """WEB-T01 to WEB-T11: the API listens on the held port; another listener cannot.
+    """WEB-T01 to WEB-T12: the API listens on the held port; another listener cannot.
 
     Args:
         None
@@ -59,7 +59,7 @@ def test_held_port_is_free_for_the_api_listener_only() -> None:
 def test_a_stop_while_the_server_starts_stops_the_server(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    """WEB-T01 to WEB-T11: SIGTERM, as KeyboardInterrupt, during the readiness wait.
+    """WEB-T01 to WEB-T12: SIGTERM, as KeyboardInterrupt, during the readiness wait.
 
     Args:
         tmp_path: For the fixtures file.

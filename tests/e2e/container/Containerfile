@@ -1,4 +1,4 @@
-# The image of the browser tests (WEB-T01 to WEB-T11; blueprint Appendix E.40).
+# The image of the browser tests (WEB-T01 to WEB-T12; blueprint Appendix E.40).
 #
 # It holds tools and no source: uv's CPython with vakr's locked packages, Node.js,
 # and the headless Chromium of the locked Playwright with its system libraries.

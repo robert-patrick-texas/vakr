@@ -1,6 +1,6 @@
 """End-to-end harness: a real ``vakr api serve`` on seeded SQLite databases for Playwright.
 
-The web UI's Playwright suite (``web/e2e``, WEB-T01 to WEB-T11) runs against
+The web UI's Playwright suite (``web/e2e``, WEB-T01 to WEB-T12) runs against
 the API process exactly as the package runs it. This package builds a
 relocated install, seeds metadata and telemetry with times relative to the
 real clock, creates the test accounts, starts the server, and keeps the

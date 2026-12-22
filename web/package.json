@@ -28,7 +28,7 @@
 		"licenses": "node scripts/check-licenses.js"
 	},
 	"dependencies": {
-		"@sveltejs/kit": "3.6.0",
+		"@sveltejs/kit": "3.7.0",
 		"@tanstack/svelte-query": "6.4.12",
 		"@tanstack/svelte-table": "9.3.7",
 		"echarts": "6.1.0",

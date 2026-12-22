@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.20.0 - 2026-12-22
 
 A reload of the collector says which options it applied and which wait for a restart, and a log line about one poll names that poll. The database guide shows how to restore vakr on a new host and how to check a restore, and the SBOM lists the bundled Python with its libraries. The panels that change many devices or interfaces at once stay on the page, and the API answers faster on a connection that stays open.
 
@@ -20,7 +20,7 @@ A reload of the collector says which options it applied and which wait for a res
 - **The SBOM lists the bundled Python and the libraries inside it** (SEC-017, Appendix E.55 decisions 12 to 14): CPython, OpenSSL, SQLite, zlib, expat, mpdecimal, ncurses and zstd with their versions, and bzip2, libedit, libffi and xz by name. Each has its licence, from a list of its own in `packaging/licenses.json`, and the package build stops on a new library or one with no entry.
 - **The package leaves out three parts of the bundled Python that vakr never uses** (Appendix E.55 decision 12): `_dbm` with Berkeley DB, `_uuid` with libuuid, and `ensurepip` with its copy of pip. The installed package is about 4 MB smaller.
 - **A device's page shows its system values once** (DISC-004, Appendix E.55 decision 18): the name, description, object ID, contact and location are in the Summary, and no longer in Hardware too. The API and `vakr device hardware` give them as before.
-- **Updates** (TOOLS-002): TanStack Svelte Table 9.3.7 (9.3.6) in the web UI.
+- **Updates** (TOOLS-002): SvelteKit 3.7.0 (3.6.0) and TanStack Svelte Table 9.3.7 (9.3.6) in the web UI.
 
 ### Fixed
 
@@ -43,7 +43,10 @@ A reload of the collector says which options it applied and which wait for a res
 ### Additional Notes
 
 - **Developers:** a test restores a telemetry backup and compares each observation, rollup, current state and ranking (BAK-T02, STATE-002, Appendix E.55 decision 8).
-- **Four requirements are deferred past the MVP** (Appendix E.55 decision 19): work assigned by estimated cost (SCALE-004), separate database roles (SEC-008), the all-in-one Lite mode (ARCH-003), and a read-only token for other tools (API-003). Nothing that works today changes.
+- **Four requirements are deferred past the MVP** (Appendix E.55 decision 19): work assigned by estimated cost (SCALE-004), separate database roles (SEC-008), the all-in-one Lite mode (ARCH-003), and a read-only token for other tools (API-003). Nothing that works today changes. Another tool can read the API with a viewer account.
+- **No migration, no new option and no manual update.** The update timer installs this release. On two positions, either node can update first.
+- **Use hirdir 0.9.23 or later** as the inventory source, as before.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
 
 ## 0.19.0 - 2026-12-22
 

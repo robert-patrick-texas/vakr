@@ -8,12 +8,16 @@ is deliberately no way to pass the token in the address, so it never
 lands in history, bookmarks, or a synced browser profile. The field is a
 password field, so a token pasted on a wall display is not shown to the
 room. On success the display goes to the kiosk chooser.
+
+The theme menu is here because the other kiosk pages have none: what is
+chosen here is the display's look from then on (UI-018, E.53).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import { setUpDisplay } from '#lib/api/session.svelte.ts';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
+	import ThemeCorner from '#lib/components/ThemeCorner.svelte';
 
 	let token = $state('');
 	let busy = $state(false);
@@ -82,6 +86,7 @@ room. On success the display goes to the kiosk chooser.
 {#if problem}
 	<p class="notice notice-amber" role="alert" data-state="kiosk-refused">{problem}</p>
 {/if}
+<ThemeCorner />
 
 <style>
 	.setup {

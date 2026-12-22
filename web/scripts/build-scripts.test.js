@@ -36,11 +36,13 @@ describe('csp-manifest', () => {
 	it('lists the files the page loads before the app runs', () => {
 		const html =
 			'<link href="/_app/immutable/a.js" rel="modulepreload"><link rel="stylesheet" href="/_app/immutable/b.css">' +
-			'<link rel="icon" href="/favicon.svg"><script>import("/_app/immutable/c.js")</script>';
+			'<link rel="icon" href="/favicon.svg"><script src="/themes/theme.js" data-key="k"></script>' +
+			'<script>import("/_app/immutable/c.js")</script>';
 		expect(initialFiles(html)).toEqual([
 			'_app/immutable/a.js',
 			'_app/immutable/b.css',
-			'_app/immutable/c.js'
+			'_app/immutable/c.js',
+			'themes/theme.js'
 		]);
 	});
 });

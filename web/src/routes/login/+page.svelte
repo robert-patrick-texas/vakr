@@ -7,7 +7,8 @@ The form posts JSON to `POST /api/v1/auth/login`; the API sets the
 the page. A refused sign-in says only that it failed (the API answers the
 same for every reason); throttling says when to try again; plain HTTP from
 another host is refused by the API and explained. After sign-in the user
-returns to the page they were on (`next`, same origin only).
+returns to the page they were on (`next`, same origin only). The theme menu
+is in the corner (UI-018).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -15,6 +16,7 @@ returns to the page they were on (`next`, same origin only).
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import { session, signIn } from '#lib/api/session.svelte.ts';
 	import { safeNext } from '#lib/links.ts';
+	import ThemeCorner from '#lib/components/ThemeCorner.svelte';
 
 	let username = $state('');
 	let password = $state('');
@@ -105,6 +107,7 @@ returns to the page they were on (`next`, same origin only).
 		<button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
 	</form>
 </section>
+<ThemeCorner />
 
 <style>
 	.login {

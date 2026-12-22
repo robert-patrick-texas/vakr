@@ -170,6 +170,9 @@ Comment:
  BSD-3-Clause: zrender.
  0BSD: tslib.
  .
+ The files in themes/ are a copy from texas2step-themes, by vakr's copyright
+ holder, under Apache-2.0.
+ .
  web/scripts/check-licenses.js fails the build when a bundled package is
  missing from this list or carries a licence outside the permissive set.
 

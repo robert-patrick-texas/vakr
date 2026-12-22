@@ -7,3 +7,6 @@ The files in contract/netops/, and src/vakr/defaults/interface-names.json, are c
 from netops-contract (https://github.com/robert-patrick-texas/netops-contract).
 Copyright (c) 2026 netops-contract contributors, under the MIT License
 (contract/netops/LICENSE.md).
+
+The files in web/static/themes/ are copies from texas2step-themes, by the same
+copyright holder and under the same licence as vakr.

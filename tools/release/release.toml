@@ -84,6 +84,8 @@ members = [
     # The web UI's static files.
     "./opt/vakr/share/web/index.html",
     "./opt/vakr/share/web/_app/immutable/*",
+    "./opt/vakr/share/web/themes/theme.js",
+    "./opt/vakr/share/web/themes/themes.css",
     # The sample configuration and the defaults of every option.
     "./opt/vakr/share/templates/config.toml",
     "./opt/vakr/share/defaults/*",
@@ -125,6 +127,7 @@ loc_exclude = [
     "docs/api/openapi.json",
     "docs/performance/*.json",
     "contract/netops/*",  # another project's files, word for word (E.43)
+    "web/static/themes/*",  # the shared themes, a copy too (E.53)
 ]
 
 # Rows of the versions table, in order. The previous release's published

@@ -46,6 +46,8 @@ export interface Palette {
 	outbound: string;
 	other: string[];
 	muted: string;
+	/** Words that may stand on a marker's band, where `muted` is too faint. */
+	words: string;
 	grid: string;
 	band: string;
 	gap: string;
@@ -111,6 +113,7 @@ export function readPalette(): Palette {
 		outbound: themeColor('--series-out'),
 		other: [themeColor('--series-3'), themeColor('--series-4')],
 		muted: themeColor('--ink-muted'),
+		words: themeColor('--ink-secondary'),
 		grid: themeColor('--chart-grid'),
 		band: themeColor('--band'),
 		gap: themeColor('--band-gap'),
@@ -181,14 +184,16 @@ export function bandHook(bands: Band[], palette: Palette): (u: uPlot) => void {
 		const { top, height } = u.bbox;
 		ctx.save();
 		ctx.font = `${Math.round(11 * devicePixelRatio)}px ${getComputedStyle(u.root).fontFamily}`;
-		ctx.textAlign = 'left'; // a redraw finds the axes' alignment here
+		// A redraw finds the axes' own alignment here.
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'alphabetic';
 		for (const band of bands) {
 			const x0 = u.valToPos(band.start, 'x', true);
 			const x1 = u.valToPos(band.end, 'x', true);
 			if (!Number.isFinite(x0) || !Number.isFinite(x1) || x1 <= x0) continue;
 			ctx.fillStyle = band.kind === 'gap' ? palette.gap : palette.band;
 			ctx.fillRect(x0, top, Math.max(x1 - x0, 1), height);
-			ctx.fillStyle = palette.muted;
+			ctx.fillStyle = palette.words;
 			ctx.fillText(
 				MARKER_LETTER[band.kind],
 				x0 + 2 * devicePixelRatio,

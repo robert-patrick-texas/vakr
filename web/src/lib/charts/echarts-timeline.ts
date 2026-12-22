@@ -37,6 +37,8 @@ export interface TimelineStyle {
 	word: string;
 	text: string;
 	grid: string;
+	/** The colour behind the chart, so that a saved picture can be read (UI-016). */
+	background: string;
 	formatTime: (ms: number) => string;
 }
 
@@ -85,6 +87,7 @@ export function timelineItems(segments: StateSegment[]): Item[] {
 function timelineOption(items: Item[], style: TimelineStyle): echarts.EChartsCoreOption {
 	return {
 		animation: false,
+		backgroundColor: style.background,
 		grid: { left: 60, right: 16, top: 8, bottom: 28 },
 		xAxis: {
 			type: 'time',

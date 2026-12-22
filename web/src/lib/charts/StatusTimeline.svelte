@@ -15,6 +15,7 @@ Example: `<StatusTimeline view={timeline} />`
 	import { onMount } from 'svelte';
 	import type { TimelineView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
+	import { backgroundOf } from './picture-menu.ts';
 	import { readPalette, themeColor } from './uplot-options.ts';
 
 	interface Props {
@@ -42,6 +43,7 @@ Example: `<StatusTimeline view={timeline} />`
 			word: themeColor('--page'),
 			text: palette.muted,
 			grid: palette.grid,
+			background: backgroundOf(host),
 			formatTime: (ms: number) => formatInstant(new Date(ms), zone).slice(5, 16)
 		};
 	}

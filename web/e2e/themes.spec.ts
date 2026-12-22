@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { newToken, setUp, shown } from './kiosk-support.ts';
 import {
 	expect,
@@ -53,6 +53,19 @@ function look(page: Page): Promise<{ theme: string | null; colour: string }> {
 		theme: document.documentElement.getAttribute('data-theme'),
 		colour: getComputedStyle(document.body).backgroundColor
 	}));
+}
+
+/**
+ * The colour that a graph's drawing has behind its lines.
+ *
+ * @param graph - The graph's box, with one canvas in it.
+ * @returns The colour of the drawing's first pixel, written as CSS does.
+ */
+function paper(graph: Locator): Promise<string> {
+	return graph.locator('canvas').evaluate((c) => {
+		const pixel = (c as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, 1, 1).data;
+		return `rgb(${[...(pixel ?? [])].slice(0, 3).join(', ')})`;
+	});
 }
 
 test('WEB-T12: a choice applies at once, is on every page, and stays in this browser alone', async ({
@@ -168,14 +181,21 @@ test('WEB-T12: where the browser blocks storage, the choice lasts for the page',
 	expect(errors).toEqual([]);
 });
 
-test('WEB-T12: a graph on the page draws again in the new colours, at the same place', async ({
+test('WEB-T12: a graph on the page draws again in the new colours, as it was left', async ({
 	page
 }) => {
+	// Reduced motion too: the graph once took the old page's colour there.
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await signIn(page);
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?range=6h`);
 	const traffic = page.locator('[data-graph="traffic"]');
 	const slider = traffic.getByRole('slider');
 	await expect(slider).toBeVisible();
+	const line = traffic.locator('.u-legend .u-series', { hasText: 'Outbound' });
+	const timeline = page.locator('.timeline');
+	await expect(timeline.locator('canvas')).toBeVisible();
+	await line.locator('th').click();
+	await expect(line).toHaveClass(/u-off/);
 	await choose(page, 'Light');
 	const light = await picture(traffic);
 	await slider.fill('20');
@@ -183,6 +203,9 @@ test('WEB-T12: a graph on the page draws again in the new colours, at the same p
 	await choose(page, 'Texas');
 	// Compared here, so that a failure does not print the pictures.
 	await expect.poll(async () => (await picture(traffic)) === light).toBe(false);
+	const { colour } = await look(page);
+	expect([await paper(traffic), await paper(timeline)]).toEqual([colour, colour]);
+	await expect(line).toHaveClass(/u-off/);
 	await expect(slider).toHaveValue('20');
 	await expect(slider).toHaveAttribute('aria-valuetext', says ?? '');
 	await choose(page, 'Light');

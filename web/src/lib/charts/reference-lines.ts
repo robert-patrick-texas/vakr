@@ -1,8 +1,8 @@
 /**
  * The capacity lines of a traffic graph: one, or one for each direction (12.6, E.41 #16).
  *
- * Each label names its direction in words and takes that direction's
- * colour, so colour is never the only sign. The higher line's label stands
+ * Each line takes its direction's colour, and its label names the direction
+ * in words, so colour is never the only sign. The higher line's label stands
  * above it and the lower line's under it, so they never print over each
  * other, however close the rates are.
  *
@@ -65,7 +65,8 @@ export function referenceHook(refs: ReferenceLine[], palette: Palette): (u: uPlo
 		ctx.textBaseline = 'alphabetic';
 		refs.forEach((ref, i) => {
 			const y = ys[i] ?? 0;
-			ctx.strokeStyle = ctx.fillStyle = colors[ref.kind] ?? palette.muted;
+			ctx.strokeStyle = colors[ref.kind] ?? palette.muted;
+			ctx.fillStyle = palette.words; // a series colour is too faint for words in some themes
 			ctx.beginPath();
 			ctx.moveTo(left, y);
 			ctx.lineTo(left + width, y);

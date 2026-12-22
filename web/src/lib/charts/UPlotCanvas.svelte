@@ -7,7 +7,8 @@ which build the options and data and pass them here. A refresh with the
 same series updates the data in place (`setData`), so the chart does not
 flash and the cursor stays (UI-013); `liveOptions` draws it with the
 current options. New series or a new theme's colours build the chart
-again, with the cursor where it was. The canvas has a text alternative
+again, with the cursor where it was and the lines that a person has
+switched off in the legend still off. The canvas has a text alternative
 (`label`). A native range control under it moves the cursor point by
 point; its value text says the time and every value at that point, so
 keyboard and screen-reader users get the cursor time and values (12.6,
@@ -96,12 +97,14 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	 */
 	function build(): void {
 		const { left = -10, top = -10 } = plot?.cursor ?? {};
+		const off = new Set(plot?.series.filter((s) => s.show === false).map((s) => s.label));
 		destroy();
 		const width = Math.max(host.clientWidth, narrowest);
 		const live = liveOptions(() => options);
 		const drawClear = [paintBackground, ...(live.hooks?.drawClear ?? [])];
 		const hooks = { ...live.hooks, drawClear, setCursor: [report] };
-		plot = new uPlot({ ...live, hooks, width }, data, host);
+		const series = live.series.map((s) => (off.has(s.label) ? { ...s, show: false } : s));
+		plot = new uPlot({ ...live, series, hooks, width }, data, host);
 		openPictureMenu(plot.over, listening.signal);
 		signature = layoutOf(options);
 		if (left >= 0) plot.setCursor({ left, top });

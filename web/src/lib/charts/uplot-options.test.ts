@@ -3,9 +3,10 @@
  *
  * @packageDocumentation
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type uPlot from 'uplot';
-import { liveOptions, type ChartOptions } from './uplot-options.ts';
+import { referenceHook } from './reference-lines.ts';
+import { bandHook, liveOptions, type ChartOptions, type Palette } from './uplot-options.ts';
 
 /**
  * Options that note which answer drew, with a scale that reaches `top`.
@@ -46,5 +47,35 @@ describe('UI-010, UI-013: a refresh swaps the data, and the options with it', ()
 		expect(built.scales?.['loss']).toEqual({ range: [0, 100] });
 		expect(built.scales?.['x']).toEqual({ time: true });
 		expect(built.height).toBe(100);
+	});
+});
+
+describe('UI-011, UI-018: words on a canvas', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('take the colour that reads on a marker band, never a mark or a series colour', () => {
+		vi.stubGlobal('devicePixelRatio', 1);
+		vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'sans-serif' }));
+		const written: [string, unknown][] = [];
+		const nothing = () => undefined;
+		const ctx = {
+			fillStyle: '',
+			fillText: (text: string) => written.push([text, ctx.fillStyle]),
+			...{ save: nothing, restore: nothing, fillRect: nothing, setLineDash: nothing },
+			...{ beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing }
+		};
+		const chart = {
+			ctx,
+			bbox: { left: 0, top: 0, width: 100, height: 100 },
+			valToPos: (value: number) => value
+		} as unknown as uPlot;
+		const names = ['inbound', 'outbound', 'muted', 'words', 'grid', 'band', 'gap', 'smoke'];
+		const palette = Object.fromEntries(names.map((name) => [name, name])) as unknown as Palette;
+		bandHook([{ kind: 'gap', start: 10, end: 20, text: '', series: '' }], palette)(chart);
+		referenceHook([{ kind: 'capacity_in', value: 50, label: 'Inbound capacity' }], palette)(chart);
+		expect(written).toEqual([
+			['G', 'words'],
+			['Inbound capacity', 'words']
+		]);
 	});
 });

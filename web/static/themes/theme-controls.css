@@ -19,15 +19,17 @@
                     the families: green, amber, orange, red and grey. No family means neutral
      .t-family-ink  a word in its family's colour
      .t-content     the page colour behind the content, so no pattern shows through it
+     .t-current     the current tab, where aria-current can't say so
      .t-popup       a menu or list that opens from the header, in the page's colours
      theme-menu     the theme button and its menu, made by theme.js
 */
 
 /* ---- Headings ---------------------------------------------------------------- */
 
-/* A heading in these projects is often a record's name, such as Gi0/0/1. No theme's capitals
-   change its letters: this wins over the heading-case of theme-parts.css. */
-.t-page :is(h1, h2, h3) {
+/* A heading in these projects is often a record's name, such as Gi0/0/1, and the header holds the
+   product's name (t-heading). No theme's capitals change their letters: this wins over the
+   heading-case of theme-parts.css. */
+.t-page :is(h1, h2, h3, .t-heading) {
   text-transform: none;
 }
 
@@ -57,6 +59,10 @@
   color: var(--on-brand);
   background: var(--action);
   border-color: var(--action);
+}
+
+.t-primary {
+  font-weight: 600;
 }
 
 :where(button[aria-pressed="true"], [role="tab"][aria-selected="true"]):where(:hover, :focus-visible) {
@@ -140,6 +146,7 @@
 
 :where(thead th) {
   color: var(--ink);
+  font-weight: 600;
   background: var(--surface-alt);
 }
 
@@ -217,6 +224,10 @@
   border-radius: var(--radius-small);
 }
 
+:where(dialog) {
+  box-shadow: var(--shadow);
+}
+
 :where(dialog)::backdrop {
   background: rgba(0, 0, 0, 0.45);
 }
@@ -262,6 +273,12 @@
   --on-brand: var(--header-surface);
   --edge-control: var(--header-edge-control);
   --focus-ring: var(--header-ink);
+}
+
+/* The page the reader is on has a bar under its tab. Light and Dark bring none of their own, and
+   their tab alone can hardly be seen. A theme's own bar (tab-current-shadow) covers this one. */
+.t-tab:is([aria-current], .t-current) {
+  background: linear-gradient(var(--page-action), var(--page-action)) bottom / 100% 2px no-repeat var(--tab-current-background);
 }
 
 /* Over what the page keeps in view, so an open menu is not covered. Under 10, which the
@@ -423,6 +440,22 @@ theme-menu {
   height: 5px;
   background: var(--brand-gradient);
   border-radius: 3px;
+}
+
+/* ---- In the device's own colours -------------------------------------------------- */
+
+/* Windows contrast themes take each fill and shadow away. What is chosen keeps a mark. */
+@media (forced-colors: active) {
+  .t-tab:is([aria-current], .t-current) {
+    text-decoration: underline 2px;
+    text-underline-offset: 4px;
+  }
+
+  :where(button[aria-pressed="true"], [role="tab"][aria-selected="true"]) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
 }
 
 /* ---- On paper ------------------------------------------------------------------- */

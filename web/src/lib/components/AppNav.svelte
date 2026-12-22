@@ -75,7 +75,7 @@ Example: `<AppNav current="/devices" />`
 </script>
 
 <header class="bar t-header">
-	<a class="brand" href="/">vakr</a>
+	<a class="brand t-heading" href="/">vakr</a>
 	<nav aria-label="Main">
 		<ul>
 			{#each items as item (item.href)}
@@ -141,9 +141,6 @@ Example: `<AppNav current="/devices" />`
 		display: inline-block;
 		min-height: 24px;
 		padding: 0.15rem 0.55rem;
-	}
-	nav a[aria-current='page'] {
-		font-weight: 700;
 	}
 	/* The box gives up some of its width before the bar breaks into two rows, as it would with
 	   the wide capitals of the Military tabs. */

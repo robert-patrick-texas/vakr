@@ -155,11 +155,16 @@
     #outside = (ev) => {
       if (!this.contains(ev.target)) this.#close(false);
     };
+    #place = () => {
+      this.#menu.classList.remove("t-menu-from-left");
+      this.#menu.classList.toggle("t-menu-from-left", this.#menu.getBoundingClientRect().left < 0);
+    };
 
     connectedCallback() {
       if (!this.#button) this.#build();
       menus.add(this);
       document.addEventListener("click", this.#outside);
+      addEventListener("resize", this.#place);
       this.show();
     }
 
@@ -167,6 +172,7 @@
       this.#close(false);
       menus.delete(this);
       document.removeEventListener("click", this.#outside);
+      removeEventListener("resize", this.#place);
     }
 
     /** Say which theme is chosen. */
@@ -214,8 +220,7 @@
     #open(focus) {
       this.#menu.hidden = false;
       this.#button.setAttribute("aria-expanded", "true");
-      this.#menu.classList.remove("t-menu-from-left");
-      this.#menu.classList.toggle("t-menu-from-left", this.#menu.getBoundingClientRect().left < 0);
+      this.#place();
       // Safari moves no focus on a click. The keys below need it on the button at least.
       (focus ? this.#items.find((item) => item.value === chosen) : this.#button).focus();
     }

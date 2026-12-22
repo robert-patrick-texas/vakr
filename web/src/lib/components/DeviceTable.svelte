@@ -109,6 +109,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	<DataTable
 		{caption}
 		{rows}
+		{selected}
 		{sort}
 		{onSort}
 		{compact}

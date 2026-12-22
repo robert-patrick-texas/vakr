@@ -132,6 +132,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 <DataTable
 	{caption}
 	{rows}
+	{selected}
 	{sort}
 	{onSort}
 	{compact}

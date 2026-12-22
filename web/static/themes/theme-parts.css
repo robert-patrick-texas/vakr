@@ -9,7 +9,7 @@
      .t-backdrop    an empty element first in .t-page: glows, a pattern and grain behind it all
      .t-frame       America's navy and red rules around the window (on <body>)
      .t-header      the header; inside it the theme's header colours replace the page's
-     .t-tab         a tab in the header; the current one carries aria-current
+     .t-tab         a tab in the header; the current one carries aria-current, or t-current
      .t-brand-text  the highlighted part of the site name, filled through the text
      .t-mark        the star tile, with .t-mark-1/2/3 on its gradient stops and .t-mark-star
      .t-card        a card
@@ -129,7 +129,7 @@
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
-.t-tab[aria-current] {
+.t-tab:is([aria-current], .t-current) {
   color: var(--ink);
   background: var(--tab-current-background);
   box-shadow: var(--tab-current-shadow);

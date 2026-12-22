@@ -34,6 +34,8 @@ Example:
 		rows: T[];
 		columns: Column<T>[];
 		rowKey: (row: T) => string;
+		/** The keys of the rows that are ticked, which show it as a whole. */
+		selected?: string[];
 		sort?: string | null;
 		onSort?: (key: string) => void;
 		compact?: boolean;
@@ -45,6 +47,7 @@ Example:
 		rows,
 		columns,
 		rowKey,
+		selected = [],
 		sort = null,
 		onSort,
 		compact = false,
@@ -117,7 +120,7 @@ Example:
 		</thead>
 		<tbody>
 			{#each table.getRowModel().rows as row (row.id)}
-				<tr>
+				<tr class={{ 't-selected': selected.includes(row.id) }}>
 					{#each row.getAllCells() as cell (cell.id)}
 						<td class={{ num: byId.get(cell.column.id)?.numeric }}><FlexRender {cell} /></td>
 					{/each}

@@ -28,7 +28,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
 	font: inherit;
 }
 
@@ -49,7 +50,8 @@ textarea {
 }
 
 input,
-select {
+select,
+textarea {
 	padding: 0.3rem 0.5rem;
 }
 

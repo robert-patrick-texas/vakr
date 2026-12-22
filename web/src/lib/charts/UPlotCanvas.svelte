@@ -6,7 +6,8 @@ Pages never import uPlot; they use `TimeSeriesChart` or `LatencyChart`,
 which build the options and data and pass them here. A refresh with the
 same series updates the data in place (`setData`), so the chart does not
 flash and the cursor stays (UI-013); `liveOptions` draws it with the
-current options. The canvas has a text alternative
+current options. New series or a new theme's colours build the chart
+again, with the cursor where it was. The canvas has a text alternative
 (`label`). A native range control under it moves the cursor point by
 point; its value text says the time and every value at that point, so
 keyboard and screen-reader users get the cursor time and values (12.6,
@@ -68,13 +69,16 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	const valueText = $derived(touched && count > 0 ? readout(Math.min(index, count - 1)) : label);
 
 	/**
-	 * Identify the series layout, so a refresh with the same layout only swaps data.
+	 * Identify the series layout and the colours, so a refresh with the same ones only swaps data.
 	 *
 	 * @param o - Options.
-	 * @returns Labels, dash patterns, and scales joined.
+	 * @returns Labels, dash patterns, scales, and colours joined.
 	 */
 	function layoutOf(o: ChartOptions): string {
-		return JSON.stringify(o.series.map((s) => [s.label, s.dash, s.scale]));
+		return JSON.stringify([
+			o.series.map((s) => [s.label, s.dash, s.scale, s.stroke]),
+			o.axes?.map((a) => [a.stroke, a.grid?.stroke])
+		]);
 	}
 
 	/**
@@ -91,6 +95,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	 * Create (or recreate) the chart at the container's width.
 	 */
 	function build(): void {
+		const { left = -10, top = -10 } = plot?.cursor ?? {};
 		destroy();
 		const width = Math.max(host.clientWidth, narrowest);
 		const live = liveOptions(() => options);
@@ -99,6 +104,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		plot = new uPlot({ ...live, hooks, width }, data, host);
 		openPictureMenu(plot.over, listening.signal);
 		signature = layoutOf(options);
+		if (left >= 0) plot.setCursor({ left, top });
 	}
 
 	/**
@@ -149,7 +155,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	}
 </script>
 
-<div class="canvas" role="img" aria-label={label} bind:this={host}></div>
+<div class={['canvas', { spark }]} role="img" aria-label={label} bind:this={host}></div>
 {#if count > 0 && !spark}
 	<label class={['cursor muted', { compact }]}>
 		<span data-testid="moment">{moment ?? HINT}</span>
@@ -172,9 +178,14 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		width: 100%;
 		min-width: 0;
 	}
+	/* A row changes its colour under the pointer, and a drawing keeps the one it was given. */
+	.spark {
+		background: var(--surface);
+	}
 	.canvas :global(.u-legend) {
 		font-size: 0.85rem;
 		text-align: left;
+		background: none;
 	}
 	.cursor {
 		display: flex;

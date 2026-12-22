@@ -29,7 +29,7 @@ Example: `<LatencyChart position={view.positions[0]} rtt={view.rtt_unit} window=
 	}
 
 	const { position, rtt, window, height = 260 }: Props = $props();
-	const palette = readPalette(document.documentElement);
+	const palette = $derived(readPalette());
 	const zone = $derived(knownZone(window.timezone) ? window.timezone : 'UTC');
 	const d = $derived(latencyData(position, rtt));
 	const counts = $derived(lossCounts(d));

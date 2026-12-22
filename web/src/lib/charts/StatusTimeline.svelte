@@ -15,7 +15,7 @@ Example: `<StatusTimeline view={timeline} />`
 	import { onMount } from 'svelte';
 	import type { TimelineView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
-	import { readPalette } from './uplot-options.ts';
+	import { readPalette, themeColor } from './uplot-options.ts';
 
 	interface Props {
 		view: TimelineView;
@@ -28,19 +28,18 @@ Example: `<StatusTimeline view={timeline} />`
 	let chart = $state.raw<import('./echarts-timeline.ts').Timeline | null>(null);
 
 	/**
-	 * Read colours from the stylesheet tokens for the timeline.
+	 * Read the theme's colours for the timeline.
 	 *
 	 * @returns The timeline style.
 	 */
 	function style() {
-		const css = getComputedStyle(document.documentElement);
-		const v = (name: string) => css.getPropertyValue(name).trim();
-		const palette = readPalette(document.documentElement);
+		const palette = readPalette();
 		return {
-			up: v('--green-fg') || '#145c2e',
-			down: v('--red-fg') || '#a3140c',
-			degraded: v('--amber-fg') || '#7a4a00',
-			unknown: v('--gray-fg') || '#4a5160',
+			up: themeColor('--ink-good'),
+			down: themeColor('--ink-error'),
+			degraded: themeColor('--ink-attention'),
+			unknown: themeColor('--ink-neutral'),
+			word: themeColor('--page'),
 			text: palette.muted,
 			grid: palette.grid,
 			formatTime: (ms: number) => formatInstant(new Date(ms), zone).slice(5, 16)
@@ -63,7 +62,8 @@ Example: `<StatusTimeline view={timeline} />`
 	});
 
 	$effect(() => {
-		// Draws once the chunk has loaded, and again when a refresh brings new segments.
+		// Draws once the chunk has loaded, and again when a refresh brings new segments or the
+		// theme changes.
 		chart?.update(view.segments, style());
 	});
 </script>

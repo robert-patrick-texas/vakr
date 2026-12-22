@@ -22,14 +22,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, markerBands } from './series.ts';
 	import { sparkText } from './spark.ts';
-	import {
-		bandHook,
-		readPalette,
-		seriesStyle,
-		timeAxis,
-		zonedDate,
-		type Palette
-	} from './uplot-options.ts';
+	import { bandHook, readPalette, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
 	interface Props {
 		view: GraphView;
@@ -52,7 +45,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		onpoint
 	}: Props = $props();
 	let at = $state<number | null>(null);
-	const palette: Palette = readPalette(document.documentElement);
+	const palette = $derived(readPalette());
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const aligned = $derived(alignSeries(view.series, view.unit));
 	const positions = $derived([...new Set(view.series.map((s) => s.position))]);

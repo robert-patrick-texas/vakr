@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import { createSubscriber } from 'svelte/reactivity';
 import uPlot from 'uplot';
 import type { Series, Unit } from '#lib/api/types.ts';
 import type { Band } from './series.ts';
@@ -39,12 +40,11 @@ const POSITION_DASH: number[][] = [[], [2, 3], [10, 3, 2, 3]];
 /** A chart's options; the canvas gives the width. */
 export type ChartOptions = Omit<uPlot.Options, 'width'>;
 
-/** Colours read from the stylesheet's tokens (light or dark theme). */
+/** Colours read from the theme that the page shows. */
 export interface Palette {
 	inbound: string;
 	outbound: string;
 	other: string[];
-	fg: string;
 	muted: string;
 	grid: string;
 	band: string;
@@ -81,25 +81,40 @@ export function liveOptions(current: () => ChartOptions): ChartOptions {
 	};
 }
 
+const followTheme = createSubscriber((update) => {
+	addEventListener('themechange', update);
+	return () => removeEventListener('themechange', update);
+});
+
 /**
- * Read the chart colours from CSS custom properties.
+ * Read a theme's colour for a canvas, which cannot name a CSS variable itself.
  *
- * @param element - An element inside the page.
+ * An effect or a `$derived` that calls this runs again when the page changes its theme, and
+ * stops listening when its component goes.
+ *
+ * @param name - The variable, such as `--ink-good`.
+ * @returns Its value now.
+ */
+export function themeColor(name: string): string {
+	followTheme();
+	return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/**
+ * Read the chart colours; they follow the theme as `themeColor` does.
+ *
  * @returns The palette.
  */
-export function readPalette(element: Element): Palette {
-	const css = getComputedStyle(element);
-	const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+export function readPalette(): Palette {
 	return {
-		inbound: v('--series-in', '#1f5fae'),
-		outbound: v('--series-out', '#a14a00'),
-		other: [v('--series-3', '#2e7d4f'), v('--series-4', '#7b3fa0')],
-		fg: v('--fg', '#16191f'),
-		muted: v('--fg-muted', '#4a5160'),
-		grid: v('--border', '#c9ced8'),
-		band: v('--band', 'rgba(122,74,0,0.12)'),
-		gap: v('--band-gap', 'rgba(74,81,96,0.14)'),
-		smoke: v('--smoke', 'rgba(60,70,90,0.35)')
+		inbound: themeColor('--series-in'),
+		outbound: themeColor('--series-out'),
+		other: [themeColor('--series-3'), themeColor('--series-4')],
+		muted: themeColor('--ink-muted'),
+		grid: themeColor('--chart-grid'),
+		band: themeColor('--band'),
+		gap: themeColor('--band-gap'),
+		smoke: themeColor('--smoke')
 	};
 }
 
@@ -127,7 +142,7 @@ export function seriesStyle(
 		? palette.inbound
 		: outbound
 			? palette.outbound
-			: (palette.other[index % palette.other.length] ?? palette.fg);
+			: (palette.other[index % palette.other.length] ?? palette.muted);
 	return {
 		label: s.label,
 		stroke,

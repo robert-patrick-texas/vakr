@@ -33,6 +33,8 @@ export interface TimelineStyle {
 	down: string;
 	degraded: string;
 	unknown: string;
+	/** A state's name inside its bar. */
+	word: string;
 	text: string;
 	grid: string;
 	formatTime: (ms: number) => string;
@@ -132,7 +134,7 @@ function segmentRect(api: RenderApi, label: string, style: TimelineStyle): objec
 		style: {
 			fill: stateColor(label === 'no data' ? null : label, style),
 			text: width > 40 ? label : '',
-			textFill: '#ffffff',
+			textFill: style.word,
 			fontSize: 11
 		}
 	};

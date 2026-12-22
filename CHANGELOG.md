@@ -4,6 +4,42 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## 0.19.0 - 2026-12-22
+
+The web UI has seven themes, chosen from a menu on each page, and its buttons, boxes, tables and messages have one style. The Overview opens on an install with no telemetry database, use over the capacity has a mark, and a value above 0 never reads as 0.
+
+### New
+
+- **Seven themes for the web UI** (UI-018, ADR-035 decision 22, Appendix E.53): Light, Dark, America, Energy, Federal, Military and Texas. The theme button is at the right end of the bar, and in the top right corner of the sign-in page. Until you choose, the pages follow your device's light or dark. The choice stays in your browser (`vakr.theme` in its local storage): no cookie, and nothing on the server. Where the browser blocks its storage there is no button, as no choice could be kept. A theme changes no value and no meaning of a colour, and the graphs draw again in its colours.
+- **A theme for a wall display** (UI-018, UI-013, Appendix E.53 decision 10): open `/kiosk/setup` on the display and choose one. You need no new token. The dashboards have no theme button.
+- **Use over 100% of the capacity has the mark "▲ Over capacity"** on the web pages (RATE-008, UI-011, Appendix E.54 decision 4). The percentage stays as measured.
+
+### Changed
+
+- **Light and Dark have new colours, and controls one style** (UI-018, UI-011). Words keep a contrast of 4.5 to 1, and edges and graph lines 3 to 1, in every theme. No page's layout changed.
+- **Search says which field matched in plain words, and finds a UUID only when you type it whole** (UI-017, Appendix E.54 decision 6). Before, a few letters or digits could match a part of any UUID.
+- **The Admin page names the "Discover now" button** and says what can be edited on the pages (DISC-003, META-008).
+- **Developers:** `web/static/themes/` is a pinned copy of the shared themes. A test compares it with its sums and measures vakr's colour pairs in all seven themes. The size budget of the first load also counts a script that the page's head names. The version check and the line count leave the copy out (Appendix E.53).
+- **Updates** (TOOLS-002): SvelteKit 3.6.0 (3.5.3) and TanStack Svelte Table 9.3.6 (9.3.3) in the web UI. For its build, lint and tests: adapter-static 4.0.2 (4.0.1), vite-plugin-svelte 7.4.0 (7.3.3), svelte-check 4.8.2 (4.8.1), typescript-eslint 8.77.0 (8.76.0), eslint-plugin-jsdoc 65.9.2 (65.9.1), globals 17.15.1 (17.15.0) and hypothesis 6.177.3 (6.177.1). The package is built with the newest images of Go 1.27.5 and Node.js 26.15.1.
+
+### Fixed
+
+- **The Overview opens on an install with no telemetry database** (UI-014). It stopped with "Something went wrong", because two parts of the page gave the same note. The wall display's Overview had the same fault.
+- **Errors per million packets, and very small rates, no longer read as 0** when they are above it (DASH-004, Appendix E.54 decision 5).
+- **The Overview's quick filters no longer offer retired sites, regions or circuits** (UI-009, META-014, Appendix E.54 decision 7).
+- **A field that `inventory.toml` manages** says so in a plain note, and no longer as a "Problem" (META-008, UI-011, Appendix E.54 decision 1).
+- **A refused save says "Correct the marked fields."** (UI-011, Appendix E.54 decision 3). The words are true wherever the message stands.
+- **The letters of a graph's markers** no longer move down a little when the graph refreshes (UI-010).
+- **A saved picture of the state timeline** has the page's colour behind it, as other graphs have (UI-016).
+
+### Additional Notes
+
+- **A wall display that is open keeps the old look** until its browser loads the page again.
+- **No migration, no new option and no manual update.** The update timer installs this release. On two positions, either node can update first.
+- **Not tested: Firefox, Safari and a printer.** The browser tests run in Chromium.
+- **Use hirdir 0.9.23 or later** as the inventory source. This release was tested with hirdir 0.9.32.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). typescript-eslint 8.77.0 refuses TypeScript 7 (lint), and openapi-typescript 7.13.0 crashes generating the API types (`check:api`). svelte-check 4.8.2 checks Svelte files with TypeScript 7 only through a content mapper, which the web UI doesn't use yet. 6.0.3 passes all of them. It is tested again when TypeScript publishes its next release, or when one of these three moves.
+
 ## 0.18.0 - 2026-12-21
 
 The High-priority page shows a small 24-hour graph in each row, a policy rule's tier now counts on every page, and a device's summary shows its system group. Each release has an SBOM and a check of its contents, and `make check` holds the critical modules to 95% branch coverage. `profile.name` now takes only `compact`, a breaking change for a file that names another profile.

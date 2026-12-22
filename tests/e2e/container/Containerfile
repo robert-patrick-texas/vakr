@@ -13,7 +13,7 @@ FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada
 
 # Node.js, the version of web/.node-version, pinned by image digest, as
 # packaging/Dockerfile pins it. Change it with web/.node-version.
-FROM node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS node
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node
 
 FROM ubuntu:26.04
 # Node's binary needs libatomic. tzdata: the seeded install's display zone,

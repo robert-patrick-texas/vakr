@@ -51,8 +51,10 @@
 # 7.13.0 still crashes (check:api, "reading 'createKeywordTypeNode'"). svelte-check
 # 4.8.1 runs its experimental TS 7 support, but checks no Svelte file until the
 # tsconfig names @sveltejs/ts-content-mapper. The unit tests and the build pass.
+# Retested 2026-12-22 with typescript-eslint 8.77.0, svelte-check 4.8.2 and SvelteKit
+# 3.6.0: the same three failures. The unit tests and the build pass.
 [[exception]]
 item = "typescript"
 version = "7.1.2"
-reason = "typescript-eslint 8.76.0 refuses TS 7 (lint) and openapi-typescript 7.13.0 crashes (check:api); svelte-check 4.8.1 checks no Svelte file without @sveltejs/ts-content-mapper; 6.0.3 passes all"
-recorded = 2026-12-17
+reason = "typescript-eslint 8.77.0 refuses TS 7 (lint) and openapi-typescript 7.13.0 crashes (check:api); svelte-check 4.8.2 checks no Svelte file without @sveltejs/ts-content-mapper; 6.0.3 passes all"
+recorded = 2026-12-22

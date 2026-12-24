@@ -18,13 +18,15 @@ Example:
     'SqliteHistoryQuery'
 """
 
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
+from vakr.adapters.sqlite.telemetry.discard_totals import discard_totals
 from vakr.adapters.sqlite.telemetry.downsample import downsampled_series
 from vakr.adapters.sqlite.telemetry.rankings import window_summaries
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.enums import SeriesSource
-from vakr.domain.ids import CollectorId
+from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, Series, TimeWindow
 from vakr.ports.telemetry.rankings import MAX_RANKED_INTERFACES, RankingScan
 
@@ -87,3 +89,22 @@ class SqliteHistoryQuery:
             StorageError: If the store cannot be read.
         """
         return window_summaries(self._store, collector_id, window, limit)
+
+    def discard_totals(
+        self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]
+    ) -> Mapping[InterfaceId, tuple[int, int]]:
+        """Return the packets a few interfaces dropped over the window; see the port.
+
+        Args:
+            collector_id: The collector.
+            window: The window, at most one day.
+            interfaces: At most 100 interfaces.
+
+        Returns:
+            Mapping: ``(inbound, outbound)`` drops of each interface with a counted sample.
+
+        Raises:
+            ValidationError: If the window or the number of interfaces is out of bounds.
+            StorageError: If the store cannot be read.
+        """
+        return discard_totals(self._store, collector_id, window, interfaces)

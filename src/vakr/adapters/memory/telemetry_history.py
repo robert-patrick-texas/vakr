@@ -21,6 +21,7 @@ Example:
 
 import math
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
@@ -51,6 +52,7 @@ from vakr.ports.telemetry.rankings import (
     MAX_RANKED_INTERFACES,
     RankingScan,
     WindowSummary,
+    check_discard_bounds,
     check_ranking_bounds,
 )
 
@@ -199,6 +201,34 @@ class MemoryHistoryQuery:
                 found[o.interface_id].append(o)
         rows = [_summary(iface, found[iface]) for iface in sorted(found, key=str)[:limit]]
         return RankingScan(tuple(rows), len(found) > limit)
+
+    def discard_totals(
+        self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]
+    ) -> Mapping[InterfaceId, tuple[int, int]]:
+        """Return the packets a few interfaces dropped over the window; see the port.
+
+        Args:
+            collector_id: The collector.
+            window: The window, at most one day.
+            interfaces: At most 100 interfaces.
+
+        Returns:
+            Mapping: ``(inbound, outbound)`` drops of each interface with a counted sample.
+
+        Raises:
+            ValidationError: If the window or the number of interfaces is out of bounds.
+        """
+        check_discard_bounds(window.duration.total_seconds(), len(interfaces))
+        wanted, found = set(interfaces), {}
+        for o in list(self._store.observations.values()):
+            mine = isinstance(o, InterfaceObservation) and o.collector_id == collector_id
+            if not mine or o.interface_id not in wanted or not window.contains(o.timestamp):
+                continue
+            if o.in_discard_delta is not None and o.out_discard_delta is not None:
+                held = found.get(o.interface_id, (0, 0))
+                found[o.interface_id] = (held[0] + o.in_discard_delta,
+                                         held[1] + o.out_discard_delta)  # fmt: skip
+        return found
 
 
 def _summary(iface: InterfaceId, samples: list[InterfaceObservation]) -> WindowSummary:

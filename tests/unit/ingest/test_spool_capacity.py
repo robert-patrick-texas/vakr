@@ -93,7 +93,7 @@ def test_spool_t07_exhausted_pauses_new_work_then_full_refuses_explicitly(tmp_pa
         for _ in range(100):
             states.append(spool.usage.state())
             try:
-                await spool.append(interface_samples(5))
+                await spool.append(interface_samples(2))
             except SpoolFullError as exc:
                 assert "spool.max_size_mib" in str(exc)  # noqa: PT017
                 break
@@ -106,7 +106,7 @@ def test_spool_t07_exhausted_pauses_new_work_then_full_refuses_explicitly(tmp_pa
         assert spool.usage.total <= spool.settings.max_bytes
         (incident,) = read_incidents(spool.directory)
         assert (incident.kind, incident.estimated, incident.exact) == (
-            LossKind.REJECTED_FULL, 5, True,
+            LossKind.REJECTED_FULL, 2, True,
         )  # fmt: skip
         assert incident.classes == ("interface",)
         assert incident.start_us is not None

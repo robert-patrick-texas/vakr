@@ -20,7 +20,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import { referenceHook } from './reference-lines.ts';
-	import { alignSeries, formatValue, markerBands } from './series.ts';
+	import { alignSeries, formatValue, markerBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
 	import { bandHook, readPalette, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
@@ -80,7 +80,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 					],
 			series: [
 				{ value: (_u, v) => (v === null ? '—' : formatInstant(new Date(v * 1000), zone)) },
-				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, view.unit))
+				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, unitOf(s, view.unit)))
 			],
 			hooks: {
 				drawClear: [bandHook(markerBands(view.series), palette)],
@@ -102,7 +102,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		if (x === undefined) return '';
 		const values = view.series.map((s, k) => {
 			const v = aligned.ys[k]?.[i];
-			return `${s.label} ${v === undefined ? 'no sample' : v === null ? 'no data (gap)' : formatValue(v, view.unit.display)}`;
+			return `${s.label} ${v === undefined ? 'no sample' : v === null ? 'no data (gap)' : formatValue(v, unitOf(s, view.unit).display)}`;
 		});
 		return `${formatInstant(new Date(x * 1000), zone)}: ${values.join(', ')}`;
 	}

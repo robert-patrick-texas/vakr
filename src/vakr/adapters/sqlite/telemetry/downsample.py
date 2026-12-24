@@ -40,13 +40,13 @@ from collections import defaultdict
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.keys import find_key
-from vakr.adapters.sqlite.telemetry.layout import FAMILY_OF, METRIC_COLUMN
+from vakr.adapters.sqlite.telemetry.layout import FAMILY_OF
 from vakr.adapters.sqlite.telemetry.reads import (
     horizon,
+    metric_union,
     native_start,
     sources,
     subject_key,
-    union,
 )
 from vakr.adapters.sqlite.telemetry.rollup_reads import stored_slots
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
@@ -150,8 +150,8 @@ def _native_cells(
     # A forced native span may start before the horizon; expired rows must not count.
     start = native_start(conn, bounds[0])
     where = "series_key = :s AND collector_key = :c AND ts_us >= :a AND ts_us < :b"
-    arms = union(f"ts_us, quality_flags, {METRIC_COLUMN[metric]} AS v",
-                 sources(conn, family, start, bounds[1]), where)  # fmt: skip
+    arms = metric_union(conn, metric, "ts_us, quality_flags",
+                        sources(conn, family, start, bounds[1]), where)  # fmt: skip
     rows = conn.execute(
         f"SELECT ts_us / {int(width) * _US}, quality_flags, count(*), count(v), min(v), max(v), "
         f"total(v) FROM ({arms}) GROUP BY 1, 2",

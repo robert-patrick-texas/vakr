@@ -24,6 +24,20 @@
  */
 import type { Marker, Resolution, Series, Unit } from '#lib/api/types.ts';
 
+/**
+ * The unit of one series: its own where the API names one, else the graph's.
+ *
+ * Dropped packets stand in the errors graph with a unit of their own, and share its axis.
+ *
+ * @param s - The series.
+ * @param unit - The graph's unit.
+ * @returns Such as `drop/s` for dropped packets.
+ */
+export function unitOf(s: Series, unit: Unit): Unit {
+	if (!s.unit) return unit;
+	return { ...unit, base: s.unit, display: unit.display.replace(unit.base, s.unit) };
+}
+
 /** One time axis and one value array per series. */
 export interface Aligned {
 	xs: number[];

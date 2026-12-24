@@ -29,7 +29,7 @@ LEGEND = "✖ down  ▲ degraded  ? unknown  ✔ ok  ○ ◐ offline/maintenance
 LIST_HEADERS = ["STATE", "DEVICE", "SITE", "ADDRESS", "ICMP", "LOSS", "RTT", "SNMP", "UPTIME"]
 LIST_HEADERS += ["AGE", "COLLECTOR"]
 IF_HEADERS = ["INTERFACE", "FLAGS", "ALIAS", "STATE", "IN", "OUT", "IN%", "OUT%", "IN PPS"]
-IF_HEADERS += ["OUT PPS", "ERR I/O", "CAPACITY", "AGE"]
+IF_HEADERS += ["OUT PPS", "ERR I/O", "DROP I/O", "CAPACITY", "AGE"]
 _MAX_WIDTH = {"STATE": 36, "ALIAS": 24, "CAPACITY": 64, "SITE": 20, "INTERFACE": 24}
 
 
@@ -187,6 +187,7 @@ def render_detail(view: DeviceDetailView, source: str = "") -> str:
             i.in_pps.text,
             i.out_pps.text,
             i.errors.text,
+            i.discards.text,
             i.capacity.text,
             i.age.text,
         ]

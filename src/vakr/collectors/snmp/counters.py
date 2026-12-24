@@ -10,7 +10,8 @@ For each up/up interface Stage 2 reads (9.6):
    two totals, taken the same way, is still the true change (E.44 #20). The
    components themselves are not kept (SNMP-008, ADR-006);
 3. ``ifInErrors``/``ifOutErrors``, which IF-MIB defines only as 32-bit;
-4. ``ifCounterDiscontinuityTime`` where supported (SNMP-009).
+4. ``ifInDiscards``/``ifOutDiscards``, 32-bit too, where supported (E.57);
+5. ``ifCounterDiscontinuityTime`` where supported (SNMP-009).
 
 A value must have the SNMP type its object defines. A ``Counter32`` where a
 ``Counter64`` belongs would wrap 2^32 times sooner than the rate math
@@ -29,7 +30,7 @@ Safety:
 Example:
     >>> from vakr.collectors.snmp.plan import InterfacePlan
     >>> len(counter_oids(InterfacePlan(3)).all())
-    11
+    13
 """
 
 from collections.abc import Mapping
@@ -41,7 +42,7 @@ from vakr.discovery.mib import IF_COLUMNS, IFX_COLUMNS, instance
 from vakr.domain.enums import CounterFamily, IfAdminStatus, IfOperStatus
 from vakr.domain.ids import InterfaceId
 from vakr.domain.quality import Quality
-from vakr.logic.counters import CounterSample
+from vakr.logic.counters import DISCARD_COUNTERS, CounterSample
 from vakr.ports.snmp import Oid, ValueKind, VarBind
 
 _COLUMNS = {**IF_COLUMNS, **IFX_COLUMNS}
@@ -59,6 +60,7 @@ _PACKETS = {
         ("ifOutUcastPkts", "ifOutMulticastPkts", "ifOutBroadcastPkts"),
     ),
 }
+_DISCARDS = ("ifInDiscards", "ifOutDiscards")
 _WIDTH = {CounterFamily.HC64: ValueKind.COUNTER64, CounterFamily.LEGACY32: ValueKind.COUNTER32}
 _MODULUS = {ValueKind.COUNTER64: 1 << 64, ValueKind.COUNTER32: 1 << 32}
 DISCONTINUITY = IFX_COLUMNS["ifCounterDiscontinuityTime"]
@@ -76,6 +78,7 @@ class CounterOids:
         out_packets: Outbound components.
         in_errors: ``ifInErrors``.
         out_errors: ``ifOutErrors``.
+        discards: ``ifInDiscards`` and ``ifOutDiscards``, or empty when the agent has neither.
         discontinuity: ``ifCounterDiscontinuityTime``, if requested.
     """
 
@@ -86,6 +89,7 @@ class CounterOids:
     out_packets: tuple[Oid, ...]
     in_errors: Oid
     out_errors: Oid
+    discards: tuple[Oid, ...]
     discontinuity: Oid | None
 
     def all(self) -> list[Oid]:
@@ -95,13 +99,13 @@ class CounterOids:
             None
 
         Returns:
-            list[Oid]: Octets, packet components, errors, then discontinuity.
+            list[Oid]: Octets, packet components, errors, drops, then discontinuity.
 
         Raises:
             None
         """
         oids = [self.in_octets, self.out_octets, *self.in_packets, *self.out_packets]
-        oids += [self.in_errors, self.out_errors]
+        oids += [self.in_errors, self.out_errors, *self.discards]
         return [*oids, self.discontinuity] if self.discontinuity else oids
 
 
@@ -133,6 +137,7 @@ def counter_oids(entry: InterfacePlan) -> CounterOids:
         out_pk,
         instance(IF_COLUMNS["ifInErrors"], i),
         instance(IF_COLUMNS["ifOutErrors"], i),
+        tuple(instance(IF_COLUMNS[n], i) for n in _DISCARDS) if entry.discards else (),
         instance(DISCONTINUITY, i) if entry.discontinuity else None,
     )
 
@@ -157,7 +162,9 @@ class InterfaceSample:
         out_errors: ``ifOutErrors``, or ``None``.
         discontinuity_ticks: ``ifCounterDiscontinuityTime``, or ``None``.
         missing: Fields that did not arrive.
-        quality: ``MISSING_FIELDS`` and/or ``PARTIAL_RESPONSE``.
+        quality: ``MISSING_FIELDS``, ``PARTIAL_RESPONSE`` and/or ``DISCARDS_UNSUPPORTED``.
+        in_discards: ``ifInDiscards``, or ``None``.
+        out_discards: ``ifOutDiscards``, or ``None``.
     """
 
     if_index: int
@@ -176,6 +183,8 @@ class InterfaceSample:
     discontinuity_ticks: int | None = None
     missing: tuple[str, ...] = ()
     quality: Quality = Quality.NONE
+    in_discards: int | None = None
+    out_discards: int | None = None
 
     def counter_sample(self, identity_resolved: bool = True) -> CounterSample:
         """Convert to the ``vakr.logic`` sample that rate derivation takes.
@@ -193,6 +202,8 @@ class InterfaceSample:
         return CounterSample(
             self.family, self.in_octets, self.out_octets, self.in_packets, self.out_packets,
             self.in_errors, self.out_errors, self.discontinuity_ticks, identity_resolved,
+            self.in_discards, self.out_discards,
+            discards_supported=Quality.DISCARDS_UNSUPPORTED not in self.quality,
         )  # fmt: skip
 
 
@@ -246,7 +257,7 @@ def counter_values(oids: CounterOids, got: Mapping[Oid, VarBind]) -> dict[str, i
         got: Varbinds by OID.
 
     Returns:
-        dict[str, int | None]: The six counters and ``discontinuity_ticks``.
+        dict[str, int | None]: The eight counters and ``discontinuity_ticks``.
 
     Raises:
         None
@@ -260,6 +271,8 @@ def counter_values(oids: CounterOids, got: Mapping[Oid, VarBind]) -> dict[str, i
         "in_errors": _value(got, oids.in_errors, ValueKind.COUNTER32),
         "out_errors": _value(got, oids.out_errors, ValueKind.COUNTER32),
     }
+    for name, oid in zip(DISCARD_COUNTERS, oids.discards or (None, None), strict=True):
+        found[name] = None if oid is None else _value(got, oid, ValueKind.COUNTER32)
     disc = oids.discontinuity
     found["discontinuity_ticks"] = _value(got, disc, ValueKind.TIMETICKS) if disc else None
     return found

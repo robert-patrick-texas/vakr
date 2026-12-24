@@ -29,6 +29,7 @@ from tests.unit.replication.repl_testkit import open_store, seed
 from vakr.app.api.build import ApiParts, build_parts
 from vakr.app.collector.identity import identity_path
 from vakr.auth import Passwords
+from vakr.domain.codec_fields import DISCARD_KEYS
 from vakr.domain.envelope import envelope_from_dict, open_envelope
 from vakr.domain.ids import BatchId, CollectorId, new_id
 from vakr.paths import InstallPaths
@@ -94,6 +95,7 @@ def test_mpos004_a_partner_reads_the_state_and_pages_with_its_token(
     with TestClient(shared_app(parts.context), base_url="http://127.0.0.1") as client:
         state = client.get("/api/v1/replication/observations/state", headers=bearer)
         assert state.status_code == 200, state.text
+        assert state.json()["discards"] is True  # E.57 #12: a partner may ask for drops
         found = state.json()["collectors"]
         assert [(c["id"], c["oldest_seq"], c["newest_seq"]) for c in found] == [(str(east), 1, 10)]
         page = client.get(
@@ -105,6 +107,15 @@ def test_mpos004_a_partner_reads_the_state_and_pages_with_its_token(
         assert (page["next_after"], page["has_more"]) == (7, True)
         first = open_envelope(envelope_from_dict(page["observations"][0]["envelope"]))
         assert first.collector_id == east
+        plain, full = (
+            client.get(
+                "/api/v1/replication/observations",
+                params={"collector": str(east), "limit": 1} | more,
+                headers=bearer,
+            ).json()["observations"][0]["envelope"]["payload"]
+            for more in ({}, {"discards": "true"})
+        )
+        assert set(full) - set(plain) == DISCARD_KEYS
         other = client.get(
             "/api/v1/replication/observations",
             params={"collector": str(new_id(CollectorId))},

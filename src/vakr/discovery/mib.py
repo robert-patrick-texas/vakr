@@ -52,9 +52,11 @@ IF_COLUMNS: dict[str, Oid] = {
         ("ifLastChange", 9),
         ("ifInOctets", 10),
         ("ifInUcastPkts", 11),
+        ("ifInDiscards", 13),
         ("ifInErrors", 14),
         ("ifOutOctets", 16),
         ("ifOutUcastPkts", 17),
+        ("ifOutDiscards", 19),
         ("ifOutErrors", 20),
     )
 }

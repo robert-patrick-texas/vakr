@@ -173,7 +173,7 @@ def counter_delta(
     """
     before, after = prev.value(name), curr.value(name)
     if after is None:
-        return None, Quality.MISSING_FIELDS
+        return None, curr.absence(name)
     if before is None:
         return None, Quality.BASELINE_MISSING_PRIOR
     if after >= before:

@@ -36,12 +36,12 @@ Q = Quality
 def sample(
     family: CounterFamily = HC, start: int = BASE, errors: int = 1000, **overrides: object
 ) -> CounterSample:
-    """Build a sample: octets and packets at ``start``, errors at ``errors``.
+    """Build a sample: octets and packets at ``start``, errors and drops at ``errors``.
 
     Args:
         family: Counter family.
         start: Value for the octet and packet counters.
-        errors: Value for the error counters, which are always 32-bit.
+        errors: Value for the counters of errors and drops, which are always 32-bit.
         **overrides: Field values to replace.
 
     Returns:
@@ -50,7 +50,9 @@ def sample(
     Raises:
         None
     """
-    return replace(CounterSample(family, start, start, start, start, errors, errors), **overrides)
+    base = CounterSample(family, start, start, start, start, errors, errors,
+                         in_discards=errors, out_discards=errors)  # fmt: skip
+    return replace(base, **overrides)
 
 
 def ctx(elapsed: float | None = 60.0, **overrides: object) -> RateContext:

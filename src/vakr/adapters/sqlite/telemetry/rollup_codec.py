@@ -7,7 +7,7 @@ the 40 GB envelope of blueprint 27.3 (ADR-021 amendment 3). The payload
 removes the per-column header bytes and repeated counts:
 
 - byte 0: presence bitmap; bit ``slot - 1`` marks a stored metric
-  (``vocab.ROLLUP_SLOTS`` pins the slots);
+  (``vocab.ROLLUP_SLOTS`` pins the slots; interface metrics fill all eight, E.57 #9);
 - byte 1: bit set when the metric reuses the expected count, sample count,
   and quality of the previous stored metric;
 - byte 2: bit set when the metric's valid count equals its sample count;

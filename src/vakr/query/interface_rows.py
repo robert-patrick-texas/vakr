@@ -12,6 +12,7 @@ a first sample (RATE-004, 18.3). An interface of a Ping device says
 
 Dependencies:
     vakr.query.interface_capacity, interface_order: Denominator and the name shown.
+    vakr.query.interface_drops: Dropped packets (E.57).
     vakr.query.labels, text, views: Words, formats, and models.
 
 Safety:
@@ -39,6 +40,7 @@ from vakr.query.interface_capacity import (
     no_capacity_reason,
     utilization,
 )
+from vakr.query.interface_drops import drops_reading
 from vakr.query.interface_order import display_name
 from vakr.query.interface_status import int_status
 from vakr.query.labels import if_state_text, mark_stale, rate_gap_reason
@@ -135,6 +137,7 @@ class _Measured(NamedTuple):
     in_pps: Reading
     out_pps: Reading
     errors: Reading
+    discards: Reading
     age: Reading
 
 
@@ -174,6 +177,7 @@ def _measured(
         in_pps=_rate(o.in_pps, "pps", why),
         out_pps=_rate(o.out_pps, "pps", why),
         errors=_errors(state, why),
+        discards=drops_reading(o, why),
         age=Reading(age_text(age), age),
     )
     stale = freshness.judge(state.age, state.effective_interval_s) is Freshness.STALE
@@ -249,5 +253,6 @@ def interface_row(
         in_pps=m.in_pps,
         out_pps=m.out_pps,
         errors=m.errors,
+        discards=m.discards,
         age=m.age,
     )

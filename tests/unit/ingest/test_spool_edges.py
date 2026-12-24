@@ -221,7 +221,7 @@ def test_damage_in_the_open_segment_rotates_and_is_reported_once(tmp_path: Path)
         await spool.append(interface_samples(4))
         (segment,) = list_segments(spool.directory)
         with segment.path.open("r+b") as f:
-            f.seek(SEGMENT_HEADER_BYTES + 2_000)
+            f.seek(SEGMENT_HEADER_BYTES + 2_500)  # inside the third record
             f.write(b"\xff\xff")
         writer = FlakyWriter()
         ingester = Ingester(spool, writer, CAPS)

@@ -66,6 +66,9 @@ _KINDS: tuple[tuple[MarkerKind, Quality], ...] = (
 """Marker kinds and the flags that raise them, most specific first."""
 
 GAP_TEXT = "no data: nothing was stored for this stretch"
+DROP_GAP_TEXT = "no dropped-packet count was stored for this stretch"
+NO_DROP_COUNTER_TEXT = "the device does not report dropped packets"
+"""The two gaps of a series of dropped packets, whose sample may hold everything else (E.57 #14)."""
 
 
 @lru_cache(maxsize=4096)
@@ -109,11 +112,12 @@ def insert_gaps(points: Sequence[SeriesPoint], interval_s: float) -> tuple[list[
     return out, added
 
 
-def _kinds_of(point: SeriesPoint) -> list[tuple[MarkerKind, str]]:
+def _kinds_of(point: SeriesPoint, gap_text: str) -> list[tuple[MarkerKind, str]]:
     """Return the marker kinds a point raises, with operator words for each.
 
     Args:
         point: The point.
+        gap_text: Words of a plain gap.
 
     Returns:
         list: ``(kind, text)`` pairs; a flagless gap is ``GAP``.
@@ -128,12 +132,13 @@ def _kinds_of(point: SeriesPoint) -> list[tuple[MarkerKind, str]]:
             first = next(f for f, _ in _FLAGS if hit & f)
             found.append((kind, QUALITY_WORDS.get(first, kind.value)))
     if point.value is None and not found:
-        found.append((MarkerKind.GAP, GAP_TEXT))
+        unsupported = Quality.DISCARDS_UNSUPPORTED in point.quality
+        found.append((MarkerKind.GAP, NO_DROP_COUNTER_TEXT if unsupported else gap_text))
     return found
 
 
 def markers(
-    points: Sequence[SeriesPoint], window: TimeWindow, interval_s: float
+    points: Sequence[SeriesPoint], window: TimeWindow, interval_s: float, gap_text: str = GAP_TEXT
 ) -> tuple[MarkerView, ...]:
     """Build merged markers for a series, edge gaps included.
 
@@ -141,6 +146,7 @@ def markers(
         points: The series points, in time order.
         window: The series window.
         interval_s: Effective poll interval, for the edge-gap threshold.
+        gap_text: Words of a plain gap; ``DROP_GAP_TEXT`` for dropped packets.
 
     Returns:
         tuple[MarkerView, ...]: Markers ordered by start, then kind.
@@ -152,13 +158,13 @@ def markers(
     found: list[MarkerView] = []
     first = points[0].timestamp if points else window.end
     if first - window.start > limit:
-        found.append(MarkerView(MarkerKind.GAP, window.start, first, GAP_TEXT))
+        found.append(MarkerView(MarkerKind.GAP, window.start, first, gap_text))
     # The last point stands for one interval (or bucket), not for the rest of the window.
     tail = min(points[-1].timestamp + step, window.end) if points else window.end
     ends = [p.timestamp for p in points[1:]] + ([tail] if points else [])
     open_: dict[MarkerKind, MarkerView] = {}
     for point, end in zip(points, ends, strict=True):
-        hits = dict(_kinds_of(point))
+        hits = dict(_kinds_of(point, gap_text))
         for kind in list(open_):
             if kind not in hits:
                 found.append(open_.pop(kind))

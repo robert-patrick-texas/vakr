@@ -110,6 +110,7 @@ IFINDEX  NAME                  TYPE  ADMIN  OPER  SPEED   COUNTERS   DESCRIPTION
 - **Collector problems are not device problems.** A missing credential, a DNS failure, or the collector's own socket failing makes the SNMP state *unknown* (`COLLECTOR_DEGRADED`), never *timeout*. One misconfigured collector therefore cannot paint every device red.
 - **Effort is recorded.** Each SNMP observation keeps its requests, answers, timeouts, and retries. `RETRIED` means a request needed a second attempt. `REQUEST_SIZE_REDUCED` means the device answered `tooBig` and vakr halved its requests.
 - **Rates need a valid baseline.** After an agent restart, a counter discontinuity, a change between 32-bit and 64-bit counters, or a long gap, the first sample only starts a new baseline. The graph shows a gap, not a spike.
+- **Drops are not errors.** `ifOutDiscards` counts packets that the device threw away, most often because a queue was full. A circuit at its limit has drops and no errors. A device without the counters is shown as "not supported".
 
 ## Settings
 

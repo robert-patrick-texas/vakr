@@ -4,7 +4,8 @@ Top utilization or top errors for a window (DASH-003, DASH-004, DASH-005; UI-008
 
 Utilization ranks by the higher directional p95 of the window against the
 capacity in that direction (named with its source); errors rank by valid error
-deltas, with errors per million packets when known. Each row says how many
+deltas, with errors per million packets when known. Dropped packets stand beside
+the errors and never change the rank (E.57). Each row says how many
 samples it rests on, and a row with fewer than expected is marked partial
 in words, so incomplete coverage never looks exact (UI-015). Interfaces
 left out of the ranking are counted with the reason.
@@ -32,6 +33,14 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 {#snippet coverage(c: { valid: number; expected: number })}
 	{c.valid} of {c.expected}
 	{#if c.valid < c.expected}<strong class="partial"> (partial) </strong>{/if}
+{/snippet}
+
+{#snippet drops(inbound?: number | null, outbound?: number | null)}
+	{#if typeof inbound === 'number' && typeof outbound === 'number'}
+		{count(inbound)} / {count(outbound)}
+	{:else}
+		<span class="muted">not measured</span>
+	{/if}
 {/snippet}
 
 {#snippet capacity(way: string, bps: number, source: string)}
@@ -88,6 +97,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 					<th scope="col" class="num">#</th>
 					<th scope="col">Interface</th>
 					<th scope="col" class="num">Errors (in / out)</th>
+					<th scope="col" class="num">Drops in / out</th>
 					<th scope="col" class="num">Per million packets</th>
 					<th scope="col">Samples</th>
 				</tr>
@@ -98,6 +108,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 						<td class="num">{r.rank}</td>
 						<td>{@render subject(r.interface)}</td>
 						<td class="num">{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})</td>
+						<td class="num">{@render drops(r.in_discards, r.out_discards)}</td>
 						<td class="num">{perMillion(r.per_million)}</td>
 						<td>{@render coverage(r.coverage)}</td>
 					</tr>

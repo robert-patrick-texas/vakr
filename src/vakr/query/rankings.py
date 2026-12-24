@@ -170,13 +170,44 @@ class RankingQueries:
         rows, excluded, candidates = error_rows(
             ctx.index, ctx.scan, request, ctx.window, self._settings, ctx.collector.position
         )
+        rows, notes = self._with_drops(ctx.collector.id, ctx.window, rows)
         return replace(
             ctx.base,
             rows=rows,
             excluded=excluded[0],
             excluded_total=excluded[1],
             candidates=candidates,
+            notes=notes,
         )
+
+    def _with_drops(
+        self, collector: CollectorId, window: TimeWindow, rows: tuple[ErrorRow, ...]
+    ) -> tuple[tuple[ErrorRow, ...], tuple[str, ...]]:
+        """Put the packets dropped in the window beside the ranked errors (E.57 #15).
+
+        Args:
+            collector: The ranked collector.
+            window: The aligned window.
+            rows: The rows, in rank order; the order stays.
+
+        Returns:
+            tuple: The rows with their drops, and a note when drops could not be read.
+
+        Raises:
+            None
+        """
+        if not rows or self._telemetry is None:
+            return rows, ()
+        ids = [r.interface.interface_id for r in rows]
+        try:
+            found = history_of(self._telemetry()).discard_totals(collector, window, ids)
+        except StorageError as exc:
+            return rows, (f"Dropped packets are unavailable: {exc}",)
+        drops = [found.get(i, (None, None)) for i in ids]
+        return tuple(
+            replace(r, in_discards=d[0], out_discards=d[1])
+            for r, d in zip(rows, drops, strict=True)
+        ), ()
 
     def _context(self, request: RankingRequest, kind: str) -> _Context:
         """Read the inventory, choose the collector, align the window, and scan.

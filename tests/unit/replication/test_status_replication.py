@@ -167,7 +167,7 @@ def test_mpos004_status_records_count_against_the_page_byte_budget(
     page = FeedPage(entries, len(entries), False, 1, len(entries), (), riders)
     one = len(serving.json.dumps(envelope_to_dict(seal(snmp[0], new_id(BatchId)))))
     monkeypatch.setattr(serving, "BYTE_BUDGET", one * (len(entries) + 2))
-    answer = serving._answer(east, 0, page)
+    answer = serving._answer(east, 0, page, True)
     served = len(answer["observations"])
     assert 1 <= served < len(entries), "the status records must cut the page short"
     assert answer["has_more"] is True

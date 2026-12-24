@@ -2943,14 +2943,21 @@ export interface components {
          *         per_million: Errors per million packets, when every counted sample had
          *             packet deltas and packets moved; else ``None``.
          *         coverage: Samples counted.
+         *         in_discards: Packets dropped inbound in the window; ``None`` when none was
+         *             measured. Drops are shown and never ranked (E.57 #15).
+         *         out_discards: Packets dropped outbound.
          */
         ErrorRow: {
             coverage: components["schemas"]["CoverageView"];
             /** Errors */
             errors: number;
+            /** In Discards */
+            in_discards?: number | null;
             /** In Errors */
             in_errors: number;
             interface: components["schemas"]["InterfaceRef"];
+            /** Out Discards */
+            out_discards?: number | null;
             /** Out Errors */
             out_errors: number;
             /** Per Million */
@@ -3801,6 +3808,7 @@ export interface components {
          *         in_pps: Inbound packets per second.
          *         out_pps: Outbound packets per second.
          *         errors: Input and output error count since the previous sample.
+         *         discards: Packets dropped inbound and outbound since the previous sample (E.57).
          *         in_capacity: What inbound traffic is measured against, with its source (RATE-008).
          *         out_capacity: What outbound traffic is measured against, with its source.
          *         age: Age of the sample.
@@ -3809,6 +3817,7 @@ export interface components {
             age: components["schemas"]["Reading"];
             /** Alias */
             alias: string;
+            discards: components["schemas"]["Reading"];
             errors: components["schemas"]["Reading"];
             in_capacity: components["schemas"]["Reading"];
             in_pps: components["schemas"]["Reading"];
@@ -5418,6 +5427,8 @@ export interface components {
          *         truncated: True when the point cap cut off later points.
          *         gaps: Points with no value, including inserted gap points (E.19).
          *         markers: Gaps and quality context, oldest first.
+         *         unit: The base unit of this series where it is not the graph's: ``drop/s`` for
+         *             dropped packets in the errors graph (E.57); else ``None``.
          */
         SeriesView: {
             /**
@@ -5441,6 +5452,8 @@ export interface components {
             resolutions: components["schemas"]["ResolutionView"][];
             /** Truncated */
             truncated: boolean;
+            /** Unit */
+            unit?: string | null;
         };
         /**
          * SessionInfo
@@ -11751,6 +11764,7 @@ export interface operations {
                 collector: string;
                 after?: number;
                 limit?: number;
+                discards?: boolean;
             };
             header?: never;
             path?: never;

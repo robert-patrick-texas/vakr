@@ -5,7 +5,7 @@
   oldest and newest seq its replication log holds. Every node serves it,
   primary and peer alike; a primary that finds its partner a primary too
   reports two primaries (E.39).
-- ``GET /api/v1/replication/observations?collector=&after=&limit=``: one
+- ``GET /api/v1/replication/observations?collector=&after=&limit=&discards=``: one
   page of a local collector's observations after ``after``, oldest first,
   as checksummed envelopes (``vakr.replication.serving``).
 
@@ -68,7 +68,8 @@ async def state(_: ObservationReader, context: Context) -> Any:
         context: The services.
 
     Returns:
-        JSONResponse: ``{role, position, collectors: [...]}``.
+        JSONResponse: ``{role, position, discards, collectors: [...]}``; ``discards`` says
+        that the next route takes the parameter of that name (E.57).
 
     Raises:
         ApiError: 503 without an observation source.
@@ -76,7 +77,7 @@ async def state(_: ObservationReader, context: Context) -> Any:
     collectors = await call(_source(context).state)
     node, promotion = context.node, await call(context.promotion)
     return view_response({"role": node.role, "position": node.position, "promotion": promotion,
-                          "collectors": collectors})  # fmt: skip
+                          "discards": True, "collectors": collectors})  # fmt: skip
 
 
 @router.get("/replication/observations",
@@ -87,6 +88,7 @@ async def page(
     collector: UUID,
     after: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_FEED_LIMIT)] = DEFAULT_LIMIT,
+    discards: bool = False,
 ) -> Any:
     """Return observations of one local collector after ``after``, oldest first.
 
@@ -96,6 +98,7 @@ async def page(
         collector: One of this node's collectors.
         after: Last seq the partner holds.
         limit: Observations, 1 to 10,000.
+        discards: Send dropped packets too; a partner on an older release cannot read them (E.57).
 
     Returns:
         JSONResponse: The page (``vakr.replication.serving``).
@@ -104,5 +107,5 @@ async def page(
         NotFoundError: Another node's collector (404).
         StorageError: Telemetry unavailable (503).
     """
-    found = await call(_source(context).page, CollectorId(collector), after, limit)
+    found = await call(_source(context).page, CollectorId(collector), after, limit, discards)
     return view_response(found)

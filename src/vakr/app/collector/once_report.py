@@ -149,12 +149,13 @@ def _counter_lines(result: OnceResult) -> list[str]:
     if result.plan is None:
         lines.append("  not discovered yet: only sysUpTime.0 was read; the collector discovers it")
     for obs in rows[:MAX_ROWS]:
-        values = [obs.in_octets, obs.out_octets, obs.in_errors, obs.out_errors]
+        values = [obs.in_octets, obs.out_octets, obs.in_errors, obs.out_errors,
+                  obs.in_discards, obs.out_discards]  # fmt: skip
         shown = ["?" if v is None else f"{v:,}" for v in values]
         family = "?" if obs.counter_family is None else obs.counter_family.value
         lines.append(
             f"  ifIndex {obs.if_index}: in {shown[0]} / out {shown[1]} octets, errors "
-            f"{shown[2]} / {shown[3]} ({family})"
+            f"{shown[2]} / {shown[3]}, drops {shown[4]} / {shown[5]} ({family})"
         )
     if len(rows) > MAX_ROWS:
         lines.append(f"  ... and {len(rows) - MAX_ROWS} more")

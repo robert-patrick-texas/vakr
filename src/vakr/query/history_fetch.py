@@ -23,7 +23,7 @@ Example:
     'MemoryHistoryQuery'
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import cast
 from uuid import UUID
 
@@ -31,12 +31,24 @@ from vakr.domain.catalog import Collector
 from vakr.domain.enums import ObservationType, SeriesSource
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.domain.quality import Quality
 from vakr.domain.series import Metric, Series, SeriesPoint, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.history import HistoryQuery
-from vakr.query.history_markers import insert_gaps, markers, point_view
+from vakr.query.history_markers import (
+    DROP_GAP_TEXT,
+    GAP_TEXT,
+    NO_DROP_COUNTER_TEXT,
+    insert_gaps,
+    markers,
+    point_view,
+)
 from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
+from vakr.query.units import DROPS
+
+DROP_METRICS = frozenset({Metric.IN_DISCARDS, Metric.OUT_DISCARDS})
+"""Dropped packets: they have a unit and words of their own in the errors graph (E.57)."""
 
 
 def history_of(backend: TelemetryBackend) -> HistoryQuery:
@@ -123,6 +135,41 @@ def _with_gaps(series: Series, interval_s: float) -> list[SeriesPoint]:
     return out
 
 
+def _without_drop_flag(point: SeriesPoint) -> SeriesPoint:
+    """Take the word on dropped packets off a point of another metric (E.57 #4).
+
+    Args:
+        point: A point of traffic, packets, errors, or latency.
+
+    Returns:
+        SeriesPoint: The point, without ``DISCARDS_UNSUPPORTED``.
+
+    Raises:
+        None
+    """
+    if Quality.DISCARDS_UNSUPPORTED not in point.quality:
+        return point
+    return replace(point, quality=point.quality & ~Quality.DISCARDS_UNSUPPORTED)
+
+
+def _drop_gap(points: list[SeriesPoint]) -> str:
+    """Choose the words for the gaps of a series of dropped packets (E.57 #14).
+
+    Args:
+        points: The points.
+
+    Returns:
+        str: That the device has no counter, when a sample says so and none has a count;
+        else that no count was stored.
+
+    Raises:
+        None
+    """
+    counted = any(p.value is not None for p in points)
+    unsupported = any(Quality.DISCARDS_UNSUPPORTED in p.quality for p in points)
+    return NO_DROP_COUNTER_TEXT if unsupported and not counted else DROP_GAP_TEXT
+
+
 def read_series(
     backend: TelemetryBackend, ask: SeriesAsk, window: TimeWindow, how: Plan, cap: int
 ) -> SeriesView:
@@ -152,6 +199,8 @@ def read_series(
             ask.subject, ask.collector.id, ask.metric, window, max_points=cap, source=how.source
         )
         points, truncated = list(series.points), series.truncated
+    drops = ask.metric in DROP_METRICS
+    points = points if drops else [_without_drop_flag(p) for p in points]
     spans = tuple(
         ResolutionView(s.source.value, s.start, s.end, s.bucket_seconds) for s in series.resolutions
     )
@@ -165,5 +214,6 @@ def read_series(
         resolutions=spans,
         truncated=truncated,
         gaps=sum(1 for p in points if p.value is None),
-        markers=markers(points, window, step),
+        markers=markers(points, window, step, _drop_gap(points) if drops else GAP_TEXT),
+        unit=DROPS if drops else None,
     )

@@ -4211,7 +4211,7 @@ Decisions taken with the M3 SNMP adapter:
 | Setting | Default |
 |---|---|
 | Spool location | `spool.directory`, default `/var/lib/vakr/spool`; each collector writes `<root>/<collector UUID>/` (6.2) |
-| Size limit | `spool.max_size_mib` = 4,096 MiB, quarantined files included. The MVP workload writes about 1,900 observations a minute at about 990 bytes a frame, roughly 108 MB an hour, so the default rides out about 40 hours of telemetry-database outage. |
+| Size limit | `spool.max_size_mib` = 4,096 MiB, quarantined files included. The MVP workload writes about 1,900 observations a minute at about 1,090 bytes a frame, roughly 120 MB an hour, so the default rides out about 36 hours of telemetry-database outage (before E.57: 990 bytes and 40 hours). |
 | Segment size | `spool.segment_size_mib` = 64 MiB (E.8). The limit must hold at least four segments. |
 | Group commit | `spool.fsync_interval` = 1 s, `spool.fsync_records` = 1,000 (E.8) |
 | Timed-fsync lead | The timed fsync starts 10% of the interval plus twice the recent fsync duration early, at most half the interval, so the fsync *completes* within the interval |
@@ -6087,7 +6087,7 @@ vakr reads and stores the packets that a port dropped: `ifInDiscards` and `ifOut
 | Bound | Value | Why |
 |---|---|---|
 | Objects of one port in Stage 2 | 13, before 11 | Two more 32-bit counters beside the two of errors (#1) |
-| Ports in one request | 2 at `snmp.max_varbinds` 30, as before | 26 of 30 objects. With a limit of 22 to 25, one port now goes in a request where two did (#5) |
+| Ports in one request | 2 at `snmp.max_varbinds` 30 | 24 or 26 of 30 objects. A port without `ifCounterDiscontinuityTime` had 10 objects and went three to a request (#5) |
 | Ports in one read of a ranking's drops | 1 to 100, over at most one day | The rows that a ranking shows, and its longest window (E.28; #15) |
 
 **Reading** (#1 to #5; SNMP-004, SNMP-006, SNMP-010, RATE-002 to RATE-007).
@@ -6096,11 +6096,23 @@ vakr reads and stores the packets that a port dropped: `ifInDiscards` and `ifOut
 2. **The rules of the error counters hold, each of them:** the baseline, a wrap, an agent restart, a discontinuity, and the maximum gap. A rate and a delta exist only with a valid baseline. **A counter that went back with no explanation refuses the whole sample,** as an error counter does, because the port's other counters are then in doubt too.
 3. **"Not supported" is a state of its own.** An agent that answers `noSuchObject` or `noSuchInstance` for both counters does not have them. vakr learns that as the capability `discards` (SNMP-010) and asks again only after `snmp.capability_reprobe_interval`. Each sample of such a port carries the new quality flag `DISCARDS_UNSUPPORTED` (bit 25), and its drops read "not supported", never 0. It does not carry `MISSING_FIELDS` for them: nothing went missing. A timeout, or one counter of the two, is `MISSING_FIELDS`, as for errors.
 4. **The flag speaks of drops alone.** It is not in the quality of the device's SNMP observation, or each such device would show a warning for good. The graphs of traffic, packets and errors leave it out of their points.
-5. **What one poll costs.** At 30 objects a request, two ports still share one request, so the number of requests does not change. Each request and each answer holds four more objects. After a `tooBig`, at 15 objects or fewer, each port has requests of its own, as before.
+5. **What one poll costs.** It depends on whether the device reports `ifCounterDiscontinuityTime`, because a request never splits a port.
+
+   | Ports that are up/up | With it, requests before and now | Without it, before and now |
+   |---|---|---|
+   | 10 | 5, 5 | 4, 5 |
+   | 40 | 20, 20 | 14, 20 |
+   | 170 (the largest stack in the plan) | 85, 85 | 57, 85 |
+   | 600 (a stack of eight 48-port switches) | 300, 300 | 200, 300 |
+
+   - **Size:** a request of two ports grows from 452 to 520 bytes and its answer from 570 to 654, with a community of 32 characters. Both stay far below one Ethernet frame. After a `tooBig`, at 15 objects or fewer, each port has requests of its own, as before.
+   - **The fleet of the load test** (100 devices, 1,600 ports; nearly all without that object) goes from 600 to 800 requests in Stage 2. `make snmp-load` polls it in 5.2 s, before 4.3 s, against an interval of 60 s (one run of each, on a busy host with 64 CPUs, 2026-12-24).
+   - **The default of 30 stays.** An operator who wants three ports in a request sets `snmp.max_varbinds` to 36 or 39.
+   - **The spool:** the frame of an interface sample grows by 121 bytes, so the default spool holds about 36 hours of the MVP workload, before 40 (E.24).
 
 **Storing** (#6 to #11; STORE-009, RET-001 to RET-004, E.14).
 
-6. **Six columns, as the errors have:** the two raw counters, the two deltas and the two rates, at the end of `obs_iface`. An older row reads `NULL` there, which every view words as "not measured". **Why columns and not a table of their own:** a second table repeats the key of each row, about 40 bytes, for values that are nearly always 0. The columns cost about 6 bytes for a port that drops nothing.
+6. **Six columns, as the errors have:** the two raw counters, the two deltas and the two rates, at the end of `obs_iface`. An older row reads `NULL` there, which every view words as "not measured". **Why columns and not a table of their own:** a second table repeats the key of each row, about 40 bytes, for values that are nearly always 0. The columns cost about 6 bytes a sample for a port that never dropped a packet, and at most about 31 for one that drops in every minute: 14 to 71 MB a day for a collector at the MVP workload.
 7. **The migration changes the staging table alone, and this release widens each day partition itself.** A new partition template is breaking (E.14 #3) and would need the `manual-update-required` marker. So the template stays. The code that finds or creates a partition of `obs_iface` adds the six columns to it in the same transaction, and marks it in the catalog (`partition_catalog.has_discards`). The partition of the day of the update is widened too, so its drops are kept from the first poll on. Older partitions stay as they are until retention drops them, and read `NULL`. **Measured:** the six columns on a day partition of 2.3 million rows take less than 0.01 s, because SQLite writes no row.
 8. **An older release runs on this schema** (E.14). It names each column that it reads and writes, so it never sees the new ones. A partition that it creates has no mark, and this release widens it when it next writes there.
 9. **Rollups take the two free slots, 7 and 8,** of the packed row (`rollup_codec`), with minimum, mean, p95 and maximum as the errors have. The retention is the errors'. A bucket from before has no such slot, and reads as a gap. The codes stand in a new table, `vocab_code_added`, because a row in an existing table is breaking (E.14 #2). **Recorded:** the payload now holds its eight metrics, so a ninth needs another form of it.
@@ -6123,4 +6135,4 @@ vakr reads and stores the packets that a port dropped: `ifInDiscards` and `ifOut
 
 13. **Drops are never added to errors,** in no sum, rate, rank or total. They have another cause and another cure: a queue that is full, and not a bad cable.
 14. **A stretch without drops says so in its own words:** "no dropped-packet count was stored for this stretch", or "the device does not report dropped packets". The stretch before the update is no outage, and the error series beside it has data.
-15. **The ranking of errors keeps its rank** (DASH-004). Only the rows shown get their drops, from one read of their samples, after the ranking is made. So the ranking projection (E.28) does not change. A sample counts when both its deltas are there.16. **Whatever lists the counters names these too:** `vakr snmp poll`, `vakr collector once`, `vakr status`, `vakr tui` and the simulator. The field kit walks the whole of `ifTable`, so its bundles hold both already. A policy selects ports and names no counter. On the devices, an SNMP view that permits `ifTable` permits both.
+15. **The ranking of errors keeps its rank** (DASH-004). Only the rows shown get their drops, from one read of their samples, after the ranking is made. So the ranking projection (E.28) does not change. A sample counts when both its deltas are there. The read takes about 2 ms for 10 ports over 24 hours and 20 ms for 100. When it fails, the ranking stays and a note says why its drops are missing.16. **Whatever lists the counters names these too:** `vakr snmp poll`, `vakr collector once`, `vakr status`, `vakr tui` and the simulator. The field kit walks the whole of `ifTable`, so its bundles hold both already. A policy selects ports and names no counter. On the devices, an SNMP view that permits `ifTable` permits both.

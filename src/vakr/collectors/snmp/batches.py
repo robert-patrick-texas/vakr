@@ -118,4 +118,6 @@ def learn(
         changes.append(CapabilityChange(entry.if_index, "hc_packets", False))
     if oids.discontinuity and _absent(got, (oids.discontinuity,)):
         changes.append(CapabilityChange(entry.if_index, "discontinuity", False))
+    if _absent(got, oids.discards):
+        changes.append(CapabilityChange(entry.if_index, "discards", False))
     return changes

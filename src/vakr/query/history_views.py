@@ -129,6 +129,8 @@ class SeriesView:
         truncated: True when the point cap cut off later points.
         gaps: Points with no value, including inserted gap points (E.19).
         markers: Gaps and quality context, oldest first.
+        unit: The base unit of this series where it is not the graph's: ``drop/s`` for
+            dropped packets in the errors graph (E.57); else ``None``.
     """
 
     metric: str
@@ -140,6 +142,7 @@ class SeriesView:
     truncated: bool
     gaps: int
     markers: tuple[MarkerView, ...]
+    unit: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

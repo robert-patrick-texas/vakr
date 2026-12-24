@@ -31,6 +31,7 @@ _PREFIXES = ((1e12, "T"), (1e9, "G"), (1e6, "M"), (1e3, "k"))
 BITS = "bit/s"
 PACKETS = "pkt/s"
 ERRORS = "err/s"
+DROPS = "drop/s"
 PERCENT = "%"
 MICROSECONDS = "us"
 

@@ -33,7 +33,7 @@ from vakr.domain.enums import CounterFamily
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId
 
-CAPABILITIES = ("hc_octets", "hc_packets", "discontinuity")
+CAPABILITIES = ("hc_octets", "hc_packets", "discontinuity", "discards")
 """Capability names a ``CapabilityChange`` may carry."""
 
 
@@ -43,7 +43,7 @@ class CapabilityChange:
 
     Attributes:
         if_index: The interface.
-        capability: ``hc_octets``, ``hc_packets``, or ``discontinuity``.
+        capability: ``hc_octets``, ``hc_packets``, ``discontinuity``, or ``discards``.
         supported: What the agent showed.
     """
 
@@ -64,6 +64,7 @@ class InterfacePlan:
         family: Counter family to request (HC preferred, SNMP-007).
         hc_packets: Request HC packet components with HC octets.
         discontinuity: Request ``ifCounterDiscontinuityTime`` (SNMP-009).
+        discards: Request ``ifInDiscards`` and ``ifOutDiscards`` (E.57).
     """
 
     if_index: int
@@ -73,6 +74,7 @@ class InterfacePlan:
     family: CounterFamily = CounterFamily.HC64
     hc_packets: bool = True
     discontinuity: bool = True
+    discards: bool = True
 
     def __post_init__(self) -> None:
         """Validate the plan entry.
@@ -111,6 +113,8 @@ class InterfacePlan:
             return replace(self, family=family)
         if change.capability == "hc_packets":
             return replace(self, hc_packets=change.supported)
+        if change.capability == "discards":
+            return replace(self, discards=change.supported)
         return replace(self, discontinuity=change.supported)
 
 
@@ -165,14 +169,20 @@ class PollPlan:
             None
 
         Returns:
-            PollPlan: Every interface back to HC, HC packets, and discontinuity.
+            PollPlan: Every interface back to HC, HC packets, discontinuity, and drops.
 
         Raises:
             None
         """
         return PollPlan(
             tuple(
-                replace(e, family=CounterFamily.HC64, hc_packets=True, discontinuity=True)
+                replace(
+                    e,
+                    family=CounterFamily.HC64,
+                    hc_packets=True,
+                    discontinuity=True,
+                    discards=True,
+                )
                 for e in self.interfaces
             )
         )

@@ -55,7 +55,7 @@ from vakr.logic.rollup import (
     whole_summary,
 )
 from vakr.ports.telemetry.rollup_source import (
-    INTERFACE_METRICS,
+    ROLLED_INTERFACE_METRICS,
     DeviceEvidence,
     InterfaceSamples,
     PollSlot,
@@ -154,7 +154,7 @@ def interface_buckets(series: InterfaceSamples, span: tuple[datetime, int],
         expected: Samples the schedule intended.
 
     Returns:
-        list[RollupBucket]: One bucket per ``INTERFACE_METRICS`` entry, or
+        list[RollupBucket]: One bucket per ``ROLLED_INTERFACE_METRICS`` entry, or
         none when there is no sample.
 
     Raises:
@@ -168,7 +168,7 @@ def interface_buckets(series: InterfaceSamples, span: tuple[datetime, int],
     return [
         _bucket(series.interface_id, series.collector_id, metric, span, counts,
                 summarize([v for s in samples if (v := s.values[i]) is not None]), quality)
-        for i, metric in enumerate(INTERFACE_METRICS)
+        for i, metric in enumerate(ROLLED_INTERFACE_METRICS)
     ]  # fmt: skip
 
 

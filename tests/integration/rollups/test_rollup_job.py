@@ -213,7 +213,7 @@ def test_roll_t03_an_interrupted_job_resumes_without_missing_or_duplicate_bucket
     expected = fleet.buckets(clean, window)
     assert fleet.buckets(crashed, window) == expected
     assert all(len(found) == 12 for found in expected.values())
-    per_bucket = 2 * 3 + 4 * 6  # two devices' ICMP metrics, four interfaces' metrics
+    per_bucket = 2 * 3 + 4 * 8  # two devices' ICMP metrics, four interfaces' metrics
     assert (
         stored_buckets(tmp_path, "crashed") == stored_buckets(tmp_path, "clean") == 12 * per_bucket
     )

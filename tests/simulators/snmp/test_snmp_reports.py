@@ -14,6 +14,7 @@ Example:
     $ uv run pytest tests/simulators/snmp/test_snmp_reports.py
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -164,6 +165,8 @@ def test_poll_report_explains_unavailable_rates_and_learning() -> None:
     )
     single = "\n".join(poll_report(discovery(True), [first], "net"))
     assert "add --rate-after SECONDS" in single
+    assert re.search(r"IN-ERR +OUT-ERR +IN-DROP +OUT-DROP", single)  # E.57 #16
+    assert single.count("?") == 2  # no count of drops arrived: never 0
     no_stage2 = SnmpPollResult("x:161", SnmpVersion.V2C, AT, 0.0, 2.0, first.stage1, None)
     assert "Stage 2 was not run" in poll_report(discovery(True), [no_stage2], "net")[-1]
 

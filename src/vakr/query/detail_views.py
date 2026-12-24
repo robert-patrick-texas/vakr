@@ -42,6 +42,7 @@ class InterfaceRow:
         in_pps: Inbound packets per second.
         out_pps: Outbound packets per second.
         errors: Input and output error count since the previous sample.
+        discards: Packets dropped inbound and outbound since the previous sample (E.57).
         in_capacity: What inbound traffic is measured against, with its source (RATE-008).
         out_capacity: What outbound traffic is measured against, with its source.
         age: Age of the sample.
@@ -60,6 +61,7 @@ class InterfaceRow:
     in_pps: Reading
     out_pps: Reading
     errors: Reading
+    discards: Reading
     in_capacity: Reading
     out_capacity: Reading
     age: Reading

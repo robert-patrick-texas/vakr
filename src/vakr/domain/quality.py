@@ -70,6 +70,8 @@ class Quality(IntFlag):
     BASELINE_ELAPSED_INVALID = 1 << 23  # non-positive elapsed time between samples
     # Administrative context, continued: SNMP is missing by intent, never zero or down.
     PING = 1 << 24  # polled while the device is in the Ping state: ICMP only (7.5, E.44)
+    # SNMP response completeness, continued: the agent has no counter of dropped packets.
+    DISCARDS_UNSUPPORTED = 1 << 25  # drops read "not supported"; nothing went missing (E.57)
 
 
 BASELINE_INVALIDATING = (

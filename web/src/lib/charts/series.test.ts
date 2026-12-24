@@ -5,7 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Series, Unit } from '#lib/api/types.ts';
-import { alignSeries, formatValue, markerBands, resolutionText, summarize } from './series.ts';
+import {
+	alignSeries,
+	formatValue,
+	markerBands,
+	resolutionText,
+	summarize,
+	unitOf
+} from './series.ts';
 
 const MBIT: Unit = { base: 'bit/s', display: 'Mbit/s', divisor: 1e6 };
 
@@ -73,6 +80,15 @@ describe('WEB-T04, UI-010: alignSeries', () => {
 	it('keeps a real measured zero as 0', () => {
 		const { ys } = alignSeries([series('in_bps', [[0, 0]])], MBIT);
 		expect(ys[0]).toEqual([0]);
+	});
+});
+
+describe('E.57: dropped packets in the errors graph', () => {
+	it('have a unit of their own on the axis of the errors', () => {
+		const errors: Unit = { base: 'err/s', display: 'kerr/s', divisor: 1000 };
+		const drops: Series = { ...series('out_discards', [[0, 2000]]), unit: 'drop/s' };
+		expect(unitOf(drops, errors)).toEqual({ base: 'drop/s', display: 'kdrop/s', divisor: 1000 });
+		expect(unitOf(series('out_errors', [[0, 1]]), errors)).toBe(errors);
 	});
 });
 

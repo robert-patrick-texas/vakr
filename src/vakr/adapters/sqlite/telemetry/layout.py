@@ -31,6 +31,7 @@ Example:
 """
 
 import re
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from vakr.domain.enums import ObservationType
@@ -49,13 +50,16 @@ HEALTH_MEASURES = (
 )  # fmt: skip
 """Columns schema 5 added to ``obs_health_hot`` alone (E.45 #38); a day partition lacks them."""
 
+DISCARD_COLUMNS = ("in_discards", "out_discards", "in_discard_delta", "out_discard_delta",
+                   "in_discard_rate", "out_discard_rate")  # fmt: skip
+"""Columns schema 6 added; a day partition from before has none (E.57 #7, ``discards``)."""
 COLUMNS: dict[str, tuple[str, ...]] = {
     "obs_iface": (
         "poll_uuid", "device_key", "ifindex_observed", "admin_status", "oper_status",
         "in_octets", "out_octets", "in_packets", "out_packets", "in_errors", "out_errors",
         "in_bps", "out_bps", "in_pps", "out_pps", "in_error_delta", "out_error_delta",
         "in_error_rate", "out_error_rate", "sample_elapsed_us", "counter_family",
-        "counter_discontinuity_ticks", "baseline_state", "quality_flags",
+        "counter_discontinuity_ticks", "baseline_state", "quality_flags", *DISCARD_COLUMNS,
     ),
     "obs_icmp": (
         "poll_uuid", "address_family", "source_address", "target_address",
@@ -118,6 +122,8 @@ METRIC_COLUMN: dict[Metric, str] = {
     Metric.OUT_PPS: "out_pps",
     Metric.IN_ERRORS: "in_error_rate",
     Metric.OUT_ERRORS: "out_error_rate",
+    Metric.IN_DISCARDS: "in_discard_rate",
+    Metric.OUT_DISCARDS: "out_discard_rate",
     Metric.RTT_MEDIAN_US: "median_rtt_us",
     Metric.LOSS_PCT: "loss_percent",
     Metric.JITTER_US: "jitter_us",
@@ -166,20 +172,22 @@ def all_columns(family: str) -> tuple[str, ...]:
     return KEY_COLUMNS + COLUMNS[family]
 
 
-def select_list(family: str, table: str) -> str:
+def select_list(family: str, table: str, narrow: Collection[str]) -> str:
     """Return the full column list to read from one table of a family.
 
     Args:
         family: A native family.
         table: Its staging table or one of its day partitions.
+        narrow: Its partitions without ``DISCARD_COLUMNS`` (``discards.narrow_tables``).
 
     Returns:
-        str: Every column, keys first; a column the table lacks (``HOT_ONLY``) is ``NULL``.
+        str: Every column, keys first; ``NULL`` for a column the table lacks.
 
     Raises:
         KeyError: If ``family`` is not native.
     """
     lacks = () if table == f"{family}_hot" else HOT_ONLY.get(family, ())
+    lacks = DISCARD_COLUMNS if table in narrow else lacks
     return ", ".join("NULL" if c in lacks else c for c in all_columns(family))
 
 

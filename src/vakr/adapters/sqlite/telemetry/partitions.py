@@ -30,6 +30,7 @@ Example:
 
 import sqlite3
 
+from vakr.adapters.sqlite.telemetry.discards import FAMILY, widen
 from vakr.adapters.sqlite.telemetry.layout import (
     DAY_US,
     checked,
@@ -177,7 +178,10 @@ def ensure_day(conn: sqlite3.Connection, family: str, ts_us: int) -> str:
         sqlite3.Error: If the partition cannot be created.
     """
     start = day_start(ts_us)
-    return _ensure(conn, family, day_table(family, start), (start, start + DAY_US))
+    name = _ensure(conn, family, day_table(family, start), (start, start + DAY_US))
+    if family == FAMILY:
+        widen(conn, name)  # drops are kept from the first write on (E.57 #7)
+    return name
 
 
 def ensure_month(conn: sqlite3.Connection, family: str, ts_us: int) -> str:

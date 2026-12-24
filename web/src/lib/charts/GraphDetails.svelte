@@ -19,7 +19,7 @@ Example: `<GraphDetails title="Traffic" series={view.series} unit={view.unit} wi
 	import { formatInstant, zoneLabel } from '#lib/format/time.ts';
 	import { scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { MARKER_LETTER } from './uplot-options.ts';
-	import { formatValue, markerBands, resolutionText, summarize } from './series.ts';
+	import { formatValue, markerBands, resolutionText, summarize, unitOf } from './series.ts';
 
 	interface Props {
 		/** The graph's name, which names the box of its summary table. */
@@ -50,7 +50,7 @@ Example: `<GraphDetails title="Traffic" series={view.series} unit={view.unit} wi
 	const summaries = $derived(
 		series.map((s) => ({
 			...summarize(s, unitFor?.(s) ?? unit),
-			display: (unitFor?.(s) ?? unit).display
+			display: (unitFor?.(s) ?? unitOf(s, unit)).display
 		}))
 	);
 	const resolutions = $derived([

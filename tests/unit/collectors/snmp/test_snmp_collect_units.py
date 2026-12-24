@@ -124,7 +124,7 @@ def _counters(entry: InterfacePlan, kind: ValueKind, start: int = 100) -> dict:
     oids = counter_oids(entry)
     got = {}
     for n, oid in enumerate(oids.all()):
-        is_error = oid in (oids.in_errors, oids.out_errors)
+        is_error = oid in (oids.in_errors, oids.out_errors, *oids.discards)
         value_kind = ValueKind.COUNTER32 if is_error else kind
         if oid == oids.discontinuity:
             value_kind = ValueKind.TIMETICKS
@@ -147,13 +147,13 @@ def test_snmp_t06_packet_components_sum_exactly_and_are_not_kept() -> None:
     entry = InterfacePlan(4)
     values = counter_values(counter_oids(entry), _counters(entry, ValueKind.COUNTER64))
     # Order: in/out octets (100, 101), in ucast/mcast/bcast (102-104), out (105-107),
-    # errors (108, 109), discontinuity (110).
+    # errors (108, 109), drops (110, 111), discontinuity (112).
     assert values == {
         "in_octets": 100, "out_octets": 101, "in_packets": 102 + 103 + 104,
         "out_packets": 105 + 106 + 107, "in_errors": 108, "out_errors": 109,
-        "discontinuity_ticks": 110,
+        "in_discards": 110, "out_discards": 111, "discontinuity_ticks": 112,
     }  # fmt: skip
-    assert len(counter_oids(InterfacePlan(4, hc_packets=False)).all()) == 5
+    assert len(counter_oids(InterfacePlan(4, hc_packets=False)).all()) == 7
 
 
 @pytest.mark.parametrize(
@@ -256,7 +256,7 @@ def test_batches_keep_interfaces_whole_and_learn_absent_counters() -> None:
         None
     """
     entries = [InterfacePlan(i, discontinuity=False) for i in range(1, 8)]
-    assert [len(b) for b in pack(entries, 30)] == [3, 3, 1]
+    assert [len(b) for b in pack(entries, 30)] == [2, 2, 2, 1]
     assert len(first_batch(entries, 5)) == 1
     entry = InterfacePlan(12)
     oids = counter_oids(entry)
@@ -265,6 +265,7 @@ def test_batches_keep_interfaces_whole_and_learn_absent_counters() -> None:
     assert {(c.capability, c.supported) for c in changes} == {
         ("hc_octets", False),
         ("discontinuity", False),
+        ("discards", False),
     }
     packets_only = _counters(entry, ValueKind.COUNTER64) | {
         oid: VarBind(oid, ValueKind.NO_SUCH_OBJECT) for oid in (*oids.in_packets, *oids.out_packets)

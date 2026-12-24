@@ -121,6 +121,7 @@ INTERFACE_COLUMNS: tuple[Column[InterfaceRow], ...] = (
     Column("in_pps", "In pps", 3, 18, lambda r: reading_cell(r.in_pps)),
     Column("out_pps", "Out pps", 3, 18, lambda r: reading_cell(r.out_pps)),
     Column("errors", "Err i/o", 2, 12, lambda r: reading_cell(r.errors)),
+    Column("discards", "Drop i/o", 3, 14, lambda r: reading_cell(r.discards)),
     Column("capacity", "Capacity", 2, 44, lambda r: reading_cell(r.capacity)),
     Column("age", "Age", 0, 17, lambda r: reading_cell(r.age)),
 )

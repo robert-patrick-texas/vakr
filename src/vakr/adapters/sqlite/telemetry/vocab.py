@@ -3,7 +3,8 @@
 Telemetry rows store enum values as small integers, not text, because a
 code of 1 costs no bytes at all in a SQLite record and every other small
 code costs one. The codes are pinned here, explicitly, and recorded in the
-``vocab_code`` table by migration ``0001``, so the file explains itself.
+``vocab_code`` table by migration ``0001``, so the file explains itself;
+codes pinned later are in ``vocab_code_added`` (``0006``, E.57 #9).
 They are append-only like ``Quality`` bit positions: a code is never
 renumbered or reused, and a new enum member gets the next free code in a
 new migration. Codes are deliberately *not* derived from enum definition
@@ -84,6 +85,8 @@ ROLLUP_SLOTS: dict[str, dict[Metric, int]] = {
         Metric.OUT_PPS: 4,
         Metric.IN_ERRORS: 5,
         Metric.OUT_ERRORS: 6,
+        Metric.IN_DISCARDS: 7,
+        Metric.OUT_DISCARDS: 8,
     },
     "roll_icmp": {Metric.RTT_MEDIAN_US: 1, Metric.LOSS_PCT: 2, Metric.JITTER_US: 3},
 }
@@ -97,7 +100,7 @@ _I64_MAX = (1 << 63) - 1
 
 
 def vocab_rows() -> list[tuple[str, str, int]]:
-    """Return every pinned code as ``vocab_code`` rows.
+    """Return every pinned code as ``vocab_code`` and ``vocab_code_added`` hold them.
 
     Args:
         None

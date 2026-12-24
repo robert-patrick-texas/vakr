@@ -20,6 +20,9 @@ from typing import Any
 import pytest
 
 from tests.contract.contract_samples import T0
+from vakr.domain.dashboard_frame import Height, PageAbout, Width
+from vakr.domain.dashboard_kinds import PerSite, SectionKind, Which
+from vakr.domain.dashboard_sections import Section, make_section
 from vakr.domain.dashboard_widgets import (
     DeviceCriteria,
     DeviceSelection,
@@ -30,6 +33,7 @@ from vakr.domain.dashboard_widgets import (
     RankingWidget,
 )
 from vakr.domain.dashboards import Dashboard, Visibility
+from vakr.domain.device_terms import DeviceTerm, TermBy
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError, ValidationError
 from vakr.domain.ids import DashboardId, GroupId, InterfaceId, RegionId, SiteId, TagId, new_id
@@ -70,8 +74,60 @@ def dashboard(name: str = "NOC core", **overrides: Any) -> Dashboard:
     return Dashboard(**values)
 
 
+def every_section() -> tuple[Section, ...]:
+    """Return one section of every kind that custom pages add, with its choices set (E.61).
+
+    Args:
+        None
+
+    Returns:
+        tuple[Section, ...]: The sections, for a page for any device.
+
+    Raises:
+        None
+    """
+    k, site = SectionKind, new_id(SiteId)
+    terms = (DeviceTerm(TermBy.SITE, site), DeviceTerm(TermBy.KIND, "router"),
+             DeviceTerm(TermBy.PATTERN, "*-lab-?", without=True))  # fmt: skip
+    ports = (new_id(InterfaceId), new_id(InterfaceId))
+    given: dict[SectionKind, dict[str, Any]] = {
+        k.DELAY_GRAPH: {"look": "color", "collector": "east", "height": Height.LOW},
+        k.INTERFACE_GRAPHS: {"look": "errors", "which": Which.CHOSEN, "interfaces": ports,
+                             "limit": 2},
+        k.INTERFACE_TABLE: {"which": Which.WATCHED},
+        k.DEVICES: {"look": "map", "devices": terms, "per_site": PerSite.BEST_WORST},
+        k.SITE_GRAPHS: {"look": "ping_wan", "devices": terms, "height": Height.HIGH},
+        k.BANDS: {"look": "three", "interfaces": ports, "width": Width.HALF},
+        k.SITE_FACTS: {"site_id": site},
+        k.NOTE: {"text": "Call the carrier first.\nThen the site."},
+    }  # fmt: skip
+    return tuple(make_section(kind, kind.value, **given.get(kind, {})) for kind in SectionKind)
+
+
 class DashboardsContract:
     """Behaviour every metadata adapter shares for custom dashboards."""
+
+    def test_e61_a_page_for_any_device_round_trips_every_section(
+        self, metadata_uow_factory: MetadataUnitOfWorkFactory
+    ) -> None:
+        """ADR-041, E.61 #2 to #4: what a page is about and every section survive a write.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        page = dashboard(widgets=every_section(), about=PageAbout.DEVICE)
+        with metadata_uow_factory() as uow:
+            uow.dashboards.add(page)
+            uow.commit()
+        with metadata_uow_factory() as uow:
+            assert uow.dashboards.get(page.id) == page
+            assert uow.dashboards.list_all(limit=5) == (page,)
 
     def test_ui004_dashboards_round_trip_every_widget_kind(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory

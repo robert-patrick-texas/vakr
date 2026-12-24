@@ -40,6 +40,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
 from vakr.query.catalog_scope import InterfaceScope, operated_by
+from vakr.query.event_read import EventRead
 from vakr.query.hardware_rows import of_model
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
@@ -51,7 +52,6 @@ from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
-from vakr.query.state_events import EventRead
 from vakr.query.views import DeviceListView, DeviceRow, Reading
 
 type IncidentReader = Callable[[], Sequence[LossIncident]]

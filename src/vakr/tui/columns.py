@@ -29,7 +29,7 @@ from rich.text import Text
 from vakr.domain.enums import StatusColor
 from vakr.logic.link_state import LinkLevel
 from vakr.query import DeviceRow, InterfaceRow, Reading
-from vakr.query.interface_links import ago, link_words
+from vakr.query.link_text import ago, link_words
 
 CELL_PADDING = 1
 """Blank cells on each side of a column (Textual ``DataTable.cell_padding``)."""

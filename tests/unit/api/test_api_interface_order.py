@@ -19,6 +19,7 @@ import json
 import uuid
 
 from tests.unit.api.test_api_inventory_edits import DEVICES, fields_of, setup
+from vakr.api.middleware_parts import ORDER_BODY_BYTES
 from vakr.config.node import NodeSettings
 from vakr.domain.enums import InterestClass
 from vakr.domain.interfaces import InterfaceAnnotation
@@ -218,3 +219,31 @@ def test_e56_18_an_order_never_replaces_another_persons_without_a_word() -> None
     assert admin.post(url, json=body((one.id, 9)), headers=csrf).status_code == 200  # as before
     foreign = body((one.id, 1)) | {"seen": {str(uuid.uuid4()): None}}
     assert admin.post(url, json=foreign, headers=csrf).status_code == 404
+
+
+def test_e56_18_a_full_change_with_every_number_seen_fits() -> None:
+    """E.56 #18, SEC-019: 1,000 numbers with 1,000 seen pass; only this route takes so much.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    device = kit.fleet.device("edge1", poll_address="192.0.2.10")
+    url = f"{DEVICES}/{device.id}/interfaces/order"
+    full = {str(uuid.uuid4()): 1_000_000 for _ in range(1_000)}
+    whole = {"interfaces": full, "seen": full}
+    assert 64 * 1024 < len(json.dumps(whole)) < ORDER_BODY_BYTES
+    # Read and understood: none of the 1,000 is an interface of edge1.
+    assert admin.post(url, json=whole, headers=csrf).status_code == 404
+    room = {**csrf, "Content-Type": "application/json"}
+    beyond = admin.post(url, content=b" " * (ORDER_BODY_BYTES + 1), headers=room)
+    assert (beyond.status_code, beyond.json()["code"]) == (413, "body_too_large")
+    assert str(ORDER_BODY_BYTES) in beyond.json()["message"]
+    other = admin.post(f"{DEVICES}/{device.id}/interfaces/tier", json=whole, headers=csrf)
+    assert (other.status_code, "api.max_body_bytes" in other.json()["message"]) == (413, True)

@@ -30,6 +30,7 @@ from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.vocab import code_of
 from vakr.domain.enums import IcmpState, ObservationType, SnmpState
 from vakr.domain.ids import CollectorId, DeviceId
+from vakr.domain.quality import Quality
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.change_marks import (
@@ -41,6 +42,8 @@ from vakr.ports.telemetry.change_marks import (
 )
 
 _CLEAN = f"(quality_flags & {int(SAYS_NOTHING)}) = 0"
+PLANNED = f"(quality_flags & {int(Quality.MAINTENANCE)}) <> 0"
+"""The device was in maintenance, so a loss was planned (E.56 #9)."""
 _SAID = (SnmpState.RESPONDING, SnmpState.PARTIAL, SnmpState.ERROR, SnmpState.TIMEOUT)
 _REACH = {
     ObservationType.ICMP: ("obs_icmp", f"state <> {code_of(IcmpState.UNKNOWN)} AND {_CLEAN}",
@@ -110,7 +113,7 @@ class SqliteReachQuery:
             if col is None:
                 return frozenset()
             hosts = keys_of(conn, self._store.keys, family, devices)
-            query = ("DISTINCT series_key", f"{said} AND {lost}", "")
+            query = ("DISTINCT series_key", f"{said} AND {lost} AND NOT {PLANNED}", "")
             rows = rows_of(conn, family, hosts, col, self._bounds(conn, window), query)
             return frozenset(hosts[key] for (key,) in rows)
 
@@ -135,16 +138,16 @@ class SqliteReachQuery:
         """
         check_subjects(devices, kind)
         family, said, lost = _REACH[kind]
-        results: dict[int, list[tuple[int, bool]]] = {}
+        results: dict[int, list[tuple[int, bool, bool]]] = {}
         with self._store.reading() as conn:
             col = find_key(conn, self._store.keys, "collector", collector_id)
             if col is None:
                 return {}
             hosts = keys_of(conn, self._store.keys, family, devices)
-            query = (f"series_key, ts_us, {lost}", said, "ORDER BY series_key, ts_us")
-            for key, at, gone in rows_of(conn, family, hosts, col, self._bounds(conn, window),
-                                         query):  # fmt: skip
-                results.setdefault(key, []).append((at, not gone))
+            query = (f"series_key, ts_us, {lost}, {PLANNED}", said, "ORDER BY series_key, ts_us")
+            bounds = self._bounds(conn, window)
+            for key, at, gone, planned in rows_of(conn, family, hosts, col, bounds, query):
+                results.setdefault(key, []).append((at, not gone, bool(planned)))
         return {hosts[key]: collapse(found, gap_us) for key, found in results.items()}
 
     def intervals(

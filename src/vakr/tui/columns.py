@@ -29,7 +29,7 @@ from rich.text import Text
 from vakr.domain.enums import StatusColor
 from vakr.logic.link_state import LinkLevel
 from vakr.query import DeviceRow, InterfaceRow, Reading
-from vakr.query.interface_links import ago, link_words
+from vakr.query.link_text import ago, link_words
 
 CELL_PADDING = 1
 """Blank cells on each side of a column (Textual ``DataTable.cell_padding``)."""
@@ -141,7 +141,7 @@ INTERFACE_COLUMNS: tuple[Column[InterfaceRow], ...] = (
     Column("name", "Interface", 0, 22, lambda r: Text(r.name, style="bold")),
     Column("flags", "Flags", 3, 18, lambda r: Text(",".join(r.markers), style="cyan")),
     Column("alias", "Alias", 2, 24, lambda r: Text(r.alias)),
-    Column("state", "State", 0, 24, link_cell),
+    Column("state", "State", 0, 30, link_cell),
     Column("in", "In", 0, 18, lambda r: reading_cell(r.in_rate)),
     Column("out", "Out", 0, 18, lambda r: reading_cell(r.out_rate)),
     Column("in_util", "In%", 1, 25, lambda r: reading_cell(r.in_util)),

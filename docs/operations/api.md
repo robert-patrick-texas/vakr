@@ -330,7 +330,7 @@ $ make openapi                                       # developers: regenerate do
 
 | Limit | Value |
 |---|---|
-| Request body | `api.max_body_bytes` (64 KiB) |
+| Request body | `api.max_body_bytes` (64 KiB); 128 KiB for a change of the order of interfaces (E.56) |
 | Request head (request line and headers) | 16 KiB |
 | Time to send the request (head and body) | 10 s from the connection's start, or from the last answer on a kept-open connection; then the connection is closed with no answer. |
 | Connections plus requests in progress | 100 on TCP, 32 on the socket; more get 503 |

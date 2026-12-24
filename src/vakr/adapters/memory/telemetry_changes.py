@@ -5,7 +5,7 @@ they are written there. The contract suite ``contract_changes`` holds the
 SQLite adapter to exactly these answers.
 
 Dependencies:
-    vakr.adapters.memory.change_rules, telemetry_store: What a result says, and the store.
+    vakr.adapters.memory.change_rules, telemetry_reach: What a result says; the reads of answers.
     vakr.ports.telemetry.change_marks: The rules and the results.
 
 Safety:
@@ -17,82 +17,29 @@ Example:
     'MemoryChangeQuery'
 """
 
-from collections.abc import Collection, Sequence
-from uuid import UUID
+from collections.abc import Sequence
 
-from vakr.adapters.memory.change_rules import ANSWERED, answered, status_mark
-from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
+from vakr.adapters.memory.change_rules import ANSWERED, status_mark
+from vakr.adapters.memory.telemetry_reach import MemoryReachQuery
 from vakr.domain.enums import IcmpState, ObservationType
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.observations import (
     DevicePoll,
     IcmpObservation,
     InterfaceObservation,
-    observation_subject,
-    observation_type,
 )
 from vakr.domain.quality import Quality
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
-from vakr.ports.telemetry.change_marks import (
-    LinkMarks,
-    LossMark,
-    PollLosses,
-    ReachRun,
-    StatusLog,
-    check_subjects,
-    collapse,
-)
+from vakr.ports.telemetry.change_marks import LinkMarks, PollLosses, StatusLog, check_subjects
 
 
-class MemoryChangeQuery:
+class MemoryChangeQuery(MemoryReachQuery):
     """``ChangeQuery`` over a ``MemoryTelemetryStore``."""
-
-    def __init__(self, store: MemoryTelemetryStore) -> None:
-        """Bind the query.
-
-        Args:
-            store: The store.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self._store = store
-
-    def _select(
-        self, kind: ObservationType, collector: UUID, subjects: Collection[UUID],
-        window: TimeWindow | None,
-    ) -> list:  # fmt: skip
-        """Return the observations of many subjects, oldest first.
-
-        Args:
-            kind: Observation type.
-            collector: The collector.
-            subjects: The interfaces or devices.
-            window: The window, or ``None`` for all that is kept.
-
-        Returns:
-            list: The observations.
-
-        Raises:
-            None
-        """
-        wanted = set(subjects)
-        found = [
-            o for o in list(self._store.observations.values())
-            if observation_type(o) is kind and o.collector_id == collector
-            and observation_subject(o) in wanted
-            and (window is None or window.contains(o.timestamp))
-        ]  # fmt: skip
-        return sorted(found, key=lambda o: (o.timestamp, str(o.observation_id)))
 
     def link_marks(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId],
-        devices: Sequence[DeviceId], window: TimeWindow, *,
-        quiet: Sequence[InterfaceId] | None = None,
+        devices: Sequence[DeviceId], window: TimeWindow,
     ) -> LinkMarks:  # fmt: skip
         """Return the newest marks of a page of ports; see the port.
 
@@ -101,7 +48,6 @@ class MemoryChangeQuery:
             interfaces: The ports.
             devices: Their devices.
             window: Where to look.
-            quiet: The ports whose traffic to look for; every one when ``None``.
 
         Returns:
             LinkMarks: The marks.
@@ -112,21 +58,45 @@ class MemoryChangeQuery:
         check_subjects(interfaces)
         check_subjects(devices)
         states = self._select(ObservationType.INTERFACE_STATUS, collector_id, interfaces, window)
-        samples: list[InterfaceObservation] = self._select(
-            ObservationType.INTERFACE, collector_id, interfaces if quiet is None else quiet, window
-        )
         polls = self._select(ObservationType.SNMP_DEVICE, collector_id, devices, window)
         records: list[DevicePoll] = self._select(
             ObservationType.DEVICE_POLL, collector_id, devices, window
         )
         return LinkMarks(
             {o.interface_id: status_mark(o) for o in states},
-            {o.interface_id: to_epoch_us(o.timestamp) for o in samples
-             if (o.in_bps or 0) > 0 or (o.out_bps or 0) > 0},
             {o.device_id: to_epoch_us(o.timestamp) for o in polls
              if o.state in ANSWERED and not o.quality & Quality.NOT_ATTEMPTED},
             {o.device_id: o.effective_interval_s for o in records},
         )  # fmt: skip
+
+    def last_traffic(
+        self, collectors: Sequence[CollectorId], interfaces: Sequence[InterfaceId],
+        window: TimeWindow,
+    ) -> dict[InterfaceId, int]:  # fmt: skip
+        """Return when each port last carried traffic; see the port.
+
+        Args:
+            collectors: The collectors.
+            interfaces: The ports.
+            window: How far back to look.
+
+        Returns:
+            dict[InterfaceId, int]: Epoch microseconds.
+
+        Raises:
+            ValidationError: For too many subjects.
+        """
+        check_subjects(interfaces)
+        out: dict[InterfaceId, int] = {}
+        for collector in collectors:
+            samples: list[InterfaceObservation] = self._select(
+                ObservationType.INTERFACE, collector, interfaces, window
+            )
+            for o in samples:
+                if (o.in_bps or 0) > 0 or (o.out_bps or 0) > 0:
+                    at = to_epoch_us(o.timestamp)
+                    out[o.interface_id] = max(out.get(o.interface_id, at), at)
+        return out
 
     def status_log(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId], window: TimeWindow
@@ -152,121 +122,6 @@ class MemoryChangeQuery:
                 out[o.interface_id] = StatusLog(status_mark(o), marks)
             elif o.timestamp < window.end:
                 out[o.interface_id] = StatusLog(before, (*marks, status_mark(o)))
-        return out
-
-    def _results(
-        self, kind: ObservationType, collector: UUID, devices: Sequence[DeviceId],
-        window: TimeWindow,
-    ) -> dict[DeviceId, list[tuple[int, bool]]]:  # fmt: skip
-        """Return each device's answers and losses, oldest first.
-
-        Args:
-            kind: ``ICMP`` or ``SNMP_DEVICE``.
-            collector: The collector.
-            devices: The devices.
-            window: The window.
-
-        Returns:
-            dict[DeviceId, list[tuple[int, bool]]]: Time and answer of each result.
-
-        Raises:
-            ValidationError: For another kind or too many subjects.
-        """
-        check_subjects(devices, kind)
-        out: dict[DeviceId, list[tuple[int, bool]]] = {}
-        for o in self._select(kind, collector, devices, window):
-            if (said := answered(o)) is not None:
-                out.setdefault(o.device_id, []).append((to_epoch_us(o.timestamp), said))
-        return out
-
-    def lossy(
-        self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],
-        window: TimeWindow,
-    ) -> frozenset[DeviceId]:  # fmt: skip
-        """Return the devices that lost a poll; see the port.
-
-        Args:
-            kind: ``ICMP`` or ``SNMP_DEVICE``.
-            collector_id: The collector.
-            devices: The devices.
-            window: The window.
-
-        Returns:
-            frozenset[DeviceId]: The devices.
-
-        Raises:
-            ValidationError: For another kind or too many subjects.
-        """
-        found = self._results(kind, collector_id, devices, window)
-        return frozenset(d for d, results in found.items() if not all(ok for _, ok in results))
-
-    def reach_runs(
-        self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],
-        window: TimeWindow, gap_us: int,
-    ) -> dict[DeviceId, tuple[ReachRun, ...]]:  # fmt: skip
-        """Return each device's runs; see the port.
-
-        Args:
-            kind: ``ICMP`` or ``SNMP_DEVICE``.
-            collector_id: The collector.
-            devices: The devices.
-            window: The window.
-            gap_us: The longest pause inside one run.
-
-        Returns:
-            dict[DeviceId, tuple[ReachRun, ...]]: The runs.
-
-        Raises:
-            ValidationError: For another kind or too many subjects.
-        """
-        found = self._results(kind, collector_id, devices, window)
-        return {device: collapse(results, gap_us) for device, results in found.items()}
-
-    def intervals(
-        self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow
-    ) -> dict[DeviceId, int]:
-        """Return each device's longest effective interval; see the port.
-
-        Args:
-            collector_id: The collector.
-            devices: The devices.
-            window: The window.
-
-        Returns:
-            dict[DeviceId, int]: Seconds.
-
-        Raises:
-            ValidationError: For too many subjects.
-        """
-        check_subjects(devices)
-        out: dict[DeviceId, int] = {}
-        for o in self._select(ObservationType.DEVICE_POLL, collector_id, devices, window):
-            out[o.device_id] = max(out.get(o.device_id, 0), o.effective_interval_s)
-        return out
-
-    def losses(
-        self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],
-        window: TimeWindow,
-    ) -> dict[DeviceId, LossMark]:  # fmt: skip
-        """Return when each device stopped answering; see the port.
-
-        Args:
-            kind: ``ICMP`` or ``SNMP_DEVICE``.
-            collector_id: The collector.
-            devices: The devices.
-            window: How far back to look.
-
-        Returns:
-            dict[DeviceId, LossMark]: One mark for each device with a result.
-
-        Raises:
-            ValidationError: For another kind or too many subjects.
-        """
-        out = {}
-        for device, results in self._results(kind, collector_id, devices, window).items():
-            last = max((at for at, ok in results if ok), default=None)
-            lost = (at for at, ok in results if not ok and (last is None or at > last))
-            out[device] = LossMark(last, min(lost, default=None))
         return out
 
     def poll_losses(

@@ -22,8 +22,8 @@ from dataclasses import fields
 
 from vakr.domain.polls import TROUBLED
 from vakr.query import DeviceDetailView, DeviceListView, HealthView, InterfaceRow, Reading
-from vakr.query.interface_links import ago, link_words
 from vakr.query.labels import health_line
+from vakr.query.link_text import ago, link_words
 from vakr.query.text import display_zone, local_time
 
 LEGEND = "✖ down  ▲ degraded  ? unknown  ✔ ok  ○ ◐ offline/maintenance  — not available"

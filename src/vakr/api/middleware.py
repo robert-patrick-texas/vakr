@@ -8,7 +8,7 @@ failed request gets the same treatment:
 - the client address and scheme after trusted-proxy handling (SEC-013);
 - a bounded body: ``Content-Length`` above ``api.max_body_bytes`` is refused
   with 413 before anything is read, and a chunked body is read at most to
-  the limit (SEC-019);
+  the limit (SEC-019); one route takes more (``body_limit``);
 - the security headers of 15.4 on every response: a strict same-origin
   CSP with ``frame-ancestors 'none'``, ``nosniff``, ``DENY`` framing,
   ``no-referrer``, and ``Cache-Control: no-store`` on everything under
@@ -42,6 +42,7 @@ from vakr.api.errors import envelope_response
 from vakr.api.keys import CLIENT_KEY, PEER_KEY, REQUEST_ID_KEY
 from vakr.api.middleware_parts import (
     SECURITY_HEADERS,
+    body_limit,
     decorating_send,
     log_request,
     record_request,
@@ -192,9 +193,10 @@ class ApiMiddleware:
         Raises:
             None
         """
+        limit = body_limit(scope.get("path", ""), self.max_body)
         declared = headers.get("content-length", "")
-        if declared.isdigit() and int(declared) > self.max_body:
-            await too_large(scope, receive, send, rid, self.max_body)
+        if declared.isdigit() and int(declared) > limit:
+            await too_large(scope, receive, send, rid, limit)
             return None
         chunks, size, more = [], 0, True
         while more:
@@ -203,8 +205,8 @@ class ApiMiddleware:
                 break
             chunk = message.get("body", b"")
             size += len(chunk)
-            if size > self.max_body:
-                await too_large(scope, receive, send, rid, self.max_body)
+            if size > limit:
+                await too_large(scope, receive, send, rid, limit)
                 return None
             chunks.append(chunk)
             more = message.get("more_body", False)

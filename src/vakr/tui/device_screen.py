@@ -33,8 +33,8 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Static
 
 from vakr.query import DeviceDetailView, Reading, StatusSource
-from vakr.query.interface_links import ago
 from vakr.query.labels import health_line
+from vakr.query.link_text import ago
 from vakr.tui.columns import COLOR_STYLES, interface_columns
 from vakr.tui.reading import READ_ERRORS, Reader, SupersededError, failure_text
 from vakr.tui.tables import fill

@@ -14,6 +14,7 @@ Example:
 
 from vakr.domain.enums import IcmpState, SnmpState
 from vakr.domain.observations import IcmpObservation, Observation, SnmpDeviceObservation
+from vakr.domain.quality import Quality
 from vakr.domain.status_observations import InterfaceStatusObservation
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.acceptance import StatusMark
@@ -37,7 +38,8 @@ def status_mark(o: InterfaceStatusObservation) -> StatusMark:
     """
     admin, oper = o.admin_status, o.oper_status
     return StatusMark(to_epoch_us(o.timestamp), None if admin is None else int(admin),
-                      None if oper is None else int(oper), o.baseline)  # fmt: skip
+                      None if oper is None else int(oper), o.baseline,
+                      Quality.MAINTENANCE in o.quality)  # fmt: skip
 
 
 def answered(o: Observation) -> bool | None:

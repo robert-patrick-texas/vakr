@@ -41,11 +41,12 @@ from vakr.domain.reviews import ReviewState
 from vakr.ingest.incidents import LossIncident
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.metadata.reviews import ReviewFilter
+from vakr.query.event_read import EventRead
 from vakr.query.history_limits import EVENTS_SHOWN, REVIEWS_READ
 from vakr.query.operation_text import outcome_words
 from vakr.query.overview_views import EventFeed, EventRow
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, pages
-from vakr.query.state_events import EventRead, state_feeds
+from vakr.query.state_events import state_feeds
 from vakr.query.text import age_text
 
 LOSS_WINDOW = timedelta(hours=24)

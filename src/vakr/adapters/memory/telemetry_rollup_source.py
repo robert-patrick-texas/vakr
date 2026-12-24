@@ -39,7 +39,7 @@ from vakr.domain.observations import (
 from vakr.domain.paging import Page, PageRequest, decode_cursor, paginate
 from vakr.domain.series import TimeWindow, metric_value
 from vakr.ports.telemetry.rollup_source import (
-    INTERFACE_METRICS,
+    ROLLED_INTERFACE_METRICS,
     SCHEDULE_LOOKBACK,
     DeviceEvidence,
     InterfaceSample,
@@ -255,7 +255,7 @@ def _interface_item(key: Key, found: Iterable[InterfaceObservation]) -> Interfac
     ordered = sorted(found, key=lambda o: (o.timestamp, o.observation_id))
     samples = tuple(
         InterfaceSample(o.timestamp, o.observation_id,
-                        tuple(metric_value(o, m) for m in INTERFACE_METRICS), o.quality)
+                        tuple(metric_value(o, m) for m in ROLLED_INTERFACE_METRICS), o.quality)
         for o in ordered
     )  # fmt: skip
     return InterfaceSamples(key[0], CollectorId(key[1]), ordered[-1].device_id, samples)

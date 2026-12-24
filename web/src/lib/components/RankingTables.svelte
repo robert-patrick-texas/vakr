@@ -4,7 +4,8 @@ Top utilization or top errors for a window (DASH-003, DASH-004, DASH-005; UI-008
 
 Utilization ranks by the higher directional p95 of the window against the
 capacity in that direction (named with its source); errors rank by valid error
-deltas, with errors per million packets when known. Each row says how many
+deltas, with errors per million packets when known. Dropped packets stand beside
+the errors and never change the rank (E.57). Each row says how many
 samples it rests on, and a row with fewer than expected is marked partial
 in words, so incomplete coverage never looks exact (UI-015). Interfaces
 left out of the ranking are counted with the reason. A rate stands under its percentage and
@@ -15,6 +16,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 <script lang="ts">
 	import type { ErrorRanking, UtilizationRanking } from '#lib/api/types.ts';
 	import { interfaceHref } from '#lib/links.ts';
+	import { dropsText } from '#lib/format/drops.ts';
 	import { bitRate, count, perMillion, percent } from '#lib/format/units.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import Link from './Link.svelte';
@@ -100,7 +102,11 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 					<tr>
 						<td class="num">{r.rank}</td>
 						<td>{@render subject(r.interface)}</td>
-						<td class="num">{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})</td>
+						<td class="num">
+							{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})
+							<!-- A line and not a column: the table fills its frame on a laptop. -->
+							<div class="muted">{dropsText(r)}</div>
+						</td>
 						<td class="num">{perMillion(r.per_million)}</td>
 						<td>{@render coverage(r.coverage)}</td>
 					</tr>

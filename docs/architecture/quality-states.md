@@ -129,7 +129,7 @@ Every applicable reason is recorded, not just the first. A decrease is judged on
 - the line rate is known;
 - the wrapped difference is physically possible at that rate.
 
-Error counters are always 32-bit, because IF-MIB defines no 64-bit error counters, so they can wrap even on HC interfaces. *Line rate* is the largest of the capacity override, `ifHighSpeed`, and `ifSpeed`. A circuit's rate is not used here, because it does not limit what the port counts.
+The counters of errors and of dropped packets are always 32-bit, because IF-MIB defines no 64-bit ones, so they can wrap even on HC interfaces. They count frames, so their wrap must fit the frames that the line can carry, at 84 octets each, and be less than 2^31 (E.57). A counter of drops that went back refuses its own drops alone; any other refuses the whole sample. *Line rate* is the largest of the capacity override, `ifHighSpeed`, and `ifSpeed`. A circuit's rate is not used here, because it does not limit what the port counts.
 
 **Missing counters.** If one counter is missing from the reply (`MISSING_FIELDS`) or from the previous sample, only that metric is unavailable. The other rates are computed normally.
 
@@ -211,6 +211,9 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 22 | `RETRIED` | More than one SNMP attempt was needed (SNMP-018). |
 | 23 | `BASELINE_ELAPSED_INVALID` | No rate: identical or reversed timestamps. |
 | 24 | `PING` | Polled while the device was in the Ping state: ICMP only, SNMP missing by intent (E.44). |
+| 25 | `IN_DISCARDS_UNSUPPORTED` | The device has no counter of dropped inbound packets for this interface. They read "not supported", never 0, and every other value of the sample is good (E.57). |
+| 26 | `OUT_DISCARDS_UNSUPPORTED` | The same for outbound packets. |
+| 27 | `DISCARDS_DECREASE` | A counter of dropped packets went back. Its drops alone have no value; every other value of the sample is good (E.57). |
 
 Flags 7 to 14 and 23 mean every rate of that sample is unavailable. On a single metric, the same flags explain why only that metric is missing.
 

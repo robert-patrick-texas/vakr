@@ -13,7 +13,6 @@ Example: `<InterfaceFacts detail={answer} />`
 	import type { InterfaceDetail } from '#lib/api/types.ts';
 	import { circuitType, circuitRates, megabits } from '#lib/format/circuits.ts';
 	import { TIERS } from '#lib/format/tiers.ts';
-	import { discardsOf } from '#lib/format/discards.ts';
 	import { bitRate } from '#lib/format/units.ts';
 	import CapacityText from './CapacityText.svelte';
 	import OpenPart from './OpenPart.svelte';
@@ -27,7 +26,6 @@ Example: `<InterfaceFacts detail={answer} />`
 	const { detail }: Props = $props();
 	const i = $derived(detail.interface);
 	const c = $derived(detail.current?.current ?? null);
-	const discards = $derived(c && discardsOf(c));
 	const dash = (v: string | number | null | undefined) =>
 		v === null || v === undefined || v === '' ? '—' : String(v);
 </script>
@@ -98,10 +96,8 @@ Example: `<InterfaceFacts detail={answer} />`
 			<dd><ReadingText reading={c.in_pps} /> / <ReadingText reading={c.out_pps} /></dd>
 			<dt>Errors</dt>
 			<dd><ReadingText reading={c.errors} /></dd>
-			{#if discards}
-				<dt>Dropped packets</dt>
-				<dd><ReadingText reading={discards} /></dd>
-			{/if}
+			<dt>Dropped packets</dt>
+			<dd><ReadingText reading={c.discards} /></dd>
 			<dt>Capacity</dt>
 			<dd><CapacityText current={c} /></dd>
 			<dt>Age</dt>

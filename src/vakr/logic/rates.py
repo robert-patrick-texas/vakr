@@ -4,11 +4,12 @@
 module does the arithmetic and assembles the result. When the baseline is
 refused, the raw sample is kept, every rate is ``None`` with the reasons in
 quality flags, and the sample becomes the next baseline (RATE-004): a reset
-produces a gap, never a spike. Missing counters affect only their own metric.
+produces a gap, never a spike. Missing counters affect only their own metric,
+and so does a counter of dropped packets that went back (E.57 #2).
 
 Rates use the actual elapsed time, never the configured interval (RATE-001):
 ``delta_octets * 8 / elapsed`` for bits per second and ``delta / elapsed``
-for packets and errors (RATE-006, RATE-007). Utilization divides by the
+for packets, errors and drops (RATE-006, RATE-007, E.57). Utilization divides by the
 RATE-008 denominator and names it. A rate above 1.10 x that capacity is kept
 and flagged ``RATE_EXCEEDS_CAPACITY`` (RATE-009); with no capacity, rates
 are absolute and utilization is unavailable (RATE-010).
@@ -55,6 +56,8 @@ class RateResult:
         out_packets: Outbound packet delta and packets per second.
         in_errors: Inbound error delta and errors per second (RATE-007).
         out_errors: Outbound error delta and errors per second.
+        in_discards: Inbound drop delta and drops per second (E.57).
+        out_discards: Outbound drop delta and drops per second.
         capacity: What the port can carry, or None (RATE-009, RATE-010).
         in_utilization_pct: Inbound percent of capacity; None if unavailable.
         out_utilization_pct: Outbound percent of capacity; None if unavailable.
@@ -68,6 +71,8 @@ class RateResult:
     out_packets: MetricRate
     in_errors: MetricRate
     out_errors: MetricRate
+    in_discards: MetricRate
+    out_discards: MetricRate
     capacity: Capacity | None
     in_utilization_pct: float | None
     out_utilization_pct: float | None
@@ -153,6 +158,8 @@ def _result(
         out_packets=metrics["out_packets"],
         in_errors=metrics["in_errors"],
         out_errors=metrics["out_errors"],
+        in_discards=metrics["in_discards"],
+        out_discards=metrics["out_discards"],
         capacity=capacity,
         in_utilization_pct=util["in_octets"],
         out_utilization_pct=util["out_octets"],
@@ -178,7 +185,7 @@ def _unavailable(
     """
     metrics, flags = {}, reasons | (Quality.NONE if capacity else Quality.CAPACITY_UNKNOWN)
     for name in COUNTERS:
-        missing = Quality.MISSING_FIELDS if curr.value(name) is None else Quality.NONE
+        missing = curr.absence(name) if curr.value(name) is None else Quality.NONE
         metrics[name] = MetricRate(None, None, reasons | missing)
         flags |= missing
     return _result(baseline, flags, metrics, capacity)

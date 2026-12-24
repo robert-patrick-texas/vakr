@@ -9,6 +9,7 @@ Example:
 
 import json
 import stat
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -278,6 +279,35 @@ def test_restart_resumes_rates_from_the_checkpoint(tmp_path: Path) -> None:
     obs = derive_observation(counter_sample(3, 60, 751_000), second, NO_CAPACITY, ctx())
     assert obs.baseline_state is BaselineState.VALID
     assert obs.in_bps == pytest.approx(100_000.0)
+
+
+def test_e57_a_checkpoint_of_either_release_gives_the_other_its_rates() -> None:
+    """E.57 #11, RATE-004: six counters under ``c``, as before; drops beside them, or absent.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = BaselineStore()
+    first = replace(counter_sample(3, 0, 1_000), in_discards=4, out_discards=9)
+    derive_observation(first, store, NO_CAPACITY, ctx())
+    data = json.loads(json.dumps(encode_store(store, CID, T0)))
+    entry = data["interfaces"][str(iface(1))]
+    assert (len(entry["c"]), entry["q"]) == (6, [4, 9])  # what the release before reads: six
+    assert decode_store(data, CID).get(iface(1)) == store.get(iface(1))
+    del entry["q"]  # a checkpoint that the release before wrote
+    old = decode_store(data, CID)
+    later = replace(counter_sample(3, 60, 751_000), in_discards=4, out_discards=129)
+    obs = derive_observation(later, old, NO_CAPACITY, ctx())
+    assert obs.in_bps == pytest.approx(100_000.0)  # no lost rate at the update
+    assert (obs.out_discards, obs.out_discard_delta) == (129, None)
+    again = replace(counter_sample(3, 120, 1_501_000), in_discards=4, out_discards=189)
+    assert derive_observation(again, old, NO_CAPACITY, ctx()).out_discard_rate == 1.0
 
 
 def test_boot_id_is_read_or_empty(tmp_path: Path) -> None:

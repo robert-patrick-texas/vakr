@@ -106,7 +106,7 @@ class RollupSourceContract:
     def test_ret004_interface_samples_are_slim_ordered_and_keep_gaps(
         self, telemetry_factory: TelemetryBackendFactory
     ) -> None:
-        """RET-004, invariant 1: six values in metric order; ``None`` stays ``None``.
+        """RET-004, E.57, invariant 1: eight values in metric order; ``None`` stays ``None``.
 
         Args:
             telemetry_factory: Opens views of one telemetry store.
@@ -122,14 +122,14 @@ class RollupSourceContract:
         start = BUCKET.start
         rows = [s.sample(dev, iface, col, start + 60 * k * SECOND, in_bps=float(k), out_bps=None,
                          in_pps=2.0, out_pps=3.0, in_error_rate=0.0, out_error_rate=0.5,
-                         quality=Quality.RETRIED)
+                         in_discard_rate=0.25, quality=Quality.RETRIED)
                 for k in (2, 0, 1)]  # fmt: skip
         outside = s.sample(dev, iface, col, BUCKET.end)
         write(backend, [*rows, outside])
         (found,) = every(telemetry_factory().rollup_source.interface_samples, 10)
         assert (found.interface_id, found.collector_id, found.device_id) == (iface, col, dev)
         assert [x.timestamp for x in found.samples] == [start + 60 * k * SECOND for k in range(3)]
-        assert found.samples[1].values == (1.0, None, 2.0, 3.0, 0.0, 0.5)
+        assert found.samples[1].values == (1.0, None, 2.0, 3.0, 0.0, 0.5, 0.25, None)
         assert found.samples[0].quality is Quality.RETRIED
         assert {x.observation_id for x in found.samples} == {r.observation_id for r in rows}
 

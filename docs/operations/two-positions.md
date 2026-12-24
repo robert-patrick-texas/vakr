@@ -107,6 +107,8 @@ The log costs about 40 bytes per observation, about 3 GB per node over 30 days a
 
 A node rolled back onto schema 3 by a release that predates replication keeps polling, but it does not log what it ingests meanwhile, so the partner never receives those observations.
 
+While you update the two nodes one by one, a node on the release before dropped packets (telemetry schema 6, [E.57](../../tool-blueprint.md#e57-dropped-packets)) goes on copying from the updated one. The samples that it copies in that time have no dropped packets in its copy, and read "not measured" there. The node that polled them has them.
+
 ## During a partition
 
 - Both nodes keep polling every device they can reach (MPOS-002).

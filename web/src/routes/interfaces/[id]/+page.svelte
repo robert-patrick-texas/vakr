@@ -23,7 +23,6 @@ came from a list.
 	import { alignSeries } from '#lib/charts/series.ts';
 	import StatusTimeline from '#lib/charts/StatusTimeline.svelte';
 	import TimeBar from '#lib/charts/TimeBar.svelte';
-	import { discardsOf } from '#lib/format/discards.ts';
 	import { shortTime } from '#lib/format/since.ts';
 	import AnnotationFacts from '#lib/inventory/AnnotationFacts.svelte';
 	import { query as qs } from '#lib/links.ts';
@@ -110,7 +109,6 @@ came from a list.
 				unit && b.text.endsWith(` ${unit}`) ? a.text.slice(0, -unit.length - 1) : a.text;
 			return { ...(a.value === null ? a : b), text: `${first} / ${b.text}` };
 		};
-		const drops = c && discardsOf(c);
 		return [
 			{ name: 'In', reading: c?.in_rate ?? none, note: of(c?.in_util, c?.in_capacity) },
 			{ name: 'Out', reading: c?.out_rate ?? none, note: of(c?.out_util, c?.out_capacity) },
@@ -126,9 +124,7 @@ came from a list.
 					: ''
 			},
 			{ name: 'Errors in / out', reading: c?.errors ?? none, note: 'since the sample before' },
-			...(drops
-				? [{ name: 'Drops in / out', reading: drops, note: 'since the sample before' }]
-				: []),
+			{ name: 'Drops in / out', reading: c?.discards ?? none, note: 'since the sample before' },
 			{ name: 'Packets in / out', reading: pair(c?.in_pps, c?.out_pps), note: '' },
 			{ name: 'Age', reading: c?.age ?? none, note: `read from ${d.position}` }
 		];
@@ -187,14 +183,28 @@ came from a list.
 						title="Use of capacity"
 						height={120}
 					/>
-					<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={120} />
+					<GraphPanel
+						interfaceId={id}
+						kind="errors"
+						{params}
+						title="Errors"
+						height={100}
+						dropsHeight={90}
+					/>
 				</div>
 			{:else}
 				<ViewSwitch label="Graph" choices={MAIN} value={main} onChoose={(next) => (main = next)} />
 				{#each MAIN.filter(([kind]) => kind === main) as [kind, title] (kind)}
 					<GraphPanel interfaceId={id} {kind} {params} {title} height={190} />
 				{/each}
-				<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={110} />
+				<GraphPanel
+					interfaceId={id}
+					kind="errors"
+					{params}
+					title="Errors"
+					height={110}
+					dropsHeight={90}
+				/>
 			{/if}
 			<GraphPanel interfaceId={id} kind="packets" {params} title="Packets" height={130} />
 

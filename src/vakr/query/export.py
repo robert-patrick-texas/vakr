@@ -133,7 +133,7 @@ def _rows(series: tuple[SeriesView, ...], unit: str, zone: str) -> list[list[str
 
     Args:
         series: The series.
-        unit: Base unit of the values.
+        unit: Base unit of the values, unless a series has its own.
         zone: Display timezone name.
 
     Returns:
@@ -157,7 +157,7 @@ def _rows(series: tuple[SeriesView, ...], unit: str, zone: str) -> list[list[str
                     _cell(p.value),
                     _cell(p.low),
                     _cell(p.high),
-                    unit,
+                    s.unit or unit,
                     span.source if span else "",
                     str(span.bucket_seconds or "") if span else "",
                     zone,

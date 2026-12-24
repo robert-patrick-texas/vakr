@@ -154,6 +154,7 @@ def test_once_polls_through_the_real_steps(tmp_path: Path, monkeypatch: pytest.M
     assert code == 0, text
     assert "SNMP: responding" in text
     assert "sampled" in text
+    assert ", drops 0 / " in text  # E.57 #16: dropped packets beside the errors
     assert "rates need a previous sample" in text
 
 

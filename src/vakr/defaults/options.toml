@@ -192,7 +192,7 @@ max = 524288
 default = 4096
 since = "0.2.0"
 reload = "restart"
-description = "Upper bound on the spool's disk use in MiB, quarantined files included (6.4, E.24). The default holds about 40 hours of the MVP workload while the telemetry database is unavailable. Must be at least four segments."
+description = "Upper bound on the spool's disk use in MiB, quarantined files included (6.4, E.24). The default holds about 36 hours of the MVP workload while the telemetry database is unavailable. Must be at least four segments."
 
 [[options]]
 key = "spool.segment_size_mib"

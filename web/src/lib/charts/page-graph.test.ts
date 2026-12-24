@@ -154,6 +154,6 @@ describe('E.58 #10: the quality markers of a page, once', () => {
 	});
 
 	it('writes a measured zero plainly', () => {
-		expect([formatValue(0, '%'), formatValue(0.0004, '%')]).toEqual(['0 %', '0.000 %']);
+		expect([formatValue(0, '%'), formatValue(0.0004, '%')]).toEqual(['0 %', 'under 0.001 %']);
 	});
 });

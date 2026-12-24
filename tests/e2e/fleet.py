@@ -60,6 +60,9 @@ class IfaceSpec:
         mac: ``ifPhysAddress``.
         addresses: IP interface addresses.
         errors: Inbound errors in every sample, so error rankings always have a row.
+        drops: Outbound packets dropped in every sample; ``None`` drops five for each error.
+        drops_since_h: Hours of samples that have drops; older ones are from the release before.
+        counts_drops: Whether the device has the two counters of drops (E.57).
     """
 
     name: str
@@ -80,6 +83,9 @@ class IfaceSpec:
     mac: str | None = None
     addresses: tuple[str, ...] = ()
     errors: int = 0
+    drops: int | None = None
+    drops_since_h: int = 24
+    counts_drops: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,8 +157,9 @@ def _core1_interfaces() -> tuple[IfaceSpec, ...]:
                   up_mbps=50, history_h=24, mac="00:00:5e:00:53:11",
                   addresses=("192.0.2.1/30",)),
         IfaceSpec("Gi0/0/2", 2, "Globex MPLS", wan=True, carrier="Globex", circuit="GLX-2002",
-                  down_mbps=200, up_mbps=200, history_h=24, addresses=("198.51.100.1/30",)),
-        IfaceSpec("Gi0/0/3", 3, "server farm", tier=InterestClass.HIGH),
+                  down_mbps=200, up_mbps=200, history_h=24, addresses=("198.51.100.1/30",),
+                  drops=120_000, drops_since_h=12),
+        IfaceSpec("Gi0/0/3", 3, "server farm", tier=InterestClass.HIGH, counts_drops=False),
         IfaceSpec("Gi0/0/4", 4, "storage", tier=InterestClass.PRIMARY),
         IfaceSpec("Te1/0/1", 101, "core uplink A", sticky=True, speed_mbps=10000),
         IfaceSpec("Te1/0/2", 102, "core uplink B", sticky=True, speed_mbps=10000),

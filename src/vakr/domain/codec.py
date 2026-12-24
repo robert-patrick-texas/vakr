@@ -12,8 +12,8 @@ line (blueprint 24). Wire rules:
   IF-MIB status enums; ``Quality`` is its integer bit set;
 - ICMP RTTs are an array of integers with ``null`` for no reply;
 - a missing value is ``null``; every key is always present. A key added to
-  version 1 later (``Field.added``, the health measures of E.45 #37) may be absent
-  in an older producer's record, and reads as ``null``.
+  version 1 later (``Field.added``: the health measures of E.45 #37 and the dropped
+  packets of E.57) may be absent in an older producer's record, and reads as ``null``.
 
 Every observation has the header keys ``observation_id``, ``collector_id``,
 ``poll_id`` (``null`` for collector health), ``timestamp_us`` and

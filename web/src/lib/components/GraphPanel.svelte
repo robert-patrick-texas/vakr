@@ -6,8 +6,8 @@ It fetches the graph for the page's range and draws it on the page's plot area a
 cursor. Its heading names the unit, and its legend the values. A graph the API
 cannot compute (no telemetry, or utilization without a capacity) says why
 instead of drawing nothing. Traffic graphs can show the capacity line, or one
-for each direction when they differ (12.6). The errors graph says that dropped
-packets are not counted, until the answer has them (E.58 #15).
+for each direction when they differ (12.6). The dropped packets have a small graph
+of their own under the errors (E.57 #14, E.58 #15).
 `InterfaceNumbers` has the numbers of all graphs, once.
 
 Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} title="Traffic" />`
@@ -15,7 +15,8 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { GraphKind, GraphView } from '#lib/api/types.ts';
-	import { unitOf } from '#lib/charts/series.ts';
+	import ErrorsChart from '#lib/charts/ErrorsChart.svelte';
+	import { splitDrops, unitOf } from '#lib/charts/series.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { interfaceGraphQuery, type GraphParams } from '#lib/query/reads-history.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
@@ -27,9 +28,11 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 		params: GraphParams;
 		title: string;
 		height?: number;
+		/** The height of the graph of dropped packets, under the errors. */
+		dropsHeight?: number;
 	}
 
-	const { interfaceId, kind, params, title, height = 190 }: Props = $props();
+	const { interfaceId, kind, params, title, height = 190, dropsHeight }: Props = $props();
 	let references = $state(false);
 	const query = createQuery(() => interfaceGraphQuery(interfaceId, kind, params));
 	const shown = $derived(
@@ -41,26 +44,25 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 	const units = $derived.by(() => {
 		const view = query.data;
 		if (!view?.available) return [];
-		return [...new Set(view.series.map((s) => unitOf(s, view.unit).display))];
+		// The dropped packets have a heading of their own.
+		const { series } = kind === 'errors' ? splitDrops(view).errors : view;
+		return [...new Set(series.map((s) => unitOf(s, view.unit).display))];
 	});
 
 	/**
-	 * What the errors graph leaves out, and whether there is anything to see in it.
+	 * Say that there is nothing to see in the errors graph, where that is so.
 	 *
 	 * @param view - The answer.
-	 * @returns One or two sentences.
+	 * @returns One sentence; null when a value is above 0, or when nothing was measured.
 	 */
-	function errorWords(view: GraphView): string {
-		const values = view.series.flatMap((s) => s.points.map((p) => p.value));
-		const known = values.filter((v) => v !== null);
-		const drops = view.series.some((s) => s.metric.endsWith('_discards'));
-		const quiet = known.length > 0 && known.every((v) => v === 0);
-		return [
-			quiet ? `No errors${drops ? ' and no drops' : ''} in the samples of this window.` : null,
-			drops ? null : 'vakr counts errors here, not dropped packets.'
-		]
-			.filter(Boolean)
-			.join(' ');
+	function quietWords(view: GraphView): string | null {
+		const { errors, drops } = splitDrops(view);
+		const quiet = [errors, drops].map((v) => {
+			const known = (v?.series ?? []).flatMap((s) => s.points.flatMap((p) => p.value ?? []));
+			return known.length > 0 && known.every((value) => value === 0);
+		});
+		if (!quiet[0]) return null;
+		return `No errors${quiet[1] ? ' and no drops' : ''} in the samples of this window.`;
 	}
 </script>
 
@@ -69,16 +71,19 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 	<PageStatus state={shown} label={title} emptyText="No data in this window.">
 		{#snippet children(view)}
 			{#if view.available}
-				<TimeSeriesChart {view} {height} showReferences={references} name={title} />
+				{#if kind === 'errors'}
+					<ErrorsChart {view} {height} {dropsHeight} />
+				{:else}
+					<TimeSeriesChart {view} {height} showReferences={references} name={title} />
+				{/if}
 				{#if view.references.length > 0}
 					<label class="refs">
 						<input type="checkbox" bind:checked={references} /> Show
 						{view.references.map((r) => r.label).join(' and ')}
 					</label>
 				{/if}
-				{#if kind === 'errors'}
-					<p class="muted refs" data-testid="errors-words">{errorWords(view)}</p>
-				{/if}
+				{const quiet = $derived(kind === 'errors' ? quietWords(view) : null)}
+				{#if quiet}<p class="muted refs" data-testid="errors-words">{quiet}</p>{/if}
 			{/if}
 		{/snippet}
 	</PageStatus>

@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
+from vakr.adapters.sqlite.telemetry.discards import narrow_tables
 from vakr.adapters.sqlite.telemetry.layout import KEPT_FAMILIES, day_table, hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 
@@ -148,7 +149,8 @@ def read_page(
     found = conn.execute(sql, (collector_key, after, limit + 1)).fetchall()
     boundary = state(conn, BOUNDARY) or 0
     present: dict[str, set[str]] = {}
-    rows = [_follow(conn, collector_key, e, boundary, present) for e in found[:limit]]
+    narrow = narrow_tables(conn, "obs_iface")
+    rows = [_follow(conn, collector_key, e, boundary, present, narrow) for e in found[:limit]]
     return rows, len(found) > limit
 
 
@@ -158,6 +160,7 @@ def _follow(
     entry: tuple[int, int, int, int, bytes],
     boundary: int,
     present: dict[str, set[str]],
+    narrow: frozenset[str],
 ) -> LoggedRow:
     """Read the row one log entry points at.
 
@@ -167,6 +170,7 @@ def _follow(
         entry: ``(seq, family code, series_key, ts_us, uuid)``.
         boundary: The staging boundary of this snapshot.
         present: Day partitions known to exist, per family (filled here).
+        narrow: Day partitions without the columns of dropped packets (E.57).
 
     Returns:
         LoggedRow: The row, or ``None`` when retention removed it.
@@ -184,7 +188,7 @@ def _follow(
         known = present.setdefault(family, set(tables(conn, family, -(1 << 62), boundary)))
         names += [t for t in (day_table(family, ts_us),) if t in known]
     for table in names:
-        sql = (f"SELECT {select_list(family, table)} FROM {table} WHERE series_key = ? "
+        sql = (f"SELECT {select_list(family, table, narrow)} FROM {table} WHERE series_key = ? "
                "AND collector_key = ? AND ts_us = ? AND observation_uuid = ?")  # fmt: skip
         row = conn.execute(sql, (series, collector_key, ts_us, uuid)).fetchone()
         if row is not None:

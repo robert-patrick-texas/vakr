@@ -38,8 +38,13 @@ from vakr.domain.quality import BASELINE_INVALIDATING, Quality
 from vakr.domain.timestamps import require_utc
 
 _COUNTER_FIELDS = ("in_octets", "out_octets", "in_packets", "out_packets")
-_ERROR_FIELDS = ("in_errors", "out_errors")
-_DERIVED_INT_FIELDS = ("in_error_delta", "out_error_delta")
+_ERROR_FIELDS = ("in_errors", "out_errors", "in_discards", "out_discards")
+_DERIVED_INT_FIELDS = (
+    "in_error_delta",
+    "out_error_delta",
+    "in_discard_delta",
+    "out_discard_delta",
+)
 _DERIVED_FLOAT_FIELDS = (
     "in_bps",
     "out_bps",
@@ -47,6 +52,8 @@ _DERIVED_FLOAT_FIELDS = (
     "out_pps",
     "in_error_rate",
     "out_error_rate",
+    "in_discard_rate",
+    "out_discard_rate",
 )
 _COUNTER_LIMIT = {CounterFamily.HC64: 1 << 64, CounterFamily.LEGACY32: 1 << 32}
 
@@ -84,6 +91,12 @@ class InterfaceObservation:
         sample_elapsed_us: Microseconds since the previous sample, if any.
         counter_family: Counter width the octet/packet values came from.
         counter_discontinuity_ticks: ``ifCounterDiscontinuityTime``, if read.
+        in_discards: Raw ``ifInDiscards``, if read (E.57); a sample of an older release has none.
+        out_discards: Raw ``ifOutDiscards``, if read.
+        in_discard_delta: Inbound packets dropped since the previous sample, when derivable.
+        out_discard_delta: Outbound packets dropped since the previous sample, when derivable.
+        in_discard_rate: Inbound drops per second, when derivable.
+        out_discard_rate: Outbound drops per second, when derivable.
     """
 
     observation_id: ObservationId
@@ -114,6 +127,12 @@ class InterfaceObservation:
     sample_elapsed_us: int | None = None
     counter_family: CounterFamily | None = None
     counter_discontinuity_ticks: int | None = None
+    in_discards: int | None = None
+    out_discards: int | None = None
+    in_discard_delta: int | None = None
+    out_discard_delta: int | None = None
+    in_discard_rate: float | None = None
+    out_discard_rate: float | None = None
 
     def __post_init__(self) -> None:
         """Validate the sample, including the no-rate-without-baseline rule.

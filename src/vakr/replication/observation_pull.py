@@ -142,7 +142,8 @@ class ObservationPuller:
             entry.gaps += oldest - 1 - cursor  # the partner purged these before we asked
         while budget - stored > 0:
             query = {"collector": str(cid), "after": cursor,
-                     "limit": min(PAGE_LIMIT, budget - stored)}  # fmt: skip
+                     "limit": min(PAGE_LIMIT, budget - stored),
+                     "discards": source["discards"]}  # fmt: skip
             page = _page(self._client.get_json("observations", query), cid, cursor)
             result = self._writer.write_replicated(cid, page.observations, page.next_after)
             stored += result.inserted
@@ -229,7 +230,9 @@ def _collectors(state: Any, local: CollectorId | None) -> list[dict[str, Any]]:
                                   "node.primary_url or node.peer_url")  # fmt: skip
         found.append({"id": cid, "name": _text(c.get("name")),
                       "position": _text(c.get("position")), "oldest_seq": c.get("oldest_seq"),
-                      "newest_seq": c.get("newest_seq")})  # fmt: skip
+                      "newest_seq": c.get("newest_seq"),
+                      # An older partner refuses the parameter (API-004, E.57); None sends none.
+                      "discards": "true" if state.get("discards") is True else None})  # fmt: skip
     return found
 
 

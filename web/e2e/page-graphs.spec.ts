@@ -154,33 +154,27 @@ test('E.58 #16, WEB-T09: a port says one word, how much it matters, and since wh
 	}
 });
 
-test('E.58 #15: drops stand beside the errors, and without them the graph says so', async ({
+test('E.58 #15: the cursor marks one moment in the errors and in the drops under them', async ({
 	page
 }) => {
-	const address = `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?range=6h`;
-	await page.goto(address);
+	// 2,000 packets a second dropped outbound, beside a few errors (the seed).
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?range=1h&view=three`);
 	await settled(page);
-	const words = page.getByTestId('errors-words');
-	await expect(words).toContainText('vakr counts errors here, not dropped packets.');
-	type Errors = { series: { metric: string; label: string; unit?: string }[] };
-	await rewrite(page, /\/history\/errors$/, (json: Errors) => {
-		const drops = json.series.map((s) => ({
-			...s,
-			metric: s.metric.replace('errors', 'discards'),
-			label: s.label.replace('errors', 'drops'),
-			unit: 'drop/s'
-		}));
-		json.series = [...json.series.filter((s) => s.metric.endsWith('_errors')), ...drops].slice(
-			0,
-			4
-		);
-	});
-	await page.goto(address);
-	await settled(page);
-	const legend = page.locator('[data-graph="errors"] .u-legend');
-	await expect(legend).toContainText('Input drops (east)');
-	await expect(legend).toContainText('drop/s');
-	await expect(words).not.toContainText('not dropped packets');
+	const errors = page.locator('[data-graph="errors"]');
+	await expect(errors.getByRole('heading')).toHaveText([
+		'Errors, err/s',
+		'Dropped packets, drop/s'
+	]);
+	const slider = page.getByRole('slider');
+	await slider.press('ArrowLeft');
+	await expect(slider).toHaveAttribute(
+		'aria-valuetext',
+		/Errors: Input errors .*Dropped packets: .*Output drops \(east\) 2000 drop\/s/
+	);
+	const lines = errors.locator('.u-cursor-x');
+	await expect(lines).toHaveCount(2);
+	const [top, under] = [await lines.nth(0).boundingBox(), await lines.nth(1).boundingBox()];
+	expect(Math.abs((top?.x ?? 0) - (under?.x ?? 99))).toBeLessThan(1);
 	const numbers = await openPart(page, 'Numbers of these graphs');
 	await expect(numbers.locator('[data-numbers="errors"]')).toHaveCount(4);
 });

@@ -10,8 +10,9 @@ Capabilities are learned as they are seen (SNMP-010). When an interface
 planned as HC answers ``noSuchInstance`` for both HC octet counters, Stage 2
 records ``hc_octets = False`` and fetches its 32-bit counters in the same
 cycle, so the interface still gets a sample (SNMP-007, SNMP-T05). An absent
-``ifCounterDiscontinuityTime`` or set of HC packet components is recorded
-the same way and not requested again until a re-probe.
+``ifCounterDiscontinuityTime``, set of HC packet components, or counter of
+drops is recorded the same way and not requested again until a re-probe. A
+sample says which counter of drops the agent does not have (E.57 #3).
 
 After ``abandon_after`` consecutive batches with no answer at all, the
 remaining interfaces get explicit unanswered samples instead of requests,
@@ -37,8 +38,8 @@ from vakr.collectors.snmp.batches import first_batch, learn
 from vakr.collectors.snmp.counters import InterfaceSample, counter_oids, counter_values
 from vakr.collectors.snmp.plan import CapabilityChange, InterfacePlan
 from vakr.collectors.snmp.stage1 import InterfaceStatus
-from vakr.domain.quality import Quality
-from vakr.logic.counters import COUNTERS
+from vakr.domain.quality import DISCARD_FLAGS, Quality
+from vakr.logic.counters import COUNTERS, UNSUPPORTED
 from vakr.ports.clock import Clock
 from vakr.ports.snmp import (
     SnmpError,
@@ -68,6 +69,33 @@ class Stage2Result:
     stats: SnmpStats = field(default_factory=SnmpStats)
     error: SnmpError | None = None
     quality: Quality = Quality.NONE
+
+
+def _lacking(
+    entry: InterfacePlan, learned: Sequence[CapabilityChange], values: Mapping[str, int | None]
+) -> tuple[list[str], Quality]:
+    """Name the counters that did not arrive, apart from drops the agent does not count (E.57).
+
+    Args:
+        entry: The interface plan.
+        learned: What this answer showed the agent lacks.
+        values: Counter values by field name.
+
+    Returns:
+        tuple[list[str], Quality]: The missing fields; ``MISSING_FIELDS`` when there are any,
+        and the flag of each counter of drops that the agent does not have.
+
+    Raises:
+        None
+    """
+    now = {c.capability for c in learned}
+    flags, absent = Quality.NONE, set()
+    for name, flag in UNSUPPORTED.items():
+        if name in now or not getattr(entry, name):
+            flags |= flag
+            absent.add(name)
+    missing = [name for name in COUNTERS if values[name] is None and name not in absent]
+    return missing, flags | (Quality.MISSING_FIELDS if missing else Quality.NONE)
 
 
 class _Stage2:
@@ -184,8 +212,7 @@ class _Stage2:
                 refetch.append(entry.learned(learned[0]))
                 continue
             values = counter_values(oids[entry.if_index], got)
-            missing = [name for name in COUNTERS if values[name] is None]
-            flags = Quality.MISSING_FIELDS if missing else Quality.NONE
+            missing, flags = _lacking(entry, learned, values)
             if any(oid in failed for oid in oids[entry.if_index].all()):
                 flags |= Quality.PARTIAL_RESPONSE
             self._sample(entry, at, values, missing, flags)
@@ -229,5 +256,6 @@ async def run_stage2(
     stats = session.stats - before
     quality = stats.quality
     for sample in samples:
-        quality |= sample.quality
+        # Drops that one port's agent does not count are no trouble of the poll (E.57 #4).
+        quality |= sample.quality & ~DISCARD_FLAGS
     return Stage2Result(samples, tuple(run.changes), stats, run.error, quality)

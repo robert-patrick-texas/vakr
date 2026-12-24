@@ -59,7 +59,7 @@ def router_ports(n: int) -> tuple[Port, ...]:
     return (
         Port(1, "GigabitEthernet0/0/0", 6, GIG, 1000, alias=f"ISP sim-carrier ckt SIM{n:04d}",
              mac=_mac(1, n, 1), addresses=(f"192.0.2.{2 * (n - 1)}/31", *v6),
-             rate_bps=40_000_000, error_rate=1),
+             rate_bps=40_000_000, error_rate=1, drop_rate=2),
         Port(2, "GigabitEthernet0/0/1", 6, GIG, 1000, alias="UPLINK to core", mac=_mac(1, n, 2),
              discontinuity=2_000 + n, addresses=(f"198.51.100.{100 + n}/24", f"203.0.113.{n}/24"),
              rate_bps=120_000_000),

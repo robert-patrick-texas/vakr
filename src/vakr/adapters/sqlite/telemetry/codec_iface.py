@@ -49,6 +49,8 @@ _COUNTERS = ("in_octets", "out_octets", "in_packets", "out_packets", "in_errors"
 _RATES = ("in_bps", "out_bps", "in_pps", "out_pps")
 _DELTAS = ("in_error_delta", "out_error_delta")
 _ERROR_RATES = ("in_error_rate", "out_error_rate")
+_DISCARD_COUNTS = ("in_discards", "out_discards", "in_discard_delta", "out_discard_delta")
+_DISCARD_RATES = ("in_discard_rate", "out_discard_rate")
 
 
 def encode_interface(o: InterfaceObservation) -> EncodedRow:
@@ -74,6 +76,8 @@ def encode_interface(o: InterfaceObservation) -> EncodedRow:
         *(getattr(o, name) for name in _ERROR_RATES),
         o.sample_elapsed_us, optional_code(o.counter_family), o.counter_discontinuity_ticks,
         code_of(o.baseline_state), int(o.quality),
+        *(to_signed64(getattr(o, name)) for name in _DISCARD_COUNTS),
+        *(getattr(o, name) for name in _DISCARD_RATES),
     )  # fmt: skip
     return EncodedRow(
         "obs_iface", "interface", o.interface_id, o.collector_id,
@@ -98,6 +102,8 @@ def decode_interface(row: Sequence[object], uuid_of: UuidOf) -> InterfaceObserva
     rates = {name: row[15 + i] for i, name in enumerate(_RATES)}
     deltas = {name: from_signed64(row[19 + i]) for i, name in enumerate(_DELTAS)}
     error_rates = {name: row[21 + i] for i, name in enumerate(_ERROR_RATES)}
+    drops = {name: from_signed64(row[28 + i]) for i, name in enumerate(_DISCARD_COUNTS)}
+    drop_rates = {name: row[32 + i] for i, name in enumerate(_DISCARD_RATES)}
     return rebuild(
         InterfaceObservation,
         observation_id=ObservationId(blob_to_uuid(row[3])),
@@ -114,5 +120,5 @@ def decode_interface(row: Sequence[object], uuid_of: UuidOf) -> InterfaceObserva
         sample_elapsed_us=row[23],
         counter_family=optional_member(CounterFamily, row[24]),
         counter_discontinuity_ticks=row[25],
-        **counters, **rates, **deltas, **error_rates,
+        **counters, **rates, **deltas, **error_rates, **drops, **drop_rates,
     )  # fmt: skip

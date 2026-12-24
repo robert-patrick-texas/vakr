@@ -49,7 +49,7 @@ from vakr.domain.series import TimeWindow
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
-from vakr.ports.telemetry.rankings import RankingScan
+from vakr.ports.telemetry.rankings import DropTotals, RankingScan
 from vakr.query.catalog_index import CatalogIndex, IndexCache
 from vakr.query.history_context import pick_collector
 from vakr.query.history_fetch import history_of
@@ -59,6 +59,7 @@ from vakr.query.history_limits import (
     RANKING_SPANS,
     align_down,
 )
+from vakr.query.interface_drops import NOT_MEASURED, NOT_SUPPORTED
 from vakr.query.ranking_rows import error_rows, utilization_rows
 from vakr.query.ranking_views import (
     ErrorRow,
@@ -89,6 +90,26 @@ class _Context:
     scan: RankingScan | None
     computed_at: datetime | None
     base: RankingView
+
+
+def _beside(row: ErrorRow, drops: DropTotals) -> ErrorRow:
+    """Put an interface's drops in its row, with the reason for a count that is missing.
+
+    Args:
+        row: The ranked row.
+        drops: What the window says of its drops.
+
+    Returns:
+        ErrorRow: The row.
+
+    Raises:
+        None
+    """
+    counts = (drops.in_discards, drops.out_discards)
+    lacks = zip(counts, (drops.in_unsupported, drops.out_unsupported), strict=True)
+    reasons = [NOT_SUPPORTED if no else NOT_MEASURED for count, no in lacks if count is None]
+    why = None if not reasons else NOT_SUPPORTED if NOT_SUPPORTED in reasons else NOT_MEASURED
+    return replace(row, in_discards=counts[0], out_discards=counts[1], discards_reason=why)
 
 
 class RankingQueries:
@@ -170,13 +191,42 @@ class RankingQueries:
         rows, excluded, candidates = error_rows(
             ctx.index, ctx.scan, request, ctx.window, self._settings, ctx.collector.position
         )
+        rows, notes = self._with_drops(ctx.collector.id, ctx.window, rows)
         return replace(
             ctx.base,
             rows=rows,
             excluded=excluded[0],
             excluded_total=excluded[1],
             candidates=candidates,
+            notes=notes,
         )
+
+    def _with_drops(
+        self, collector: CollectorId, window: TimeWindow, rows: tuple[ErrorRow, ...]
+    ) -> tuple[tuple[ErrorRow, ...], tuple[str, ...]]:
+        """Put the packets dropped in the window beside the ranked errors (E.57 #15).
+
+        Args:
+            collector: The ranked collector.
+            window: The aligned window.
+            rows: The rows, in rank order; the order stays.
+
+        Returns:
+            tuple: The rows with their drops, and a note when drops could not be read.
+
+        Raises:
+            None
+        """
+        if not rows or self._telemetry is None:
+            return rows, ()
+        ids = [r.interface.interface_id for r in rows]
+        try:
+            found = history_of(self._telemetry()).discard_totals(collector, window, ids)
+        except StorageError as exc:
+            return rows, (f"Dropped packets are unavailable: {exc}",)
+        return tuple(
+            _beside(r, found.get(i, DropTotals())) for r, i in zip(rows, ids, strict=True)
+        ), ()
 
     def _context(self, request: RankingRequest, kind: str) -> _Context:
         """Read the inventory, choose the collector, align the window, and scan.

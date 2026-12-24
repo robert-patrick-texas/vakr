@@ -64,6 +64,7 @@ Guides: [SNMP](operations/snmp.md), [inventory](operations/inventory.md#interfac
 Guides: [collector](operations/collector.md), [web UI](operations/web-ui.md#graphs).
 
 - **Traffic, packets, and errors**, inbound and outbound, from 64-bit (HC) counters where the device has them.
+- **Dropped packets**, inbound and outbound, beside the errors and never added to them. A full circuit drops packets without one error.
 - **Polled every 60 seconds by default.** A device or a policy rule may set another interval, from 30 seconds to 1 hour.
 - **Rates from the real time between samples**, not the nominal interval.
 - **No artificial reset spikes.** After a counter reset, an agent restart, or the first sample, the rate is left out instead of drawn as a spike. `sysUpTime` continuity detects agent restarts.
@@ -103,7 +104,7 @@ Guides: [inventory](operations/inventory.md), [policies](operations/policies.md)
 Guides: [database](operations/database.md), [spool](operations/spool.md), [rollups](operations/rollups.md).
 
 - **Two SQLite files** in `/var/lib/vakr`: `metadata.db` for inventory, accounts, and dashboards, and `telemetry.db` for observations.
-- **A durable spool on local disk.** Every observation is written to the spool before the database, so polling carries on while the database is slow, locked, full, or being restored. The default 4 GiB spool holds about 40 hours of the MVP workload.
+- **A durable spool on local disk.** Every observation is written to the spool before the database, so polling carries on while the database is slow, locked, full, or being restored. The default 4 GiB spool holds about 36 hours of the MVP workload.
 - **Power-cut safe.** The spool syncs to disk at least every second. After an abrupt stop, the collector recovers the spool and records an incident that bounds what may be missing.
 - **30 days of one-minute data** for every interface and device.
 - **400 days of 15-minute rollups.** Each rollup keeps the minimum, mean, 95th percentile, and maximum of traffic, so a 30-second spike is still visible as the maximum after a year. Latency keeps the minimum, median, 95th percentile, and maximum of every reply. Loss is computed from the summed probe counts, not averaged percentages.

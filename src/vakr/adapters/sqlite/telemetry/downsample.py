@@ -154,12 +154,12 @@ def _native_cells(
                         sources(conn, family, start, bounds[1]), where)  # fmt: skip
     rows = conn.execute(
         f"SELECT ts_us / {int(width) * _US}, quality_flags, count(*), count(v), min(v), max(v), "
-        f"total(v) FROM ({arms}) GROUP BY 1, 2",
+        f"total(v), min(ts_us), max(ts_us) FROM ({arms}) GROUP BY 1, 2",
         {"s": s, "c": c, "a": start, "b": bounds[1]},
     )
-    for bucket, flags, count, valid, low, high, total in rows:
+    for bucket, flags, count, valid, low, high, total, first, last in rows:
         lo, hi = (None, None) if low is None else (float(low), float(high))
-        cells[bucket].add(count, valid, lo, hi, float(total), flags)
+        cells[bucket].add(count, valid, lo, hi, float(total), flags, (first, last))
     return cells
 
 
@@ -189,5 +189,6 @@ def _rollup_cells(
     for start, _seconds, a in stored_slots(store, conn, subject, collector, metric, bounds,
                                            ROLLUP_BUCKET_SECONDS):  # fmt: skip
         cells[start // (width * _US)].add(a.sample_count, a.valid_count, a.minimum, a.maximum,
-                                          (a.mean or 0.0) * a.valid_count, a.quality)  # fmt: skip
+                                          (a.mean or 0.0) * a.valid_count, a.quality,
+                                          (start, start))  # fmt: skip
     return cells

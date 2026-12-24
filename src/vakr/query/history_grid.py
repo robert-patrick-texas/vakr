@@ -33,7 +33,7 @@ from vakr.domain.downsampling import LADDER_S, ladder_width
 from vakr.domain.errors import ValidationError
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
 from vakr.domain.series import SeriesPoint, TimeWindow
-from vakr.query.history_limits import BATCH_MAX_SPAN, GRID_LEAST_STEP_S, GRID_POINTS
+from vakr.query.history_limits import BATCH_MAX_SPAN, GAP_FACTOR, GRID_LEAST_STEP_S, GRID_POINTS
 from vakr.query.history_requests import GraphRequest, SourceChoice, TimeRange
 from vakr.query.history_views import GridView
 
@@ -89,18 +89,19 @@ def grid_request(
 
 
 def without_false_gaps(
-    points: Sequence[SeriesPoint], window: TimeWindow, interval_s: float, step_s: int
+    points: Sequence[SeriesPoint], window: TimeWindow, interval_s: float
 ) -> list[SeriesPoint]:
     """Leave out the empty steps in which no poll was due.
 
-    Two readings stand at most one interval and one step apart when no poll between
-    them is missing, because each stands at the start of its step.
+    The times of the samples decide, by the rule of a graph of single samples: a poll is
+    missing where two of them are more than ``GAP_FACTOR`` intervals apart (E.19). The steps
+    alone cannot tell. With a step as long as the interval, one missing poll leaves one empty
+    step, and so does a poll that came a second late, in the step after its own.
 
     Args:
         points: One point for each step, empty ones included.
         window: The window.
         interval_s: The poll interval in force.
-        step_s: The step.
 
     Returns:
         list[SeriesPoint]: The points; an empty one is left only where a poll is missing.
@@ -108,15 +109,15 @@ def without_false_gaps(
     Raises:
         None
     """
-    near = timedelta(seconds=interval_s + step_s)
+    near = timedelta(seconds=GAP_FACTOR * interval_s)
     out: list[SeriesPoint] = []
     empty: list[SeriesPoint] = []
-    last = window.start
+    before = window.start
     for point in points:
-        if point.value is None and not point.quality:
+        if point.first is None or point.last is None:
             empty.append(point)
             continue
-        out.extend(empty if point.timestamp - last > near else ())
+        out.extend(empty if point.first - before > near else ())
         out.append(point)
-        empty, last = [], point.timestamp
-    return [*out, *(empty if window.end - last > near else ())]
+        empty, before = [], point.last
+    return [*out, *(empty if window.end - before > near else ())]

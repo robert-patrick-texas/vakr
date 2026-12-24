@@ -195,6 +195,9 @@ class SeriesPoint:
         quality: Quality of the underlying sample or union over the bucket.
         minimum: Bucket minimum for bucketed points, else ``None``.
         maximum: Bucket maximum for bucketed points, else ``None``.
+        first: When the first sample of a bucket was taken, or ``None`` without a sample. A
+            sample without a value counts. From rollups it is the start of their 15 minutes.
+        last: When the last sample of a bucket was taken, in the same way.
     """
 
     timestamp: datetime
@@ -202,6 +205,8 @@ class SeriesPoint:
     quality: Quality = Quality.NONE
     minimum: float | None = None
     maximum: float | None = None
+    first: datetime | None = None
+    last: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

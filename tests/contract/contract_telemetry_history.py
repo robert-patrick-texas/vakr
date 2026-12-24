@@ -125,6 +125,10 @@ class TelemetryHistoryContract:
         assert (first.value, first.minimum, first.maximum) == (20.0, 10.0, 30.0)
         assert (second.value, second.quality) == (50.0, Quality.BASELINE_UPTIME_RESET)
         assert (third.value, third.minimum, third.quality) == (None, None, Quality.NONE)
+        # When the samples were taken, one without a value included (E.60 #12).
+        assert (first.first, first.last) == (s.T0, s.T0 + s.MINUTE)
+        assert (second.first, second.last) == (s.T0 + 2 * s.MINUTE, s.T0 + 3 * s.MINUTE)
+        assert (third.first, third.last) == (None, None)
         assert not series.truncated
         month = TimeWindow(s.T0, s.T0 + 30 * DAY)  # no ladder rung fits 10 points: truncated
         capped = history(backend).downsampled_series(

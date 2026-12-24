@@ -128,10 +128,13 @@ def test_e60_12_an_empty_step_is_a_gap_only_when_a_poll_is_missing() -> None:
         Raises:
             None
         """
-        steps = {m - m % 2 for m in polls}
-        points = [SeriesPoint(start + timedelta(minutes=m), 1.0 if m in steps else None)
-                  for m in range(0, 30, 2)]  # fmt: skip
-        left = without_false_gaps(points, window, interval, 120)
+        points = []
+        for m in range(0, 30, 2):
+            taken = [start + timedelta(minutes=p) for p in polls if p - p % 2 == m]
+            points.append(SeriesPoint(start + timedelta(minutes=m), 1.0 if taken else None,
+                                      first=min(taken, default=None),
+                                      last=max(taken, default=None)))  # fmt: skip
+        left = without_false_gaps(points, window, interval)
         return [((p.timestamp - start).seconds // 60, p.value is not None) for p in left]
 
     assert line([1, 6, 11, 16, 21, 26], 300) == [(m, True) for m in (0, 6, 10, 16, 20, 26)]
@@ -142,6 +145,52 @@ def test_e60_12_an_empty_step_is_a_gap_only_when_a_poll_is_missing() -> None:
     assert [m for m, there in late if not there] == [10, 12]
     ended = line([1, 6, 11], 300)
     assert [m for m, there in ended if not there] == list(range(12, 30, 2))
+
+
+def test_e60_12_one_missing_poll_shows_when_the_interval_is_the_step() -> None:
+    """E.60 #12, STORE-012: 24 hours of polls each 5 minutes, on steps of 5 minutes; one missing.
+
+    The shared grid says what the device's own graph says. A poll that comes late, into the
+    next step, leaves an empty step too, and that one is no gap.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    device = fleet.device("sw1")
+    pinged(fleet, device.id, range(1, 24 * 60, 5), every=300)
+    service, day = history(fleet), GraphRequest(TimeRange(RangePreset.H24))
+
+    def median() -> tuple[int, int, list[datetime]]:
+        """Return the points and the gaps of the shared grid, and when each gap is.
+
+        Args:
+            None
+
+        Returns:
+            tuple[int, int, list[datetime]]: The points, the gaps, and their times.
+
+        Raises:
+            None
+        """
+        found = service.sets.reachability([device.id], day)
+        assert found.grid.step_seconds == 300
+        line = found.devices[0].positions[0].median
+        return len(line.points), line.gaps, [p.t for p in line.points if p.value is None]
+
+    assert median() == (288, 0, [])
+    kept, lost = fleet.tele.observations, NOW - timedelta(minutes=601)
+    for key in [k for k, o in kept.items() if o.timestamp == lost]:
+        del kept[key]
+    assert median() == (288, 1, [NOW - timedelta(minutes=605)])
+    pinged(fleet, device.id, range(600, 601), every=300)  # it came a minute late instead
+    assert median() == (287, 0, [])
 
 
 def test_e60_10_pings_and_traffic_line_up_step_by_step() -> None:

@@ -206,7 +206,7 @@ def read_series(
         )
         points, truncated = list(series.points), series.truncated
         if how.step_s is not None:
-            points = without_false_gaps(points, window, ask.interval_s, how.step_s)
+            points = without_false_gaps(points, window, ask.interval_s)
     drops = ask.metric in DROP_METRICS
     points = [_own_flags(p, ask.metric) for p in points]
     spans = tuple(

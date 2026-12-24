@@ -146,7 +146,8 @@ class MemoryHistoryQuery:
             if observation_subject(o) != subject or not bounds[0] <= ts < bounds[1]:
                 continue
             v = metric_value(o, metric)
-            cells[ts // (width * _US)].add(1, v is not None, v, v, v or 0.0, int(o.quality))
+            cells[ts // (width * _US)].add(1, v is not None, v, v, v or 0.0, int(o.quality),
+                                           (ts, ts))  # fmt: skip
         return cells
 
     def _rollup_cells(
@@ -176,7 +177,7 @@ class MemoryHistoryQuery:
                 continue
             cells[start // (width * _US)].add(b.sample_count, b.valid_count, b.minimum,
                                               b.maximum, (b.mean or 0.0) * b.valid_count,
-                                              int(b.quality))  # fmt: skip
+                                              int(b.quality), (start, start))  # fmt: skip
         return cells
 
     def window_summaries(

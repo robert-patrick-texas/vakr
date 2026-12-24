@@ -46,6 +46,13 @@ const DELAY: Band = {
 	startsBy: 340,
 	to: 600
 };
+/** The words that a person needs first of a device that is down (E.58 #7). */
+const SINCE: Band = {
+	what: 'since when it is down',
+	find: at('status-since'),
+	to: 160,
+	whole: true
+};
 /** The interface table gets its two lines in a cell in a change of its own (E.59). */
 const INTERFACES = 'section[aria-labelledby="ifaces-h"]';
 
@@ -67,7 +74,7 @@ const PAGES: LaptopPage[] = [
 	{
 		name: 'a device that is down',
 		path: () => `/devices/${fixtures().devices['branch3']}`,
-		bands: [{ what: 'since when it is down', find: at('status-since'), to: 160 }, DELAY]
+		bands: [SINCE, DELAY]
 	},
 	{
 		name: 'a device that is down, with two collectors',
@@ -82,7 +89,7 @@ const PAGES: LaptopPage[] = [
 			await twoCollectors(page);
 			await longFacts(page);
 		},
-		bands: [DELAY]
+		bands: [SINCE, DELAY]
 	},
 	{
 		name: 'a device with old evidence',
@@ -112,7 +119,7 @@ const PAGES: LaptopPage[] = [
 		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three`,
 		before: downWithLongAlias,
 		bands: [
-			{ what: 'since when it is down', find: at('port-times'), to: 160 },
+			{ what: 'since when it is down', find: at('port-times'), to: 130, whole: true },
 			{ what: 'the errors graph', find: graph('errors'), to: 640 }
 		]
 	},

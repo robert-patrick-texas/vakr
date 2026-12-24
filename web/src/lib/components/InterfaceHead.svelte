@@ -110,8 +110,8 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		</div>
 	</div>
 	<p class="second" data-testid="interface-line">
-		{#if back}<a class="whole" href={back}>← Back to the list</a>{/if}
-		{#if times}<b data-testid="port-times" title={times}>{times}</b>{/if}
+		{#if back}<a href={back}>← Back to the list</a>{/if}
+		{#if times}<b class="times" data-testid="port-times" title={times}>{times}</b>{/if}
 		{#if i.carrier || i.carrier_circuit_id}
 			<span>
 				{#if i.carrier}<a href={interfacesHref({ carrier: i.carrier })}>{i.carrier}</a>{/if}
@@ -119,7 +119,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			</span>
 		{/if}
 		{#if i.enterprise_circuit_id}<span>enterprise ID <b>{i.enterprise_circuit_id}</b></span>{/if}
-		<span title={tags}>tags {tags}</span>
+		<span class="tags" title={tags}>tags {tags}</span>
 		<span class="comment" title={i.comment || null}>comment: {i.comment || '—'}</span>
 	</p>
 </header>
@@ -170,31 +170,51 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	.comment {
 		flex-grow: 1;
 	}
-	/* One line where the screen has the room, or a long alias would push the graphs down. What does
-	   not fit ends in "…", and Identity and circuit has the whole. */
+	/* One line where the screen has the room, or a long alias would push the graphs down. The alias
+	   and the comment give way first. What does not fit ends in "…", and Identity and circuit has
+	   the whole. */
 	@media (min-width: 60rem) {
 		.first,
 		.second {
 			flex-wrap: nowrap;
 		}
-		.actions,
-		.mark {
+		.first > * {
 			flex: none;
+		}
+		.first > h1 {
+			max-width: 50%;
+		}
+		.first > .actions {
 			flex-wrap: nowrap;
+		}
+		.first > .alias {
+			flex: 0 1 auto;
+		}
+		.second,
+		.alias,
+		.second > * {
+			overflow: hidden;
+			white-space: nowrap;
 		}
 		.alias,
 		.second > * {
-			min-width: 0;
-			overflow: hidden;
 			text-overflow: ellipsis;
-			white-space: nowrap;
 		}
-		/* The alias gives way before the name does. */
-		.alias {
-			flex-shrink: 1000;
-		}
-		.second > .whole {
+		.second > * {
 			flex: none;
+			max-width: 25%;
+		}
+		.second > .times {
+			max-width: 45%;
+		}
+		.second > .tags {
+			flex: 0 10 auto;
+			min-width: 4rem;
+		}
+		.second > .comment {
+			flex: 1 1000 auto;
+			min-width: 4rem;
+			max-width: none;
 		}
 		/* Inside the line's edge, which would cut an outline around the link. */
 		.second a:focus-visible {

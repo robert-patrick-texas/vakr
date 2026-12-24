@@ -24,6 +24,8 @@ export interface Band {
 	startsBy?: number;
 	/** It ends here or higher. */
 	to?: number;
+	/** Its words are not cut off. */
+	whole?: boolean;
 }
 
 /**
@@ -65,6 +67,9 @@ export async function expectBand(page: Page, band: Band): Promise<void> {
 	if (band.startsBy !== undefined)
 		expect(top, `${band.what} starts`).toBeLessThanOrEqual(band.startsBy);
 	if (band.to !== undefined) expect(bottom, `${band.what} ends`).toBeLessThanOrEqual(band.to);
+	if (!band.whole) return;
+	const cut = await band.find(page).evaluate((e) => e.scrollWidth - e.clientWidth);
+	expect(cut, `${band.what} is cut off`).toBeLessThanOrEqual(1);
 }
 
 /**

@@ -48,7 +48,8 @@ Example: `<PortState link={row.current.link} pair={row.current.state} />`
 <style>
 	.port {
 		display: inline-flex;
-		flex-wrap: wrap;
+		flex: none;
+		white-space: nowrap;
 		gap: 0 0.5rem;
 		align-items: center;
 		font-size: 0.93rem;

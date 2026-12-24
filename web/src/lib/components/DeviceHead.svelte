@@ -93,7 +93,10 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 			<b data-testid="organization" title={row.operator}>{row.operator}</b>
 		{/if}
 		<span class="mono whole">{row.address}</span>
-		<span title={[row.site.value, row.region.value].filter(Boolean).join(', ') || null}>
+		<span
+			class="whole place"
+			title={[row.site.value, row.region.value].filter(Boolean).join(', ') || null}
+		>
 			{#if siteId}<a href={devicesHref({ site: siteId })}>{row.site.text}</a>{:else}<ReadingText
 					reading={row.site}
 				/>{/if}
@@ -150,7 +153,8 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		flex-grow: 1;
 	}
 	/* One line where the screen has the room, or a long name in it would push the graphs down.
-	   What does not fit ends in "…", and All facts has the whole. */
+	   The comment gives way first, then the organization and the tags. What does not fit ends in
+	   "…", and All facts has the whole. */
 	@media (min-width: 60rem) {
 		.first,
 		.second {
@@ -160,14 +164,26 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 			flex: none;
 			flex-wrap: nowrap;
 		}
+		.second,
 		.second > * {
-			min-width: 0;
 			overflow: hidden;
-			text-overflow: ellipsis;
 			white-space: nowrap;
+		}
+		.second > * {
+			flex-shrink: 10;
+			min-width: 4rem;
+			text-overflow: ellipsis;
 		}
 		.second > .whole {
 			flex: none;
+			min-width: 0;
+			max-width: 45%;
+		}
+		.second > .place {
+			max-width: 28%;
+		}
+		.second > .comment {
+			flex-shrink: 1000;
 		}
 		/* Inside the line's edge, which would cut an outline around the link. */
 		.second a:focus-visible {

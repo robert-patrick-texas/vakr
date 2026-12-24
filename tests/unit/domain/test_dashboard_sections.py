@@ -25,7 +25,7 @@ from vakr.domain.dashboard_widgets import (
     RankingWidget,
 )
 from vakr.domain.dashboards import MAX_GRAPHS, MAX_ROWS, WIDGET_SCHEMA, page_rows
-from vakr.domain.device_terms import MAX_TERMS, DeviceTerm, TermBy
+from vakr.domain.device_terms import MAX_PATTERNS, MAX_TERMS, DeviceTerm, TermBy
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId, SiteId, new_id
 
@@ -96,7 +96,9 @@ def test_e61_4_every_kind_round_trips_with_every_choice() -> None:
         lambda: make_section(K.NOTE, "x", text="a\u202eb"),
         lambda: make_section(K.SITE_FACTS, "x"),
         lambda: make_section(K.DEVICES, "x", devices=tuple(
-            DeviceTerm(TermBy.PATTERN, f"p{n}") for n in range(MAX_TERMS + 1))),
+            DeviceTerm(TermBy.SITE, new_id(SiteId)) for _ in range(MAX_TERMS + 1))),
+        lambda: make_section(K.DEVICES, "x", devices=tuple(
+            DeviceTerm(TermBy.PATTERN, f"p{n}") for n in range(MAX_PATTERNS + 1))),
         lambda: make_section(K.DEVICES, "x", devices=(DeviceTerm(TermBy.SITE, SITE),
                                                      DeviceTerm(TermBy.SITE, SITE, True))),
         lambda: DeviceTerm(TermBy.SITE, "Dallas"),

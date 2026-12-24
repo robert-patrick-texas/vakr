@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted 2026-12-24 (the owner's decisions; the numbers of E.61 are proposed) |
+| Status | Accepted 2026-12-24 (the owner's decisions; the numbers of E.61 are proposed, from a measurement) |
 | Date | 2026-12-24 |
 | Decides | What a custom page holds, how it is stored, who may change it, and who works out its devices |
 | Requirements | UI-004, DASH-006, DASH-007, DASH-010, DASH-T06, DB-003, META-008, MPOS-008, SEC-006, SEC-018, SEC-019; Appendix E.31 #17, E.61 |

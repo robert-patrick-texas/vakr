@@ -21,8 +21,10 @@ from vakr.domain.dashboard_sections import make_section
 from vakr.domain.device_terms import DeviceTerm, TermBy
 from vakr.domain.enums import CollectorState, IcmpState, SnmpState
 from vakr.inventory.source.bundle import read_bundle
+from vakr.query import catalog_order
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import EVERY_DEVICE, Selector
+from vakr.query.page_sections import section_view
 from vakr.query.section_sites import beside
 
 K, T = SectionKind, TermBy
@@ -335,6 +337,48 @@ def test_e61_14_the_devices_before_and_after_go_by_name() -> None:
     assert around("oak-rtr-01") == ["mesa-rtr-02", None]
     assert around(None) == [None, "elm-sw-01"]
     assert around("old-rtr-01") == ["oak-rtr-01", None]  # a retired one can still be opened
+
+
+def test_dash010_one_answer_reads_the_ports_of_each_device_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """DASH-010, E.61 #13: ten tables of the same devices cost one read of each device.
+
+    Args:
+        monkeypatch: Counts the reads.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    reads: list[Any] = []
+    real = catalog_order.read_interface_states
+
+    def counted(*args: Any) -> Any:
+        """Note the device, then read.
+
+        Args:
+            *args: As for ``read_interface_states``.
+
+        Returns:
+            Any: What it returns.
+
+        Raises:
+            None
+        """
+        reads.append(args[1])
+        return real(*args)
+
+    monkeypatch.setattr(catalog_order, "read_interface_states", counted)
+    basis = PageBasis(kit.overview(), None, kit.collector("east"))
+    for _ in range(10):
+        section_view(basis, make_section(K.INTERFACE_TABLE, "t", which=Which.ALL))
+    assert len(reads) == len(set(reads)) == 3  # the three devices that have ports
+    PageBasis(kit.overview(), None, kit.collector("east")).catalog.interface_list()
+    assert len(reads) == 6  # the next answer reads again: a page is never stale
 
 
 def test_e61_7_a_selector_never_reads_the_kinds_without_a_term_by_kind() -> None:

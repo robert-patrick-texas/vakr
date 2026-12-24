@@ -141,7 +141,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 Guides: [dashboards](operations/dashboards.md), [kiosk](operations/kiosk.md).
 
 - **Built-in dashboards:** overview, rankings, high-priority interfaces, and WAN circuits.
-- **Custom dashboards** that admins build in the web UI from widgets, for example every core uplink on one page. An interface can be pinned to a dashboard from its own page.
+- **Custom pages** that operators and admins make from sections: tables, graphs, plots of devices, a graph for each site, stacked bands of circuits, and notes. A page is about a set of devices, or it is made once and opened for any device. A selection names devices, sites, regions, organizations, kinds, tags, groups, or name patterns such as `*-rtr-*`, each with or without. A copy of a standard page starts with every section of it. The API takes every section now; the web UI's editor adds four kinds of them.
 - **Rankings** of top utilization (95th percentile of the window against capacity) and top errors, 10 to 100 rows. Each row shows its coverage, the interfaces left out and why, and links to CSV and JSON downloads.
 - **Kiosk displays.** A wall screen shows a dashboard, or several in rotation, without anyone signing in. It uses a read-only kiosk token that an admin creates, lists, and revokes (`vakr kiosk`). Tokens expire after 30 days by default.
 
@@ -182,7 +182,7 @@ Guide: [two positions](operations/two-positions.md).
 
 Guides: [users](operations/users.md), [credentials](operations/credentials.md).
 
-- **Local accounts** with three roles. An admin manages accounts, inventory, policies, dashboards, kiosk tokens, rediscovery, and identity reviews. An operator reads everything, sets a device's state, on any device, at any hour, orders interfaces, and writes the comments and tags of devices and interfaces. A viewer, like a kiosk display, reads everything and changes nothing.
+- **Local accounts** with three roles. An admin manages accounts, inventory, policies, kiosk tokens, rediscovery, and identity reviews. An operator reads everything, sets a device's state, on any device, at any hour, orders interfaces, writes the comments and tags of devices and interfaces, and edits custom pages. A viewer, like a kiosk display, reads everything and changes nothing.
 - **Passwords** hashed with Argon2id, at least 15 characters (NIST SP 800-63B), and never accepted as command arguments.
 - **Sessions** end after 30 minutes idle or 12 hours in all. Failed logins are throttled per account and address.
 - **Audit records** of every change, with the operator who made it.

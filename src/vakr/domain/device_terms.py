@@ -32,6 +32,8 @@ from vakr.domain.name_patterns import MAX_PATTERN_LENGTH
 
 MAX_TERMS = 40
 """Terms of one section (Appendix E.61)."""
+MAX_PATTERNS = 10
+"""Name patterns among them: each one is matched against every device (Appendix E.61)."""
 MAX_KIND_LENGTH = 64
 UNKNOWN_KIND = "unknown"
 """The kind of a device whose model vakr has not found in the catalog."""
@@ -107,5 +109,7 @@ def require_terms(terms: object) -> None:
         raise ValidationError(f"a section takes at most {MAX_TERMS} terms", field="devices")
     if not all(isinstance(t, DeviceTerm) for t in terms):
         raise ValidationError("devices must be terms", field="devices")
+    if sum(t.by is TermBy.PATTERN for t in terms) > MAX_PATTERNS:
+        raise ValidationError(f"a section takes at most {MAX_PATTERNS} patterns", field="devices")
     if len({(t.by, t.value) for t in terms}) != len(terms):
         raise ValidationError("a term is given only once", field="devices")

@@ -1,0 +1,107 @@
+"""The answer of a custom page at MVP scale stays within the 2 s of 12.9 (E.61 #13 and #16).
+
+- The fullest page that the limits allow: 24 sections, 1,200 table rows, two rankings;
+  and the same with 22 tables, which is the most work.
+- "Ping over the WAN circuits" for each of 86 sites, in one section.
+
+Appendix E.61 has the numbers of a full day of data, which are measured by hand.
+
+Dependencies:
+    pytest; tests.performance.sqlite_telemetry.history_load, page_load.
+
+Example:
+    $ uv run pytest tests/performance/sqlite_telemetry/test_page_budget.py
+"""
+
+import json
+import time
+from datetime import timedelta
+from pathlib import Path
+
+from tests.contract.contract_dashboards import dashboard
+from tests.performance.sqlite_telemetry.history_load import (
+    build_topology,
+    load_minutes,
+    open_store,
+)
+from tests.performance.sqlite_telemetry.page_load import SITES, page_metadata
+from tests.performance.sqlite_telemetry.tele_workload import START
+from vakr.adapters.sqlite.metadata import sqlite_uow_factory
+from vakr.adapters.sqlite.telemetry import SqliteTelemetry
+from vakr.domain.dashboard_kinds import SectionKind, Which
+from vakr.domain.dashboard_sections import Section, make_section
+from vakr.domain.dashboard_widgets import RankingKind, RankingWidget, Widget
+from vakr.domain.dashboards import MAX_ROWS, MAX_WIDGETS, page_rows
+from vakr.domain.device_terms import DeviceTerm, TermBy
+from vakr.ports.clock import ManualClock
+from vakr.query import OverviewQueries, QuerySettings, to_jsonable
+from vakr.query.dashboards import DashboardQueries
+from vakr.query.section_views import SectionView
+
+BUDGET_S = 2.0
+K = SectionKind
+ROUTERS = (DeviceTerm(TermBy.PATTERN, "*-rtr-*"),)
+
+
+def fullest_page() -> tuple[Widget, ...]:
+    """Return a page at the limit of sections, rows and rankings.
+
+    Args:
+        None
+
+    Returns:
+        tuple[Widget, ...]: 24 sections that ask for 1,200 rows.
+
+    Raises:
+        None
+    """
+    wan: list[Section] = [make_section(K.WAN_CIRCUITS, "w", limit=100) for _ in range(5)]
+    high = [make_section(K.HIGH_PRIORITY, "h", limit=30) for _ in range(5)]
+    plots = [make_section(K.DEVICES, "d", devices=ROUTERS) for _ in range(11)]
+    return (
+        make_section(K.INTERFACE_TABLE, "t", which=Which.ALL, limit=500), *wan, *high, *plots,
+        RankingWidget("u", RankingKind.UTILIZATION, limit=25),
+        RankingWidget("e", RankingKind.ERRORS, limit=25),
+    )  # fmt: skip
+
+
+def test_dash010_the_fullest_page_answers_within_the_budget(tmp_path: Path) -> None:
+    """DASH-010, 12.9: 100 devices and 1,600 interfaces; the answer is built and encoded.
+
+    Args:
+        tmp_path: Directory for the database files.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    full = fullest_page()
+    assert (len(full), page_rows(full)) == (MAX_WIDGETS, MAX_ROWS)
+    sites = make_section(K.SITE_GRAPHS, "s", look="ping_wan", devices=ROUTERS, limit=100)
+    topo = build_topology(21)
+    store, telemetry = open_store(tmp_path)
+    inventory = page_metadata(topo, tmp_path)
+    try:
+        load_minutes(SqliteTelemetry(store), topo, 16)
+        clock, settings = ManualClock(START + timedelta(minutes=16)), QuerySettings(timezone="UTC")
+        metadata = sqlite_uow_factory(inventory)
+        queries = DashboardQueries(
+            metadata, OverviewQueries(metadata, telemetry, settings, clock), clock
+        )
+        tables = [make_section(K.INTERFACE_TABLE, "t", which=Which.ALL, limit=52)] * 22
+        for page in (full, (*tables, *full[-2:]), (sites,)):
+            started = time.perf_counter()
+            view = queries.resolve(dashboard(widgets=page))
+            json.dumps(to_jsonable(view))
+            elapsed = time.perf_counter() - started
+            assert elapsed < BUDGET_S, f"{len(page)} sections took {elapsed:.2f} s"
+    finally:
+        inventory.close()
+        store.close()
+    (found,) = view.widgets
+    assert isinstance(found, SectionView)
+    assert (len(found.sites), found.total) == (SITES, SITES)
+    assert all(s.circuits_total >= len(s.circuits) for s in found.sites)
+    assert view.telemetry.value == "ok"

@@ -32,6 +32,7 @@ Example:
 """
 
 from collections.abc import Callable, Sequence
+from copy import copy
 from dataclasses import replace
 
 from vakr.domain.checks import require_int
@@ -47,6 +48,7 @@ from vakr.query.catalog_order import (
     OK,
     InterfaceListRequest,
     InterfaceSort,
+    SeenStates,
     check_text,
     list_rows,
     matches_text,
@@ -109,6 +111,27 @@ class CatalogQueries:
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
         self._index = index or IndexCache(metadata, self._settings)
+        self._seen: SeenStates | None = None
+
+    def for_one_answer(self) -> CatalogQueries:
+        """Return the same service for one answer of many lists (E.61 #13).
+
+        Its lists read the ports of each device once, so the sections of one page never show
+        two readings of one port, and ten sections cost little more than one. Use it for one
+        answer only: it never reads a device again.
+
+        Args:
+            None
+
+        Returns:
+            CatalogQueries: The service, with a memory of its own.
+
+        Raises:
+            None
+        """
+        one = copy(self)
+        one._seen = {}
+        return one
 
     def interface_list(self, request: InterfaceListRequest | None = None) -> InterfaceListView:
         """Return one page of the interface list across every device (12.5).
@@ -136,7 +159,7 @@ class CatalogQueries:
             request.sort,
             request.offset,
             request.limit,
-            list_rows(self._telemetry, collector, now, self._settings),
+            list_rows(self._telemetry, collector, now, self._settings, self._seen),
         )
         end = request.offset + len(rows)
         return InterfaceListView(
@@ -240,7 +263,8 @@ class CatalogQueries:
         by_id = {i.id: i for i in index.interfaces}
         collector = pick_collector(index.collectors, collector_id, self._settings.local_collector)
         live = [by_id[i] for i in ids if i in by_id and not _retired(index, by_id[i])]
-        reader = list_rows(self._telemetry, collector, self._clock.now_utc(), self._settings)
+        now = self._clock.now_utc()
+        reader = list_rows(self._telemetry, collector, now, self._settings, self._seen)
         rows, telemetry = reader(index, live) if live else ([], OK)
         found = {r.ref.interface_id: r for r in rows}
         entries = tuple(

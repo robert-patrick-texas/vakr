@@ -3717,7 +3717,7 @@ Statuses: `Not started`, `In progress`, `Implemented`, `Verified`, `Deferred-app
 | ADR-038 | Observed hardware (ENTITY-MIB serial numbers and models), a copy of hirdir's catalog, a device's form (stack, cluster), and object sets matched by model and form ([ADR-038](docs/adr/ADR-038-observed-hardware-and-object-sets.md)) | Accepted 2026-12-17 (the Architect). Phase 1a, vakr alone, is built (Appendix E.46); phase 1b, the catalog and the model recognized, is built in part (Appendix E.47) |
 | ADR-039 | One master time zone for the whole application, as in hirdir and sunstone: `time.timezone`, `America/New_York` by default; every shown time and every file name in it, named; storage, the API, and machine output in UTC ([ADR-039](docs/adr/ADR-039-master-time-zone.md)) | Accepted 2026-12-10 (the Architect's decision) |
 | ADR-040 | Device state as a running status: vakr's own state open on every device, the source's state a second layer, state in two parts (what is polled, a Maintenance mark), and the roles viewer, operator and admin ([ADR-040](docs/adr/ADR-040-device-state-runtime.md)) | Accepted 2026-12-17 (the Architect's decision) |
-| ADR-041 | Custom pages from the sections of the standard pages: a dashboard record with widget schema 4, pages for a set of devices or for any device, selections worked out by the server, and operators as their makers ([ADR-041](docs/adr/ADR-041-custom-pages.md)) | Accepted 2026-12-24 (the numbers of E.61 are proposed) |
+| ADR-041 | Custom pages from the sections of the standard pages: a dashboard record with widget schema 4, pages for a set of devices or for any device, selections worked out by the server, and operators as their makers ([ADR-041](docs/adr/ADR-041-custom-pages.md)) | Accepted 2026-12-24 (the numbers of E.61 are proposed, from a measurement) |
 
 ## Appendix D. Recommended first implementation milestone
 
@@ -6130,8 +6130,8 @@ This round lets operators make pages from every section of the standard pages (A
 |---|---|---|
 | Sections of one page | 24, of which at most 2 rankings | Twice E.31's 12: a copy of a standard page has 10, and a person adds to it (#5) |
 | Table rows that one answer of a page carries | 1,200 | What 12 widgets of 100 rows could ask before, so every stored dashboard still fits (#5) |
-| Graphs of one page | 240 | Two for each of 100 sites, and room for others (#6) |
-| Terms of one selection | 40 | #7 |
+| Graphs of one page | 240 | Two for each of 100 sites, and room for others (#6); a page asks only for those in sight (#16) |
+| Terms of one selection | 40, of which at most 10 name patterns | #7; a pattern is matched against every device (#8) |
 | A name pattern | 1 to 64 characters | A device's name is seldom longer (#8) |
 | Devices that a section names | 500, with the total | One page of the device list (E.19) (#13) |
 | Interfaces chosen one by one in a section | 1 to 50 | A pinned widget's (E.31) (#9) |
@@ -6156,7 +6156,7 @@ This round lets operators make pages from every section of the standard pages (A
 **Which devices, interfaces and collector** (#7 to #12; DASH-006, SEC-019, META-014, META-016, MPOS-008).
 
 7. **A selection is a list of terms, each with or without.** A term names a device, a site, a region (with every region inside it), an organization, a tag, a group, a kind, or a name pattern. A device is chosen when a "with" term covers it and no "without" term does. A list with no "with" term starts from every device, so an empty list means every device. Retired devices are never chosen. An organization is named by its key in hirdir, because vakr keeps no record of its own for one.
-8. **A pattern is matched in a bounded number of steps.** `*` is any run of characters and `?` is one. The pattern covers the whole name, without regard to case, in one Unicode form. It never becomes a regular expression (SEC-019): one whole number holds every place that the match can have reached, and each character of the name moves it once.
+8. **A pattern is matched in a bounded number of steps.** `*` is any run of characters and `?` is one. The pattern covers the whole name, without regard to case, in one Unicode form. It never becomes a regular expression (SEC-019): one whole number holds every place that the match can have reached, and each character of the name moves it once. One pattern over 5,000 device names of 34 characters took 30 ms.
 9. **Which interfaces:** `wan`; `wan_sticky`; `watched` (High priority, Primary, WAN and sticky, as E.56 #3 has it); `all`; or `chosen` one by one. On a page for any device they are the interfaces of that device. On a page for a set they are those of the selection. An Ignored interface is never shown, because vakr has no values of it (E.45 #18). A chosen interface that is retired, gone, or on another device than the page's is left out, and a note says how many.
 10. **A kind of device is the type of the model that vakr recognizes** in the catalog (E.47), such as `router`. A device whose model is not known has the kind `unknown`. It is never guessed from the name.
 11. **A graph for each site** stands for the site by one of the chosen devices there. The sites come worst first, by the status of that device. `ping_wan` also names the WAN circuits of the site, whatever device they are on.
@@ -6164,10 +6164,28 @@ This round lets operators make pages from every section of the standard pages (A
 
 **The answer of a page** (#13 to #16; DASH-010, DASH-T06).
 
-13. **`GET /dashboards/{uuid}/view` works a page out in one bounded answer.** Tables carry their rows with current values, as before. A section of graphs or a plot carries what to read: its devices, its interfaces, its sites and its collectors. The page then asks the history and latency routes.
+13. **`GET /dashboards/{uuid}/view` works a page out in one bounded answer.** Tables carry their rows with current values, as before. A section of graphs or a plot carries what to read: its devices, its interfaces, its sites and its collectors. The page then asks the history and latency routes. One answer judges every device once and reads the ports of each device once, whatever the number of sections. Before, each section read them again.
 14. **A page for any device names the device before it and after it,** in the natural order of their names, retired ones left out. Without a device the answer has `device: null`, and `next` is the first one, so the page can ask which device to open.
 15. **The answer says which collectors give data,** with the reason for one that does not. A collector gives data while its own health report is fresh and does not say that it is unavailable.
-16. **What the first view may ask:** see the table of measurements below.
+16. **What the first view may ask:** one `view`; then, for the graphs in sight alone, one request for the ping of up to 24 devices and two for the traffic of up to 12 interfaces each (E.52 #18). No more than four requests run at one time. A graph out of sight neither asks nor refreshes. So a page with two graphs for each of 86 sites costs at first what a page of a few graphs costs.
+
+The limits come from a measurement on 2026-12-24, on the development host while other work ran on it: 100 devices at 86 sites, 1,600 interfaces, two collectors, one full day of data, SQLite for both stores. The answer was worked out and encoded ten times; the budget of 12.9 is 2 s.
+
+| Page or read | Median | Slowest | Size |
+|---|---|---|---|
+| 12 widgets of before, 10 with 100 rows and 2 rankings; each section read its devices again | 2,223 ms | 2,367 ms | 1,712 KiB |
+| The same page now | 648 ms | 797 ms | 1,712 KiB |
+| 24 sections: 1,200 rows and 2 rankings | 648 ms | 746 ms | 2,107 KiB |
+| 24 sections: 22 tables of 52 rows and 2 rankings, the most work that the limits allow | 730 ms | 1,000 ms | 1,958 KiB |
+| Copy of the overview | 234 ms | 278 ms | 128 KiB |
+| Copy of a site, copy of the device page | 100 ms, 96 ms | 146 ms, 141 ms | 11 KiB, 37 KiB |
+| Ping and WAN circuits of 24 sites, in one section | 218 ms | 267 ms | 188 KiB |
+| The same for all 86 sites | 352 ms | 372 ms | 549 KiB |
+| The ping of one device, 24 h at 300 points, both collectors | 37 ms | 39 ms | |
+| The ping of 24 devices, one after another | 411 ms | 544 ms | |
+| The traffic of 12 interfaces, 24 h at 120 points | 65 ms | 110 ms | |
+
+`tests/performance/sqlite_telemetry/test_page_budget.py` holds the three heaviest pages to the 2 s on 16 minutes of data. Not measured: the browser with 240 graphs, and more than 100 devices.
 
 **Rights, copies and the editor's helpers** (#17 to #20; SEC-006, SEC-018, META-008; replaces "admin" in E.31 #17).
 

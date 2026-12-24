@@ -11,6 +11,7 @@ have reached. Each character of the name moves it once, so a name of n character
 takes n steps, whatever the pattern says.
 
 Dependencies:
+    re: Cuts a pattern at its two signs; no pattern is ever compiled.
     vakr.domain.errors, hidden: The refusal, and one stored form for names.
 
 Safety:
@@ -21,6 +22,8 @@ Example:
     >>> routers.matches("mesa-rtr-01"), routers.matches("mesa-rtr-011")
     (True, False)
 """
+
+import re
 
 from vakr.domain.errors import ValidationError
 from vakr.domain.hidden import require_typed_name, same_form
@@ -69,7 +72,7 @@ def require_pattern(text: object, field: str) -> str:
 class NamePattern:
     """One pattern, ready to match many names."""
 
-    __slots__ = ("_any", "_chars", "_end", "_star", "_start")
+    __slots__ = ("_any", "_chars", "_end", "_part", "_star", "_start")
 
     def __init__(self, text: str) -> None:
         """Turn a pattern into the masks that a match needs.
@@ -90,6 +93,8 @@ class NamePattern:
         for char in _fold(text):
             if char != "*" or places[-1:] != ["*"]:
                 places.append(char)
+        # the longest plain part: a name without it can't match, and Python finds it fast
+        self._part = max(re.split(r"[*?]", "".join(places)), key=len)
         self._star = sum(1 << i for i, c in enumerate(places) if c == "*")
         self._any = sum(1 << i for i, c in enumerate(places) if c == "?")
         self._chars: dict[str, int] = {}
@@ -111,8 +116,10 @@ class NamePattern:
         Raises:
             None
         """
-        at = self._start
-        for char in _fold(name):
+        folded, at = _fold(name), self._start
+        if self._part not in folded:
+            return False
+        for char in folded:
             at = (at & self._chars.get(char, self._any)) << 1 | at & self._star
             at |= (at & self._star) << 1
             if not at:

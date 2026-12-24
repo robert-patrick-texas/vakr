@@ -30,7 +30,7 @@ from enum import StrEnum
 from vakr.domain.catalog import Collector
 from vakr.domain.checks import require_int
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import CollectorId, InterfaceId
+from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import CurrentInterfaceState
@@ -50,6 +50,10 @@ OK = Reading("ok", "ok")
 type RowReader = Callable[
     [CatalogIndex, Sequence[Interface]], tuple[list[InterfaceListRow], Reading]
 ]
+type SeenStates = dict[
+    tuple[CollectorId, DeviceId], tuple[dict[InterfaceId, CurrentInterfaceState], str | None]
+]
+"""The current samples of some devices from some positions, or why they can't be read."""
 
 
 class InterfaceSort(StrEnum):
@@ -66,6 +70,7 @@ def list_rows(
     collector: Collector | None,
     now: datetime,
     settings: QuerySettings,
+    seen: SeenStates | None = None,
 ) -> RowReader:
     """Return a reader of list rows with one position's current values.
 
@@ -74,6 +79,7 @@ def list_rows(
         collector: The position, or ``None`` when none exists.
         now: Reference time (UTC).
         settings: Bounds.
+        seen: What one answer has read already, so that its lists read each device once.
 
     Returns:
         RowReader: Builds rows for given interfaces, plus the telemetry reading.
@@ -81,6 +87,7 @@ def list_rows(
     Raises:
         None
     """
+    known = {} if seen is None else seen
 
     def read(
         index: CatalogIndex, interfaces: Sequence[Interface]
@@ -102,9 +109,12 @@ def list_rows(
         for device_id in dict.fromkeys(i.device_id for i in interfaces):
             if problem or collector is None:
                 break
-            found, problem = read_interface_states(
-                telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
-            )
+            key = (collector.id, device_id)
+            if key not in known:
+                known[key] = read_interface_states(
+                    telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
+                )
+            found, problem = known[key]
             states.update(found)
         current = page_rows(PageRead(telemetry, collector, now, settings, problem), interfaces,
                             index.devices, states)  # fmt: skip

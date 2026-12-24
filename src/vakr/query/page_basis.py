@@ -1,7 +1,8 @@
 """What every section of one answer of a custom page reads, each thing once (ADR-041, E.61 #13).
 
-One ``PageBasis`` serves one answer. It judges every device once and reads the inventory
-once, whatever the number of sections. It also says which collectors give data now.
+One ``PageBasis`` serves one answer. It judges every device once, reads the inventory once,
+and reads the ports of each device once, whatever the number of sections. It also says which
+collectors give data now.
 
 Dependencies:
     vakr.query.overview, page_devices, section_views: Services and views.
@@ -53,7 +54,7 @@ class PageBasis:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        self.catalog = overview.catalog
+        self.catalog = overview.catalog.for_one_answer()
         self.device = device
         self.about = about
         self.collector_id = collector_id

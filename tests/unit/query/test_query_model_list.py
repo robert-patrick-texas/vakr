@@ -25,6 +25,7 @@ from tests.unit.query.hardware_testkit import count_reads, declared_stack, store
 from tests.unit.query.query_testkit import Fleet
 from vakr.domain.enums import DeviceForm
 from vakr.domain.errors import StorageError
+from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.model_catalog import ModelCatalog
 from vakr.domain.source import HIRDIR, FromSource
 from vakr.domain.users import Role
@@ -134,6 +135,26 @@ def test_e49_the_list_shows_the_recognized_model_read_once(monkeypatch: pytest.M
     assert found is not None
     assert (rows["new1"].observed_catalog_entry_hid, found.value, found.reason) == (
         None, None, "not read yet")  # fmt: skip
+
+
+def test_e62_13_the_list_gives_the_kind_of_each_device() -> None:
+    """E.62 #13, E.60 #17: the type that vakr recognizes, else hirdir's, else none; no guess.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, _ = _fleet()
+    said = FromSource("fw1", hardware=DeclaredHardware(type="firewall"))
+    fleet.device("fw1", managed_by=HIRDIR, from_source=said)
+    rows = {r.name: r.kind for r in fleet.queries().device_list(DeviceListRequest()).rows}
+    assert rows == {"st1": "switch", "rtr1": "router", "blank1": "switch", "fw1": "firewall",
+                    "new1": None}  # fmt: skip
 
 
 def test_e49_the_list_filters_by_the_recognized_model() -> None:

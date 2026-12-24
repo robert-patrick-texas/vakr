@@ -3399,6 +3399,8 @@ export interface components {
          *         observed_catalog_entry_hid: That model's catalog entry, else ``None``.
          *         place: Its number in our order of its site's devices, if any (E.60).
          *         key_device: It is a key device of its site (E.60).
+         *         kind: The type of its model, such as ``switch`` (E.60 #17, E.62 #13); ``None`` where
+         *             nobody knows it.
          */
         DeviceRow: {
             /** Address */
@@ -3423,6 +3425,8 @@ export interface components {
              * @default false
              */
             key_device: boolean;
+            /** Kind */
+            kind?: string | null;
             last_poll: components["schemas"]["Reading"];
             latency: components["schemas"]["Reading"];
             loss: components["schemas"]["Reading"];

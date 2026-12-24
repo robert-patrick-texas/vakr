@@ -1694,7 +1694,9 @@ Authenticated navigation shall include:
 
 The bar also holds the theme menu (UI-018).
 
-A global search shall match device name/address/UUID, interface name/alias/description, site, carrier, circuit ID, tag, and group. A UUID matches only when it is typed whole (Appendix E.54). Search results are permission filtered.
+A global search shall match device name/address/UUID, interface name/alias/description, site, carrier, circuit ID, tag, and group. A UUID matches only when it is typed whole (Appendix E.54). Search results are permission filtered. A search with one hit opens it.
+
+Each site has a page. The pages of a site, a device and an interface start with their place (region, site, device, interface) as links, and Previous and Next go through the list that a person came from (Appendix E.62).
 
 ### 12.2 Overview dashboard
 
@@ -1707,7 +1709,9 @@ The authenticated default overview shall contain:
 5. Top errors for the selected window.
 6. Collector/spool/database health.
 7. Recent events: devices and watched ports that went down or came back (E.56), restarts, rediscoveries, identity reviews, and telemetry loss.
-8. Quick filters for carrier, WAN, site, tag, and group.
+8. Quick filters for carrier, WAN, site, tag, and group, under **Browse**.
+
+It has two views of the devices, with a switch: the devices in trouble by name, and squares by site (Appendix E.62).
 
 Widgets shall link to filtered detail views when the user is authorized.
 
@@ -4576,7 +4580,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | TypeScript | 6.0.3 | decision 9 |
 | Kiosk `refresh` | each dashboard's own interval above | 15 s to 1 h, whole seconds; outside it the display shows an error (decision 14) |
 | Kiosk `window` (overview, rankings) | `15m` | `15m`, `1h`, `6h`, `24h` (E.28) |
-| Kiosk reads per refresh | overview, high priority, WAN: 1; rankings: 2 | DASH-T06; the high-priority page shows the first 100 interfaces, the WAN page the API's first page, rankings 10 rows each |
+| Kiosk reads per refresh | high priority, WAN: 1; overview (E.62 #27), rankings: 2 | DASH-T06; the high-priority page shows the first 100 interfaces, the WAN page the API's first page, rankings 10 rows each |
 | Rotation `every` (time each dashboard is shown) | 60 s | 15 s to 1 h, whole seconds (decision 15) |
 | Rotation `pages` | none; required | 2 to 8 names of `overview`, `high-priority`, `wan`, `rankings`, or `dashboard:<uuid>` (decision 17), comma-separated; repeats allowed, so a dashboard can be shown more often; an unknown name is a full-screen error |
 | Rotation read-ahead | 5 s before a switch | the next dashboard's reads, made early instead of at the switch: no extra requests |
@@ -6427,3 +6431,73 @@ Three pages were over the budget while each section read for itself: the 12 widg
 19. **A template has every section of its page.** So `head`, `graph_numbers`, `hardware`, `discovery` and `site_facts` are kinds too, and the template of a device has a second table for the Ignored interfaces. A test holds each template to the list of its own page. A template of the overview has the devices in trouble by name and the squares of all, because that page has both views.
 20. **Two helpers for the editor.** `GET /dashboards/choices?q=` finds the terms that fit a text, each with its name and the number of devices that it covers. `POST /dashboards/preview` works out a page that is not saved, with the same checks and the same answer as `view`. It stores nothing, so it is not audited.
 21. **A page that this release cannot read hides no other** (DASH-007). A newer release may have saved it, or the row may be damaged. The list names it with `problem`, the reason, and without a count of sections. Reading it alone, changing it and deleting it fail as before. Releases before this one fail the whole list. They never meet a page of schema 4 all the same: this release ships with metadata migration 0024 (E.60). An older peer refuses the whole copy until it is updated (E.13), and an older release refuses the database.
+
+### E.62 The overview, one site, and values changed in place
+
+This round gives the overview two views, gives each site a page, and lets operators arrange lists and write notes where they stand. Every value, control and link that a page had is still on it, in sight or in a part that opens. The decisions: the overview (#1 to #7), one site (#8 to #14), our order by hand (#15 to #18), places as links (#19 to #22), values in place (#23 to #25), and the wall (#26 and #27). It adds no option and no migration, and one field to the API (#13).
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Devices of one site with the same fault that make one line | 3 or more | One site, perhaps one cause (#2) |
+| Lines of **Names** at first | 24, then 24 more at each press | The devices that one request for history names (E.60 #10) (#3) |
+| Step of the 24-hour strip | 15 minutes, 96 steps | A step is 2 px wide in a list (#3) |
+| Sizes of a site | fewer than 12 devices; 12 to 60; more than 60 | "Fewer than a dozen", "several dozen" and "hundreds" in the owner's words of 2026-12-24 (#4) |
+| Sites in trouble drawn as a tile at first | 12, then 12 more at each press | Each tile of up to 60 devices asks once for their names (#5) |
+| Devices of one kind drawn as squares at a site with more than 60 | 8; with more, their number | A tile stays three or four lines high (#4) |
+| A square, with the space around it | 24 px | The least size of a target (WCAG 2.5.8) (#6) |
+| The board at 86 sites, 2,600 devices and five sites in trouble | Ends within the first 640 px at 1351 px; drawn in under 200 ms | The first window of a laptop (E.58 #1) (#4) |
+| Rows of WAN circuits and of High-priority interfaces at first | 5; one press shows the rest of the 25 | The blocks below them stay near (#7) |
+| Devices of a site in one list | up to 30 | With more, the list folds (#10) |
+| Devices of one kind with one fault that make one line at such a site | more than 5 | "171 switches Down" says more than 171 rows (#10) |
+| Devices that an open line shows | 25, then 25 more at each press | About one window (#10) |
+| Devices that the page of a site reads | 2,000, in pages of 500 | Four requests; the page says when there are more (#9) |
+| Interfaces beside a chosen device | 4 | The rest is one press away (#11) |
+| The step between two numbers of our order | 10 | A device moved later often fits between two (#16) |
+| Places in an arranged list | 600 devices of a site; 1,000 interfaces of a device | The bounds of the two requests (E.60 #21, E.49 #12) (#16) |
+| Rows shown while a list is arranged | 40, then 40 more at each press | Each row has five controls (#15) |
+| Names that **Previous** and **Next** go through | 500 | One page of a list (E.19) (#21) |
+
+**The overview** (#1 to #7; UI-008, UI-009, UI-014, 12.2; the owner, 2026-12-24).
+
+1. **Two views, with a switch on the page:** **Names** (at first) and **Squares**. The address holds the view (`view=names` or `view=squares`), so a link shows what its sender saw. With none in the address, the browser's last choice counts, as in E.59 #2. The switch changes one block; every other block stands under both.
+2. **Names lists the devices in trouble by name,** the worst first: the state in few words (E.59 #5), the device, its site, the loss and the delay as each collector sees them, since when, and the last 24 hours as a strip. Three or more devices of one site with the same fault are one line, such as "8 devices, Down", which opens. Devices that are Unknown for one reason, such as a collector in trouble, are one line over all sites, and stand last: that says nothing of the devices (invariant 2). The lines come from `GET /site-summaries`, which names at most 12 devices for each site. So one site with 171 switches down never pushes another site out of the list. Where a site has more than the names, the line says how many more, and opens the site.
+3. **The strip has one bar for each collector,** never joined (MPOS-008), with the five states, shapes and words of E.58 #4. Loss and delay come from `GET /latency` for the devices in sight. Without them a row says "—" and why, never 0. Since when is given for a device that is Down (E.56 #11); for another state nobody knows it, and the cell says so.
+4. **Squares shows the network by site,** each site as large as its trouble. A site with no trouble is one square, in a row with the sites of its size. A site in trouble has a tile. With up to 60 devices, the tile has a square for each device: a large one in trouble, a small one for the others. With more, it has one bar for the whole site and then a line for each kind in trouble, with its devices as squares, or their number when there are more than 8. The site with the most devices Down comes first.
+5. **One read draws the board:** `GET /site-summaries`. A tile of up to 60 devices also asks `GET /devices` once for the names of its site, and again only when the trouble there changes. At most 12 tiles are drawn at first.
+6. **Every square has a sign and a name** (UI-011). The sign is the API's icon, so no state is told by its color alone. The name, the state and the reason are what a screen reader hears, and they stand in one line above the board for the square under the pointer or the keyboard. A tile is one stop of the Tab key, and so is a row of sites without trouble. The arrow keys go from square to square; Home and End go to the first and the last. A square opens its device or its site.
+7. **Every block of before is there:** the counts by state, in one strip, with the counts of fresh, stale and never observed devices; the High-priority interfaces and the WAN circuits; the top use and errors with their windows; the recent events; the collectors, the spool and the databases; and the quick filters, now under **Browse**, which opens. `GET /overview` gives its WAN circuits as the WAN page has them: down first, then the fullest (E.59 #8). The table of vakr's health gives a missing value its reason in a line of its own, so that it no longer scrolls sideways.
+
+**One site** (#8 to #14; UI-009, 12.1; the owner, 2026-12-24).
+
+8. **Each site has a page,** `/sites/{uuid}`, for everybody who is signed in: the name with the worst state in words, the region, the code, the organizations that hirdir gives its devices, and the local time in the site's time zone; the links to its record in hirdir, and to its devices and interfaces as lists. **Its WAN circuits stand first.** A site that has none, or whose devices nobody polls, says so in words. vakr has no address of sunstone, so it has no link there.
+9. **The devices stand in two views, with a switch:** **Split** (at first) has the list at the left and the chosen device at the right. **Rows** is a table in which a press opens a device in its place. The address holds the view, the order and the chosen device; the browser keeps the view. The page reads the site's devices from `GET /devices`, in pages of 500, and says when there are more than 2,000.
+10. **A site with more than 30 devices is folded.** First come the devices in trouble. More than five of one kind with the same fault are one line, which opens. The key devices with no trouble follow, and then one closed line for each kind. An open line shows 25 devices at a time. **Find** looks through all of the site's devices and opens every line with a hit. A line that is closed says how many it holds and that none of them is in trouble, so nothing is hidden without a word.
+11. **Beside a chosen device** stand its state and since when, its address, kind, tags and comment, a ping strip for each collector, the delay graph of 24 hours, and its first interfaces in the order of E.42 #4. **Open device** goes to its page.
+12. **Three orders:** **Worst first** (at first), **Our order** and **Name**. Worst first is the API's order (E.60 #23), so our order decides among equals. **The list keeps its order while a person is in it:** while the pointer is over the list or the keyboard is in it, a refresh changes the values and moves no row. A line says that the order is held, and the new order comes when the person leaves.
+13. **`GET /devices` gives each device its `kind`,** by the rule of E.60 #17, for the page of a site groups by it. It is `null` where nobody knows it, and the page then says "Kind not known". The list reads the hardware for its columns already (E.49 #1), so it costs no read.
+14. **The state is narrow in these lists** (E.59 #5): "✖ Down" in red; for a degraded device the triangle with its reason. The device's name has the room.
+
+**Our order by hand** (#15 to #18; UI-005, LIFE-007, SEC-018; the owner, 2026-12-24).
+
+15. **One control arranges every list.** **Arrange** gives each row a handle to drag, **Up**, **Down** and **Move to place**. On the handle, Space or Enter lifts the row, the arrow keys move it, Space or Enter puts it down, and Escape puts it back. Each step is said aloud. A row moves only inside its group: the key devices or the others at a site; at a device, the interfaces of one tier, with the sticky ones and the WAN circuits as groups of their own (E.42 #4), because a number orders nothing else. At a site a star marks a key device.
+16. **A move is saved at once, in one request, all or nothing, with Undo.** The page sends the numbers that must change and no others: a number between its two neighbors where there is one, else new numbers from the first place on in steps of 10. A row behind the last number needs none, for the rest follow by name. **Undo** puts the numbers of before back, under the same check. The number stays what is stored; nobody types it on the page any more (replaces E.49 #14 and the page's half of E.59 #14).
+17. **The request names what the page showed** (`seen`; E.56 #18, E.60 #21). When somebody else changed one of those numbers, nothing changes. The page names the rows, reads the order again and shows theirs. The move is then made again, with both in sight. Any other refusal, such as that of `inventory.toml` or of a peer, is shown with its reason, and the row goes back.
+18. **In a list that is sorted another way the control is off and says why,** and offers to show our order. A list by name or by trouble has no place that a person could mean.
+
+**Places are links** (#19 to #22; UI-009, UI-017, 12.1; the owner, 2026-12-24).
+
+19. **The page of a site, a device and an interface starts with its place:** region, site, device, interface, each a link. A region leads to the page **Sites**, at that region. The links to the lists of a site or a region stand on their pages.
+20. **The time range goes along:** a link from one of these pages to another keeps `range`, or `start` and `end`.
+21. **Previous and Next go through the list that a person came from,** in its order, and name it: "Worst first at Dallas DC1, 3 of 47". The list is noted in the browser's tab when a row of it is opened, and nothing is sent to vakr. A page that was opened another way has no such list, and no such buttons.
+22. **A search with one hit opens it,** in the place of the page of results, so **Back** leads to where the search began. A site opens its own page. Several hits, or a kind with more hits than shown, are listed as before.
+
+**Values in place** (#23 to #25; META-007, META-013, SEC-006, DB-003, UI-011; the owner, 2026-12-24).
+
+23. **The comment and the tags of a device and of an interface are changed where they stand,** by operators and admins (E.56 #15). A press on the value opens a box. Enter saves, and so does leaving the box; Escape leaves the value as it was. A value that was not changed sends nothing. After a save the page says so, with **Undo**.
+24. **A refusal stays at the value, with the text that was typed.** The reason stands under the box, and the box stays open.
+25. **An old record says so** (DB-003). When somebody else changed the record in the meantime, nothing is saved. The page reads it again and shows their value beside what was typed; Enter then saves over it, as a choice made with both in sight. The forms stay for everything else.
+
+**The wall** (#26 and #27; UI-013, DASH-T06; amends E.31).
+
+26. **The overview on a wall is one screen,** from 1366 x 768 up, and never scrolls: the counts; the names of the devices in trouble, or the squares with `view=squares` in the address; the WAN circuits, the High-priority interfaces, the top use and errors, the events, and the health of vakr. Each block shows as many rows as fit, the worst first, and says how many more there are. The other displays (WAN, High priority, Rankings) have the whole lists.
+27. **It reads two answers for each refresh,** the overview and the sites at a glance, where it read one. The strips and the delays are left out there, for they would add two more.

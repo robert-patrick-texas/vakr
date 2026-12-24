@@ -28,7 +28,7 @@ Example:
     ()
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 from uuid import UUID
@@ -102,9 +102,30 @@ def _read(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow], catalo
     return {r.device_id: device_hardware(found.get(r.device_id, {})) for r in rows}, index
 
 
+def _types(seen: Mapping[DeviceId, DeviceHardware], index: ModelIndex | None
+           ) -> dict[DeviceId, str]:  # fmt: skip
+    """Name the type of each recognized model, such as ``switch`` (E.60 #17).
+
+    Args:
+        seen: The derived hardware by device.
+        index: The catalog, indexed; ``None`` while this process has read no copy.
+
+    Returns:
+        dict[DeviceId, str]: The types; a device without a recognized model, or whose model
+        has no type, is left out.
+
+    Raises:
+        None
+    """
+    if index is None:
+        return {}
+    found = ((key, recognized(index, hardware).entry) for key, hardware in seen.items())
+    return {key: entry.type for key, entry in found if entry is not None and entry.type}
+
+
 def with_observed(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],
                   catalog: CatalogWatch) -> tuple[DeviceRow, ...]:  # fmt: skip
-    """Add the hardware columns to a page of rows: one read of the sets, one index.
+    """Add the hardware columns and the kind to a page of rows: one read of the sets, one index.
 
     Args:
         metadata: Opens a metadata unit of work; only reads are made.
@@ -120,7 +141,9 @@ def with_observed(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow]
     if not rows:
         return ()
     seen, index = _read(metadata, rows, catalog)
-    return tuple(replace(r, **observed_readings(seen[r.device_id], index)) for r in rows)
+    types = _types(seen, index)
+    return tuple(replace(r, **observed_readings(seen[r.device_id], index),
+                         kind=types.get(r.device_id) or r.kind) for r in rows)  # fmt: skip
 
 
 def types_seen(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],
@@ -141,11 +164,7 @@ def types_seen(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],
     """
     if not rows:
         return {}
-    seen, index = _read(metadata, rows, catalog)
-    if index is None:
-        return {}
-    found = ((key, recognized(index, hardware).entry) for key, hardware in seen.items())
-    return {key: entry.type for key, entry in found if entry is not None and entry.type}
+    return _types(*_read(metadata, rows, catalog))
 
 
 def of_model(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],

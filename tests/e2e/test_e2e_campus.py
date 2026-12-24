@@ -10,6 +10,7 @@ Example:
     $ uv run pytest tests/e2e/test_e2e_campus.py
 """
 
+from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
@@ -98,3 +99,44 @@ def test_e60_both_collectors_give_data_and_know_what_is_usual(campus: tuple[Inst
         assert one["usual_delay_ms"] == pytest.approx(1.2)
         assert one["delay_ms"] > 250
         assert one["far"] is not None
+
+
+def test_e62_7_the_overview_has_the_wan_page_s_order(campus: tuple[Install, Any]) -> None:
+    """E.62 #7, E.59 #8: down first, then the fullest, as on the WAN page.
+
+    Args:
+        campus: The install and client.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _, client = campus
+    wan = client.get("/api/v1/wan-circuits", params={"sort": "attention_utilization"}).json()
+    names = [r["ref"]["carrier_circuit_id"] for r in wan["rows"]]
+    assert len(names) == 5
+    overview = client.get("/api/v1/overview").json()["wan"]["rows"]
+    assert [r["ref"]["carrier_circuit_id"] for r in overview] == names
+
+
+def test_e62_13_the_device_list_gives_each_kind(campus: tuple[Install, Any]) -> None:
+    """E.62 #13: the kind of each device of a site, as the sites at a glance count them.
+
+    Args:
+        campus: The install and client.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    install, client = campus
+    site = install.seeded.labels["sites"]["Houston Campus"]
+    rows = client.get("/api/v1/devices", params={"site": site, "limit": 500}).json()["rows"]
+    assert Counter(r["kind"] for r in rows) == {
+        "switch": 38, "router": 2, "firewall": 1, "wireless-controller": 6}  # fmt: skip
+    other = client.get("/api/v1/devices", params={"search": "core1"}).json()["rows"]
+    assert [r["kind"] for r in other] == [None]

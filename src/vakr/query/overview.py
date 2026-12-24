@@ -37,12 +37,15 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
+from vakr.query.catalog_order import InterfaceListRequest
+from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.delays import DelayQueries
 from vakr.query.device_order import ordered
 from vakr.query.device_scope import DeviceScope, Judged, Selection
 from vakr.query.event_read import EventRead
 from vakr.query.hardware_rows import of_model, types_seen
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
+from vakr.query.interface_sorts import InterfaceSort
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators
 from vakr.query.overview_events import events
 from vakr.query.overview_parts import filter_options, summary
@@ -57,6 +60,13 @@ from vakr.query.standing import Standing
 from vakr.query.views import DeviceListView, Reading
 
 type IncidentReader = Callable[[], Sequence[LossIncident]]
+
+FULLEST_WAN = InterfaceListRequest(
+    scope=InterfaceScope(wan_only=True),
+    sort=InterfaceSort.ATTENTION_UTILIZATION,
+    limit=OVERVIEW_ROWS,
+)
+"""The WAN circuits in the order of their own page: down first, then the fullest (E.62 #7)."""
 
 
 class OverviewQueries(StatusQueries):
@@ -166,7 +176,7 @@ class OverviewQueries(StatusQueries):
             devices=summary(judged.rows, view.truncated),
             health=view.health,
             high_priority=self.catalog.high_priority(OVERVIEW_ROWS),
-            wan=self.catalog.wan_circuits(limit=OVERVIEW_ROWS),
+            wan=self.catalog.interface_list(FULLEST_WAN),
             top_utilization=self.rankings.top_utilization(ranking),
             top_errors=self.rankings.top_errors(ranking),
             events=events(

@@ -149,6 +149,10 @@ Example: `<OverviewPanels overview={data} />`
 		display: grid;
 		gap: 0.25rem;
 	}
+	/* A long state wraps inside the panel. */
+	.plain :global(.status) {
+		white-space: normal;
+	}
 	.small {
 		font-size: 0.85rem;
 	}

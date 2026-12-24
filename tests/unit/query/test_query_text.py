@@ -31,7 +31,8 @@ from vakr.query.text import (
 @pytest.mark.parametrize(
     ("bps", "text"),
     [(0, "0 b/s"), (950, "950 b/s"), (999.4, "999 b/s"), (999.6, "1.00 kb/s"),
-     (12_340, "12.3 kb/s"), (123_456_789, "123 Mb/s"), (10e9, "10.0 Gb/s"), (4e12, "4.00 Tb/s"),
+     (12_340, "12.3 kb/s"), (9_996_000, "10.0 Mb/s"), (99_972_000, "100 Mb/s"),
+     (123_456_789, "123 Mb/s"), (10e9, "10.0 Gb/s"), (4e12, "4.00 Tb/s"),
      (5e15, "5000 Tb/s")],
 )  # fmt: skip
 def test_bit_rates_use_si_prefixes(bps: float, text: str) -> None:
@@ -102,6 +103,7 @@ def test_small_formats() -> None:
         None
     """
     assert [milliseconds(v) for v in (900, 45_600, 812_000)] == ["0.90 ms", "45.6 ms", "812 ms"]
+    assert [milliseconds(v) for v in (9_996, 99_960)] == ["10.0 ms", "100 ms"]
     assert packets_per_second(1_200) == "1.20 kpps"
     assert if_state_text(IfAdminStatus.UP, IfOperStatus.LOWER_LAYER_DOWN) == "up/lower-layer-down"
     assert if_state_text(None, None) == "?/?"

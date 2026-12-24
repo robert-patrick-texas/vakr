@@ -19,7 +19,7 @@ Example:
 """
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -39,7 +39,7 @@ from tests.e2e.fleet import (
 )
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import AdminState, DeviceForm
+from vakr.domain.enums import AdminState, DeviceForm, InterfaceLifecycle
 from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
@@ -152,12 +152,13 @@ def _annotation(spec: IfaceSpec) -> InterfaceAnnotation:
     )  # fmt: skip
 
 
-def _interface(device: Device, spec: IfaceSpec) -> Interface:
+def _interface(device: Device, spec: IfaceSpec, now: datetime) -> Interface:
     """Build an interface record from its plan.
 
     Args:
         device: The owning device.
         spec: The plan.
+        now: The seed's "now" (UTC).
 
     Returns:
         Interface: The record (not stored yet).
@@ -166,11 +167,14 @@ def _interface(device: Device, spec: IfaceSpec) -> Interface:
         None
     """
     owner = FILE_OWNER if f"{device.name}/{spec.name}" in FILE_MANAGED else API_MANAGED
+    since = now - timedelta(minutes=spec.down_min) if spec.down_min else None
+    lifecycle = InterfaceLifecycle.INACTIVE if since else InterfaceLifecycle.ACTIVE
     return samples.interface(
         device.id, spec.name, if_index=spec.if_index, if_descr=spec.name, if_alias=spec.alias,
         if_type=ETHERNET, if_high_speed=spec.speed_mbps, if_speed=None, mac=spec.mac,
         addresses=spec.addresses, annotation=_annotation(spec), managed_by=owner,
         from_description=classify(spec.alias, packaged_keywords()).said,
+        lifecycle=lifecycle, inactive_since=since,
     )  # fmt: skip
 
 
@@ -245,9 +249,8 @@ def _source(spec: DeviceSpec) -> dict[str, Any]:
     return {"from_source": FromSource(hardware=DeclaredHardware(type=spec.kind))}
 
 
-def _devices(
-    uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]], planned: tuple[DeviceSpec, ...]
-) -> None:
+def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]],
+             planned: tuple[DeviceSpec, ...], now: datetime) -> None:  # fmt: skip
     """Store every planned device and its interfaces.
 
     Args:
@@ -255,6 +258,7 @@ def _devices(
         seeded: Receives the records.
         labels: Sites, tags, and groups from ``_labels``.
         planned: The devices.
+        now: The seed's "now" (UTC).
 
     Returns:
         None
@@ -277,7 +281,7 @@ def _devices(
         seeded.specs[spec.name] = spec
         for iface_spec in spec.interfaces:
             key = f"{spec.name}/{iface_spec.name}"
-            seeded.interfaces[key] = uow.interfaces.add(_interface(device, iface_spec))
+            seeded.interfaces[key] = uow.interfaces.add(_interface(device, iface_spec, now))
             seeded.iface_specs[key] = iface_spec
 
 
@@ -304,7 +308,7 @@ def seed_metadata(
     try:
         with sqlite_uow_factory(store)() as uow:
             labels = _labels(uow, seeded, sites)
-            _devices(uow, seeded, labels, devices)
+            _devices(uow, seeded, labels, devices, opened_at)
             dist1 = seeded.devices["dist1"]
             candidates = (
                 seeded.interfaces["dist1/Te0/0/5"].id,

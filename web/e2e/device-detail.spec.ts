@@ -73,15 +73,15 @@ test('WEB-T03, UI-017, E.42: Primary in full, by rank; others on demand, WAN fir
 	await page.goto(`/devices/${fixtures().devices['core1']}`);
 	await settled(page);
 	const tables = page.locator('table:has(caption:text("Primary interfaces"))');
-	// An admin's rows start with a check box (E.45 #20) and an Order box (E.49 #14).
-	await expect(tables.locator('tbody tr td:nth-child(3) a')).toHaveText([
+	// An admin's rows start with a check box (E.45 #20).
+	await expect(tables.locator('tbody tr td:nth-child(2) a')).toHaveText([
 		'Gi0/0/3',
 		'Te1/0/1',
 		'Te1/0/2',
 		'Gi0/0/4'
 	]);
 	// The marks stand beside the name, in the same cell (E.59 #1).
-	await expect(tables.locator('tbody tr td:nth-child(3)')).toHaveText([
+	await expect(tables.locator('tbody tr td:nth-child(2)')).toHaveText([
 		/High priority/,
 		/Sticky\s*Primary/,
 		/Sticky\s*Primary/,
@@ -94,7 +94,7 @@ test('WEB-T03, UI-017, E.42: Primary in full, by rank; others on demand, WAN fir
 	expect(otherRequests).toEqual([]);
 	await page.getByRole('button', { name: 'Show other interfaces' }).click();
 	const other = page.locator(
-		'table:has(caption:text("Other interfaces")) tbody tr td:nth-child(3) a'
+		'table:has(caption:text("Other interfaces")) tbody tr td:nth-child(2) a'
 	);
 	await expect(other.first()).toHaveText('Gi0/0/1');
 	expect((await other.allTextContents()).slice(0, 3)).toEqual(['Gi0/0/1', 'Gi0/0/2', 'Gi1/0/1']);

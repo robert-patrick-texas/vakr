@@ -1,6 +1,7 @@
 /**
- * The state of a port in a list: the API's word, with what a reader wants to know of it
- * (12.5, UI-011, E.56, E.59 #6).
+ * The state of a port: the API's word, with what a reader wants to know of it (12.5, UI-011,
+ * E.56, E.58 #16, E.59 #6). Every list and the page of an interface take their sign, their words
+ * and their times from here.
  *
  * The word and its level are the API's (`link`), so the web UI, `vakr status` and `vakr tui`
  * agree. This adds the sign and the shared style's family of each level, and says since when
@@ -14,14 +15,15 @@
  *
  * @packageDocumentation
  */
-import type { LinkView } from '#lib/api/types.ts';
+import type { LinkView, Reading } from '#lib/api/types.ts';
+import { sinceWords } from './since.ts';
 import { formatZoned, shortInstant } from './time.ts';
 
 /** The levels of a watched port that is down and carried traffic lately (E.56 #2). */
 const CONCERNS: readonly LinkView['level'][] = ['error', 'warning', 'attention'];
 /** The sign and the shared style's family of each level; a sign differs where a colour does. */
 const LOOK: Record<LinkView['level'], [icon: string | null, family: string | null]> = {
-	good: [null, 't-good'],
+	good: ['✔', 't-good'],
 	error: ['✖', 't-error'],
 	warning: ['◆', 't-warning'],
 	attention: ['▲', 't-attention'],
@@ -31,7 +33,7 @@ const LOOK: Record<LinkView['level'], [icon: string | null, family: string | nul
 
 /** What a cell shows of a port's state, in two lines. */
 export interface PortWords {
-	/** The sign beside the word; none for a port that is up, or that nobody watches. */
+	/** The sign beside the word; none for a port that nobody watches. */
 	icon: string | null;
 	/** The class of the shared style's family; none for plain text. */
 	family: string | null;
@@ -79,4 +81,37 @@ export function portWords(link: LinkView, zone: string, now: Date = new Date()):
 					: null,
 		title: title.filter(Boolean).join(' ') || null
 	};
+}
+
+/** The value of a row's `state`. */
+type LinkPair = Reading['value'] | undefined;
+
+/**
+ * The admin and oper state beside the word, in small print.
+ *
+ * @param link - The API's state of the port.
+ * @param pair - The `admin/oper` pair that was last read; null when none was.
+ * @returns Such as `up/down`. For a state that nobody knows, `was up/up`: it is only the last one
+ *   read.
+ */
+export function pairWords(link: LinkView, pair: LinkPair): string | null {
+	if (pair == null) return null;
+	return link.word === 'Unknown' ? `was ${pair}` : String(pair);
+}
+
+/**
+ * Say in one line what is known of a port that is not up, for a page with room: since when and how
+ * long, the last traffic, and what is not known.
+ *
+ * @param link - The API's state of the port.
+ * @param zone - The master time zone.
+ * @param now - The present.
+ * @returns Such as `since 09:18, 42 min; last traffic 09:17`; null for a port that is up.
+ */
+export function portTimes(link: LinkView, zone: string, now: Date): string | null {
+	if (link.word === 'Up') return null;
+	const traffic = link.last_traffic_at;
+	const last = traffic ? `last traffic ${shortInstant(traffic, zone, now, true)}` : null;
+	const words = [sinceWords(link.since, zone, now), last, link.reason].filter(Boolean);
+	return words.length > 0 ? words.join('; ') : null;
 }

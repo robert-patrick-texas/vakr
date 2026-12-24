@@ -26,6 +26,8 @@ Example: `<ErrorsGraph id="…" name="Gi0/0/1" collector={null} points={150} hei
 	}
 
 	const { id, name, collector, points, height }: Props = $props();
+	/** Room for the graph of the drops, under the errors. */
+	const DROPS = 90;
 	const page = frameOf();
 	const query = createQuery(() => errorsQuery(id, page().window, points, collector));
 	const shown = $derived(
@@ -42,7 +44,7 @@ Example: `<ErrorsGraph id="…" name="Gi0/0/1" collector={null} points={150} hei
 	<PageStatus state={shown} label="Graph" emptyText="Not measured in this window.">
 		{#snippet children(view)}
 			{#if view.available}
-				<ErrorsChart {view} {height} dropsHeight={Math.min(height, 110)} subject={name} />
+				<ErrorsChart {view} height={height + DROPS} subject={name} />
 			{/if}
 		{/snippet}
 	</PageStatus>

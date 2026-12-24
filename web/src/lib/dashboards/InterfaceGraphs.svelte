@@ -61,7 +61,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 			<Link href={interfaceHref(id)}>{nameOf(r)}</Link>
 			{#if r.ref.alias}<span class="muted">{r.ref.alias}</span>{/if}
 		</p>
-		<Near height={height + 26}>
+		<Near height={height + (view.look === 'errors' ? 116 : 26)}>
 			{#if view.look === 'errors'}
 				<ErrorsGraph {id} name={nameOf(r)} {collector} {points} {height} />
 			{:else}

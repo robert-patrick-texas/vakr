@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parted } from './readings.ts';
-import { useLevel } from './units.ts';
+import { bitRate, threeDigits, useLevel } from './units.ts';
 
 describe('E.59 #3: how near a use is to the capacity', () => {
 	it('starts at 80% and at 95%, as the text rounds them', () => {
@@ -25,6 +25,19 @@ describe('E.59 #3: how near a use is to the capacity', () => {
 
 	it('gives a use that is not known no level', () => {
 		for (const pct of [null, undefined, '96', Number.NaN]) expect(useLevel(pct)).toBeNull();
+	});
+});
+
+describe('E.54 #5: a rate has three digits once it is rounded, as in the API', () => {
+	it('goes to the next form at the number that a reader sees', () => {
+		expect([1.25, 9.996, 12.5, 99.97, 125].map(threeDigits)).toEqual([
+			'1.25',
+			'10.0',
+			'12.5',
+			'100',
+			'125'
+		]);
+		expect([999.4e6, 999.97e6].map(bitRate)).toEqual(['999 Mb/s', '1.00 Gb/s']);
 	});
 });
 

@@ -15,16 +15,16 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
 	import { canAnnotate, isAdmin } from '#lib/api/session.svelte.ts';
-	import type { InterfaceDetail, LinkView } from '#lib/api/types.ts';
+	import type { InterfaceDetail, InterfaceRow } from '#lib/api/types.ts';
 	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
-	import { portTimes } from '#lib/format/since.ts';
+	import { portTimes } from '#lib/format/ports.ts';
 	import { TIERS, markerWord } from '#lib/format/tiers.ts';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { deviceHref, interfacesHref } from '#lib/links.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
 	import { noteOf, pageState } from '#lib/state/page-state.ts';
-	import PortState from './PortState.svelte';
+	import PortCell from './PortCell.svelte';
 
 	interface Props {
 		detail: InterfaceDetail;
@@ -38,15 +38,20 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 
 	const { detail, interfaceId, zone, back = null, children }: Props = $props();
 	const i = $derived(detail.interface);
-	const current = $derived(detail.current?.current ?? null);
 	/** With no current values the state is not known, and the API says why. */
-	const unread = $derived<LinkView>({
-		word: 'Unknown',
-		level: 'neutral',
-		since: null,
-		last_traffic_at: null,
-		reason: detail.telemetry.reason ?? 'no current values'
+	const unread = $derived<Pick<InterfaceRow, 'link' | 'state'>>({
+		link: {
+			word: 'Unknown',
+			level: 'neutral',
+			since: null,
+			last_traffic_at: null,
+			reason: detail.telemetry.reason ?? 'no current values'
+		},
+		state: detail.telemetry
 	});
+	const current = $derived(
+		detail.current?.current ?? { ...unread, state: { ...unread.state, value: null } }
+	);
 	const marks = $derived(
 		detail.current?.ref.markers.map(markerWord) ?? [
 			TIERS[i.interest],
@@ -55,8 +60,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	);
 	const annotation = createQuery(() => annotationQuery(interfaceId));
 	const tags = $derived(noteOf(pageState(annotation), (a) => a.tags.join(', ') || '—'));
-	const link = $derived(current?.link ?? unread);
-	const times = $derived(portTimes(link, zone, new Date(detail.generated_at)));
+	const times = $derived(portTimes(current.link, zone, new Date(detail.generated_at)));
 	let open = $state<'edit' | 'pin' | null>(null);
 	/** Once opened, a box stays on the page, and closing only hides it. */
 	const seen = $state({ edit: false, pin: false });
@@ -78,7 +82,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			<a href={deviceHref(i.device_id)}>{detail.current?.ref.device ?? 'Device'}</a> ›
 			{i.if_name || i.if_descr}
 		</h1>
-		<PortState {link} pair={current?.state ?? null} />
+		<PortCell {current} head />
 		{#each marks as m (m)}<span class="mark t-badge">{m}</span>{/each}
 		{#if i.if_alias}<span class="alias" title={i.if_alias}>{i.if_alias}</span>{/if}
 		<div class="actions">

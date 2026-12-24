@@ -38,8 +38,8 @@ test('E.45 #20: an admin ignores interfaces and takes them back', async ({ page 
 
 	await page.getByRole('button', { name: 'Show ignored interfaces' }).click();
 	const ignored = page.locator('table:has(caption:text("Ignored interfaces"))');
-	await expect(ignored.locator('tbody tr td:nth-child(3) a')).toHaveText(['Gi1/0/1', 'Gi1/0/2']);
-	await expect(ignored.locator('tbody tr td:nth-child(3) .tag')).toHaveText(['Ignored', 'Ignored']);
+	await expect(ignored.locator('tbody tr td:nth-child(2) a')).toHaveText(['Gi1/0/1', 'Gi1/0/2']);
+	await expect(ignored.locator('tbody tr td:nth-child(2) .tag')).toHaveText(['Ignored', 'Ignored']);
 
 	await page.getByLabel('Select core1 Gi0/0/1', { exact: true }).check();
 	await page.getByRole('button', { name: 'Apply to 1' }).click();
@@ -62,8 +62,7 @@ test('E.45 #22: ifIndex shows for everyone; check boxes for admins only', async 
 	await settled(page);
 	const primary = page.locator('table:has(caption:text("Primary interfaces"))');
 	await expect(primary.getByRole('columnheader', { name: 'ifIndex' })).toBeVisible();
-	// An operator's rows start with the Order box (E.49 #14).
-	await expect(primary.locator('tbody tr td:nth-child(3)')).toHaveText(['3', '101', '102', '4']);
+	await expect(primary.locator('tbody tr td:nth-child(2)')).toHaveText(['3', '101', '102', '4']);
 	await expect(primary.getByRole('checkbox')).toHaveCount(0);
 	await expect(page.getByTestId('tier-status')).toHaveCount(0);
 });

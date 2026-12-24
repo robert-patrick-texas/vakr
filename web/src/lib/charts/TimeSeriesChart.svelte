@@ -44,6 +44,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		subject?: string;
 		/** Series whose times the time axis covers too: two graphs of one answer then line up. */
 		axis?: Series[];
+		/** The graph right under this one has the times, so this one draws none. */
+		timesBelow?: boolean;
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
 		onpoint?: (at: number | null) => void;
 	}
@@ -57,6 +59,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		name = view.kind,
 		subject = '',
 		axis = [],
+		timesBelow = false,
 		onpoint
 	}: Props = $props();
 	const page = pageCursor();
@@ -91,7 +94,9 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			axes: spark
 				? [{ show: false }, { show: false }]
 				: [
-						timeAxis(palette, zone),
+						timesBelow
+							? { ...timeAxis(palette, zone), size: 6, values: () => [] }
+							: timeAxis(palette, zone),
 						{
 							label: compact || onPage ? undefined : units.join(', ') || view.unit.display,
 							stroke: palette.muted,

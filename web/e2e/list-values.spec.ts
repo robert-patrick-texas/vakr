@@ -77,6 +77,7 @@ function valuesOf(r: InterfaceRow, without: readonly string[] = []): string[] {
 		'in_pps',
 		'out_pps',
 		'errors',
+		'discards',
 		'age'
 	]
 		.concat('in_capacity', 'out_capacity')

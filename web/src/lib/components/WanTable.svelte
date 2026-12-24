@@ -5,7 +5,8 @@ WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-0
 Shared by the WAN page and its kiosk dashboard; on a kiosk display the
 device and interface names are plain text (UI-013). Every value is the
 API's `Reading`, so a missing rate says why, never 0. A use from 80% and from 95% has
-a mark, and a small bar stands beside each (E.59 #3, #8). A site has its region's
+a mark, and a small bar stands beside each (E.59 #3, #8); a wall has no room for the bars
+(E.59 #13). A site has its region's
 path under it, because two sites may share a name (META-015). `graph` adds the last 24
 hours of each row, which the page draws; a kiosk has no graph.
 
@@ -17,9 +18,12 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	import { STATE_SORTS, TRAFFIC_SORTS, WAN_USE_SORTS } from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
+	import AgeCell from './AgeCell.svelte';
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
+	import ErrorsCell from './ErrorsCell.svelte';
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
 	import PortCell from './PortCell.svelte';
@@ -41,6 +45,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	}
 
 	const { rows, position, sort = null, onSort, hideCaption = false, graph }: Props = $props();
+	const kiosk = inKiosk();
 </script>
 
 {#snippet circuit(r: Circuit)}
@@ -59,16 +64,16 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 {/snippet}
 {#snippet state(r: Circuit)}<PortCell current={r.current} />{/snippet}
 {#snippet traffic(r: Circuit)}
-	<div><ValueText reading={r.current.in_rate} side="in" /></div>
-	<div><ValueText reading={r.current.out_rate} side="out" /></div>
+	<div><ValueText reading={r.current.in_rate} side="in" agedRow /></div>
+	<div><ValueText reading={r.current.out_rate} side="out" agedRow /></div>
 {/snippet}
 {#snippet use(r: Circuit)}
-	<div><UsePercent reading={r.current.in_util} side="in" bar /></div>
-	<div><UsePercent reading={r.current.out_util} side="out" bar /></div>
+	<div><UsePercent reading={r.current.in_util} side="in" bar={!kiosk} agedRow /></div>
+	<div><UsePercent reading={r.current.out_util} side="out" bar={!kiosk} agedRow /></div>
 {/snippet}
-{#snippet errors(r: Circuit)}<ValueText reading={r.current.errors} />{/snippet}
+{#snippet errors(r: Circuit)}<ErrorsCell current={r.current} />{/snippet}
 {#snippet capacity(r: Circuit)}<CapacityCell current={r.current} />{/snippet}
-{#snippet age(r: Circuit)}<ValueText reading={r.current.age} />{/snippet}
+{#snippet age(r: Circuit)}<AgeCell reading={r.current.age} />{/snippet}
 
 <DataTable
 	caption="WAN circuits (current values from {position})"
@@ -107,7 +112,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 		},
 		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: WAN_USE_SORTS },
 		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
-		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
+		{ id: 'errors', header: 'Errors', under: 'Drops', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
 		{ id: 'age', header: 'Age', cell: age, numeric: true }
 	] satisfies Column<Circuit>[]}

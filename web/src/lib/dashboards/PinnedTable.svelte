@@ -15,7 +15,9 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	import type { PinnedEntry } from '#lib/api/types.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
+	import AgeCell from '#lib/components/AgeCell.svelte';
 	import DeviceName from '#lib/components/DeviceName.svelte';
+	import ErrorsCell from '#lib/components/ErrorsCell.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PortCell from '#lib/components/PortCell.svelte';
@@ -41,7 +43,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 				<th scope="col" class="num">In bit/s</th>
 				<th scope="col" class="num">Out bit/s</th>
 				<th scope="col" class="num">Use in / out</th>
-				<th scope="col" class="num">Errors</th>
+				<th scope="col" class="num">Errors, drops</th>
 				<th scope="col" class="num">Age</th>
 			</tr>
 		</thead>
@@ -56,14 +58,14 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 							{#if r.ref.alias}<div class="muted small">{r.ref.alias}</div>{/if}
 						</th>
 						<td><PortCell current={r.current} /></td>
-						<td class="num"><ValueText reading={r.current.in_rate} /></td>
-						<td class="num"><ValueText reading={r.current.out_rate} /></td>
+						<td class="num"><ValueText reading={r.current.in_rate} agedRow /></td>
+						<td class="num"><ValueText reading={r.current.out_rate} agedRow /></td>
 						<td class="num">
-							<UsePercent reading={r.current.in_util} side="in" /> /
-							<UsePercent reading={r.current.out_util} side="out" />
+							<UsePercent reading={r.current.in_util} side="in" agedRow /> /
+							<UsePercent reading={r.current.out_util} side="out" agedRow />
 						</td>
-						<td class="num"><ValueText reading={r.current.errors} /></td>
-						<td class="num"><ValueText reading={r.current.age} /></td>
+						<td class="num"><ErrorsCell current={r.current} /></td>
+						<td class="num"><AgeCell reading={r.current.age} /></td>
 					{:else}
 						<th scope="row">
 							{#if e.ref}{e.ref.device} {e.ref.name}{:else}Interface

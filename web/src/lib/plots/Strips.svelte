@@ -72,7 +72,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 					x: placeOf(s.start, span) ?? '0%',
 					wide: `${Math.max(0.3, ((s.end - s.start) / (span[1] - span[0])) * 100).toFixed(3)}%`
 				}));
-				const words = stripWords({ ...input, live: window.preset !== null }, true);
+				const words = stripWords({ ...input, live: window.preset !== null }, 'whole');
 				return { id: p.collector_id, name: p.position, words, parts };
 			});
 	}

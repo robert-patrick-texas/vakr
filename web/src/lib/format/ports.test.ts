@@ -1,11 +1,11 @@
 /**
- * The state of a port in a list: words first, and nothing guessed (12.5, UI-011, E.56, E.59 #6).
+ * The state of a port: words first, and nothing guessed (12.5, UI-011, E.56, E.58 #16, E.59 #6).
  *
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
 import type { LinkView } from '#lib/api/types.ts';
-import { portWords } from './ports.ts';
+import { pairWords, portTimes, portWords } from './ports.ts';
 import { shortInstant } from './time.ts';
 
 const ZONE = 'America/Chicago';
@@ -81,7 +81,7 @@ describe('E.59 #6: ports that are no fault', () => {
 	it('is quiet for a port that is up', () => {
 		const up = portWords(link({ word: 'Up', level: 'good', since: null }), ZONE, NOW);
 		expect(up).toMatchObject({
-			icon: null,
+			icon: '✔', // a list leaves it out, and the page of the port has it
 			family: 't-good',
 			concern: false,
 			since: null,
@@ -95,5 +95,31 @@ describe('E.59 #6: ports that are no fault', () => {
 		expect(shortInstant('2026-03-05T18:00:00Z', ZONE, NOW)).toBe('Mar 5');
 		expect(shortInstant('2025-12-24T18:00:00Z', ZONE, NOW)).toBe('2025-12-24');
 		expect(shortInstant(null, ZONE, NOW)).toBe('—');
+		expect(shortInstant('2026-12-24T06:00:00Z', ZONE, NOW, true)).toBe('00:00');
+		expect(shortInstant('2026-12-24T05:59:59Z', ZONE, NOW, true)).toBe('Dec 23 23:59');
+		expect(shortInstant('2025-12-24T18:00:00Z', ZONE, NOW, true)).toBe('2025-12-24 12:00');
+	});
+});
+
+describe('E.58 #16: the line about a port on its page', () => {
+	it('says since when and the last traffic, or the reason why one is not known', () => {
+		expect(portTimes(link({ last_traffic_at: '2026-12-24T15:17:00Z' }), ZONE, NOW)).toBe(
+			'since 09:18, 42 min; last traffic 09:17'
+		);
+		const quiet = link({ since: null, last_traffic_at: null, reason: 'last traffic not known' });
+		expect(portTimes(quiet, ZONE, NOW)).toBe('last traffic not known');
+		expect(portTimes(link({ word: 'Up', level: 'good' }), ZONE, NOW)).toBeNull();
+	});
+
+	it('gives the same time as the list, with the clock of another day', () => {
+		const old = link({ since: '2026-12-23T15:18:00Z', last_traffic_at: '2026-12-23T15:17:00Z' });
+		expect(portWords(old, ZONE, NOW).since).toBe('since Dec 23');
+		expect(portTimes(old, ZONE, NOW)).toBe('since Dec 23 09:18, 25 h; last traffic Dec 23 09:17');
+	});
+
+	it('says of a state that nobody knows that the pair is only the last one read', () => {
+		expect(pairWords(link({}), 'up/down')).toBe('up/down');
+		expect(pairWords(link({ word: 'Unknown' }), 'up/up')).toBe('was up/up');
+		expect(pairWords(link({ word: 'Unknown' }), null)).toBeNull();
 	});
 });

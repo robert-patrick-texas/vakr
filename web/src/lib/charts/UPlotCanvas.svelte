@@ -272,7 +272,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		line-height: 1.3;
 	}
 	.headed :global(.u-legend tr) {
-		margin: 0 0 0 0.9rem;
+		margin: 0 0 0 0.6rem;
 	}
 	.headed :global(.u-series > *) {
 		padding: 0.1rem 0.15rem;

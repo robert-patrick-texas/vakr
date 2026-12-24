@@ -3871,10 +3871,11 @@ export interface components {
          * InterfaceSort
          * @description Orders of the interface lists; the measured ones are largest first, not known last.
          *
-         *     ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7).
+         *     ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and
+         *     ``attention_utilization`` is ``utilization`` with them above it (E.59 #8).
          * @enum {string}
          */
-        InterfaceSort: "priority" | "attention" | "name" | "traffic" | "traffic_in" | "traffic_out" | "utilization" | "utilization_in" | "utilization_out";
+        InterfaceSort: "priority" | "attention" | "attention_utilization" | "name" | "traffic" | "traffic_in" | "traffic_out" | "utilization" | "utilization_in" | "utilization_out";
         /**
          * InventorySourceOut
          * @description The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).

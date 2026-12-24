@@ -26,6 +26,7 @@ import {
 	wanQuery
 } from '#lib/query/reads.ts';
 import { dashboardViewQuery } from '#lib/query/reads-dashboards.ts';
+import { WAN_SORT } from '#lib/state/filters.ts';
 import {
 	dashboardIdOf,
 	type KioskBoard,
@@ -77,13 +78,13 @@ export function highPriorityRead(s: BoardSettings) {
 }
 
 /**
- * The WAN circuits' read: fullest first, as on the WAN page (E.59 #8).
+ * The WAN circuits' read: down first, then the fullest, as on the WAN page (E.59 #8).
  *
  * @param s - Kiosk settings.
  * @returns Query options.
  */
 export function wanRead(s: BoardSettings) {
-	return every(wanQuery({ sort: 'utilization' }), s.refreshMs);
+	return every(wanQuery({ sort: WAN_SORT }), s.refreshMs);
 }
 
 /**

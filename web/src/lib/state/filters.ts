@@ -39,6 +39,7 @@ export const LINK_WORDS = [
 const INTERFACE_SORTS = [
 	'priority',
 	'attention',
+	'attention_utilization',
 	'name',
 	'traffic',
 	'traffic_in',
@@ -57,6 +58,8 @@ export const ADMIN_STATE_LABELS: Record<(typeof ADMIN_STATES)[number], string> =
 	disabled: 'Disabled',
 	retired: 'Retired'
 };
+/** The order of the WAN page and its kiosk display: down first, then the fullest (E.59 #8). */
+export const WAN_SORT = 'attention_utilization' satisfies InterfaceSort;
 const LIFECYCLES = ['active', 'inactive', 'stale', 'retired'] as const;
 const FRESHNESS = ['fresh', 'stale', 'never'] as const;
 

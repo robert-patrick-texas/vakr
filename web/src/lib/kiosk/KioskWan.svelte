@@ -11,6 +11,7 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { wanRead, type BoardSettings } from './boards.ts';
+	import { WAN_SORT } from '#lib/state/filters.ts';
 	import { BOARD_TITLES, type RotationPosition } from '#lib/state/kiosk.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -49,6 +50,6 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 />
 <PageStatus state={shown} label="WAN circuits" emptyText="No interface is marked as a WAN circuit.">
 	{#snippet children(d)}
-		<WanTable rows={d.rows} position={d.position} sort="utilization" />
+		<WanTable rows={d.rows} position={d.position} sort={WAN_SORT} />
 	{/snippet}
 </PageStatus>

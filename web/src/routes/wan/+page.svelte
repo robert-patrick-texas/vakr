@@ -2,8 +2,8 @@
 @component
 WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-002, UI-008).
 
-The fullest circuit comes first, by the higher of in and out, unless another sort is chosen
-(E.59 #8). Paged by the API (500 per page), filterable by region, site, tag, group, and carrier,
+A circuit that is down and carried traffic lately comes first, then the fullest, by the higher of
+in and out, unless another sort is chosen (E.59 #8). Paged by the API (500 per page), filterable by region, site, tag, group, and carrier,
 and refreshed every 30 s. Each row has a compact graph of its last 24 hours, read a group
 of rows at a time once the row is on screen (DASH-001, E.52).
 -->
@@ -15,7 +15,7 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { wanQuery, type InterfaceQuery } from '#lib/query/reads.ts';
 	import { RecentGraphs } from '#lib/query/recent-graphs.svelte.ts';
-	import { readInterfaceFilters, toQuery } from '#lib/state/filters.ts';
+	import { readInterfaceFilters, toQuery, WAN_SORT } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
@@ -26,11 +26,9 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	import RecentGraph from '#lib/components/RecentGraph.svelte';
 	import WanTable from '#lib/components/WanTable.svelte';
 
-	/** The page's own order: the higher of in and out, largest first. */
-	const FULLEST = 'utilization';
 	const options = filterOptions();
 	const trail = new CursorTrail();
-	const filters = $derived(readInterfaceFilters(page.url.searchParams, FULLEST));
+	const filters = $derived(readInterfaceFilters(page.url.searchParams, WAN_SORT));
 	const request = $derived({
 		sort: filters.sort,
 		region: filters.region,
@@ -68,7 +66,7 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	function apply(next: InterfaceQuery): void {
 		trail.reset();
 		const shared = Object.keys(request) as (keyof typeof request)[];
-		const q = toQuery(Object.fromEntries(shared.map((name) => [name, next[name]])), FULLEST);
+		const q = toQuery(Object.fromEntries(shared.map((name) => [name, next[name]])), WAN_SORT);
 		void goto(`/wan${q ? `?${q}` : ''}`, { replace: true, reset: false });
 	}
 </script>

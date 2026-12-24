@@ -47,6 +47,17 @@ export const USE_SORTS = [
 	}
 ] as const;
 
+/** The same for WAN circuits: the main order puts the circuits that are down first (E.59 #8). */
+export const WAN_USE_SORTS = [
+	{
+		...USE_SORTS[0],
+		key: 'attention_utilization',
+		words: 'circuits that are down first, then the fullest'
+	},
+	USE_SORTS[1],
+	USE_SORTS[2]
+] as const;
+
 /** The order of the state column: the page of interfaces starts with it (E.59 #7). */
 export const STATE_SORTS = [
 	{

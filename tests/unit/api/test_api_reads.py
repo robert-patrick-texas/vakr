@@ -244,8 +244,9 @@ def test_views_detail_search_and_catalog_answer() -> None:
     hits = client.get("/api/v1/search", params={"q": "gi0/0/0"}).json()["hits"]
     assert any(h.get("interface_id") == str(wan.id) for h in hits)
     assert client.get("/api/v1/wan-circuits").json()["rows"][0]["ref"]["carrier"] == "Example ISP"
-    fullest = client.get("/api/v1/wan-circuits", params={"sort": "utilization"})  # E.59 #8
-    assert [r["ref"]["name"] for r in fullest.json()["rows"]] == ["Gi0/0/0"]
+    for sort in ("utilization", "attention_utilization"):  # E.59 #8
+        fullest = client.get("/api/v1/wan-circuits", params={"sort": sort})
+        assert [r["ref"]["name"] for r in fullest.json()["rows"]] == ["Gi0/0/0"], sort
     assert client.get("/api/v1/wan-circuits", params={"sort": "fullest"}).status_code == 422
     for state, found in (("Unknown", 1), ("Up", 0), ("Down", 0)):  # the sample has no status
         page = client.get("/api/v1/interfaces", params={"state": state, "sort": "attention"})

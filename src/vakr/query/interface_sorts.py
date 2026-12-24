@@ -5,7 +5,8 @@ ports of one state when asked. For the orders that the inventory alone
 decides it reads current values for the page alone. ``attention`` puts the
 watched ports that are down first, so it reads those a person watches, and
 then the page. The measured orders, by traffic and by use, and the choice of
-one state read every interface in scope first. A measured order looks at the
+one state read every interface in scope first; ``attention_utilization`` is the
+order by use with the watched ports that are down above it. A measured order looks at the
 higher direction, or at one direction alone, and puts an interface without a
 value last: missing is never zero.
 
@@ -43,11 +44,13 @@ type RowReader = Callable[
 class InterfaceSort(StrEnum):
     """Orders of the interface lists; the measured ones are largest first, not known last.
 
-    ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7).
+    ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and
+    ``attention_utilization`` is ``utilization`` with them above it (E.59 #8).
     """
 
     PRIORITY = "priority"
     ATTENTION = "attention"
+    ATTENTION_UTILIZATION = "attention_utilization"
     NAME = "name"
     TRAFFIC = "traffic"
     TRAFFIC_IN = "traffic_in"
@@ -64,6 +67,7 @@ _MEASURED = {
     InterfaceSort.UTILIZATION: ("in_util", "out_util"),
     InterfaceSort.UTILIZATION_IN: ("in_util",),
     InterfaceSort.UTILIZATION_OUT: ("out_util",),
+    InterfaceSort.ATTENTION_UTILIZATION: ("in_util", "out_util"),
 }
 """The readings that each measured order compares; the higher one counts."""
 
@@ -123,6 +127,24 @@ def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:
     return top is None, -(top or 0.0), ref_key(row.ref)
 
 
+def _concern(row: InterfaceListRow) -> float:
+    """Sort key that puts the watched ports that are down first, the newest traffic first.
+
+    Args:
+        row: A row with current values.
+
+    Returns:
+        float: Smaller sorts first; 0 for a row that is no concern.
+
+    Raises:
+        None
+    """
+    link = row.current.link
+    if link.level not in CONCERNS or link.last_traffic_at is None:
+        return 0.0
+    return -link.last_traffic_at.timestamp()
+
+
 def _concerns(
     index: CatalogIndex, by_rank: Sequence[Interface], read: RowReader
 ) -> list[Interface]:
@@ -140,14 +162,9 @@ def _concerns(
         None
     """
     rows, _ = read(index, [i for i in by_rank if watched(i)])
-    links = ((r.ref.interface_id, r.current.link) for r in rows)
-    quiet_since = {
-        port: link.last_traffic_at.timestamp()
-        for port, link in links
-        if link.level in CONCERNS and link.last_traffic_at is not None
-    }
+    keys = {r.ref.interface_id: _concern(r) for r in rows}
     # The sort is stable, so every other interface keeps its place.
-    return sorted(by_rank, key=lambda i: -quiet_since.get(i.id, 0.0))
+    return sorted(by_rank, key=lambda i: keys.get(i.id, 0.0))
 
 
 def _of_state(
@@ -195,6 +212,8 @@ def ordered(
     if cut.sort in _MEASURED:
         rows, telemetry = read(index, chosen)
         rows.sort(key=lambda r: _largest(r, cut.sort))
+        if cut.sort is InterfaceSort.ATTENTION_UTILIZATION:
+            rows.sort(key=_concern)  # stable: the rest stay in the order of their use
         return tuple(rows[page]), len(chosen), telemetry
     if cut.sort is InterfaceSort.NAME:
         in_order = sorted(chosen, key=lambda i: ref_key(interface_ref(index, i)))

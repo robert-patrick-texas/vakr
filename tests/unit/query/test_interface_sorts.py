@@ -1,4 +1,4 @@
-"""The order that puts the watched ports that are down first, and the choice of one state (E.59 #7).
+"""The orders that put the watched ports that are down first, and one state (E.59 #7, #8).
 
 Requirement and test IDs: UI-006 and E.42 #4 (the priority order stays under it), API-005
 (totals and pages), invariant 2 (a port that nobody knows is Unknown, never Down).
@@ -57,6 +57,9 @@ LINKS = {
 }
 """Each port's state. The ports of slot 0 are watched, and those of slot 1 are not."""
 
+USE = {"Gi0/0/1": 40.0, "Gi0/0/2": 99.0, "Gi0/0/4": 60.0, "Gi1/0/1": 90.0}
+"""Each port's outbound use in percent, where it is known."""
+
 
 def _fleet() -> Fleet:
     """Build one device with five Primary ports and two that nobody watches.
@@ -80,7 +83,7 @@ def _fleet() -> Fleet:
 
 
 def _reader(fleet: Fleet, asked: list[int]) -> RowReader:
-    """Return a row reader that gives each port the state of ``LINKS``.
+    """Return a row reader that gives each port the state of ``LINKS`` and the use of ``USE``.
 
     Args:
         fleet: The fleet.
@@ -97,7 +100,7 @@ def _reader(fleet: Fleet, asked: list[int]) -> RowReader:
     def read(
         index: CatalogIndex, interfaces: Sequence[Interface]
     ) -> tuple[list[InterfaceListRow], Reading]:
-        """Read rows, each with its state from ``LINKS``.
+        """Read rows, each with its state from ``LINKS`` and its use from ``USE``.
 
         Args:
             index: The inventory.
@@ -111,9 +114,13 @@ def _reader(fleet: Fleet, asked: list[int]) -> RowReader:
         """
         asked.append(len(interfaces))
         rows, telemetry = real(index, interfaces)
-        return [
-            replace(r, current=replace(r.current, link=LINKS[r.ref.name])) for r in rows
-        ], telemetry
+        found = []
+        for r in rows:
+            use = USE.get(r.ref.name)
+            out = r.current.out_util if use is None else Reading(f"{use}%", use)
+            current = replace(r.current, link=LINKS[r.ref.name], out_util=out)
+            found.append(replace(r, current=current))
+        return found, telemetry
 
     return read
 
@@ -158,6 +165,29 @@ def test_e59_a_watched_port_that_is_down_comes_first_newest_traffic_first() -> N
     assert asked == [5, 7]
     assert _names(Cut(InterfaceSort.ATTENTION, 2, 2)) == (["Gi0/0/2", "Gi0/0/1"], 7)
     assert _names(Cut(InterfaceSort.PRIORITY, 0, 100))[0] == sorted(LINKS)
+
+
+def test_e59_circuits_that_are_down_stand_above_the_fullest() -> None:
+    """E.59 #8, DASH-002: down by the newest traffic, whatever the use, then by use, unknown last.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    order = InterfaceSort.ATTENTION_UTILIZATION
+    down = ["Gi0/0/3", "Gi0/0/5", "Gi0/0/2"]
+    # Grey and unwatched ports that are down are no concern: they stand by their use.
+    by_use = ["Gi1/0/1", "Gi0/0/4", "Gi0/0/1", "Gi1/0/2"]
+    assert _names(Cut(order, 0, 100)) == (down + by_use, 7)
+    assert _names(Cut(order, 2, 2)) == (["Gi0/0/2", "Gi1/0/1"], 7)
+    # The plain order by use does not look at the state.
+    plain = _names(Cut(InterfaceSort.UTILIZATION, 0, 4))[0]
+    assert plain == ["Gi0/0/2", "Gi1/0/1", "Gi0/0/4", "Gi0/0/1"]
 
 
 def test_e59_one_state_keeps_its_ports_and_counts_them() -> None:

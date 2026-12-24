@@ -217,7 +217,8 @@ async def wan_circuits(
         _: The caller.
         context: The services.
         scope: Site, region, tag, group, carrier, circuit filters (WAN only is always applied).
-        sort: An order of the interface list; ``utilization`` is fullest first (E.59 #8).
+        sort: An order of the interface list; ``attention_utilization`` puts the circuits
+            that are down first, then the fullest (E.59 #8).
         collector: Position whose current values to show.
         limit: Page size (500 by default, so one page covers a typical site list).
         cursor: ``page.next_cursor`` of the previous page.

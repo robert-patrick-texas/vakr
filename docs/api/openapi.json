@@ -5236,10 +5236,11 @@
         "type": "object"
       },
       "InterfaceSort": {
-        "description": "Orders of the interface lists; the measured ones are largest first, not known last.\n\n``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7).",
+        "description": "Orders of the interface lists; the measured ones are largest first, not known last.\n\n``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and\n``attention_utilization`` is ``utilization`` with them above it (E.59 #8).",
         "enum": [
           "priority",
           "attention",
+          "attention_utilization",
           "name",
           "traffic",
           "traffic_in",

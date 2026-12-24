@@ -88,11 +88,17 @@ test('UI-008: rankings, high priority, and WAN circuits', async ({ page }) => {
 	await page.goto('/high-priority');
 	await settled(page);
 	await expect(page.locator('table tbody tr')).toHaveCount(1);
+	const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/v1/wan-circuits');
 	await page.goto('/wan');
+	expect(new URL((await asked).url()).searchParams.get('sort')).toBe('attention_utilization');
 	await settled(page);
-	// Fullest first, by the higher of in and out (E.59 #8): the order is the API's.
+	await expect(page.getByRole('columnheader', { name: /^Use/ })).toHaveAttribute(
+		'aria-sort',
+		'descending'
+	);
+	// Down first, then the fullest, by the higher of in and out (E.59 #8): the order is the API's.
 	const fullest = (await (
-		await page.request.get('/api/v1/wan-circuits?sort=utilization')
+		await page.request.get('/api/v1/wan-circuits?sort=attention_utilization')
 	).json()) as { rows: { ref: { carrier_circuit_id: string } }[] };
 	const circuits = fullest.rows.map((r) => r.ref.carrier_circuit_id);
 	expect([...circuits].sort()).toEqual(['ACME-1001', 'GLX-2002', 'GLX-77']);

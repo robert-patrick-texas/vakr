@@ -9,12 +9,12 @@ a mark, and a small bar stands beside each (E.59 #3, #8). A site has its region'
 path under it, because two sites may share a name (META-015). `graph` adds the last 24
 hours of each row, which the page draws; a kiosk has none.
 
-Example: `<WanTable rows={page.rows} position={page.position} sort="utilization" />`
+Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />`
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
-	import { STATE_SORTS, TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
+	import { STATE_SORTS, TRAFFIC_SORTS, WAN_USE_SORTS } from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
 	import CapacityCell from './CapacityCell.svelte';
@@ -104,7 +104,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort="utilization"
 			numeric: true,
 			sorts: TRAFFIC_SORTS
 		},
-		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: USE_SORTS },
+		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: WAN_USE_SORTS },
 		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
 		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },

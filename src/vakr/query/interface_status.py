@@ -2,19 +2,20 @@
 
 An interface that is not up/up gets no traffic samples (E.27 #7), so its
 newest sample says "up" long after the link went down. For a whole page at
-once, ``read_marks`` reads each port's newest status record, the last traffic of
-the ports without a fresh sample, and when their devices last answered SNMP.
+once, ``read_marks`` reads each port's newest status record and when their
+devices last answered SNMP, and ``read_traffic`` the last traffic of the ports
+that are not up.
 ``shown_down`` picks the record that the interface table shows in place of the
 sample: an ``inactive`` interface's, newer than the sample and not up/up.
 Nothing else is called "not up/up": ``stale`` and ``retired`` come from discovery
 and the administrator, not from Stage 1.
 
 Dependencies:
-    vakr.ports.telemetry.changes: ``link_marks``, one read for a page.
+    vakr.ports.telemetry.changes: ``link_marks`` and ``last_traffic``, for a page.
     vakr.domain: Lifecycle, IF-MIB statuses, windows.
 
 Safety:
-    Read-only: one bounded read per view, inside the native retention window.
+    Read-only: two bounded reads per view, inside the native retention window.
 
 Example:
     >>> from vakr.domain.enums import IfOperStatus
@@ -33,7 +34,7 @@ from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.series import TimeWindow
 from vakr.domain.state import CurrentInterfaceState
-from vakr.domain.timestamps import to_epoch_us
+from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.ports.telemetry.change_marks import LinkMarks
@@ -42,7 +43,7 @@ from vakr.ports.telemetry.changes import ChangeBackend
 LOOKBACK = timedelta(days=30)
 """Samples and status records are native data, kept 30 days (E.10)."""
 
-NOTHING = LinkMarks({}, {}, {}, {})
+NOTHING = LinkMarks({}, {}, {})
 """The marks of a page when the store holds none, or cannot be read."""
 
 
@@ -67,7 +68,7 @@ def int_status[E: IntEnum](kind: type[E], value: int | None) -> E | None:
 
 def read_marks(
     open_backend: Callable[[], TelemetryBackend] | None, collector: CollectorId | None,
-    interfaces: Sequence[Interface], quiet: Sequence[InterfaceId], now: datetime,
+    interfaces: Sequence[Interface], now: datetime,
 ) -> tuple[LinkMarks, str | None]:  # fmt: skip
     """Read what one collector stored of a page of ports, in one read (E.56 #12).
 
@@ -75,7 +76,6 @@ def read_marks(
         open_backend: Opens a telemetry view, or ``None`` without a store.
         collector: The collector whose evidence is shown, or ``None``.
         interfaces: The interfaces shown.
-        quiet: Those without a fresh sample, whose last traffic is looked for.
         now: The view time (UTC).
 
     Returns:
@@ -90,10 +90,39 @@ def read_marks(
     devices = list(dict.fromkeys(i.device_id for i in interfaces))
     try:
         changes = cast(ChangeBackend, open_backend()).changes
-        return changes.link_marks(collector, [i.id for i in interfaces], devices, window,
-                                  quiet=quiet), None  # fmt: skip
+        return changes.link_marks(collector, [i.id for i in interfaces], devices, window), None
     except StorageError as exc:
         return NOTHING, f"telemetry unreadable: {exc}"  # the rows keep their sampled state
+
+
+def read_traffic(
+    open_backend: Callable[[], TelemetryBackend] | None, collectors: Sequence[CollectorId],
+    quiet: Sequence[InterfaceId], since: datetime, now: datetime,
+) -> dict[InterfaceId, datetime]:  # fmt: skip
+    """Read when ports that are not up last carried traffic, as any collector saw it.
+
+    Args:
+        open_backend: Opens a telemetry view, or ``None`` without a store.
+        collectors: Every collector: the port is the same one, whoever read it.
+        quiet: The ports.
+        since: How far back to look: older traffic changes no level (E.56 #2).
+        now: The view time (UTC).
+
+    Returns:
+        dict[InterfaceId, datetime]: The time of the newest sample with traffic (UTC); a port
+        without one, and every port when the store cannot be read, is left out.
+
+    Raises:
+        None
+    """
+    if open_backend is None or not quiet:
+        return {}
+    window = TimeWindow(since, now + timedelta(seconds=1))
+    try:
+        found = cast(ChangeBackend, open_backend()).changes.last_traffic(collectors, quiet, window)
+    except StorageError:
+        return {}
+    return {port: from_epoch_us(at) for port, at in found.items()}
 
 
 def shown_down(

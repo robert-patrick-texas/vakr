@@ -24,16 +24,19 @@ from datetime import datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import AdminState, Freshness, InterestClass, InterfaceLifecycle
+from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.state import CurrentInterfaceState, FreshnessRule
-from vakr.domain.timestamps import from_epoch_us
+from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.query.detail_views import InterfaceRow
+from vakr.query.header_health import collector_trouble
 from vakr.query.interface_links import LinkRule, LinkSeen, link_view, sample_traffic
 from vakr.query.interface_rows import PING_STATE, interface_row, pinged
-from vakr.query.interface_status import NOTHING, read_marks, shown_down
+from vakr.query.interface_status import NOTHING, read_marks, read_traffic, shown_down
 from vakr.query.settings import QuerySettings
 
 
@@ -47,6 +50,7 @@ class PageRead:
         now: Reference time (UTC).
         settings: Defaults and bounds.
         problem: Why telemetry can't be read, if it can't.
+        collectors: Every collector: any of them may have seen a port's last traffic.
     """
 
     telemetry: Callable[[], TelemetryBackend] | None
@@ -54,6 +58,7 @@ class PageRead:
     now: datetime
     settings: QuerySettings = field(default_factory=QuerySettings)
     problem: str | None = None
+    collectors: Sequence[Collector] = ()
 
     @property
     def position(self) -> str:
@@ -115,20 +120,24 @@ def page_rows(
         None
     """
     freshness = read.settings.freshness
-    quiet = [i.id for i in interfaces if not _fresh(samples.get(i.id), freshness)]
-    marks, problem = NOTHING, read.problem
+    marks, trouble, problem = NOTHING, None, read.problem
     if problem is None:
         marks, problem = read_marks(read.telemetry, read.collector.id if read.collector else None,
-                                    interfaces, quiet, read.now)  # fmt: skip
+                                    interfaces, read.now)  # fmt: skip
+    if problem is None:
+        trouble = _trouble(read)
+    quiet = [] if problem else [i.id for i in interfaces if _quiet(
+        samples.get(i.id), marks.status.get(i.id), freshness)]  # fmt: skip
+    traffic = read_traffic(read.telemetry, [c.id for c in read.collectors], quiet,
+                           read.now - read.settings.stale_after, read.now)  # fmt: skip
     rows = []
     for i in interfaces:
         device, sample = devices.get(i.device_id), samples.get(i.id)
-        traffic = marks.traffic_us.get(i.id)
         answered = marks.answered_us.get(i.device_id)
+        known = [at for at in (traffic.get(i.id), sample_traffic(sample)) if at is not None]
         seen = LinkSeen(sample, marks.status.get(i.id),
                         None if answered is None else from_epoch_us(answered),
-                        sample_traffic(sample) if traffic is None else from_epoch_us(traffic),
-                        )  # fmt: skip
+                        max(known, default=None), trouble)  # fmt: skip
         interval = marks.interval_s.get(i.device_id) or _interval(device, read.settings)
         rule = LinkRule(read.now, freshness, interval, read.settings.stale_after)
         link = link_view(i, seen, rule, blocked(i, device, problem))
@@ -138,8 +147,51 @@ def page_rows(
     return rows
 
 
+def _trouble(read: PageRead) -> str | None:
+    """Say what keeps the shown collector from giving readings, if anything does.
+
+    Args:
+        read: Where the values come from.
+
+    Returns:
+        str | None: The trouble in operator words.
+
+    Raises:
+        None
+    """
+    if read.telemetry is None or read.collector is None:
+        return None
+    try:
+        report = read.telemetry().collector_health.latest(read.collector.id)
+    except StorageError:
+        return None  # the marks were read a moment ago; the next view says what is wrong
+    return collector_trouble(read.collector, report, read.now, read.settings)
+
+
+def _quiet(
+    sample: CurrentInterfaceState | None, mark: StatusMark | None, freshness: FreshnessRule
+) -> bool:
+    """Tell whether a port's last traffic must be looked for: it is not up, or nobody knows.
+
+    Args:
+        sample: Its newest sample, if any.
+        mark: Its newest status record, if any.
+        freshness: The freshness rule.
+
+    Returns:
+        bool: ``True`` without a fresh sample, and for a port that went down after its last
+        one, which may have been idle by then.
+
+    Raises:
+        None
+    """
+    if not _fresh(sample, freshness) or sample is None:
+        return True
+    return mark is not None and not mark.up_up and mark.ts_us > to_epoch_us(sample.observed_at)
+
+
 def _fresh(sample: CurrentInterfaceState | None, freshness: FreshnessRule) -> bool:
-    """Tell whether a port has a fresh sample, so that its last traffic is known (E.3).
+    """Tell whether a port has a fresh sample (E.3).
 
     Args:
         sample: Its newest sample, if any.

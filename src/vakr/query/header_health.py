@@ -16,9 +16,12 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 
 from vakr.domain.catalog import Collector
+from vakr.domain.enums import CollectorState
+from vakr.domain.observations import CollectorHealthObservation
 from vakr.query.evidence import collector_state
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import TelemetrySnapshot
+from vakr.query.storage_status import refusing
 from vakr.query.text import age_text, percent
 from vakr.query.views import CollectorHealthView, HealthView, Reading, missing
 
@@ -84,6 +87,36 @@ def _collector(
         Reading(age_text(age_s), age_s),
         spool,
     )
+
+
+def collector_trouble(
+    collector: Collector, report: CollectorHealthObservation | None, now: datetime,
+    settings: QuerySettings,
+) -> str | None:  # fmt: skip
+    """Say what keeps a collector from giving readings, if anything does (OBS-003, E.56 #4).
+
+    Args:
+        collector: The collector.
+        report: Its latest health report, if any.
+        now: Reference time (UTC).
+        settings: The freshness rule, the default interval, and this node's spool.
+
+    Returns:
+        str | None: The trouble in operator words; ``None`` for a healthy collector, and
+        for one that never reported.
+
+    Raises:
+        None
+    """
+    if collector.id in refusing(settings.spool, (collector,), now):
+        return "the telemetry database refuses writes"
+    judged = collector_state(report, now, settings)
+    if report is None or judged is None or judged is CollectorState.HEALTHY:
+        return None
+    said = f"collector {collector.position} is {judged.value}"
+    if judged is not CollectorState.UNAVAILABLE:
+        return said
+    return f"{said}; its last report was {age_text((now - report.timestamp).total_seconds())} ago"
 
 
 def _replication(read: Callable[[], Reading | None] | None) -> Reading | None:

@@ -118,14 +118,45 @@ class ChangesContract:
             s.snmp(silent, col, at(6), state=SnmpState.SKIPPED),
         )
         found = port.link_marks(col, [busy, idle, bare], [dev, silent], DAY)
-        assert found.traffic_us == {busy: us(2)}
         assert found.answered_us == {dev: us(6)}
         assert {i: (m.ts_us, m.oper_status, m.baseline) for i, m in found.status.items()} == {
             busy: (us(5), 2, False)}  # fmt: skip
-        asked = port.link_marks(col, [busy, idle], [dev], DAY, quiet=[idle])
-        assert (set(asked.status), asked.traffic_us) == ({busy}, {})
         none = port.link_marks(new_id(CollectorId), [busy], [dev], DAY)
-        assert (none.status, none.traffic_us, none.answered_us) == ({}, {}, {})
+        assert (none.status, none.answered_us) == ({}, {})
+
+    def test_e56_the_last_traffic_that_any_collector_saw(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.56 #6: the newest sample above 0 in the window, over all the collectors named.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        dev, east, west = s.device().id, new_id(CollectorId), new_id(CollectorId)
+        busy, idle, elsewhere, bare = (new_id(InterfaceId) for _ in range(4))
+        port = stored(
+            telemetry_factory,
+            s.sample(dev, busy, east, at(1)),
+            s.sample(dev, busy, east, at(2), in_bps=0.0, out_bps=8.0),
+            s.sample(dev, busy, east, at(3), in_bps=0.0, out_bps=0.0),
+            s.sample(dev, busy, east, at(4), in_bps=None, out_bps=None),
+            s.sample(dev, busy, west, at(1.5)),
+            s.sample(dev, idle, east, at(1), in_bps=0.0, out_bps=0.0),
+            s.sample(dev, elsewhere, east, at(1)),
+            s.sample(dev, elsewhere, west, at(9)),
+        )
+        ports = [busy, idle, elsewhere, bare]
+        assert port.last_traffic([east, west], ports, DAY) == {busy: us(2), elsewhere: us(9)}
+        assert port.last_traffic([east], ports, DAY) == {busy: us(2), elsewhere: us(1)}
+        late = TimeWindow(at(3), at(20))
+        assert port.last_traffic([east, west], ports, late) == {elsewhere: us(9)}
+        assert port.last_traffic([new_id(CollectorId)], ports, DAY) == {}
 
     def test_e56_a_ports_records_with_the_one_before(
         self, telemetry_factory: TelemetryBackendFactory
@@ -146,7 +177,7 @@ class ChangesContract:
         port = stored(
             telemetry_factory,
             s.status(dev, flapped, col, at(1), oper_status=IfOperStatus.UP),
-            s.status(dev, flapped, col, at(20), baseline=False),
+            s.status(dev, flapped, col, at(20), baseline=False, quality=Quality.MAINTENANCE),
             s.status(dev, flapped, col, at(25), oper_status=IfOperStatus.UP, baseline=False),
             s.status(dev, quiet, col, at(1)),
             s.status(dev, fresh, col, at(30)),
@@ -158,14 +189,14 @@ class ChangesContract:
         before = found[flapped].before
         assert before is not None
         assert before.ts_us == us(1)
-        assert [(m.ts_us, m.up_up) for m in found[flapped].marks] == [
-            (us(20), False), (us(25), True)]  # fmt: skip
+        assert [(m.ts_us, m.up_up, m.planned) for m in found[flapped].marks] == [
+            (us(20), False, True), (us(25), True, False)]  # fmt: skip
         assert found[fresh].before is None
 
     def test_mpos007_runs_leave_out_what_says_nothing(
         self, telemetry_factory: TelemetryBackendFactory
     ) -> None:
-        """MPOS-007, invariant 2, E.56 #9: trouble and maintenance are no loss; a pause ends a run.
+        """MPOS-007, invariant 2, E.56 #9: trouble says nothing; a pause and a maintenance split.
 
         Args:
             telemetry_factory: Opens views of one telemetry store.
@@ -176,7 +207,8 @@ class ChangesContract:
         Raises:
             None
         """
-        dev, well, col = s.device().id, s.device().id, new_id(CollectorId)
+        dev, well, at_work = s.device().id, s.device().id, s.device().id
+        col = new_id(CollectorId)
         port = stored(
             telemetry_factory,
             s.icmp(dev, col, at(0)),
@@ -188,14 +220,16 @@ class ChangesContract:
             s.icmp(dev, col, at(11), **LOST),
             s.icmp(dev, col, at(12)),
             s.icmp(well, col, at(1)),
+            s.icmp(at_work, col, at(1), **LOST, quality=Quality.MAINTENANCE),
             s.snmp(dev, col, at(1), state=SnmpState.TIMEOUT),
             s.snmp(dev, col, at(2), state=SnmpState.ERROR),
             s.snmp(dev, col, at(3), state=SnmpState.SKIPPED),
         )
-        assert port.lossy(ICMP, col, [dev, well], DAY) == {dev}
+        assert port.lossy(ICMP, col, [dev, well, at_work], DAY) == {dev}
         runs = port.reach_runs(ICMP, col, [dev, well], DAY, GAP_US)
         assert [tuple(r) for r in runs[dev]] == [
-            (us(0), us(1), True), (us(10), us(11), False), (us(12), us(12), True)]  # fmt: skip
+            (us(0), us(1), True, False), (us(3), us(3), False, True),
+            (us(10), us(11), False, False), (us(12), us(12), True, False)]  # fmt: skip
         assert [r.answered for r in runs[well]] == [True]
         by_snmp = port.reach_runs(SNMP, col, [dev], DAY, GAP_US)
         assert [r.answered for r in by_snmp[dev]] == [False, True]
@@ -203,7 +237,7 @@ class ChangesContract:
     def test_e56_when_a_device_stopped_answering(
         self, telemetry_factory: TelemetryBackendFactory
     ) -> None:
-        """E.56 #11: the newest answer and the first loss after it; no answer kept is said.
+        """E.56 #11: the newest answer and the first loss after it, in a maintenance too.
 
         Args:
             telemetry_factory: Opens views of one telemetry store.
@@ -219,7 +253,7 @@ class ChangesContract:
             telemetry_factory,
             s.icmp(dev, col, at(1), **LOST),
             s.icmp(dev, col, at(2)),
-            s.icmp(dev, col, at(3), **LOST),
+            s.icmp(dev, col, at(3), **LOST, quality=Quality.MAINTENANCE),
             s.icmp(dev, col, at(4), **LOST),
             s.icmp(gone, col, at(5), **LOST),
         )

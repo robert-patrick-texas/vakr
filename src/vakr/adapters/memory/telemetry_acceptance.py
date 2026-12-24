@@ -227,7 +227,7 @@ class MemoryAcceptanceQuery:
         found.sort(key=lambda o: (o.timestamp, str(o.observation_id)), reverse=newest_first)
         marks = [
             StatusMark(to_epoch_us(o.timestamp), _int(o.admin_status), _int(o.oper_status),
-                       o.baseline)
+                       o.baseline, Quality.MAINTENANCE in o.quality)
             for o in found[:limit]
         ]  # fmt: skip
         return Marks(tuple(marks), len(found) > limit)

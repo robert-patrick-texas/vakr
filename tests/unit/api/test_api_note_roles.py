@@ -7,18 +7,25 @@ Example:
     $ uv run pytest tests/unit/api/test_api_note_roles.py
 """
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests.unit.api.test_api_inventory_edits import fields_of, setup
-from vakr.domain.enums import AdminState
+from tests.unit.policy.policy_fixtures import rules
+from vakr.domain.enums import AdminState, InterestClass
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.paging import PageRequest
 from vakr.domain.source import HIRDIR, FromSource
 from vakr.domain.users import Role
 from vakr.inventory.model import FILE_OWNER
+from vakr.inventory.planning import device_context, stored_facts, tag_names
+from vakr.policy.engine import decide
+from vakr.policy.keywords import KeywordSet
 from vakr.ports.metadata import AuditFilter
+
+DOCS = Path(__file__).resolve().parents[3] / "docs"
 
 NOTE = {"comment": "carrier called, ticket 77", "tags": ["wan", "ticket"]}
 
@@ -163,3 +170,56 @@ def test_e56_17_a_managed_record_keeps_its_rules() -> None:
         assert (refused.status_code, refused.json()["code"]) == (409, "managed_by_file"), url
     opened = operator.patch(f"/api/v1/devices/{theirs.id}", json=note, headers=csrf)
     assert (opened.status_code, opened.json()["comment"]) == (200, "x"), opened.text
+
+
+def test_e56_15_a_tag_can_change_what_vakr_polls_and_the_guides_say_so() -> None:
+    """E.56 #15, POLICY-003: a rule that matches a tag follows an operator's change of it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _, _ = setup()
+    device = kit.fleet.device("edge1", poll_address="192.0.2.10", credential_ref="network-v2c")
+    port = kit.fleet.interface(device, "Gi0/0/0")
+    policy = rules({"name": "quiet-lab", "tags": ["lab"], "action": "exclude"},
+                   {"name": "core", "match": {"device_tags": ["core"]},
+                    "annotations": {"interest": "primary"}})  # fmt: skip
+
+    def decided() -> tuple[bool, InterestClass]:
+        """Judge the port by the rules, as the collector's next plan does.
+
+        Args:
+            None
+
+        Returns:
+            tuple[bool, InterestClass]: Whether its traffic is polled, and its tier.
+
+        Raises:
+            None
+        """
+        with kit.fleet.uow() as uow:
+            now, host = uow.interfaces.get(port.id), uow.devices.get(device.id)
+            assert now is not None
+            assert host is not None
+            facts = stored_facts(device_context(uow, host), now, tag_names(uow, now.tags))
+        found = decide(facts, policy, KeywordSet())
+        return found.monitored, found.interest
+
+    assert decided() == (True, InterestClass.SECONDARY)
+    operator, csrf = signed_in(kit, "olivia")
+    for url, tag in ((f"/api/v1/devices/{device.id}", "core"),
+                     (f"/api/v1/interfaces/{port.id}/annotation", "lab")):  # fmt: skip
+        done = operator.patch(url, json={"version": 1, "tags": [tag]}, headers=csrf)
+        assert done.status_code == 200, done.text
+    assert decided() == (False, InterestClass.PRIMARY)
+    users = (DOCS / "operations/users.md").read_text(encoding="utf-8")
+    blueprint = (DOCS.parent / "tool-blueprint.md").read_text(encoding="utf-8")
+    note = "A tag can change what vakr polls"
+    assert note in users
+    assert note in blueprint.partition("### E.56")[2]

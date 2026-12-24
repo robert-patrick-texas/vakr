@@ -43,12 +43,11 @@ from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.query.detail_views import LinkView
 from vakr.query.interface_status import int_status
 from vakr.query.text import age_text
-from vakr.query.views import DASH
 
 NOT_READ = LinkView(LinkWord.UNKNOWN, LinkLevel.NEUTRAL, None, None, "not read")
 """The state of a port that no view read."""
 
-NO_TRAFFIC_KNOWN = "last traffic not known: no stored sample shows any"
+NO_TRAFFIC_KNOWN = "last traffic not known: no sample of the last {} shows any"
 NO_SINCE_KNOWN = "since when is not known"
 _INACTIVE = (InterfaceLifecycle.INACTIVE, InterfaceLifecycle.STALE)
 
@@ -61,13 +60,16 @@ class LinkSeen:
         sample: Its newest traffic sample, if any.
         status: Its newest status record, if any.
         answered_at: When its device last answered SNMP (UTC), if it ever did.
-        traffic_at: When its newest sample with traffic was taken (UTC), if one is stored.
+        traffic_at: When its newest sample with traffic was taken (UTC), by any collector,
+            if one was found.
+        trouble: What keeps the collector from giving readings, if anything does.
     """
 
     sample: Sample | None = None
     status: StatusMark | None = None
     answered_at: datetime | None = None
     traffic_at: datetime | None = None
+    trouble: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,14 +164,33 @@ def _pair(
     if status is not None and interface.if_index is None:
         return "not found at the last discovery"
     if not rule.fresh(seen.answered_at):
-        if seen.answered_at is None:
-            return "the device has given no SNMP answer"
-        ago = age_text((rule.now - seen.answered_at).total_seconds())
-        return f"the device gives no SNMP answer; the last one was {ago} ago"
+        return _silence(seen, rule)
     if status is None or (status.up_up and not rule.fresh(at)):
         return "no fresh reading of this interface"  # it left the plan, or was never in it
     return (int_status(IfAdminStatus, status.admin_status),
             int_status(IfOperStatus, status.oper_status))  # fmt: skip
+
+
+def _silence(seen: LinkSeen, rule: LinkRule) -> str:
+    """Say why nobody has heard of a port's device for some time.
+
+    Args:
+        seen: What the store holds.
+        rule: How to judge it.
+
+    Returns:
+        str: The collector's trouble, if it has any: then nobody asked the device, so the
+        device is not to blame (OBS-003). Else how long the device has been silent.
+
+    Raises:
+        None
+    """
+    if seen.trouble is not None:
+        return seen.trouble
+    if seen.answered_at is None:
+        return "the device has given no SNMP answer"
+    ago = age_text((rule.now - seen.answered_at).total_seconds())
+    return f"the device gives no SNMP answer; the last one was {ago} ago"
 
 
 def _since(interface: Interface, status: StatusMark | None) -> datetime | None:
@@ -181,16 +202,17 @@ def _since(interface: Interface, status: StatusMark | None) -> datetime | None:
 
     Returns:
         datetime | None: The start that its lifecycle keeps, else the time of a record
-        that a change made; a collector's first record after a start proves no change.
+        that a change made. A collector's first record after its start proves no change, so
+        a lifecycle that starts with that very record gives no time either.
 
     Raises:
         None
     """
+    at = None if status is None else from_epoch_us(status.ts_us)
+    first = status is not None and status.baseline
     if interface.lifecycle in _INACTIVE and interface.inactive_since is not None:
-        return interface.inactive_since
-    if status is None or status.baseline or status.up_up:
-        return None
-    return from_epoch_us(status.ts_us)
+        return None if first and interface.inactive_since == at else interface.inactive_since
+    return None if status is None or first or status.up_up else at
 
 
 def link_view(
@@ -221,45 +243,13 @@ def link_view(
     if word is LinkWord.UP:
         return LinkView(word, LinkLevel.GOOD, None, seen.traffic_at, None)
     since = _since(interface, seen.status)
-    gaps = [text for text, known in ((NO_SINCE_KNOWN, since), (NO_TRAFFIC_KNOWN, seen.traffic_at))
+    no_traffic = NO_TRAFFIC_KNOWN.format(age_text(rule.stale_after.total_seconds()))
+    gaps = [text for text, known in ((NO_SINCE_KNOWN, since), (no_traffic, seen.traffic_at))
             if known is None]  # fmt: skip
     quiet = None if seen.traffic_at is None else rule.now - seen.traffic_at
     level = level_of(word, watched=watched(interface), quiet_for=quiet,
                      stale_after=rule.stale_after)  # fmt: skip
     return LinkView(word, level, since, seen.traffic_at, "; ".join(gaps) or None)
-
-
-def link_words(link: LinkView, pair: object) -> str:
-    """Word a port's state for a text table, with its two states when it is not up (E.56 #7).
-
-    Args:
-        link: The state.
-        pair: Its ``admin/oper`` pair, such as ``up/down``, or ``None``.
-
-    Returns:
-        str: Such as ``"Up"`` or ``"Down (up/down)"``.
-
-    Raises:
-        None
-    """
-    down = link.word in (LinkWord.DOWN, LinkWord.ADMIN_DOWN)
-    return f"{link.word.value} ({pair})" if down and pair else link.word.value
-
-
-def ago(at: datetime | None, now: datetime) -> str:
-    """Say how long ago something was, for a text table.
-
-    Args:
-        at: When, if it is known.
-        now: The time of the view (UTC).
-
-    Returns:
-        str: Such as ``"2 h 5 min"``; "—" when it is not known.
-
-    Raises:
-        None
-    """
-    return DASH if at is None else age_text((now - at).total_seconds())
 
 
 def sample_traffic(sample: Sample | None) -> datetime | None:

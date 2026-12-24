@@ -33,21 +33,42 @@ class ChangeQuery(Protocol):
 
     def link_marks(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId],
-        devices: Sequence[DeviceId], window: TimeWindow, *,
-        quiet: Sequence[InterfaceId] | None = None,
+        devices: Sequence[DeviceId], window: TimeWindow,
     ) -> LinkMarks:  # fmt: skip
-        """Return the newest status record, traffic and SNMP answer for one page of ports.
+        """Return the newest status record and SNMP answer for one page of ports.
 
         Args:
             collector_id: The collector.
             interfaces: The ports.
             devices: Their devices.
             window: Where to look.
-            quiet: The ports whose traffic to look for, every one when ``None``. A port
-                that is up and idle would be read back to the start of the window.
 
         Returns:
             LinkMarks: What is stored; a subject without any is left out.
+
+        Raises:
+            ValidationError: For too many subjects.
+            StorageError: If the store is unavailable.
+        """
+        ...
+
+    def last_traffic(
+        self, collectors: Sequence[CollectorId], interfaces: Sequence[InterfaceId],
+        window: TimeWindow,
+    ) -> dict[InterfaceId, int]:  # fmt: skip
+        """Return when each port last carried traffic, as any of the collectors saw it.
+
+        Name only ports that are not up: one that is up and idle is read back to the
+        start of the window.
+
+        Args:
+            collectors: The collectors.
+            interfaces: The ports.
+            window: How far back to look.
+
+        Returns:
+            dict[InterfaceId, int]: The time of the newest sample with traffic, epoch
+            microseconds; a port without one is left out.
 
         Raises:
             ValidationError: For too many subjects.
@@ -79,7 +100,7 @@ class ChangeQuery(Protocol):
         self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],
         window: TimeWindow,
     ) -> frozenset[DeviceId]:  # fmt: skip
-        """Return the devices with at least one loss in the window.
+        """Return the devices with at least one loss in the window that nobody planned.
 
         Args:
             kind: ``ICMP`` or ``SNMP_DEVICE``.

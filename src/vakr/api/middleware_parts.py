@@ -19,6 +19,7 @@ Example:
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Callable, Sequence
 
 from starlette.types import Message, Receive, Scope, Send
@@ -27,6 +28,12 @@ from vakr.api.errors import envelope_response
 from vakr.api.proxy import ClientView
 
 _LOG = logging.getLogger("vakr.api.access")
+
+ORDER_BODY_BYTES = 128 * 1024
+"""Body of an order change: 1,000 numbers with the 1,000 seen are 98 KB at most (E.56 #18)."""
+
+_ORDER_PATH = re.compile(r"/api/v1/devices/[^/]+/interfaces/order")
+"""The one route whose contract needs more than ``api.max_body_bytes`` gives by default."""
 
 _CSP_DIRECTIVES = (
     ("default-src", "'self'"), ("script-src", "'self'"), ("style-src", "'self'"),
@@ -142,6 +149,22 @@ def replay(body: bytes, receive: Receive) -> Callable[[], Awaitable[Message]]:
     return replay
 
 
+def body_limit(path: str, limit: int) -> int:
+    """Return the largest body that a path takes (SEC-019, E.56 #18).
+
+    Args:
+        path: The request's path.
+        limit: ``api.max_body_bytes``, the limit of every other route.
+
+    Returns:
+        int: Bytes; never less than ``limit``.
+
+    Raises:
+        None
+    """
+    return max(limit, ORDER_BODY_BYTES) if _ORDER_PATH.fullmatch(path) else limit
+
+
 async def too_large(scope: Scope, receive: Receive, send: Send, rid: str, limit: int) -> None:
     """Answer 413 with the envelope.
 
@@ -158,7 +181,8 @@ async def too_large(scope: Scope, receive: Receive, send: Send, rid: str, limit:
     Raises:
         None
     """
-    message = f"request bodies are limited to {limit} bytes (api.max_body_bytes)"
+    named = "" if _ORDER_PATH.fullmatch(scope.get("path", "")) else " (api.max_body_bytes)"
+    message = f"this request's body is limited to {limit} bytes{named}"
     await envelope_response(413, "body_too_large", message, rid)(scope, receive, send)
 
 

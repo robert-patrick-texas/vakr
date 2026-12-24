@@ -15,9 +15,9 @@ One word tells the state, in `vakr status DEVICE`, in `vakr tui`, and in the API
 | Up | The port works. |
 | Down (up/down) | The port lost its link. Nobody shut it. A Cisco screen calls this "down/down". |
 | Admin down (down/down) | A person shut the port. |
-| Unknown | Nobody knows. The reason stands under the table: the device gives no SNMP answer, it is in the Ping state or disabled, or the port is not polled. **Unknown is not Down.** |
+| Unknown (last read up/up) | Nobody knows now. The pair is the last one that vakr read, if there is one. The reason stands under the table: the collector is stopped or in trouble, the device gives no SNMP answer, it is in the Ping state or disabled, or the port is not polled. **Unknown is not Down.** |
 
-**For** is how long the port is down. **Last traffic** ("Traffic ago" in the TUI) is how long ago vakr last saw data pass. A dash means that the time is not known: single samples are kept for 30 days.
+**For** is how long the port is down. **Last traffic** ("Traffic ago" in the TUI) is how long ago vakr last saw data pass. A dash means that the time is not known. vakr looks back as far as the colours go, 10 days by default (`lifecycle.stale_after`), and it counts what any collector saw. A port or a device that went down while the collector was stopped has a dash too, because nobody saw the moment.
 
 The TUI colours a port that is down by its last traffic: red up to 1 hour, orange up to 24 hours, amber up to 10 days (`lifecycle.stale_after`), then gray. Only a port that people watch gets a colour: High priority, Primary, sticky, or a WAN circuit. Another port that is down stays plain.
 

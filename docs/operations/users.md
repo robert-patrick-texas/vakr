@@ -5,11 +5,12 @@ vakr's web UI and API sign people in with **local accounts** stored in the metad
 | Role | May do |
 |---|---|
 | **admin** | Everything an operator can, plus manage accounts, inventory, policies, description keywords, dashboards, kiosk tokens, and identity reviews. |
-| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14), set the number that orders interfaces inside their tier (**Order**, E.49 #11), arrange the devices of a site in one order for everybody (E.60 #20), and change the comment and the tags of a device and of an interface (E.56 #15). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
+| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14), set the number that orders interfaces inside their tier (**Order**, E.49 #11), arrange the devices of a site in one order for everybody (E.60 #20), and change the comment and the tags of a device and of an interface (E.56 #15; [what a tag can change](#what-an-operators-tag-can-change)). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
 | **viewer** | Read monitoring state, graphs, dashboards, inventory, and collector health. Nothing that changes anything. A kiosk display is a viewer. |
 
 Permissions are checked in the application, not just by hiding buttons (blueprint 3.1). Accounts sign in to the web UI ([web UI](web-ui.md)) and to the JSON API of the `vakr-api` service ([API](api.md)). The web UI has no page to manage accounts yet: use `vakr user`.
 
+- [What an operator's tag can change](#what-an-operators-tag-can-change)
 - [First run: `vakr setup`](#first-run-vakr-setup)
 - [Managing accounts: `vakr user`](#managing-accounts-vakr-user)
 - [Passwords](#passwords)
@@ -19,6 +20,12 @@ Permissions are checked in the application, not just by hiding buttons (blueprin
 - [Where the secrets live](#where-the-secrets-live)
 - [Local TUI and CLI access](#local-tui-and-cli-access)
 - [Audit records](#audit-records)
+
+## What an operator's tag can change
+
+**A tag can change what vakr polls.** A rule in `policies.toml` may match the tags of a device or of an interface ([policies](policies.md#scope)). Such a rule can stop or start the traffic polling of an interface, set the tier that the pages show, and choose the hardware sets that vakr reads. So when an operator adds or removes a tag that a rule names, the collector follows at its next plan of that device, within seconds. A rule's other settings, such as a poll interval or an SNMP timeout, are [not applied in this release](policies.md#settings-and-their-limits).
+
+An admin writes the rules, and the operator only decides which devices and interfaces they match. To see which rules match an interface, run `sudo vakr policy explain DEVICE INTERFACE`. To keep a rule out of an operator's reach, let it match something that an operator cannot change, such as a group, a site, or a name. Each change of a tag is audited with the operator's name.
 
 ## First run: `vakr setup`
 

@@ -30,7 +30,7 @@ from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
 from vakr.ports.telemetry.change_marks import ReachRun
-from vakr.query.outages import Turn, turns
+from vakr.query.outages import Seen, Turn, turns
 from vakr.query.overview import OverviewQueries
 from vakr.query.overview_views import EventFeed
 
@@ -238,8 +238,191 @@ def test_e2_row_4_the_strategy_says_what_down_means(
     assert [at for _, at, _ in told(feed(fleet, "device_state"))] == expected
 
 
+FALLBACK = ReachabilityStrategy.SNMP_FALLBACK
+
+
+def test_mpos007_the_first_to_speak_after_a_silence_does_not_speak_for_all() -> None:
+    """E.56 #9, MPOS-007: blocked pings, and a collector without its uplink, prove no outage.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pause = [*range(60, 40, -1), *range(30, 0, -1)]
+    edge = [*range(1450, 1430, -1), *pause]  # around the start of the feed's 24 hours too
+    fleet = Fleet()
+    behind = fleet.device("firewall", reachability=FALLBACK)
+    for m in edge:  # the SNMP answer comes 2 s after the lost pings
+        fleet.poll(behind, ago=60 * m, icmp=LOST, reachability=FALLBACK)
+    assert told(feed(fleet, "device_state")) == []
+    for first in ("east", "west"):
+        fleet = Fleet(("east", "west"))
+        core, dead = fleet.device("core1"), fleet.device("dead")
+        for m in edge:
+            for position in ("east", "west"):
+                ago = 60 * m - (0 if position == first else 30)
+                gone: dict[str, Any] = {"icmp": LOST, "snmp": None}
+                fleet.poll(core, ago=ago, position=position, **(gone if position == "east" else {}))
+                fleet.poll(dead, ago=ago, position=position, **gone)
+        assert told(feed(fleet, "device_state")) == [], first
+
+
+def test_mpos007_the_last_answer_going_stale_takes_nothing_down_alone() -> None:
+    """MPOS-007: both collectors stop, the one that reached the device 40 s before the other.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    core = fleet.device("core1")
+    polls(fleet, core, range(60, 30, -1), lost=range(60, 30, -1))
+    for m in range(60, 30, -1):
+        fleet.poll(core, ago=60 * m + 40, position="west")
+    assert told(feed(fleet, "device_state")) == []
+    # East goes on alone, and still gets no answer: now it is an outage, as far as anybody knows.
+    polls(fleet, core, range(30, 0, -1), lost=range(30, 0, -1))
+    assert [text for _, _, text in told(feed(fleet, "device_state"))] == [
+        "went down: no answer to east"]  # fmt: skip
+
+
+def test_mpos007_a_staggered_outage_is_still_told() -> None:
+    """E.56 #8, #9: the rules after a silence do not hide or delay an outage that both saw.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    core = fleet.device("core1")
+    for m in range(60, 0, -1):
+        gone: dict[str, Any] = {"icmp": LOST, "snmp": None} if 40 >= m > 20 else {}
+        fleet.poll(core, ago=60 * m, **gone)
+        fleet.poll(core, ago=60 * m - 30, position="west", **gone)
+    rows = feed(fleet, "device_state").rows
+    assert [(r.at, r.text) for r in rows] == [
+        (NOW - timedelta(minutes=20), "came back after 19 min"),
+        (NOW - timedelta(minutes=39, seconds=30), "went down: no answer to east or west"),
+    ]
+
+
+def test_e56_10_what_nobody_saw_is_found_and_has_no_time() -> None:
+    """E.56 #10, #11, invariant 1: after the collector's stop, neither a moment nor a length.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    lost, back, port_of = (fleet.device(n) for n in ("lost", "back", "port"))
+    polls(fleet, lost, [*range(400, 330, -1), *range(30, 0, -1)], lost=range(30, 0, -1))
+    polls(fleet, back, [*range(400, 330, -1), *range(30, 0, -1)], lost=range(350, 330, -1))
+    polls(fleet, port_of, range(3, 0, -1))
+    assert told(feed(fleet, "device_state")) == [
+        ("lost", 30, "found down after a time without readings: no answer to east"),
+        ("back", 30, "found up again after a time without readings"),
+        ("back", 350, "went down: no answer to east"),
+    ]
+    rows = {r.name: r for r in fleet.queries().device_list().rows}
+    assert (rows["lost"].status.label, rows["lost"].status_since) == ("Down", None)
+    down, up = (fleet.interface(port_of, n, annotation=HIGH) for n in ("Gi1", "Gi2"))
+    record(fleet, down, 3000, IfOperStatus.UP)
+    record(fleet, down, 10, IfOperStatus.DOWN, baseline=True)
+    record(fleet, down, 5, IfOperStatus.UP)
+    record(fleet, up, 40, IfOperStatus.UP)
+    record(fleet, up, 30, IfOperStatus.DOWN)
+    record(fleet, up, 10, IfOperStatus.UP, baseline=True)
+    assert told(feed(fleet, "link_state")) == [
+        ("port Gi1", 5, "came back"),
+        ("port Gi2", 10, "found up again after a time without readings"),
+        ("port Gi1", 10, "found down after a time without readings: it lost its link"),
+        ("port Gi2", 30, "went down: it lost its link"),
+    ]
+
+
+def test_e56_11_the_time_is_not_known_when_another_collector_still_reached_it() -> None:
+    """E.56 #11, MPOS-007: east lost it 50 minutes ago, and west still reached it after that.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    core = fleet.device("core1")
+    polls(fleet, core, range(60, 0, -1), lost=range(50, 0, -1))
+    polls(fleet, core, [*range(60, 30, -1), *range(5, 0, -1)], lost=range(5, 0, -1),
+          position="west")  # fmt: skip
+    (row,) = fleet.queries().device_list().rows
+    assert (row.status.label, row.status_since) == ("Down", None)
+
+
+def test_e56_9_a_planned_maintenance_gives_no_turn() -> None:
+    """E.56 #9 to #11: its turns are left out; what is still down after it is told, with its age.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    core, broken = fleet.device("core1"), fleet.device("broken")
+    for device, last in ((core, 40), (broken, 0)):
+        for m in range(120, 0, -1):
+            work = Quality.MAINTENANCE if 60 >= m > 20 else Quality.NONE
+            polls(fleet, device, [m], lost=range(50, last, -1), icmp_quality=work)
+    before = fleet.device("before")  # it was down first, and came back in the maintenance
+    for m in range(120, 0, -1):
+        work = Quality.MAINTENANCE if 60 >= m > 20 else Quality.NONE
+        polls(fleet, before, [m], lost=range(80, 40, -1), icmp_quality=work)
+    assert told(feed(fleet, "device_state")) == [
+        ("broken", 20, "still down after a maintenance: no answer to east"),
+        ("before", 40, "came back after 40 min"),
+        ("before", 80, "went down: no answer to east"),
+    ]
+    rows = {r.name: r for r in fleet.queries().device_list().rows}
+    assert rows["broken"].status_since == NOW - timedelta(minutes=50)
+    planned, still = (fleet.interface(core, n, annotation=HIGH) for n in ("Gi1", "Gi2"))
+    for port in (planned, still):
+        record(fleet, port, 3000, IfOperStatus.UP)
+        record(fleet, port, 55, IfOperStatus.DOWN, quality=Quality.MAINTENANCE)
+    record(fleet, planned, 35, IfOperStatus.UP, quality=Quality.MAINTENANCE)
+    old = fleet.interface(core, "Gi3", annotation=HIGH)  # its maintenance was before the window
+    record(fleet, old, 3000, IfOperStatus.DOWN, quality=Quality.MAINTENANCE)
+    record(fleet, old, 60, IfOperStatus.UP)
+    assert told(feed(fleet, "link_state")) == []
+
+
 def test_e56_9_a_break_with_no_reading_is_no_turn() -> None:
-    """E.56 #9: down, then nobody knows, then up: one return; what comes after now is not yet so.
+    """E.56 #9: nobody knows, then down, nobody knows, then up; what comes after now is not yet so.
 
     Args:
         None
@@ -253,7 +436,8 @@ def test_e56_9_a_break_with_no_reading_is_no_turn() -> None:
     lost, back = ReachRun(1_000, 2_000, False), ReachRun(9_000, 9_500, True)
     steady = ReachRun(0, 100, True)
     found = turns([[steady, lost, back]], hold_us=500, until_us=10_500)
-    assert [tuple(t) for t in found] == [(1_000, True, None, (0,)), (9_000, False, 1_000, (0,))]
+    assert found == (Turn(1_000, True, None, (0,), Seen.FOUND),
+                     Turn(9_000, False, None, (0,), Seen.FOUND))  # fmt: skip
     # East lost it just now; west's last answer still counts, whatever becomes of it later.
     east = [ReachRun(0, 900, True), ReachRun(1_000, 1_000, False)]
     assert turns([east, [ReachRun(0, 950, True)]], hold_us=500, until_us=1_100) == ()
@@ -383,8 +567,7 @@ def test_e56_11_a_row_that_is_down_says_since_when() -> None:
         polls(fleet, dead, range(60, 0, -1), lost=range(lost_from, 0, -1), position=position)
         polls(fleet, well, range(5, 0, -1), position=position)
         polls(fleet, never, range(5, 0, -1), lost=range(5, 0, -1), position=position)
-        polls(fleet, old, [3 * 1440, 2 * 1440, 1440, 2, 1], lost=[2 * 1440, 1440, 2, 1],
-              position=position)  # fmt: skip
+        polls(fleet, old, [2881, 2880, 1440, 2, 1], lost=[2880, 1440, 2, 1], position=position)
     rows = {r.name: r for r in fleet.queries().device_list().rows}
     assert {n: r.status.label for n, r in rows.items()} == {
         "dead": "Down", "well": "OK", "never": "Down", "old": "Down"}  # fmt: skip

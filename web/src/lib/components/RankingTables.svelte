@@ -37,9 +37,9 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 
 {#snippet drops(inbound?: number | null, outbound?: number | null)}
 	{#if typeof inbound === 'number' && typeof outbound === 'number'}
-		{count(inbound)} / {count(outbound)}
+		drops {count(inbound)} / {count(outbound)}
 	{:else}
-		<span class="muted">not measured</span>
+		drops not measured
 	{/if}
 {/snippet}
 
@@ -97,7 +97,6 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 					<th scope="col" class="num">#</th>
 					<th scope="col">Interface</th>
 					<th scope="col" class="num">Errors (in / out)</th>
-					<th scope="col" class="num">Drops in / out</th>
 					<th scope="col" class="num">Per million packets</th>
 					<th scope="col">Samples</th>
 				</tr>
@@ -107,8 +106,11 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 					<tr>
 						<td class="num">{r.rank}</td>
 						<td>{@render subject(r.interface)}</td>
-						<td class="num">{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})</td>
-						<td class="num">{@render drops(r.in_discards, r.out_discards)}</td>
+						<td class="num">
+							{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})
+							<!-- A line and not a column: the table fills its frame on a laptop. -->
+							<div class="muted">{@render drops(r.in_discards, r.out_discards)}</div>
+						</td>
 						<td class="num">{perMillion(r.per_million)}</td>
 						<td>{@render coverage(r.coverage)}</td>
 					</tr>

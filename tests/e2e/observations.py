@@ -179,7 +179,8 @@ def sample_row(
         at: Sample time (UTC).
         pid: The poll it belongs to.
         **opts: ``speed_mbps``, ``salt``, ``invalid`` (a baseline-invalidating
-            ``Quality`` flag: no rates), ``errors`` (inbound error delta),
+            ``Quality`` flag: no rates), ``errors`` (inbound error delta; five
+            times as many outbound drops),
             ``oper_down`` (oper status down, zero traffic).
 
     Returns:
@@ -200,7 +201,11 @@ def sample_row(
         base |= rates(minute, opts.get("speed_mbps", 1000), opts.get("salt", 0))
         errors = int(opts.get("errors", 0))
         base |= {"in_error_delta": errors, "out_error_delta": 0,
-                 "in_error_rate": errors / 60, "out_error_rate": 0.0}  # fmt: skip
+                 "in_error_rate": errors / 60, "out_error_rate": 0.0,
+                 # Five packets dropped outbound for each error (E.57).
+                 "in_discards": 0, "out_discards": 5 * errors * minute, "in_discard_delta": 0,
+                 "out_discard_delta": 5 * errors, "in_discard_rate": 0.0,
+                 "out_discard_rate": errors / 12}  # fmt: skip
     if opts.get("oper_down"):
         base |= {"oper_status": IfOperStatus.DOWN}
         if invalid is None:

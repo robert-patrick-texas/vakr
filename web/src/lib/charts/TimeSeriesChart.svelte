@@ -49,6 +49,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const aligned = $derived(alignSeries(view.series, view.unit));
 	const positions = $derived([...new Set(view.series.map((s) => s.position))]);
+	const units = $derived([...new Set(view.series.map((s) => unitOf(s, view.unit).display))]);
 	const refs = $derived(
 		showReferences ? view.references.map((r) => ({ ...r, value: r.value / view.unit.divisor })) : []
 	);
@@ -72,7 +73,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 				: [
 						timeAxis(palette, zone),
 						{
-							label: compact ? undefined : view.unit.display,
+							label: compact ? undefined : units.join(', ') || view.unit.display,
 							stroke: palette.muted,
 							grid: { stroke: palette.grid, width: 1 },
 							size: compact ? 40 : 60

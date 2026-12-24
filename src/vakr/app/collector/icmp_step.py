@@ -145,7 +145,9 @@ class CollectorIcmpStep:
         if targets is not None and (why := target_problem(address, targets)):
             self._tally.device_fault("icmp_refused", device.name)  # listed, never a step error
             raise IcmpRefusedError(f"the address {why}")
-        context = IcmpContext(ctx.poll_id, ctx.collector_id, device.id, strategy, self._tally.state)
+        marked = Quality.MAINTENANCE if ctx.target.maintenance else Quality.NONE
+        context = IcmpContext(ctx.poll_id, ctx.collector_id, device.id, strategy,
+                              self._tally.state, marked)  # fmt: skip
         cycle = await self.collector.collect(address, context)
         if cycle.observation is None:
             self._tally.fault("icmp_not_sent", raised=True)

@@ -12,8 +12,7 @@ only icons. `showDevice` adds the device column for the global list; `onSelect` 
 labelled checkbox per row for bulk tagging (META-013) or bulk tiers (E.45), and
 `onSelectPage` the box in the head that ticks every row (E.59 #11). `showIfIndex`
 adds the `ifIndex` of the last discovery, for display only: it can change after a device
-restarts, and vakr never uses it as identity (invariant 6, E.45 #22). `onNumber` adds a labelled
-number box per row: the number that orders the interface inside its tier (E.49 #14). `graph`
+restarts, and vakr never uses it as identity (invariant 6, E.45 #22). `graph`
 adds a column beside the use for each row's compact recent graph, which the page draws
 (DASH-001, E.52), so no other page loads the chart; the addresses then stand under the name.
 
@@ -66,10 +65,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		onSelect?: (row: InterfaceListRow, on: boolean, box: HTMLInputElement) => void;
 		/** Ticks or clears every row, from the head of the selection column. */
 		onSelectPage?: (on: boolean, box: HTMLInputElement) => void;
-		/** Interface UUID to what its number box holds, with `onNumber`. */
-		numbers?: Record<string, string>;
-		/** Adds the Order column; called when a row's number box changes (E.49). */
-		onNumber?: (row: InterfaceListRow, text: string) => void;
 		/** Adds the recent graph column; draws one row's graph (DASH-001). */
 		graph?: Snippet<[InterfaceListRow]>;
 	}
@@ -87,8 +82,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		selected = [],
 		onSelect,
 		onSelectPage,
-		numbers = {},
-		onNumber,
 		graph
 	}: Props = $props();
 
@@ -109,16 +102,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		keys={rows.map((r) => r.ref.interface_id)}
 		{selected}
 		onChange={(on, box) => onSelectPage?.(on, box)}
-	/>
-{/snippet}
-{#snippet order(r: InterfaceListRow)}
-	<input
-		class="order"
-		inputmode="numeric"
-		maxlength="7"
-		aria-label="Order of {r.ref.device} {r.ref.name}"
-		value={numbers[r.ref.interface_id] ?? r.display_rank ?? ''}
-		oninput={(e) => onNumber?.(r, e.currentTarget.value)}
 	/>
 {/snippet}
 {#snippet device(r: InterfaceListRow)}
@@ -174,7 +157,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		...(onSelect
 			? [{ id: 'select', header: 'Select', cell: pick, head: onSelectPage && pickAll }]
 			: []),
-		...(onNumber ? [{ id: 'order', header: 'Order', cell: order }] : []),
 		...(showDevice ? [{ id: 'device', header: 'Device', under: 'Site', cell: device }] : []),
 		{ id: 'name', header: 'Interface', cell: name, sorts: NAME_SORTS },
 		...(showIfIndex ? [{ id: 'ifindex', header: 'ifIndex', cell: ifIndex, numeric: true }] : []),
@@ -222,9 +204,6 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	/* The name and its marks keep one line: the columns with a second value give way first. */
 	.name {
 		white-space: nowrap;
-	}
-	.order {
-		width: 6rem;
 	}
 	/* An address that is longer than the column breaks inside it. */
 	.addresses {

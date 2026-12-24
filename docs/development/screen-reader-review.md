@@ -85,11 +85,22 @@ This serves the production build with the production Content-Security-Policy, so
 
 | # | Do | Expected |
 |---|---|---|
-| 3.1 | Read the page by headings. | Each panel has a heading: device counts, health, high priority, WAN circuits, top utilization, top errors, events. |
-| 3.2 | Read the device counts. | Each count is read with its bucket name ("Attention", "Active", "Offline"). A count is never read without its meaning. |
+| 3.1 | Read the page by headings. | Each part has a heading: Needs attention (or Devices by site), WAN circuits, high priority, top utilization and errors, events, health, Browse. |
+| 3.2 | Read the strip "Device state". | Each count is read with its name ("Down", "Degraded", "Unknown") and with the states that it holds. A count is never read without its meaning. |
 | 3.3 | Read a status anywhere on the page. | It is read as words ("Down", "Unknown — collector unavailable", "Up"). The icon is not read separately, and colour is never the only cue (WEB-T09). |
 | 3.4 | Open the health table ("Health of vakr itself"). | It is announced as a table with column headers: Component, State, Report age, Spool use. Each row header names the component. A missing age is read as "—" or "no report", never as 0. |
 | 3.5 | Stay on the page for one minute. | The 30 s refresh does not move focus, does not re-read the page, and does not announce unchanged values. |
+| 3.6 | Read the table of devices in trouble, and press a **Show** button. | A line for many devices says how many, which state and which site. The button says expanded or collapsed. Each bar of the last 24 hours is an image that names its collector and says when the device did not answer. |
+| 3.7 | Choose **Squares**, and press Tab and the arrow keys. | "View: Squares" is announced. Each tile is a group with the site's name and how many devices are in trouble. Tab goes from tile to tile, the arrow keys from square to square. Each square is read as the device's name and its state. |
+
+### 3a. One site (`/sites/<uuid>`)
+
+| # | Do | Expected |
+|---|---|---|
+| 3a.1 | Read the first lines. | A navigation named "Place" has the region and the site. The name follows, with the worst state in words and how many devices are in trouble. |
+| 3a.2 | Go to the list of devices and use the arrow keys. | The list is one stop of the Tab key. Each row is read with its state, its name, the loss and the delay. The chosen row is announced as current. A line for many devices says expanded or collapsed. |
+| 3a.3 | Choose **Our order**, press **Arrange**, and go to a handle. Press Space, the arrow keys, and Space. | "… is lifted", then the new place at each arrow key, then "… is at place 2 of 6 now. Saved." The keyboard stays on the handle. **Undo** is a button after the message. |
+| 3a.4 | Press the comment of the chosen device, change it, and press Enter. | The box is read with its label and how to save. "Comment saved." is announced, and the keyboard is back on the value. |
 
 ### 4. Device list (`/devices`)
 
@@ -107,7 +118,7 @@ This serves the production build with the production Content-Security-Policy, so
 
 | # | Do | Expected |
 |---|---|---|
-| 5.1 | Read the first lines and the figures. | Name, then the state in words, with since when for a device that is down. Then the organization, address, site, region, tags and comment. Each figure is read with its name and where it comes from, or why there is none. |
+| 5.1 | Read the first lines and the figures. | The place (region, site, device) as links, and **Previous** and **Next** when you came from a list. Name, then the state in words, with since when for a device that is down. Then the organization, address, tags and comment. Each figure is read with its name and where it comes from, or why there is none. |
 | 5.2 | Open **All facts** and read them. | The part is a heading that opens and closes with **Enter**, and it says which. ICMP, latency, jitter, SNMP, and `sysUpTime` are read with their units. The `sysUpTime` disclaimer is reachable. Each position's own verdict is read separately and named. |
 | 5.3 | Find the ping strips and the delay graph. Then open **About these graphs**. | Each strip is announced as an image that names its collector and says when the device did not answer. The graph is an image with a name that says what it shows. The part has the resolution, the display zone, the markers explained in words, and one table of exact values. |
 | 5.4 | Use the slider **Read values point by point**, and then **Now**. | There is one slider for the page. Each step announces a time and the values of each collector in words, not a bare number. A gap is announced as missing, never as 0. |
@@ -170,7 +181,7 @@ Create a fresh kiosk token for this section, and revoke it at the end.
 | 10.1 | Open `/kiosk/setup` in a private window. | The token field is labelled "Kiosk token" and announced as protected. **Set up** is a button. |
 | 10.2 | Paste a wrong token and submit. | The refusal is announced as an alert. |
 | 10.3 | Paste the right token and submit. | "This display is set up." is announced. You reach the chooser, and its title is announced. |
-| 10.4 | Open `/kiosk/overview`. | There is no navigation, sign-out, or links. The freshness line ("Data as of HH:MM:SS · refreshes every N s") is readable. Tables follow 4.3, and a table wider than the window is a named region you can scroll from the keyboard. |
+| 10.4 | Open `/kiosk/overview`, then `/kiosk/wan`. | There is no navigation, sign-out, or links. The freshness line ("Data as of HH:MM:SS · refreshes every N s") is readable. Tables follow 4.3. On the overview, the heading of each block says how many rows did not fit. On the WAN display, a table wider than the window is a named region you can scroll from the keyboard. |
 | 10.5 | Stop the test instance for one minute, then start it again. | A stale notice is announced once when a refresh fails. The rows stay readable. The notice goes away after the next successful refresh, without moving focus. |
 | 10.6 | Open `/kiosk/rotate?pages=overview,wan&every=20`. | The header says which dashboard this is and what comes next ("1 of 2 · next: WAN circuits in 15 s"). At each switch "Now showing WAN circuits" is announced once. It is not announced every second. |
 | 10.7 | Use the rotation's **Pause** button. | It is a button that announces its state. "Rotation paused" and "Rotation resumed" are announced. |

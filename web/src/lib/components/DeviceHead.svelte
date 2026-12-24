@@ -3,26 +3,27 @@
 What tells one device from another, and what a person can do with it: the first lines of its page
 (12.4, UI-003, META-020; Appendix E.58 #2, #7, #8).
 
-The first line has the name, the state and the actions. The second starts with since when a device
-is down and when it last answered. Then come the organization, the address, the site and the region
-as links, the tags and the comment, on one line whatever their length; **All facts** has the whole of
-each. **Set state** opens its box here, and what is in the box stays while it is closed. Where there is
+The place stands above it all: region, site, device (E.62 #19). The first line has the name, the state and
+the actions. The second starts with since when a device is down and when it last answered. Then come the
+organization, the address, the tags and the comment, on one line whatever their length; **All facts** has
+the whole of each. An operator changes the tags and the comment where they stand (E.62 #23). **Set state** opens its box here, and what is in the box stays while it is closed. Where there is
 no choice to make, for a viewer and for a retired device, the button reads **State**.
 
 Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(view)} {zone} />`
 -->
 <script lang="ts">
-	import { createQuery } from '@tanstack/svelte-query';
+	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { canAnnotate, canSetState } from '#lib/api/session.svelte.ts';
 	import type { DeviceAnswer, Reading } from '#lib/api/types.ts';
 	import { downWords, sinceWords, type LastAnswer } from '#lib/format/since.ts';
 	import DeviceState from '#lib/inventory/DeviceState.svelte';
+	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
+	import { deviceNotes } from '#lib/inventory/notes.ts';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { devicesHref } from '#lib/links.ts';
 	import type { Rediscovery } from '#lib/operations/rediscovery.svelte.ts';
-	import { sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { deviceRecordQuery } from '#lib/query/reads-inventory.ts';
-	import ReadingText from './ReadingText.svelte';
+	import Places from './Places.svelte';
 	import RediscoverPanel from './RediscoverPanel.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
@@ -38,10 +39,8 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	const { detail, deviceId, rediscovery, last, zone }: Props = $props();
 	const row = $derived(detail.row);
 	const record = createQuery(() => deviceRecordQuery(deviceId));
-	const sites = createQuery(() => sitesQuery());
-	const siteId = $derived(record.data?.site_id ?? null);
-	const regionId = $derived(sites.data?.items.find((s) => s.id === siteId)?.region?.id ?? null);
-	/** From the device's own answer: the record behind the links may fail to load (E.58 #3). */
+	const notes = deviceNotes(useQueryClient(), () => deviceId);
+	/** From the device's own answer: the record behind the change in place may fail to load (E.58 #3). */
 	const comment = $derived(
 		String(
 			(detail.facts.find(([name]) => name === 'Comment')?.[1] as Reading | undefined)?.value ?? ''
@@ -58,6 +57,13 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	});
 </script>
 
+<Places
+	site={row.site.value === null ? null : String(row.site.value)}
+	region={row.region.value === null ? null : String(row.region.value)}
+	name={row.name}
+	kind="device"
+	id={deviceId}
+/>
 <header class="device-header">
 	<div class="first">
 		<h1>{row.name}</h1>
@@ -93,25 +99,22 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 			<b data-testid="organization" title={row.operator}>{row.operator}</b>
 		{/if}
 		<span class="mono whole">{row.address}</span>
-		<span
-			class="whole place"
-			title={[row.site.value, row.region.value].filter(Boolean).join(', ') || null}
-		>
-			{#if siteId}<a href={devicesHref({ site: siteId })}>{row.site.text}</a>{:else}<ReadingText
-					reading={row.site}
-				/>{/if}
-			{#if row.region.value !== null}
-				({#if regionId}<a href={devicesHref({ region: regionId })}>{row.region.text}</a>{:else}{row
-						.region.text}{/if})
+		<span class="tags" title={row.tags.join(', ') || null}>
+			tags
+			<NoteInPlace note="tags" of={row.name} record={record.data} {notes}>
+				{#each row.tags as t (t)}<a class="tag" href={devicesHref({ search: t })}>
+						{t}
+					</a>{:else}—{/each}
+			</NoteInPlace>
+		</span>
+		<span class="comment">
+			comment:
+			{#if record.data}
+				<NoteInPlace note="comment" of={row.name} record={record.data} {notes} />
+			{:else}
+				<span title={comment || null}>{comment || '—'}</span>
 			{/if}
 		</span>
-		<span title={row.tags.join(', ') || null}>
-			tags
-			{#each row.tags as t (t)}<a class="tag" href={devicesHref({ search: t })}>
-					{t}
-				</a>{:else}—{/each}
-		</span>
-		{#if comment}<span class="comment" title={comment}>comment: {comment}</span>{/if}
 	</p>
 </header>
 <div id="state-box" hidden={!stateOpen}>
@@ -179,11 +182,15 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 			min-width: 0;
 			max-width: 45%;
 		}
-		.second > .place {
-			max-width: 28%;
-		}
 		.second > .comment {
 			flex-shrink: 1000;
+		}
+		/* A value that is being changed has the room that it needs. */
+		.second:has(:global([data-open])),
+		.second > :has(:global([data-open])) {
+			flex-wrap: wrap;
+			overflow: visible;
+			white-space: normal;
 		}
 		/* Inside the line's edge, which would cut an outline around the link. */
 		.second a:focus-visible {

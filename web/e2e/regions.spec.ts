@@ -205,7 +205,11 @@ test('META-015, E.41 #5: two sites of one name are told apart, and a device goes
 	await expect(page.getByTestId('bulk-devices-status')).toContainText('Moved 1 device(s)');
 	await page.goto(`/devices/${device}`);
 	await settled(page);
-	await expect(page.locator('.header-facts')).toContainText('Dallas DC1 (Americas > Central)');
+	await expect(page.getByRole('navigation', { name: 'Place' }).getByRole('listitem')).toHaveText([
+		'Americas > Central',
+		'Dallas DC1',
+		'access2'
+	]);
 	// Put the seed back.
 	const back = { data: { devices: [device], site: fx.sites['Austin'] }, headers: csrf };
 	expect((await request.post('/api/v1/devices/move', back)).status()).toBe(200);

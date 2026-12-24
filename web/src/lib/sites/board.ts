@@ -1,0 +1,193 @@
+/**
+ * The squares of a network of any size: which sites get a tile, and what stands in it (UI-008,
+ * UI-011; Appendix E.62 #4 to #6).
+ *
+ * A site with no trouble is one square, in a row with the sites of its size. A site in trouble has a
+ * tile: with up to 60 devices a square for each device, with more a bar for the whole site and a line
+ * for each kind in trouble. Every square has the API's icon and a name, so no state is told by its
+ * color alone.
+ *
+ * @example
+ * ```ts
+ * const board = siteBoard(answer.sites); // { hurt: [...], calm: [['few', [...]]] }
+ * ```
+ *
+ * @packageDocumentation
+ */
+import type { DeviceRow, KindCount, SiteSummary, StateCount, TroubleRow } from '#lib/api/types.ts';
+
+/** From this many devices on, a site is not a small one. */
+export const DOZENS_FROM = 12;
+/** The most devices that a tile draws one by one. */
+export const DRAWN_ONE_BY_ONE = 60;
+/** The most devices of one kind that a large site's tile draws one by one. */
+export const KIND_SQUARES = 8;
+/** Tiles drawn at first, and how many more each press adds. */
+export const TILES = 12;
+
+/** How large a site is. */
+export type SiteSize = 'many' | 'dozens' | 'few';
+
+/** The words of each size, the largest first. */
+export const SIZE_WORDS: Record<SiteSize, string> = {
+	many: `More than ${DRAWN_ONE_BY_ONE} devices`,
+	dozens: `${DOZENS_FROM} to ${DRAWN_ONE_BY_ONE}`,
+	few: `Fewer than ${DOZENS_FROM}`
+};
+
+/** The state that a square shows. */
+export type Mark = Pick<StateCount, 'label' | 'color' | 'icon'>;
+
+/** One device as a square. */
+export interface DeviceSquare {
+	id: string;
+	name: string;
+	state: Mark;
+	/** Drawn large: the device is in trouble. */
+	trouble: boolean;
+}
+
+/** The sites in trouble, the worst first, and the others by their size. */
+export interface Board {
+	hurt: SiteSummary[];
+	calm: [SiteSize, SiteSummary[]][];
+}
+
+/**
+ * How large a site is.
+ *
+ * @param devices - Its devices.
+ * @returns Its size.
+ */
+export function sizeOf(devices: number): SiteSize {
+	if (devices > DRAWN_ONE_BY_ONE) return 'many';
+	return devices >= DOZENS_FROM ? 'dozens' : 'few';
+}
+
+/**
+ * How many of some devices are Down: the one red state (12.8).
+ *
+ * @param states - Their counts by state.
+ * @returns The count.
+ */
+export const downOf = (states: readonly StateCount[]): number =>
+	states.reduce((n, s) => (s.color === 'red' ? n + s.count : n), 0);
+
+/**
+ * Cut the sites into tiles and rows of squares.
+ *
+ * @param sites - The answer's sites.
+ * @returns The board. The site with the most devices Down comes first, then the most in trouble.
+ */
+export function siteBoard(sites: readonly SiteSummary[]): Board {
+	const hurt = sites
+		.filter((s) => s.trouble_total > 0)
+		.sort((a, b) => downOf(b.states) - downOf(a.states) || b.trouble_total - a.trouble_total);
+	const calm = sites.filter((s) => s.trouble_total === 0);
+	const rows = (Object.keys(SIZE_WORDS) as SiteSize[]).map((size): [SiteSize, SiteSummary[]] => [
+		size,
+		calm.filter((s) => sizeOf(s.devices) === size)
+	]);
+	return { hurt, calm: rows.filter(([, list]) => list.length > 0) };
+}
+
+/**
+ * What a site with no trouble shows on its one square.
+ *
+ * @param site - The site.
+ * @returns OK, or that nobody polls a device there: that is no trouble, and not OK either.
+ */
+export function calmMark(site: SiteSummary): Mark {
+	const ok = site.states.find((s) => s.color === 'green');
+	if (ok) return ok;
+	const label = site.devices === 0 ? 'no device' : 'no device is polled';
+	return { label, color: 'gray', icon: '○' };
+}
+
+/**
+ * Say how many devices a site has.
+ *
+ * @param n - The count.
+ * @returns Such as `1 device`.
+ */
+export const devicesText = (n: number): string => `${n} ${n === 1 ? 'device' : 'devices'}`;
+
+/**
+ * The squares of a tile of up to 60 devices: those in trouble first.
+ *
+ * The names come from another read than the trouble, so the trouble of the newer one wins.
+ *
+ * @param site - The site at a glance.
+ * @param rows - The site's devices from the device list; undefined until they are there.
+ * @returns A square for each device that has a name so far.
+ */
+export function deviceSquares(
+	site: SiteSummary,
+	rows: readonly DeviceRow[] | undefined
+): DeviceSquare[] {
+	const square = (r: TroubleRow | DeviceRow, trouble: boolean): DeviceSquare => {
+		const { label, color, icon } = r.status;
+		return { id: r.device_id, name: r.name, state: { label, color, icon }, trouble };
+	};
+	const named = new Set(site.trouble.map((r) => r.device_id));
+	const others = (rows ?? []).filter((r) => !named.has(r.device_id));
+	const bad = site.trouble_total > site.trouble.length;
+	return [
+		...site.trouble.map((r) => square(r, true)),
+		...others
+			.map((r) => square(r, bad && r.status.bucket === 'attention'))
+			.sort((a, b) => Number(b.trouble) - Number(a.trouble))
+	];
+}
+
+/** One line of a large site's tile: a kind of device in trouble. */
+export interface KindLine {
+	kind: KindCount;
+	/** Its devices in trouble by name; null when there are too many, or not every one has a name. */
+	squares: DeviceSquare[] | null;
+	/** How many are in each state of trouble, the worst first. */
+	states: StateCount[];
+}
+
+/**
+ * The lines of a tile of more than 60 devices.
+ *
+ * @param site - The site at a glance.
+ * @returns One line for each kind in trouble.
+ */
+export function kindLines(site: SiteSummary): KindLine[] {
+	return site.kinds
+		.filter((k) => k.trouble > 0)
+		.map((kind) => {
+			const named = site.trouble.filter((r) => r.kind === kind.kind);
+			const whole = named.length === kind.trouble && kind.trouble <= KIND_SQUARES;
+			const squares = deviceSquares({ ...site, trouble: named, trouble_total: kind.trouble }, []);
+			return {
+				kind,
+				squares: whole ? squares : null,
+				states: kind.states.filter((s) => s.bucket === 'attention')
+			};
+		});
+}
+
+/**
+ * The parts of the bar of a large site: each state's share, wide enough to be seen.
+ *
+ * @param states - The site's devices by state, the worst first.
+ * @returns Each state with its share of the bar.
+ */
+export function barParts(states: readonly StateCount[]): { state: StateCount; share: number }[] {
+	const all = states.reduce((n, s) => n + s.count, 0);
+	return states.map((state) => ({ state, share: Math.max(state.count, all * 0.02) }));
+}
+
+/**
+ * A text that changes when the trouble at a site does, so that its names are read again then.
+ *
+ * @param site - The site at a glance.
+ * @returns The key.
+ */
+export function troubleKey(site: SiteSummary): string {
+	const states = site.states.map((s) => `${s.label} ${s.count}`);
+	return [...states, ...site.trouble.map((r) => r.device_id)].join(',');
+}

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { expect, fixtures, settled, signIn, test, moreFilters } from './support.ts';
+import { expect, fixtures, moreFilters, openPart, settled, signIn, test } from './support.ts';
 
 test('META-014, UI-009: every list filters by a region, inner regions included', async ({
 	page
@@ -43,12 +43,11 @@ test('META-014, UI-009: every list filters by a region, inner regions included',
 	}
 	await page.goto('/');
 	await settled(page);
-	await page.getByRole('link', { name: 'Americas > Central', exact: true }).click();
+	const browse = await openPart(page, 'Browse');
+	await browse.getByRole('link', { name: 'Americas > Central', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`/devices\\?region=${fx.regions['Central']}$`));
 	await page.goto('/search?q=Central');
-	await settled(page);
-	const hit = page.getByRole('listitem').filter({ hasText: 'Region' });
-	await hit.getByRole('link', { name: 'Central' }).click();
+	// The one region of that name opens by itself (E.62 #22).
 	await expect(page).toHaveURL(new RegExp(`/devices\\?region=${fx.regions['Central']}$`));
 });
 

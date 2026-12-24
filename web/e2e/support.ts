@@ -78,6 +78,9 @@ export function mainPages(): string[] {
 	const fx = fixtures();
 	return [
 		'/',
+		'/?view=squares',
+		`/sites/${fx.sites['Austin']}?view=split`,
+		`/sites/${fx.sites['Austin']}?view=rows`,
 		'/devices',
 		`/devices/${fx.devices['core1']}?range=6h`,
 		'/interfaces',

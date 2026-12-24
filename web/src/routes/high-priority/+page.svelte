@@ -14,6 +14,7 @@ screen (E.52).
 	import { RecentGraphs } from '#lib/query/recent-graphs.svelte.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import RecentGraph from '#lib/components/RecentGraph.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -44,14 +45,22 @@ screen (E.52).
 	emptyText="No interface is marked High priority."
 >
 	{#snippet children(d)}
-		<InterfaceTable
-			caption="High-priority interfaces"
-			hideCaption
-			rows={d.rows}
-			showDevice
-			keep={{ from: '/high-priority' }}
-			{graph}
-		/>
+		<div
+			{@attach leavesTrail('interface', () => ({
+				label: 'High-priority interfaces',
+				href: '/high-priority',
+				rows: d.rows.map((r): TrailRow => [r.ref.interface_id, `${r.ref.device} ${r.ref.name}`])
+			}))}
+		>
+			<InterfaceTable
+				caption="High-priority interfaces"
+				hideCaption
+				rows={d.rows}
+				showDevice
+				keep={{ from: '/high-priority' }}
+				{graph}
+			/>
+		</div>
 		<Pager
 			page={d.page}
 			shown={d.rows.length}

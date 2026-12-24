@@ -7,17 +7,19 @@ Each region follows the one it is inside, one step further in, and its
 sites stand under it; sites with no region come last, apart. The steps are
 only for the eye: a screen reader hears each place with its whole path. A
 site with no code says so, because tools that share sites need one. Each
-place opens the device or interface list filtered to it. Admins add sites
+place opens the device or interface list filtered to it, and a site's name opens its page (E.62 #8). Admins add sites
 and regions and open each one to change, retire, or restore it (E.37,
 E.41); with hirdir as the inventory source, it adds them (META-020). Retired ones are listed only on request, marked "Retired" in words.
 
 Example: `<SiteList />`
 -->
 <script lang="ts">
+	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
+	import { tick } from 'svelte';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { RegionOut, SiteOut } from '#lib/api/types.ts';
-	import { devicesHref, interfacesHref } from '#lib/links.ts';
+	import { devicesHref, interfacesHref, siteHref } from '#lib/links.ts';
 	import { regionsQuery, sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { placeGroups, siteLabel, type PlaceGroup } from '#lib/state/places.ts';
@@ -29,6 +31,13 @@ Example: `<SiteList />`
 	const sites = createQuery(() => sitesQuery());
 	const columns = $derived(isAdmin() ? 5 : 4);
 	let showRetired = $state(false);
+	let scrolled = false;
+	$effect(() => {
+		// A place's link names a region here (E.62 #19), and the rows come after the page.
+		if (scrolled || !page.url.hash || !regions.data || !sites.data) return;
+		scrolled = true;
+		void tick().then(() => document.getElementById(page.url.hash.slice(1))?.scrollIntoView());
+	});
 
 	/**
 	 * Count the sites in use that have no code.
@@ -48,7 +57,7 @@ Example: `<SiteList />`
 {/snippet}
 
 {#snippet regionRow(r: RegionOut, g: PlaceGroup)}
-	<tr class="region">
+	<tr class={['region', { 't-selected': page.url.hash === `#region-${r.id}` }]} id="region-{r.id}">
 		<th scope="rowgroup" style:--depth={g.depth}>
 			<span class="sr-only">Region {r.parent ? `${r.parent.path} > ` : ''}</span>{r.name}
 			{#if r.retired}<span class="tag t-badge">Retired</span>{/if}
@@ -64,7 +73,9 @@ Example: `<SiteList />`
 {#snippet siteRow(s: SiteOut, depth: number)}
 	<tr>
 		<th scope="row" style:--depth={depth}>
-			{s.name}{#if s.region}<span class="sr-only">{` (${s.region.path})`}</span>{/if}
+			<a href={siteHref(s.id)}>{s.name}</a>{#if s.region}<span class="sr-only">
+					{` (${s.region.path})`}
+				</span>{/if}
 			{#if s.retired}<span class="tag t-badge">Retired</span>{/if}
 		</th>
 		<td>

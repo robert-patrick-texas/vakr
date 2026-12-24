@@ -63,8 +63,9 @@ test('UI-003, E.58 #2: the figures and one line of facts stand first', async ({ 
 	}
 	const line = page.getByTestId('device-line');
 	await expect(line).toContainText('192.0.2.10');
-	const site = `/devices?site=${fixtures().sites['Dallas DC1']}`;
-	await expect(line.getByRole('link', { name: 'Dallas DC1' })).toHaveAttribute('href', site);
+	const place = page.getByRole('navigation', { name: 'Place' });
+	const site = `/sites/${fixtures().sites['Dallas DC1']}`;
+	await expect(place.getByRole('link', { name: 'Dallas DC1' })).toHaveAttribute('href', site);
 });
 
 test('WEB-T03, UI-017, E.42: Primary in full, by rank; others on demand, WAN first', async ({

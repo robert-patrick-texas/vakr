@@ -2,7 +2,7 @@
  * What each kiosk dashboard reads from API v1, and how often (UI-013, DASH-T06, DASH-010).
  *
  * A dashboard's reads are the same bounded queries its normal page makes:
- * the overview (one request), the high-priority interfaces (one page of
+ * the overview (one request, and one for the sites at a glance), the high-priority interfaces (one page of
  * 100), the WAN circuits (one page), or the two rankings (10 rows each).
  * Each refresh therefore makes one or two requests, whatever the fleet
  * size. A custom dashboard (`dashboard:<uuid>`) reads its one `/view`. A kiosk `refresh` overrides each read's E.31 interval; otherwise
@@ -26,11 +26,13 @@ import {
 	wanQuery
 } from '#lib/query/reads.ts';
 import { dashboardViewQuery } from '#lib/query/reads-dashboards.ts';
+import { siteSummariesQuery } from '#lib/query/reads-sites.ts';
 import { WAN_SORT } from '#lib/state/filters.ts';
 import {
 	dashboardIdOf,
 	type KioskBoard,
 	type KioskPage,
+	type KioskView,
 	type KioskWindow
 } from '#lib/state/kiosk.ts';
 
@@ -44,6 +46,8 @@ export interface BoardSettings {
 	/** Milliseconds between refreshes, or null for the dashboard's own E.31 interval. */
 	refreshMs: number | null;
 	window: KioskWindow;
+	/** How the overview shows the devices (E.62 #26). */
+	view: KioskView;
 }
 
 /**
@@ -65,6 +69,16 @@ function every<T extends { refetchInterval: number }>(options: T, refreshMs: num
  */
 export function overviewRead(s: BoardSettings) {
 	return every(overviewQuery(s.window), s.refreshMs);
+}
+
+/**
+ * The overview's second read: every site at a glance (E.62 #27).
+ *
+ * @param s - Kiosk settings.
+ * @returns Query options.
+ */
+export function sitesRead(s: BoardSettings) {
+	return every(siteSummariesQuery(), s.refreshMs);
 }
 
 /**
@@ -104,6 +118,7 @@ export function rankingReads(s: BoardSettings) {
 /** Any one of the reads above, as `prefetchQuery` takes it. */
 export type BoardRead =
 	| ReturnType<typeof overviewRead>
+	| ReturnType<typeof sitesRead>
 	| ReturnType<typeof highPriorityRead>
 	| ReturnType<typeof wanRead>
 	| ReturnType<typeof rankingReads>[number];
@@ -140,7 +155,7 @@ export function aheadReads(board: KioskPage, s: BoardSettings): AheadRead[] {
 export function boardReads(board: KioskBoard, s: BoardSettings): BoardRead[] {
 	switch (board) {
 		case 'overview':
-			return [overviewRead(s)];
+			return [overviewRead(s), sitesRead(s)];
 		case 'high-priority':
 			return [highPriorityRead(s)];
 		case 'wan':

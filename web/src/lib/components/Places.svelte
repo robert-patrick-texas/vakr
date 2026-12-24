@@ -1,0 +1,118 @@
+<!--
+@component
+Where a page is: region, site, device, interface, each a link, with Previous and Next through the list
+that the person came from (12.1, UI-009, UI-017; Appendix E.62 #19 to #21).
+
+The time range of the address goes along with each link. A region leads to the page Sites, at that
+region. A page that was not opened from a list has no Previous and no Next.
+
+The site is found by its name and its region's path. Until the sites are read, both are plain text.
+
+Example: `<Places site="Depot" region="Americas" name={row.name} kind="device" {id} />`
+-->
+<script lang="ts">
+	import { page } from '$app/state';
+	import { createQuery } from '@tanstack/svelte-query';
+	import { deviceHref, interfaceHref, siteHref } from '#lib/links.ts';
+	import { sitesQuery } from '#lib/query/reads-catalog.ts';
+	import { keptRange } from '#lib/state/range.ts';
+	import { stepsAt, type TrailKind } from '#lib/state/trail.ts';
+
+	interface Props {
+		/** The name of the site; null where there is none. */
+		site: string | null;
+		/** The path of its region, which tells two sites of one name apart (META-015). */
+		region: string | null;
+		/** The device around an interface. */
+		device?: { id: string; name: string } | null;
+		/** The page itself; the last place, and no link. */
+		name: string;
+		/** What the page shows, and its UUID, to find it in the noted list. */
+		kind?: TrailKind;
+		id?: string;
+	}
+
+	const { site, region, device = null, name, kind, id }: Props = $props();
+	const sites = createQuery(() => sitesQuery());
+	const place = $derived(
+		sites.data?.items.find((s) => s.name === site && (s.region?.path ?? null) === region) ?? null
+	);
+	const range = $derived(keptRange(page.url.searchParams));
+	const steps = $derived(kind && id ? stepsAt(kind, id) : null);
+	const hrefOf = (to: string) =>
+		kind === 'interface' ? interfaceHref(to, range) : deviceHref(to, range);
+</script>
+
+<div class="places" data-testid="places">
+	<nav aria-label="Place">
+		<ol>
+			{#if region}
+				<li>
+					{#if place?.region}<a href="/sites#region-{place.region.id}">
+							{region}
+						</a>{:else}{region}{/if}
+				</li>
+			{/if}
+			<!-- On a site's own page the name is the last place. -->
+			{#if site && kind}
+				<li>
+					{#if place}<a href={siteHref(place.id, range)}>{site}</a>{:else}{site}{/if}
+				</li>
+			{/if}
+			{#if device}<li><a href={deviceHref(device.id, range)}>{device.name}</a></li>{/if}
+			<li aria-current="page">{name}</li>
+		</ol>
+	</nav>
+	{#if steps}
+		<nav class="steps" aria-label="The list you came from">
+			<span class="muted">
+				<a href={steps.href}>{steps.label}</a>, {steps.place} of {steps.count}
+			</span>
+			{#if steps.before}
+				<a class="step" rel="prev" href={hrefOf(steps.before[0])} title={steps.before[1]}>
+					‹ Previous
+				</a>
+			{/if}
+			{#if steps.after}
+				<a class="step" rel="next" href={hrefOf(steps.after[0])} title={steps.after[1]}>Next ›</a>
+			{/if}
+		</nav>
+	{/if}
+</div>
+
+<style>
+	.places {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1rem;
+		justify-content: space-between;
+		/* Up into the room above the page: what a person came for stays where it was (E.58 #2). */
+		margin: -0.9rem 0 -2px;
+		font-size: 0.87rem;
+		line-height: 1.1rem;
+	}
+	ol {
+		display: flex;
+		flex-wrap: wrap;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	li + li::before {
+		content: '›';
+		margin: 0 0.4rem;
+		color: var(--ink-muted);
+	}
+	.steps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.8rem;
+	}
+	.step {
+		min-width: 24px;
+	}
+</style>

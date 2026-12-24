@@ -5,8 +5,12 @@ vakr's web UI shows devices, interfaces, graphs, rankings, and vakr's own health
 - [Signing in and out](#signing-in-and-out)
 - [Pages](#pages)
 - [What the page states mean](#what-the-page-states-mean)
+- [The overview](#the-overview)
+- [The page of one site](#the-page-of-one-site)
 - [The page of one device](#the-page-of-one-device)
 - [The page of one interface](#the-page-of-one-interface)
+- [Finding your way](#finding-your-way)
+- [Changing a comment or a tag](#changing-a-comment-or-a-tag)
 - [Graphs](#graphs)
 - [Themes](#themes)
 - [Keyboard and screen readers](#keyboard-and-screen-readers)
@@ -33,21 +37,22 @@ The bar at the top has every section, a search box, your name and role, the rele
 
 | Page | Address | What it shows |
 |---|---|---|
-| Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events (devices and watched ports that went down or came back in the last 24 hours, but not in a planned maintenance; "found down" means that nobody saw the moment; restarts, rediscoveries, identity reviews, telemetry loss), and quick filters by carrier, region, site, tag, and group. Retired sites, regions and circuits are not offered there. |
+| Overview | `/` | The [counts by state, and the devices in trouble](#the-overview) by name or every site as squares. Then the WAN circuits (down first, then the fullest) and the high-priority interfaces, five of each at first, top utilization and top errors for 15 minutes to 24 hours, recent events (devices and watched ports that went down or came back in the last 24 hours, but not in a planned maintenance; "found down" means that nobody saw the moment; restarts, rediscoveries, identity reviews, telemetry loss), and collector and database health. **Browse** opens the quick filters by carrier, region, site, tag, and group. Retired sites, regions and circuits are not offered there. |
 | Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Search, and filter by state and site; **More filters** has freshness, region, tag, group, collector, carrier, and admin state, and the operator where hirdir has given one. Sort by state, name, site, or age. The page size and compact rows are under **More filters** too. **Show hardware** there adds the vendor, PID and serial number that each device reports, and the model that vakr finds in hirdir's catalog ([hardware](#a-devices-hardware)); it is off at first. A model's name links to the list of the devices of that model. The list reads the catalog at most every 5 minutes, so a new catalog shows there within that time. The filters stay in the address, so you can bookmark or share a view. |
 | A device | `/devices/<uuid>` | The [state, the figures, the ping strips and the delay graph](#the-page-of-one-device) first, then the interfaces, then the rest in parts that open. **Table** lists the Primary interfaces in full, High priority ones first, the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**), and the [Ignored](policies.md#ignored-interfaces) ones on request (25 per page), each with its [`ifIndex`](#a-devices-interfaces); **Graphs** shows a [small traffic graph](#small-interface-graphs) per interface, 12 per page, and none for an Ignored one. |
 | Add a device | `/devices/new` | The device form (admins): name, poll address, site, SNMP credential name, tags, groups, admin state, intervals, reachability, address family, and comment. **Several devices** adds a list of names and addresses at once. See [adding and changing devices](#adding-and-changing-devices). |
 | Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). An operator has the tags and the comment alone. |
 | Interfaces | `/interfaces` | Every interface, with [state](#the-state-of-a-port), lifecycle, traffic, use, packets, errors, dropped packets, capacity, addresses, and age, in [two views](#two-views-of-the-interface-list). A High priority, Primary, sticky or WAN port that is down comes first, then High priority, then Primary. Search, and filter by state, site and tier; **More filters** has region, tag, group, carrier, WAN, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
 | An interface | `/interfaces/<uuid>` | The [state of the port, the figures and the graphs](#the-page-of-one-interface) first: traffic, use, errors with a graph of dropped packets under them, and packets, over a chosen range, and the admin/oper state timeline. Then, in parts that open, the numbers of all graphs, identity and circuit metadata, current values, its classification, and the identity history with earlier `ifIndex` values. **Edit** opens the form of the annotation there; an operator has the tags and the comment alone. |
-| Sites | `/sites` | Regions as a tree with the sites in each, sites in no region apart, and tags, groups, carriers, and admin states. Each leads to the matching devices or interfaces. A site with no code says **No code**. |
+| Sites | `/sites` | Regions as a tree with the sites in each, sites in no region apart, and tags, groups, carriers, and admin states. The name of a site opens its page. Each leads to the matching devices or interfaces. A site with no code says **No code**. |
+| A site | `/sites/<uuid>` | [One site](#the-page-of-one-site): its state, its WAN circuits, and its devices as a list or as rows. |
 | Dashboards | `/dashboards` | The built-in dashboards (overview, rankings, high priority, WAN circuits) and the [custom pages](dashboards.md) that operators and admins make. |
 | Rankings | `/rankings` | Top utilization (p95 of the window against capacity) and top errors, 10 to 100 rows, with coverage per row, interfaces left out and why, and CSV/JSON downloads. Errors per million packets read "under 0.01" when they are very few; "0" means none. Under the errors stand the **drops**, in / out: the packets that the interface dropped in the window. They do not change the rank. "Not supported" means that the device has no such counter, "not measured" that nobody counted, and neither is 0. |
 | High priority | `/high-priority` | Every interface marked High priority, with its state, rates, utilization, errors and dropped packets, and a [small graph of its last 24 hours](#small-graphs-on-the-high-priority-page). |
 | WAN circuits | `/wan`, **WAN** in the bar | Circuits with carrier, carrier circuit ID, state, traffic, use, errors, dropped packets, capacity, and a [small graph of the last 24 hours](#small-graphs-on-the-high-priority-page). A circuit that is [down](#the-state-of-a-port) and carried traffic in the last 10 days comes first, and then a circuit whose device gives no answer. Then comes the fullest, by the higher of in and out; a circuit with no known use comes last. |
 | Health | `/health` (`/collectors` opens it too) | Each collector with its state, report age, and spool use, and the API's own components. A collector on this node that is not healthy says why beside its state. Under **Trouble**: each collector's state with its reasons (a report at most 180 s old), the recent problems, collector-side or device-side (device, what failed, when; at most 50 rows from the last 24 hours). For admins, every check of `vakr check health` with its status and detail. Performance: graphs over 1 h, 24 h or 7 d of the collector's CPU and memory against the host's, event-loop lag, polls late and missed, and spool use; the slowest devices by poll time; the API's slowest requests. A gap in the data is a gap, never zero. |
 | Identity reviews | `/identity-reviews` | Interfaces that discovery could not match with certainty. Admins decide them here. |
-| Search | `/search?q=` | Devices, interfaces, regions, sites, carriers, circuits, tags, and groups whose names contain the text. Each hit says which field matched. A UUID finds its device or interface when you type all of it. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. |
+| Search | `/search?q=` | Devices, interfaces, regions, sites, carriers, circuits, tags, and groups whose names contain the text. Each hit says which field matched. A UUID finds its device or interface when you type all of it. A circuit is found by its carrier circuit ID or its enterprise circuit ID, and the hit says which one matched. Every hit opens its page, so any interface's history is two steps from the search box. A search with one hit opens it at once, and **Back** leads to where you began. |
 | Admin | `/admin` | Admin tasks: kiosk tokens and the newest manual rediscoveries (admins only). It says what is managed on the node and what is edited on the pages. Trouble and the health checks are on the Health page. |
 | Keywords | `/admin/keywords` | The description [keywords](policies.md#keywords-on-the-keywords-page) in force, with how many interfaces each matches. Admins add, change and remove their own, and try a description first; the files' and the packaged ones are read-only (admins only). |
 
@@ -68,12 +73,65 @@ Every page says what it knows and what it does not. Colour always comes with an 
 
 Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ Down), amber for degraded or unknown (▲ Packet loss, ? Unknown), green for healthy and fresh (✔ OK), and gray for administratively offline (○ Disabled). No icon is used for two colours, so the states read in grayscale.
 
+## The overview
+
+**The strip at the top** has the devices by state, how many have fresh, old or no evidence, the WAN circuits that use 80% or more, and vakr itself. Under each figure stand the states that it holds. A figure opens the matching list.
+
+**View** has two choices. Your browser keeps the last one, and the address holds it, so a link shows what you see.
+
+- **Names** lists the devices in trouble, the worst first, with the state in few words, the site, the loss and the delay, since when, and the last 24 hours.
+  - Three or more devices of one site with the same fault are one line, such as "8 devices, Down". Press **Show the 8** to see them. The list names at most 12 devices of a site; the site's page has them all.
+  - Devices that vakr can't judge for one reason, such as a silent collector, are one line at the end. That says nothing of the devices.
+  - With two collectors, a cell has both values, such as "49 / 62 ms", in the order of their names. vakr never makes one number of them. The last column has a bar for each collector. Its marks are those of [the ping strips](#the-page-of-one-device), in steps of 15 minutes.
+  - "Since" is known for a device that is Down. For another state, or when nobody saw the start, the cell says so.
+- **Squares** shows every site, as large as its trouble.
+  - A site with no trouble is one square, in a row with the sites of its size.
+  - A site in trouble has a tile, the one with the most devices Down first. With up to 60 devices, each device is a square: large in trouble, small for the others. With more, a bar shows the whole site, and each kind of device in trouble has a line.
+  - Every square has a sign beside its colour: ✖ Down, ▲ degraded, ? Unknown, ✔ OK, ○ not polled. The line above the squares names the one under the pointer or the keyboard.
+  - **Tab** goes from tile to tile, and the arrow keys from square to square. **Enter** opens the device or the site.
+
+## The page of one site
+
+1. **The name, the worst state, and how many devices are in trouble.** Under it stand the organizations that hirdir gives its devices, the code, and the local time. Links open its devices or its interfaces as lists, its form (admins), and its record in hirdir.
+2. **Its WAN circuits:** those that are down first, then the fullest, each with its last 24 hours.
+3. **Its devices,** in two views. **Split** has the list at the left and the chosen device at the right: its state, its pings and delay, and its first interfaces. **Rows** is a table; press a name to open the device in its place.
+
+**A site with more than 30 devices is folded.** Devices in trouble stand first. More than five of one kind with the same fault are one line. The key devices follow, then one line for each kind with no trouble. Press a line to open it: it shows 25 devices at a time. **Find a device here** looks in all of them.
+
+**Sort** has **Worst first**, **Our order** and **Name**. While your pointer or your keyboard is in the list, the values change and no row moves. **Show the new order** takes the new order at once.
+
+### Arranging a list
+
+Operators and admins arrange the devices of a site, and [the interfaces of a device](#a-devices-interfaces), by hand. There is one order for everybody. Choose **Our order**, then press **Arrange**.
+
+| To move a row | Do this |
+|---|---|
+| Anywhere | Drag its handle ⠿ |
+| One place | Press ▲ or ▼ |
+| Far | Press …, type the place, and press Enter. **Find a row** finds it first |
+| By keyboard | On the handle, press Space, move with the arrow keys, and press Space again. Escape puts the row back |
+
+- **Each move is saved at once.** **Undo** takes the last one back.
+- **☆ Key** marks a key device of the site. Key devices stand above the others, and a row moves among those of its own mark.
+- **If somebody else changed the order meanwhile,** nothing changes. The page names the rows, and shows their order. Make your move again if you still want it.
+- In **Worst first**, trouble still comes first, and our order decides the rest. **Arrange** is off in the other two orders, and says so.
+
+## Finding your way
+
+The pages of a site, a device and an interface start with their place, such as "Americas > Central › Dallas DC1 › core1". Each part is a link, and the time range goes along. If you opened the page from a list, **Previous** and **Next** go through that list in its order. The list's name leads back to it.
+
+## Changing a comment or a tag
+
+On the page of a device or an interface, and beside a site's list, operators and admins press the comment or the ✎ beside the tags. **Enter** saves, and so does leaving the box. **Escape** leaves the value as it was, and **Shift** with **Enter** adds a line. Tags have a comma between them. After a save, **Undo** puts the old value back.
+
+If vakr refuses the text, the box stays open with the reason and with what you typed. If somebody else changed the record meanwhile, the page shows their value. Press Enter to save yours in its place, or Escape to keep theirs. **Edit** still opens the whole form.
+
 ## The page of one device
 
 The page opens with what you came for. It fits the first window of a laptop.
 
 1. **The name and the state.** The buttons stand beside the name: **Set state**, **Discover now**, **Edit**, and **Open in hirdir** for a device that hirdir manages.
-2. **One line of facts.** A device that is down first says since when, and when it last answered. Where vakr doesn't know, it says "not known". Then come the organization, the address, the site and the region (links to their devices), the tags and the comment. What does not fit ends in "…"; **All facts** has the whole.
+2. **One line of facts.** A device that is down first says since when, and when it last answered. Where vakr doesn't know, it says "not known". Then come the organization, the address, the tags and the comment, which you can [change there](#changing-a-comment-or-a-tag). The region and the site stand above the name. What does not fit ends in "…"; **All facts** has the whole.
 3. **The figures:** loss, delay, jitter, SNMP, how long the SNMP agent has run, and the interfaces that are up. Each names the collector that measured it, or says why there is no value. An old value reads "(stale)". Without a fresh SNMP answer, the count of interfaces reads "last known".
 4. **The ping strips,** one for each collector:
 
@@ -110,7 +168,7 @@ Below the interfaces are parts that open. The line of a closed part says what is
 ## The page of one interface
 
 1. **The name and the state of the port,** in one word: **Up**, **Down**, **Admin down** (a person shut it) or **Unknown**. Beside it stands the pair that the device reports, such as "up/down". The words, the signs and the colours are those of [the lists](#the-state-of-a-port).
-2. **One line.** A port that is down first says since when, and when the last traffic passed. Then come the carrier, the circuit IDs, the tags and the comment.
+2. **One line.** A port that is down first says since when, and when the last traffic passed. Then come the carrier, the circuit IDs, the tags and the comment. You can [change the last two there](#changing-a-comment-or-a-tag).
 3. **The figures:** the traffic in and out with its share of the capacity, the largest use in the window with its time, the errors, the dropped packets, the packets, and the age of the reading. A figure without a value says why.
 4. **The graphs.** **View** has two choices. **Three graphs** shows the traffic at full width, with the use beside the errors and the [drops](#dropped-packets). **One graph** has a switch between traffic and use, then the errors and the drops. The address holds the view, so a link shows what you see. Your browser keeps your last choice.
 5. **Packets** and the **State timeline** follow.
@@ -301,7 +359,7 @@ A device's page lists its interfaces in three sections: **Primary interfaces** (
 - **Admins change many interfaces at once.** Tick the box at the left of each row, or **Select all** in a section, for the rows shown. From the first tick, **Change selected interfaces** gives the actions: **Set High priority**, **Set Primary**, **Set Other**, **Ignore** and **Stop ignoring**. The count of selected interfaces is read out as it changes.
 - **One change covers up to 1,000 interfaces of the device, all or nothing.** If `inventory.toml` governs one of them, or one to ignore carries a circuit, nothing changes and the page names each one.
 - **Stop ignoring** takes the mark away: the interface goes back to the tier its description's keyword gives, then a policy rule's, else Other. Its graphs show no data for the time it was ignored.
-- **Operators and admins set the order by number** ([E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes)). Press **Order**: each table gets a column with a box for each interface. Type a number from 0 to 1,000,000: a lower number comes first inside its tier. Sticky interfaces and WAN circuits still lead their tier, ordered among themselves by number. Empty a box to clear the number. **Save order** saves every box you changed, in every table, in one step. If `inventory.toml` governs one of them, nothing changes and the page names it. If somebody else changed the order since you began to type, nothing changes either: the page names those interfaces, shows their new numbers, and keeps yours in their boxes. Save again to put yours in, or choose **Undo changes**. Press **Order** again to close the boxes; the button then says how many numbers are not saved. A viewer sees the order, but no **Order** button.
+- **Operators and admins arrange the interfaces by hand.** Press **Arrange**: the interfaces stand in their groups, and you [move a row](#arranging-a-list) inside its group. A tier's sticky interfaces and its WAN circuits are groups of their own, because they lead the tier. vakr stores the order as numbers, which `inventory.toml` and `vakr interface order` set too ([inventory](inventory.md)). If `inventory.toml` governs an interface that must change, nothing changes and the page says so. A viewer sees the order, but no **Arrange** button.
 
 ### A device's hardware
 

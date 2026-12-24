@@ -32,6 +32,7 @@ retirement is hirdir's (META-020).
 	import { readDeviceFilters, toQuery } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { healthNotes, completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import DeviceFilters from '#lib/components/DeviceFilters.svelte';
 	import DeviceTable from '#lib/components/DeviceTable.svelte';
@@ -177,17 +178,26 @@ retirement is hirdir's (META-020).
 {/if}
 <PageStatus state={shown} label="Devices" emptyText="No device matches these filters.">
 	{#snippet children(d)}
-		<DeviceTable
-			rows={d.rows}
-			hideCaption
-			sort={filters.sort ?? 'status'}
-			{compact}
-			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact, hardware)}
-			{selected}
-			onSelect={canSetState() ? (row, on, box) => select([row], on, box) : undefined}
-			onSelectPage={(on, box) => select(d.rows, on, box)}
-			{hardware}
-		/>
+		<div
+			{@attach leavesTrail('device', () => ({
+				label: 'Devices',
+				href: `/devices${page.url.search}`,
+				rows: d.rows.map((r): TrailRow => [r.device_id, r.name])
+			}))}
+		>
+			<DeviceTable
+				rows={d.rows}
+				hideCaption
+				sort={filters.sort ?? 'status'}
+				{compact}
+				onSort={(sort) =>
+					apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact, hardware)}
+				{selected}
+				onSelect={canSetState() ? (row, on, box) => select([row], on, box) : undefined}
+				onSelectPage={(on, box) => select(d.rows, on, box)}
+				{hardware}
+			/>
+		</div>
 		<Pager
 			page={d.page}
 			shown={d.rows.length}

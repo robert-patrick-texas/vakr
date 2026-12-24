@@ -20,11 +20,19 @@ const BOARD = '0190a3c4-0000-7000-8000-00000000dddd';
 
 describe('kioskOptions (DASH-T06: refresh never below the minimum)', () => {
 	it('defaults to each dashboard’s own interval and the 15 m window', () => {
-		expect(kioskOptions(q(''))).toEqual({ refreshMs: null, window: '15m' });
+		expect(kioskOptions(q(''))).toEqual({ refreshMs: null, window: '15m', view: 'names' });
 	});
 	it('takes refresh within 15 s to 1 h and a known window', () => {
-		expect(kioskOptions(q('refresh=15&window=24h'))).toEqual({ refreshMs: 15_000, window: '24h' });
-		expect(kioskOptions(q('refresh=3600'))).toEqual({ refreshMs: 3_600_000, window: '15m' });
+		expect(kioskOptions(q('refresh=15&window=24h'))).toEqual({
+			refreshMs: 15_000,
+			window: '24h',
+			view: 'names'
+		});
+		expect(kioskOptions(q('refresh=3600'))).toEqual({
+			refreshMs: 3_600_000,
+			window: '15m',
+			view: 'names'
+		});
 	});
 	it.each(['14', '0', '3601', '-5', '1.5', 'fast', '', '9999999'])(
 		'refuses refresh=%s with the bounds in words',
@@ -33,8 +41,10 @@ describe('kioskOptions (DASH-T06: refresh never below the minimum)', () => {
 			expect(result).toEqual({ error: expect.stringContaining(`from ${REFRESH_MIN_S} to 3600`) });
 		}
 	);
-	it('refuses an unknown window', () => {
+	it('refuses an unknown window, and an unknown view of the overview', () => {
 		expect(kioskOptions(q('window=7d'))).toHaveProperty('error');
+		expect(kioskOptions(q('view=squares'))).toHaveProperty('view', 'squares');
+		expect(kioskOptions(q('view=map'))).toEqual({ error: 'view must be one of names, squares.' });
 	});
 });
 

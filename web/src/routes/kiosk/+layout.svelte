@@ -89,6 +89,18 @@ says so, so an admin can hand over a new one in time.
 	.kiosk {
 		font-size: 1.2rem;
 	}
+	/* The overview is one screen (E.62 #26): it has the height of the window, less the page's own room. */
+	.kiosk:has(:global(.wall)),
+	.kiosk :global([data-kiosk-board]:has(.wall)) {
+		display: flex;
+		flex-direction: column;
+		height: calc(100vh - 2rem);
+	}
+	.kiosk :global([data-kiosk-board]:has(.wall)) {
+		flex: 1;
+		height: auto;
+		min-height: 0;
+	}
 	.kiosk :global(h2) {
 		font-size: 1.35rem;
 	}

@@ -3,7 +3,17 @@
  *
  * @packageDocumentation
  */
-import { OPERATOR, expect, fixtures, settled, signIn, test, moreFilters } from './support.ts';
+import {
+	OPERATOR,
+	expect,
+	fixtures,
+	moreFilters,
+	openPart,
+	rewrite,
+	settled,
+	signIn,
+	test
+} from './support.ts';
 
 const NAV = ['Overview', 'Devices', 'Interfaces', 'WAN', 'Sites', 'Dashboards', 'Health', 'Search'];
 
@@ -27,7 +37,7 @@ test('UI-017: an interface history is two interactions from the search box', asy
 	await page.goto('/devices');
 	await page.getByLabel('Search devices, interfaces, sites, circuits').fill('ACME internet');
 	await page.keyboard.press('Enter');
-	await page.locator('ul.hits li', { hasText: 'Interface' }).getByRole('link').first().click();
+	// One hit opens by itself; of several, one more press opens the interface (E.62 #22).
 	await expect(page).toHaveURL(/\/interfaces\/[0-9a-f-]{36}/);
 	await expect(page.locator('[data-graph="traffic"]')).toBeVisible();
 });
@@ -43,6 +53,8 @@ test('12.1, UI-017: a search hit says which field matched, in the words of the p
 		['192.0.2', 'Device', 'matched poll address'],
 		[core1, 'Device', 'matched UUID']
 	] as const) {
+		// One hit opens by itself (E.62 #22); an answer with more than it shows stays a list.
+		await rewrite(page, /\/search$/, (json: { truncated: boolean }) => (json.truncated = true));
 		await page.goto(`/search?q=${encodeURIComponent(text)}`);
 		await settled(page);
 		const hit = page.locator('ul.hits li').filter({ hasText: kind }).first();
@@ -56,16 +68,39 @@ test('UI-008, 12.2: the overview has every panel the API supports', async ({ pag
 	await page.goto('/');
 	await settled(page);
 	for (const heading of [
-		'Device state',
-		'Recent events',
-		'Quick filters',
-		'Collectors, spool, and databases',
+		'Needs attention',
+		'WAN circuits, fullest first',
 		'High-priority interfaces',
-		'WAN circuits',
-		'Top utilization and errors'
+		'Top utilization and errors',
+		'Recent events',
+		'Collectors, spool, and databases',
+		'Browse'
 	]) {
 		await expect(page.getByRole('heading', { name: heading })).toBeVisible();
 	}
+	// The counts: by bucket, by state, and by the age of the evidence, each a link to its list.
+	await expect(page.getByTestId('buckets')).toContainText('of 10');
+	const figure = (name: string) =>
+		page.getByTestId('state-figures').locator(`[data-figure="${name}"]`);
+	for (const [name, words] of [
+		['Down', /1\s*no answer/],
+		['Degraded', /1\s*Packet loss/],
+		['Unknown', /1\s*no fresh observation/],
+		['Not polled', /1\s*Disabled/],
+		['Evidence', /8 fresh\s*1 stale,\s*1 never/],
+		['Circuits over 80%', /of 3/],
+		['vakr itself', /Trouble\s*collector west/]
+	] as const)
+		await expect(figure(name)).toContainText(words);
+	const stale = figure('Evidence').getByRole('link', { name: '1 stale' });
+	await expect(stale).toHaveAttribute('href', '/devices?freshness=stale');
+	// The WAN circuits are in the order of their own page (E.62 #7).
+	const wan = page.locator('table:has(caption:text("WAN circuits")) tbody tr');
+	await expect(wan.first()).toContainText('GLX-77');
+	const browse = await openPart(page, 'Browse');
+	for (const heading of ['Carriers', 'Regions', 'Sites', 'Tags', 'Groups'])
+		await expect(browse.getByRole('heading', { name: heading })).toBeVisible();
+	await expect(browse.getByRole('link', { name: 'WAN circuits (3)' })).toBeVisible();
 	await expect(page.getByText('Top utilization, p95 over 15m (east)')).toBeVisible();
 	await page
 		.getByRole('group', { name: 'Ranking window' })

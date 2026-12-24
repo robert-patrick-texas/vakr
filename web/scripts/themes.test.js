@@ -49,6 +49,8 @@ const EDGES = {
 	'--edge-attention': PLAIN,
 	'--edge-error': PLAIN,
 	'--edge-neutral': PLAIN,
+	// The sign on a square of the overview's board: a picture, for its name says the state (E.62).
+	'--page': ['--edge-attention', '--edge-error'],
 	'--focus-ring': PLAIN,
 	'--action': PLAIN,
 	'--ink-link': PLAIN,

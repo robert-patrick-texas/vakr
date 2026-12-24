@@ -13,9 +13,11 @@ Example: `<MarksKey {rows} />`
 	interface Props {
 		/** The rows of the list. */
 		rows: readonly Pick<InterfaceListRow, 'current'>[];
+		/** The list shows errors and drops too. */
+		counts?: boolean;
 	}
 
-	const { rows }: Props = $props();
+	const { rows, counts = true }: Props = $props();
 	const marked = $derived(
 		rows.some(({ current: c }) => useLevel(c.in_util.value) || useLevel(c.out_util.value))
 	);
@@ -28,7 +30,7 @@ Example: `<MarksKey {rows} />`
 			<span class="t-error t-family-ink">■ {FULL_USE_PCT}% or more</span>
 		</span>
 	{/if}
-	{#if rows.length > 0}
+	{#if counts && rows.length > 0}
 		<span class="muted" data-testid="counts-key">
 			Errors and drops: packets in/out since the last sample
 		</span>

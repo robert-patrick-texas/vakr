@@ -15,6 +15,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 <script lang="ts">
 	import type { ErrorRanking, UtilizationRanking } from '#lib/api/types.ts';
 	import { interfaceHref } from '#lib/links.ts';
+	import { dropsText } from '#lib/format/drops.ts';
 	import { bitRate, count, perMillion, percent } from '#lib/format/units.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import Link from './Link.svelte';
@@ -33,14 +34,6 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 {#snippet coverage(c: { valid: number; expected: number })}
 	{c.valid} of {c.expected}
 	{#if c.valid < c.expected}<strong class="partial"> (partial) </strong>{/if}
-{/snippet}
-
-{#snippet drops(inbound?: number | null, outbound?: number | null)}
-	{#if typeof inbound === 'number' && typeof outbound === 'number'}
-		drops {count(inbound)} / {count(outbound)}
-	{:else}
-		drops not measured
-	{/if}
 {/snippet}
 
 {#snippet capacity(way: string, bps: number, source: string)}
@@ -109,7 +102,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 						<td class="num">
 							{count(r.errors)} ({count(r.in_errors)} / {count(r.out_errors)})
 							<!-- A line and not a column: the table fills its frame on a laptop. -->
-							<div class="muted">{@render drops(r.in_discards, r.out_discards)}</div>
+							<div class="muted">{dropsText(r)}</div>
 						</td>
 						<td class="num">{perMillion(r.per_million)}</td>
 						<td>{@render coverage(r.coverage)}</td>

@@ -28,7 +28,7 @@ from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.enums import SeriesSource
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, Series, TimeWindow
-from vakr.ports.telemetry.rankings import MAX_RANKED_INTERFACES, RankingScan
+from vakr.ports.telemetry.rankings import MAX_RANKED_INTERFACES, DropTotals, RankingScan
 
 
 class SqliteHistoryQuery:
@@ -92,7 +92,7 @@ class SqliteHistoryQuery:
 
     def discard_totals(
         self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]
-    ) -> Mapping[InterfaceId, tuple[int, int]]:
+    ) -> Mapping[InterfaceId, DropTotals]:
         """Return the packets a few interfaces dropped over the window; see the port.
 
         Args:
@@ -101,7 +101,7 @@ class SqliteHistoryQuery:
             interfaces: At most 100 interfaces.
 
         Returns:
-            Mapping: ``(inbound, outbound)`` drops of each interface with a counted sample.
+            Mapping: The totals, each direction by itself.
 
         Raises:
             ValidationError: If the window or the number of interfaces is out of bounds.

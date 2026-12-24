@@ -20,7 +20,7 @@ from vakr.collectors.snmp import InterfacePlan, PollPlan, SnmpPollResult, poll_d
 from vakr.collectors.snmp.poll import snmp_state
 from vakr.discovery.mib import IF_COLUMNS
 from vakr.domain.enums import SnmpState
-from vakr.domain.quality import Quality
+from vakr.domain.quality import DISCARD_FLAGS, Quality
 from vakr.ports.clock import ManualClock
 from vakr.ports.snmp import Oid
 
@@ -85,7 +85,7 @@ def test_e57_stage_2_reads_drops_and_two_ports_share_a_request() -> None:
     assert one.in_discards == 0  # a measured zero
     assert one.out_discards is not None
     assert later.out_discards == one.out_discards + 2 * 60  # the port drops 2 packets a second
-    assert Quality.DISCARDS_UNSUPPORTED not in one.quality
+    assert not one.quality & DISCARD_FLAGS
 
 
 def test_e57_an_agent_without_the_counters_is_learned_and_not_asked_again() -> None:
@@ -130,20 +130,22 @@ def test_e57_an_agent_without_the_counters_is_learned_and_not_asked_again() -> N
                 return first, second, again, _asked(list(device.seen))
 
     first, second, again, reprobed = asyncio.run(scenario())
+    lacks = Quality.IN_DISCARDS_UNSUPPORTED | Quality.OUT_DISCARDS_UNSUPPORTED
     assert {(x.if_index, x.capability) for x in changes(first)} == {
-        (1, "discards"), (2, "discards"), (5, "discards")}  # fmt: skip
+        (i, name) for i in (1, 2, 5) for name in ("in_discards", "out_discards")
+    }
     for result in (first, second):
         for sample in samples(result):
             assert (sample.in_discards, sample.out_discards) == (None, None)  # never 0
-            assert (sample.quality, sample.missing) == (Quality.DISCARDS_UNSUPPORTED, ())
+            assert (sample.quality, sample.missing) == (lacks, ())
             assert sample.in_octets is not None
         assert result.quality == Quality.NONE  # no lasting warning on the device
         assert snmp_state(result) is SnmpState.RESPONDING
     assert (again, reprobed) == (set(), {1, 2, 5})
 
 
-def test_e57_one_counter_of_the_two_is_a_missing_field() -> None:
-    """E.57 #3: an agent with inbound drops alone is asked on, and the other count is missing.
+def test_e57_one_counter_of_the_two_is_learned_and_the_sample_is_whole() -> None:
+    """E.57 #3, SNMP-010: an agent with inbound drops alone gives no lasting warning.
 
     Args:
         None
@@ -155,27 +157,37 @@ def test_e57_one_counter_of_the_two_is_a_missing_field() -> None:
         None
     """
 
-    async def scenario() -> SnmpPollResult:
-        """Poll an agent that has no ``ifOutDiscards``.
+    async def scenario() -> tuple[SnmpPollResult, SnmpPollResult, list[Oid]]:
+        """Poll an agent that has no ``ifOutDiscards``, learn, and poll again.
 
         Args:
             None
 
         Returns:
-            SnmpPollResult: The poll.
+            tuple: Both polls, and what the second one asked of the two counters.
 
         Raises:
             None
         """
         c = ManualClock(datetime(2026, 10, 20, tzinfo=UTC), 5_000.0)
+        plan = PollPlan((InterfacePlan(2),))
         async with lab([router(1)], c) as sim:
-            sim.devices["rtr-sim-001"].remove(DROPS[1])
+            device = sim.devices["rtr-sim-001"]
+            device.remove(DROPS[1])
             async with sim.factory.open(sim.target("rtr-sim-001"), FAST) as session:
-                return await poll_device(session, PollPlan((InterfacePlan(2),)), c)
+                first = await poll_device(session, plan, c)
+                device.seen.clear()
+                second = await poll_device(session, plan.with_changes(changes(first)), c)
+        asked = [oid[:-1] for _, oids in device.seen for oid in oids if oid[:-1] in DROPS]
+        return first, second, asked
 
-    result = asyncio.run(scenario())
-    (sample,) = samples(result)
-    assert (sample.in_discards, sample.out_discards) == (0, None)
-    assert sample.missing == ("out_discards",)
-    assert Quality.MISSING_FIELDS in sample.quality
-    assert changes(result) == ()
+    first, second, asked = asyncio.run(scenario())
+    assert [(x.if_index, x.capability, x.supported) for x in changes(first)] == [
+        (2, "out_discards", False)
+    ]
+    for result in (first, second):
+        (sample,) = samples(result)
+        assert (sample.in_discards, sample.out_discards) == (0, None)
+        assert (sample.missing, sample.quality) == ((), Quality.OUT_DISCARDS_UNSUPPORTED)
+        assert result.quality == Quality.NONE  # no "some SNMP fields were missing"
+    assert asked == [DROPS[0]]

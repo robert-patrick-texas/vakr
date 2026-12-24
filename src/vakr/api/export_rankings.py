@@ -42,7 +42,7 @@ UTILIZATION = ("score_pct", "direction", "in_p95_pct", "out_p95_pct", "in_p95_bp
 ERRORS = ("errors", "in_errors", "out_errors", "per_million")
 TAIL = ("samples", "expected_samples", "position", "collector_id", "window_start_utc",
         "window_end_utc", "timezone")  # fmt: skip
-DROPS = ("in_discards", "out_discards")
+DROPS = ("in_discards", "out_discards", "discards_reason")
 """Dropped packets of an errors ranking, last, so no column before them moves (E.57)."""
 _FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
@@ -120,7 +120,7 @@ def export_ranking(
                   view.collector_id, iso_utc(window.start), iso_utc(window.end),
                   window.timezone)  # fmt: skip
         if isinstance(row, ErrorRow):
-            values = (*values, row.in_discards, row.out_discards)
+            values = (*values, row.in_discards, row.out_discards, row.discards_reason)
         writer.writerow([cell(v) for v in values])
     body = out.getvalue().encode()
     return ExportFile(f"{stem}.csv", "text/csv; charset=utf-8", body, len(view.rows))

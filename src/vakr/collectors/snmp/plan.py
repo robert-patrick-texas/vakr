@@ -33,7 +33,7 @@ from vakr.domain.enums import CounterFamily
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId
 
-CAPABILITIES = ("hc_octets", "hc_packets", "discontinuity", "discards")
+CAPABILITIES = ("hc_octets", "hc_packets", "discontinuity", "in_discards", "out_discards")
 """Capability names a ``CapabilityChange`` may carry."""
 
 
@@ -43,7 +43,7 @@ class CapabilityChange:
 
     Attributes:
         if_index: The interface.
-        capability: ``hc_octets``, ``hc_packets``, ``discontinuity``, or ``discards``.
+        capability: One of ``CAPABILITIES``.
         supported: What the agent showed.
     """
 
@@ -64,7 +64,8 @@ class InterfacePlan:
         family: Counter family to request (HC preferred, SNMP-007).
         hc_packets: Request HC packet components with HC octets.
         discontinuity: Request ``ifCounterDiscontinuityTime`` (SNMP-009).
-        discards: Request ``ifInDiscards`` and ``ifOutDiscards`` (E.57).
+        in_discards: Request ``ifInDiscards`` (E.57).
+        out_discards: Request ``ifOutDiscards``.
     """
 
     if_index: int
@@ -74,7 +75,8 @@ class InterfacePlan:
     family: CounterFamily = CounterFamily.HC64
     hc_packets: bool = True
     discontinuity: bool = True
-    discards: bool = True
+    in_discards: bool = True
+    out_discards: bool = True
 
     def __post_init__(self) -> None:
         """Validate the plan entry.
@@ -113,8 +115,10 @@ class InterfacePlan:
             return replace(self, family=family)
         if change.capability == "hc_packets":
             return replace(self, hc_packets=change.supported)
-        if change.capability == "discards":
-            return replace(self, discards=change.supported)
+        if change.capability == "in_discards":
+            return replace(self, in_discards=change.supported)
+        if change.capability == "out_discards":
+            return replace(self, out_discards=change.supported)
         return replace(self, discontinuity=change.supported)
 
 
@@ -181,7 +185,8 @@ class PollPlan:
                     family=CounterFamily.HC64,
                     hc_packets=True,
                     discontinuity=True,
-                    discards=True,
+                    in_discards=True,
+                    out_discards=True,
                 )
                 for e in self.interfaces
             )

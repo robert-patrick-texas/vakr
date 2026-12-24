@@ -29,8 +29,13 @@ from dataclasses import dataclass
 from vakr.domain.enums import CounterFamily
 from vakr.domain.quality import Quality
 
-DISCARD_COUNTERS = ("in_discards", "out_discards")
-"""Dropped packets (E.57): an agent may lack both, which is "not supported" and nothing missing."""
+UNSUPPORTED = {
+    "in_discards": Quality.IN_DISCARDS_UNSUPPORTED,
+    "out_discards": Quality.OUT_DISCARDS_UNSUPPORTED,
+}
+"""The flag of each counter that an agent may lack: "not supported", and nothing missing (E.57)."""
+DISCARD_COUNTERS = tuple(UNSUPPORTED)
+"""Dropped packets, inbound first."""
 
 COUNTERS = ("in_octets", "out_octets", "in_packets", "out_packets", "in_errors", "out_errors",
             *DISCARD_COUNTERS)  # fmt: skip
@@ -78,7 +83,7 @@ class CounterSample:
             is ambiguous or awaiting review (IFID-004).
         in_discards: ``ifInDiscards`` (always 32-bit).
         out_discards: ``ifOutDiscards`` (always 32-bit).
-        discards_supported: False when the agent has neither counter of drops (E.57).
+        unsupported: Counters of drops that the agent does not have (E.57 #3).
     """
 
     family: CounterFamily
@@ -92,7 +97,7 @@ class CounterSample:
     identity_resolved: bool = True
     in_discards: int | None = None
     out_discards: int | None = None
-    discards_supported: bool = True
+    unsupported: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject counter values the agent could not have sent.
@@ -136,15 +141,13 @@ class CounterSample:
             name: A member of ``COUNTERS``.
 
         Returns:
-            Quality: ``DISCARDS_UNSUPPORTED`` for drops the agent does not count,
+            Quality: The counter's flag in ``UNSUPPORTED`` when the agent does not have it,
             else ``MISSING_FIELDS``.
 
         Raises:
             None
         """
-        if name in DISCARD_COUNTERS and not self.discards_supported:
-            return Quality.DISCARDS_UNSUPPORTED
-        return Quality.MISSING_FIELDS
+        return UNSUPPORTED[name] if name in self.unsupported else Quality.MISSING_FIELDS
 
 
 @dataclass(frozen=True, slots=True)

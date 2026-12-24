@@ -49,7 +49,7 @@ Example: `<GraphDetails title="Traffic" series={view.series} unit={view.unit} wi
 	const bands = $derived(markerBands(series));
 	const summaries = $derived(
 		series.map((s) => ({
-			...summarize(s, unitFor?.(s) ?? unit),
+			...summarize(s, unitFor?.(s) ?? unitOf(s, unit)),
 			display: (unitFor?.(s) ?? unitOf(s, unit)).display
 		}))
 	);

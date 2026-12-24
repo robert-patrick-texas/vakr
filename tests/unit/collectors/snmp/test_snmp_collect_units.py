@@ -124,7 +124,7 @@ def _counters(entry: InterfacePlan, kind: ValueKind, start: int = 100) -> dict:
     oids = counter_oids(entry)
     got = {}
     for n, oid in enumerate(oids.all()):
-        is_error = oid in (oids.in_errors, oids.out_errors, *oids.discards)
+        is_error = oid in (oids.in_errors, oids.out_errors, oids.in_discards, oids.out_discards)
         value_kind = ValueKind.COUNTER32 if is_error else kind
         if oid == oids.discontinuity:
             value_kind = ValueKind.TIMETICKS
@@ -265,7 +265,8 @@ def test_batches_keep_interfaces_whole_and_learn_absent_counters() -> None:
     assert {(c.capability, c.supported) for c in changes} == {
         ("hc_octets", False),
         ("discontinuity", False),
-        ("discards", False),
+        ("in_discards", False),
+        ("out_discards", False),
     }
     packets_only = _counters(entry, ValueKind.COUNTER64) | {
         oid: VarBind(oid, ValueKind.NO_SUCH_OBJECT) for oid in (*oids.in_packets, *oids.out_packets)

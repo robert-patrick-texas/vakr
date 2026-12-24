@@ -5,15 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type uPlot from 'uplot';
-import type { Series } from '#lib/api/types.ts';
 import { referenceHook } from './reference-lines.ts';
-import {
-	bandHook,
-	liveOptions,
-	seriesStyle,
-	type ChartOptions,
-	type Palette
-} from './uplot-options.ts';
+import { bandHook, liveOptions, type ChartOptions, type Palette } from './uplot-options.ts';
 
 /**
  * Options that note which answer drew, with a scale that reaches `top`.
@@ -31,25 +24,6 @@ function optionsOf(answer: string, top: number, drawn: string[]): ChartOptions {
 		hooks: { drawClear: [() => drawn.push(`${answer} bands`)], draw: [() => drawn.push(answer)] }
 	};
 }
-
-describe('E.57, WEB-T09: errors and dropped packets in one graph', () => {
-	it('differ by colour and fill, and each pair by its dash', () => {
-		const palette = { inbound: '#111111', outbound: '#222222', other: ['#333333', '#444444'] };
-		const unit = { base: 'err/s', display: 'err/s', divisor: 1 };
-		const styles = ['in_errors', 'out_errors', 'in_discards', 'out_discards'].map((metric, i) =>
-			seriesStyle(
-				{ metric, label: metric, position: 'east' } as Series,
-				i,
-				['east'],
-				palette as Palette,
-				unit
-			)
-		);
-		expect(styles.map((s) => s.stroke)).toEqual(['#111111', '#222222', '#333333', '#444444']);
-		expect(styles.map((s) => s.dash)).toEqual([[], [7, 4], [], [7, 4]]);
-		expect(styles.map((s) => s.fill !== undefined)).toEqual([true, false, false, false]);
-	});
-});
 
 describe('UI-010, UI-013: a refresh swaps the data, and the options with it', () => {
 	it('looks the hooks and the ranges up at each draw', () => {

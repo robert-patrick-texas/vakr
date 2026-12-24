@@ -16,11 +16,11 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
 <script lang="ts">
 	import type uPlot from 'uplot';
-	import type { GraphView } from '#lib/api/types.ts';
+	import type { GraphView, Series } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import { referenceHook } from './reference-lines.ts';
-	import { alignSeries, formatValue, markerBands, unitOf } from './series.ts';
+	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
 	import { bandHook, readPalette, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
@@ -32,6 +32,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		spark?: boolean;
 		/** Draw the capacity lines, extending the scale to them (12.6). */
 		showReferences?: boolean;
+		/** Series whose times the time axis covers too: two graphs of one answer then line up. */
+		axis?: Series[];
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
 		onpoint?: (at: number | null) => void;
 	}
@@ -42,12 +44,13 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		compact = false,
 		spark = false,
 		showReferences = false,
+		axis = [],
 		onpoint
 	}: Props = $props();
 	let at = $state<number | null>(null);
 	const palette = $derived(readPalette());
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
-	const aligned = $derived(alignSeries(view.series, view.unit));
+	const aligned = $derived(alignSeries(view.series, view.unit, axis));
 	const positions = $derived([...new Set(view.series.map((s) => s.position))]);
 	const units = $derived([...new Set(view.series.map((s) => unitOf(s, view.unit).display))]);
 	const refs = $derived(
@@ -84,7 +87,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, unitOf(s, view.unit)))
 			],
 			hooks: {
-				drawClear: [bandHook(markerBands(view.series), palette)],
+				drawClear: [bandHook(shadedBands(view.series), palette)],
 				draw: refs.length > 0 ? [referenceHook(refs, palette)] : []
 			}
 		};

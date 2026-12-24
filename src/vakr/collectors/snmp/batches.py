@@ -23,6 +23,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from vakr.collectors.snmp.counters import CounterOids, counter_oids
 from vakr.collectors.snmp.plan import CapabilityChange, InterfacePlan
 from vakr.domain.enums import CounterFamily
+from vakr.logic.counters import DISCARD_COUNTERS
 from vakr.ports.snmp import Oid, ValueKind, VarBind
 
 _ABSENT = (ValueKind.NO_SUCH_OBJECT, ValueKind.NO_SUCH_INSTANCE)
@@ -118,6 +119,8 @@ def learn(
         changes.append(CapabilityChange(entry.if_index, "hc_packets", False))
     if oids.discontinuity and _absent(got, (oids.discontinuity,)):
         changes.append(CapabilityChange(entry.if_index, "discontinuity", False))
-    if _absent(got, oids.discards):
-        changes.append(CapabilityChange(entry.if_index, "discards", False))
+    for name in DISCARD_COUNTERS:  # each by itself: an agent may have one of the two (E.57 #3)
+        oid = getattr(oids, name)
+        if oid and _absent(got, (oid,)):
+            changes.append(CapabilityChange(entry.if_index, name, False))
     return changes

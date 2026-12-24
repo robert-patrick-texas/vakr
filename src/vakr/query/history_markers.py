@@ -50,7 +50,8 @@ _KINDS: tuple[tuple[MarkerKind, Quality], ...] = (
         Quality.BASELINE_DISCONTINUITY
         | Quality.BASELINE_WIDTH_CHANGE
         | Quality.BASELINE_DECREASE
-        | Quality.BASELINE_IDENTITY_UNRESOLVED,
+        | Quality.BASELINE_IDENTITY_UNRESOLVED
+        | Quality.DISCARDS_DECREASE,
     ),
     (
         MarkerKind.BASELINE,
@@ -65,6 +66,7 @@ _KINDS: tuple[tuple[MarkerKind, Quality], ...] = (
 )
 """Marker kinds and the flags that raise them, most specific first."""
 
+_NO_DROP_COUNTER = Quality.IN_DISCARDS_UNSUPPORTED | Quality.OUT_DISCARDS_UNSUPPORTED
 GAP_TEXT = "no data: nothing was stored for this stretch"
 DROP_GAP_TEXT = "no dropped-packet count was stored for this stretch"
 NO_DROP_COUNTER_TEXT = "the device does not report dropped packets"
@@ -132,7 +134,7 @@ def _kinds_of(point: SeriesPoint, gap_text: str) -> list[tuple[MarkerKind, str]]
             first = next(f for f, _ in _FLAGS if hit & f)
             found.append((kind, QUALITY_WORDS.get(first, kind.value)))
     if point.value is None and not found:
-        unsupported = Quality.DISCARDS_UNSUPPORTED in point.quality
+        unsupported = bool(point.quality & _NO_DROP_COUNTER)
         found.append((MarkerKind.GAP, NO_DROP_COUNTER_TEXT if unsupported else gap_text))
     return found
 

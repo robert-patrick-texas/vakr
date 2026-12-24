@@ -34,6 +34,8 @@ COUNTED = {"in_error_delta": 1, "out_error_delta": 0, "in_error_rate": 0.02,
            "out_error_rate": 0.0, "in_discards": 5, "out_discards": 900, "in_discard_delta": 0,
            "out_discard_delta": 12, "in_discard_rate": 0.0, "out_discard_rate": 0.2}  # fmt: skip
 
+NEITHER = Quality.IN_DISCARDS_UNSUPPORTED | Quality.OUT_DISCARDS_UNSUPPORTED
+
 
 def _row(fleet: Fleet) -> InterfaceRow:
     """Return the one interface row of ``core1``.
@@ -60,8 +62,13 @@ def _row(fleet: Fleet) -> InterfaceRow:
         pytest.param(COUNTED, "0/12", 12, None, id="counted"),
         pytest.param({"in_discard_delta": 0, "out_discard_delta": 0}, "0/0", 0, None, id="zero"),
         pytest.param({}, "—", None, "not measured", id="a sample of the release before"),
-        pytest.param({"quality": Quality.DISCARDS_UNSUPPORTED}, "—", None, "not supported",
-                     id="no counter"),
+        pytest.param({"quality": NEITHER}, "—", None, "not supported", id="no counter"),
+        pytest.param({"in_discards": 3, "in_discard_delta": 3,
+                      "quality": Quality.OUT_DISCARDS_UNSUPPORTED}, "3/—", None, "not supported",
+                     id="one counter of the two"),
+        pytest.param({"in_discards": 3, "in_discard_delta": 3, "out_discards": 1,
+                      "quality": Quality.DISCARDS_DECREASE}, "3/—", None,
+                     "counter went backwards", id="one counter went back"),
         pytest.param({"in_discards": 1, "out_discards": 1}, "—", None, "no previous sample",
                      id="the first count"),
         pytest.param({"quality": Quality.MISSING_FIELDS}, "—", None, "counter not reported",
@@ -147,7 +154,7 @@ def test_e57_the_errors_graph_has_drops_as_series_of_their_own() -> None:
 
 @pytest.mark.parametrize(
     ("quality", "words"),
-    [(Quality.NONE, DROP_GAP_TEXT), (Quality.DISCARDS_UNSUPPORTED, NO_DROP_COUNTER_TEXT)],
+    [(Quality.NONE, DROP_GAP_TEXT), (NEITHER, NO_DROP_COUNTER_TEXT)],
     ids=["before the update", "no counter"],
 )
 def test_e57_a_stretch_without_drops_says_so_and_the_errors_beside_it_are_whole(
@@ -174,6 +181,44 @@ def test_e57_a_stretch_without_drops_says_so_and_the_errors_beside_it_are_whole(
     assert {f for p in errors.points for f in p.flags} == set()
 
 
+def test_e57_many_drops_never_make_a_small_error_rate_read_as_0() -> None:
+    """E.57 #14, E.54 #5: the graph's unit is the errors' own, whatever the port drops.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    view = _errors_graph(**COUNTED | {"out_discard_delta": 120_000, "out_discard_rate": 2_000.0})
+    assert (view.unit.display, view.unit.divisor) == ("err/s", 1.0)  # not kerr/s
+    assert {p.value for p in view.series[3].points if p.value is not None} == {2_000.0}
+
+
+def test_e57_one_missing_counter_leaves_the_other_direction_and_the_traffic_clean() -> None:
+    """E.57 #3, #4: only the outbound drops say that the device has no counter.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    lacks = Quality.OUT_DISCARDS_UNSUPPORTED
+    view = _errors_graph(**COUNTED | {"out_discards": None, "out_discard_delta": None,
+                                      "out_discard_rate": None, "quality": lacks})  # fmt: skip
+    *others, outbound = view.series
+    assert {f for x in others for p in x.points for f in p.flags} == set()
+    assert NO_DROP_COUNTER_TEXT in [m.text for m in outbound.markers]
+    assert NO_DROP_COUNTER_TEXT not in [m.text for x in others for m in x.markers]
+
+
 def test_e57_drops_stand_beside_the_ranking_of_errors_and_do_not_change_it() -> None:
     """E.57 #15, DASH-004: the port with most drops ranks by its errors; unmeasured is null.
 
@@ -194,14 +239,27 @@ def test_e57_drops_stand_beside_the_ranking_of_errors_and_do_not_change_it() -> 
     minutes(fleet, many, range(5, 0, -1), in_error_delta=9, out_error_delta=0,
             in_discard_delta=0, out_discard_delta=0)  # fmt: skip
     minutes(fleet, old, range(5, 0, -1), in_error_delta=0, out_error_delta=0)
+    none, half = (fleet.interface(device, f"Gi0/0/{n}", if_type=6, if_high_speed=1000)
+                  for n in (4, 5))  # fmt: skip
+    minutes(fleet, none, range(5, 0, -1), in_error_delta=0, out_error_delta=0, quality=NEITHER)
+    minutes(fleet, half, range(5, 0, -1), in_error_delta=0, out_error_delta=0, in_discard_delta=2,
+            quality=Quality.OUT_DISCARDS_UNSUPPORTED)  # fmt: skip
     view = rankings(fleet).top_errors(RankingRequest())
-    assert [(r.interface.name, r.errors, r.in_discards, r.out_discards) for r in view.rows] == [
-        ("Gi0/0/2", 45, 0, 0), ("Gi0/0/1", 5, 5000, 10000), ("Gi0/0/3", 0, None, None),
+    shown = [(r.interface.name, r.errors, r.in_discards, r.out_discards, r.discards_reason)
+             for r in view.rows]  # fmt: skip
+    assert shown == [
+        ("Gi0/0/2", 45, 0, 0, None), ("Gi0/0/1", 5, 5000, 10000, None),
+        ("Gi0/0/3", 0, None, None, "not measured"), ("Gi0/0/4", 0, None, None, "not supported"),
+        ("Gi0/0/5", 0, 10, None, "not supported"),
     ]  # fmt: skip
     text = export_ranking(view, ExportFormat.CSV).body.decode()
     table = list(csv.reader(io.StringIO(text)))
-    assert table[0][-3:] == ["timezone", "in_discards", "out_discards"]  # last: no column moved
-    assert [r[-2:] for r in table[1:]] == [["0", "0"], ["5000", "10000"], ["", ""]]
+    # Last, so no column moved.
+    assert table[0][-4:] == ["timezone", "in_discards", "out_discards", "discards_reason"]
+    assert [r[-3:] for r in table[1:]] == [
+        ["0", "0", ""], ["5000", "10000", ""], ["", "", "not measured"], ["", "", "not supported"],
+        ["10", "", "not supported"],
+    ]  # fmt: skip
 
 
 def test_e57_a_ranking_without_its_drops_keeps_its_rows_and_says_why(

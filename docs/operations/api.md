@@ -231,7 +231,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | `GET /api/v1/collectors` | viewer | Each polling position with its latest health report and spool level; paged |
 | `GET /api/v1/collectors/{collector_uuid}/health` | viewer | One collector |
 | `GET /api/v1/rankings/utilization` | viewer | Top N by the higher directional p95 utilization: `window` (`15m`, `1h`, `6h`, `24h`), `limit` (1 to 100), `collector`, and the interface filters; with the capacity in each direction (`in_capacity_bps`, `in_capacity_source`, `out_capacity_bps`, `out_capacity_source`), coverage and excluded interfaces |
-| `GET /api/v1/rankings/errors` | viewer | Top N by valid error deltas, with errors per million packets when known. `in_discards` and `out_discards` are the packets dropped in the window, `null` where none was measured; they never change the rank |
+| `GET /api/v1/rankings/errors` | viewer | Top N by valid error deltas, with errors per million packets when known. `in_discards` and `out_discards` are the packets dropped in the window, `null` without a count, and `discards_reason` says why (`not supported`, `not measured`); they never change the rank |
 | `GET /api/v1/high-priority` | viewer | The High priority interfaces in list order; paged |
 | `GET /api/v1/wan-circuits` | viewer | WAN circuits in name order with carrier, circuit, capacity; interface filters; paged (500 per page by default) |
 | `GET /api/v1/search?q=` | viewer | Plain substring search over devices, interfaces, regions, sites, carriers, circuits (by the carrier's ID and your own), tags, groups; a device's or an interface's UUID matches only whole; `per_kind` (1 to 500, default 50). Interface hits carry `interface_id` |

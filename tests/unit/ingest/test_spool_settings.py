@@ -7,6 +7,7 @@ Example:
     $ uv run pytest tests/unit/ingest/test_spool_settings.py
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -136,3 +137,27 @@ def test_catalog_bounds_reject_operator_typos() -> None:
     assert rows is not None
     assert (interval.spec.minimum, interval.spec.maximum) == (0.1, 10)
     assert rows.spec.maximum == 50_000  # E.19: observations per write batch
+
+
+def test_e24_the_spool_guide_plans_with_the_rate_that_it_measures() -> None:
+    """E.24, E.57 #5: the guide's rate, its advice for each hour, and its hours agree.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    root = Path(__file__).parents[3]
+    guide = (root / "docs/operations/spool.md").read_text(encoding="utf-8")
+    pairs = re.findall(r"about (\d+) MB per hour|roughly (\d+) MB of spool", guide)
+    rates = {int(n) for pair in pairs for n in pair if n}
+    (rate,) = rates
+    hours = SpoolSettings.from_config(EffectiveConfig({}), STATE).max_bytes / (rate * 1_000_000)
+    assert f"about **{round(hours)} hours** of database outage" in guide
+    assert f"holds about {round(hours)} hours of the MVP workload" in str(
+        project.catalog().option("spool.max_size_mib")
+    )

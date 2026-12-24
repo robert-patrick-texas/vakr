@@ -13,6 +13,7 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { GraphKind } from '#lib/api/types.ts';
+	import ErrorsChart from '#lib/charts/ErrorsChart.svelte';
 	import GraphDetails from '#lib/charts/GraphDetails.svelte';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { interfaceExportHref } from '#lib/links.ts';
@@ -53,7 +54,11 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 						{view.references.map((r) => r.label).join(' and ')}
 					</label>
 				{/if}
-				<TimeSeriesChart {view} showReferences={references} />
+				{#if kind === 'errors'}
+					<ErrorsChart {view} />
+				{:else}
+					<TimeSeriesChart {view} showReferences={references} />
+				{/if}
 				<p class="muted legend-note">
 					Inbound is a solid line over a light fill; outbound is dashed. Shaded stretches are
 					quality markers; a break in a line is missing data, never zero.

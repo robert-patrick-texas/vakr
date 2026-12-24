@@ -131,6 +131,24 @@ class WindowSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class DropTotals:
+    """The packets one interface dropped over a window, each direction by itself (E.57 #15).
+
+    Attributes:
+        in_discards: Inbound drops of the samples that have a difference; ``None`` when
+            none has, never zero.
+        out_discards: Outbound drops, likewise.
+        in_unsupported: A sample says that the device has no counter of inbound drops.
+        out_unsupported: The same for outbound drops.
+    """
+
+    in_discards: int | None = None
+    out_discards: int | None = None
+    in_unsupported: bool = False
+    out_unsupported: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class RankingScan:
     """Per-interface summaries, ordered by interface UUID text.
 
@@ -169,10 +187,11 @@ class RankingQuery(Protocol):
 
     def discard_totals(
         self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]
-    ) -> Mapping[InterfaceId, tuple[int, int]]:
+    ) -> Mapping[InterfaceId, DropTotals]:
         """Return the packets a few interfaces dropped over the window (E.57 #15).
 
-        A sample counts when both its drop deltas are present, as for errors.
+        Each direction counts the samples that have its delta: a device may have one
+        counter of the two.
 
         Args:
             collector_id: The one collector whose samples count.
@@ -180,8 +199,8 @@ class RankingQuery(Protocol):
             interfaces: At most ``MAX_DISCARD_INTERFACES``.
 
         Returns:
-            Mapping: ``(inbound, outbound)`` drops; an interface with no counted sample
-            is absent, never zero.
+            Mapping: The totals; an interface may be absent when its samples say nothing
+            of drops.
 
         Raises:
             ValidationError: If the window or the number of interfaces is out of bounds.

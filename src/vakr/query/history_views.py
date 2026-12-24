@@ -130,7 +130,8 @@ class SeriesView:
         gaps: Points with no value, including inserted gap points (E.19).
         markers: Gaps and quality context, oldest first.
         unit: The base unit of this series where it is not the graph's: ``drop/s`` for
-            dropped packets in the errors graph (E.57); else ``None``.
+            dropped packets in the errors graph (E.57); else ``None``. The graph's divisor
+            is not for such a series: show its values as they are.
     """
 
     metric: str

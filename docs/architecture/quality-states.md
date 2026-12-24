@@ -211,7 +211,9 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 22 | `RETRIED` | More than one SNMP attempt was needed (SNMP-018). |
 | 23 | `BASELINE_ELAPSED_INVALID` | No rate: identical or reversed timestamps. |
 | 24 | `PING` | Polled while the device was in the Ping state: ICMP only, SNMP missing by intent (E.44). |
-| 25 | `DISCARDS_UNSUPPORTED` | The device has no counter of dropped packets for this interface. Its drops read "not supported", never 0, and every other value of the sample is good (E.57). |
+| 25 | `IN_DISCARDS_UNSUPPORTED` | The device has no counter of dropped inbound packets for this interface. They read "not supported", never 0, and every other value of the sample is good (E.57). |
+| 26 | `OUT_DISCARDS_UNSUPPORTED` | The same for outbound packets. |
+| 27 | `DISCARDS_DECREASE` | A counter of dropped packets went back. Its drops alone have no value; every other value of the sample is good (E.57). |
 
 Flags 7 to 14 and 23 mean every rate of that sample is unavailable. On a single metric, the same flags explain why only that metric is missing.
 

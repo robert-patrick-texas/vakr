@@ -31,7 +31,7 @@ from vakr.domain.catalog import Collector
 from vakr.domain.enums import ObservationType, SeriesSource
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId, InterfaceId
-from vakr.domain.quality import Quality
+from vakr.domain.quality import DISCARD_FLAGS, Quality
 from vakr.domain.series import Metric, Series, SeriesPoint, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.history import HistoryQuery
@@ -47,8 +47,11 @@ from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
 from vakr.query.units import DROPS
 
-DROP_METRICS = frozenset({Metric.IN_DISCARDS, Metric.OUT_DISCARDS})
-"""Dropped packets: they have a unit and words of their own in the errors graph (E.57)."""
+DROP_METRICS = {
+    Metric.IN_DISCARDS: Quality.IN_DISCARDS_UNSUPPORTED | Quality.DISCARDS_DECREASE,
+    Metric.OUT_DISCARDS: Quality.OUT_DISCARDS_UNSUPPORTED | Quality.DISCARDS_DECREASE,
+}
+"""Dropped packets, with the flags about each: they have a unit and words of their own (E.57)."""
 
 
 def history_of(backend: TelemetryBackend) -> HistoryQuery:
@@ -135,21 +138,23 @@ def _with_gaps(series: Series, interval_s: float) -> list[SeriesPoint]:
     return out
 
 
-def _without_drop_flag(point: SeriesPoint) -> SeriesPoint:
-    """Take the word on dropped packets off a point of another metric (E.57 #4).
+def _own_flags(point: SeriesPoint, metric: Metric) -> SeriesPoint:
+    """Take the flags about dropped packets off a point that they do not speak of (E.57 #4).
 
     Args:
-        point: A point of traffic, packets, errors, or latency.
+        point: A point of any series.
+        metric: The series' metric.
 
     Returns:
-        SeriesPoint: The point, without ``DISCARDS_UNSUPPORTED``.
+        SeriesPoint: The point; a series of drops keeps the flags of its own counter.
 
     Raises:
         None
     """
-    if Quality.DISCARDS_UNSUPPORTED not in point.quality:
+    foreign = DISCARD_FLAGS & ~DROP_METRICS.get(metric, Quality.NONE)
+    if not point.quality & foreign:
         return point
-    return replace(point, quality=point.quality & ~Quality.DISCARDS_UNSUPPORTED)
+    return replace(point, quality=point.quality & ~foreign)
 
 
 def _drop_gap(points: list[SeriesPoint]) -> str:
@@ -166,7 +171,7 @@ def _drop_gap(points: list[SeriesPoint]) -> str:
         None
     """
     counted = any(p.value is not None for p in points)
-    unsupported = any(Quality.DISCARDS_UNSUPPORTED in p.quality for p in points)
+    unsupported = any(p.quality & (DISCARD_FLAGS & ~Quality.DISCARDS_DECREASE) for p in points)
     return NO_DROP_COUNTER_TEXT if unsupported and not counted else DROP_GAP_TEXT
 
 
@@ -200,7 +205,7 @@ def read_series(
         )
         points, truncated = list(series.points), series.truncated
     drops = ask.metric in DROP_METRICS
-    points = points if drops else [_without_drop_flag(p) for p in points]
+    points = [_own_flags(p, ask.metric) for p in points]
     spans = tuple(
         ResolutionView(s.source.value, s.start, s.end, s.bucket_seconds) for s in series.resolutions
     )

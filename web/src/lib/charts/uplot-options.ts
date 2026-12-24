@@ -123,7 +123,6 @@ export function readPalette(): Palette {
 
 /**
  * Style one series: direction decides solid or dashed, position decides the dash rhythm.
- * Dropped packets have the two other series colours, so they never read as errors (E.57).
  *
  * @param s - The API series.
  * @param index - Its index in the answer.
@@ -141,22 +140,18 @@ export function seriesStyle(
 ): uPlot.Series {
 	const inbound = s.metric.startsWith('in_');
 	const outbound = s.metric.startsWith('out_');
-	// Dropped packets share the errors graph, so they take colours of their own and no fill.
-	const drops = s.metric.endsWith('_discards');
 	const dash = outbound ? [7, 4] : (POSITION_DASH[positions.indexOf(s.position)] ?? []);
-	const other = palette.other[drops && outbound ? 1 : drops ? 0 : index % palette.other.length];
-	const stroke =
-		drops || !(inbound || outbound)
-			? (other ?? palette.muted)
-			: inbound
-				? palette.inbound
-				: palette.outbound;
+	const stroke = inbound
+		? palette.inbound
+		: outbound
+			? palette.outbound
+			: (palette.other[index % palette.other.length] ?? palette.muted);
 	return {
 		label: s.label,
 		stroke,
 		width: 2,
 		dash,
-		fill: inbound && !drops ? withAlpha(stroke, 0.12) : undefined,
+		fill: inbound ? withAlpha(stroke, 0.12) : undefined,
 		spanGaps: false,
 		value: (_u, v) => formatValue(v, unit.display)
 	};

@@ -6,8 +6,9 @@
 -- transactional: true
 -- recovery: Adds seven nullable columns and one table of two rows in one transaction; if it
 --   fails, nothing changes and `vakr db migrate` can run again. Stepping back to a release
---   without this schema needs nothing: older releases read and write both tables by column
---   name and never see the columns.
+--   without this schema needs no step: older releases read and write both tables by column
+--   name and never see the columns. The drops of the samples still in staging are then lost,
+--   because such a release moves them without the columns (E.57 #8).
 -- data-volume: DDL and two rows; SQLite adds a nullable column without rewriting rows, so it
 --   finishes in milliseconds. Afterwards about 6 more bytes for each interface sample of a
 --   port that drops nothing: about 14 MB a day per collector at the MVP workload.

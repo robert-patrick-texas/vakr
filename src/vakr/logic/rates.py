@@ -4,7 +4,8 @@
 module does the arithmetic and assembles the result. When the baseline is
 refused, the raw sample is kept, every rate is ``None`` with the reasons in
 quality flags, and the sample becomes the next baseline (RATE-004): a reset
-produces a gap, never a spike. Missing counters affect only their own metric.
+produces a gap, never a spike. Missing counters affect only their own metric,
+and so does a counter of dropped packets that went back (E.57 #2).
 
 Rates use the actual elapsed time, never the configured interval (RATE-001):
 ``delta_octets * 8 / elapsed`` for bits per second and ``delta / elapsed``

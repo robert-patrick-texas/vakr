@@ -36,6 +36,7 @@ from vakr.domain.downsampling import (
 from vakr.domain.enums import ObservationType, SeriesSource
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.observations import IcmpObservation, InterfaceObservation, observation_subject
+from vakr.domain.quality import Quality
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import (
     MAX_SERIES_POINTS,
@@ -50,6 +51,7 @@ from vakr.domain.timestamps import to_epoch_us
 from vakr.logic.stats import p95
 from vakr.ports.telemetry.rankings import (
     MAX_RANKED_INTERFACES,
+    DropTotals,
     RankingScan,
     WindowSummary,
     check_discard_bounds,
@@ -204,7 +206,7 @@ class MemoryHistoryQuery:
 
     def discard_totals(
         self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]
-    ) -> Mapping[InterfaceId, tuple[int, int]]:
+    ) -> Mapping[InterfaceId, DropTotals]:
         """Return the packets a few interfaces dropped over the window; see the port.
 
         Args:
@@ -213,22 +215,42 @@ class MemoryHistoryQuery:
             interfaces: At most 100 interfaces.
 
         Returns:
-            Mapping: ``(inbound, outbound)`` drops of each interface with a counted sample.
+            Mapping: The totals, each direction by itself.
 
         Raises:
             ValidationError: If the window or the number of interfaces is out of bounds.
         """
         check_discard_bounds(window.duration.total_seconds(), len(interfaces))
-        wanted, found = set(interfaces), {}
+        wanted: set[InterfaceId] = set(interfaces)
+        found: dict[InterfaceId, list[InterfaceObservation]] = defaultdict(list)
         for o in list(self._store.observations.values()):
             mine = isinstance(o, InterfaceObservation) and o.collector_id == collector_id
-            if not mine or o.interface_id not in wanted or not window.contains(o.timestamp):
-                continue
-            if o.in_discard_delta is not None and o.out_discard_delta is not None:
-                held = found.get(o.interface_id, (0, 0))
-                found[o.interface_id] = (held[0] + o.in_discard_delta,
-                                         held[1] + o.out_discard_delta)  # fmt: skip
-        return found
+            if mine and o.interface_id in wanted and window.contains(o.timestamp):
+                found[o.interface_id].append(o)
+        return {iface: _drops(samples) for iface, samples in found.items()}
+
+
+def _drops(samples: list[InterfaceObservation]) -> DropTotals:
+    """Total one interface's drops by the port's rules (E.57 #15).
+
+    Args:
+        samples: Its samples in the window.
+
+    Returns:
+        DropTotals: Each direction's sum, or ``None`` without a difference, and what the
+        device does not count.
+
+    Raises:
+        None
+    """
+    ins = [o.in_discard_delta for o in samples if o.in_discard_delta is not None]
+    outs = [o.out_discard_delta for o in samples if o.out_discard_delta is not None]
+    return DropTotals(
+        sum(ins) if ins else None,
+        sum(outs) if outs else None,
+        any(Quality.IN_DISCARDS_UNSUPPORTED in o.quality for o in samples),
+        any(Quality.OUT_DISCARDS_UNSUPPORTED in o.quality for o in samples),
+    )
 
 
 def _summary(iface: InterfaceId, samples: list[InterfaceObservation]) -> WindowSummary:

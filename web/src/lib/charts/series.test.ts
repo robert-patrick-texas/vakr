@@ -4,12 +4,14 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import type { Series, Unit } from '#lib/api/types.ts';
+import type { GraphView, Series, Unit } from '#lib/api/types.ts';
 import {
 	alignSeries,
 	formatValue,
 	markerBands,
 	resolutionText,
+	shadedBands,
+	splitDrops,
 	summarize,
 	unitOf
 } from './series.ts';
@@ -83,12 +85,77 @@ describe('WEB-T04, UI-010: alignSeries', () => {
 	});
 });
 
-describe('E.57: dropped packets in the errors graph', () => {
-	it('have a unit of their own on the axis of the errors', () => {
-		const errors: Unit = { base: 'err/s', display: 'kerr/s', divisor: 1000 };
-		const drops: Series = { ...series('out_discards', [[0, 2000]]), unit: 'drop/s' };
-		expect(unitOf(drops, errors)).toEqual({ base: 'drop/s', display: 'kdrop/s', divisor: 1000 });
-		expect(unitOf(series('out_errors', [[0, 1]]), errors)).toBe(errors);
+const ERRORS = series('in_errors', [
+	[0, 0.05],
+	[1, 0]
+]);
+const DROPS: Series = {
+	...series('out_discards', [
+		[0, 2000],
+		[2, 0]
+	]),
+	unit: 'drop/s'
+};
+const VIEW = {
+	kind: 'errors',
+	unit: { base: 'err/s', display: 'err/s', divisor: 1 },
+	series: [ERRORS, DROPS]
+} as GraphView;
+
+describe('E.57: dropped packets have a graph of their own under the errors', () => {
+	it('gives the drops their own unit, whatever the divisor of the errors', () => {
+		const kilo: Unit = { base: 'err/s', display: 'kerr/s', divisor: 1000 };
+		expect(unitOf(DROPS, kilo)).toEqual({ base: 'drop/s', display: 'drop/s', divisor: 1 });
+		expect(unitOf(ERRORS, kilo)).toBe(kilo);
+		expect(alignSeries([DROPS], kilo).ys[0]?.[0]).toBe(2000);
+	});
+
+	it('takes the drops out of the errors graph', () => {
+		const parts = splitDrops(VIEW);
+		expect(parts.errors.series.map((s) => s.metric)).toEqual(['in_errors']);
+		expect(parts.drops?.series.map((s) => s.metric)).toEqual(['out_discards']);
+		expect(parts.drops?.unit.display).toBe('drop/s');
+		expect(parts.noDrops).toBeNull();
+		expect(splitDrops({ ...VIEW, series: [ERRORS] }).drops).toBeNull();
+	});
+
+	it('covers the same times in both graphs, so that they line up', () => {
+		const { errors: top, drops: under } = splitDrops(VIEW);
+		const xs = [top, under].map((v) => alignSeries(v?.series ?? [], VIEW.unit, VIEW.series).xs);
+		expect(xs[0]).toHaveLength(3);
+		expect(xs[1]).toEqual(xs[0]);
+	});
+});
+
+describe('E.57: a window or a stretch with no count of drops', () => {
+	it('has the reason in words when the window has no count', () => {
+		const text = 'the device does not report dropped packets';
+		const gap = { kind: 'gap' as const, start: '', end: '', text };
+		const none = { ...series('out_discards', [[0, null]]), unit: 'drop/s', markers: [gap] };
+		expect(splitDrops({ ...VIEW, series: [ERRORS, none] }).noDrops).toBe(text);
+	});
+
+	it('shades no plain gap of the DROPS, and keeps it in the list of markers', () => {
+		const at = { start: '2026-10-20T12:00:00Z', end: '2026-10-20T12:05:00Z', text: 't' };
+		const both = [ERRORS, DROPS].map((s) => ({
+			...s,
+			markers: [
+				{ ...at, kind: 'gap' as const },
+				{ ...at, kind: 'restart' as const }
+			]
+		}));
+		expect(shadedBands(both).map((b) => [b.series, b.kind])).toEqual([
+			['in_errors (east)', 'gap'],
+			['in_errors (east)', 'restart'],
+			['out_discards (east)', 'restart']
+		]);
+		expect(markerBands(both)).toHaveLength(4);
+	});
+
+	it('never writes a value above 0 as 0', () => {
+		expect(formatValue(0.0002, 'err/s')).toBe('under 0.001 err/s');
+		expect(formatValue(0, 'err/s')).toBe('0.000 err/s');
+		expect(formatValue(0.05, 'err/s')).toBe('0.050 err/s');
 	});
 });
 

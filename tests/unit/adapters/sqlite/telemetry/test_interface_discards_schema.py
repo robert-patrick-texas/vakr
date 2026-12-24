@@ -12,6 +12,7 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/telemetry/test_interface_discards_schema.py
 """
 
+import dataclasses
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -40,6 +41,7 @@ from vakr.domain.ids import CollectorId, DeviceId, InterfaceId, new_id
 from vakr.domain.observations import InterfaceObservation
 from vakr.domain.paging import PageRequest
 from vakr.domain.series import Metric, Series, TimeWindow
+from vakr.ports.telemetry.rankings import DropTotals
 
 HOUR = timedelta(hours=1)
 OLD_COLUMNS = tuple(c for c in all_columns("obs_iface") if c not in DISCARD_COLUMNS)
@@ -207,7 +209,8 @@ def test_mig002_schema_5_with_rows_migrates_twice_and_old_rows_read_not_measured
     assert [o.in_bps for o in got] == [old.moved.in_bps, old.staged.in_bps]
     assert [p.value for p in _drops(backend, old, raw_points=True).points] == [None, None]
     assert {p.value for p in _drops(backend, old, raw_points=False).points} == {None}
-    assert backend.history.discard_totals(old.col, window, [old.iface]) == {}
+    totals = backend.history.discard_totals(old.col, window, [old.iface])
+    assert totals.get(old.iface, DropTotals()) == DropTotals()  # not measured, never 0
     samples = backend.rollup_source.interface_samples(
         TimeWindow(T0 + HOUR, T0 + HOUR + timedelta(minutes=15)), PageRequest())  # fmt: skip
     assert samples.items[0].samples[0].values[-2:] == (None, None)
@@ -247,7 +250,40 @@ def test_e57_the_partition_of_the_day_of_the_update_keeps_drops_at_once(old: Old
     assert state is not None
     assert state.observation == new  # every bit, 2^32 - 1 included
     window = TimeWindow(T0, T0 + timedelta(days=1))
-    assert backend.history.discard_totals(old.col, window, [old.iface]) == {old.iface: (0, 120)}
+    totals = backend.history.discard_totals(old.col, window, [old.iface])
+    assert totals == {old.iface: DropTotals(0, 120)}
+    store.close()
+
+
+def test_e57_a_rollback_loses_the_drops_in_staging_and_nothing_else(old: Old) -> None:
+    """E.57 #8: the older release moves staged samples by the columns that it knows.
+
+    The upgrade guide and the changelog say so. This is why.
+
+    Args:
+        old: The database of the release before.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    telemetry_migrations(old.path).migrate()
+    store = SqliteTelemetryStore(old.path)
+    staged = s.sample(old.device, old.iface, old.col, T0 + 4 * HOUR, **DROPS)
+    write(SqliteTelemetry(store), [staged])
+    store.close()
+    columns = ", ".join(OLD_COLUMNS)
+    with closing(sqlite3.connect(old.path)) as conn, conn:  # the older release's mover
+        conn.execute(f"INSERT INTO obs_iface_d20261001 ({columns}) "  # noqa: S608
+                     f"SELECT {columns} FROM obs_iface_hot")  # fmt: skip
+        conn.execute("DELETE FROM obs_iface_hot")
+        set_state(conn, BOUNDARY, encode_time(T0 + 5 * HOUR))
+    store = SqliteTelemetryStore(old.path)  # this release again
+    state = SqliteTelemetry(store).current.interface_state(old.iface, old.col, now=T0 + 5 * HOUR)
+    assert state is not None
+    assert state.observation == dataclasses.replace(staged, **dict.fromkeys(DROPS))
     store.close()
 
 

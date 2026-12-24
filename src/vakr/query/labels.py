@@ -102,7 +102,9 @@ QUALITY_WORDS: dict[Quality, str] = {
     Quality.RETRIED: "SNMP needed retries",
     Quality.BASELINE_ELAPSED_INVALID: "sample time did not advance",
     Quality.PING: "Ping state: ICMP only; SNMP not polled",
-    Quality.DISCARDS_UNSUPPORTED: "the device does not report dropped packets",
+    Quality.IN_DISCARDS_UNSUPPORTED: "the device does not report dropped inbound packets",
+    Quality.OUT_DISCARDS_UNSUPPORTED: "the device does not report dropped outbound packets",
+    Quality.DISCARDS_DECREASE: "a counter of dropped packets went backwards",
 }
 """One operator phrase per quality flag (blueprint 4.3, 18.3)."""
 

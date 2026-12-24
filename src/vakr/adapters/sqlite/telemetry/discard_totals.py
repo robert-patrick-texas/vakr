@@ -29,15 +29,21 @@ from vakr.adapters.sqlite.telemetry.keys import find_key
 from vakr.adapters.sqlite.telemetry.reads import native_start, sources
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.ids import CollectorId, InterfaceId
+from vakr.domain.quality import Quality
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
-from vakr.ports.telemetry.rankings import check_discard_bounds
+from vakr.ports.telemetry.rankings import DropTotals, check_discard_bounds
+
+_LACKS = ", ".join(
+    f"max(quality_flags & {int(flag)})"
+    for flag in (Quality.IN_DISCARDS_UNSUPPORTED, Quality.OUT_DISCARDS_UNSUPPORTED)
+)
 
 
 def discard_totals(
     store: SqliteTelemetryStore, collector_id: CollectorId, window: TimeWindow,
     interfaces: Sequence[InterfaceId],
-) -> dict[InterfaceId, tuple[int, int]]:  # fmt: skip
+) -> dict[InterfaceId, DropTotals]:  # fmt: skip
     """Sum the drops of some interfaces over the window; see ``RankingQuery``.
 
     Args:
@@ -47,15 +53,15 @@ def discard_totals(
         interfaces: At most 100 interfaces.
 
     Returns:
-        dict[InterfaceId, tuple[int, int]]: ``(inbound, outbound)`` drops of each interface
-        with a counted sample.
+        dict[InterfaceId, DropTotals]: The totals of each interface with a sample in a table
+        that has the columns of drops.
 
     Raises:
         ValidationError: If the window or the number of interfaces is out of bounds.
         sqlite3.Error: If a query fails.
     """
     check_discard_bounds(window.duration.total_seconds(), len(interfaces))
-    found: dict[int, tuple[int, int]] = {}
+    found: dict[int, DropTotals] = {}
     with store.reading() as conn:
         collector = find_key(conn, store.keys, "collector", collector_id)
         keys = {k: i for i in interfaces
@@ -69,12 +75,32 @@ def discard_totals(
             if name in narrow:
                 continue
             rows = conn.execute(
-                f"SELECT series_key, sum(in_discard_delta), sum(out_discard_delta) FROM {name} "
-                f"WHERE series_key IN ({marks}) AND collector_key = ? AND ts_us >= ? AND ts_us < ? "
-                "AND in_discard_delta IS NOT NULL AND out_discard_delta IS NOT NULL "
-                "GROUP BY series_key", (*keys, collector, start, end),
-            )  # fmt: skip
-            for key, inbound, outbound in rows:
-                held = found.get(key, (0, 0))
-                found[key] = (held[0] + inbound, held[1] + outbound)
+                f"SELECT series_key, sum(in_discard_delta), sum(out_discard_delta), {_LACKS} "
+                f"FROM {name} WHERE series_key IN ({marks}) AND collector_key = ? "
+                "AND ts_us >= ? AND ts_us < ? GROUP BY series_key",
+                (*keys, collector, start, end),
+            )
+            for key, *row in rows:
+                found[key] = _joined(found.get(key, DropTotals()), row)
     return {keys[key]: totals for key, totals in found.items()}
+
+
+def _joined(held: DropTotals, row: Sequence[int | None]) -> DropTotals:
+    """Add one table's sums to what the tables before it gave.
+
+    Args:
+        held: The totals so far.
+        row: Inbound and outbound sums (``NULL`` for no difference), and the two flags.
+
+    Returns:
+        DropTotals: Both together; ``None`` only where neither has a count.
+
+    Raises:
+        None
+    """
+    counts = [
+        old if new is None else (old or 0) + new
+        for old, new in zip((held.in_discards, held.out_discards), row[:2], strict=True)
+    ]
+    lacks = (held.in_unsupported or bool(row[2]), held.out_unsupported or bool(row[3]))
+    return DropTotals(*counts, *lacks)

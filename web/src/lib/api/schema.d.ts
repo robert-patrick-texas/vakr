@@ -2943,12 +2943,16 @@ export interface components {
          *         per_million: Errors per million packets, when every counted sample had
          *             packet deltas and packets moved; else ``None``.
          *         coverage: Samples counted.
-         *         in_discards: Packets dropped inbound in the window; ``None`` when none was
-         *             measured. Drops are shown and never ranked (E.57 #15).
+         *         in_discards: Packets dropped inbound in the window; ``None`` without a count.
+         *             Drops are shown and never ranked (E.57 #15).
          *         out_discards: Packets dropped outbound.
+         *         discards_reason: Why a count is missing: ``not supported`` when the device has no
+         *             such counter, else ``not measured``; ``None`` when both are there.
          */
         ErrorRow: {
             coverage: components["schemas"]["CoverageView"];
+            /** Discards Reason */
+            discards_reason?: string | null;
             /** Errors */
             errors: number;
             /** In Discards */
@@ -5428,7 +5432,8 @@ export interface components {
          *         gaps: Points with no value, including inserted gap points (E.19).
          *         markers: Gaps and quality context, oldest first.
          *         unit: The base unit of this series where it is not the graph's: ``drop/s`` for
-         *             dropped packets in the errors graph (E.57); else ``None``.
+         *             dropped packets in the errors graph (E.57); else ``None``. The graph's divisor
+         *             is not for such a series: show its values as they are.
          */
         SeriesView: {
             /**

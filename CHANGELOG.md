@@ -10,12 +10,12 @@ vakr reads, stores and shows the packets that a port dropped, beside its errors.
 
 ### New
 
-- **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. The errors graph of an interface has the drops as lines of their own, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
-- **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last two columns.
+- **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. An interface's page has a small graph of them under its errors, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
+- **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last columns, with the reason when a count is missing.
 
 ### Additional Notes
 
-- **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds, and a rollback needs nothing.
+- **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds. A rollback needs no step from you, but it loses the dropped packets of up to about 17 minutes: the older release does not know the columns when it moves the newest samples. Their traffic and errors stay.
 - **Two positions:** a node on the older release goes on copying from an updated one (MPOS-004, Appendix E.57 decision 12). What it copies before its own update has no drops in its copy.
 - **A poll asks for two more objects of each port that is up** (Appendix E.57 decision 5). A device that reports `ifCounterDiscontinuityTime` gets as many requests as before. One without it gets up to half as many again in the second stage of a poll.
 - **The default spool holds about 36 hours of a database outage** at the reference workload, before 40 (Appendix E.57 decision 5), because each interface sample is a little longer.

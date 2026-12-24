@@ -111,6 +111,7 @@ IFINDEX  NAME                  TYPE  ADMIN  OPER  SPEED   COUNTERS   DESCRIPTION
 - **Effort is recorded.** Each SNMP observation keeps its requests, answers, timeouts, and retries. `RETRIED` means a request needed a second attempt. `REQUEST_SIZE_REDUCED` means the device answered `tooBig` and vakr halved its requests.
 - **Rates need a valid baseline.** After an agent restart, a counter discontinuity, a change between 32-bit and 64-bit counters, or a long gap, the first sample only starts a new baseline. The graph shows a gap, not a spike.
 - **Drops are not errors.** `ifOutDiscards` counts packets that the device threw away, most often because a queue was full. A circuit at its limit has drops and no errors. A device without the counters is shown as "not supported".
+- **On a Catalyst 9000 switch, a drop may be a byte.** Cisco says that these switches show output drops [in bytes and not in packets by default](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9600-series-switches/220491-understand-output-drops-on-high-speed-in.html). It doesn't say which of the two `ifOutDiscards` gives. Compare it with the switch's own output before you read the number as packets.
 
 ## Settings
 
@@ -146,7 +147,7 @@ These are the standard objects of blueprint 9.4, from SNMPv2-MIB (RFC 3418), IF-
 | `ifInOctets`, `ifOutOctets` | 1.3.6.1.2.1.2.2.1.10, .16 | Counter32 (octets) | Stage 2 | Used only where HC counters are missing; wraps per E.4 | `Tunnel20` |
 | `ifInUcastPkts`, `ifOutUcastPkts` | 1.3.6.1.2.1.2.2.1.11, .17 | Counter32 | Stage 2 | 32-bit packet component | `Tunnel20` |
 | `ifInErrors`, `ifOutErrors` | 1.3.6.1.2.1.2.2.1.14, .20 | Counter32 | Stage 2 | 32-bit only, even on HC interfaces | router `Gi0/0/0` (rising) |
-| `ifInDiscards`, `ifOutDiscards` | 1.3.6.1.2.1.2.2.1.13, .19 | Counter32 | Stage 2 | Dropped packets, 32-bit only. A device without both is learned and reads "not supported", never 0 (E.57) | router `Gi0/0/0` (output drops rising) |
+| `ifInDiscards`, `ifOutDiscards` | 1.3.6.1.2.1.2.2.1.13, .19 | Counter32 | Stage 2 | Dropped packets, 32-bit only. Each counter that a device lacks is learned by itself and reads "not supported", never 0 (E.57) | router `Gi0/0/0` (output drops rising) |
 | `ifName` | 1.3.6.1.2.1.31.1.1.1.1 | DisplayString | Discovery | Display and identity | all |
 | `ifIn/OutMulticastPkts`, `ifIn/OutBroadcastPkts` | 1.3.6.1.2.1.31.1.1.1.2 to .5 | Counter32 | Stage 2 | 32-bit packet components | `Tunnel20` |
 | `ifHCInOctets`, `ifHCOutOctets` | 1.3.6.1.2.1.31.1.1.1.6, .10 | Counter64 (octets) | Discovery probe, Stage 2 | Preferred; absence is learned and 32-bit is used | all but `Tunnel20` |

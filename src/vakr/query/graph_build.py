@@ -137,21 +137,23 @@ def _references(cap: DirectionalCapacity | None) -> tuple[ReferenceView, ...]:
 
 
 def _unit(kind: GraphKind, series: list[SeriesView]) -> UnitView:
-    """Choose the graph's display unit from every value and envelope bound.
+    """Choose the graph's display unit from the values and envelope bounds that it is for.
 
     Args:
         kind: Which graph.
         series: The series.
 
     Returns:
-        UnitView: Shared by every series of the graph.
+        UnitView: Shared by every series that names no unit of its own (E.57 #14).
 
     Raises:
         None
     """
     if kind is GraphKind.UTILIZATION:
         return fixed(PERCENT, PERCENT, 1.0)
-    values = (v for s in series for p in s.points for v in (p.value, p.high))
+    # Drops are in their own base unit: 2,000 of them a second must not make 0.05 errors read 0.
+    own = (s for s in series if s.unit is None)
+    values = (v for s in own for p in s.points for v in (p.value, p.high))
     return scaled(_BASE[kind], values)
 
 

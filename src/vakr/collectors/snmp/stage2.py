@@ -10,9 +10,9 @@ Capabilities are learned as they are seen (SNMP-010). When an interface
 planned as HC answers ``noSuchInstance`` for both HC octet counters, Stage 2
 records ``hc_octets = False`` and fetches its 32-bit counters in the same
 cycle, so the interface still gets a sample (SNMP-007, SNMP-T05). An absent
-``ifCounterDiscontinuityTime``, set of HC packet components, or pair of drop
-counters is recorded the same way and not requested again until a re-probe.
-A sample without drop counters says ``DISCARDS_UNSUPPORTED`` (E.57 #3).
+``ifCounterDiscontinuityTime``, set of HC packet components, or counter of
+drops is recorded the same way and not requested again until a re-probe. A
+sample says which counter of drops the agent does not have (E.57 #3).
 
 After ``abandon_after`` consecutive batches with no answer at all, the
 remaining interfaces get explicit unanswered samples instead of requests,
@@ -38,8 +38,8 @@ from vakr.collectors.snmp.batches import first_batch, learn
 from vakr.collectors.snmp.counters import InterfaceSample, counter_oids, counter_values
 from vakr.collectors.snmp.plan import CapabilityChange, InterfacePlan
 from vakr.collectors.snmp.stage1 import InterfaceStatus
-from vakr.domain.quality import Quality
-from vakr.logic.counters import COUNTERS, DISCARD_COUNTERS
+from vakr.domain.quality import DISCARD_FLAGS, Quality
+from vakr.logic.counters import COUNTERS, UNSUPPORTED
 from vakr.ports.clock import Clock
 from vakr.ports.snmp import (
     SnmpError,
@@ -83,18 +83,18 @@ def _lacking(
 
     Returns:
         tuple[list[str], Quality]: The missing fields; ``MISSING_FIELDS`` when there are any,
-        and ``DISCARDS_UNSUPPORTED`` when the agent has no counter of drops.
+        and the flag of each counter of drops that the agent does not have.
 
     Raises:
         None
     """
-    unsupported = not entry.discards or any(c.capability == "discards" for c in learned)
-    missing = [
-        name
-        for name in COUNTERS
-        if values[name] is None and not (unsupported and name in DISCARD_COUNTERS)
-    ]
-    flags = Quality.DISCARDS_UNSUPPORTED if unsupported else Quality.NONE
+    now = {c.capability for c in learned}
+    flags, absent = Quality.NONE, set()
+    for name, flag in UNSUPPORTED.items():
+        if name in now or not getattr(entry, name):
+            flags |= flag
+            absent.add(name)
+    missing = [name for name in COUNTERS if values[name] is None and name not in absent]
     return missing, flags | (Quality.MISSING_FIELDS if missing else Quality.NONE)
 
 
@@ -257,5 +257,5 @@ async def run_stage2(
     quality = stats.quality
     for sample in samples:
         # Drops that one port's agent does not count are no trouble of the poll (E.57 #4).
-        quality |= sample.quality & ~Quality.DISCARDS_UNSUPPORTED
+        quality |= sample.quality & ~DISCARD_FLAGS
     return Stage2Result(samples, tuple(run.changes), stats, run.error, quality)

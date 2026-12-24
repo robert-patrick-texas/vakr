@@ -49,7 +49,7 @@ from vakr.domain.series import TimeWindow
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
-from vakr.ports.telemetry.rankings import RankingScan
+from vakr.ports.telemetry.rankings import DropTotals, RankingScan
 from vakr.query.catalog_index import CatalogIndex, IndexCache
 from vakr.query.history_context import pick_collector
 from vakr.query.history_fetch import history_of
@@ -59,6 +59,7 @@ from vakr.query.history_limits import (
     RANKING_SPANS,
     align_down,
 )
+from vakr.query.interface_drops import NOT_MEASURED, NOT_SUPPORTED
 from vakr.query.ranking_rows import error_rows, utilization_rows
 from vakr.query.ranking_views import (
     ErrorRow,
@@ -89,6 +90,26 @@ class _Context:
     scan: RankingScan | None
     computed_at: datetime | None
     base: RankingView
+
+
+def _beside(row: ErrorRow, drops: DropTotals) -> ErrorRow:
+    """Put an interface's drops in its row, with the reason for a count that is missing.
+
+    Args:
+        row: The ranked row.
+        drops: What the window says of its drops.
+
+    Returns:
+        ErrorRow: The row.
+
+    Raises:
+        None
+    """
+    counts = (drops.in_discards, drops.out_discards)
+    lacks = zip(counts, (drops.in_unsupported, drops.out_unsupported), strict=True)
+    reasons = [NOT_SUPPORTED if no else NOT_MEASURED for count, no in lacks if count is None]
+    why = None if not reasons else NOT_SUPPORTED if NOT_SUPPORTED in reasons else NOT_MEASURED
+    return replace(row, in_discards=counts[0], out_discards=counts[1], discards_reason=why)
 
 
 class RankingQueries:
@@ -203,10 +224,8 @@ class RankingQueries:
             found = history_of(self._telemetry()).discard_totals(collector, window, ids)
         except StorageError as exc:
             return rows, (f"Dropped packets are unavailable: {exc}",)
-        drops = [found.get(i, (None, None)) for i in ids]
         return tuple(
-            replace(r, in_discards=d[0], out_discards=d[1])
-            for r, d in zip(rows, drops, strict=True)
+            _beside(r, found.get(i, DropTotals())) for r, i in zip(rows, ids, strict=True)
         ), ()
 
     def _context(self, request: RankingRequest, kind: str) -> _Context:

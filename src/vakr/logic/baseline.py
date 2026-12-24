@@ -16,6 +16,12 @@ wrapped delta is physically possible at that rate (RATE-005). A packet
 total is a sum modulo its width (E.44 #20), so the same rule accepts a
 64-bit packet total that went down, without a flag.
 
+A counter of dropped packets counts frames, so its wrap is accepted only up
+to the frames that the line can carry (84 octets each) and only below half
+its range: one octet a packet, the bound of the others, let a counter that
+went back by one pass for four billion drops on a fast port. When it goes
+back, its drops alone are refused (E.57 #2).
+
 Dependencies:
     dataclasses, math: Immutable context; finiteness checks.
     vakr.logic.capacity, vakr.logic.counters: Line rate and samples.
@@ -38,11 +44,19 @@ from math import isfinite
 from vakr.domain.enums import CounterFamily, UptimeContinuity
 from vakr.domain.quality import Quality
 from vakr.logic.capacity import NO_CAPACITY, CapacityInputs, line_rate_bps
-from vakr.logic.counters import PACKET_COUNTERS, CounterSample, counter_width
+from vakr.logic.counters import (
+    DISCARD_COUNTERS,
+    PACKET_COUNTERS,
+    CounterSample,
+    counter_width,
+)
 
 MAX_GAP_INTERVALS = 5.0  # E.4: maximum baseline gap in effective intervals
 PLAUSIBILITY_FACTOR = 1.10  # E.4: flag rates above 1.10 x what the port can carry
 _HALF_WRAP_BITS = 2**32 * 8 / 2  # half a 32-bit octet counter's range, in bits
+_FRAME_OCTETS = 84  # the smallest Ethernet frame on the wire: 64, its preamble 8, the gap 12
+_FRAME_COUNTERS = frozenset(DISCARD_COUNTERS)
+"""32-bit counters of frames, whose wrap must fit the frames that the line can carry (E.57 #2)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +167,29 @@ def pair_flags(
     return flags
 
 
+def _wrap_fits(name: str, wrapped: int, elapsed: float, limit_bps: float) -> bool:
+    """Tell whether a wrapped delta is possible at the line rate (RATE-005, E.57 #2).
+
+    Args:
+        name: Counter name.
+        wrapped: The delta, taken modulo the counter's width.
+        elapsed: Positive seconds between the samples.
+        limit_bps: The line rate with its tolerance, in b/s.
+
+    Returns:
+        bool: True when the line can carry that much. A counter of frames must also have
+        moved less than half its range: above about 48 Gb/s at 60 s, the line alone
+        would let every step back pass.
+
+    Raises:
+        None
+    """
+    if name in _FRAME_COUNTERS:
+        return wrapped < 1 << 31 and wrapped * 8 * _FRAME_OCTETS / elapsed <= limit_bps
+    # Each packet or error carries at least one octet, so one bound fits all the others.
+    return wrapped * 8 / elapsed <= limit_bps
+
+
 def counter_delta(
     name: str, prev: CounterSample, curr: CounterSample, ctx: RateContext, elapsed: float
 ) -> tuple[int | None, Quality]:
@@ -183,7 +220,7 @@ def counter_delta(
     # A packet total wraps at its width whatever the width: it is a sum modulo 2^width.
     if line_rate and (width == 32 or name in PACKET_COUNTERS):
         wrapped = (after - before) % (1 << width)
-        # Each packet or error carries at least one octet, so one bound fits all counters.
-        if wrapped * 8 / elapsed <= ctx.plausibility_factor * line_rate:
+        if _wrap_fits(name, wrapped, elapsed, ctx.plausibility_factor * line_rate):
             return wrapped, Quality.COUNTER_WRAP_32 if width == 32 else Quality.NONE
-    return None, Quality.BASELINE_DECREASE
+    drops = name in DISCARD_COUNTERS  # refused alone: the other counters are not in doubt
+    return None, Quality.DISCARDS_DECREASE if drops else Quality.BASELINE_DECREASE

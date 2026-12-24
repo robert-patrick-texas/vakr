@@ -22,20 +22,59 @@
  *
  * @packageDocumentation
  */
-import type { Marker, Resolution, Series, Unit } from '#lib/api/types.ts';
+import type { GraphView, Marker, Resolution, Series, Unit } from '#lib/api/types.ts';
 
 /**
  * The unit of one series: its own where the API names one, else the graph's.
  *
- * Dropped packets stand in the errors graph with a unit of their own, and share its axis.
+ * The graph's divisor is for its own unit alone. Dropped packets come as they are: scaled
+ * together, 2,000 drops a second made 0.05 errors a second read as 0.
  *
  * @param s - The series.
  * @param unit - The graph's unit.
  * @returns Such as `drop/s` for dropped packets.
  */
 export function unitOf(s: Series, unit: Unit): Unit {
-	if (!s.unit) return unit;
-	return { ...unit, base: s.unit, display: unit.display.replace(unit.base, s.unit) };
+	return s.unit ? { base: s.unit, display: s.unit, divisor: 1 } : unit;
+}
+
+/**
+ * Tell whether a series counts dropped packets.
+ *
+ * @param s - The series.
+ * @returns True for `in_discards` and `out_discards`.
+ */
+function countsDrops(s: Series): boolean {
+	return s.metric.endsWith('_discards');
+}
+
+/** An errors answer as two graphs. */
+export interface ErrorsAndDrops {
+	errors: GraphView;
+	/** Null when the answer has no series of dropped packets. */
+	drops: GraphView | null;
+	/** Why the window has no count of drops, in the API's words; null when it has one. */
+	noDrops: string | null;
+}
+
+/**
+ * Take the dropped packets out of an errors answer, for a graph of their own.
+ *
+ * @param view - The answer.
+ * @returns The errors, and the drops with their own unit.
+ */
+export function splitDrops(view: GraphView): ErrorsAndDrops {
+	const series = view.series.filter(countsDrops);
+	const [first] = series;
+	const errors = { ...view, series: view.series.filter((s) => !countsDrops(s)) };
+	if (!first) return { errors, drops: null, noDrops: null };
+	const counted = series.some((s) => s.points.some((p) => p.value !== null));
+	const words = new Set(series.flatMap((s) => s.markers.map((m) => m.text)));
+	return {
+		errors,
+		drops: { ...view, kind: 'drops', series, unit: unitOf(first, view.unit) },
+		noDrops: counted ? null : [...words].join('; ') || 'no data in this window'
+	};
 }
 
 /** One time axis and one value array per series. */
@@ -58,19 +97,25 @@ export function epoch(iso: string): number {
  * Put every series on one time axis, keeping gaps as `null` and alignment holes as `undefined`.
  *
  * @param series - The series of one graph answer.
- * @param unit - The answer's unit; values are divided by `divisor`.
+ * @param unit - The answer's unit; values are divided by `divisor`, or by a series' own.
+ * @param axis - Series whose times the axis covers too, so that two graphs line up.
  * @returns The aligned arrays, times ascending.
  */
-export function alignSeries(series: readonly Series[], unit: Unit): Aligned {
+export function alignSeries(
+	series: readonly Series[],
+	unit: Unit,
+	axis: readonly Series[] = []
+): Aligned {
 	const times = new Set<number>();
-	for (const s of series) for (const p of s.points) times.add(epoch(p.t));
+	for (const s of [...series, ...axis]) for (const p of s.points) times.add(epoch(p.t));
 	const xs = [...times].sort((a, b) => a - b);
 	const index = new Map(xs.map((x, i) => [x, i]));
 	const ys = series.map((s) => {
+		const { divisor } = unitOf(s, unit);
 		const column: (number | null | undefined)[] = new Array<number | null | undefined>(xs.length);
 		for (const p of s.points) {
 			const i = index.get(epoch(p.t));
-			if (i !== undefined) column[i] = p.value === null ? null : p.value / unit.divisor;
+			if (i !== undefined) column[i] = p.value === null ? null : p.value / divisor;
 		}
 		return column;
 	});
@@ -103,6 +148,23 @@ export function markerBands(series: readonly Series[]): Band[] {
 		}))
 	);
 	return bands.sort((a, b) => a.start - b.start || a.series.localeCompare(b.series));
+}
+
+/**
+ * The bands that a graph shades: every marker but the plain gaps of dropped packets.
+ *
+ * No count of drops is no outage: the device may have no such counter, or the time may be from
+ * before vakr read it. The list of markers still names each of these gaps.
+ *
+ * @param series - The series.
+ * @returns Bands, earliest first.
+ */
+export function shadedBands(series: readonly Series[]): Band[] {
+	return markerBands(
+		series.map((s) =>
+			countsDrops(s) ? { ...s, markers: s.markers.filter((m) => m.kind !== 'gap') } : s
+		)
+	);
 }
 
 /** Tabular summary of one series (12.6, 12.8: exact values without the chart). */
@@ -177,6 +239,8 @@ export function resolutionText(resolutions: readonly Resolution[]): string {
 export function formatValue(value: number | null | undefined, display: string): string {
 	if (value === null || value === undefined || !Number.isFinite(value)) return '—';
 	const abs = Math.abs(value);
+	// A value above 0 never reads as 0 (12.5).
+	if (value > 0 && value < 0.0005) return `under 0.001 ${display}`;
 	const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : abs >= 1 ? 2 : 3;
 	return `${value.toFixed(digits)} ${display}`;
 }

@@ -3315,10 +3315,21 @@
         "type": "object"
       },
       "ErrorRow": {
-        "description": "One ranked interface by valid error deltas (DASH-004).\n\nAttributes:\n    rank: 1 for the most errors.\n    interface: The interface.\n    errors: Input plus output errors over the window.\n    in_errors: Input part.\n    out_errors: Output part.\n    per_million: Errors per million packets, when every counted sample had\n        packet deltas and packets moved; else ``None``.\n    coverage: Samples counted.\n    in_discards: Packets dropped inbound in the window; ``None`` when none was\n        measured. Drops are shown and never ranked (E.57 #15).\n    out_discards: Packets dropped outbound.",
+        "description": "One ranked interface by valid error deltas (DASH-004).\n\nAttributes:\n    rank: 1 for the most errors.\n    interface: The interface.\n    errors: Input plus output errors over the window.\n    in_errors: Input part.\n    out_errors: Output part.\n    per_million: Errors per million packets, when every counted sample had\n        packet deltas and packets moved; else ``None``.\n    coverage: Samples counted.\n    in_discards: Packets dropped inbound in the window; ``None`` without a count.\n        Drops are shown and never ranked (E.57 #15).\n    out_discards: Packets dropped outbound.\n    discards_reason: Why a count is missing: ``not supported`` when the device has no\n        such counter, else ``not measured``; ``None`` when both are there.",
         "properties": {
           "coverage": {
             "$ref": "#/components/schemas/CoverageView"
+          },
+          "discards_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discards Reason"
           },
           "errors": {
             "title": "Errors",
@@ -8060,7 +8071,7 @@
         "type": "object"
       },
       "SeriesView": {
-        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``.",
+        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``. The graph's divisor\n        is not for such a series: show its values as they are.",
         "properties": {
           "collector_id": {
             "format": "uuid",

@@ -254,7 +254,7 @@ Other Linux distributions may work but are not release blockers unless explicitl
 | Role | Capabilities |
 |---|---|
 | Admin | Manage local users, API-managed devices and metadata, sites, tags/groups, policies, dashboard definitions, public publication, interface annotations, credential references, manual rediscovery, migrations/maintenance actions exposed by the product, and audit review. |
-| Operator | Everything a viewer can, and set a device's state on any device: Active, Maintenance, Ping or Disabled (ADR-040). Not Retire, and no other configuration change. |
+| Operator | Everything a viewer can, and set a device's state on any device: Active, Maintenance, Ping or Disabled (ADR-040); set the number that orders an interface (E.49); and change the comment and the tags of a device and of an interface (E.56). Not Retire, and no other configuration change. |
 | Viewer | Read current and historical monitoring state, dashboards, graphs, inventory, collector health, and approved data exports. Nothing that changes anything. A kiosk display is a viewer (ADR-040). |
 | Anonymous | Read only dashboards explicitly published as public and only through the public field/query allowlist. |
 
@@ -1029,7 +1029,7 @@ ADR-038 (Appendix E.46 #13, #19, #20): POLICY-003's match fields include ten fac
 | SEC-003 | Secrets shall never be returned or logged in any presentation, diagnostic, exception, support, or audit payload. |
 | SEC-004 | Services run under dedicated unprivileged identities; capabilities are narrowly scoped. |
 | SEC-005 | Built-in authentication supports the admin, operator and viewer roles (ADR-040). |
-| SEC-006 | A viewer is read-only; an operator also sets a device's state (Active, Maintenance, Ping, Disabled); an admin controls every other configuration-changing action (ADR-040). |
+| SEC-006 | A viewer is read-only; an operator also sets a device's state (Active, Maintenance, Ping, Disabled), orders interfaces (E.49), and changes the comment and the tags of a device and of an interface (E.56); an admin controls every other configuration-changing action (ADR-040). |
 | SEC-007 | Architecture permits later OIDC, SSO, and trusted-proxy authentication without changing collection/storage semantics. |
 | SEC-008 | Use separate DB roles for write, read, integration, and migration where supported. |
 | SEC-009 | Local passwords shall use Argon2id with versioned parameters and transparent rehash on successful authentication when parameters change. |
@@ -1697,7 +1697,7 @@ The authenticated default overview shall contain:
 4. Top utilization for the selected window.
 5. Top errors for the selected window.
 6. Collector/spool/database health.
-7. Recent restart, rediscovery, identity-review, and telemetry-loss events.
+7. Recent events: devices and watched ports that went down or came back (E.56), restarts, rediscoveries, identity reviews, and telemetry loss.
 8. Quick filters for carrier, WAN, site, tag, and group.
 
 Widgets shall link to filtered detail views when the user is authorized.
@@ -5648,7 +5648,7 @@ This round was planned on 2026-12-20, with the Architect's answers: the recogniz
 
 9. **One order, one function.** `order_key` in `query/interface_order.py` sorts every list of interfaces: the device page's Primary, Other and Ignored tables and its graph cards (`GET /api/v1/devices/{uuid}/interfaces`), the interface list's `priority` order (`GET /api/v1/interfaces`), the High-priority page, the overview and the kiosk (`CatalogQueries.high_priority`), the dashboards' interface selections, and the TUI's device screen (`QueryService.device_detail`). Today's rule stays (E.42 #4): by rank, then inside a rank sticky, then WAN circuits, then the number (none last), then the name in natural order, then the UUID. So sticky and WAN interfaces lead their tier, ordered among themselves by number; a sticky WAN circuit comes before a sticky interface that is not one, whatever their numbers. In a list of many devices, the device's name comes after the number and before the interface's name, as before (the Architect's answer 5: "today's sort rule stays"). `policy/ordering.py` held a second copy of the rule, for policy facts. No page used it, and it broke ties on `ifIndex`, against invariant 6. It is deleted, and its test moved to `order_key`. Some lists keep their own order by design: the WAN page (name order, so carrier and site groups stay stable), search hits, rankings, and a list a person sorts by name, traffic or utilization.
 10. **The number counts inside the tier only.** It never moves an interface to another tier, and the tier comes from the mark, the keyword or neither, as before (E.42 #2).
-11. **`Permission.SET_ORDER`, held by operators and admins** (replaces in part E.45 #6). Operators get this one annotation field, not the others: `PATCH /api/v1/interfaces/{uuid}/annotation`, the tags and the tiers stay admin. Viewers and kiosk tokens never hold it. On the local socket, `vakr` maps to operator, as for the state. The route declares `Orderer`, and the web UI asks `canSetOrder()`.
+11. **`Permission.SET_ORDER`, held by operators and admins** (replaces in part E.45 #6; E.56 #15 adds the comment and the tags). Operators get this one annotation field, not the others: `PATCH /api/v1/interfaces/{uuid}/annotation`, the tags and the tiers stay admin. Viewers and kiosk tokens never hold it. On the local socket, `vakr` maps to operator, as for the state. The route declares `Orderer`, and the web UI asks `canSetOrder()`.
 12. **Many numbers in one request:** `POST /api/v1/devices/{device_uuid}/interfaces/order` with `{"interfaces": {"<uuid>": 10, "<uuid>": null}}`. A number sets it; `null` clears it. 1 to 1,000 interfaces of the device, all or nothing, in one unit of work with one read of the device's interfaces (`set_order`, through `change_many`, which the tier change uses too). An interface of another device is 404. An interface that `inventory.toml` governs refuses the whole change with 409 `managed_by_file` by `interfaces[n]`, counting from 0 in the request's order (META-008): the file and the CSV keep setting `display_rank`. A peer refuses with 409 `peer_read_only` (MPOS-003), and copies the change as it copies every annotation. CSRF over the cookie, as for every write. The answer is `changed` and `unchanged`, as for tags and tiers. The body is a map, so it names each interface once: JSON keeps the last value of a repeated key (replaced by E.50 #8: such a request is refused).
 13. **One range on every way in: 0 to 1,000,000.** Before, the record took any number from 0 up, and the file and the CSV 0 to 1,000,000. Now the record (`require_rank`), the file, the CSV, the API's body, the command line and the page take 0 to 1,000,000, from the two constants. A policy fixture keeps its range: it is no way to store the number, and a fixture that loads today still loads. The fixture's number is only checked: with `policy/ordering.py` gone (#9), no policy fact holds it. Every `inventory.toml` and CSV that loads today still loads, and every stored number is in range, because the file's range was the only way in. The wider range is out: a peer one release behind refuses a number below 0 in a copied row, and that would stop replication between the two updates.
 14. **The device page.** Each table, Primary, Other and Ignored, has an **Order** column for operators and admins: a box for each interface, labelled for a screen reader ("Order of core1 Gi0/0/1", WEB-T08). **Save order** sends every number that changed, from any table and any page of Other, in one request. A box that is not a whole number from 0 to 1,000,000 is named, and nothing is sent; an empty box clears the number. A refusal names each interface. The count of changed boxes is read out.
@@ -6070,3 +6070,49 @@ This round builds what was left of CONF-010, SVC-006, SVC-008 and SEC-017, defer
 
 22. **A refused identity names the way back after a restore** (MPOL-006, SVC-008). A collector refuses to start when `identity.json` holds one UUID and the metadata has its name under another. The message said "remove one of them or set another scheduler.collector_name". After a restore, another name is the wrong cure: the collector then registers as a new one, and the old data stays with the first. The message now names the cure for a restored node first: move `collector/identity.json` out of the state directory. The other cause is two nodes with one name, and there the cure is another name. The collector guide has both, and says not to move the file in the second case, because two collectors would then write with one UUID.
 23. **The notice after a purge names a command that exists** (PKG-005). `apt purge vakr` said to run `vakr data purge` before removing vakr. That command is deferred (E.50 #25), and the package is gone when the notice shows. The notice now gives `sudo rm -r /var/lib/vakr`, and so does the installation guide.
+
+### E.56 States of ports, devices that went down, and the operator's notes
+
+This round makes a lost link readable in one word, says when a device or a port went down and came back, and lets an operator write the notes. The decisions: the state of a port (#1 to #7), down and back (#8 to #12), what a poll's record says (#13 and #14), the operator's notes (#15 to #17), and the order of interfaces (#18). It adds no option.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| A watched port is down and its last traffic is at most this old: `error` (red) | 1 h | People feel it now (#2) |
+| At most this old: `warning` (orange) | 24 h | The owner's number, 2026-12-24 (#2) |
+| At most this old: `attention` (amber) | `lifecycle.stale_after`, 10 days | The age at which E.6 calls a port stale (#2) |
+| Older, or no stored sample shows traffic: `neutral` (gray) | No bound | Nobody uses the port (#2) |
+| Window of the feeds "down and back" | 24 h | As for telemetry loss (E.28) and rediscoveries (E.32) (#8, #10) |
+| Rows of each feed on the overview | `EVENTS_SHOWN` of E.28, with the total | One bound for every feed |
+
+**The state of a port** (#1 to #7; UI-011, UI-014, 12.5).
+
+1. **One word tells the state of a port:** Up, Down, Admin down, or Unknown. `ifAdminStatus` and `ifOperStatus` make a pair such as `up/down`, and a reader had to work out which half a person had set. "Admin down" is a port that a person shut (admin `down` or `testing`). "Down" is a port that lost its link: admin `up`, and oper anything but `up` or `unknown`. An `unknown` or missing status proves nothing (E.6), so it reads Unknown. The pair stays in its own field, as before.
+2. **The level says how much a lost link matters,** by when the port last carried traffic; the table above has the ages. An Up port is `good`, an Admin down port and an Unknown port are `neutral`. The level is never shown without the word (UI-011).
+3. **Only a watched port gets a level when it is down:** High priority, Primary, sticky, or a WAN circuit, by a mark or by its description. Another port that is down or admin down has the level `none`: plain text and no color, for it is no concern (the owner, 2026-12-24).
+4. **The newer of two readings counts:** the newest traffic sample, which only an up/up port gets (E.27 #7), and the newest status record of Stage 1 (E.35). A sample counts while it is fresh (E.3). A status record is written only when the state changes, so it holds for as long as the device answers SNMP. **A device that gives no answer makes its ports Unknown, never Down** (invariant 2), and so does a device in the Ping state, a disabled one, an Ignored or retired port, a port that the last discovery did not find, and telemetry that cannot be read. `reason` says which.
+5. **"Since" is the start of the port's unbroken time not up,** the `inactive_since` of its lifecycle (E.6), else the time of the status record that a change made. A collector's first record after a start proves no change, so it gives no time. A port that is down and then shut keeps the time at which it stopped being up.
+6. **"Last traffic" is the newest stored sample that counted more than 0 octets in or out** since the sample before it. The octets are counters, so the rate that was derived from two of them says it. The store keeps samples for the native period (E.10). Where it holds none with traffic, the time is not known, and `reason` says so; it is never guessed. For a port that is up, the newest sample alone is looked at.
+7. **The API sends the words,** as `link` in `current` of each interface row: `{word, level, since, last_traffic_at, reason}`. The web UI, `vakr status` and `vakr tui` show the same words.
+
+**Down and back** (#8 to #12; 12.2 widget 7, UI-008, MPOS-007).
+
+8. **The overview says which devices went down and came back** in the last 24 hours, in the feed `device_state`. It is derived from the stored ping results, so no new record is needed and the past day is there after an update.
+9. **Two collectors are never merged into a false outage** (MPOS-007). A device went down at the moment when every collector that knew something of it had lost it, and it came back when the first of them reached it again. A poll that a collector could not make, or made while it was in trouble, says nothing of the device. A collector that has given no reading for longer than the freshness threshold (E.3) knows nothing, so it neither confirms an outage nor hides one. A device in maintenance, disabled or retired gives no event while it is so.
+10. **It also says which watched ports went down and came back,** in the feed `link_state`, from the status records. A port that a person shut or opened is named so. A collector's first records after its start prove no change.
+11. **`status_since` of a device row** is the time at which the status it shows began, where the readings prove it: a device that is Down, and a device that is OK. It is null, "not known", for every other status, and when the change is older than what the store keeps.
+12. **The reads are bounded:** one read for a page of ports, and one for the devices of each collector, never one for each row.
+
+**What a poll's record says** (#13 and #14).
+
+13. **The ping result of a poll in maintenance carries `MAINTENANCE`** (E.2 row 2). Only the poll's own record had the flag, so the 15-minute rollups of the ping results lost it, and a graph of last month could not say that an outage was planned.
+14. **"Polls with loss" counts polls** (12.6, RET-008). The answer of the reachability graph gives, for each position, how many polls were measured, how many lost a probe, and how many got no answer. The page counted the steps of its graph, and one step can hold many polls. Single polls are kept for the native period. For a longer window the counts cover the part that is kept, and `counted_from` says from when.
+
+**The operator's notes** (#15 to #17; SEC-006, SEC-018; the owner, 2026-12-24; replaces in part E.49 #11).
+
+15. **`Permission.ANNOTATE`, held by operators and admins:** the comment and the tags of a device and of an interface. Operators learn first that a note is wrong. Viewers and kiosk tokens never hold it. Each change is audited with the operator's name.
+16. **Every other field of the two routes stays with admins.** A body of an operator that names another field is refused whole with 403, and the answer names the field. `admin_state` of a device stays open to operators (ADR-040), alone or with the notes. The routes that change many records at once keep their roles.
+17. **A managed record keeps its rules** (META-008, META-020). `inventory.toml` keeps the comment and the tags of what it manages, for an operator as for an admin. hirdir decides neither, so they are open on its devices.
+
+**The order of interfaces** (#18; LIFE-007; amends E.49 #12).
+
+18. **An order never replaces another person's without a word.** `POST /api/v1/devices/{uuid}/interfaces/order` takes `seen`, the numbers that the page showed. Where a stored number differs, nothing changes, and the answer is 409 `conflict` with each such interface. A caller that leaves `seen` out changes the order as before.

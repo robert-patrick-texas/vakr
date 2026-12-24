@@ -133,7 +133,7 @@ async def order(request: Request, device_uuid: UUID, body: OrderChange, principa
     Args:
         request: The request.
         device_uuid: The device.
-        body: Each interface with its number; null clears it.
+        body: Each interface with its number, null to clear it; and the numbers seen.
         principal: An operator or an administrator (``Permission.SET_ORDER``).
         context: The services.
 
@@ -143,12 +143,14 @@ async def order(request: Request, device_uuid: UUID, body: OrderChange, principa
     Raises:
         NotFoundError: An unknown device, or an interface not of it (404).
         ValidationError: An interface named twice, by its UUID (422, E.50).
-        ApiError: 409 ``managed_by_file``, naming ``interfaces[n]``.
+        ApiError: 409 ``managed_by_file``, naming ``interfaces[n]``, or 409 ``conflict``
+            when a stored number is not the one seen (E.56 #18).
     """
     if twice := named_twice(await request.body()):
         raise ValidationError(f"interface {twice} is named twice", field="interfaces")
     numbers = [(InterfaceId(i), n) for i, n in body.interfaces.items()]
+    seen = {InterfaceId(i): n for i, n in (body.seen or {}).items()}
     done = await edit_call(set_order, context.metadata, context.clock, DeviceId(device_uuid),
-                           numbers, actor=principal_actor(principal),
+                           numbers, seen=seen, actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip
     return _outcome(done)

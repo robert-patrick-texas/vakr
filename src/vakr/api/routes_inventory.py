@@ -6,7 +6,9 @@
 - ``PATCH /api/v1/devices/{uuid}`` (admin): change it; the body carries the
   ``version`` it is based on, and a stale one is 409 ``conflict`` (DB-003).
   A body that changes ``admin_state`` alone needs the operator role, and
-  works on every device, whatever its source (ADR-040).
+  works on every device, whatever its source (ADR-040). An operator also
+  changes ``comment`` and ``tags`` (E.56 #15); any other field refuses the
+  whole body with 403, naming it.
 - ``DELETE /api/v1/devices/{uuid}`` (admin): retire it, the soft delete
   (META-009): polling stops, history stays; ``PATCH`` with
   ``admin_state = "enabled"`` restores it. An optional ``version`` query
@@ -45,7 +47,7 @@ from fastapi.responses import JSONResponse
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.edit_calls import edit_call
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
-from vakr.api.principals import Admin, Operator, Viewer, require_admin
+from vakr.api.principals import NOTE_FIELDS, Admin, Operator, Viewer, require_fields
 from vakr.api.routes_identity import principal_actor
 from vakr.api.schemas_inventory import DeviceCreate, DevicePatch, DeviceRecordOut, device_json
 from vakr.api.schemas_sites import BulkOut, DeviceMove, DeviceSelection, DeviceStates, bulk_json
@@ -128,7 +130,7 @@ async def create(
 
 
 @router.patch("/devices/{device_uuid}", response_model=DeviceRecordOut, responses=WRITES,
-              summary="Change a device (admin, or operator for its state alone)")  # fmt: skip
+              summary="Change a device (admin; operator: state, comment, tags)")  # fmt: skip
 async def change(
     request: Request, device_uuid: UUID, body: DevicePatch, principal: Operator, context: Context
 ) -> JSONResponse:
@@ -138,7 +140,8 @@ async def change(
         request: The request.
         device_uuid: The device.
         body: ``version`` and the fields that change; ``null`` clears one.
-        principal: An admin; an operator when only ``admin_state`` changes (ADR-040).
+        principal: An admin; an operator for ``admin_state`` (ADR-040), ``comment`` and
+            ``tags`` (E.56 #15).
         context: The services.
 
     Returns:
@@ -147,12 +150,11 @@ async def change(
     Raises:
         NotFoundError: An unknown device (404).
         ConflictError: A stale version (409).
-        ApiError: 403 for an operator who changes more than the state; 409
+        ApiError: 403 for an operator who changes anything else, 409
             ``managed_by_file`` or 422, naming each field.
     """
     changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version"})
-    if set(changes) - {"admin_state"}:
-        require_admin(principal)
+    require_fields(principal, changes, NOTE_FIELDS | {"admin_state"})
     made = await edit_call(_editor(context).update, DeviceId(device_uuid), changes,
                            version=body.version, actor=principal_actor(principal),
                            request_id=request_id_of(request),

@@ -25,7 +25,7 @@ Example:
     'interface.ignore'
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 
@@ -48,6 +48,9 @@ MAX_TIER_INTERFACES = 1_000
 
 type Change = tuple[str, Callable[[Interface], object]]
 """An annotation field, and its new value for each interface."""
+
+type Refusal = Callable[[str, Sequence[Interface], Mapping[InterfaceId, Interface]], None]
+"""Raises when a change must not happen, inside its unit of work."""
 
 
 def next_mark(had: InterestClass | None, tier: InterestClass | None) -> InterestClass | None:
@@ -93,13 +96,13 @@ def set_tiers(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: Devi
     """
     return change_many(metadata, clock, device_id, interface_ids,
                        ("interest", lambda i: next_mark(i.annotation.interest, tier)),
-                       lambda device, found: _refuse_circuits(device, found, tier),
+                       lambda device, found, _: _refuse_circuits(device, found, tier),
                        who=(actor, request_id))  # fmt: skip
 
 
 def change_many(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: DeviceId,
                 interface_ids: Sequence[InterfaceId], change: Change,
-                refuse: Callable[[str, Sequence[Interface]], None] | None = None, *,
+                refuse: Refusal | None = None, *,
                 who: tuple[str, str | None]) -> TagOutcome:  # fmt: skip
     """Change one annotation field of interfaces of one device, all or nothing, audited.
 
@@ -112,7 +115,8 @@ def change_many(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: De
         device_id: The device.
         interface_ids: 1 to ``MAX_TIER_INTERFACES`` distinct interfaces of it.
         change: The annotation field, and its new value for each interface.
-        refuse: Refuses the change, given the device's name and the interfaces.
+        refuse: Refuses the change, given the device's name, the interfaces named, and
+            every interface of the device by ID.
         who: The actor and the API request, if any.
 
     Returns:
@@ -137,7 +141,7 @@ def change_many(metadata: MetadataUnitOfWorkFactory, clock: Clock, device_id: De
         found = [_of(mine, i) for i in interface_ids]
         require_api_managed(uow, found)
         if refuse is not None:
-            refuse(device.name, found)
+            refuse(device.name, found, mine)
         changed, same = [], []
         for iface in found:
             new = value(iface)

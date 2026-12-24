@@ -5,7 +5,9 @@
   still "not yet classified", the owner, and the version.
 - ``PATCH /api/v1/interfaces/{uuid}/annotation`` (admin): change them; the
   body carries the ``version`` it is based on (DB-003). ``high_priority``
-  sets ``interest``: true is ``high`` (META-011, E.42).
+  sets ``interest``: true is ``high`` (META-011, E.42). An operator changes
+  ``comment`` and ``tags`` alone (E.56 #15); any other field refuses the
+  whole body with 403, naming it.
 
 The changes of many interfaces at once are in ``vakr.api.routes_interface_bulk``.
 
@@ -36,7 +38,7 @@ from fastapi.responses import JSONResponse
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.edit_calls import edit_call
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
-from vakr.api.principals import Admin, Viewer
+from vakr.api.principals import NOTE_FIELDS, Annotator, Viewer, require_fields
 from vakr.api.routes_identity import principal_actor
 from vakr.api.schemas_annotations import AnnotationOut, AnnotationPatch, annotation_json
 from vakr.domain.ids import DeviceId, InterfaceId
@@ -142,9 +144,9 @@ async def annotation(interface_uuid: UUID, _: Viewer, context: Context) -> JSONR
 
 @router.patch("/interfaces/{interface_uuid}/annotation", response_model=AnnotationOut,
               responses=WRITES,
-              summary="Annotate an interface (admin; carries its version)")  # fmt: skip
+              summary="Annotate an interface (admin; operator: comment, tags)")  # fmt: skip
 async def annotate(
-    request: Request, interface_uuid: UUID, body: AnnotationPatch, principal: Admin,
+    request: Request, interface_uuid: UUID, body: AnnotationPatch, principal: Annotator,
     context: Context,
 ) -> JSONResponse:  # fmt: skip
     """Change an interface's annotation, if nobody changed it since ``version`` (DB-003).
@@ -153,7 +155,7 @@ async def annotate(
         request: The request.
         interface_uuid: The interface.
         body: ``version`` and the fields that change.
-        principal: The administrator.
+        principal: An admin; an operator for ``comment`` and ``tags`` (E.56 #15).
         context: The services.
 
     Returns:
@@ -162,9 +164,11 @@ async def annotate(
     Raises:
         NotFoundError: An unknown interface (404).
         ConflictError: A stale version (409).
-        ApiError: 409 ``managed_by_file`` or 422, naming each field.
+        ApiError: 403 for an operator who changes anything else, 409
+            ``managed_by_file`` or 422, naming each field.
     """
     changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version"})
+    require_fields(principal, changes, NOTE_FIELDS)
     made = await edit_call(editor(context).annotate, InterfaceId(interface_uuid), changes,
                            version=body.version, actor=principal_actor(principal),
                            request_id=request_id_of(request))  # fmt: skip

@@ -32,7 +32,7 @@ from vakr.query.history_context import Subject, choose_collectors, interval_of
 from vakr.query.history_fetch import SeriesAsk, read_series
 from vakr.query.history_markers import flag_names
 from vakr.query.history_requests import GraphRequest, Plan, plan
-from vakr.query.latency_views import PositionLatency, SmokeMode, SmokePoint
+from vakr.query.latency_views import PollCounts, PositionLatency, SmokeMode, SmokePoint
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import pages
 
@@ -162,8 +162,28 @@ def position_latency(
     else:
         probes, more, mode = (), False, SmokeMode.MEDIAN_ENVELOPE
     return PositionLatency(
-        collector.id, collector.position, mode, probes, more, median, loss, jitter
-    )
+        collector.id, collector.position, mode, probes, more, median, loss, jitter,
+        _counted(probes, whole=how.raw and not more),
+    )  # fmt: skip
+
+
+def _counted(probes: tuple[SmokePoint, ...], *, whole: bool) -> PollCounts:
+    """Count the polls of a window that lost a probe (E.56).
+
+    Args:
+        probes: Every poll of the window, when ``whole``.
+        whole: Whether the window's polls were all read.
+
+    Returns:
+        PollCounts: The counts, or none with the reason.
+
+    Raises:
+        None
+    """
+    if not whole:
+        return PollCounts(None, None, None, None, "not counted for this window")
+    lost = sum(1 for p in probes if p.loss_pct > 0)
+    return PollCounts(len(probes), lost, sum(1 for p in probes if p.median_us is None), None, None)
 
 
 def latency_positions(

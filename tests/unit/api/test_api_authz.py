@@ -59,7 +59,7 @@ LEVELS = {
     ("GET", "/api/v1/devices/{device_uuid}/hardware"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware/history"): VIEW,
     ("POST", "/api/v1/devices"): ADMIN,
-    ("PATCH", "/api/v1/devices/{device_uuid}"): ADMIN,
+    ("PATCH", "/api/v1/devices/{device_uuid}"): STATE,  # a comment: E.56 #15
     ("DELETE", "/api/v1/devices/{device_uuid}"): ADMIN,
     ("POST", "/api/v1/devices/move"): ADMIN,
     ("POST", "/api/v1/devices/retire"): ADMIN,
@@ -80,7 +80,7 @@ LEVELS = {
     ("GET", "/api/v1/interfaces/{interface_uuid}/identity-history"): VIEW,
     ("POST", "/api/v1/interfaces/{interface_uuid}/identity-resolution"): ADMIN,
     ("GET", "/api/v1/interfaces/{interface_uuid}/annotation"): VIEW,
-    ("PATCH", "/api/v1/interfaces/{interface_uuid}/annotation"): ADMIN,
+    ("PATCH", "/api/v1/interfaces/{interface_uuid}/annotation"): STATE,  # E.56 #15
     ("POST", "/api/v1/interfaces/tags"): ADMIN,
     ("POST", "/api/v1/devices/{device_uuid}/interfaces/tier"): ADMIN,
     ("POST", "/api/v1/devices/{device_uuid}/interfaces/order"): STATE,  # E.49 #11
@@ -139,7 +139,7 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/keywords/try": {"keyword": {"text": "matrix", "match": "word", "tag": "x"},
                                  "description": "matrix"},
         "/api/v1/devices": {"name": "matrix-device", "address": "192.0.2.200"},
-        "/api/v1/devices/{device_uuid}": {"version": 1, "comment": "more than the state"},
+        "/api/v1/devices/{device_uuid}": {"version": 1, "comment": "a note"},
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
         "/api/v1/devices/rediscovery": {"devices": [str(uuid.uuid4())]},

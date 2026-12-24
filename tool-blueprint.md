@@ -6070,3 +6070,13 @@ This round builds what was left of CONF-010, SVC-006, SVC-008 and SEC-017, defer
 
 22. **A refused identity names the way back after a restore** (MPOL-006, SVC-008). A collector refuses to start when `identity.json` holds one UUID and the metadata has its name under another. The message said "remove one of them or set another scheduler.collector_name". After a restore, another name is the wrong cure: the collector then registers as a new one, and the old data stays with the first. The message now names the cure for a restored node first: move `collector/identity.json` out of the state directory. The other cause is two nodes with one name, and there the cure is another name. The collector guide has both, and says not to move the file in the second case, because two collectors would then write with one UUID.
 23. **The notice after a purge names a command that exists** (PKG-005). `apt purge vakr` said to run `vakr data purge` before removing vakr. That command is deferred (E.50 #25), and the package is gone when the notice shows. The notice now gives `sudo rm -r /var/lib/vakr`, and so does the installation guide.
+
+### E.58 One device and one interface: what stands first
+
+This round puts what a person came for into the first window of a laptop. On the page of one device that is the state, the figures, the ping strips and the delay graph. On the page of one interface it is the state, the figures and the graphs. Every value, control and link that a page had is still on it, in sight or in a part that opens. The round adds no migration and no option.
+
+| Bound | Value | Why |
+|---|---|---|
+| The windows of a laptop | 1351 × 640 px and 1265 × 640 px | The two laptops that the owner works on. The browser's own bars are taken off (#1) |
+
+1. **A page fits a laptop, and a test proves it** (UI-011, 12.8). At 1351 and 1265 px nothing scrolls sideways, neither the page nor a box in it (rule A). What a person came for stands between named heights of the first window, which is 640 px high (rule B). `laptop.spec.ts` holds a table of pages. It opens each one with every collector well, and again under the notice of a silent collector. A device that is down is a page of its own. A box that may still scroll is named in the table with its reason. The narrow widths of WCAG 1.4.10 stay the work of `narrow.spec.ts`.

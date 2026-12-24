@@ -20,6 +20,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
+	import ErrorsCell from './ErrorsCell.svelte';
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
 	import PortCell from './PortCell.svelte';
@@ -59,14 +60,14 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 {/snippet}
 {#snippet state(r: Circuit)}<PortCell current={r.current} />{/snippet}
 {#snippet traffic(r: Circuit)}
-	<div><ValueText reading={r.current.in_rate} side="in" /></div>
-	<div><ValueText reading={r.current.out_rate} side="out" /></div>
+	<div><ValueText reading={r.current.in_rate} side="in" agedRow /></div>
+	<div><ValueText reading={r.current.out_rate} side="out" agedRow /></div>
 {/snippet}
 {#snippet use(r: Circuit)}
-	<div><UsePercent reading={r.current.in_util} side="in" bar /></div>
-	<div><UsePercent reading={r.current.out_util} side="out" bar /></div>
+	<div><UsePercent reading={r.current.in_util} side="in" bar agedRow /></div>
+	<div><UsePercent reading={r.current.out_util} side="out" bar agedRow /></div>
 {/snippet}
-{#snippet errors(r: Circuit)}<ValueText reading={r.current.errors} />{/snippet}
+{#snippet errors(r: Circuit)}<ErrorsCell current={r.current} />{/snippet}
 {#snippet capacity(r: Circuit)}<CapacityCell current={r.current} />{/snippet}
 {#snippet age(r: Circuit)}<ValueText reading={r.current.age} />{/snippet}
 
@@ -107,7 +108,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 		},
 		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: WAN_USE_SORTS },
 		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
-		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
+		{ id: 'errors', header: 'Errors', under: 'Drops', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
 		{ id: 'age', header: 'Age', cell: age, numeric: true }
 	] satisfies Column<Circuit>[]}

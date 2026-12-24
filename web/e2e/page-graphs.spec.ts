@@ -84,7 +84,7 @@ test('E.58 #11: the view is in the address and the browser keeps it', async ({ p
 	const address = `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}`;
 	await page.goto(`${address}?range=6h`);
 	await settled(page);
-	await expect(page.locator('[data-graph]')).toHaveCount(4);
+	await expect(page.locator('section[data-graph]')).toHaveCount(4);
 	await page.getByRole('button', { name: 'One graph' }).click();
 	await expect(page).toHaveURL(/range=6h.*view=one/);
 	await expect(page.locator('[data-graph="utilization"]')).toHaveCount(0);
@@ -99,7 +99,25 @@ test('E.58 #11: the view is in the address and the browser keeps it', async ({ p
 	);
 	await page.goto(`${address}?view=three`); // the address wins, for this visit
 	await settled(page);
-	await expect(page.locator('[data-graph]')).toHaveCount(4);
+	await expect(page.locator('section[data-graph]')).toHaveCount(4);
+});
+
+test('E.58 #11, E.59 #2: the list and the page of an interface keep a view each', async ({
+	page
+}) => {
+	await page.goto('/interfaces');
+	await settled(page);
+	await page.getByRole('button', { name: 'One line' }).click();
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}`);
+	await settled(page);
+	const pressed = page.locator('[role="group"] button[aria-pressed="true"]');
+	await expect(pressed.filter({ hasText: 'graph' })).toHaveText('Three graphs');
+	await page.goto('/interfaces');
+	await settled(page);
+	await expect(page.getByRole('button', { name: 'One line' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 });
 
 test('E.58 #13: at 30 days the slider says which days the state timeline does not hold', async ({
@@ -118,39 +136,56 @@ test('E.58 #13: at 30 days the slider says which days the state timeline does no
 test('E.58 #16, WEB-T09: a port says one word, how much it matters, and since when', async ({
 	page
 }) => {
-	const id = fixtures().interfaces['core1/Gi0/0/3'];
-	const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+	const state = page.getByTestId('port-state');
+	const word = state.locator('[data-link]');
+	const times = page.getByTestId('port-times');
+	const open = async (name: string) => {
+		await page.goto(`/interfaces/${fixtures().interfaces[name]}`);
+		await settled(page);
+	};
+	// The seed has a port that lost its link 40 minutes ago, and one that a person shut.
+	const clock = '([A-Z][a-z]{2} \\d+ )?\\d\\d:\\d\\d';
+	await open('dist1/Gi0/0/5');
+	await expect(word).toHaveText(/^✖\s+Down$/);
+	await expect(word).toHaveClass(/t-badge/);
+	await expect(state).toContainText('up/down'); // the pair stands beside the word
+	await expect(times).toHaveText(new RegExp(`^since ${clock}, 4\\d min; last traffic ${clock}$`));
+	await open('dist1/Gi0/0/6');
+	await expect(word).toHaveText(/^○\s+Admin down$/);
+	await expect(state).toContainText('down/down');
+	await expect(times).toHaveText(new RegExp(`^since ${clock}, 5\\d min; last traffic`));
+	await open('dist1/Gi0/0/1');
+	await expect(word).toHaveText(/^✔\s+Up$/);
+	await expect(times).toHaveCount(0);
+});
+
+test('E.58 #16: each level of a port that is down has a sign of its own, and "none" has no colour', async ({
+	page
+}) => {
+	const id = fixtures().interfaces['dist1/Gi0/0/5'];
 	const cases = [
-		['Down', 'error', 't-error', '✖'],
 		['Down', 'warning', 't-warning', '◆'],
 		['Down', 'attention', 't-attention', '▲'],
-		['Admin down', 'neutral', 't-neutral', '○'],
-		['Down', 'none', null, null]
+		['Down', 'neutral', 't-neutral', '○'],
+		['Down', 'none', null, null],
+		['Unknown', 'neutral', 't-neutral', '?']
 	] as const;
 	let now: (typeof cases)[number] = cases[0];
-	type Row = { current: { current: { link: object; state: object } } };
+	type Row = { current: { current: { link: object } } };
 	await rewrite(page, new RegExp(`/interfaces/${id}$`), (json: Row) => {
 		const [word, level] = now;
-		const times = { since: ago(50), last_traffic_at: ago(51), reason: null };
-		json.current.current.link = { word, level, ...times };
-		json.current.current.state = { text: 'up/down', value: 'up/down', reason: null, stale: false };
+		Object.assign(json.current.current.link, { word, level });
 	});
 	for (const at of cases) {
 		now = at;
 		await page.goto(`/interfaces/${id}`);
 		await settled(page);
 		const [word, level, family, sign] = at;
-		const state = page.getByTestId('port-state');
-		await expect(state).toHaveAttribute('data-level', level);
-		await expect(state.locator('.word')).toHaveText(
-			sign ? new RegExp(`^${sign}\\s+${word}$`) : word
-		);
-		await expect(state.locator('.t-badge')).toHaveCount(family ? 1 : 0);
-		if (family) await expect(state.locator('.t-badge')).toHaveClass(new RegExp(family));
-		await expect(page.getByTestId('port-times')).toHaveText(
-			/^since (.* )?\d\d:\d\d, 50 min; last traffic (.* )?\d\d:\d\d$/
-		);
-		await expect(state).toContainText('up/down'); // the pair stands beside the word
+		const said = page.getByTestId('port-state').locator('[data-link]');
+		await expect(said).toHaveAttribute('data-link', level);
+		await expect(said).toHaveText(sign ? new RegExp(`^\\${sign}\\s+${word}$`) : word);
+		if (family) await expect(said).toHaveClass(new RegExp(`t-badge.*${family}|${family}.*t-badge`));
+		else await expect(said).not.toHaveClass(/t-/);
 	}
 });
 
@@ -161,15 +196,12 @@ test('E.58 #15: the cursor marks one moment in the errors and in the drops under
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?range=1h&view=three`);
 	await settled(page);
 	const errors = page.locator('[data-graph="errors"]');
-	await expect(errors.getByRole('heading')).toHaveText([
-		'Errors, err/s',
-		'Dropped packets, drop/s'
-	]);
+	await expect(errors.getByRole('heading')).toHaveText(['Errors, err/s', 'Drops, drop/s']);
 	const slider = page.getByRole('slider');
 	await slider.press('ArrowLeft');
 	await expect(slider).toHaveAttribute(
 		'aria-valuetext',
-		/Errors: Input errors .*Dropped packets: .*Output drops \(east\) 2000 drop\/s/
+		/Errors: Input errors .*Drops: .*Output drops \(east\) 2000 drop\/s/
 	);
 	const lines = errors.locator('.u-cursor-x');
 	await expect(lines).toHaveCount(2);

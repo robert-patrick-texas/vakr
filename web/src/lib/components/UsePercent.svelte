@@ -19,9 +19,11 @@ Example: `<UsePercent reading={row.current.in_util} side="in" />`
 		reading: Reading;
 		side?: string;
 		bar?: boolean;
+		/** The row says its age once, in a cell of its own. */
+		agedRow?: boolean;
 	}
 
-	const { reading, side, bar = false }: Props = $props();
+	const { reading, side, bar = false, agedRow = false }: Props = $props();
 	const level = $derived(useLevel(reading.value));
 	const share = $derived(typeof reading.value === 'number' ? Math.min(100, reading.value) : null);
 	const family = $derived(level === 'high' ? 't-attention' : level ? 't-error' : null);
@@ -47,6 +49,7 @@ Example: `<UsePercent reading={row.current.in_util} side="in" />`
 	{#if level}<span aria-hidden="true">{level === 'high' ? '▲' : '■'}&nbsp;</span>{/if}<ValueText
 		{reading}
 		{side}
+		{agedRow}
 	/>{#if level}<span class="sr-only">{`, ${WORDS[level]}`}</span>{/if}
 </span>
 

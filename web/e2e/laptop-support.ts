@@ -24,7 +24,7 @@ export interface Band {
 	startsBy?: number;
 	/** It ends here or higher. */
 	to?: number;
-	/** Its words are not cut off. */
+	/** Its words, and those of every other element that `find` finds, are not cut off. */
 	whole?: boolean;
 }
 
@@ -33,7 +33,7 @@ export interface Band {
  *
  * @param page - The open page.
  * @param allowed - CSS selectors of boxes that may still scroll, each with its reason in the test.
- * @returns One line for each, such as `div.table-wrap: 136 px`; empty when all fits.
+ * @returns One line for each, such as `WAN circuits: 136 px`; empty when all fits.
  */
 export async function sideways(page: Page, allowed: readonly string[] = []): Promise<string[]> {
 	return page.evaluate((skip) => {
@@ -46,8 +46,9 @@ export async function sideways(page: Page, allowed: readonly string[] = []): Pro
 			const scrolls = ['auto', 'scroll'].includes(getComputedStyle(e).overflowX);
 			const by = e.scrollWidth - e.clientWidth;
 			// One pixel is the browser's rounding of a width, not something to scroll to.
-			if (scrolls && by > 1)
-				over.push(`${e.tagName.toLowerCase()}.${e.classList[0] ?? ''}: ${by} px`);
+			if (by <= 1 || !(scrolls || e.matches('.card'))) continue;
+			const name = e.querySelector('caption')?.textContent.trim().slice(0, 40);
+			over.push(`${name ?? `${e.tagName.toLowerCase()}.${e.classList[0] ?? ''}`}: ${by} px`);
 		}
 		return over;
 	}, allowed);
@@ -68,8 +69,10 @@ export async function expectBand(page: Page, band: Band): Promise<void> {
 		expect(top, `${band.what} starts`).toBeLessThanOrEqual(band.startsBy);
 	if (band.to !== undefined) expect(bottom, `${band.what} ends`).toBeLessThanOrEqual(band.to);
 	if (!band.whole) return;
-	const cut = await band.find(page).evaluate((e) => e.scrollWidth - e.clientWidth);
-	expect(cut, `${band.what} is cut off`).toBeLessThanOrEqual(1);
+	const cut = await band
+		.find(page)
+		.evaluateAll((all) => all.filter((e) => e.scrollWidth - e.clientWidth > 1).length);
+	expect(cut, `${band.what}: how many are cut off`).toBe(0);
 }
 
 /**
@@ -212,7 +215,16 @@ export async function downWithLongAlias(page: Page): Promise<void> {
 			reason: null
 		};
 		now['state'] = { text: 'up/down', value: 'up/down', reason: null, stale: false };
-		for (const key of ['in_rate', 'out_rate', 'in_util', 'out_util', 'in_pps', 'out_pps', 'errors'])
-			now[key] = { ...none, reason: 'interface is not up; traffic is polled only while up/up' };
+		for (const key of [
+			'in_rate',
+			'out_rate',
+			'in_util',
+			'out_util',
+			'in_pps',
+			'out_pps',
+			'errors',
+			'discards'
+		])
+			now[key] = { ...none, reason: 'counters changed between 32-bit and 64-bit' }; // the longest
 	});
 }

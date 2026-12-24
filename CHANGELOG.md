@@ -6,19 +6,42 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-vakr reads, stores and shows the packets that a port dropped, beside its errors.
+The page of a device or an interface opens with its state, its figures and its graphs, and every list fits a laptop's window. A port says in one word whether it is up, lost its link, or was shut by a person, and the Overview says what went down and came back. vakr also reads, stores and shows the packets that a port dropped.
 
 ### New
 
 - **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. An interface's page has a small graph of them under its errors, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
 - **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last columns, with the reason when a count is missing.
+- **The state of a port reads in one word:** Up, Down, Admin down (a person shut it) or Unknown (UI-011, Appendix E.56 decisions 1 to 7). A port that is down says since when, and when its last traffic passed. On a High priority, Primary, sticky or WAN port the colour of Down says how recent that traffic was: red to 1 hour, orange to 24 hours, amber to 10 days, then grey. The web UI, `vakr status` and `vakr tui` use the same words. The [web guide](docs/operations/web-ui.md#the-state-of-a-port) has the table.
+- **The Overview lists the devices and the watched ports that went down and came back** in the last 24 hours (UI-008, Appendix E.56 decisions 8 to 12). A planned maintenance gives no entry, and one collector's trouble makes no outage. "Found down" means that nobody saw the moment.
+- **A device that is down says since when, and when it last answered** (UI-015, Appendix E.56 decision 11, E.58 decision 7). What vakr does not know reads "not known".
+- **A ping strip for each collector stands above the delay graph** (ICMP-009, MPOS-008, Appendix E.58 decisions 4 to 6). It shows when a device answered, lost probes, gave no answer, was in maintenance, or was not measured. One graph now has the delay of every collector, drawn as a line, a line and its range, or steps of colour.
+- **One cursor marks the same moment in all graphs of a page** (UI-010, WEB-T08, Appendix E.58 decision 13), by the pointer or by one slider.
+- **Operators write the comment and the tags** of devices and interfaces (SEC-006, Appendix E.56 decisions 15 to 17). Every other field stays with admins. See Additional Notes for what a tag can change.
+- **The list of interfaces has two views and shows one state alone** (UI-002, Appendix E.59 decisions 2 and 7). **Two lines** has every value in its row, and **One line** more rows. A watched port that is down comes first.
+- **WAN circuits are in the menu** (DASH-002, Appendix E.59 decisions 8 and 12): first the circuits that are down, then those whose device gives no answer, then the fullest. Each has a graph of its last 24 hours.
+
+### Changed
+
+- **The page of a device or an interface opens with what you came for** (UI-002, UI-003, UI-016, UI-017, Appendix E.58): the state, one line of facts, a strip of figures and the graphs. The other facts, the numbers of the graphs and the downloads are in parts that open, and a printed page has them all. The interface's page has two views, **Three graphs** and **One graph**.
+- **No list scrolls sideways on a laptop** (UI-011, Appendix E.59 decisions 1, 4, 5, 10, 11 and 16). A cell may hold two values, a device's name has the room, and most filters are under **More filters**. The panel that changes many rows shows from the first tick. The age of a row says "(stale)" once for all its values.
+- **Use of 80% or more has the mark ▲, and of 95% or more ■** (RATE-008, Appendix E.59 decision 3) in the lists. The marks change no state.
+- **The boxes for the order of interfaces open with the button Order** (LIFE-007, Appendix E.59 decision 15).
+- **A wall display has fewer columns** (UI-013, Appendix E.59 decision 13), because nobody can scroll it. The pages have them all.
+- **The state "Latency" now reads "High latency"** (Appendix E.59 decision 5) in the web UI, `vakr status` and `vakr tui`. In those two commands the column Adm/Oper is now State, with new columns for how long a port is down and for its last traffic.
+- **"Polls with loss" counts polls** (RET-008, Appendix E.56 decision 14). It counted the steps of the graph, and one step can hold many polls.
 
 ### Fixed
 
 - **An error counter that goes back no longer reads as billions of errors on a fast port** (RATE-003, RATE-005, Appendix E.57 decision 17). On a port above about 500 Mb/s, a counter that was cleared on the device looked like a counter that had passed its end. The graph and the ranking then showed up to 4.29 billion errors. Now that one poll has no rates, as on a slower port. A false peak in the history stays until its retention ends.
+- **Two people no longer undo each other's order of interfaces** (LIFE-007, DB-003, Appendix E.56 decision 18, E.59 decision 14). When somebody else changed a number since you began, nothing is saved. The page names those interfaces, shows their new numbers and keeps yours.
+- **Typed text is not lost without a word** (UI-011, DB-003, Appendix E.58 decision 18). A form keeps its text while its box is closed, and a page with unsaved text asks before you leave it.
+- **A part of a page that could not be read says so** (UI-014, UI-015, Appendix E.58 decision 3). It read "none", as if there were nothing.
+- **A ping taken in maintenance keeps that mark in the history** (RET-006, Appendix E.56 decision 13), so a graph of last month tells a planned outage from another one.
 
 ### Additional Notes
 
+- **A tag that an operator writes can change what vakr polls**, where a policy rule matches that tag: such a rule can stop or start the traffic polling of an interface and set its tier. The [users guide](docs/operations/users.md) says what a tag can change.
 - **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds. A rollback needs no step from you, but it loses the dropped packets of up to about 17 minutes: the older release does not know the columns when it moves the newest samples. Their traffic and errors stay.
 - **Two positions:** a node on the older release goes on copying from an updated one (MPOS-004, Appendix E.57 decision 12). What it copies before its own update has no drops in its copy.
 - **A poll asks for two more objects of each port that is up** (Appendix E.57 decision 5). A device that reports `ifCounterDiscontinuityTime` gets as many requests as before. One without it gets up to half as many again in the second stage of a poll.

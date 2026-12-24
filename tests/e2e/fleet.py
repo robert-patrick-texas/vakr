@@ -4,8 +4,8 @@ One fixed plan feeds both the metadata seed and the telemetry seed, so the
 Playwright suite can name what it expects:
 
 - every status bucket (UI-005, WEB-T01): ``branch3`` is Down (ICMP
-  unreachable), ``branch9`` is stale (last poll 15 minutes ago, "Unknown —
-  no fresh observation"), ``branch7`` has packet loss, six devices are OK
+  unreachable since ``DOWN_SINCE`` minutes), ``branch9`` is stale (last poll 15 minutes
+  ago, "Unknown — no fresh observation"), ``branch7`` has packet loss, six devices are OK
   (``access2`` sorts before ``access10``: natural order), ``lab-sw`` is
   disabled, and ``old-rtr`` is retired (hidden unless asked for);
 - ``core1`` has 30 interfaces (UI-006, UI-016, UI-017, WEB-T03, WEB-T11):
@@ -15,7 +15,9 @@ Playwright suite can name what it expects:
   ordinary ``Gi1/0/1`` to ``Gi1/0/24``;
 - ``edge-a``'s WAN circuit has a port speed of 1000 Mb/s and an upload rate of 40, so its
   blank download rate is the port speed (E.41 #12);
-- ``dist1`` carries an open identity review for ``ifIndex`` 5.
+- ``dist1`` carries an open identity review for ``ifIndex`` 5. Its ``Gi0/0/5`` lost its link and
+  its ``Gi0/0/6`` was shut by a person, both watched (E.56), and it was in maintenance for
+  ``MAINTENANCE_MINUTES`` (E.56 #13).
 
 Addresses are documentation ranges (RFC 5737); names are invented.
 
@@ -35,6 +37,10 @@ from vakr.domain.enums import CircuitType, InterestClass
 OK, DOWN, LOSS, STALE, DISABLED, RETIRED = "ok", "down", "loss", "stale", "disabled", "retired"
 POLLED = frozenset({OK, DOWN, LOSS})
 """Behaviours the fixture collector keeps polling, so their state never decays."""
+DOWN_SINCE = 25
+"""Minutes since a ``down`` device lost its first ping; it answered every poll before that."""
+MAINTENANCE_MINUTES = range(36, 46)
+"""Offsets (minutes before the anchor) at which ``dist1`` was in maintenance and gave no answer."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +69,9 @@ class IfaceSpec:
         drops: Outbound packets dropped in every sample; ``None`` drops five for each error.
         drops_since_h: Hours of samples that have drops; older ones are from the release before.
         counts_drops: Whether the device has the two counters of drops (E.57).
+        down_min: Minutes since the port lost its link or was shut; 0 for one that is up. It has
+            no sample after that, because vakr reads the traffic of ports that are up alone.
+        shut: A person shut the port (admin down), and it did not lose its link.
     """
 
     name: str
@@ -86,6 +95,8 @@ class IfaceSpec:
     drops: int | None = None
     drops_since_h: int = 24
     counts_drops: bool = True
+    down_min: int = 0
+    shut: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,7 +201,11 @@ DIST1_INTERFACES = (
     IfaceSpec("Te0/0/5", 5, "uplink", history_h=1, addresses=("192.0.2.9/31",)),
     IfaceSpec("Te0/0/6", 6, "uplink spare", history_h=1),
     *_small(("Gi0/0/1", "Gi0/0/2", "Gi0/0/3", "Gi0/0/4")),
-)
+    IfaceSpec("Gi0/0/5", 20, "storage replica", tier=InterestClass.PRIMARY, history_h=1,
+              down_min=40),
+    IfaceSpec("Gi0/0/6", 21, "old storage", tier=InterestClass.PRIMARY, history_h=1,
+              down_min=50, shut=True),
+)  # fmt: skip
 EDGE_WAN = IfaceSpec("Gi0/0/0", 1, "Globex branch", wan=True, carrier="Globex", circuit="GLX-77",
                      port_mbps=1000, up_mbps=40, history_h=1)  # fmt: skip
 

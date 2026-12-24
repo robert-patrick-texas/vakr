@@ -6,6 +6,7 @@ planned behaviour: OK (five replies), packet loss (three of five), or down
 (no reply, so SNMP is skipped under ``icmp_gated``). ``sample_row`` builds
 one interface sample with deterministic, diurnal rates, or with an invalid
 baseline and no rates (UI-010: such a stretch is a gap, never zero).
+``status_rows`` builds the status records of a port that is not up (E.35).
 
 Dependencies:
     tests.contract.contract_samples: Valid observation builders.
@@ -111,7 +112,12 @@ def icmp_state(rtts: tuple[int | None, ...]) -> tuple[IcmpState, Quality]:
 
 
 def device_rows(
-    device: Device, collector: Collector, at: datetime, rtts: tuple[int | None, ...], boot: datetime
+    device: Device,
+    collector: Collector,
+    at: datetime,
+    rtts: tuple[int | None, ...],
+    boot: datetime,
+    marks: Quality = Quality.NONE,
 ) -> tuple[PollId, list[Observation]]:
     """Build the poll record, ICMP group, and (when ICMP allows it) SNMP reply of one poll.
 
@@ -121,6 +127,7 @@ def device_rows(
         at: The scheduled time (UTC).
         rtts: The probe group.
         boot: When the device's agent started (for ``sysUpTime``).
+        marks: Flags of the poll that its ping result carries too, such as ``MAINTENANCE``.
 
     Returns:
         tuple: The poll ID and the observations.
@@ -131,9 +138,10 @@ def device_rows(
     pid = new_id(PollId)
     state, quality = icmp_state(rtts)
     rows: list[Observation] = [
-        samples.poll(device.id, collector.id, at, poll_id=pid),
-        samples.icmp(device.id, collector.id, at, poll_id=pid, state=state, quality=quality,
-                     rtts_us=rtts, target_address=device.poll_address, **rtt_summary(rtts)),
+        samples.poll(device.id, collector.id, at, poll_id=pid, quality=marks),
+        samples.icmp(device.id, collector.id, at, poll_id=pid, state=state,
+                     quality=quality | marks, rtts_us=rtts, target_address=device.poll_address,
+                     **rtt_summary(rtts)),
     ]  # fmt: skip
     if state is not IcmpState.UNREACHABLE and quality is not Quality.SINGLE_REPLY:
         ticks = int((at - boot).total_seconds() * 100)
@@ -231,3 +239,30 @@ def sample_row(
         if invalid is None:
             base |= {"in_bps": 0.0, "out_bps": 0.0, "in_pps": 0.0, "out_pps": 0.0}
     return samples.sample(iface.device_id, iface.id, collector.id, at, **base)
+
+
+def status_rows(
+    iface: Interface, collector: Collector, began: datetime, stopped: datetime, *, shut: bool
+) -> list[Observation]:
+    """Build the two status records of a port that was up and is not up since.
+
+    Args:
+        iface: The interface.
+        collector: The collector.
+        began: Time of the collector's first record, which found the port up (UTC).
+        stopped: When the port lost its link or was shut (UTC).
+        shut: A person shut it (admin down).
+
+    Returns:
+        list[Observation]: The two records, oldest first.
+
+    Raises:
+        None
+    """
+    ids = (iface.device_id, iface.id, collector.id)
+    index = iface.if_index or 1
+    admin = IfAdminStatus.DOWN if shut else IfAdminStatus.UP
+    return [
+        samples.status(*ids, began, if_index=index, oper_status=IfOperStatus.UP),
+        samples.status(*ids, stopped, if_index=index, admin_status=admin, baseline=False),
+    ]

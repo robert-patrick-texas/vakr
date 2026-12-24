@@ -4,7 +4,10 @@
  * which is 640 px high.
  *
  * `PAGES` names each page. A page is checked twice: with every collector well, and as the seed is,
- * with a silent collector and its notice. A device that is down is a page of its own.
+ * with a silent collector and its notice. A device that is down is a page of its own. Each list is
+ * a page for each state of its ports, with device names of 45 characters and the widest values
+ * (`wide-rows.ts`). `laptop-lists.spec.ts` has the lists' other rules, and `wall-lists.spec.ts` the
+ * walls.
  *
  * To add a page, add its line. `scrolls` lists a box that may still scroll, with the reason
  * beside it; an empty list is the aim.
@@ -12,6 +15,7 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
+import { newDashboard } from './dashboards-support.ts';
 import {
 	LAPTOPS,
 	allCollectorsWell,
@@ -23,6 +27,7 @@ import {
 	type Band
 } from './laptop-support.ts';
 import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { LONG, WORDS, listWidgets, longNames } from './wide-rows.ts';
 
 interface LaptopPage {
 	name: string;
@@ -35,6 +40,8 @@ interface LaptopPage {
 	noticeBands?: Band[];
 	/** Boxes that may still scroll sideways. */
 	scrolls?: string[];
+	/** Opens more of the page before it is checked, or checks more. */
+	then?: (page: Page) => Promise<void>;
 }
 
 const at = (testid: string) => (page: Page) => page.getByTestId(testid);
@@ -53,23 +60,87 @@ const SINCE: Band = {
 	to: 160,
 	whole: true
 };
-/** The interface table gets its two lines in a cell in a change of its own (E.59). */
-const INTERFACES = 'section[aria-labelledby="ifaces-h"]';
+/** The table of the collectors gets its width in a change of its own. */
+const HEALTH = 'section[aria-labelledby="health-h"]';
+
+/** Each list, and the address that shows it. */
+const LISTS = [
+	['the devices', '/devices'],
+	['the devices with their hardware', '/devices?columns=hardware'],
+	['the interfaces in two lines', '/interfaces?view=two'],
+	['the interfaces in one line', '/interfaces?view=one'],
+	['the WAN circuits', '/wan'],
+	['the High-priority interfaces', '/high-priority']
+] as const;
+
+/**
+ * Check that the long names are on the page, each of them whole (E.59 #4).
+ *
+ * @param page - The open page.
+ */
+async function wholeNames(page: Page): Promise<void> {
+	await expect(page.getByRole('link', { name: LONG }).first()).toBeVisible();
+	const cut = await page
+		.locator('.device a')
+		.evaluateAll((all) => all.filter((a) => a.scrollWidth > a.clientWidth).length);
+	expect(cut, 'names that are cut off').toBe(0);
+}
+
+/**
+ * Show every interface of a device, with the boxes of their order.
+ *
+ * @param page - The open page of a device.
+ */
+async function everyInterface(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Show other interfaces' }).click();
+	await page.getByRole('button', { name: 'Order', exact: true }).click();
+	await expect(page.getByLabel(/^Order of /).nth(20)).toBeVisible();
+	await settled(page);
+}
+
+let board = '';
+/** The pages with lists, for each state of a port: each word has its own width (E.59 #6). */
+const WIDE: LaptopPage[] = WORDS.flatMap((word) => [
+	...LISTS.map(([name, path]) => ({
+		name: `${name}, with ports that are ${word}`,
+		path: () => path,
+		before: (page: Page) => longNames(page, word),
+		then: wholeNames
+	})),
+	{
+		name: `the overview, with ports that are ${word}`,
+		path: () => '/',
+		before: (page: Page) => longNames(page, word),
+		scrolls: [HEALTH]
+	},
+	{
+		name: `a dashboard, with ports that are ${word}`,
+		path: () => `/dashboards/${board}`,
+		before: async (page: Page) => {
+			board = (await newDashboard(page.request, listWidgets())).id;
+			await longNames(page, word);
+		}
+	},
+	{
+		name: `every interface of a device, with ports that are ${word}`,
+		path: () => `/devices/${fixtures().devices['core1']}`,
+		before: (page: Page) => longNames(page, word),
+		then: everyInterface
+	}
+]);
 
 const PAGES: LaptopPage[] = [
 	// One device and one interface.
 	{
 		name: 'a device',
 		path: () => `/devices/${fixtures().devices['core1']}`,
-		bands: [DELAY],
-		scrolls: [INTERFACES]
+		bands: [DELAY]
 	},
 	{
 		name: 'a device with two collectors',
 		path: () => `/devices/${fixtures().devices['core1']}?range=6h`,
 		before: twoCollectors,
-		bands: [DELAY],
-		scrolls: [INTERFACES]
+		bands: [DELAY]
 	},
 	{
 		name: 'a device that is down',
@@ -120,6 +191,11 @@ const PAGES: LaptopPage[] = [
 		before: downWithLongAlias,
 		bands: [
 			{ what: 'since when it is down', find: at('port-times'), to: 130, whole: true },
+			{
+				what: 'why a figure is missing',
+				find: (p) => p.locator('[data-figure] .words'),
+				whole: true
+			},
 			{ what: 'the errors graph', find: graph('errors'), to: 640 }
 		]
 	},
@@ -133,8 +209,8 @@ const PAGES: LaptopPage[] = [
 		name: 'an interface with one graph',
 		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=one`,
 		bands: [{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300, to: 520 }]
-	}
-	// The lists.
+	},
+	...WIDE
 ];
 
 for (const well of [true, false]) {
@@ -150,10 +226,13 @@ for (const well of [true, false]) {
 				await page.goto(p.path());
 				await settled(page);
 				const size = `${window.width} x ${window.height}`;
+				await p.then?.(page);
 				expect(await sideways(page, p.scrolls), size).toEqual([]);
 				for (const band of (well ? p.bands : (p.noticeBands ?? p.bands)) ?? [])
 					await test.step(`${band.what} at ${size}`, () => expectBand(page, band));
 			}
+			// A page that refreshes itself may have asked again while the last check ran.
+			await page.unrouteAll({ behavior: 'ignoreErrors' });
 		});
 	}
 }

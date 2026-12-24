@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 test('E.59 #11: the panel shows from the first tick, and the ticked row stays in its place', async ({
 	page
@@ -13,7 +13,12 @@ test('E.59 #11: the panel shows from the first tick, and the ticked row stays in
 	await page.setViewportSize({ width: 1351, height: 640 });
 	for (const [path, heading, box] of [
 		['/interfaces', 'Tag selected interfaces', 'Select core1 Gi1/0/7'],
-		['/devices', 'Change selected devices', 'Select edge-a']
+		['/devices', 'Change selected devices', 'Select edge-a'],
+		[
+			`/devices/${fixtures().devices['core1']}`,
+			'Change selected interfaces',
+			'Select core1 Te1/0/2'
+		]
 	] as const) {
 		await page.goto(path);
 		await settled(page);
@@ -26,12 +31,14 @@ test('E.59 #11: the panel shows from the first tick, and the ticked row stays in
 		await page.keyboard.press('Space');
 		await expect(panel).toHaveCount(1);
 		await expect(row).toBeChecked();
-		if (path === '/interfaces')
+		if (path !== '/devices')
 			expect(Math.abs(((await row.boundingBox())?.y ?? 0) - before)).toBeLessThanOrEqual(1);
 		await row.press('Space');
 		await expect(panel).toHaveCount(1); // it stays (E.55 #16)
 	}
 	// The box in the head ticks the page, and is half ticked while only some rows are.
+	await page.goto('/devices');
+	await settled(page);
 	const all = page.getByLabel(/^Select all \d+ on this page$/);
 	await all.check();
 	await expect(page.getByTestId('bulk-devices-status')).toHaveText('10 selected.');

@@ -13,6 +13,8 @@ minute, and polls are one per 60 s (the E.9 default):
   to ``- 30 min``, and oper status down from ``- 300`` to ``- 291 min``.
 - Other interfaces: 6 h (``core1``) or 1 h of samples; other devices: 1 h
   of polls, except ``branch9``, whose last poll is ``- 15 min`` (stale).
+- ``branch3`` answered until ``DOWN_SINCE``; ``dist1`` gave no answer in its
+  maintenance, and two of its ports have a status record since when they are not up.
 - Collector ``east`` reports healthy; ``west`` last reported 60 min ago,
   so the API judges it unavailable (WEB-T07).
 
@@ -37,9 +39,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from tests.contract import contract_samples as samples
-from tests.e2e.fleet import POLLED, STALE, IfaceSpec
+from tests.e2e.fleet import DOWN, DOWN_SINCE, MAINTENANCE_MINUTES, POLLED, STALE, IfaceSpec
 from tests.e2e.metadata import Seeded
-from tests.e2e.observations import BOOT_UPTIME_S, device_rows, probe_rtts, sample_row
+from tests.e2e.observations import (
+    BOOT_UPTIME_S,
+    device_rows,
+    probe_rtts,
+    sample_row,
+    status_rows,
+)
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import BatchId, PollId, new_id
@@ -98,8 +106,12 @@ def _rtts_for(name: str, behavior: str, offset: int, minute: int) -> tuple[int |
         rtts = list(probe_rtts(minute, "ok"))
         rtts[2] = None
         return tuple(rtts)
+    if name == "dist1" and offset in MAINTENANCE_MINUTES:
+        special = DOWN
     if special is not None:
         return probe_rtts(minute, special)
+    if behavior == DOWN and offset > DOWN_SINCE:
+        return probe_rtts(minute, "ok")
     return probe_rtts(minute, "ok" if behavior == STALE else behavior)
 
 
@@ -146,7 +158,8 @@ def _samples(
     east = seeded.collectors["east"]
     for salt, (key, iface) in enumerate(seeded.interfaces.items()):
         spec = seeded.iface_specs[key]
-        if not key.startswith(f"{name}/") or offset >= spec.history_h * 60:
+        first = spec.down_min + 1 if spec.down_min else 0
+        if not key.startswith(f"{name}/") or not first <= offset < spec.history_h * 60:
             continue
         long = spec.history_h >= 24
         if long and offset in GAP_MINUTES:
@@ -178,9 +191,16 @@ def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:
         for offset in _history_minutes(name, spec.behavior):
             at = anchor - offset * MINUTE
             rtts = _rtts_for(name, spec.behavior, offset, int(at.timestamp() // 60))
-            pid, rows = device_rows(device, east, at, rtts, boot)
+            planned = name == "dist1" and offset in MAINTENANCE_MINUTES
+            marks = Quality.MAINTENANCE if planned else Quality.NONE
+            pid, rows = device_rows(device, east, at, rtts, boot, marks)
             yield from rows
             yield from _samples(seeded, name, at, offset, pid)
+    for key, spec in seeded.iface_specs.items():
+        if spec.down_min:
+            began = anchor - timedelta(hours=spec.history_h)
+            stopped = anchor - spec.down_min * MINUTE
+            yield from status_rows(seeded.interfaces[key], east, began, stopped, shut=spec.shut)
     yield samples.health(east.id, anchor, state=CollectorState.HEALTHY, spool_used_pct=1.5)
     yield samples.health(west.id, anchor - 60 * MINUTE, state=CollectorState.HEALTHY)
 

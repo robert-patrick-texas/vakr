@@ -44,8 +44,9 @@ Example: `<PingStrips view={answer} {zone} />`
 				name: p.position,
 				measured: hasReading(p),
 				stretches,
-				line: stripWords(input, false),
-				whole: stripWords(input, true)
+				// Two collectors share the line with the key, so it has the worst state of each.
+				line: stripWords(input, view.positions.filter(hasReading).length > 1 ? 'first' : 'line'),
+				whole: stripWords(input, 'whole')
 			};
 		})
 	);

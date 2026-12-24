@@ -10,6 +10,11 @@
 import { allCollectorsWell, twoCollectors } from './laptop-support.ts';
 import { expect, fixtures, openPart, picture, rewrite, settled, signIn, test } from './support.ts';
 
+/** A collector's entry of a reachability answer, as far as a test changes it. */
+interface Counted {
+	loss: { points: { t: string }[] };
+}
+
 test.beforeEach(async ({ page }) => signIn(page));
 
 test('E.58 #6: the delay is drawn as a line, a line and its range, or colour', async ({ page }) => {
@@ -45,7 +50,7 @@ test('E.58 #6: a cell whose polls nobody answered says so, as the strip above it
 	await page.getByRole('button', { name: 'Colour' }).click();
 	await expect(page.getByTestId('ping-words')).toContainText(/east:\s*No answer since/);
 	await expect(page.getByTestId('shade-now')).toHaveText(/^\s*from east no answer\s*$/);
-	await expect(page.getByRole('img', { name: 'Delay from east. No answer.' })).toBeVisible();
+	await expect(page.getByRole('img', { name: /^Delay from east\. From / })).toBeVisible();
 	const slider = page.getByRole('slider');
 	await expect(slider).toHaveAttribute('aria-valuetext', /Delay: from east no answer/);
 	const crossed = page.locator('[data-track="shades"] rect[fill$="-none)"]');
@@ -107,41 +112,37 @@ test('E.58 #5: a collector with no reading has words, and no empty graph', async
 test('E.58 #7: a device that is down says since when and its last answer, or that neither is known', async ({
 	page
 }) => {
+	// The seed's branch3 lost its first ping 25 minutes ago.
 	const id = fixtures().devices['branch3'];
 	await page.goto(`/devices/${id}?range=1h`);
 	await settled(page);
 	const words = page.getByTestId('status-since');
-	await expect(words).toContainText('no answer in the window shown');
-	await rewrite(page, new RegExp(`/devices/${id}$`), (json: { row: { status_since: string } }) => {
-		json.row.status_since = new Date(Date.now() - 42 * 60_000).toISOString();
+	await expect(words).toHaveText(/^since (.* )?\d\d:\d\d, 2\d min; last answer (.* )?\d\d:\d\d$/);
+	await expect(page.getByTestId('ping-words')).toContainText(/No answer since \d\d:\d\d\./);
+	type Answer = { row: { status_since: string | null } };
+	await rewrite(page, new RegExp(`/devices/${id}$`), (json: Answer) => {
+		json.row.status_since = null;
 	});
-	await rewrite(
-		page,
-		/\/history\/reachability$/,
-		(json: { positions: { loss: { points: { value: number }[] } }[] }) => {
-			const point = json.positions[0]?.loss.points[3];
-			if (point) point.value = 20;
-		}
-	);
+	const to = new Date(Date.now() - 60_000).toISOString();
+	const from = new Date(Date.now() - 10 * 60_000).toISOString();
+	await rewrite(page, /\/history\/reachability$/, (json: { positions: Counted[] }) => {
+		for (const { loss } of json.positions)
+			loss.points = loss.points.filter((p) => p.t >= from && p.t <= to);
+	});
 	await page.reload();
 	await settled(page);
-	await expect(words).toHaveText(/^since (.* )?\d\d:\d\d, 42 min; last answer (.* )?\d\d:\d\d$/);
-	await expect(page.getByTestId('ping-words')).toContainText(/No answer since/);
+	await expect(words).toHaveText('since when is not known; no answer in the window shown');
 });
 
 test('E.56 #13, E.58 #4: maintenance has a state of its own on the ping strip', async ({
 	page
 }) => {
-	await rewrite(
-		page,
-		/\/history\/reachability$/,
-		(json: { positions: { loss: { points: { flags: string[] }[] } }[] }) => {
-			for (const point of json.positions[0]?.loss.points.slice(20, 40) ?? [])
-				point.flags = ['maintenance'];
-		}
-	);
-	await page.goto(`/devices/${fixtures().devices['core1']}?range=6h`);
+	// The seed's dist1 was in maintenance for ten polls, and gave no answer in them.
+	await page.goto(`/devices/${fixtures().devices['dist1']}?range=1h`);
 	await settled(page);
 	await expect(page.locator('[data-track="ping"] rect.maintenance')).toHaveCount(1);
 	await expect(page.getByRole('img', { name: /^Ping from east\. .*Maintenance / })).toBeVisible();
+	const key = page.locator('[data-testid="ping"] .key');
+	await expect(key).toContainText('maintenance');
+	await expect(key).not.toContainText('no answer');
 });

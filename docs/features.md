@@ -64,12 +64,13 @@ Guides: [SNMP](operations/snmp.md), [inventory](operations/inventory.md#interfac
 Guides: [collector](operations/collector.md), [web UI](operations/web-ui.md#graphs).
 
 - **Traffic, packets, and errors**, inbound and outbound, from 64-bit (HC) counters where the device has them.
-- **Dropped packets**, inbound and outbound, beside the errors and never added to them. A full circuit drops packets without one error.
+- **Dropped packets**, inbound and outbound, beside the errors and never added to them. A full circuit drops packets without one error. An interface's page has a graph of them, and every list shows them.
 - **Polled every 60 seconds by default.** A device or a policy rule may set another interval, from 30 seconds to 1 hour.
 - **Rates from the real time between samples**, not the nominal interval.
 - **No artificial reset spikes.** After a counter reset, an agent restart, or the first sample, the rate is left out instead of drawn as a spike. `sysUpTime` continuity detects agent restarts.
 - **Utilization** in each direction against a capacity override, the circuit's rate, or the interface's speed, with the one used named.
 - **Status every poll.** Stage 1 reads uptime and interface status on every poll, and Stage 2 reads counters for interfaces that are up/up. A link that goes down shows as inactive within one poll.
+- **The state of a port in one word:** Up, Down, Admin down (a person shut it) or Unknown, with since when, and when its last traffic passed. On a port that you watch, the colour of Down says how recent that traffic was.
 - **State timeline.** The interface page shows admin and operational state over the last 7 days of the range, with a table of every change.
 - **Interface lifecycle.** Each interface is active, inactive, stale (down for 10 days by default), or retired. Stale and retired interfaces keep their history.
 
@@ -116,15 +117,16 @@ Guides: [database](operations/database.md), [spool](operations/spool.md), [rollu
 Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 
 - **Pages:**
-  - an overview of device states, collector and database health, high-priority interfaces, WAN circuits, and top utilization and errors;
+  - an overview of device states, collector and database health, high-priority interfaces, WAN circuits, top utilization and errors, and the devices and watched ports that went down or came back in the last 24 hours;
   - device lists and device pages;
   - interface lists and interface pages;
   - sites, tags, groups, and carriers;
   - dashboards, rankings, high-priority interfaces, and WAN circuits;
   - collector health and identity reviews;
   - global search, so any interface's history is two steps from the search box.
+- **Made for a laptop's window.** The page of a device or an interface opens with its state, its figures and its graphs; the rest is in parts that open. No list of devices, interfaces or circuits scrolls sideways at 1265 pixels.
 - **SmokePing-style latency graphs.** The graph plots every probe's round-trip time as a dot (the "smoke"), the median as a line for each collector, and loss as bars. A ping strip for each collector shows at a glance when a device did not answer. A person can choose a plainer line, or steps of colour.
-- **Traffic graphs** of utilization, packets, and errors, with an optional capacity line, or one for each direction when they differ.
+- **Traffic graphs** of traffic, utilization, packets, errors, and dropped packets, with an optional capacity line, or one for each direction when they differ.
 - **Small graphs side by side,** one for each interface of a device. Point at one to read its traffic and errors at that time.
 - **Pictures of a graph** through the browser's own Save image as and Copy image.
 - **Ranges from 1 hour to 400 days**, or any custom range, in the master time zone. The page states the resolution and any point cap.

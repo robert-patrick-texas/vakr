@@ -3,6 +3,7 @@
  * E.58 #7).
  *
  * A time that is not known is said to be not known. It is never made up from another one.
+ * `ports.ts` has the words of a port.
  *
  * @example
  * ```ts
@@ -11,22 +12,8 @@
  *
  * @packageDocumentation
  */
-import type { LatencyView, LinkView } from '#lib/api/types.ts';
-import { age, formatInstant } from './time.ts';
-
-/**
- * A short time: the clock, with the date where it is another day.
- *
- * @param iso - UTC ISO 8601 time.
- * @param zone - The display zone.
- * @param now - The time now.
- * @returns Such as `09:18`, or `2026-12-23 21:40`.
- */
-export function shortTime(iso: string | Date, zone: string, now: Date): string {
-	const text = formatInstant(iso, zone);
-	const today = formatInstant(now, zone).slice(0, 10);
-	return text.startsWith(today) ? text.slice(11, 16) : text.slice(0, 16);
-}
+import type { LatencyView } from '#lib/api/types.ts';
+import { age, shortInstant } from './time.ts';
 
 /**
  * Say since when, and how long that is.
@@ -39,7 +26,7 @@ export function shortTime(iso: string | Date, zone: string, now: Date): string {
 export function sinceWords(iso: string | null, zone: string, now: Date): string | null {
 	if (iso === null) return null;
 	const seconds = (now.getTime() - Date.parse(iso)) / 1000;
-	return `since ${shortTime(iso, zone, now)}, ${age(Math.max(0, seconds))}`;
+	return `since ${shortInstant(iso, zone, now, true)}, ${age(Math.max(0, seconds))}`;
 }
 
 /** The last answer that the graph's window holds. */
@@ -84,24 +71,7 @@ export function downWords(
 	const began = sinceWords(since, zone, now) ?? 'since when is not known';
 	if (last === undefined) return began;
 	const answer = last
-		? `last answer ${last.exact ? '' : 'about '}${shortTime(last.at, zone, now)}`
+		? `last answer ${last.exact ? '' : 'about '}${shortInstant(last.at, zone, now, true)}`
 		: 'no answer in the window shown';
 	return `${began}; ${answer}`;
-}
-
-/**
- * Say what is known of a port that is not up: since when, the last traffic, and the reason.
- *
- * @param link - The API's state of the port.
- * @param zone - The display zone.
- * @param now - The time now.
- * @returns Such as `since 09:18, 42 min; last traffic 09:17`; null for a port that is up.
- */
-export function portTimes(link: LinkView, zone: string, now: Date): string | null {
-	if (link.word === 'Up') return null;
-	const traffic = link.last_traffic_at
-		? `last traffic ${shortTime(link.last_traffic_at, zone, now)}`
-		: null;
-	const words = [sinceWords(link.since, zone, now), traffic, link.reason].filter(Boolean);
-	return words.length > 0 ? words.join('; ') : null;
 }

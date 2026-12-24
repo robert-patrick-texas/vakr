@@ -9,10 +9,11 @@ graph cards (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11; E.45).
   first, optionally only those not yet classified (META-013); the Ignored
   interfaces load when asked for, in pages of 25. Each row shows its
   `ifIndex`, for display only (E.45 #22). An admin ticks rows, or all
-  shown in a section, and changes their tier in one step (E.45 #20). An
-  operator or an admin types numbers in the Order column of any section
-  and saves them in one step (E.49 #14), unless somebody else changed them since the typing
-  began (E.59 #14); a viewer sees no Order column.
+  shown in a section, and changes their tier in one step (E.45 #20); that panel shows from the
+  first tick and then stays (E.59 #11). For an operator or an admin, **Order** opens a column of
+  number boxes in every section with the panel that saves them in one step (E.49 #14, E.59 #14),
+  unless somebody else changed them since the typing began. Closed, it keeps what was typed and
+  says how many are not saved. A viewer sees no Order.
 - Graph view: one compact traffic card per interface, in the same order
   (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
   page, each loading its graph only when it scrolls into view. Ignored
@@ -22,6 +23,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
+	import { holdInPlace } from '#lib/a11y/hold.ts';
 	import { canSetOrder, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import InterfaceOrderActions from '#lib/inventory/InterfaceOrderActions.svelte';
@@ -57,9 +59,13 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	const cards = new CursorTrail();
 	const admin = $derived(isAdmin());
 	let selected = $state<string[]>([]);
+	/** Whether a row was ever ticked: from then on the panel stays (E.55 #16). */
+	let used = $state(false);
 	const labels: Record<string, string> = {};
 	const orderer = $derived(canSetOrder());
+	let ordering = $state(false);
 	let numbers = $state<Record<string, string>>({});
+	const unsaved = $derived(Object.keys(numbers).length);
 	/** The number of every row shown since the typing began, which the change names (E.59 #14). */
 	let seen = $state<Record<string, number | null>>({});
 
@@ -69,10 +75,21 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		numbers = { ...numbers, [row.ref.interface_id]: text };
 	}
 
-	function select(row: InterfaceListRow, on: boolean): void {
-		const id = row.ref.interface_id;
-		labels[id] = row.ref.name;
-		selected = on ? [...new Set([...selected, id])] : selected.filter((s) => s !== id);
+	/**
+	 * Tick or clear rows. The panel that the first tick opens moves no row away.
+	 *
+	 * @param some - The rows.
+	 * @param on - Ticked or not.
+	 * @param box - The box that changed: a browser may give a clicked box no focus.
+	 */
+	function select(some: InterfaceListRow[], on: boolean, box: HTMLInputElement): void {
+		for (const { ref } of some) labels[ref.interface_id] = ref.name;
+		const ids = some.map((r) => r.ref.interface_id);
+		void holdInPlace(box, () => {
+			used = true;
+			const others = selected.filter((s) => !ids.includes(s));
+			selected = on ? [...others, ...ids] : others;
+		});
 	}
 	const allOf = (rows: InterfaceListRow[]) =>
 		rows.length > 0 && rows.every((r) => selected.includes(r.ref.interface_id));
@@ -116,42 +133,59 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 				type="checkbox"
 				checked={allOf(rows)}
 				disabled={rows.length === 0}
-				onchange={(e) => rows.forEach((r) => select(r, e.currentTarget.checked))}
+				onchange={(e) => select(rows, e.currentTarget.checked, e.currentTarget)}
 			/>
 			Select all {rows.length}
 			{caption.toLowerCase()} shown
 		</label>
 	{/if}
-	<InterfaceTable
-		{caption}
-		hideCaption
-		{rows}
-		showIfIndex
-		{selected}
-		onSelect={admin ? select : undefined}
-		{numbers}
-		onNumber={orderer ? number : undefined}
-	/>
+	<!-- A table keeps the columns that it was built with. -->
+	{#key ordering}
+		<InterfaceTable
+			{caption}
+			hideCaption
+			{rows}
+			showIfIndex
+			{selected}
+			onSelect={admin ? (row, on, box) => select([row], on, box) : undefined}
+			{numbers}
+			onNumber={orderer && ordering ? number : undefined}
+		/>
+	{/key}
 {/snippet}
 
 {#if view === 'table'}
-	{#if admin}
+	{#if admin && used}
 		<InterfaceTierActions {deviceId} {selected} {labels} {shown} onClear={() => (selected = [])} />
 	{/if}
-	{#if orderer}
-		<InterfaceOrderActions
-			{deviceId}
-			{numbers}
-			{seen}
-			{labels}
-			onDone={() => {
-				numbers = {};
-				seen = {};
-			}}
-			onStale={(now) => (seen = numbersSeen(now))}
-		/>
-	{/if}
-	<h3>Primary interfaces</h3>
+	<div class="row head">
+		<h3>Primary interfaces</h3>
+		{#if orderer}
+			<button
+				type="button"
+				aria-expanded={ordering}
+				aria-controls="order-panel"
+				onclick={() => (ordering = !ordering)}
+			>
+				Order{!ordering && unsaved > 0 ? ` (${unsaved} not saved)` : ''}
+			</button>
+		{/if}
+	</div>
+	<div id="order-panel" hidden={!ordering}>
+		{#if orderer}
+			<InterfaceOrderActions
+				{deviceId}
+				{numbers}
+				{seen}
+				{labels}
+				onDone={() => {
+					numbers = {};
+					seen = {};
+				}}
+				onStale={(now) => (seen = numbersSeen(now))}
+			/>
+		{/if}
+	</div>
 	<PageStatus
 		state={pageState(primary, { isEmpty })}
 		label="Primary interfaces"
@@ -249,6 +283,12 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 {/if}
 
 <style>
+	.head h3 {
+		margin: 0.4rem 0;
+	}
+	.head button {
+		padding: 0.2rem 0.6rem;
+	}
 	.all {
 		display: inline-flex;
 		gap: 0.3rem;

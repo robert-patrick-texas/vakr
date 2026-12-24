@@ -27,12 +27,11 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 		kind: GraphKind;
 		params: GraphParams;
 		title: string;
+		/** Of the drawing; for the errors, of both graphs. */
 		height?: number;
-		/** The height of the graph of dropped packets, under the errors. */
-		dropsHeight?: number;
 	}
 
-	const { interfaceId, kind, params, title, height = 190, dropsHeight }: Props = $props();
+	const { interfaceId, kind, params, title, height = 190 }: Props = $props();
 	let references = $state(false);
 	const query = createQuery(() => interfaceGraphQuery(interfaceId, kind, params));
 	const shown = $derived(
@@ -72,7 +71,7 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 		{#snippet children(view)}
 			{#if view.available}
 				{#if kind === 'errors'}
-					<ErrorsChart {view} {height} {dropsHeight} />
+					<ErrorsChart {view} {height} />
 				{:else}
 					<TimeSeriesChart {view} {height} showReferences={references} name={title} />
 				{/if}

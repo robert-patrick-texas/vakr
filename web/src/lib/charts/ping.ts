@@ -223,10 +223,12 @@ function stepPhrases(input: StripInput, step: string, timed: boolean): string[] 
  * Say what a strip shows, in the words that its points can carry.
  *
  * @param input - The strip.
- * @param whole - Everything, for a screen reader; else the line above the strips.
+ * @param room - `whole` is everything, for a screen reader; `line` is for the line above the strips;
+ *   `first` is the worst state alone, for a line that several strips share.
  * @returns Such as `No answer 13:50 to 13:52.`, or `Lost probes in 3 steps of 10 min.`
  */
-export function stripWords(input: StripInput, whole: boolean): string {
+export function stripWords(input: StripInput, room: 'whole' | 'line' | 'first'): string {
+	const whole = room === 'whole';
 	const { loss, stretches, zone, end, live } = input;
 	const step = stepText(loss);
 	const plain = pingWords(stretches, zone, end, whole ? 5 : 1, live);
@@ -236,7 +238,8 @@ export function stripWords(input: StripInput, whole: boolean): string {
 	// The line has room for lost probes beside no answer, and says the length of a step once.
 	const again = (phrase: string) =>
 		first.endsWith(` of ${step}`) ? phrase.replace(` of ${step}`, '') : phrase;
-	const more = whole ? rest : rest.filter((r) => r.startsWith(STEP_WORDS.some)).map(again);
+	const lost = room === 'line' ? rest.filter((r) => r.startsWith(STEP_WORDS.some)) : [];
+	const more = whole ? rest : lost.map(again);
 	const text = [first, ...more].join('; ');
 	return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }

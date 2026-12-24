@@ -1,6 +1,7 @@
 <!--
 @component
-A few ways to draw one thing, as a group of buttons with the chosen one pressed (Appendix E.58).
+A few ways to draw one thing, as a group of buttons with the chosen one pressed (Appendix E.58, E.59 #2).
+The page keeps the choice (`state/choice.ts`).
 
 Example: `<ViewSwitch label="View" choices={[['three', 'Three graphs']]} value={view} onChoose={set} />`
 -->

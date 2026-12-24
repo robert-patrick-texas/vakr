@@ -1,7 +1,8 @@
 <!--
 @component
 Interface rows as 12.5 lists them, two values to a cell, so that no laptop scrolls the table
-sideways: names and marks, state, rates, use, packets, errors, capacity, addresses, and age
+sideways: names and marks, state, rates, use, packets, errors above dropped packets, capacity,
+addresses, and age
 (UI-002, UI-006, E.59 #1). `InterfaceLines` is the same list with one line to a row.
 
 The rows come in the API's order: High priority first, then Primary
@@ -36,6 +37,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
+	import ErrorsCell from './ErrorsCell.svelte';
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
@@ -136,26 +138,26 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 {#snippet ifIndex(r: InterfaceListRow)}{r.if_index ?? '—'}{/snippet}
 {#snippet state(r: InterfaceListRow)}<PortCell current={r.current} />{/snippet}
 {#snippet pair(inbound: Reading, outbound: Reading)}
-	<div><ValueText reading={inbound} side="in" /></div>
-	<div><ValueText reading={outbound} side="out" /></div>
+	<div><ValueText reading={inbound} side="in" agedRow /></div>
+	<div><ValueText reading={outbound} side="out" agedRow /></div>
 {/snippet}
 {#snippet traffic(r: InterfaceListRow)}{@render pair(
 		r.current.in_rate,
 		r.current.out_rate
 	)}{/snippet}
 {#snippet use(r: InterfaceListRow)}
-	<div><UsePercent reading={r.current.in_util} side="in" /></div>
-	<div><UsePercent reading={r.current.out_util} side="out" /></div>
+	<div><UsePercent reading={r.current.in_util} side="in" agedRow /></div>
+	<div><UsePercent reading={r.current.out_util} side="out" agedRow /></div>
 {/snippet}
 {#snippet packets(r: InterfaceListRow)}{@render pair(r.current.in_pps, r.current.out_pps)}{/snippet}
-{#snippet errors(r: InterfaceListRow)}<ValueText reading={r.current.errors} />{/snippet}
+{#snippet errors(r: InterfaceListRow)}<ErrorsCell current={r.current} />{/snippet}
 {#snippet capacity(r: InterfaceListRow)}<CapacityCell current={r.current} />{/snippet}
 {#snippet addresses(r: InterfaceListRow)}
 	<div class="mono small addresses">{r.addresses.join(', ') || '—'}</div>
 	{#if !showIfIndex}<div class="small muted">ifIndex {r.if_index ?? '—'}</div>{/if}
 {/snippet}
 {#snippet age(r: InterfaceListRow)}
-	<ValueText reading={r.current.age} />
+	<div class="age"><ValueText reading={r.current.age} /></div>
 	<div class="small">{r.current.lifecycle}</div>
 {/snippet}
 
@@ -190,7 +192,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		...(kiosk
 			? []
 			: [{ id: 'packets', header: 'Packets', under: 'in / out', cell: packets, numeric: true }]),
-		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
+		{ id: 'errors', header: 'Errors', under: 'Drops', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
 		...(compact || graph || kiosk
 			? []
@@ -219,6 +221,10 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	}
 	/* The name and its marks keep one line: the columns with a second value give way first. */
 	.name {
+		white-space: nowrap;
+	}
+	/* "(stale)" stands beside the age, and speaks for the whole row (E.59 #16). */
+	.age {
 		white-space: nowrap;
 	}
 	.order {

@@ -72,7 +72,11 @@ test('E.58 #13, WEB-T08: the slider holds a moment, says every graph, and Now le
 	await page.getByRole('button', { name: '1h', exact: true }).click();
 	await expect(page.getByTestId('moment').first()).toHaveText('Newest values');
 	// The bar stays in sight while the page scrolls.
-	await page.locator('.timeline').scrollIntoViewIfNeeded();
+	await page.setViewportSize({ width: 1400, height: 360 });
+	await page.locator('.timeline').evaluate((e) => {
+		scrollTo(0, scrollY + e.getBoundingClientRect().top); // the last graph, at the very top
+	});
+	await expect(page.locator('.timeline')).toBeInViewport();
 	await expect(slider).toBeInViewport();
 });
 

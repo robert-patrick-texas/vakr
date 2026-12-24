@@ -30,6 +30,8 @@ Example: `<PortState link={row.current.link} pair={row.current.state} {zone} />`
 		none: ['', '']
 	};
 	const look = $derived(LOOK[link.level]);
+	/** Nobody knows an Unknown port's state, which is not the same as a port that a person shut. */
+	const sign = $derived(link.word === 'Unknown' ? '?' : look[1]);
 	const words = $derived.by(() => {
 		const now = new Date();
 		if (link.word === 'Up') return [];
@@ -45,7 +47,7 @@ Example: `<PortState link={row.current.link} pair={row.current.state} {zone} />`
 		<span class="word">{link.word}</span>
 	{:else}
 		<span class={['word t-badge', look[0]]}>
-			<span aria-hidden="true">{look[1]}</span>
+			<span aria-hidden="true">{sign}</span>
 			{link.word}
 		</span>
 	{/if}

@@ -38,7 +38,7 @@ test('UI-014: without telemetry, devices are Unknown, never Down, and graphs say
 	);
 	const port = page.getByTestId('port-state');
 	await expect(port).toHaveAttribute('data-level', 'neutral');
-	await expect(port).toContainText(/Unknown\s+\S/); // with the reason, and never Down
+	await expect(port).toContainText(/\?\s*Unknown\s+\S/); // with the reason, and never Down
 	await expect(page.locator('[data-figure="In"] .value')).toHaveText('—');
 });
 

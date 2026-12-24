@@ -13,7 +13,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
 	import { canAnnotate, isAdmin } from '#lib/api/session.svelte.ts';
-	import type { InterfaceDetail } from '#lib/api/types.ts';
+	import type { InterfaceDetail, LinkView } from '#lib/api/types.ts';
 	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
 	import { TIERS, markerWord } from '#lib/format/tiers.ts';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
@@ -26,13 +26,23 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		detail: InterfaceDetail;
 		interfaceId: string;
 		zone: string;
+		/** The list that the person came from, with its filters. */
+		back?: string | null;
 		/** Stands at the end of the actions. */
 		children?: Snippet;
 	}
 
-	const { detail, interfaceId, zone, children }: Props = $props();
+	const { detail, interfaceId, zone, back = null, children }: Props = $props();
 	const i = $derived(detail.interface);
 	const current = $derived(detail.current?.current ?? null);
+	/** With no current values the state is not known, and the API says why. */
+	const unread = $derived<LinkView>({
+		word: 'Unknown',
+		level: 'neutral',
+		since: null,
+		last_traffic_at: null,
+		reason: detail.telemetry.reason ?? 'no current values'
+	});
 	const marks = $derived(
 		detail.current?.ref.markers.map(markerWord) ?? [
 			TIERS[i.interest],
@@ -51,7 +61,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			<a href={deviceHref(i.device_id)}>{detail.current?.ref.device ?? 'Device'}</a> ›
 			{i.if_name || i.if_descr}
 		</h1>
-		{#if current}<PortState link={current.link} pair={current.state} {zone} />{/if}
+		<PortState link={current?.link ?? unread} pair={current?.state ?? null} {zone} />
 		{#each marks as m (m)}<span class="mark t-badge">{m}</span>{/each}
 		{#if i.if_alias}<span class="alias">{i.if_alias}</span>{/if}
 		<div class="actions">
@@ -83,6 +93,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		</div>
 	</div>
 	<p class="second" data-testid="interface-line">
+		{#if back}<a href={back}>← Back to the list</a>{/if}
 		{#if i.carrier || i.carrier_circuit_id}
 			<span>
 				{#if i.carrier}<a href={interfacesHref({ carrier: i.carrier })}>{i.carrier}</a>{/if}

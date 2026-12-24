@@ -81,9 +81,14 @@ test('E.58 #13, WEB-T08: the slider holds a moment, says every graph, and Now le
 	])
 		await expect(slider).toHaveAttribute('aria-valuetext', words);
 	const held = await page.getByTestId('moment').first().textContent();
+	expect(held).not.toBe('Newest values');
 	await page.mouse.move(5, 300); // the pointer elsewhere does not let it go
 	await expect(page.getByTestId('moment').first()).toHaveText(held ?? '');
 	await page.getByRole('button', { name: 'Now', exact: true }).click();
+	await expect(page.getByTestId('moment').first()).toHaveText('Newest values');
+	// A moment that the next range does not hold is let go.
+	await slider.press('Home');
+	await page.getByRole('button', { name: '1h', exact: true }).click();
 	await expect(page.getByTestId('moment').first()).toHaveText('Newest values');
 	// The bar stays in sight while the page scrolls.
 	await page.locator('[data-graph="packets"]').scrollIntoViewIfNeeded();

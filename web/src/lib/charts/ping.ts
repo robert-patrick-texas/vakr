@@ -128,19 +128,21 @@ export function clock(at: number, zone: string, now: number): string {
  * @param zone - The display zone.
  * @param end - The end of the window, in Unix seconds.
  * @param most - How many stretches to name, the newest ones.
+ * @param live - The window ends now, so a stretch that reaches its end still lasts.
  * @returns Such as `No answer 13:50 to 13:52.` or `Every poll answered.`
  */
 export function pingWords(
 	stretches: readonly Stretch[],
 	zone: string,
 	end: number,
-	most: number
+	most: number,
+	live = true
 ): string {
 	const other = stretches.filter((s) => s.state !== 'answered');
 	if (stretches.length === 0 || stretches.every((s) => s.state === 'unmeasured'))
 		return 'Not measured in this window.';
 	if (other.length === 0) return 'Every poll answered.';
-	const lasting = stretches.at(-1);
+	const lasting = live ? stretches.at(-1) : undefined;
 	const named = other.slice(-most).map((s) => {
 		const word = PING_WORDS[s.state];
 		const from = clock(s.start, zone, end);

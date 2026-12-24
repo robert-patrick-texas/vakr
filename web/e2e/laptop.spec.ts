@@ -77,6 +77,12 @@ const PAGES: LaptopPage[] = [
 		]
 	},
 	{
+		name: 'an interface opened from a list',
+		path: () =>
+			`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three&from=%2Finterfaces`,
+		bands: [{ what: 'the errors graph', find: graph('errors'), to: 640 }]
+	},
+	{
 		name: 'an interface with one graph',
 		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=one`,
 		bands: [{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300, to: 520 }]

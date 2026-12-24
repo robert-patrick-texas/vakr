@@ -69,18 +69,20 @@ export function lastAnswer(view: LatencyView | undefined): LastAnswer | null {
  * Say when a device that is down began to be, and when it last answered.
  *
  * @param since - `status_since` of the device's row.
- * @param last - The last answer in the window.
+ * @param last - The last answer in the window; null when the window has none. Left out while the
+ * graph loads, and for a window that ended in the past, which says nothing of the last answer.
  * @param zone - The display zone.
  * @param now - The time now.
  * @returns Such as `since 09:18, 42 min; last answer about 09:16`.
  */
 export function downWords(
 	since: string | null,
-	last: LastAnswer | null,
+	last: LastAnswer | null | undefined,
 	zone: string,
 	now: Date
 ): string {
 	const began = sinceWords(since, zone, now) ?? 'since when is not known';
+	if (last === undefined) return began;
 	const answer = last
 		? `last answer ${last.exact ? '' : 'about '}${shortTime(last.at, zone, now)}`
 		: 'no answer in the window shown';

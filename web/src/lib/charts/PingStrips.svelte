@@ -24,6 +24,7 @@ Example: `<PingStrips view={answer} {zone} />`
 	const { view, zone }: Props = $props();
 	const id = $props.id();
 	const span = $derived(timeSpan(view.window));
+	const live = $derived(view.window.preset !== null);
 	const strips = $derived(
 		view.positions.map((p) => ({
 			key: p.collector_id,
@@ -77,7 +78,7 @@ Example: `<PingStrips view={answer} {zone} />`
 			{#each strips as s (s.key)}
 				<span>
 					{#if strips.length > 1}<b>{s.name}:</b>{/if}
-					{pingWords(s.stretches, zone, span[1], 1)}
+					{pingWords(s.stretches, zone, span[1], 1, live)}
 				</span>
 			{/each}
 		</p>
@@ -94,7 +95,7 @@ Example: `<PingStrips view={answer} {zone} />`
 			name={s.name}
 			{span}
 			lossAxis
-			words="Ping from {s.name}. {pingWords(s.stretches, zone, span[1], 5)}"
+			words="Ping from {s.name}. {pingWords(s.stretches, zone, span[1], 5, live)}"
 		>
 			{#each s.stretches as part (part.start)}
 				{@render bar(part.state, placeOf(part.start, span) ?? '0', width(part))}

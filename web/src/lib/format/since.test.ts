@@ -63,6 +63,7 @@ describe('E.58 #7: since when', () => {
 		expect(downWords(null, { ...last, exact: false }, ZONE, NOW)).toBe(
 			'since when is not known; last answer about 09:16'
 		);
+		expect(downWords(null, undefined, ZONE, NOW)).toBe('since when is not known');
 		expect(downWords(null, null, ZONE, NOW)).toBe(
 			'since when is not known; no answer in the window shown'
 		);

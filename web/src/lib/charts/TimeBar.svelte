@@ -35,6 +35,13 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 	const index = $derived(at === null ? last : nearest(times, at));
 	const pinned = $derived(cursor?.pinned ?? null);
 	const moment = $derived(times[index]);
+
+	$effect(() => {
+		const [first, end] = [times[0], times.at(-1)];
+		if (pinned === null || first === undefined || end === undefined) return;
+		// Another range, or a window that moved on: no graph shows the moment any more.
+		if (pinned < first || pinned > end) cursor?.pin(null);
+	});
 	const time = $derived(moment === undefined ? '—' : formatInstant(new Date(moment * 1000), zone));
 </script>
 

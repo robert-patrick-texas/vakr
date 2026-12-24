@@ -5,11 +5,12 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import type { GraphView, PositionLatency } from '#lib/api/types.ts';
+import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
 import { PageCursor, nearest } from '#lib/state/page-cursor.svelte.ts';
 import { nearestSample } from './page-graph.ts';
 import { peakUse } from './peak.ts';
 import { placeOf } from './plot-area.ts';
+import { formatValue, sharedBands } from './series.ts';
 import { delayCells, shadeOf, shadeScale } from './shades.ts';
 
 const T = (second: number) => new Date(second * 1000).toISOString();
@@ -99,5 +100,34 @@ describe('E.58 #12: the largest use', () => {
 	it('is nothing without a value, and not 0', () => {
 		expect(peakUse(view([null], [null], null))).toBeNull();
 		expect(peakUse(undefined)).toBeNull();
+	});
+});
+
+describe('E.58 #10: the quality markers of a page, once', () => {
+	const marked = (label: string, kinds: ('gap' | 'over_capacity')[]) =>
+		({
+			label,
+			markers: kinds.map((kind, i) => ({ kind, start: T(i), end: T(i + 1), text: kind }))
+		}) as unknown as Series;
+
+	it('joins what all series share, and names the one direction that is alone', () => {
+		const traffic = { title: 'Traffic', series: [marked('In', ['gap']), marked('Out', ['gap'])] };
+		const use = {
+			title: 'Use',
+			series: [marked('In', ['gap']), marked('Out', ['gap', 'over_capacity'])]
+		};
+		expect(sharedBands([traffic, use]).map((b) => [b.kind, b.of])).toEqual([
+			['gap', ['Traffic', 'Use']],
+			['over_capacity', ['Use: Out']]
+		]);
+	});
+
+	it('names the series where the page has one graph', () => {
+		const delay = { title: 'Delay', series: [marked('Median', ['gap']), marked('Loss', [])] };
+		expect(sharedBands([delay]).map((b) => b.of)).toEqual([['Median']]);
+	});
+
+	it('writes a measured zero plainly', () => {
+		expect([formatValue(0, '%'), formatValue(0.0004, '%')]).toEqual(['0 %', '0.000 %']);
 	});
 });

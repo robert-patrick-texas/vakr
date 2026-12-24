@@ -16,7 +16,7 @@ Example: `<PortState link={row.current.link} pair={row.current.state} {zone} />`
 	interface Props {
 		link: LinkView;
 		/** The admin and oper state, such as `up/down`. */
-		pair: Reading;
+		pair: Reading | null;
 		zone: string;
 	}
 
@@ -49,7 +49,7 @@ Example: `<PortState link={row.current.link} pair={row.current.state} {zone} />`
 			{link.word}
 		</span>
 	{/if}
-	<span class="muted">{pair.text}</span>
+	{#if pair && pair.value !== null}<span class="muted">{pair.text}</span>{/if}
 	{#if words.length > 0}<span class="more">{words.join('; ')}</span>{/if}
 </span>
 

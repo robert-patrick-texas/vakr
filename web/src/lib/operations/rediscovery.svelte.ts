@@ -19,6 +19,7 @@
  *
  * @packageDocumentation
  */
+import { untrack } from 'svelte';
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { announce } from '#lib/a11y/announce.svelte.ts';
 import { api, unwrap } from '#lib/api/client.ts';
@@ -93,6 +94,10 @@ export class Rediscovery {
 			},
 			onError: this.#refused
 		}));
+		$effect(() => {
+			deviceId();
+			untrack(this.#forget); // the page went on to another device
+		});
 		$effect(() => this.#watch());
 	}
 
@@ -138,6 +143,13 @@ export class Rediscovery {
 	/** Take the queued rediscovery back. */
 	cancel = (): void => {
 		if (this.op) this.#cancel.mutate(this.op.id);
+	};
+
+	#forget = (): void => {
+		this.refusal = null;
+		this.#followId = null;
+		this.#seenActive = false;
+		this.#active = false;
 	};
 
 	#follow = (answer: OperationOut): void => {

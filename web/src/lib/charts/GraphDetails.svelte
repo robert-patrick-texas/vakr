@@ -40,7 +40,7 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 	import { formatInstant, zoneLabel } from '#lib/format/time.ts';
 	import { scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { MARKER_LETTER } from './uplot-options.ts';
-	import { formatValue, markerBands, resolutionText, summarize, unitOf } from './series.ts';
+	import { formatValue, resolutionText, sharedBands, summarize, unitOf } from './series.ts';
 
 	interface Props {
 		graphs: GraphNumbers[];
@@ -69,18 +69,7 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 	const capped = $derived(graphs.some((g) => g.truncated || g.series.some((s) => s.truncated)));
 	const notes = $derived([...new Set(graphs.flatMap((g) => g.notes ?? []))]);
 	const exported = $derived(graphs.filter((g) => (g.exports ?? []).length > 0));
-	/** Each marked stretch once, with the graphs or the series that have it. */
-	const bands = $derived.by(() => {
-		const found = graphs.flatMap((g) =>
-			markerBands(g.series).map((b) => ({ ...b, series: several ? g.title : b.series }))
-		);
-		const same = Map.groupBy(found, (b) => JSON.stringify([b.start, b.end, b.kind, b.text]));
-		return [...same.values()]
-			.flatMap(([first, ...rest]) =>
-				first ? [{ ...first, of: [...new Set([first, ...rest].map((b) => b.series))] }] : []
-			)
-			.sort((a, b) => a.start - b.start);
-	});
+	const bands = $derived(sharedBands(graphs));
 </script>
 
 {#if window}

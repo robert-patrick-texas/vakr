@@ -150,11 +150,12 @@ came from a list.
 
 <svelte:head><title>{query.data?.interface.if_name ?? 'Interface'} · vakr</title></svelte:head>
 
-{#if back}<p class="back"><a href={back}>← Back to the list</a></p>{/if}
+<!-- Once the interface shows, the link stands in its own lines and takes none of the graphs' room. -->
+{#if back && !query.data}<p class="back"><a href={back}>← Back to the list</a></p>{/if}
 <PageStatus state={shown} label="Interface">
 	{#snippet children(d)}
 		{const c = $derived(d.current?.current ?? null)}
-		<InterfaceHead detail={d} interfaceId={id} {zone}>
+		<InterfaceHead detail={d} interfaceId={id} {zone} {back}>
 			<ViewSwitch
 				label="View"
 				choices={VIEWS}

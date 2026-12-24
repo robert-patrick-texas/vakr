@@ -105,6 +105,45 @@ export function markerBands(series: readonly Series[]): Band[] {
 	return bands.sort((a, b) => a.start - b.start || a.series.localeCompare(b.series));
 }
 
+/** A graph's name and its series, for the markers that several graphs share. */
+export interface NamedSeries {
+	title: string;
+	series: Series[];
+}
+
+/** A marked stretch once, with the names of all that have it. */
+export type SharedBand = Omit<Band, 'series'> & { of: string[] };
+
+/**
+ * List each marked stretch of some graphs once (Appendix E.58 #10).
+ *
+ * A stretch that every series of a graph has goes by the graph's name. One that only a part of
+ * them has, such as use over the capacity in one direction, names those series.
+ *
+ * @param graphs - The graphs of a page.
+ * @returns The stretches, earliest first.
+ */
+export function sharedBands(graphs: readonly NamedSeries[]): SharedBand[] {
+	const several = graphs.length > 1;
+	const found = new Map<string, SharedBand>();
+	for (const { title, series } of graphs) {
+		const bands = Map.groupBy(markerBands(series), (b) =>
+			JSON.stringify([b.start, b.end, b.kind, b.text])
+		);
+		for (const [key, [first, ...rest]] of bands) {
+			if (!first) continue;
+			const names = [...new Set([first, ...rest].map((b) => b.series))];
+			const whole = names.length > 1 && names.length === series.length;
+			const all = several ? title : 'every series';
+			const of = whole ? [all] : several ? names.map((n) => `${title}: ${n}`) : names;
+			const { start, end, kind, text } = first;
+			const known = found.get(key)?.of ?? [];
+			found.set(key, { start, end, kind, text, of: [...known, ...of] });
+		}
+	}
+	return [...found.values()].sort((a, b) => a.start - b.start);
+}
+
 /** Tabular summary of one series (12.6, 12.8: exact values without the chart). */
 export interface Summary {
 	label: string;

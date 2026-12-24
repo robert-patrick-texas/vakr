@@ -75,6 +75,8 @@ when, and when it last answered.
 	const reach = createQuery(() => reachabilityQuery(id, params));
 	const zone = $derived(reach.data?.window.timezone ?? masterZone());
 	const times = $derived(delayTimes((reach.data?.positions ?? []).filter(hasReading)));
+	/** Only a window that ends now tells when the device last answered. */
+	const last = $derived(reach.data?.window.preset ? lastAnswer(reach.data) : undefined);
 	const shown = $derived(
 		pageState(query, {
 			partial: (d) => [
@@ -131,7 +133,7 @@ when, and when it last answered.
 
 <PageStatus state={shown} label="Device">
 	{#snippet children(d)}
-		<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(reach.data)} {zone} />
+		<DeviceHead detail={d} deviceId={id} {rediscovery} {last} {zone} />
 		{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
 		<FigureStrip label="Newest figures" figures={figures(d)} />
 

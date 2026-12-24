@@ -29,8 +29,8 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		detail: DeviceAnswer;
 		deviceId: string;
 		rediscovery: Rediscovery;
-		/** The last answer in the graph's window. */
-		last: LastAnswer | null;
+		/** The last answer in the graph's window; left out where the window does not end now. */
+		last: LastAnswer | null | undefined;
 		zone: string;
 	}
 

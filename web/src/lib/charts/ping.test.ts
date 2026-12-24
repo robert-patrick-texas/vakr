@@ -102,7 +102,10 @@ describe('E.58 #4: the words of a ping strip', () => {
 	});
 
 	it('says since when, for a stretch that still lasts', () => {
-		expect(words([0, 0, 0, 0, 0, 0, 100, 100, 100, 100])).toBe('No answer since 12:06.');
+		const values = [0, 0, 0, 0, 0, 0, 100, 100, 100, 100];
+		expect(words(values)).toBe('No answer since 12:06.');
+		const past = pingWords(pingStretches(loss(values), HOUR), 'UTC', S(10), 1, false);
+		expect(past).toBe('No answer 12:06 to 12:10.'); // the window ended long ago
 	});
 
 	it('says that all is well, and that nothing is known, in other words', () => {

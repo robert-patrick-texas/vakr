@@ -1,0 +1,74 @@
+/**
+ * What a list says of an interface under its name (12.5, E.59 #1).
+ *
+ * @example
+ * ```ts
+ * aboutInterface(row.ref); // 'ACME internet · ACME · ACME-1001'
+ * ```
+ *
+ * @packageDocumentation
+ */
+import type { InterfaceRef } from '#lib/api/types.ts';
+
+/** The orders of the traffic and use columns, for a head with a button for each (E.59 #9). */
+export const TRAFFIC_SORTS = [
+	{ key: 'traffic', label: 'Traffic', direction: 'descending', words: 'busiest first' },
+	{
+		key: 'traffic_in',
+		label: 'in',
+		name: 'Traffic in',
+		direction: 'descending',
+		words: 'busiest first'
+	},
+	{
+		key: 'traffic_out',
+		label: 'out',
+		name: 'Traffic out',
+		direction: 'descending',
+		words: 'busiest first'
+	}
+] as const;
+
+export const USE_SORTS = [
+	{ key: 'utilization', label: 'Use', direction: 'descending', words: 'fullest first' },
+	{
+		key: 'utilization_in',
+		label: 'in',
+		name: 'Use in',
+		direction: 'descending',
+		words: 'fullest first'
+	},
+	{
+		key: 'utilization_out',
+		label: 'out',
+		name: 'Use out',
+		direction: 'descending',
+		words: 'fullest first'
+	}
+] as const;
+
+/** The two orders of the interface's own column. */
+export const NAME_SORTS = [
+	{
+		key: 'priority',
+		label: 'Tier',
+		direction: 'ascending',
+		words: 'High priority first, then Primary'
+	},
+	{ key: 'name', label: 'Name', direction: 'ascending', words: 'A to Z' }
+] as const;
+
+/**
+ * The alias, the description where it says more, the carrier and its circuit.
+ *
+ * @param ref - The interface.
+ * @returns The parts it has, or an empty text.
+ */
+export function aboutInterface(
+	ref: Pick<InterfaceRef, 'name' | 'alias' | 'description' | 'carrier' | 'carrier_circuit_id'>
+): string {
+	const more = ref.description !== ref.name && ref.description !== ref.alias;
+	return [ref.alias, more ? ref.description : null, ref.carrier, ref.carrier_circuit_id]
+		.filter(Boolean)
+		.join(' · ');
+}

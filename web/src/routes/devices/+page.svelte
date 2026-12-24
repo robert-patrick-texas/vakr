@@ -11,8 +11,9 @@ link in the Model column, E.49 #2) is the same list with that filter (UI-009), n
 top. `/devices?hid=`, the address that hirdir links to, opens the device with that key
 (META-016). The list refreshes every 30 s in place. Operators and
 admins can select devices, on any page, and set their state at once (ADR-040); admins
-can also move them to a site or retire them (E.37). From the first selection the panel
-stays, so it says what a change did when that change empties the list (E.55 #16). With
+can also move them to a site or retire them (E.37). The panel shows from the first tick
+(E.59 #11) and then stays, so it says what a change did when that change empties the list
+(E.55 #16). With
 hirdir as the inventory source, it adds the devices; those take a state, but a move or a
 retirement is hirdir's (META-020).
 -->
@@ -20,6 +21,7 @@ retirement is hirdir's (META-020).
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
+	import { holdInPlace } from '#lib/a11y/hold.ts';
 	import { canSetState, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
 	import AddedThere from '#lib/inventory/AddedThere.svelte';
@@ -97,17 +99,19 @@ retirement is hirdir's (META-020).
 	const labels: Record<string, string> = {};
 
 	/**
-	 * Select or unselect one row.
+	 * Select or unselect rows. The panel that the first tick opens moves no row away.
 	 *
-	 * @param row - The row.
+	 * @param some - The rows.
 	 * @param on - Selected or not.
 	 */
-	function select(row: DeviceRow, on: boolean): void {
-		labels[row.device_id] = row.name;
-		used = true;
-		selected = on
-			? [...new Set([...selected, row.device_id])]
-			: selected.filter((s) => s !== row.device_id);
+	function select(some: DeviceRow[], on: boolean): void {
+		for (const row of some) labels[row.device_id] = row.name;
+		const ids = some.map((r) => r.device_id);
+		void holdInPlace(document.activeElement, () => {
+			used = true;
+			const others = selected.filter((s) => !ids.includes(s));
+			selected = on ? [...others, ...ids] : others;
+		});
 	}
 
 	/**
@@ -139,12 +143,19 @@ retirement is hirdir's (META-020).
 
 <svelte:head><title>Devices · vakr</title></svelte:head>
 
-<h1>Devices</h1>
-{#if isAdmin()}
-	{#if inventorySource()}<AddedThere places={false} />{:else}
-		<p><a href="/devices/new">Add a device</a></p>
+<div class="row head">
+	<h1>Devices</h1>
+	{#if query.data}
+		{const counts = $derived(query.data.counts)}
+		<p class="row counts" aria-label="Matching devices by bucket">
+			<span>Attention: <strong>{counts.attention}</strong></span>
+			<span>Active: <strong>{counts.active}</strong></span>
+			<span>Offline/Retired: <strong>{counts.offline}</strong></span>
+		</p>
 	{/if}
-{/if}
+	{#if isAdmin() && !inventorySource()}<a class="add" href="/devices/new">Add a device</a>{/if}
+</div>
+{#if isAdmin() && inventorySource()}<AddedThere places={false} />{/if}
 {#if browsing.length > 0}
 	<p class="notice t-message t-neutral" data-testid="browsing">
 		Browsing by {browsing.join(', ')}. <a href="/devices">Show all devices</a>
@@ -160,30 +171,20 @@ retirement is hirdir's (META-020).
 	onChange={apply}
 />
 <!-- Outside PageStatus, which shows no content for an empty list. -->
-{#if canSetState() && (rows.length > 0 || used)}
-	<BulkDevices
-		{rows}
-		{selected}
-		{labels}
-		admin={isAdmin()}
-		onSelectPage={(on) => rows.forEach((r) => select(r, on))}
-		onClear={() => (selected = [])}
-	/>
+{#if canSetState() && used}
+	<BulkDevices {rows} {selected} {labels} admin={isAdmin()} onClear={() => (selected = [])} />
 {/if}
 <PageStatus state={shown} label="Devices" emptyText="No device matches these filters.">
 	{#snippet children(d)}
-		<p class="row counts" aria-label="Matching devices by bucket">
-			<span>Attention: <strong>{d.counts.attention}</strong></span>
-			<span>Active: <strong>{d.counts.active}</strong></span>
-			<span>Offline/Retired: <strong>{d.counts.offline}</strong></span>
-		</p>
 		<DeviceTable
 			rows={d.rows}
+			hideCaption
 			sort={filters.sort ?? 'status'}
 			{compact}
 			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact, hardware)}
 			{selected}
-			onSelect={canSetState() ? select : undefined}
+			onSelect={canSetState() ? (row, on) => select([row], on) : undefined}
+			onSelectPage={(on) => select(d.rows, on)}
 			{hardware}
 		/>
 		<Pager
@@ -199,7 +200,14 @@ retirement is hirdir's (META-020).
 </PageStatus>
 
 <style>
+	.head {
+		margin-bottom: 0.4rem;
+	}
+	h1,
 	.counts {
-		margin: 0.3rem 0;
+		margin: 0;
+	}
+	.add {
+		margin-left: auto;
 	}
 </style>

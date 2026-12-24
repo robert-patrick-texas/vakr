@@ -49,6 +49,6 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 />
 <PageStatus state={shown} label="WAN circuits" emptyText="No interface is marked as a WAN circuit.">
 	{#snippet children(d)}
-		<WanTable rows={d.rows} position={d.position} />
+		<WanTable rows={d.rows} position={d.position} sort="utilization" />
 	{/snippet}
 </PageStatus>

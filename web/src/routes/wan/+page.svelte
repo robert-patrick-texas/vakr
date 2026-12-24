@@ -2,29 +2,37 @@
 @component
 WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-002, UI-008).
 
-Circuits are in name order, paged by the API (500 per page by default),
-filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
+The fullest circuit comes first, by the higher of in and out, unless another sort is chosen
+(E.59 #8). Paged by the API (100 per page), filterable by region, site, tag, group, and carrier,
+and refreshed every 30 s. Each row has a compact graph of its last 24 hours, read a group
+of rows at a time once the row is on screen (DASH-001, E.52).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { query as qs } from '#lib/links.ts';
+	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
-	import { wanQuery } from '#lib/query/reads.ts';
-	import { readInterfaceFilters } from '#lib/state/filters.ts';
+	import { wanQuery, type InterfaceQuery } from '#lib/query/reads.ts';
+	import { RecentGraphs } from '#lib/query/recent-graphs.svelte.ts';
+	import { readInterfaceFilters, toQuery } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
+	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
+	import RecentGraph from '#lib/components/RecentGraph.svelte';
 	import WanTable from '#lib/components/WanTable.svelte';
 
+	/** The page's own order: the higher of in and out, largest first. */
+	const FULLEST = 'utilization';
 	const options = filterOptions();
 	const trail = new CursorTrail();
-	const filters = $derived(readInterfaceFilters(page.url.searchParams));
+	const filters = $derived(readInterfaceFilters(page.url.searchParams, FULLEST));
 	const request = $derived({
+		sort: filters.sort,
 		region: filters.region,
 		site: filters.site,
 		tag: filters.tag,
@@ -41,6 +49,7 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 		)
 	);
 	const query = createQuery(() => wanQuery({ ...request, cursor: trail.cursor }));
+	const graphs = new RecentGraphs(() => (query.data?.rows ?? []).map((r) => r.ref.interface_id));
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,
@@ -50,27 +59,32 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]
 		})
 	);
+
+	/**
+	 * Write filters or an order to the URL, and start again at the first page.
+	 *
+	 * @param next - The filters and the order; what a circuit list does not take is left out.
+	 */
+	function apply(next: InterfaceQuery): void {
+		trail.reset();
+		const shared = Object.keys(request) as (keyof typeof request)[];
+		const q = toQuery(Object.fromEntries(shared.map((name) => [name, next[name]])), FULLEST);
+		void goto(`/wan${q ? `?${q}` : ''}`, { replace: true, reset: false });
+	}
 </script>
+
+{#snippet graph(row: InterfaceListRow)}<RecentGraph id={row.ref.interface_id} {graphs} />{/snippet}
 
 <svelte:head><title>WAN circuits · vakr</title></svelte:head>
 
-<h1>WAN circuits</h1>
+<div class="row head">
+	<h1>WAN circuits</h1>
+	{#if query.data}<span class="muted">
+			Current values from position {query.data.position}.
+		</span>{/if}
+</div>
 <AddressNotice read={request} />
-<InterfaceFilters
-	{filters}
-	options={options.value}
-	ranking
-	circuits
-	onChange={(f) => {
-		trail.reset();
-		const shared = Object.keys(request) as (keyof typeof request)[];
-		const q = qs(Object.fromEntries(shared.map((name) => [name, f[name]])));
-		void goto(`/wan${q}`, {
-			replace: true,
-			reset: false
-		});
-	}}
-/>
+<InterfaceFilters {filters} options={options.value} ranking circuits onChange={apply} />
 <PageStatus
 	state={shown}
 	label="WAN circuits"
@@ -79,7 +93,15 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 		: 'No interface is marked as a WAN circuit.'}
 >
 	{#snippet children(d)}
-		<WanTable rows={d.rows} position={d.position} />
+		<WanTable
+			rows={d.rows}
+			position={d.position}
+			hideCaption
+			sort={filters.sort}
+			onSort={(sort) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] })}
+			{graph}
+		/>
+		<MarksKey />
 		<Pager
 			page={d.page}
 			shown={d.rows.length}
@@ -91,3 +113,12 @@ filterable by region, site, tag, group, and carrier, and refreshed every 30 s.
 		/>
 	{/snippet}
 </PageStatus>
+
+<style>
+	.head {
+		margin-bottom: 0.4rem;
+	}
+	h1 {
+		margin: 0;
+	}
+</style>

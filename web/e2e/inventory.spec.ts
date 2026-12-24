@@ -13,7 +13,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test, moreFilters } from './support.ts';
 
 /**
  * Add a vakr tag to interfaces, or remove it, through the API (to put the seed back).
@@ -235,7 +235,7 @@ test('META-013: bulk tagging works through the interfaces not yet classified', a
 	await signIn(page);
 	await page.goto('/interfaces?unclassified=true&search=access2');
 	await settled(page);
-	await expect(page.getByLabel('Only not yet classified')).toBeChecked();
+	await expect((await moreFilters(page)).getByLabel('Only not yet classified')).toBeChecked();
 	await page.getByLabel('Select all 2 on this page').check();
 	await expect(page.getByTestId('bulk-status')).toContainText('2 selected');
 	// A refused tag names its box and the reason, and takes the focus (E.55 #20, #21).
@@ -278,6 +278,9 @@ test('SEC-006: operators see no edit controls', async ({ page }) => {
 	await page.goto('/interfaces');
 	await settled(page);
 	await expect(page.getByRole('heading', { name: 'Tag selected interfaces' })).toHaveCount(0);
+	// The panel shows from the first tick, and an operator has nothing to tick (E.59 #11).
+	await expect(page.getByRole('row')).not.toHaveCount(0);
+	await expect(page.getByRole('checkbox', { name: /^Select / })).toHaveCount(0);
 	await page.goto('/devices/new');
 	await expect(page.getByText('Only an admin can add devices.')).toBeVisible();
 });

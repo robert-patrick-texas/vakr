@@ -7,7 +7,8 @@ capacity in that direction (named with its source); errors rank by valid error
 deltas, with errors per million packets when known. Each row says how many
 samples it rests on, and a row with fewer than expected is marked partial
 in words, so incomplete coverage never looks exact (UI-015). Interfaces
-left out of the ranking are counted with the reason.
+left out of the ranking are counted with the reason. A rate stands under its percentage and
+a source may go under its capacity, so that two rankings fit a wall display (E.59 #1).
 
 Example: `<RankingTables kind="utilization" view={ranking} />`
 -->
@@ -35,7 +36,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 {/snippet}
 
 {#snippet capacity(way: string, bps: number, source: string)}
-	<div class="capacity">{way} {bitRate(bps)} <span class="muted">({source})</span></div>
+	<div><span class="value">{way} {bitRate(bps)}</span> <span class="muted">({source})</span></div>
 {/snippet}
 
 {#snippet subject(ref: { interface_id: string; device: string; name: string })}
@@ -62,10 +63,12 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 						<td class="num">{r.rank}</td>
 						<td>{@render subject(r.interface)}</td>
 						<td class="num">
-							{percent(r.in_p95_pct)} <span class="muted">{bitRate(r.in_p95_bps)}</span>
+							{percent(r.in_p95_pct)}
+							<div class="muted">{bitRate(r.in_p95_bps)}</div>
 						</td>
 						<td class="num">
-							{percent(r.out_p95_pct)} <span class="muted">{bitRate(r.out_p95_bps)}</span>
+							{percent(r.out_p95_pct)}
+							<div class="muted">{bitRate(r.out_p95_bps)}</div>
 						</td>
 						<td>
 							{#if r.in_capacity_bps === r.out_capacity_bps}
@@ -122,10 +125,14 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 {#each props.view.notes as note (note)}<p class="muted small">{note}</p>{/each}
 
 <style>
+	/* A long head goes on two lines: its column is as wide as its numbers. */
+	thead th {
+		white-space: normal;
+	}
 	.partial {
 		font-weight: 600;
 	}
-	.capacity,
+	.value,
 	td:first-child,
 	.num .muted {
 		white-space: nowrap;

@@ -16,6 +16,7 @@ screen (E.52).
 	import { pageState } from '#lib/state/page-state.ts';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import RecentGraph from '#lib/components/RecentGraph.svelte';
+	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
 
@@ -52,6 +53,7 @@ screen (E.52).
 			keep={{ from: '/high-priority' }}
 			{graph}
 		/>
+		<MarksKey />
 		<Pager
 			page={d.page}
 			shown={d.rows.length}

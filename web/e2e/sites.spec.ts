@@ -12,7 +12,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test, moreFilters } from './support.ts';
 
 /**
  * Add a device through the API.
@@ -186,7 +186,7 @@ test('E.44, META-025: Set state gives the selected devices one state', async ({
 	const status = page.getByTestId('bulk-devices-status');
 	await expect(status).toContainText('Set 2 device(s) to Ping; 0 had it already.');
 	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-a`) })).toContainText('Ping');
-	await page.getByLabel('Admin state').selectOption('ping');
+	await (await moreFilters(page)).getByLabel('Admin state').selectOption('ping');
 	await settled(page);
 	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-b`) })).toBeVisible();
 	await page.getByLabel('Select all 2 on this page').check();
@@ -287,8 +287,8 @@ test('SEC-006: operators see sites, and devices with Set state alone', async ({ 
 	await expect(page.getByRole('link', { name: /^Edit / })).toHaveCount(0);
 	await page.goto('/devices');
 	await settled(page);
+	await page.getByLabel('Select core1').check(); // a state is open to operators (ADR-040)
 	await expect(page.getByRole('heading', { name: 'Change selected devices' })).toBeVisible();
-	await expect(page.getByLabel('Select core1')).toBeVisible(); // a state is open to operators (ADR-040)
 	await expect(page.getByLabel('Set state')).toBeVisible();
 	await expect(page.getByLabel('Move to site')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /^Retire/ })).toHaveCount(0);

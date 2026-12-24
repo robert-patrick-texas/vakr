@@ -1,8 +1,9 @@
 <!--
 @component
-The interface list's controls (12.5): search; region, site, tag, group, carrier, WAN, interest, and
-lifecycle filters; retired interfaces; "not yet classified" (META-013, with `classify`); the
-position whose values are shown; page size.
+The interface list's controls (12.5), in one row (E.59 #10): search, site, tier, and **More
+filters**, which opens the rest: region, tag, group, the position whose values are shown, carrier,
+WAN, and lifecycle; retired interfaces; "not yet classified" (META-013, with `classify`); and page
+size.
 
 Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 -->
@@ -10,6 +11,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 	import { TIER_VALUES, TIERS } from '#lib/format/tiers.ts';
 	import type { InterfaceQuery } from '#lib/query/reads.ts';
 	import { PAGE_SIZES, type FilterOptions } from '#lib/state/filters.ts';
+	import MoreFilters from './MoreFilters.svelte';
 
 	interface Props {
 		filters: InterfaceQuery;
@@ -33,6 +35,15 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 	}: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let search = $state(filters.search ?? '');
+	let open = $state(false);
+	/** The filters in use that the row does not show. */
+	const used = $derived(
+		(
+			['region', 'tag', 'group', 'collector', 'carrier', 'lifecycle', 'include_retired'] as const
+		).filter((name) => filters[name]).length +
+			(!circuits && filters.wan !== undefined ? 1 : 0) +
+			(classify && filters.unclassified ? 1 : 0)
+	);
 	// The address follows a moment later: Enter in a box changes that field, then submits the form.
 	let chosen = $derived(filters);
 
@@ -47,6 +58,23 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 	}
 </script>
 
+{#snippet choice(
+	key: 'region' | 'site' | 'tag' | 'group' | 'collector',
+	text: string,
+	list: { id: string; name: string }[]
+)}
+	<label>
+		{text}
+		<select
+			value={filters[key] ?? ''}
+			onchange={(e) => set({ [key]: e.currentTarget.value || null })}
+		>
+			<option value="">{key === 'collector' ? 'Local collector' : 'Any'}</option>
+			{#each list as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+		</select>
+	</label>
+{/snippet}
+
 <form
 	class="filters"
 	aria-label="Interface filters"
@@ -55,54 +83,23 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 		set({ search: search.trim() });
 	}}
 >
-	{#if !ranking}
-		<div class="row">
+	<div class="row">
+		{#if !ranking}
 			<label>
-				Search name, alias, description, carrier, circuit
-				<input type="search" maxlength="256" bind:value={search} />
+				Search
+				<input
+					type="search"
+					maxlength="256"
+					placeholder="Name, alias, carrier, circuit…"
+					title="Device, name, alias, description, carrier, circuit or site"
+					bind:value={search}
+				/>
 			</label>
 			<button type="submit">Apply</button>
-		</div>
-	{/if}
-	<div class="row">
-		{#each [['region', 'Region', options.regions], ['site', 'Site', options.sites], ['tag', 'Tag', options.tags], ['group', 'Group', options.groups], ['collector', 'Values from', options.collectors]] as const as [key, text, list] (key)}
-			<label>
-				{text}
-				<select
-					value={filters[key] ?? ''}
-					onchange={(e) => set({ [key]: e.currentTarget.value || null })}
-				>
-					<option value="">{key === 'collector' ? 'Local collector' : 'Any'}</option>
-					{#each list as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
-				</select>
-			</label>
-		{/each}
-		<label>
-			Carrier
-			<input
-				value={filters.carrier ?? ''}
-				maxlength="256"
-				onchange={(e) => set({ carrier: e.currentTarget.value.trim() || null })}
-			/>
-		</label>
-		{#if !circuits}
-			<label>
-				WAN
-				<select
-					value={filters.wan === true ? 'true' : filters.wan === false ? 'false' : ''}
-					onchange={(e) => {
-						const v = e.currentTarget.value;
-						set({ wan: v === 'true' ? true : v === 'false' ? false : undefined });
-					}}
-				>
-					<option value="">Any</option>
-					<option value="true">WAN circuits only</option>
-					<option value="false">Not WAN circuits</option>
-				</select>
-			</label>
 		{/if}
+		{@render choice('site', 'Site', options.sites)}
 		<label>
-			Interest
+			Tier
 			<select
 				value={filters.interest ?? ''}
 				onchange={(e) =>
@@ -112,47 +109,80 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 				{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
 			</select>
 		</label>
-		<label>
-			Lifecycle
-			<select
-				value={filters.lifecycle ?? ''}
-				onchange={(e) =>
-					set({ lifecycle: (e.currentTarget.value || null) as InterfaceQuery['lifecycle'] })}
-			>
-				<option value="">Any but retired</option>
-				{#each ['active', 'inactive', 'stale', 'retired'] as l (l)}<option value={l}>
-						{l}
-					</option>{/each}
-			</select>
-		</label>
-		<label>
-			<input
-				type="checkbox"
-				checked={filters.include_retired}
-				onchange={(e) => set({ include_retired: e.currentTarget.checked })}
-			/> Include retired
-		</label>
-		{#if classify}
+		<MoreFilters {used} {open} onToggle={() => (open = !open)} />
+	</div>
+	{#if open}
+		<div class="row t-panel more" data-testid="more-filters-panel">
+			{@render choice('region', 'Region', options.regions)}
+			{@render choice('tag', 'Tag', options.tags)}
+			{@render choice('group', 'Group', options.groups)}
+			{@render choice('collector', 'Values from', options.collectors)}
+			<label>
+				Carrier
+				<input
+					value={filters.carrier ?? ''}
+					maxlength="256"
+					onchange={(e) => set({ carrier: e.currentTarget.value.trim() || null })}
+				/>
+			</label>
+			{#if !circuits}
+				<label>
+					WAN
+					<select
+						value={filters.wan === true ? 'true' : filters.wan === false ? 'false' : ''}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							set({ wan: v === 'true' ? true : v === 'false' ? false : undefined });
+						}}
+					>
+						<option value="">Any</option>
+						<option value="true">WAN circuits only</option>
+						<option value="false">Not WAN circuits</option>
+					</select>
+				</label>
+			{/if}
+			<label>
+				Lifecycle
+				<select
+					value={filters.lifecycle ?? ''}
+					onchange={(e) =>
+						set({ lifecycle: (e.currentTarget.value || null) as InterfaceQuery['lifecycle'] })}
+				>
+					<option value="">Any but retired</option>
+					{#each ['active', 'inactive', 'stale', 'retired'] as l (l)}<option value={l}>
+							{l}
+						</option>{/each}
+				</select>
+			</label>
 			<label>
 				<input
 					type="checkbox"
-					checked={filters.unclassified === true}
-					onchange={(e) => set({ unclassified: e.currentTarget.checked || undefined })}
-				/> Only not yet classified
+					checked={filters.include_retired}
+					onchange={(e) => set({ include_retired: e.currentTarget.checked })}
+				/> Include retired
 			</label>
-		{/if}
-		{#if !ranking}
-			<label>
-				Rows per page
-				<select
-					value={String(filters.limit)}
-					onchange={(e) => set({ limit: Number(e.currentTarget.value) })}
-				>
-					{#each PAGE_SIZES as n (n)}<option value={String(n)}>{n}</option>{/each}
-				</select>
-			</label>
-		{/if}
-	</div>
+			{#if classify}
+				<label>
+					<input
+						type="checkbox"
+						checked={filters.unclassified === true}
+						onchange={(e) => set({ unclassified: e.currentTarget.checked || undefined })}
+					/> Only not yet classified
+				</label>
+			{/if}
+			{#if !ranking}
+				<label>
+					Rows per page
+					<select
+						value={String(filters.limit)}
+						onchange={(e) => set({ limit: Number(e.currentTarget.value) })}
+					>
+						{#each PAGE_SIZES as n (n)}<option value={String(n)}>{n}</option>{/each}
+					</select>
+				</label>
+			{/if}
+		</div>
+	{/if}
 </form>
 
 <style>
@@ -160,7 +190,14 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.4rem;
-		margin-bottom: 0.6rem;
+		margin-bottom: 0.4rem;
+	}
+	.more {
+		padding: 0.5rem 0.75rem;
+	}
+	/* A site's choice names its region's path, which is far longer than the row has room for. */
+	select {
+		max-width: 13rem;
 	}
 	label {
 		display: inline-flex;

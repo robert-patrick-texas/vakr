@@ -4,20 +4,26 @@ WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-0
 
 Shared by the WAN page and its kiosk dashboard; on a kiosk display the
 device and interface names are plain text (UI-013). Every value is the
-API's `Reading`, so a missing rate says why, never 0. Use over the capacity
-has a mark and words (E.54 #4). A site has its region's
-path under it, because two sites may share a name (META-015).
+API's `Reading`, so a missing rate says why, never 0. A use from 80% and from 95% has
+a mark, and a small bar stands beside each (E.59 #3, #8). A site has its region's
+path under it, because two sites may share a name (META-015). `graph` adds the last 24
+hours of each row, which the page draws; a kiosk has none.
 
-Example: `<WanTable rows={page.rows} position={page.position} />`
+Example: `<WanTable rows={page.rows} position={page.position} sort="utilization" />`
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
-	import { deviceHref, interfaceHref } from '#lib/links.ts';
-	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
-	import CapacityText from './CapacityText.svelte';
+	import { TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
+	import { interfaceHref } from '#lib/links.ts';
+	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
+	import CapacityCell from './CapacityCell.svelte';
+	import DataTable from './DataTable.svelte';
+	import DeviceName from './DeviceName.svelte';
 	import Link from './Link.svelte';
-	import OverCapacity from './OverCapacity.svelte';
-	import ReadingText from './ReadingText.svelte';
+	import UsePercent from './UsePercent.svelte';
+	import ValueText from './ValueText.svelte';
+	import type { Column } from './table.ts';
 
 	type Circuit = InterfaceListRow;
 
@@ -25,61 +31,93 @@ Example: `<WanTable rows={page.rows} position={page.position} />`
 		rows: Circuit[];
 		/** The position the current values come from. */
 		position: string;
+		sort?: string | null;
+		onSort?: (key: string) => void;
+		hideCaption?: boolean;
+		/** Adds the recent graph column; draws one row's graph (DASH-001). */
+		graph?: Snippet<[Circuit]>;
 	}
 
-	const { rows, position }: Props = $props();
-	const kiosk = inKiosk();
+	const { rows, position, sort = null, onSort, hideCaption = false, graph }: Props = $props();
 </script>
 
-<div class="table-wrap" {...scrollRegion(kiosk, 'WAN circuits')}>
-	<table class="density-compact">
-		<caption>WAN circuits (current values from {position})</caption>
-		<thead>
-			<tr>
-				<th scope="col">Circuit</th>
-				<th scope="col">Carrier</th>
-				<th scope="col">Device and interface</th>
-				<th scope="col">Site</th>
-				<th scope="col">Capacity</th>
-				<th scope="col" class="num">In / out</th>
-				<th scope="col" class="num">Util. in / out</th>
-				<th scope="col">Admin/oper</th>
-				<th scope="col" class="num">Age</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each rows as r (r.ref.interface_id)}
-				<tr>
-					<th scope="row">{r.ref.carrier_circuit_id ?? '—'}</th>
-					<td>{r.ref.carrier ?? '—'}</td>
-					<td>
-						<Link href={deviceHref(r.ref.device_id)}>{r.ref.device}</Link>
-						<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
-					</td>
-					<td>
-						{r.ref.site ?? '—'}
-						{#if r.ref.region}<div class="region muted">{r.ref.region}</div>{/if}
-					</td>
-					<td><CapacityText current={r.current} compact /></td>
-					<td class="num">
-						<ReadingText reading={r.current.in_rate} compact />&nbsp;/
-						<ReadingText reading={r.current.out_rate} compact />
-					</td>
-					<td class="num">
-						<ReadingText reading={r.current.in_util} compact />&nbsp;/
-						<ReadingText reading={r.current.out_util} compact />
-						<OverCapacity use={[r.current.in_util.value, r.current.out_util.value]} />
-					</td>
-					<td><ReadingText reading={r.current.state} compact /></td>
-					<td class="num"><ReadingText reading={r.current.age} compact /></td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-</div>
+{#snippet circuit(r: Circuit)}
+	<strong>{r.ref.carrier_circuit_id ?? '—'}</strong>
+	<div class="small">{r.ref.carrier ?? '—'}</div>
+{/snippet}
+{#snippet site(r: Circuit)}
+	{r.ref.site ?? '—'}
+	{#if r.ref.region}<div class="small muted">{r.ref.region}</div>{/if}
+{/snippet}
+{#snippet port(r: Circuit)}
+	<div class="link"><DeviceName id={r.ref.device_id} name={r.ref.device} /></div>
+	<div class="link">
+		<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
+	</div>
+{/snippet}
+{#snippet state(r: Circuit)}<ValueText reading={r.current.state} />{/snippet}
+{#snippet traffic(r: Circuit)}
+	<div><ValueText reading={r.current.in_rate} side="in" /></div>
+	<div><ValueText reading={r.current.out_rate} side="out" /></div>
+{/snippet}
+{#snippet use(r: Circuit)}
+	<div><UsePercent reading={r.current.in_util} side="in" bar /></div>
+	<div><UsePercent reading={r.current.out_util} side="out" bar /></div>
+{/snippet}
+{#snippet errors(r: Circuit)}<ValueText reading={r.current.errors} />{/snippet}
+{#snippet capacity(r: Circuit)}<CapacityCell current={r.current} />{/snippet}
+{#snippet age(r: Circuit)}<ValueText reading={r.current.age} />{/snippet}
+
+<DataTable
+	caption="WAN circuits (current values from {position})"
+	{rows}
+	{sort}
+	{onSort}
+	{hideCaption}
+	compact
+	rowKey={(r) => r.ref.interface_id}
+	columns={[
+		{
+			id: 'circuit',
+			header: 'Circuit',
+			under: 'Carrier',
+			cell: circuit,
+			rowHeader: true
+		},
+		{ id: 'site', header: 'Site', under: 'Region', cell: site },
+		{
+			id: 'port',
+			header: 'Device',
+			under: 'Interface',
+			cell: port,
+			sortKey: 'name',
+			sortDirection: 'ascending',
+			sortWords: 'A to Z'
+		},
+		{ id: 'state', header: 'State', cell: state },
+		{
+			id: 'traffic',
+			header: 'Traffic',
+			under: 'in / out',
+			cell: traffic,
+			numeric: true,
+			sorts: TRAFFIC_SORTS
+		},
+		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: USE_SORTS },
+		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
+		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
+		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
+		{ id: 'age', header: 'Age', cell: age, numeric: true }
+	] satisfies Column<Circuit>[]}
+/>
 
 <style>
-	.region {
+	.small {
 		font-size: 0.85em;
+	}
+	/* Two links, one above the other: each is at least 24 px high (WCAG 2.5.8). */
+	.link :global(a) {
+		display: inline-block;
+		min-height: 24px;
 	}
 </style>

@@ -3,9 +3,9 @@
  *
  * @packageDocumentation
  */
-import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, settled, signIn, test, moreFilters } from './support.ts';
 
-const NAV = ['Overview', 'Devices', 'Interfaces', 'Sites', 'Dashboards', 'Health', 'Search'];
+const NAV = ['Overview', 'Devices', 'Interfaces', 'WAN', 'Sites', 'Dashboards', 'Health', 'Search'];
 
 test('12.1: the navigation has every item, Admin for admins only, and the release', async ({
 	page
@@ -90,7 +90,20 @@ test('UI-008: rankings, high priority, and WAN circuits', async ({ page }) => {
 	await expect(page.locator('table tbody tr')).toHaveCount(1);
 	await page.goto('/wan');
 	await settled(page);
-	await expect(page.locator('table tbody th')).toHaveText(['ACME-1001', 'GLX-2002', 'GLX-77']);
+	// Fullest first, by the higher of in and out (E.59 #8): the order is the API's.
+	const fullest = (await (
+		await page.request.get('/api/v1/wan-circuits?sort=utilization')
+	).json()) as { rows: { ref: { carrier_circuit_id: string } }[] };
+	const circuits = fullest.rows.map((r) => r.ref.carrier_circuit_id);
+	expect([...circuits].sort()).toEqual(['ACME-1001', 'GLX-2002', 'GLX-77']);
+	await expect(page.locator('table tbody th strong')).toHaveText(circuits);
+	await page.getByRole('button', { name: 'Device', exact: true }).click();
+	await expect(page).toHaveURL(/\/wan\?sort=name$/);
+	await expect(page.locator('table tbody th strong')).toHaveText([
+		'ACME-1001',
+		'GLX-2002',
+		'GLX-77'
+	]);
 });
 
 test('UI-001: collector health names the healthy and the silent collector', async ({ page }) => {
@@ -137,6 +150,7 @@ test('12.3, E.31: a list page names an address parameter it does not know, and s
 	// Choosing a filter writes the address again, without the unknown parameter.
 	await page.goto('/wan?provider=ACME');
 	await settled(page);
+	await moreFilters(page);
 	await page.getByLabel('Carrier', { exact: true }).fill('ACME');
 	await page.getByLabel('Carrier', { exact: true }).press('Tab');
 	await expect(page).toHaveURL(/\/wan\?carrier=ACME$/);
@@ -168,6 +182,7 @@ test('UI-009: Enter in the Carrier box applies it, with the filters already chos
 	for (const path of ['/devices', '/interfaces', '/wan', '/rankings']) {
 		await page.goto(`${path}?include_retired=true`);
 		await settled(page);
+		await moreFilters(page);
 		const carrier = page.getByLabel('Carrier', { exact: true });
 		await carrier.fill('ACME');
 		await carrier.press('Enter');

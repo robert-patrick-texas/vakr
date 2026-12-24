@@ -89,7 +89,7 @@ test('META-007: search finds a circuit by either ID, and says which one matched'
 });
 
 // The last test of the file: it leaves GLX-77 with a capacity that the seed's traffic is always over.
-test('RATE-008, WEB-T09: use over the capacity has a mark and words, and other use has none', async ({
+test('RATE-008, WEB-T09, E.59 #3: use over the capacity has a mark and words, and other use has none', async ({
 	page,
 	request
 }) => {
@@ -100,18 +100,36 @@ test('RATE-008, WEB-T09: use over the capacity has a mark and words, and other u
 	expect((await request.patch(url, { data, headers })).status()).toBe(200);
 	for (const [path, over, within] of [
 		['/wan', /GLX-77/, null],
-		['/interfaces?search=edge-a', /edge-a Gi0\/0\/0 /, /edge-a Gi0\/0\/1 /],
+		['/interfaces?search=edge-a', /edge-a.* Gi0\/0\/0 /, /edge-a.* Gi0\/0\/1 /],
 		['/rankings?window=1h&rows=100', /edge-a Gi0\/0\/0 /, /core1 Gi0\/0\/3 /]
 	] as const) {
 		await page.goto(path);
 		await settled(page);
-		const mark = page.getByRole('row', { name: over }).first().getByTestId('over-capacity');
-		await expect(mark).toHaveText(/▲\s*Over capacity/);
-		await expect(mark.locator('[data-status]')).toHaveAttribute('data-status', 'amber');
-		if (within)
-			await expect(
-				page.getByRole('row', { name: within }).first().getByTestId('over-capacity')
-			).toHaveCount(0);
+		const row = page.getByRole('row', { name: over }).first();
+		const mark = path.startsWith('/rankings')
+			? row.getByTestId('over-capacity')
+			: row.locator('[data-use="over"]').first();
+		// A list marks the number itself, in red; the rankings have the words in amber.
+		if (path.startsWith('/rankings')) {
+			await expect(mark).toHaveText(/▲\s*Over capacity/);
+			await expect(mark.locator('[data-status]')).toHaveAttribute('data-status', 'amber');
+		} else {
+			await expect(mark).toHaveText(/^\s*■\s*in \d{3,}\.\d%\s*, over capacity\s*$/);
+			await expect(mark).toHaveClass(/t-error/);
+			// GLX-2002 uses 80% to 95% of its inbound rate: amber, with its own sign.
+			if (path === '/wan') {
+				const high = page.getByRole('row', { name: /GLX-2002/ }).locator('[data-use="high"]');
+				await expect(high).toHaveText(/^\s*▲\s*in 8\d\.\d%\s*, 80% or more\s*$/);
+				await expect(high).toHaveClass(/t-attention/);
+			}
+		}
+		if (within) {
+			const other = page.getByRole('row', { name: within }).first();
+			await expect(other).toBeVisible();
+			await expect(other.locator('[data-use="over"], [data-testid="over-capacity"]')).toHaveCount(
+				0
+			);
+		}
 	}
 	await openInterface(page, 'edge-a/Gi0/0/0');
 	await expect(page.getByTestId('current-values').getByTestId('over-capacity')).toBeVisible();

@@ -17,7 +17,7 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 	await page.goto(`/devices/${fixtures().devices['core1']}`);
 	await settled(page);
 	const primary = page.locator('table:has(caption:text("Primary interfaces"))');
-	const names = primary.locator('tbody tr td:nth-child(3) a');
+	const names = primary.locator('tbody tr td:nth-child(2) a');
 	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/1', 'Te1/0/2', 'Gi0/0/4']);
 	await expect(primary.getByRole('columnheader', { name: 'Order' })).toBeVisible();
 	const status = page.getByTestId('order-status');
@@ -40,7 +40,7 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 	await expect(status).toBeFocused(); // the keyboard keeps its place (E.55 #21)
 	// Sticky interfaces lead their tier, ordered by number; WAN circuits lead Other.
 	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/2', 'Te1/0/1', 'Gi0/0/4']);
-	const rest = other.locator('tbody tr td:nth-child(3) a');
+	const rest = other.locator('tbody tr td:nth-child(2) a');
 	await expect(rest.nth(2)).toHaveText('Gi1/0/20');
 	expect((await rest.allTextContents()).slice(0, 4)).toEqual([
 		'Gi0/0/1',

@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+import { expect, moreFilters, OPERATOR, settled, signIn, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -133,29 +133,26 @@ test('E.46 #67: the device list shows the hardware columns when asked', async ({
 	await page.goto(`${joined.url}/devices`);
 	await settled(page);
 	const headers = page.locator('table thead th');
-	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(0); // off at first
-	await page.getByLabel('Show hardware').check();
+	await expect(headers.filter({ hasText: 'PID' })).toHaveCount(0); // off at first
+	await (await moreFilters(page)).getByLabel('Show hardware').check();
 	await expect(page).toHaveURL(/columns=hardware/);
 	await settled(page);
-	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(1);
-	const at = async (header: string) =>
-		(await headers.allTextContents()).findIndex((h) => h.trim() === header) + 1;
-	const row = (name: string) => page.locator('table tbody tr', { hasText: name }).first();
-	await expect(row('core1').locator(`td:nth-child(${await at('PID')})`)).toHaveText('C9300-48P');
-	await expect(row('core1').locator(`td:nth-child(${await at('Serial')})`)).toHaveText(
-		'FOC0000A101'
-	);
-	await expect(row('core1').locator(`td:nth-child(${await at('Vendor')})`)).toHaveText(
-		/^—\s*\(left blank\)$/
-	);
-	await expect(row('edge-b').locator(`td:nth-child(${await at('PID')})`)).toHaveText(
-		/^—\s*\(not supported\)$/
-	);
+	await expect(headers.filter({ hasText: 'PID' })).toHaveCount(1);
+	// Two values to a cell: the vendor above the PID, the model above the serial (E.59 #1).
+	const cell = async (name: string, header: RegExp) => {
+		const at = (await headers.allTextContents()).findIndex((h) => header.test(h.trim())) + 1;
+		const row = page.locator('table tbody tr', { hasText: name }).first();
+		return row.locator(`td:nth-child(${at})`);
+	};
+	const vendor = /^Vendor\s*PID$/;
+	await expect(await cell('core1', vendor)).toHaveText(/^—\s*\(left blank\)\s*C9300-48P$/);
+	await expect(await cell('edge-b', vendor)).toHaveText(/—\s*\(not supported\)$/);
+	await expect(await cell('core1', /^Model\s*Serial$/)).toHaveText(/FOC0000A101$/);
 	await expect(page.getByTestId('ignored-parameters')).toHaveCount(0);
 	const scan = await new AxeBuilder({ page }).include('table').withTags(TAGS);
 	expect((await scan.analyze()).violations).toEqual([]);
 	await page.getByLabel('Show hardware').uncheck();
-	await expect(headers.filter({ hasText: /^PID$/ })).toHaveCount(0);
+	await expect(headers.filter({ hasText: 'PID' })).toHaveCount(0);
 });
 
 test('E.49 #1, #2, #7: the device list shows the recognized model and filters by it', async ({
@@ -172,9 +169,9 @@ test('E.49 #1, #2, #7: the device list shows the recognized model and filters by
 	await settled(page);
 	const headers = page.locator('table thead th');
 	const at = async (header: string) =>
-		(await headers.allTextContents()).findIndex((h) => h.trim() === header) + 1;
+		(await headers.allTextContents()).findIndex((h) => h.trim().startsWith(header)) + 1;
 	const row = (name: string) => page.locator('table tbody tr', { hasText: name }).first();
-	await expect(row('edge-a').locator(`td:nth-child(${await at('Model')})`)).toHaveText(
+	await expect(row('edge-a').locator(`td:nth-child(${await at('Model')})`)).toContainText(
 		'Catalyst 8300 (C8300-1N1S-6T)'
 	);
 	const scan = await new AxeBuilder({ page }).include('table').withTags(TAGS);

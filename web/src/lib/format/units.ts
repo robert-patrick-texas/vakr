@@ -71,6 +71,24 @@ export function overCapacity(use: readonly unknown[]): boolean {
 	return use.some((pct) => typeof pct === 'number' && pct > 100);
 }
 
+/** From this share of the capacity a use is marked ▲, and from the next one ■ (E.59). */
+export const HIGH_USE_PCT = 80;
+export const FULL_USE_PCT = 95;
+
+/**
+ * How near a use is to the capacity (RATE-008, E.59 #3).
+ *
+ * @param pct - Percent of the capacity; anything but a number is not known, and has no level.
+ * @returns `high` from 80%, `full` from 95%, `over` above 100%, else `null`.
+ */
+export function useLevel(pct: unknown): 'high' | 'full' | 'over' | null {
+	if (typeof pct !== 'number' || !Number.isFinite(pct)) return null;
+	if (pct > 100) return 'over';
+	// As the text rounds it, so that "95.0%" never has the mark of less.
+	const shown = Math.round(pct * 10) / 10;
+	return shown >= FULL_USE_PCT ? 'full' : shown >= HIGH_USE_PCT ? 'high' : null;
+}
+
 /**
  * Format how many in a million: with its decimals while it is small, so that a few never read
  * as none (E.54 #5).

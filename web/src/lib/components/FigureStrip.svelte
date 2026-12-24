@@ -3,8 +3,9 @@
 The figures that a person reads first, in one strip (Appendix E.58 #2, #10).
 
 Each figure has its name, its value, and a line under it: where it comes from, or why there is
-none. A missing value is "—" with its reason, never 0 (invariant 1). A mark, such as "Over
-capacity", stands under the figure it is about.
+none. A missing value is "—" with its reason, never 0 (invariant 1). The line is never cut off: a
+long reason takes a second line, so that nobody needs a pointer to read it. A figure with more to
+say gets more of the strip. A mark, such as "Over capacity", stands under the figure it is about.
 
 Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, note: 'from east' }]} />`
 -->
@@ -22,6 +23,7 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { parted } from '#lib/format/readings.ts';
 
 	interface Props {
 		/** Names the strip for a screen reader. */
@@ -40,10 +42,13 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 	{#each figures as f (f.name)}
 		<div data-figure={f.name}>
 			<dt>{f.name}</dt>
-			<dd class={['value', { faint: missing(f) || f.reading.stale }]}>{f.reading.text}</dd>
+			{const parts = $derived(parted(f.reading.text))}
+			<dd class={['value', { faint: missing(f) || f.reading.stale }]}>
+				{parts[0]}{#if parts[1]}<small>{` ${parts[1]}`}</small>{/if}
+			</dd>
 			{const words = $derived(missing(f) && f.reading.reason ? f.reading.reason : (f.note ?? ''))}
 			<dd class="note">
-				<span class="words" title={words || null}>{words}</span>
+				<span class="words">{words}</span>
 				{@render mark?.(f.name)}
 			</dd>
 		</div>
@@ -52,12 +57,13 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 
 <style>
 	.strip {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+		display: flex;
+		flex-wrap: wrap;
 		margin: 0.35rem 0 0.25rem;
 		padding: 0.15rem 0;
 	}
 	.strip > div {
+		flex: 1 1 9.5rem;
 		padding: 0.1rem 0.8rem;
 		min-width: 0;
 		border-left: 1px solid var(--border);
@@ -81,20 +87,32 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 		line-height: 1.3;
 		font-variant-numeric: tabular-nums;
 	}
+	.value small {
+		font-size: 0.75em;
+		font-weight: 400;
+		white-space: nowrap;
+	}
 	.faint {
 		color: var(--ink-muted);
 	}
+	/* A mark stands beside the words where they leave the room. */
+	.note {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.5rem;
+		align-items: center;
+	}
 	.words {
-		display: block;
 		min-height: 1.3em;
 	}
-	/* One line where the figures stand beside each other: a long reason would push the graphs down.
-	   The part with all facts has the whole of it. */
+	/* All beside each other where the screen has the room, each as wide as its words ask for. */
 	@media (min-width: 60rem) {
-		.words {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
+		.strip {
+			flex-wrap: nowrap;
+		}
+		.strip > div {
+			flex-basis: auto;
+			min-width: 6.5rem;
 		}
 	}
 </style>

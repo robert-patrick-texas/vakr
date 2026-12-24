@@ -8,17 +8,9 @@
  */
 import { newDashboard } from './dashboards-support.ts';
 import { newToken, setUp, shown } from './kiosk-support.ts';
+import { LAPTOPS, sideways } from './laptop-support.ts';
 import { expect, settled, signIn, test } from './support.ts';
-import {
-	HEIGHT,
-	LONG,
-	LONGER,
-	WIDTHS,
-	WORDS,
-	listWidgets,
-	longNames,
-	sideways
-} from './wide-rows.ts';
+import { LONG, LONGER, WORDS, listWidgets, longNames } from './wide-rows.ts';
 
 test('E.59 #13: no board of the wall scrolls sideways, whatever its ports do', async ({
 	page,
@@ -29,15 +21,16 @@ test('E.59 #13: no board of the wall scrolls sideways, whatever its ports do', a
 	const { token } = await newToken(request);
 	await setUp(page, token);
 	const wide: string[] = [];
-	for (const [width, word] of WIDTHS.flatMap((w) => WORDS.map((s) => [w, s] as const))) {
-		await page.setViewportSize({ width, height: HEIGHT });
+	for (const [window, word] of LAPTOPS.flatMap((w) => WORDS.map((s) => [w, s] as const))) {
+		await page.setViewportSize(window);
 		await longNames(page, word, LONGER);
 		for (const board of ['overview', 'high-priority', 'wan', 'rankings', `dashboard/${made.id}`]) {
 			await page.goto(`/kiosk/${board}`);
 			await shown(page);
 			if (board !== 'rankings')
 				await expect(page.getByText(LONGER, { exact: true }).first()).toBeVisible();
-			wide.push(...(await sideways(page, `${board}, ${word}, at ${width}`)));
+			for (const line of await sideways(page))
+				wide.push(`${board}, ${word}, at ${window.width}: ${line}`);
 		}
 	}
 	// A name of 45 characters is whole on a wall, where nobody can ask for its title.

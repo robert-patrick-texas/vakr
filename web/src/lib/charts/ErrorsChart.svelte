@@ -5,10 +5,11 @@ Appendix E.58 #15).
 
 Both graphs draw one answer, have the same width, and cover the same times, so
 a moment stands at one place in both, and the page's cursor marks it in both. Each has a scale of
-its own: a queue that throws away thousands of packets never makes a small error rate read as 0. A
-window with no count of drops has the reason in words, and no empty graph.
+its own: a queue that throws away thousands of packets never makes a small error rate read as 0. The
+times stand once, under the lower graph. A window with no count of drops has the reason in words,
+and no empty graph; the errors then have the room and the times.
 
-Example: `<ErrorsChart view={graph} height={95} dropsHeight={85} />`
+Example: `<ErrorsChart view={graph} height={176} />`
 -->
 <script lang="ts">
 	import type { GraphView } from '#lib/api/types.ts';
@@ -17,21 +18,34 @@ Example: `<ErrorsChart view={graph} height={95} dropsHeight={85} />`
 
 	interface Props {
 		view: GraphView;
+		/** Of all that is under the first heading. */
 		height?: number;
-		dropsHeight?: number;
 	}
 
-	const { view, height = 110, dropsHeight = 90 }: Props = $props();
-	const DROPS = 'Dropped packets';
+	const { view, height = 200 }: Props = $props();
+	const DROPS = 'Drops';
+	/** The heading of the drops, or the line that says why there is no count. */
+	const HEADING = 24;
+	/** The lower graph has the times, 22 px more than the edge that the upper one keeps. */
+	const TIMES = 22;
 	const parts = $derived(splitDrops(view));
+	const both = $derived(parts.drops !== null && parts.noDrops === null);
+	const plot = $derived((height - HEADING - TIMES) / 2);
+	const upper = $derived(both ? plot : height - (parts.drops ? HEADING : 0));
 </script>
 
-<TimeSeriesChart view={parts.errors} {height} axis={view.series} name="Errors" />
+<TimeSeriesChart
+	view={parts.errors}
+	height={upper}
+	axis={view.series}
+	name="Errors"
+	timesBelow={both}
+/>
 {#if parts.drops}
 	<div data-graph="drops">
 		{#if parts.noDrops === null}
 			<h4>{DROPS}, {parts.drops.unit.display}</h4>
-			<TimeSeriesChart view={parts.drops} height={dropsHeight} axis={view.series} name={DROPS} />
+			<TimeSeriesChart view={parts.drops} height={plot + TIMES} axis={view.series} name={DROPS} />
 		{:else}
 			<p><b>{DROPS}:</b> no count in this window: {parts.noDrops}.</p>
 		{/if}
@@ -48,7 +62,8 @@ Example: `<ErrorsChart view={graph} height={95} dropsHeight={85} />`
 		line-height: 1.5rem;
 	}
 	p {
-		margin: 0.2rem 0;
+		margin: 0;
 		font-size: 0.85rem;
+		line-height: 1.5rem;
 	}
 </style>

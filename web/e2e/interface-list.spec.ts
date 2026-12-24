@@ -132,8 +132,16 @@ test('E.59 #7: the page asks for the ports that are down first, and for one stat
 	await settled(page);
 	await expect(page.locator('main table [data-link="good"]').first()).toBeVisible();
 	await page.getByRole('combobox', { name: 'State', exact: true }).selectOption('Down');
-	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
+	await expect(page).toHaveURL(/\/interfaces\?state=Down$/);
+	await settled(page);
 	expect(asked.at(-1)?.searchParams.get('state')).toBe('Down');
+	// The seed has one port that lost its link; the one that a person shut is another word.
+	await expect(page.locator('main table tbody tr')).toHaveCount(1);
+	await expect(page.locator('main table tbody tr')).toContainText('Gi0/0/5');
+	await page.getByRole('combobox', { name: 'State', exact: true }).selectOption('Admin down');
+	await expect(page).toHaveURL(/state=Admin/);
+	await settled(page);
+	await expect(page.locator('main table tbody tr')).toContainText('Gi0/0/6');
 });
 
 test('E.59 #7, UI-014: without telemetry no list says that no port is down', async ({
@@ -253,6 +261,7 @@ test('E.59 #2, UI-002: a row of one line opens, and holds every value of the oth
 		'Lifecycle',
 		'ifIndex',
 		'Packets in / out',
+		'Dropped packets in/out',
 		'Capacity',
 		'Addresses',
 		'Age'

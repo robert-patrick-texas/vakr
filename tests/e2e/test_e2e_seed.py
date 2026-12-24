@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from tests.e2e.fleet import EXPECTED_ORDER
+from tests.e2e.fleet import DOWN_SINCE, EXPECTED_ORDER, MAINTENANCE_MINUTES
 from tests.e2e.joined import ADDRESS
 from tests.e2e.seed import ADMIN_USER, DISPLAY_ZONE, OPERATOR_USER, Install, build_install
 from tests.e2e.telemetry import GAP_MINUTES, LOSS_OFFSETS, OPER_DOWN_MINUTES
@@ -180,6 +180,43 @@ def test_web_t07_west_is_unhealthy_and_review_is_open(served: tuple[Install, Any
     reviews = client.get("/api/v1/identity-reviews").json()
     assert [r["id"] for r in reviews["items"]] == install.seeded.reviews
     assert reviews["items"][0]["device"] == "dist1"
+
+
+def test_e56_a_lost_link_a_shut_port_an_outage_and_a_maintenance(
+    served: tuple[Install, Any],
+) -> None:
+    """E.56 #1 to #11, #13: the browser tests read these states as vakr itself works them out.
+
+    Args:
+        served: The install and client.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    install, client = served
+    seeded = install.seeded
+    rows = client.get(f"/api/v1/devices/{seeded.devices['dist1'].id}/interfaces").json()["rows"]
+    now = {r["ref"]["name"]: r["current"] for r in rows}
+    lost, shut = now["Gi0/0/5"], now["Gi0/0/6"]
+    assert (lost["link"]["word"], lost["link"]["level"]) == ("Down", "error")
+    assert (shut["link"]["word"], shut["link"]["level"]) == ("Admin down", "neutral")
+    assert (lost["state"]["value"], shut["state"]["value"]) == ("up/down", "down/down")
+    since = install.anchor - timedelta(minutes=40)
+    assert datetime.fromisoformat(lost["link"]["since"]) == since
+    assert datetime.fromisoformat(lost["link"]["last_traffic_at"]) == since - timedelta(minutes=1)
+    branch3 = client.get(f"/api/v1/devices/{seeded.devices['branch3'].id}").json()["row"]
+    first_loss = install.anchor - timedelta(minutes=DOWN_SINCE)
+    assert datetime.fromisoformat(branch3["status_since"]) == first_loss
+    dist1 = f"/api/v1/devices/{seeded.devices['dist1'].id}/history/reachability"
+    points = client.get(dist1, params={"range": "1h"}).json()["positions"][0]["loss"]["points"]
+    planned = [p for p in points if "maintenance" in p["flags"]]
+    assert len(planned) == len(MAINTENANCE_MINUTES)
+    assert all(p["value"] == 100 for p in planned)
+    feeds = {e["kind"]: e for e in client.get("/api/v1/overview").json()["events"]}
+    assert "dist1" not in {r["subject"] for r in feeds["device_state"]["rows"]}  # planned
 
 
 def test_fixtures_hold_names_and_uuids_only(served: tuple[Install, Any]) -> None:

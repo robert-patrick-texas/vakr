@@ -2,7 +2,7 @@
 @component
 The interface list with one line to a row (12.5, UI-002, E.59 #2). A button at the start of a
 row opens the rest of it: tier and marks, description, circuit, admin and oper state,
-lifecycle, `ifIndex`, packets, capacity with its source, addresses and age. `InterfaceTable`
+lifecycle, `ifIndex`, packets, dropped packets, capacity with its source, addresses and age. `InterfaceTable`
 shows the same values with two lines to a cell.
 
 Every value is the API's `Reading`: a missing one says why, and is never 0.
@@ -137,6 +137,10 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		<div>
 			<dt>Packets in / out</dt>
 			<dd><ValueText reading={r.current.in_pps} /> / <ValueText reading={r.current.out_pps} /></dd>
+		</div>
+		<div>
+			<dt>Dropped packets in/out</dt>
+			<dd><ValueText reading={r.current.discards} /></dd>
 		</div>
 		<div>
 			<dt>Capacity</dt>

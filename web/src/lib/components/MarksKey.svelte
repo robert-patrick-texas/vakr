@@ -1,6 +1,8 @@
 <!--
 @component
-What the two marks of use mean, in one line under a list where one of them shows (E.59 #3).
+The line under a list of interfaces: what the two marks of use mean, where one of them shows
+(E.59 #3), and what the counts of errors and drops count, for which the column has no room
+(E.57 #12, E.59 #16).
 
 Example: `<MarksKey {rows} />`
 -->
@@ -19,12 +21,19 @@ Example: `<MarksKey {rows} />`
 	);
 </script>
 
-{#if marked}
-	<p class="row key" data-testid="marks-key">
-		<span class="t-attention t-family-ink">▲ {HIGH_USE_PCT}% of the capacity or more</span>
-		<span class="t-error t-family-ink">■ {FULL_USE_PCT}% or more</span>
-	</p>
-{/if}
+<p class="row key">
+	{#if marked}
+		<span class="row" data-testid="marks-key">
+			<span class="t-attention t-family-ink">▲ {HIGH_USE_PCT}% of the capacity or more</span>
+			<span class="t-error t-family-ink">■ {FULL_USE_PCT}% or more</span>
+		</span>
+	{/if}
+	{#if rows.length > 0}
+		<span class="muted" data-testid="counts-key">
+			Errors and drops: packets in/out since the last sample
+		</span>
+	{/if}
+</p>
 
 <style>
 	.key {

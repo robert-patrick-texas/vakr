@@ -23,7 +23,8 @@ came from a list.
 	import { alignSeries } from '#lib/charts/series.ts';
 	import StatusTimeline from '#lib/charts/StatusTimeline.svelte';
 	import TimeBar from '#lib/charts/TimeBar.svelte';
-	import { shortTime } from '#lib/format/since.ts';
+	import { parted } from '#lib/format/readings.ts';
+	import { shortInstant } from '#lib/format/time.ts';
 	import AnnotationFacts from '#lib/inventory/AnnotationFacts.svelte';
 	import { query as qs } from '#lib/links.ts';
 	import { interfaceQuery } from '#lib/query/reads.ts';
@@ -100,14 +101,15 @@ came from a list.
 		const of = (used?: Reading, capacity?: Reading) =>
 			used?.value == null || capacity?.value == null
 				? (used?.reason ?? '')
-				: `${used.text} of ${capacity.text.split(' (')[0]}`;
+				: `${parted(used.text)[0]} of ${parted(capacity.text)[0]}`;
 		const pair = (a?: Reading, b?: Reading): Reading => {
 			if (!a || !b) return none;
-			// One unit for both is said once: "34.6 / 13.9 kpps".
-			const [, unit] = a.text.split(' ');
-			const first =
-				unit && b.text.endsWith(` ${unit}`) ? a.text.slice(0, -unit.length - 1) : a.text;
-			return { ...(a.value === null ? a : b), text: `${first} / ${b.text}` };
+			// One unit for both is said once, and so is their age: "34.6 / 13.9 kpps (stale)".
+			const [first, second] = [parted(a.text)[0], parted(b.text)[0]];
+			const [, unit] = first.split(' ');
+			const same = unit && second.endsWith(` ${unit}`);
+			const text = `${same ? first.slice(0, -unit.length - 1) : first} / ${b.text}`;
+			return { ...(a.value === null ? a : b), text };
 		};
 		return [
 			{ name: 'In', reading: c?.in_rate ?? none, note: of(c?.in_util, c?.in_capacity) },
@@ -118,13 +120,13 @@ came from a list.
 					? { text: `${peak.value.toFixed(1)}%`, value: peak.value, reason: null, stale: false }
 					: { ...none, reason: noteOf(pageState(use), (v) => v.reason ?? 'no use in this window') },
 				note: peak
-					? `${peak.direction}, ${shortTime(peak.at, zone, new Date(d.generated_at))}${
-							peak.bucket ? `, mean of ${peak.bucket / 60} min` : ''
+					? `${peak.direction}, ${shortInstant(peak.at, zone, new Date(d.generated_at), true)}${
+							peak.bucket ? `, ${peak.bucket / 60} min mean` : ''
 						}`
 					: ''
 			},
-			{ name: 'Errors in / out', reading: c?.errors ?? none, note: 'since the sample before' },
-			{ name: 'Drops in / out', reading: c?.discards ?? none, note: 'since the sample before' },
+			{ name: 'Errors in / out', reading: c?.errors ?? none, note: 'since last sample' },
+			{ name: 'Drops in / out', reading: c?.discards ?? none, note: 'since last sample' },
 			{ name: 'Packets in / out', reading: pair(c?.in_pps, c?.out_pps), note: '' },
 			{ name: 'Age', reading: c?.age ?? none, note: `read from ${d.position}` }
 		];
@@ -174,37 +176,23 @@ came from a list.
 		<section aria-label="Graphs">
 			<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
 			{#if view === 'three'}
-				<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={170} />
+				<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={136} />
 				<div class="pair">
 					<GraphPanel
 						interfaceId={id}
 						kind="utilization"
 						{params}
 						title="Use of capacity"
-						height={120}
+						height={176}
 					/>
-					<GraphPanel
-						interfaceId={id}
-						kind="errors"
-						{params}
-						title="Errors"
-						height={100}
-						dropsHeight={90}
-					/>
+					<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={176} />
 				</div>
 			{:else}
 				<ViewSwitch label="Graph" choices={MAIN} value={main} onChoose={(next) => (main = next)} />
 				{#each MAIN.filter(([kind]) => kind === main) as [kind, title] (kind)}
 					<GraphPanel interfaceId={id} {kind} {params} {title} height={190} />
 				{/each}
-				<GraphPanel
-					interfaceId={id}
-					kind="errors"
-					{params}
-					title="Errors"
-					height={110}
-					dropsHeight={90}
-				/>
+				<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={200} />
 			{/if}
 			<GraphPanel interfaceId={id} kind="packets" {params} title="Packets" height={130} />
 

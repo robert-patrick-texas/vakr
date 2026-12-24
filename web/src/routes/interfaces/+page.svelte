@@ -38,6 +38,7 @@ empties the list (E.55 #16).
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
+	import ViewSwitch from '#lib/components/ViewSwitch.svelte';
 
 	/** The page's own order: the watched ports that are down, then as every list (E.59 #7). */
 	const DOWN_FIRST = 'attention';
@@ -141,20 +142,16 @@ empties the list (E.55 #16).
 	{#if query.data}<span class="muted">
 			Current values from position {query.data.position}.
 		</span>{/if}
-	<div class="row view" role="group" aria-label="View">
-		<span aria-hidden="true">View</span>
-		{#each INTERFACE_VIEWS as [value, text] (value)}
-			<button
-				type="button"
-				aria-pressed={value === view}
-				onclick={() => {
-					keepInterfaceView(value);
-					apply(filters, value);
-				}}
-			>
-				{text}
-			</button>
-		{/each}
+	<div class="view">
+		<ViewSwitch
+			label="View"
+			choices={INTERFACE_VIEWS}
+			value={view}
+			onChoose={(next) => {
+				keepInterfaceView(next);
+				apply(filters, next);
+			}}
+		/>
 	</div>
 </div>
 <AddressNotice read={{ ...filters, view }} />
@@ -200,7 +197,6 @@ empties the list (E.55 #16).
 		margin: 0.2rem 0;
 	}
 	.view {
-		gap: 0.3rem;
 		margin-left: auto;
 	}
 </style>

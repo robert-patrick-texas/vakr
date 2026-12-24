@@ -91,12 +91,12 @@ export function liveOptions(current: () => ChartOptions): ChartOptions {
  * Identify a chart's series and colours, so a refresh with the same ones only swaps its data.
  *
  * @param o - Options.
- * @returns Labels, dash patterns, scales, and colours joined.
+ * @returns Labels, dash patterns, scales, colours, and the room of the axes joined.
  */
 export function layoutOf(o: ChartOptions): string {
 	return JSON.stringify([
 		o.series.map((s) => [s.label, s.dash, s.scale, s.stroke]),
-		o.axes?.map((a) => [a.stroke, a.grid?.stroke])
+		o.axes?.map((a) => [a.stroke, a.grid?.stroke, typeof a.size === 'number' ? a.size : null])
 	]);
 }
 

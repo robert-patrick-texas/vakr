@@ -7,10 +7,6 @@
 import type { Page } from '@playwright/test';
 import { fixtures } from './support.ts';
 
-/** The window of a laptop (E.59). */
-export const HEIGHT = 640;
-/** Its two usual widths. */
-export const WIDTHS = [1351, 1265];
 /** 45 characters, as a real name of a site, a role, a number and a domain has. */
 export const LONG = 'dallas-dc1-distribution-switch-04.example.net';
 
@@ -55,6 +51,18 @@ function lost(word: Word): object {
 	};
 }
 
+/** The widest that the API writes each value, whatever the hour gives the seed's own. */
+const WIDEST: Record<string, string> = {
+	in_rate: '88.8 Mb/s',
+	out_rate: '88.8 Mb/s',
+	in_util: '320.4%',
+	out_util: '320.4%',
+	in_pps: '88.8 kpps',
+	out_pps: '88.8 kpps',
+	discards: '0/120000',
+	age: '23 h 59 min'
+};
+
 /**
  * Make an interface's row as wide as real ones get: its port is not up since some days, and its
  * values are from an old sample.
@@ -64,10 +72,15 @@ function lost(word: Word): object {
  */
 function wideValues(current: Record<string, object>, word: Word): void {
 	for (const [name, part] of Object.entries(current)) {
+		if (name.endsWith('_capacity')) continue; // the inventory's, and never old
 		const reading = part as Reading | null;
 		if (typeof reading?.text !== 'string' || reading.value === null) continue;
-		current[name] = { ...reading, text: `${reading.text} (stale)`, stale: true };
+		const text = WIDEST[name] ?? reading.text;
+		const value = name.endsWith('_util') ? 320.4 : reading.value;
+		current[name] = { ...reading, text: `${text} (stale)`, value, stale: true };
 	}
+	const pair = word === 'Admin down' ? 'down/down' : word === 'Down' ? 'up/down' : 'up/up';
+	current['state'] = { text: `not up/up (${pair})`, value: pair, reason: null, stale: false };
 	current['link'] = lost(word);
 }
 
@@ -77,18 +90,14 @@ function wideValues(current: Record<string, object>, word: Word): void {
  * @param part - The answer, or a part of it, changed in place.
  * @param word - The state of the ports in those rows.
  * @param name - The name.
- * @param stale - Make the values of those rows old too.
  * @param place - Which row of its list the part is.
  */
-function widen(part: unknown, word: Word, name: string, stale: boolean, place = 0): void {
-	if (Array.isArray(part)) part.forEach((one, i) => widen(one, word, name, stale, i));
+function widen(part: unknown, word: Word, name: string, place = 0): void {
+	if (Array.isArray(part)) part.forEach((one, i) => widen(one, word, name, i));
 	else if (typeof part === 'object' && part !== null) {
 		const row = part as Part;
 		if (row.ref?.device) row.ref.device = name;
-		if (row.ref && row.current && place % 3 === 0) {
-			if (stale) wideValues(row.current, word);
-			else row.current['link'] = lost(word);
-		}
+		if (row.ref && row.current && place % 3 === 0) wideValues(row.current, word);
 		if (row.address && row.status) {
 			row.name = name;
 			if (place === 0)
@@ -99,7 +108,7 @@ function widen(part: unknown, word: Word, name: string, stale: boolean, place = 
 					icon: '▲'
 				};
 		}
-		for (const inner of Object.values(part)) widen(inner, word, name, stale);
+		for (const inner of Object.values(part)) widen(inner, word, name);
 	}
 }
 
@@ -109,49 +118,17 @@ function widen(part: unknown, word: Word, name: string, stale: boolean, place = 
  * @param page - The page, before it opens.
  * @param word - The state of every third port.
  * @param name - What each device is called.
- * @param stale - Make the values of those rows old too, which adds "(stale)" to each.
  */
-export async function longNames(
-	page: Page,
-	word: Word = 'Down',
-	name = LONG,
-	stale = true
-): Promise<void> {
+export async function longNames(page: Page, word: Word = 'Down', name = LONG): Promise<void> {
 	const lists =
-		/\/api\/v1\/(devices|interfaces|wan-circuits|high-priority|overview)\?|\/view(\?|$)/;
+		/\/api\/v1\/(devices|interfaces|wan-circuits|high-priority|overview|devices\/[^/]+\/interfaces)\?|\/view(\?|$)/;
 	await page.unroute(lists);
 	await page.route(lists, async (route) => {
 		const answer = await route.fetch();
 		const body: unknown = await answer.json();
-		widen(body, word, name, stale);
+		widen(body, word, name);
 		await route.fulfill({ response: answer, json: body });
 	});
-}
-
-/**
- * What is wider than its place: the page, or the box around a table.
- *
- * @param page - The page.
- * @param name - What to call the page in a message.
- * @param boxes - Which boxes to look at.
- * @returns One line for each, with by how much.
- */
-export async function sideways(
-	page: Page,
-	name: string,
-	boxes = '.table-wrap, .card'
-): Promise<string[]> {
-	const found = await page.evaluate((selector) => {
-		const root = document.documentElement;
-		return [root, ...document.querySelectorAll(selector)]
-			.map((e) => ({
-				what: e === root ? 'the page' : (e.querySelector('caption') ?? e).textContent.trim(),
-				by: e.scrollWidth - e.clientWidth
-			}))
-			.filter(({ by }) => by > 0)
-			.map(({ what, by }) => `${what.slice(0, 40)}: ${by} px`);
-	}, boxes);
-	return found.map((line) => `${name}: ${line}`);
 }
 
 /**

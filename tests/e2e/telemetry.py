@@ -13,7 +13,9 @@ minute, and polls are one per 60 s (the E.9 default):
   to ``- 30 min``, and oper status down from ``- 300`` to ``- 291 min``.
 - Other interfaces: 6 h (``core1``) or 1 h of samples; other devices: 1 h
   of polls, except ``branch9``, whose last poll is ``- 15 min`` (stale).
-- In the scenario ``campus``, a ``fell`` device answers until ``- 26 min`` and a
+- ``branch3`` answered until ``DOWN_SINCE``; ``dist1`` gave no answer in its
+  maintenance, and two of its ports have a status record since when they are not up.
+- In the scenario ``campus``, a ``fell`` device is down since ``DOWN_SINCE`` too, and a
   ``slow`` one is slow from ``- 179 min`` on, each with 24 h of polls.
 - Collector ``east`` reports healthy; ``west`` last reported 60 min ago,
   so the API judges it unavailable (WEB-T07).
@@ -39,9 +41,24 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from tests.contract import contract_samples as samples
-from tests.e2e.fleet import FELL, POLLED, SLOW, STALE, IfaceSpec
+from tests.e2e.fleet import (
+    DOWN,
+    DOWN_SINCE,
+    FELL,
+    MAINTENANCE_MINUTES,
+    POLLED,
+    SLOW,
+    STALE,
+    IfaceSpec,
+)
 from tests.e2e.metadata import Seeded
-from tests.e2e.observations import BOOT_UPTIME_S, device_rows, probe_rtts, sample_row
+from tests.e2e.observations import (
+    BOOT_UPTIME_S,
+    device_rows,
+    probe_rtts,
+    sample_row,
+    status_rows,
+)
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import BatchId, PollId, new_id
@@ -57,8 +74,6 @@ OPER_DOWN_MINUTES = range(291, 301)
 LOSS_OFFSETS = {60: "one", 50: "loss", 40: "down"}
 """``core1`` polls with lost probes: one lost, two lost, all lost."""
 STALE_AGE = 15
-FELL_AGE = 25
-"""Minutes before the anchor of the first poll that a ``fell`` device lost."""
 SLOW_AGE = 3 * 60
 """Minutes before the anchor since when a ``slow`` device is slow."""
 BATCH = 20_000
@@ -104,10 +119,12 @@ def _rtts_for(name: str, behavior: str, offset: int, minute: int) -> tuple[int |
         rtts = list(probe_rtts(minute, "ok"))
         rtts[2] = None
         return tuple(rtts)
+    if name == "dist1" and offset in MAINTENANCE_MINUTES:
+        special = DOWN
     if special is not None:
         return probe_rtts(minute, special)
-    if behavior == FELL:
-        return probe_rtts(minute, "down" if offset < FELL_AGE else "ok")
+    if behavior in (DOWN, FELL):
+        return probe_rtts(minute, "ok" if offset > DOWN_SINCE else DOWN)
     if behavior == SLOW:
         return probe_rtts(minute, SLOW if offset < SLOW_AGE else "ok")
     return probe_rtts(minute, "ok" if behavior == STALE else behavior)
@@ -156,7 +173,8 @@ def _samples(
     east = seeded.collectors["east"]
     for salt, (key, iface) in enumerate(seeded.interfaces.items()):
         spec = seeded.iface_specs[key]
-        if not key.startswith(f"{name}/") or offset >= spec.history_h * 60:
+        first = spec.down_min + 1 if spec.down_min else 0
+        if not key.startswith(f"{name}/") or not first <= offset < spec.history_h * 60:
             continue
         long = spec.history_h >= 24
         if long and offset in GAP_MINUTES:
@@ -187,9 +205,11 @@ def _poll(
         None
     """
     rtts = _rtts_for(name, seeded.specs[name].behavior, offset, int(at.timestamp() // 60))
+    planned = name == "dist1" and offset in MAINTENANCE_MINUTES
+    marks = Quality.MAINTENANCE if planned else Quality.NONE
     for position in seeded.healthy:
         collector = seeded.collectors[position]
-        pid, rows = device_rows(seeded.devices[name], collector, at, rtts, boot)
+        pid, rows = device_rows(seeded.devices[name], collector, at, rtts, boot, marks)
         yield from rows
         if position == "east":
             yield from _samples(seeded, name, at, offset, pid)
@@ -212,6 +232,12 @@ def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:
     for name, spec in seeded.specs.items():
         for offset in _history_minutes(name, spec.behavior):
             yield from _poll(seeded, name, anchor - offset * MINUTE, offset, boot)
+    for key, spec in seeded.iface_specs.items():
+        if spec.down_min:
+            began = anchor - timedelta(hours=spec.history_h)
+            stopped = anchor - spec.down_min * MINUTE
+            yield from status_rows(seeded.interfaces[key], seeded.collectors["east"], began,
+                                   stopped, shut=spec.shut)  # fmt: skip
     for position, collector in seeded.collectors.items():
         fresh = position in seeded.healthy
         yield samples.health(collector.id, anchor if fresh else anchor - 60 * MINUTE,

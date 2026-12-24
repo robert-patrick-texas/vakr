@@ -118,20 +118,24 @@ describe('E.58 #4: the words of a ping strip', () => {
  * The words of a strip whose points are steps of one minute, each of many polls.
  *
  * @param values - Loss in percent of each step.
- * @param whole - The words for a screen reader, and not the line above the strips.
+ * @param room - Which words: all of them, the line above the strips, or its worst state alone.
  * @param live - The window ends now.
  * @returns The words.
  */
-function stepsOf(values: (number | null)[], whole = false, live = true): string {
+function stepsOf(
+	values: (number | null)[],
+	room: Parameters<typeof stripWords>[1] = 'line',
+	live = true
+): string {
 	const series = loss(values, 0, 60);
 	const stretches = pingStretches(series, HOUR);
-	return stripWords({ loss: series, stretches, zone: 'UTC', end: S(10), live }, whole);
+	return stripWords({ loss: series, stretches, zone: 'UTC', end: S(10), live }, room);
 }
 
 describe('E.58 #4: a step of many polls never says more than it knows', () => {
 	it('counts the steps and names their length, and never says "some loss"', () => {
 		expect(stepsOf([0, 20, 0, 40, 50, 0, 0, 0, 0, 0])).toBe('Lost probes in 3 steps of 1 min.');
-		expect(stepsOf([0, 20, 0, 40, 50, 0, 0, 0, 0, 0], true)).toBe(
+		expect(stepsOf([0, 20, 0, 40, 50, 0, 0, 0, 0, 0], 'whole')).toBe(
 			'Lost probes in 3 steps of 1 min, the newest 12:03 to 12:05.'
 		);
 		expect(stepsOf([0, 0, 0, 0, 50, 0, 0, 0, 0, 0])).toBe('Lost probes in 1 step of 1 min.');
@@ -144,7 +148,8 @@ describe('E.58 #4: a step of many polls never says more than it knows', () => {
 		expect(stepsOf([0, 20, 0, 0, 0, 0, 0, 0, 100, 100])).toBe(
 			'No answer since 12:08; lost probes in 1 step of 1 min.'
 		);
-		expect(stepsOf([0, 0, 0, 0, 0, 0, 0, 0, 100, 100], false, false)).toBe(
+		expect(stepsOf([0, 20, 0, 0, 0, 0, 0, 0, 100, 100], 'first')).toBe('No answer since 12:08.');
+		expect(stepsOf([0, 0, 0, 0, 0, 0, 0, 0, 100, 100], 'line', false)).toBe(
 			'No answer in 2 steps of 1 min.' // the window ended long ago
 		);
 	});
@@ -152,7 +157,7 @@ describe('E.58 #4: a step of many polls never says more than it knows', () => {
 	it('gives a time and no count for what was not measured, and leaves it out of the line', () => {
 		const values = [null, null, null, 0, 0, 0, 0, 0, 100, 100];
 		expect(stepsOf(values)).toBe('No answer since 12:08.');
-		expect(stepsOf(values, true)).toBe('No answer since 12:08; not measured 12:00 to 12:03.');
+		expect(stepsOf(values, 'whole')).toBe('No answer since 12:08; not measured 12:00 to 12:03.');
 		expect(stepsOf([0, 0, null, null, 0, 0, 0, 0, 0, 0])).toBe('Not measured 12:02 to 12:04.');
 	});
 

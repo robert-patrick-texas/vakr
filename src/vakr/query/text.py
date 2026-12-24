@@ -34,6 +34,21 @@ from vakr.query.zone import UTC_NAME, zone_name
 _PREFIXES = ("", "k", "M", "G", "T")
 
 
+def _decimals(value: float) -> int:
+    """Return how many decimals leave three significant digits, once the number is rounded.
+
+    Args:
+        value: A number that is not negative.
+
+    Returns:
+        int: 2 below 10, 1 below 100, else 0. 99.97 has none, because it reads "100".
+
+    Raises:
+        None
+    """
+    return 2 if value < 9.995 else 1 if value < 99.95 else 0
+
+
 def _si(value: float, unit: str) -> str:
     """Format a non-negative quantity with an SI prefix and three significant digits.
 
@@ -53,8 +68,7 @@ def _si(value: float, unit: str) -> str:
     if index == 0:
         whole = f"{scaled:.0f}"
         return f"{'under 1' if whole == '0' and scaled > 0 else whole} {unit}"
-    digits = 2 if abs(scaled) < 10 else 1 if abs(scaled) < 100 else 0
-    return f"{scaled:.{digits}f} {_PREFIXES[index]}{unit}"
+    return f"{scaled:.{_decimals(abs(scaled))}f} {_PREFIXES[index]}{unit}"
 
 
 def bits_per_second(bps: float) -> str:
@@ -115,8 +129,7 @@ def milliseconds(microseconds: int) -> str:
         None
     """
     ms = microseconds / 1000
-    digits = 2 if ms < 10 else 1 if ms < 100 else 0
-    return f"{ms:.{digits}f} ms"
+    return f"{ms:.{_decimals(ms)}f} ms"
 
 
 def age_text(seconds: float) -> str:

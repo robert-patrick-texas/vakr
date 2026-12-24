@@ -104,7 +104,7 @@ test('E.57 #3: a port with no counter of drops says so, and has no empty graph',
 	await settled(page);
 	const errors = page.locator('[data-graph="errors"]');
 	await expect(errors.locator('[data-graph="drops"]')).toContainText(
-		'Dropped packets: no count in this window: the device does not report dropped packets.'
+		'Drops: no count in this window: the device does not report dropped packets.'
 	);
 	await expect(errors.locator('.u-over')).toHaveCount(1);
 	const canvas = errors.locator('.canvas').first();

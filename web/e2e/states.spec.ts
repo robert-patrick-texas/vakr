@@ -38,7 +38,7 @@ test('UI-014: without telemetry, devices are Unknown, never Down, and graphs say
 		'Not available'
 	);
 	const port = page.getByTestId('port-state');
-	await expect(port).toHaveAttribute('data-level', 'neutral');
+	await expect(port.locator('[data-link]')).toHaveAttribute('data-link', 'neutral');
 	await expect(port).toHaveText(/^\?\s*Unknown\s*$/); // never Down
 	await expect(page.getByTestId('port-times')).toHaveText(/\S/); // the reason
 	await expect(page.locator('[data-figure="In"] .value')).toHaveText('—');

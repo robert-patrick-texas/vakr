@@ -182,7 +182,8 @@ const PAGES: LaptopPage[] = [
 		bands: [
 			{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300 },
 			{ what: 'the use graph', find: graph('utilization'), to: 640 },
-			{ what: 'the errors graph', find: graph('errors'), to: 640 }
+			{ what: 'the errors graph', find: graph('errors'), to: 640 },
+			{ what: 'the drops graph', find: graph('drops'), to: 640 }
 		]
 	},
 	{
@@ -196,14 +197,15 @@ const PAGES: LaptopPage[] = [
 				find: (p) => p.locator('[data-figure] .words'),
 				whole: true
 			},
-			{ what: 'the errors graph', find: graph('errors'), to: 640 }
+			{ what: 'the errors graph', find: graph('errors'), to: 640 },
+			{ what: 'the drops graph', find: graph('drops'), to: 640 }
 		]
 	},
 	{
 		name: 'an interface opened from a list',
 		path: () =>
 			`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three&from=%2Finterfaces`,
-		bands: [{ what: 'the errors graph', find: graph('errors'), to: 640 }]
+		bands: [{ what: 'the drops graph', find: graph('drops'), to: 640 }]
 	},
 	{
 		name: 'an interface with one graph',

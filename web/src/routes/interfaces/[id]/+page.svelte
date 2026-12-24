@@ -176,7 +176,7 @@ came from a list.
 		<section aria-label="Graphs">
 			<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
 			{#if view === 'three'}
-				<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={140} />
+				<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={136} />
 				<div class="pair">
 					<GraphPanel
 						interfaceId={id}

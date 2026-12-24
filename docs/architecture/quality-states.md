@@ -129,7 +129,7 @@ Every applicable reason is recorded, not just the first. A decrease is judged on
 - the line rate is known;
 - the wrapped difference is physically possible at that rate.
 
-Error counters are always 32-bit, because IF-MIB defines no 64-bit error counters, so they can wrap even on HC interfaces. *Line rate* is the largest of the capacity override, `ifHighSpeed`, and `ifSpeed`. A circuit's rate is not used here, because it does not limit what the port counts.
+The counters of errors and of dropped packets are always 32-bit, because IF-MIB defines no 64-bit ones, so they can wrap even on HC interfaces. They count frames, so their wrap must fit the frames that the line can carry, at 84 octets each, and be less than 2^31 (E.57). A counter of drops that went back refuses its own drops alone; any other refuses the whole sample. *Line rate* is the largest of the capacity override, `ifHighSpeed`, and `ifSpeed`. A circuit's rate is not used here, because it does not limit what the port counts.
 
 **Missing counters.** If one counter is missing from the reply (`MISSING_FIELDS`) or from the previous sample, only that metric is unavailable. The other rates are computed normally.
 

@@ -135,7 +135,7 @@ describe('E.57: a window or a stretch with no count of drops', () => {
 		expect(splitDrops({ ...VIEW, series: [ERRORS, none] }).noDrops).toBe(text);
 	});
 
-	it('shades no plain gap of the DROPS, and keeps it in the list of markers', () => {
+	it('shades no plain gap of the drops, and keeps it in the list of markers', () => {
 		const at = { start: '2026-10-20T12:00:00Z', end: '2026-10-20T12:05:00Z', text: 't' };
 		const both = [ERRORS, DROPS].map((s) => ({
 			...s,

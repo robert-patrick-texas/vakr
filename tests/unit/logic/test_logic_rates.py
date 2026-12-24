@@ -370,6 +370,53 @@ def test_rate_t04_plausible_wrap_is_accepted(
         assert r.in_octets.rate == 1_000_000.0
 
 
+@pytest.mark.parametrize("mbps", [1_000, 10_000, 100_000])
+@pytest.mark.parametrize(
+    ("before", "after"), [(50_000, 0), (50_000, 49_999)], ids=["reset", "by one"]
+)
+def test_rate_t05_an_error_counter_that_went_back_is_no_wrap_on_a_fast_port(
+    mbps: int, before: int, after: int
+) -> None:
+    """RATE-T05, RATE-005, E.57 #17: it never reads as four billion errors, at any speed.
+
+    Args:
+        mbps: The port's speed.
+        before: The counter at the first poll.
+        after: The counter 60 s later.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    context = ctx(capacity=CapacityInputs(if_high_speed_mbps=mbps))
+    r = compute_rates(sample(errors=before), sample(errors=after, in_octets=BASE), context)
+    assert r.in_errors.delta is None
+    assert (r.baseline, r.quality & BASELINE_INVALIDATING) == (
+        BaselineState.INVALIDATED,
+        Q.BASELINE_DECREASE,
+    )
+
+
+def test_rate_t04_a_wrap_of_errors_may_hold_the_frames_of_the_line() -> None:
+    """RATE-T04, E.57 #17: 1 Gb/s carries 89.3 million frames in 60 s, and 10% is tolerance.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    near = sample(errors=WRAP - 1_000_000)
+    fits = compute_rates(near, sample(errors=97_000_000), ctx())
+    assert (fits.baseline, fits.in_errors.delta) == (BaselineState.VALID, 98_000_000)
+    assert compute_rates(near, sample(errors=98_000_000), ctx()).in_errors.delta is None
+
+
 @pytest.mark.parametrize(
     "context",
     [

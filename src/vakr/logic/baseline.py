@@ -16,11 +16,11 @@ wrapped delta is physically possible at that rate (RATE-005). A packet
 total is a sum modulo its width (E.44 #20), so the same rule accepts a
 64-bit packet total that went down, without a flag.
 
-A counter of dropped packets counts frames, so its wrap is accepted only up
-to the frames that the line can carry (84 octets each) and only below half
-its range: one octet a packet, the bound of the others, let a counter that
-went back by one pass for four billion drops on a fast port. When it goes
-back, its drops alone are refused (E.57 #2).
+The counters of errors and of dropped packets count frames, so their wrap is
+accepted only up to the frames that the line can carry (84 octets each) and
+only below half their range: one octet a packet, the bound of the others, let
+a counter that went back by one pass for four billion errors on a fast port
+(E.57 #2, #17). When a counter of drops goes back, its drops alone are refused.
 
 Dependencies:
     dataclasses, math: Immutable context; finiteness checks.
@@ -46,6 +46,7 @@ from vakr.domain.quality import Quality
 from vakr.logic.capacity import NO_CAPACITY, CapacityInputs, line_rate_bps
 from vakr.logic.counters import (
     DISCARD_COUNTERS,
+    ERROR_COUNTERS,
     PACKET_COUNTERS,
     CounterSample,
     counter_width,
@@ -55,8 +56,8 @@ MAX_GAP_INTERVALS = 5.0  # E.4: maximum baseline gap in effective intervals
 PLAUSIBILITY_FACTOR = 1.10  # E.4: flag rates above 1.10 x what the port can carry
 _HALF_WRAP_BITS = 2**32 * 8 / 2  # half a 32-bit octet counter's range, in bits
 _FRAME_OCTETS = 84  # the smallest Ethernet frame on the wire: 64, its preamble 8, the gap 12
-_FRAME_COUNTERS = frozenset(DISCARD_COUNTERS)
-"""32-bit counters of frames, whose wrap must fit the frames that the line can carry (E.57 #2)."""
+_FRAME_COUNTERS = ERROR_COUNTERS | frozenset(DISCARD_COUNTERS)
+"""32-bit counters of frames: a wrap must fit what the line can carry (E.57 #2, #17)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,7 +169,7 @@ def pair_flags(
 
 
 def _wrap_fits(name: str, wrapped: int, elapsed: float, limit_bps: float) -> bool:
-    """Tell whether a wrapped delta is possible at the line rate (RATE-005, E.57 #2).
+    """Tell whether a wrapped delta is possible at the line rate (RATE-005, E.57 #2, #17).
 
     Args:
         name: Counter name.
@@ -186,7 +187,7 @@ def _wrap_fits(name: str, wrapped: int, elapsed: float, limit_bps: float) -> boo
     """
     if name in _FRAME_COUNTERS:
         return wrapped < 1 << 31 and wrapped * 8 * _FRAME_OCTETS / elapsed <= limit_bps
-    # Each packet or error carries at least one octet, so one bound fits all the others.
+    # Each packet carries at least one octet, so one bound fits octets and packet totals.
     return wrapped * 8 / elapsed <= limit_bps
 
 

@@ -19,6 +19,7 @@ import json
 import uuid
 
 from tests.unit.api.test_api_inventory_edits import DEVICES, fields_of, setup
+from vakr.api.middleware_parts import ORDER_BODY_BYTES
 from vakr.config.node import NodeSettings
 from vakr.domain.enums import InterestClass
 from vakr.domain.interfaces import InterfaceAnnotation
@@ -183,3 +184,66 @@ def test_e49_12_an_order_change_refuses_by_place_role_and_range() -> None:
     kit.context.node = NodeSettings("peer", "west", "https://vakr-east.example.net")
     peer = admin.post(url, json=body((port.id, 3)), headers=csrf)
     assert (peer.status_code, peer.json()["code"]) == (409, "peer_read_only")
+
+
+def test_e56_18_an_order_never_replaces_another_persons_without_a_word() -> None:
+    """E.56 #18, DB-003: the numbers seen must still be stored, or nothing changes.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    device = kit.fleet.device("edge1", poll_address="192.0.2.10")
+    one, two, three = (kit.fleet.interface(device, f"Gi0/0/{n}", if_index=n) for n in (1, 2, 3))
+    url = f"{DEVICES}/{device.id}/interfaces/order"
+    page = {str(p.id): None for p in (one, two, three)}
+    first = admin.post(url, json=body((one.id, 1), (two.id, 2)) | {"seen": page}, headers=csrf)
+    assert first.status_code == 200, first.text
+    # Another person read the same page before that change.
+    late = admin.post(url, json=body((three.id, 1), (one.id, 2)) | {"seen": page}, headers=csrf)
+    assert (late.status_code, late.json()["code"]) == (409, "conflict")
+    assert fields_of(late) == sorted(f"body.seen.{p.id}" for p in (one, two))
+    assert late.json()["message"].startswith("someone else changed the order of edge1 (Gi0/0/1 and")
+    rows = admin.get(f"{DEVICES}/{device.id}/interfaces").json()["rows"]
+    assert {r["ref"]["name"]: r["display_rank"] for r in rows} == {
+        "Gi0/0/1": 1, "Gi0/0/2": 2, "Gi0/0/3": None}  # fmt: skip
+    again = {r["ref"]["interface_id"]: r["display_rank"] for r in rows}
+    done = admin.post(url, json=body((three.id, 1), (one.id, 2)) | {"seen": again}, headers=csrf)
+    assert done.status_code == 200, done.text
+    assert admin.post(url, json=body((one.id, 9)), headers=csrf).status_code == 200  # as before
+    foreign = body((one.id, 1)) | {"seen": {str(uuid.uuid4()): None}}
+    assert admin.post(url, json=foreign, headers=csrf).status_code == 404
+
+
+def test_e56_18_a_full_change_with_every_number_seen_fits() -> None:
+    """E.56 #18, SEC-019: 1,000 numbers with 1,000 seen pass; only this route takes so much.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, admin, csrf = setup()
+    device = kit.fleet.device("edge1", poll_address="192.0.2.10")
+    url = f"{DEVICES}/{device.id}/interfaces/order"
+    full = {str(uuid.uuid4()): 1_000_000 for _ in range(1_000)}
+    whole = {"interfaces": full, "seen": full}
+    assert 64 * 1024 < len(json.dumps(whole)) < ORDER_BODY_BYTES
+    # Read and understood: none of the 1,000 is an interface of edge1.
+    assert admin.post(url, json=whole, headers=csrf).status_code == 404
+    room = {**csrf, "Content-Type": "application/json"}
+    beyond = admin.post(url, content=b" " * (ORDER_BODY_BYTES + 1), headers=room)
+    assert (beyond.status_code, beyond.json()["code"]) == (413, "body_too_large")
+    assert str(ORDER_BODY_BYTES) in beyond.json()["message"]
+    other = admin.post(f"{DEVICES}/{device.id}/interfaces/tier", json=whole, headers=csrf)
+    assert (other.status_code, "api.max_body_bytes" in other.json()["message"]) == (413, True)

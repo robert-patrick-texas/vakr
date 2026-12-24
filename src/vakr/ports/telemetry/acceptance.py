@@ -1,8 +1,7 @@
 """Lean read port for the MVP acceptance reports (MVP-ACC-01, MVP-ACC-02, MVP-ACC-10, E.35).
 
-The reports judge a week or two of a whole node, far too many native samples
-to rebuild as observations (ADR-021: 4 µs per cold sample), so this port
-returns only what they need, as integers in named tuples:
+The reports judge a week or two of a whole node, too many native samples to
+rebuild as observations (ADR-021), so this port returns integers in named tuples:
 
 - ``poll_marks``: one device's poll records, times in epoch microseconds.
 - ``sample_marks``: time, quality, and per-metric presence of one subject's
@@ -150,12 +149,14 @@ class StatusMark(NamedTuple):
         admin_status: ``ifAdminStatus`` integer, or ``None``.
         oper_status: ``ifOperStatus`` integer, or ``None``.
         baseline: The collector's first record of the interface since it started.
+        planned: The device was in maintenance.
     """
 
     ts_us: int
     admin_status: int | None
     oper_status: int | None
     baseline: bool
+    planned: bool = False
 
     @property
     def up_up(self) -> bool:

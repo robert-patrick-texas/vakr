@@ -21,6 +21,7 @@ Example:
 """
 
 from datetime import datetime
+from typing import cast
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import ObservationType
@@ -28,6 +29,7 @@ from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.observations import IcmpObservation
 from vakr.domain.series import Metric, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.changes import ChangeBackend
 from vakr.query.history_context import Subject, choose_collectors, interval_of
 from vakr.query.history_fetch import SeriesAsk, read_series
 from vakr.query.history_markers import flag_names
@@ -163,27 +165,34 @@ def position_latency(
         probes, more, mode = (), False, SmokeMode.MEDIAN_ENVELOPE
     return PositionLatency(
         collector.id, collector.position, mode, probes, more, median, loss, jitter,
-        _counted(probes, whole=how.raw and not more),
+        count_polls(backend, device, collector.id, window),
     )  # fmt: skip
 
 
-def _counted(probes: tuple[SmokePoint, ...], *, whole: bool) -> PollCounts:
-    """Count the polls of a window that lost a probe (E.56).
+def count_polls(
+    backend: TelemetryBackend, device: DeviceId, collector: CollectorId, window: TimeWindow
+) -> PollCounts:
+    """Count the polls of a window that lost a probe, poll by poll (RET-008, E.56 #14).
 
     Args:
-        probes: Every poll of the window, when ``whole``.
-        whole: Whether the window's polls were all read.
+        backend: The telemetry view.
+        device: The device.
+        collector: The position's collector.
+        window: The window.
 
     Returns:
-        PollCounts: The counts, or none with the reason.
+        PollCounts: The counts of the part of the window whose polls are kept one by one.
 
     Raises:
-        None
+        StorageError: If the store cannot be read.
     """
-    if not whole:
-        return PollCounts(None, None, None, None, "not counted for this window")
-    lost = sum(1 for p in probes if p.loss_pct > 0)
-    return PollCounts(len(probes), lost, sum(1 for p in probes if p.median_us is None), None, None)
+    horizon = backend.retention.native_horizon()
+    if horizon is not None and horizon >= window.end:
+        return PollCounts(None, None, None, None, "single polls are no longer kept for this range")
+    found = cast(ChangeBackend, backend).changes.poll_losses(device, collector, window)
+    cut = horizon if horizon is not None and horizon > window.start else None
+    why = None if cut is None else "older polls are kept as 15-minute summaries, not one by one"
+    return PollCounts(found.measured, found.with_loss, found.unanswered, cut, why)
 
 
 def latency_positions(

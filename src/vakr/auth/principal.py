@@ -53,7 +53,10 @@ class Permission(StrEnum):
 
 _GRANTS = {
     Role.ADMIN: frozenset(Permission),
-    Role.OPERATOR: frozenset(Permission) - {Permission.ADMINISTER},
+    # Named one by one: a permission that is added later goes to admins alone until it is here.
+    Role.OPERATOR: frozenset(
+        {Permission.VIEW, Permission.SET_STATE, Permission.SET_ORDER, Permission.ANNOTATE}
+    ),
     Role.VIEWER: frozenset({Permission.VIEW}),
 }
 

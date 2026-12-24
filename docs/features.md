@@ -182,7 +182,7 @@ Guide: [two positions](operations/two-positions.md).
 
 Guides: [users](operations/users.md), [credentials](operations/credentials.md).
 
-- **Local accounts** with three roles. An admin manages accounts, inventory, policies, dashboards, kiosk tokens, rediscovery, and identity reviews. An operator reads everything and sets a device's state, on any device, at any hour. A viewer, like a kiosk display, reads everything and changes nothing.
+- **Local accounts** with three roles. An admin manages accounts, inventory, policies, dashboards, kiosk tokens, rediscovery, and identity reviews. An operator reads everything, sets a device's state, on any device, at any hour, orders interfaces, and writes the comments and tags of devices and interfaces. A viewer, like a kiosk display, reads everything and changes nothing.
 - **Passwords** hashed with Argon2id, at least 15 characters (NIST SP 800-63B), and never accepted as command arguments.
 - **Sessions** end after 30 minutes idle or 12 hours in all. Failed logins are throttled per account and address.
 - **Audit records** of every change, with the operator who made it.

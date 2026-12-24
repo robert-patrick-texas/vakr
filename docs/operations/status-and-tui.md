@@ -4,7 +4,24 @@ Two read-only views show what vakr knows right now about every device. `vakr sta
 
 Run them on the monitoring node. Neither command ever creates a database: on a node where `metadata.db` does not exist yet, both say **no data yet** and exit with status 3.
 
-An interface's lifecycle follows each Stage 1 poll (blueprint E.6). When a link goes down, its row shows `inactive` within seconds and the state Stage 1 read, such as "not up/up (up/down)", even though its last traffic sample still says up; it shows `active` again at the first Stage 1 that finds it up/up. "Not up/up" appears only when a Stage 1 status record says so: a `stale` interface, or one without any sample, keeps "no sample" or its last sampled state. On a peer, lifecycle comes from the primary.
+An interface's lifecycle follows each Stage 1 poll (blueprint E.6). When a link goes down, its row says so within seconds, even though its last traffic sample still says up. It says **Up** again at the first poll that finds it up. On a peer, lifecycle comes from the primary.
+
+## What the state of an interface means
+
+One word tells the state, in `vakr status DEVICE`, in `vakr tui`, and in the API's `link` ([E.56](../../tool-blueprint.md#e56-states-of-ports-devices-that-went-down-and-the-operators-notes)). The pair behind it stands in brackets when the port is not up: first what a person set (`ifAdminStatus`), then what the port does (`ifOperStatus`).
+
+| Word | What it means |
+|---|---|
+| Up | The port works. |
+| Down (up/down) | The port lost its link. Nobody shut it. A Cisco screen calls this "down/down". |
+| Admin down (down/down) | A person shut the port. |
+| Unknown (last read up/up) | Nobody knows now. The pair is the last one that vakr read, if there is one. The reason stands under the table: the collector is stopped or in trouble, the device gives no SNMP answer, it is in the Ping state or disabled, or the port is not polled. **Unknown is not Down.** |
+
+**For** is how long the port is down. **Last traffic** ("Traffic ago" in the TUI) is how long ago vakr last saw data pass. A dash means that the time is not known. vakr looks back as far as the colours go, 10 days by default (`lifecycle.stale_after`), and it counts what any collector saw. A port or a device that went down while the collector was stopped has a dash too, because nobody saw the moment.
+
+The TUI colours a port that is down by its last traffic: red up to 1 hour, orange up to 24 hours, amber up to 10 days (`lifecycle.stale_after`), then gray. Only a port that people watch gets a colour: High priority, Primary, sticky, or a WAN circuit. Another port that is down stays plain.
+
+A device that is Down shows since when: "✖ Down for 2 h 5 min".
 
 ## Where the data comes from
 

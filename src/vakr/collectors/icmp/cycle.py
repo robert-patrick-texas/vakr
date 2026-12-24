@@ -30,6 +30,7 @@ from vakr.collectors.icmp.settings import IcmpSettings, require_gate_probes
 from vakr.domain.enums import CollectorState, ReachabilityStrategy
 from vakr.domain.ids import CollectorId, DeviceId, ObservationId, PollId, new_id
 from vakr.domain.observations import IcmpObservation
+from vakr.domain.quality import Quality
 from vakr.logic.icmp import (
     DEFAULT_POLICY,
     IcmpPolicy,
@@ -54,6 +55,8 @@ class PollContext:
         device_id: The probed device.
         strategy: The device's reachability strategy (``icmp_gated`` by default).
         collector: Collector health as the scheduler sees it.
+        quality: Flags of the poll that its observation carries too: ``MAINTENANCE``, so
+            the rollups keep it (E.2 row 2, E.56 #13).
     """
 
     poll_id: PollId
@@ -61,6 +64,7 @@ class PollContext:
     device_id: DeviceId
     strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED
     collector: CollectorState = CollectorState.HEALTHY
+    quality: Quality = Quality.NONE
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,7 +144,7 @@ def build_cycle(
         target_address=request.target,
         rtts_us=group.rtts_us,
         state=summary.state,
-        quality=summary.quality,
+        quality=summary.quality | context.quality,
         source_address=request.source,
         min_rtt_us=summary.min_rtt_us,
         avg_rtt_us=summary.avg_rtt_us,

@@ -22,7 +22,7 @@ Example:
     (0, 'ok')
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 
 from vakr.domain.ids import CollectorId
@@ -41,8 +41,8 @@ from vakr.query.detail import (
 )
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_rows import Seen, device_row, shown
-from vakr.query.evidence import collector_state
 from vakr.query.hardware_rows import with_observed
+from vakr.query.header_health import health_view
 from vakr.query.interface_order import order_key
 from vakr.query.interface_page import PageRead, page_rows
 from vakr.query.labels import quality_words
@@ -57,17 +57,8 @@ from vakr.query.positions import (
 )
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
-from vakr.query.text import age_text, percent
-from vakr.query.views import (
-    CollectorHealthView,
-    DeviceListView,
-    DeviceRow,
-    HealthView,
-    Reading,
-    missing,
-)
-
-OK = Reading("ok", "ok")
+from vakr.query.status_since import with_since
+from vakr.query.views import DeviceListView, DeviceRow, HealthView, Reading
 
 
 class StatusQueries:
@@ -128,7 +119,7 @@ class StatusQueries:
                            inv.last_changes)  # fmt: skip
         page = matching[request.offset : request.offset + request.limit]
         return DeviceListView(
-            rows=with_observed(self._metadata, page, self._catalog),
+            rows=self._finished(page, inv, now),
             total=len(matching),
             offset=request.offset,
             limit=request.limit,
@@ -161,14 +152,15 @@ class StatusQueries:
             inv, interfaces, truncated, system = read_detail_inventory(uow, device, cap, base)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, device.id)
         row, seen = self._row(device, inv, snap, now)
-        row = with_observed(self._metadata, [row], self._catalog)[0]
+        row = self._finished([row], inv, now)[0]
         best = shown(seen)
         states, problem = {}, snap.detail
         if best.collector is not None and snap.available:
             states, problem = read_interface_states(
                 self._telemetry, device.id, best.collector.id, now, cap
             )
-        page = PageRead(self._telemetry, best.collector, now, self._settings, problem)
+        page = PageRead(self._telemetry, best.collector, now, self._settings, problem,
+                        inv.collectors)  # fmt: skip
         table = page_rows(page, sorted(interfaces, key=order_key), {device.id: device}, states)
         state = best.judgement.state
         warnings = quality_words(state.quality) if state is not None else ()
@@ -214,6 +206,26 @@ class StatusQueries:
         devices = tuple(Sight(device, found, newest(seen)) for device, seen, found in judged)
         return Sights(devices, None if snap.available else snap.detail)
 
+    def _finished(
+        self, page: Sequence[DeviceRow], inv: Inventory, now: datetime
+    ) -> tuple[DeviceRow, ...]:
+        """Add to a page's rows what is read for the page alone: hardware, and since when.
+
+        Args:
+            page: The rows of the page.
+            inv: The inventory they come from.
+            now: Reference time (UTC).
+
+        Returns:
+            tuple[DeviceRow, ...]: The rows, in the same order.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        rows = with_observed(self._metadata, page, self._catalog)
+        devices = {d.id: d for d in inv.devices}
+        return with_since(self._telemetry, rows, devices, inv.collectors, now, self._settings)
+
     def _row(
         self, device: Device, inv: Inventory, snap: TelemetrySnapshot, now: datetime
     ) -> tuple[DeviceRow, list[Seen]]:
@@ -248,47 +260,4 @@ class StatusQueries:
         Raises:
             None
         """
-        if snap.available:
-            telemetry = OK
-        else:
-            telemetry = Reading(f"unavailable: {snap.detail}", "unavailable", snap.detail)
-        collectors = []
-        for c in inv.collectors:
-            report = snap.health.get(c.id)
-            judged = collector_state(report, now, self._settings)
-            if report is None or judged is None:
-                none = missing("no health report yet")
-                collectors.append(CollectorHealthView(c.id, c.position, none, none, none))
-                continue
-            age_s = (now - report.timestamp).total_seconds()
-            pct = report.spool_used_pct
-            spool = Reading(percent(pct), pct) if pct is not None else missing("not reported")
-            collectors.append(
-                CollectorHealthView(
-                    c.id,
-                    c.position,
-                    Reading(judged.value, judged.value),
-                    Reading(age_text(age_s), age_s),
-                    spool,
-                )
-            )
-        return HealthView(OK, telemetry, tuple(collectors), self._replication_reading())
-
-    def _replication_reading(self) -> Reading | None:
-        """Read replication health; a failure to read it never costs the view.
-
-        Args:
-            None
-
-        Returns:
-            Reading | None: The reading, or ``None`` without a reader or partner.
-
-        Raises:
-            None
-        """
-        if self._replication is None:
-            return None
-        try:
-            return self._replication()
-        except Exception:  # noqa: BLE001 - a status-file problem must not hide the devices
-            return missing("replication status unreadable")
+        return health_view(inv.collectors, snap, now, self._settings, self._replication)

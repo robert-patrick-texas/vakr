@@ -4061,7 +4061,7 @@
         "type": "object"
       },
       "DeviceRef": {
-        "description": "One device by name, to link to and to ask values for.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    site_id: Its site, if any.\n    site: The site's name with its region, if any.",
+        "description": "One device by name, to link to and to ask values for.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    site_id: Its site, if any.\n    site: The site's name with its region, if any.\n    status: Its state, merged over the positions, where the section draws states:\n        ``squares`` and ``strips`` (E.63 #4). ``None`` everywhere else.",
         "properties": {
           "device_id": {
             "format": "uuid",
@@ -4094,6 +4094,16 @@
               }
             ],
             "title": "Site Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -11395,7 +11405,7 @@
         "type": "object"
       },
       "SelectionView": {
-        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.",
+        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).",
         "properties": {
           "devices": {
             "default": [],
@@ -11422,6 +11432,14 @@
           "more": {
             "title": "More",
             "type": "integer"
+          },
+          "terms": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Terms",
+            "type": "array"
           },
           "text": {
             "title": "Text",

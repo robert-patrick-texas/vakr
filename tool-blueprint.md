@@ -6427,3 +6427,66 @@ Three pages were over the budget while each section read for itself: the 12 widg
 19. **A template has every section of its page.** So `head`, `graph_numbers`, `hardware`, `discovery` and `site_facts` are kinds too, and the template of a device has a second table for the Ignored interfaces. A test holds each template to the list of its own page. A template of the overview has the devices in trouble by name and the squares of all, because that page has both views.
 20. **Two helpers for the editor.** `GET /dashboards/choices?q=` finds the terms that fit a text, each with its name and the number of devices that it covers. `POST /dashboards/preview` works out a page that is not saved, with the same checks and the same answer as `view`. It stores nothing, so it is not audited.
 21. **A page that this release cannot read hides no other** (DASH-007). A newer release may have saved it, or the row may be damaged. The list names it with `problem`, the reason, and without a count of sections. Reading it alone, changing it and deleting it fail as before. Releases before this one fail the whole list. They never meet a page of schema 4 all the same: this release ships with metadata migration 0024 (E.60). An older peer refuses the whole copy until it is updated (E.13), and an older release refuses the database.
+
+### E.63 Custom pages: the drawing, the editor and the plots
+
+This round gives custom pages (ADR-041, E.61) their pages in the web UI: every kind of section is drawn, an editor stands on the page itself, and the plots of devices, the ping graph, the graphs of the sites and the stacked bands are there. The decisions: the page (#1 to #8), the editor (#9 to #13), the plots (#14 to #20), graphs of ping and traffic (#21 to #24), the settings and the wall (#25 to #27). It adds no option, no table and no migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Requests for graphs and plots that run at one time | 4 | E.61 #16 (#3) |
+| Sites, or interfaces, whose graphs one request reads | 6 | Three rows of half the width: about what a window and its edge show (#3) |
+| Points of a graph of the full width, of half the width | 300, 150 | The first is the grid's own most (E.60); a graph of half the width is about 600 px wide (#3) |
+| How near the window a graph is read and drawn | 200 px | As a card's (E.52) (#2) |
+| How far from the window a drawn graph is taken away again | 1,000 px | A page of 172 graphs keeps few of them in memory, and a short way back is still drawn (#2) |
+| Steps of the slider | at most 288 | Five minutes of a day (#6) |
+| Graphs whose values the slider says | 6 | A person who hears the page can follow no more (#6) |
+| Height of a graph: low, middle, high | 110, 170, 260 px | The owner's mock-up (#5) |
+| Height of a plot: low, middle, high | 360, 480, 640 px | The same (#5) |
+| Pause after the last key before a preview is asked for | 400 ms | One request for a word, not for each letter (#10) |
+| Devices of a scatter plot | 40 | The owner: "a few dozen devices versus hundreds" (#16) |
+| Bars, columns and lines of dots that are drawn first | 20, 24 and 18 | What a window shows; the rest comes with a button (#18) |
+| Distance of a plot by latency | logarithmic, 1 to 300 ms; to 1,000 or 3,000 ms while a delay needs it | A line of 2 ms and one of 200 ms both have room (#15) |
+| Names in a radar | 7 | More of them cover the marks (#15) |
+
+**The page** (#1 to #8; UI-004, UI-010, UI-011, UI-014, DASH-010, DASH-T06, MPOS-008).
+
+1. **A section is drawn by the component of the standard page,** never by a second copy. Where a page had the drawing inside itself, it moved into a component that both use. A kind that this release does not know is one line of words, with its name.
+2. **A graph lives while it is near the window.** It is read and drawn when it comes near, and taken away when it is far, so the memory of a page does not grow with its length. Its room stays, so nothing jumps. What was read stays for a short time, so a way back asks nothing anew.
+3. **At most four requests at a time,** in the order in which the graphs came into sight. A graph that goes away before its turn asks nothing. Sites and interfaces are read in groups. A window of more than 7 days is read one by one, because the routes for several subjects end there (E.60 #10).
+4. **`squares` and `strips` get the state of each device in the answer** (`selection.devices[].status`), merged over the positions by the server (MPOS-007). The browser never merges two collectors by a rule of its own. This amends E.61 #13; every other section leaves the field empty.
+5. **Three heights and two widths.** A graph and a plot have heights of their own. On a screen that is less than 60 rem wide, a half is a whole.
+6. **One slider moves the mark on every graph** of the page. Each graph says its values at that moment beside its name, and the slider says those of the first graphs in sight. The slider goes in even steps over the window, whatever the graphs hold.
+7. **Every graph of a page has the same window, to the second.** It ends at the time of the page's own answer, on a whole minute. So graphs that load at different moments still stand exactly under each other, and a refresh moves them together. The room at the left and at the right of the plot is one for the whole page: where one graph has the loss axis at its right, all leave that room.
+8. **A page refreshes at its own interval:** the page, and the graphs that are near the window. When a refresh fails, the window stays where it was and the page says so.
+
+**The editor** (#9 to #13; SEC-006, SEC-018, DB-003, UI-011).
+
+9. **The editor is the page itself,** at `/dashboards/{uuid}/edit`, for operators and admins. Each section has its controls above what it shows. The answer names each term of a selection (`selection.terms`), so a chip shows the name of today.
+10. **A preview follows the typing.** The sections that are complete go to `POST /dashboards/preview`; one that is not says what it lacks. A refused preview keeps the last good one, and says why.
+11. **A section moves in three ways:** by its handle with a pointer, with the arrow keys on that handle, and with two buttons. Each move says the new place. **Remove** takes a section off at once, and **Undo** stands in its place until the page is saved.
+12. **A version clash keeps what was typed.** The editor stays open with the draft. A person can save it as a new page, or open the version of the other person, which asks first.
+13. **A copy starts from a template** (E.61 #18) or from another custom page. It opens in the editor and is stored with the first **Save**. The device page has the button **Copy to a custom page**, and the list of pages offers the same for each standard page.
+
+**The plots** (#14 to #20; E.60, MPOS-008, WEB-T09).
+
+14. **East, West and Both** stand on a section when two collectors give data. With one there is no choice, and one line says whose data these are, and why the other is silent. A person who only looks changes the drawing for themselves; the page keeps the choice of its maker. Both never makes an average: the radar and the dots draw two marks with a line between them, the bars stand one under the other, and the map is two maps in which a site has the same angle.
+15. **Distance is latency** in the radar and the map, and no coordinate is asked for. The angle is only the place in the list: by region, site and name. A device that gives no answer stands at the edge with a cross, never at a delay. A map draws one device for each site, the best and the worst two, or all; and any reader can turn to one site alone, with every device of it.
+16. **The two scatter plots draw only what stands out,** the worst first, at most 40. "Against usual" draws what is far from its usual delay or gives no answer. "Delay and loss" also draws a loss and jitter; its bottom quarter is for devices that lose nothing, and there the height is how many times the usual the delay or the jitter is. One line says how many devices are within their usual and are not drawn, and how many have no reading. A button draws them too, in the same 40.
+17. **A shadow or a trail leads from the usual delay to the judged one** for the devices that the admin's settings choose (E.60 #6): the ring stands at the usual delay. Shadow, trail or neither is the reader's own choice, kept in the browser.
+18. **Ranked bars and columns put the highest delay first.** Each has a thick mark at the usual delay and a thin line from the lowest to the highest of 24 hours. One that is far from its usual is amber and has the sign ▲ at its number. A section with one device for each site ranks the sites.
+19. **Every plot has its facts as a table,** closed under it, with each device that the plot was given and each collector apart. Shapes tell the collectors and the states apart without a colour: a circle, a diamond, a triangle, a cross and a dashed ring.
+20. **One Tab stop for a plot.** The arrow keys go from mark to mark, Enter opens the device, and the mark says its name and its values.
+
+**Graphs of ping and traffic** (#21 to #24; ICMP-009, RATE-004, RATE-008, UI-010).
+
+21. **The ping graph has three colours in one graph:** the delay with its spread, the jitter on the same scale, and the loss on a foot of its own, from 0 to 100%. So a loss never hides the delay. Each collector has a graph of its own.
+22. **A graph for each site** names the device that it shows and, apart from it, how many devices of the site need attention and which is the worst. With the WAN circuits, the use of each circuit stands under the ping on the same width and time. The use is the measured rate over the capacity that the answer gives, as in the use graph of an interface (12.6).
+23. **Stacked bands** put one to four circuits on each other, the first at the bottom. A moment at which one of them was not measured is a gap for all, because a sum without it would read as less traffic. A circuit without any reading in the window is left out of the sum, and a line says so. Three graphs share one scale.
+24. **The volume comes from the counters** (E.60 #13): for each circuit and for all, in, out and together, with the share of each and the time that was not measured. The volume of a window longer than 90 days is not counted, and the section says so.
+
+**Settings and the wall** (#25 to #27; SEC-006, UI-013).
+
+25. **The Admin page has the two settings of E.60 #19,** with the version check. Each plot that they change says which moves count.
+26. **The wall shows any custom page.** It has no slider and no choices. A page for any device takes the device in its address (`?device=`), and in a rotation as `dashboard:<uuid>@<device uuid>`. The page shows its own wall address with the device in it.
+27. **"Pin to a dashboard" on an interface's page is for operators too,** because they may change every page (E.61 #17).

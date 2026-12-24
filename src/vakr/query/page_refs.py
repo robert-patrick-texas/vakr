@@ -22,14 +22,16 @@ from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.section_views import DeviceRef, SiteRef
+from vakr.query.views import StatusView
 
 
-def device_ref(index: CatalogIndex, device: Device) -> DeviceRef:
+def device_ref(index: CatalogIndex, device: Device, status: StatusView | None = None) -> DeviceRef:
     """Name one device with its site.
 
     Args:
         index: The inventory.
         device: The device.
+        status: Its state, for a section that draws states.
 
     Returns:
         DeviceRef: The name.
@@ -39,7 +41,7 @@ def device_ref(index: CatalogIndex, device: Device) -> DeviceRef:
     """
     site = index.sites.get(device.site_id) if device.site_id else None
     label = index.site_label(site) if site else None
-    return DeviceRef(device.id, device.name, device.site_id, label)
+    return DeviceRef(device.id, device.name, device.site_id, label, status)
 
 
 def beside(index: CatalogIndex, device: Device | None

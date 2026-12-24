@@ -36,12 +36,15 @@ class DeviceRef:
         name: Its display name.
         site_id: Its site, if any.
         site: The site's name with its region, if any.
+        status: Its state, merged over the positions, where the section draws states:
+            ``squares`` and ``strips`` (E.63 #4). ``None`` everywhere else.
     """
 
     device_id: DeviceId
     name: str
     site_id: SiteId | None
     site: str | None
+    status: StatusView | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +62,8 @@ class SelectionView:
         latency: How many of the covered devices stand out, for a plot of latency: no
             answer, a loss, far from usual, or shaky (E.60). They stand first in
             ``devices`` while all devices are drawn.
+        terms: Each term of the section in words, in its order, so that the editor can
+            name what a person chose (E.63 #9).
     """
 
     text: str
@@ -67,6 +72,7 @@ class SelectionView:
     more: int
     devices: tuple[DeviceRef, ...] = ()
     latency: DelayCounts | None = None
+    terms: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

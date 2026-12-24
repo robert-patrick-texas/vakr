@@ -143,7 +143,7 @@ def selection_of(
     """
     rows = selector.rows(basis.standing.rows)
     if section.kind is not SectionKind.DEVICES:
-        return SelectionView(selector.text, len(rows), 0, 0)
+        return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words)
     per_site, shown, latency = section.per_site or PerSite.ALL, rows, None
     if section.look not in PLACES or per_site is not PerSite.ALL:
         delays = seen_by(basis, drawn)
@@ -154,11 +154,12 @@ def selection_of(
         else:
             sites = by_site(basis.index, rows)
             shown = [row for site in sites for row in site.standing(per_site, delays)]
-    index = basis.index
-    named = tuple(device_ref(index, index.devices[r.device_id])
+    index, states = basis.index, section.look in PLACES
+    named = tuple(device_ref(index, index.devices[r.device_id], r.status if states else None)
                   for r in shown[offset : offset + MAX_NAMED])  # fmt: skip
     more = max(len(shown) - offset - len(named), 0)
-    return SelectionView(selector.text, len(rows), len(shown), more, named, latency)
+    return SelectionView(selector.text, len(rows), len(shown), more, named, latency,
+                         selector.words)  # fmt: skip
 
 
 def sites_of(

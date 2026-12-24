@@ -212,6 +212,49 @@ def test_e60_3_a_plot_names_what_stands_out_first_by_three_polls() -> None:
     assert squares.latency is None  # it shows states, the worst first
 
 
+def test_e63_4_a_section_that_draws_states_names_the_state_of_each_device() -> None:
+    """E.63 #4: squares and strips have the state that the device list has; no other plot does.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    answered(kit)
+    ping(kit.fleet, kit.devices["elm-sw-01"], None, None, None, None, None, ago=0)
+    listed = {r.name: r.status for r in kit.overview().device_list(DeviceListRequest()).rows}
+    for look in ("squares", "strips"):
+        shown = plot(kit.view(make_section(K.DEVICES, "d", look=look))).devices
+        assert {d.name: d.status for d in shown} == listed
+    dots = plot(kit.view(make_section(K.DEVICES, "d", look="dots")))
+    assert {d.status for d in dots.devices} == {None}
+
+
+def test_e63_9_a_selection_gives_each_term_in_words() -> None:
+    """E.63 #9: the editor names what a person chose, in the order of the section.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    terms = (DeviceTerm(TermBy.PATTERN, "*-rtr-*"),
+             DeviceTerm(TermBy.DEVICE, kit.devices["mesa-rtr-02"].id, without=True))  # fmt: skip
+    found = plot(kit.view(make_section(K.DEVICES, "d", look="radar", devices=terms)))
+    assert found.terms == ("names like *-rtr-*", "device mesa-rtr-02")
+    assert plot(kit.view(make_section(K.COUNTS, "c", devices=terms))).terms == found.terms
+
+
 def test_e60_8_the_best_and_the_worst_two_of_each_site() -> None:
     """E.60 #8, E.61 #11: the page works them out, as the latency answer does.
 

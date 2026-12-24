@@ -34,7 +34,7 @@ from vakr.domain.inventory import Device
 from vakr.domain.name_patterns import NamePattern
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.device_kinds import kind_of
-from vakr.query.term_words import term_name, terms_text
+from vakr.query.term_words import term_name, term_text, terms_text
 from vakr.query.views import DeviceRow
 
 _MAY_MATCH_NOTHING = frozenset({TermBy.OPERATOR, TermBy.KIND, TermBy.PATTERN})
@@ -65,6 +65,7 @@ class Selector:
         self._without = [_test(index, t, kinds) for t in terms if t.without]
         self._found: dict[tuple[DeviceId, SiteId | None], bool] = {}
         self.text = terms_text(index, terms)
+        self.words = tuple(term_text(index, t) for t in terms)
 
     def covers(self, device: Device, site_id: SiteId | None) -> bool:
         """Tell whether a device, or an interface of it at a site, is chosen.

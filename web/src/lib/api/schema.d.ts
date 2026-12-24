@@ -3344,6 +3344,8 @@ export interface components {
          *         name: Its display name.
          *         site_id: Its site, if any.
          *         site: The site's name with its region, if any.
+         *         status: Its state, merged over the positions, where the section draws states:
+         *             ``squares`` and ``strips`` (E.63 #4). ``None`` everywhere else.
          */
         DeviceRef: {
             /**
@@ -3357,6 +3359,7 @@ export interface components {
             site: string | null;
             /** Site Id */
             site_id: string | null;
+            status?: components["schemas"]["StatusView"] | null;
         };
         /**
          * DeviceRow
@@ -7211,6 +7214,8 @@ export interface components {
          *         latency: How many of the covered devices stand out, for a plot of latency: no
          *             answer, a loss, far from usual, or shaky (E.60). They stand first in
          *             ``devices`` while all devices are drawn.
+         *         terms: Each term of the section in words, in its order, so that the editor can
+         *             name what a person chose (E.63 #9).
          */
         SelectionView: {
             /**
@@ -7223,6 +7228,11 @@ export interface components {
             latency?: components["schemas"]["DelayCounts"] | null;
             /** More */
             more: number;
+            /**
+             * Terms
+             * @default []
+             */
+            terms: string[];
             /** Text */
             text: string;
             /** Total */

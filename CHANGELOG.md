@@ -10,7 +10,7 @@ vakr reads, stores and shows the packets that a port dropped, beside its errors.
 
 ### New
 
-- **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. The errors graph of an interface has the drops as lines of their own, and each interface row, `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
+- **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. The errors graph of an interface has the drops as lines of their own, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
 - **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last two columns.
 
 ### Additional Notes

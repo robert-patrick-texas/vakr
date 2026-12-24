@@ -14,7 +14,7 @@ Neither database holds device credentials. Devices name their SNMP credential, a
 | Path | What it is |
 |---|---|
 | `/var/lib/vakr/metadata.db` | The metadata database. |
-| `/var/lib/vakr/telemetry.db` | The telemetry database. At the MVP workload it grows to about 40 GB per node and then stays there, because space freed by retention is reused. |
+| `/var/lib/vakr/telemetry.db` | The telemetry database. At the MVP workload it grows to about 42 GB per node and then stays there, because space freed by retention is reused. |
 | `*.db-wal`, `*.db-shm` beside each | The write-ahead log and its index. While vakr runs they are part of the database: never delete them, and never copy a `.db` file on its own. |
 | `/var/lib/vakr/backups/metadata-<time>.db`, `telemetry-<time>.db` | Verified online backups written by `vakr db migrate` and `vakr db backup`. Each is a single self-contained file at mode 0600 in a 0700 directory. The time is in the master time zone with its offset, such as `20261019T231500-0400` (ADR-039). |
 | `/var/lib/vakr-update/backups/pre-update-<time>.tar.gz` | Self-update's archive of the configuration and the metadata database, taken before each update, in a directory only root may write ([updates](updates.md#files)). Earlier releases kept it in `/var/lib/vakr/backups/`. |
@@ -123,7 +123,7 @@ Each database records its migrations in its own `schema_migrations` table. `vakr
 2. It runs the migration's statements and marks the row `applied`, in one transaction where SQLite allows it.
 3. If anything fails, a transactional migration rolls back completely and the row is removed: the database is exactly as before.
 
-**Telemetry partitions.** A telemetry migration never rewrites day or month tables. A column change updates the partition template; tables created afterwards get the new column, and older tables report it as missing until retention drops them. This keeps upgrades fast on a 40 GB file. Such a template change is breaking under the rules below.
+**Telemetry partitions.** A telemetry migration never rewrites day or month tables. A column change updates the partition template; tables created afterwards get the new column, and older tables report it as missing until retention drops them. This keeps upgrades fast on a 40 GB file. Such a template change is breaking under the rules below. Telemetry schema 6 therefore keeps the template: the collector itself adds its columns to each day table that it writes ([schema 6](#going-back-before-telemetry-schema-3)).
 
 **Read-compatible telemetry (Appendix E.14, 2026-10-22).** Self-update's rollback never restores `telemetry.db`, so a release may find a schema that a newer release left behind. Every telemetry migration from 0003 on says whether it is `additive` or `breaking`. Additive changes only add tables, views, indexes, or nullable or defaulted columns, and leave every existing table's rows, triggers, and constraints alone. Each database keeps a reader floor: the newest breaking migration applied to it. A release runs on a newer telemetry schema whose floor it supports:
 

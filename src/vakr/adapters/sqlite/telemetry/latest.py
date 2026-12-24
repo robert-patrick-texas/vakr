@@ -94,8 +94,10 @@ def newest(
     """
     since = native_start(conn, 0)
     flag = _EVIDENCE if evidence else ""
-    narrow = narrow_tables(conn, family)
-    for table in _newest_first(conn, family):
+    narrow: frozenset[str] = frozenset()
+    for n, table in enumerate(_newest_first(conn, family)):
+        if n == 1:  # staging has every column, and most lookups end there
+            narrow = narrow_tables(conn, family)
         row = conn.execute(
             f"SELECT {select_list(family, table, narrow)} FROM {table} WHERE series_key = ? "
             f"AND collector_key = ? AND ts_us >= ?{flag} "

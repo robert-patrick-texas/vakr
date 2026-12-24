@@ -12,10 +12,11 @@
  * @packageDocumentation
  */
 import uPlot from 'uplot';
-import type { Unit } from '#lib/api/types.ts';
+import type { Series, Unit } from '#lib/api/types.ts';
 import { formatInstant } from '#lib/format/time.ts';
 import type { LatencyData } from './latency.ts';
-import { pageGraph } from './page-graph.ts';
+import { oldText } from './newest.ts';
+import { atNewest, pageGraph } from './page-graph.ts';
 import { LOSS_AXIS, PLOT_LEFT } from './plot-area.ts';
 import { formatValue } from './series.ts';
 import {
@@ -34,6 +35,9 @@ export type DelayDrawing = 'line' | 'range';
 export interface DelayPart {
 	position: string;
 	data: LatencyData;
+	/** The answer's series, which say when their newest values were measured. */
+	median: Series;
+	loss: Series;
 	/** The range is the band between the lowest and the highest median; false: every probe. */
 	envelope: boolean;
 }
@@ -47,6 +51,8 @@ export interface LatencyOptionInput {
 	palette: Palette;
 	height: number;
 	span: [number, number];
+	/** When the answer was made (UTC ISO 8601). */
+	now: string;
 }
 
 /**
@@ -75,6 +81,25 @@ function lineOf(input: LatencyOptionInput, index: number): { stroke: string; das
 }
 
 /**
+ * The words of a median in the legend, with its range after it: one entry for both.
+ *
+ * @param input - The chart's inputs.
+ * @param part - The collector.
+ * @returns Gives such as `1.22 ms, 1.10 to 1.36` for a value and its index.
+ */
+function medianWords(
+	input: LatencyOptionInput,
+	part: DelayPart
+): (v: number | null, i: number | null) => string {
+	const { low, high } = part.data;
+	return (v, i) => {
+		const median = formatValue(v, input.rtt.display);
+		if (!banded(input, part) || i === null || low[i] == null || high[i] == null) return median;
+		return `${median}, ${formatValue(low[i], '').trim()} to ${formatValue(high[i], '').trim()}`;
+	};
+}
+
+/**
  * The series of one collector: median, loss, and the edges of its band when there is one.
  *
  * @param input - The chart's inputs.
@@ -83,8 +108,11 @@ function lineOf(input: LatencyOptionInput, index: number): { stroke: string; das
  * @returns uPlot series options.
  */
 function partSeries(input: LatencyOptionInput, part: DelayPart, index: number): uPlot.Series[] {
-	const { palette, rtt, parts } = input;
+	const { palette, parts } = input;
 	const { stroke, dash } = lineOf(input, index);
+	const words = medianWords(input, part);
+	const timed = (u: uPlot, v: number | null, time: string) =>
+		v != null && atNewest(u) ? time : '';
 	const beside = parts.length > 1;
 	const edge = {
 		stroke: withAlpha(stroke, 0.5),
@@ -92,12 +120,9 @@ function partSeries(input: LatencyOptionInput, part: DelayPart, index: number): 
 		spanGaps: false,
 		points: { show: false }
 	};
-	const { low, high } = part.data;
-	// The median, with its range after it: one entry of the legend for both.
-	const words = (v: number | null, i: number | null) => {
-		const median = formatValue(v, rtt.display);
-		if (!banded(input, part) || i === null || low[i] == null || high[i] == null) return median;
-		return `${median}, ${formatValue(low[i], '').trim()} to ${formatValue(high[i], '').trim()}`;
+	const old = {
+		median: oldText(part.median, input.now, input.zone),
+		loss: oldText(part.loss, input.now, input.zone)
 	};
 	return [
 		{
@@ -106,7 +131,7 @@ function partSeries(input: LatencyOptionInput, part: DelayPart, index: number): 
 			dash,
 			width: 2,
 			spanGaps: false,
-			value: (_u, v, _series, i) => words(v, i)
+			value: (u, v, _series, i) => `${words(v, i)}${timed(u, v, old.median)}`
 		},
 		{
 			label: `Loss (${part.position})`,
@@ -119,7 +144,7 @@ function partSeries(input: LatencyOptionInput, part: DelayPart, index: number): 
 				align: beside ? (index === 0 ? -1 : 1) : 0
 			}),
 			points: { show: false },
-			value: (_u, v) => formatValue(v, '%')
+			value: (u, v) => `${formatValue(v, '%')}${timed(u, v, old.loss)}`
 		},
 		// The edges of the band. The median's words speak for them in the legend.
 		...(banded(input, part)

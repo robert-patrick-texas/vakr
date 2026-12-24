@@ -13,7 +13,7 @@ Example:
 """
 
 import dataclasses
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from tests.contract import contract_samples as s
 from tests.unit.api.api_testkit import ApiKit
@@ -57,6 +57,9 @@ def test_obs001_graphs_bounded_with_gaps_and_the_slowest_devices() -> None:
     host = [p["value"] for p in cpu["host_cpu_pct"]["points"]]
     assert host == [60.0, 59.0, 58.0, None, 20.0, 19.0]  # the silence is a gap, never zero
     assert [p["value"] for p in cpu["process_cpu_pct"]["points"]].count(0) == 0
+    # The last report is 9 minutes old, and the key says so (E.58 #19).
+    newest = datetime.fromisoformat(cpu["host_cpu_pct"]["newest_at"])
+    assert (now - newest, cpu["host_cpu_pct"]["interval_seconds"]) == (timedelta(minutes=9), 60)
     assert [d["name"] for d in body["devices"]] == ["core-1.example.net"]  # Disabled: left out
     assert body["devices"][0]["seconds"] == 4.0
     week = client.get("/api/v1/health/performance", params={"range": "7d"}).json()

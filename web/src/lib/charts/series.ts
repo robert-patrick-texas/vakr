@@ -236,6 +236,8 @@ export function summarize(series: Series, unit: Unit): Summary {
 		last = v;
 		lastAt = p.t;
 	}
+	// In a long window a point has the start of its bucket, and not the time of its last poll.
+	if (lastAt !== null) lastAt = series.newest_at ?? lastAt;
 	const has = values.length > 0;
 	return {
 		label: series.label,

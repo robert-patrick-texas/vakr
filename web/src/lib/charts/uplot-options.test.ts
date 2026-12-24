@@ -42,6 +42,18 @@ describe('UI-010, UI-013: a refresh swaps the data, and the options with it', ()
 		expect(drawn).toEqual(['first bands', 'first', 'second bands', 'second']);
 	});
 
+	it('looks the words of the legend up too, so that no old time stays beside a value (E.58 #19)', () => {
+		const words = (time: string): ChartOptions => ({
+			...optionsOf(time, 10, []),
+			series: [{}, { label: 'In', value: (_u, v) => `${v}${time}` }]
+		});
+		let now = words(' at 17:14');
+		const value = liveOptions(() => now).series[1]?.value as (...at: unknown[]) => string;
+		expect(value({}, 255, 1, 0)).toBe('255 at 17:14');
+		now = words('');
+		expect(value({}, 260, 1, 0)).toBe('260');
+	});
+
 	it('leaves a fixed range and the rest as they are', () => {
 		const built = liveOptions(() => optionsOf('only', 10, []));
 		expect(built.scales?.['loss']).toEqual({ range: [0, 100] });
@@ -57,11 +69,13 @@ describe('UI-011, UI-018: words on a canvas', () => {
 		vi.stubGlobal('devicePixelRatio', 1);
 		vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'sans-serif' }));
 		const written: [string, unknown][] = [];
+		const filled: number[] = [];
 		const nothing = () => undefined;
 		const ctx = {
 			fillStyle: '',
 			fillText: (text: string) => written.push([text, ctx.fillStyle]),
-			...{ save: nothing, restore: nothing, fillRect: nothing, setLineDash: nothing },
+			...{ save: nothing, restore: nothing, setLineDash: nothing },
+			fillRect: (x: number) => filled.push(x),
 			...{ beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing }
 		};
 		const chart = {
@@ -77,5 +91,9 @@ describe('UI-011, UI-018: words on a canvas', () => {
 			['G', 'words'],
 			['Inbound capacity', 'words']
 		]);
+		// The small graph of a row has the shade alone (E.59 #18).
+		bandHook([{ kind: 'gap', start: 10, end: 20, text: '', series: '' }], palette, false)(chart);
+		expect(written).toHaveLength(2);
+		expect(filled).toEqual([10, 10]);
 	});
 });

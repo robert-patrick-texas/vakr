@@ -61,6 +61,10 @@ ROLLUP_AUTO_AFTER = timedelta(days=30)
 GAP_FACTOR = 1.5
 """A native gap is a step longer than this times the effective poll interval (E.19)."""
 
+ROLLUP_LATE = timedelta(minutes=90)
+"""A rollup is missing only this long after the end of the newest one: it covers 15 minutes, is
+written 10 minutes after its end at the earliest, and the job runs once an hour (E.10, E.19)."""
+
 
 class RankingWindow(StrEnum):
     """Supported ranking windows (DASH-003: 15 minutes by default)."""

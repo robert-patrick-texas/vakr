@@ -8330,7 +8330,7 @@
         "type": "object"
       },
       "SeriesView": {
-        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``. The graph's divisor\n        is not for such a series: show its values as they are.",
+        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``. The graph's divisor\n        is not for such a series: show its values as they are.\n    newest_at: When the last value among the points was measured (UTC): the time of its\n        sample, where ``t`` of a point is the start of its bucket. ``None`` without a value.\n    interval_seconds: Effective poll interval. A value older than this is not the current\n        one, so show it with its time (UI-010, invariant 2).",
         "properties": {
           "collector_id": {
             "format": "uuid",
@@ -8340,6 +8340,17 @@
           "gaps": {
             "title": "Gaps",
             "type": "integer"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
           },
           "label": {
             "title": "Label",
@@ -8355,6 +8366,18 @@
           "metric": {
             "title": "Metric",
             "type": "string"
+          },
+          "newest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest At"
           },
           "points": {
             "items": {

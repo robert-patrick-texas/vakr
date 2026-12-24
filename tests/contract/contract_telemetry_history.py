@@ -126,6 +126,15 @@ class TelemetryHistoryContract:
         assert (second.value, second.quality) == (50.0, Quality.BASELINE_UPTIME_RESET)
         assert (third.value, third.minimum, third.quality) == (None, None, Quality.NONE)
         assert not series.truncated
+        # A bucket's start does not tell when its samples were taken (E.19).
+        minute = [s.T0 + m * s.MINUTE for m in range(4)]
+        assert (series.first_sample_at, series.last_sample_at) == (minute[0], minute[3])
+        early = history(backend).downsampled_series(
+            iface, col, Metric.IN_BPS, TimeWindow(s.T0, minute[3])
+        )
+        assert (early.last_sample_at, early.last_value_at) == (minute[2], minute[1])
+        none = history(backend).downsampled_series(iface, col, Metric.JITTER_US, window)
+        assert (none.first_sample_at, none.last_sample_at, none.last_value_at) == (None,) * 3
         month = TimeWindow(s.T0, s.T0 + 30 * DAY)  # no ladder rung fits 10 points: truncated
         capped = history(backend).downsampled_series(
             iface, col, Metric.IN_BPS, month, max_points=10
@@ -166,6 +175,7 @@ class TelemetryHistoryContract:
         )
         assert [p.value for p in rolled.points] == [7.0, 17.0, None, 37.0]
         assert (rolled.points[3].minimum, rolled.points[3].maximum) == (30.0, 44.0)
+        assert (rolled.first_sample_at, rolled.last_value_at) == (s.T0, s.T0 + HOUR)
         native = history(backend).downsampled_series(
             iface, col, Metric.IN_BPS, window, source=SeriesSource.NATIVE
         )

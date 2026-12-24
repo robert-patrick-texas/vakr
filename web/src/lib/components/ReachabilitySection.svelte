@@ -46,14 +46,20 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} drawing="
 	{#snippet children(view)}
 		{const measured = $derived(view.positions.filter(hasReading))}
 		{const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC')}
+		{const shared = $derived({
+			positions: measured,
+			rtt: view.rtt_unit,
+			window: view.window,
+			now: view.generated_at
+		})}
 		{#if measured.length > 0}
 			<PingStrips {view} {zone} />
 			<section class="delay" aria-labelledby="delay-h" data-graph="delay">
 				<h3 id="delay-h">Delay, {view.rtt_unit.display}</h3>
 				{#if drawing === 'colour'}
-					<DelayShades positions={measured} rtt={view.rtt_unit} window={view.window} />
+					<DelayShades {...shared} />
 				{:else}
-					<LatencyChart positions={measured} rtt={view.rtt_unit} window={view.window} {drawing} />
+					<LatencyChart {...shared} {drawing} />
 				{/if}
 			</section>
 		{/if}

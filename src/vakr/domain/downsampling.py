@@ -18,6 +18,9 @@ a memory store and a SQLite store return equal series (DB-004, DB-006):
    valid value exists (STORE-012), with the min/max envelope so peaks
    survive (10.6). The first point sits at the span start when its bucket
    begins earlier.
+5. ``downsampled`` joins the spans into the series and keeps the times of its
+   first and last sample, which a bucket's start does not tell: a reader needs
+   them to know an outage from a bucket in which no poll was due yet (E.19).
 
 Dependencies:
     vakr.domain.series, series_assembly, rollups: Read models and spans.
@@ -34,17 +37,19 @@ Example:
     [2.0, None]
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from vakr.domain.enums import SeriesSource
 from vakr.domain.errors import ValidationError
+from vakr.domain.ids import CollectorId
 from vakr.domain.quality import Quality
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
-from vakr.domain.series import SeriesPoint, SeriesResolution, TimeWindow
+from vakr.domain.series import Metric, Series, SeriesPoint, SeriesResolution, TimeWindow
 from vakr.domain.series_assembly import resolution_spans
-from vakr.domain.timestamps import from_epoch_us
+from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 
 LADDER_S = (60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800, 43200, 86400)
 """Downsampling bucket widths in seconds, narrowest first (ADR-021, E.21)."""
@@ -125,6 +130,9 @@ class Cell:
         high: Largest value, once ``valid > 0``.
         total: Sum of values (rollups: mean times valid count).
         quality: Union of quality flags.
+        first: Time of the oldest sample, in epoch microseconds.
+        last: Time of the newest sample.
+        valued: Time of the newest sample with a value.
     """
 
     count: int = 0
@@ -133,10 +141,13 @@ class Cell:
     high: float | None = None
     total: float = 0.0
     quality: int = 0
+    first: int | None = None
+    last: int | None = None
+    valued: int | None = None
 
     def add(
         self, count: int, valid: int, low: float | None, high: float | None, total: float,
-        quality: int,
+        quality: int, times: tuple[int, int, int | None] | None = None,
     ) -> None:  # fmt: skip
         """Fold one partial aggregate in.
 
@@ -147,6 +158,8 @@ class Cell:
             high: Its maximum, or ``None`` when ``valid`` is 0.
             total: Its sum.
             quality: Its quality flags.
+            times: When its oldest and newest sample were taken, and the newest one with a
+                value (epoch microseconds).
 
         Returns:
             None
@@ -161,6 +174,31 @@ class Cell:
             self.valid += valid
             self.total += total
         self.quality |= quality
+        if times is not None:
+            first, last, valued = times
+            self.first = first if self.first is None else min(self.first, first)
+            self.last = last if self.last is None else max(self.last, last)
+            if valued is not None:
+                self.valued = valued if self.valued is None else max(self.valued, valued)
+
+
+def slot_times(start_us: int, valid: int) -> tuple[int, int, int | None]:
+    """Return what a 15-minute rollup says of the times of its samples.
+
+    It keeps none of them, so it counts as reaching to its end.
+
+    Args:
+        start_us: The rollup's start.
+        valid: Its samples with a value.
+
+    Returns:
+        tuple[int, int, int | None]: As ``Cell.add`` takes them.
+
+    Raises:
+        None
+    """
+    end = start_us + ROLLUP_BUCKET_SECONDS * _US
+    return start_us, end - 1, end if valid else None
 
 
 def bucket_points(
@@ -193,3 +231,45 @@ def bucket_points(
         mean = min(max(cell.total / cell.valid, cell.low), cell.high)
         out.append(SeriesPoint(at, mean, Quality(cell.quality), cell.low, cell.high))
     return out
+
+
+def downsampled(
+    subject: UUID, collector: CollectorId, metric: Metric, window: TimeWindow, max_points: int,
+    spans: Sequence[SeriesResolution], read: Callable[[SeriesResolution, tuple[int, int], int],
+                                                      Mapping[int, Cell]],
+) -> Series:  # fmt: skip
+    """Read every span into buckets and join them into one series.
+
+    Args:
+        subject: Interface or device.
+        collector: The collector.
+        metric: The metric.
+        window: The window.
+        max_points: Point cap.
+        spans: What ``downsample_spans`` returned for the window.
+        read: Folds one span, given its bounds (epoch microseconds) and its bucket width.
+
+    Returns:
+        Series: Points per bucket, spans with their widths, truncation, and sample times.
+
+    Raises:
+        None
+    """
+    width = ladder_width(window.duration.total_seconds(), max_points)
+    points: list[SeriesPoint] = []
+    shown: list[SeriesResolution] = []
+    folded: list[Cell] = []
+    for span in spans:
+        bounds = (to_epoch_us(span.start), to_epoch_us(span.end))
+        w = span_width(span.source, width)
+        cells = read(span, bounds, w)
+        folded.extend(cells.values())
+        points.extend(bucket_points(cells, bounds, w, max_points + 1 - len(points)))
+        shown.append(SeriesResolution(span.source, span.start, span.end, w))
+    first = min((c.first for c in folded if c.first is not None), default=None)
+    last = max((c.last for c in folded if c.last is not None), default=None)
+    valued = max((c.valued for c in folded if c.valued is not None), default=None)
+    times = [None if t is None else min(from_epoch_us(t), window.end)
+             for t in (first, last, valued)]  # fmt: skip
+    return Series(subject, collector, metric, window, tuple(points[:max_points]), tuple(shown),
+                  len(points) > max_points, *times)  # fmt: skip

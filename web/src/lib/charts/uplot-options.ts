@@ -18,9 +18,8 @@
  */
 import { createSubscriber } from 'svelte/reactivity';
 import uPlot from 'uplot';
-import type { Series, Unit } from '#lib/api/types.ts';
+import type { Series } from '#lib/api/types.ts';
 import type { Band } from './series.ts';
-import { formatValue } from './series.ts';
 import { formatInstant } from '#lib/format/time.ts';
 
 /** The letter drawn on each kind of marker band. */
@@ -59,11 +58,11 @@ export interface Palette {
 }
 
 /**
- * Options that look the draw hooks and the scale ranges up at each draw.
+ * Options that look the draw hooks, the scale ranges and the legend's words up at each draw.
  *
  * uPlot keeps the options it is built with, and a refresh only swaps the
  * data. Without this, an open page would go on drawing the first answer's
- * quality markers, capacity lines, and scale.
+ * quality markers, capacity lines, scale, and the time of its newest value.
  *
  * @param current - Returns the options as they are now.
  * @returns The options to build the chart with.
@@ -76,8 +75,17 @@ export function liveOptions(current: () => ChartOptions): ChartOptions {
 			(current().scales?.[key]?.range as uPlot.Range.Function)(...at);
 		return [key, { ...scale, range }] as const;
 	});
+	const series = built.series.map((s, i) => {
+		if (typeof s.value !== 'function') return s;
+		const value: uPlot.Series.Value = (...at) => {
+			const now = current().series[i]?.value;
+			return typeof now === 'function' ? now(...at) : '—';
+		};
+		return { ...s, value };
+	});
 	return {
 		...built,
+		series,
 		scales: Object.fromEntries(scales),
 		hooks: {
 			...built.hooks,
@@ -148,15 +156,13 @@ export function readPalette(): Palette {
  * @param index - Its index in the answer.
  * @param positions - Position names in order of first appearance.
  * @param palette - Colours.
- * @param unit - The display unit, for legend values.
- * @returns The uPlot series options.
+ * @returns The uPlot series options; the chart adds the words of the legend.
  */
 export function seriesStyle(
 	s: Series,
 	index: number,
 	positions: string[],
-	palette: Palette,
-	unit: Unit
+	palette: Palette
 ): uPlot.Series {
 	const inbound = s.metric.startsWith('in_');
 	const outbound = s.metric.startsWith('out_');
@@ -176,8 +182,7 @@ export function seriesStyle(
 		width: 2,
 		dash,
 		fill: inbound && !drops ? withAlpha(stroke, 0.12) : undefined,
-		spanGaps: false,
-		value: (_u, v) => formatValue(v, unit.display)
+		spanGaps: false
 	};
 }
 
@@ -200,9 +205,11 @@ export function withAlpha(color: string, alpha: number): string {
  *
  * @param bands - Marker stretches.
  * @param palette - Colours.
+ * @param letters - Draw the letter of each band's kind. The small graph of a row has no room for
+ *   it: letters of bands that stand close cover each other and the line (E.59 #18).
  * @returns A `drawClear` hook.
  */
-export function bandHook(bands: Band[], palette: Palette): (u: uPlot) => void {
+export function bandHook(bands: Band[], palette: Palette, letters = true): (u: uPlot) => void {
 	return (u: uPlot) => {
 		const ctx = u.ctx;
 		const { top, height } = u.bbox;
@@ -217,6 +224,7 @@ export function bandHook(bands: Band[], palette: Palette): (u: uPlot) => void {
 			if (!Number.isFinite(x0) || !Number.isFinite(x1) || x1 <= x0) continue;
 			ctx.fillStyle = band.kind === 'gap' ? palette.gap : palette.band;
 			ctx.fillRect(x0, top, Math.max(x1 - x0, 1), height);
+			if (!letters) continue;
 			ctx.fillStyle = palette.words;
 			ctx.fillText(
 				MARKER_LETTER[band.kind],

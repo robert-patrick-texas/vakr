@@ -132,6 +132,10 @@ class SeriesView:
         unit: The base unit of this series where it is not the graph's: ``drop/s`` for
             dropped packets in the errors graph (E.57); else ``None``. The graph's divisor
             is not for such a series: show its values as they are.
+        newest_at: When the last value among the points was measured (UTC): the time of its
+            sample, where ``t`` of a point is the start of its bucket. ``None`` without a value.
+        interval_seconds: Effective poll interval. A value older than this is not the current
+            one, so show it with its time (UI-010, invariant 2).
     """
 
     metric: str
@@ -144,6 +148,8 @@ class SeriesView:
     gaps: int
     markers: tuple[MarkerView, ...]
     unit: str | None = None
+    newest_at: datetime | None = None
+    interval_seconds: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

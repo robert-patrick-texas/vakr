@@ -86,6 +86,24 @@ describe('DASH-001: the words of a recent graph', () => {
 		expect(sparkText(empty)).toContain('last Inbound (east) —, Outbound (east) —;');
 	});
 
+	it('says what is shaded, the newest three, because the graph has no letters (E.59 #18)', () => {
+		const view = graph([1e6, null, 1e6], [1e6, null, 1e6], 60);
+		const band = (from: number, text: string) => ({
+			kind: 'gap' as const,
+			start: T(from),
+			end: T(from + 5),
+			text
+		});
+		const some = [band(1, 'no data'), band(10, 'the device restarted')];
+		view.series.forEach((s) => (s.markers = some));
+		expect(sparkText(view)).toMatch(
+			/; shaded: 12:01 to 12:06 no data; 12:10 to 12:15 the device restarted$/
+		);
+		view.series.forEach((s) => (s.markers = [...some, band(20, 'a'), band(30, 'b')]));
+		expect(sparkText(view)).toMatch(/; shaded: 12:10 to .* restarted; .* a; .* b; and 1 earlier$/);
+		expect(sparkText(graph([1e6], [1e6]))).not.toContain('shaded');
+	});
+
 	it('gives the span in hours, or in minutes under an hour', () => {
 		expect(spanText(graph([], [], 1440))).toBe('24 h');
 		expect(spanText(graph([], [], 30))).toBe('30 min');

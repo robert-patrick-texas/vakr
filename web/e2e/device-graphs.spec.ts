@@ -49,7 +49,10 @@ test('E.58 #6: a cell whose polls nobody answered says so, as the strip above it
 	await settled(page);
 	await page.getByRole('button', { name: 'Colour' }).click();
 	await expect(page.getByTestId('ping-words')).toContainText(/east:\s*No answer since/);
-	await expect(page.getByTestId('shade-now')).toHaveText(/^\s*from east no answer\s*$/);
+	// What nobody answers has no delay, so the last measured one stands beside it, with its time.
+	await expect(page.getByTestId('shade-now')).toHaveText(
+		/^\s*from east no answer, [\d.]+ ms at \d\d:\d\d\s*$/
+	);
 	await expect(page.getByRole('img', { name: /^Delay from east\. From / })).toBeVisible();
 	const slider = page.getByRole('slider');
 	await expect(slider).toHaveAttribute('aria-valuetext', /Delay: from east no answer/);

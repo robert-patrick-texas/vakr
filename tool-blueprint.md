@@ -986,8 +986,8 @@ ADR-038 (Appendix E.46 #13, #19, #20): POLICY-003's match fields include ten fac
 | UI-013 | Public and NOC dashboards shall support kiosk mode and configurable auto-refresh without full-page flashing. |
 | UI-014 | Every page shall have useful loading, empty, stale, partial, permission-denied, and backend-unavailable states. |
 | UI-015 | The UI shall not imply certainty when data is stale, partial, unknown, or from an unhealthy collector. |
-| UI-016 | After the device summary, the device page shall offer an interface-graph view with one compact traffic/error graph card per monitored interface, ordered as UI-006 says and lazy-loaded/paginated so large devices remain responsive. |
-| UI-017 | Device pages shall render Primary interfaces, High priority ones among them (META-011), in full above the fold. Other interfaces shall appear in a searchable, paginated "Other interfaces" section that loads on demand, Ignored interfaces in an "Ignored interfaces" section that loads on demand, and any interface's full history shall be reachable within two interactions from global search. An admin shall be able to select one, several or all interfaces shown and change their tier in one step, and each row shall show the current `ifIndex` for display only (Appendix E.45). |
+| UI-016 | After the delay graph (UI-017), the device page shall offer an interface-graph view with one compact traffic/error graph card per monitored interface, ordered as UI-006 says and lazy-loaded/paginated so large devices remain responsive. |
+| UI-017 | Device pages shall show the device's state, its figures, its ping strips and its delay graph in the first window of a laptop, and then the Primary interfaces, High priority ones among them (META-011), in full (Appendix E.58). Other interfaces shall appear in a searchable, paginated "Other interfaces" section that loads on demand, Ignored interfaces in an "Ignored interfaces" section that loads on demand, and any interface's full history shall be reachable within two interactions from global search. An admin shall be able to select one, several or all interfaces shown and change their tier in one step, and each row shall show the current `ifIndex` for display only (Appendix E.45). |
 | UI-018 | The web UI shall offer the shared themes (Light, Dark, America, Energy, Federal, Military and Texas) in a menu on every page that has a navigation bar, on the sign-in page and at a kiosk display's setup. Until a person chooses one, the page follows the device's light or dark. The choice shall be kept in the browser alone, with no cookie and nothing on the server, and shall be on the page before it is drawn. A theme changes the look only: no value, control or meaning of a colour changes with it (Appendix E.53). |
 
 ### 8.19 TUI requirements
@@ -1754,9 +1754,11 @@ Summary cards:
 - discovery age/completeness;
 - collection/quality warnings.
 
+The page opens with the state in words, the actions, one line of facts and a strip of figures. The whole list of facts, the notes and the numbers are in parts that open below the interfaces (Appendix E.58).
+
 Content:
 
-- reachability graph;
+- a ping strip for each collector, then the reachability graph;
 - an interface table, sticky interfaces first;
 - a table/graph view toggle; the graph view renders a compact traffic/error graph for each monitored interface after the summary, in the order of UI-006, with lazy loading/pagination for large devices;
 - recent state/restart events;
@@ -1779,7 +1781,7 @@ Interface list columns:
 - observation age/quality;
 - suppression reason where applicable.
 
-Interface detail contains:
+Interface detail contains, with the figures and the graphs first and the facts in parts that open (Appendix E.58):
 
 - identity and circuit metadata;
 - current values and freshness;
@@ -1811,7 +1813,7 @@ All graphs shall:
 - keep inbound and outbound visually distinct without relying only on hue;
 - permit bounded CSV/JSON export for authorized users.
 
-Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay.
+Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay. A person may choose a plainer drawing, the median line alone or steps of colour (Appendix E.58). One cursor moves over all the full graphs of a page.
 
 ### 12.7 Public dashboards
 
@@ -6078,5 +6080,34 @@ This round puts what a person came for into the first window of a laptop. On the
 | Bound | Value | Why |
 |---|---|---|
 | The windows of a laptop | 1351 × 640 px and 1265 × 640 px | The two laptops that the owner works on. The browser's own bars are taken off (#1) |
+| The delay graph of a device, with two collectors | Starts at 340 px or higher and ends at 600 px or higher | It is what a person opens the page for, so it is whole in the first window (#2) |
+| The traffic graph of an interface | Starts at 300 px or higher; in the view of three graphs, all three end at 640 px or higher | The same (#10) |
+| Steps of colour in the drawing "Colour" | 5, from the lowest to the highest median in the window | A way to draw. It is no threshold, and it says nothing of what is usual (#6) |
+| The last traffic of a watched port that is down | Red up to 1 h ago, orange up to 24 h, amber up to 10 days (`lifecycle.stale_after`, E.6), grey beyond or never | The API gives the level, and the page draws it (#16) |
 
 1. **A page fits a laptop, and a test proves it** (UI-011, 12.8). At 1351 and 1265 px nothing scrolls sideways, neither the page nor a box in it (rule A). What a person came for stands between named heights of the first window, which is 640 px high (rule B). `laptop.spec.ts` holds a table of pages. It opens each one with every collector well, and again under the notice of a silent collector. A device that is down is a page of its own. A box that may still scroll is named in the table with its reason. The narrow widths of WCAG 1.4.10 stay the work of `narrow.spec.ts`.
+
+**The page of one device** (#2 to #9; UI-003, UI-016, UI-017, 12.4).
+
+2. **The graph stands before the interfaces** (amends UI-016, UI-017 and 12.4). From the top: the name, the state in words and the actions; one line with the organization, address, site, region, tags and comment; a strip of figures (loss, delay, jitter, SNMP, agent uptime, interfaces up); the range; a ping strip for each collector; the delay graph at full width; the interfaces. UI-017 put the Primary interfaces above the fold, so the delay graph stood below three screens of facts. **Why a line and not a list:** the line holds what tells one device from another. The rest is read now and then.
+3. **The rest is in parts that open**, below the interfaces: **About these graphs**, **All facts**, **Hardware**, **Hardware changes**, **Rediscovery** and **Identity reviews**. The line of a closed part says what is in it, such as "1 difference" or "26 facts", so nobody opens one to find nothing. **All facts** is the whole list of the Summary, and it also holds each collector's own verdict and who manages the device. The notes on the graphs stand once, with the table of numbers, the quality markers and the downloads. They stood under each graph.
+4. **Each collector has a ping strip** (ICMP-009, MPOS-008, UI-010). It is a bar on the time axis of the graph under it, with five states: answered, some loss, no answer, maintenance, not measured. Each state has a shape of its own as well as a colour, and a line of words names the last stretch that was not answered. "Not measured" is hatched and is never drawn as "no answer". Maintenance shows where the stored ping record carries that mark.
+5. **The delay is one graph with a line for each collector** (MPOS-008; it was one chart for each). Two charts under each other hid the difference between two collectors, and the second one was off the screen. The lines are never joined, and no mean of the two is drawn. A collector with no reading in the window gets one line of words and no empty graph.
+6. **A person chooses how the delay is drawn:** **Line**, **Line and range**, or **Colour**. "Line" is the median and the loss. "Line and range" adds the smoke, or in a long window the band between the lowest and the highest median. "Colour" is a row of cells for each collector, darker where it is slower. Both rows use one scale, whose ends are named in ms. The browser keeps the choice, as it keeps the theme, and nothing is sent to vakr. The first choice is "Line and range", because 12.6 asks for the smoke.
+7. **A device that is down says so in words first:** since when, and when it last answered. The page never guesses: with neither time stored it says "not known". A last answer read from a graph with buckets says "about".
+8. **The actions stand beside the name:** **Set state**, **Discover now**, **Edit** and **Open in hirdir**. **Set state** opens the box with the three layers of the state (ADR-040) in its place; a viewer has the same box, named **State**, without the choice. What a discovery does and how the last one ended is in **Rediscovery**. While one waits or runs, and when one ends or is refused, a line under the name says so.
+9. **The notice of a silent collector takes one line** when there is one note (UI-014). It took three, and it pushed the graph out of the window.
+
+**The page of one interface** (#10 to #12; UI-002, 12.5).
+
+10. **The graphs stand before the facts** (amends 12.5). From the top: the device and the name, the port's state, tier and alias; the carrier, the circuit IDs, the tags and the comment; a strip of figures; the range; the graphs. Packets and the state timeline follow. One table then holds the numbers of all the graphs, with the quality markers once and the downloads. The facts are in parts that open: **Identity and circuit**, **Current values**, **Classification** and **Identity history**. The form opens with **Edit**, on the page, with its version check (DB-003). **Pin** opens the choice of a dashboard.
+11. **Two views, with a switch on the page:** **Three graphs** has the traffic at full width, with the use and the errors side by side under it. **One graph** has a switch between traffic and use, and then the errors. The address holds the view, so a link shows what its sender saw. With none in the address, the browser's last choice counts.
+12. **The largest use in the window is a figure of its own**, with its direction and its time. It comes from the points of the use graph, so in a long window it is the largest mean of a bucket, and the figure says so.
+
+**All graphs** (#13 to #17; UI-010, UI-011, 12.6).
+
+13. **One cursor moves over all the full graphs of a page,** the ping strips and the state timeline with them. The pointer moves it while it is over any of them. The slider under the range sets it, and there it stays. The slider's words give the time and the value of every graph at that time, so a person who hears the page gets what the others see. It replaces the slider under each graph. The bar with the range and the slider stays in sight while the page scrolls. A graph card keeps its own slider, because its numbers are its own (E.31 #19).
+14. **Colours by meaning** (12.8, UI-018). The delay had the colour of inbound traffic and the loss that of outbound traffic. Now the first collector has `--series-4` and a solid line, the second `--series-3` and a dashed line, and the loss has `--edge-error`. Inbound and outbound keep their colours on every graph of an interface. No series is told by its colour alone.
+15. **The errors graph shows dropped packets beside the errors** where the API gives them, as series of their own. Where it doesn't, the graph says that vakr counts errors and not dropped packets: a full circuit drops packets without one error.
+16. **The state of a port is the API's `link`:** its word, its level, since when, and when the last traffic passed. The page adds no rule of its own. The pair of admin and oper stands beside the word and never alone.
+17. **An operator may open the form of an interface for its comment and its tags alone.** The rest of the form is not there, because the API refuses it from an operator.

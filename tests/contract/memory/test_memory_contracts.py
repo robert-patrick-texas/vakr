@@ -10,6 +10,7 @@ Example:
 from tests.contract.contract_acceptance import AcceptanceContract
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
+from tests.contract.contract_changes import ChangesContract
 from tests.contract.contract_dashboards import DashboardsContract
 from tests.contract.contract_interface_status import InterfaceStatusContract
 from tests.contract.contract_inventory_drop import InventoryDropContract
@@ -122,3 +123,7 @@ class TestMemoryModelCatalog(ModelCatalogContract):
 
 class TestMemoryKeywords(KeywordsContract):
     """META-012, E.48: description keywords in memory."""
+
+
+class TestMemoryChanges(ChangesContract):
+    """E.56: what changed, in memory: the reference."""

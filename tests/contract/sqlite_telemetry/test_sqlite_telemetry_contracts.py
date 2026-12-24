@@ -11,6 +11,7 @@ Example:
 """
 
 from tests.contract.contract_acceptance import AcceptanceContract
+from tests.contract.contract_changes import ChangesContract
 from tests.contract.contract_interface_status import InterfaceStatusContract
 from tests.contract.contract_ranking_projection import RankingProjectionContract
 from tests.contract.contract_rollup_source import RollupSourceContract
@@ -50,3 +51,7 @@ class TestSqliteAcceptance(AcceptanceContract):
 
 class TestSqliteInterfaceStatus(InterfaceStatusContract):
     """E.6, E.35 interface status records on a SQLite telemetry file (schema 4)."""
+
+
+class TestSqliteChanges(ChangesContract):
+    """E.56: what changed, on a SQLite telemetry file."""

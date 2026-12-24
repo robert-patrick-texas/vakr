@@ -1,0 +1,141 @@
+"""Reads of many series in one statement, for the pages that show many subjects (E.56).
+
+A page of 500 ports needs one fact of each. Staging is clustered on time, so
+it is scanned once for all of them; a day partition is clustered on the
+series, so each series costs one seek there. Partitions are asked newest
+first, and only for the series that are still without an answer: a port that
+carried traffic a minute ago costs no look at yesterday.
+
+Dependencies:
+    sqlite3: Statements on the caller's read transaction.
+    vakr.adapters.sqlite.telemetry.*: Keys, layout, and the partition catalog.
+
+Safety:
+    Read-only. Table names come from the catalog via ``layout.checked``, conditions are
+    fixed text of this package, and every value is a bound parameter.
+
+Example:
+    >>> marks([1, 2, 3])
+    '?, ?, ?'
+"""
+
+# SQL text interpolates checked partition names and this package's fixed conditions only.
+# ruff: noqa: S608
+
+import itertools
+import sqlite3
+from collections.abc import Collection, Iterator, Sequence
+from typing import Any
+from uuid import UUID
+
+from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key
+from vakr.adapters.sqlite.telemetry.layout import hot_table
+from vakr.adapters.sqlite.telemetry.partitions import tables
+from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, sources
+
+CHUNK = 500
+"""Series per statement, within SQLite's compound-select limit."""
+
+
+def marks(values: Collection[object]) -> str:
+    """Return one placeholder for each value.
+
+    Args:
+        values: The values to bind.
+
+    Returns:
+        str: Such as ``"?, ?, ?"``.
+
+    Raises:
+        None
+    """
+    return ", ".join("?" * len(values))
+
+
+def keys_of(
+    conn: sqlite3.Connection, cache: KeyCache, family: str, subjects: Sequence[UUID]
+) -> dict[int, Any]:
+    """Return the series key of each subject that has telemetry.
+
+    Args:
+        conn: Connection inside the read transaction.
+        cache: The key cache.
+        family: The subjects' native family.
+        subjects: Interfaces or devices.
+
+    Returns:
+        dict[int, Any]: Series key to subject.
+
+    Raises:
+        sqlite3.Error: If the dictionary cannot be read.
+    """
+    dictionary = SUBJECT_DICTIONARY[family]
+    found = ((find_key(conn, cache, dictionary, s), s) for s in dict.fromkeys(subjects))
+    return {key: subject for key, subject in found if key is not None}
+
+
+def rows_of(
+    conn: sqlite3.Connection, family: str, keys: Collection[int], collector: int,
+    bounds: tuple[int, int], query: tuple[str, str, str],
+) -> Iterator[tuple[Any, ...]]:  # fmt: skip
+    """Yield the rows of many series, table by table, the oldest table first.
+
+    Args:
+        conn: Connection inside the read transaction.
+        family: A native family.
+        keys: The series.
+        collector: The collector key.
+        bounds: ``(start_us, end_us)``.
+        query: The select list, a condition, and what follows the ``WHERE`` clause.
+
+    Returns:
+        Iterator[tuple[Any, ...]]: The rows (SQLite values).
+
+    Raises:
+        sqlite3.Error: If a query fails.
+    """
+    columns, condition, tail = query
+    for table in sources(conn, family, *bounds):
+        for chunk in itertools.batched(sorted(keys), CHUNK, strict=False):
+            sql = (f"SELECT {columns} FROM {table} WHERE series_key IN ({marks(chunk)}) "
+                   "AND collector_key = ? AND ts_us >= ? AND ts_us < ? "
+                   f"AND {condition} {tail}")  # fmt: skip
+            yield from conn.execute(sql, (*chunk, collector, *bounds))
+
+
+def newest_times(
+    conn: sqlite3.Connection, family: str, keys: Collection[int], collector: int,
+    bounds: tuple[int, int], condition: str,
+) -> dict[int, int]:  # fmt: skip
+    """Return the time of each series' newest row that meets a condition.
+
+    Args:
+        conn: Connection inside the read transaction.
+        family: A native family that moves to day partitions.
+        keys: The series.
+        collector: The collector key.
+        bounds: ``(start_us, end_us)``.
+        condition: Fixed SQL over the family's columns.
+
+    Returns:
+        dict[int, int]: Series key to epoch microseconds; a series without one is left out.
+
+    Raises:
+        sqlite3.Error: If a query fails.
+    """
+    wanted = set(keys)
+    staged = conn.execute(
+        f"SELECT series_key, MAX(ts_us) FROM {hot_table(family)} WHERE collector_key = ? "
+        f"AND ts_us >= ? AND ts_us < ? AND {condition} GROUP BY series_key",
+        (collector, *bounds),
+    )
+    found = {int(k): int(at) for k, at in staged if k in wanted}
+    for table in reversed(tables(conn, family, *bounds)):
+        for chunk in itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False):
+            sql = (f"WITH c(k) AS (VALUES {', '.join(['(?)'] * len(chunk))}) SELECT k, "
+                   f"(SELECT ts_us FROM {table} WHERE series_key = c.k AND collector_key = ? "
+                   f"AND ts_us >= ? AND ts_us < ? AND {condition} "
+                   "ORDER BY ts_us DESC LIMIT 1) FROM c")  # fmt: skip
+            rows = conn.execute(sql, (*chunk, collector, *bounds))
+            found.update({int(k): int(at) for k, at in rows if at is not None})
+    return found

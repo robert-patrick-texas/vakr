@@ -38,6 +38,7 @@ Repository behaviour every backend reproduces:
 - **Series.** `interface_series` and `icmp_series` take one subject, one collector (STATE-004), one metric, a bounded `TimeWindow`, and `max_points` (1 to 1,200). Backends build the result with `vakr.domain.series_assembly`. `resolution_spans` splits the window at the native horizon, using rollup buckets before it when the backend has rollups and native samples from it on, and `assemble_series` applies the shared rules: gap points, larger UUID wins on equal timestamps, nothing duplicated at the boundary, and truncation disclosed. Adapters must not reimplement those rules.
 - **Raw reads.** `read_raw` pages stored observations of one type for one subject, ordered by `(timestamp, observation_id)`. Its `total` is `None`, because counting raw telemetry is not bounded-cost.
 - **Current state.** `CurrentStateQuery` returns the latest observation not flagged `NOT_ATTEMPTED`, per collector, built with `vakr.domain.projections` so that age, freshness (E.3), and quality are computed the same way everywhere (DB-005).
+- **What changed.** `ChangeQuery` answers for many ports or devices in one call (E.56): the newest status record, traffic and SNMP answer of a page of ports; the status records of many ports in a window; which devices lost a poll, their runs of answers and losses, and when they stopped answering; and how many ping polls lost a probe. `ports/telemetry/change_marks.py` holds the rules that every backend shares.
 - **Rollups and retention.** `RollupRepository` stores `RollupBucket`s by identity, so re-running a job replaces buckets (RET-009). `RetentionManager.apply(now)` removes native data older than the policy allows. With rollups, it never removes data past `coverage_end()`, and it aligns the cutoff to a bucket boundary (E.10). The cutoff becomes the native horizon that series use.
 
 ### Capabilities
@@ -62,6 +63,7 @@ Backends declare their differences in `TelemetryCapabilities` instead of `if bac
 | `TelemetryWriteContract` | DB-004 round trips of every type, `None` values, quality, ordering; STORE-009 idempotency; STORE-010 rejected batches |
 | `TelemetrySeriesContract` | STORE-012 gaps and quality, API-006 point cap, STATE-004 per-collector series, DB-006 native/rollup boundary, rollup repository, retention |
 | `TelemetryStateContract` | DB-005 latest valid evidence, freshness, ties, listings; OBS-001 collector health; DB-007 |
+| `ChangesContract` | E.56 what changed: a page of ports in one read, status records with the one before the window, runs of answers and losses that leave out what says nothing (MPOS-007), when a device stopped answering, counted polls (RET-008) |
 | `RollupSourceContract` | RET-004/006/009 rollup reads: slim interface samples, device evidence (cycles, poll schedule, SNMP restarts), keyset pages per subject and collector, the native horizon |
 
 The suites take their implementation from two fixtures:

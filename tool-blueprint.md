@@ -253,8 +253,8 @@ Other Linux distributions may work but are not release blockers unless explicitl
 
 | Role | Capabilities |
 |---|---|
-| Admin | Manage local users, API-managed devices and metadata, sites, tags/groups, policies, dashboard definitions, public publication, interface annotations, credential references, manual rediscovery, migrations/maintenance actions exposed by the product, and audit review. |
-| Operator | Everything a viewer can, and set a device's state on any device: Active, Maintenance, Ping or Disabled (ADR-040); set the number that orders an interface (E.49); and change the comment and the tags of a device and of an interface (E.56). Not Retire, and no other configuration change. |
+| Admin | Manage local users, API-managed devices and metadata, sites, tags/groups, policies, custom pages, public publication, interface annotations, credential references, manual rediscovery, migrations/maintenance actions exposed by the product, and audit review. |
+| Operator | Everything a viewer can, and set a device's state on any device: Active, Maintenance, Ping or Disabled (ADR-040); set the number that orders an interface (E.49); change the comment and the tags of a device and of an interface (E.56); and make, change and delete custom pages (E.61). Not Retire, and no other configuration change. |
 | Viewer | Read current and historical monitoring state, dashboards, graphs, inventory, collector health, and approved data exports. Nothing that changes anything. A kiosk display is a viewer (ADR-040). |
 | Anonymous | Read only dashboards explicitly published as public and only through the public field/query allowlist. |
 
@@ -1029,7 +1029,7 @@ ADR-038 (Appendix E.46 #13, #19, #20): POLICY-003's match fields include ten fac
 | SEC-003 | Secrets shall never be returned or logged in any presentation, diagnostic, exception, support, or audit payload. |
 | SEC-004 | Services run under dedicated unprivileged identities; capabilities are narrowly scoped. |
 | SEC-005 | Built-in authentication supports the admin, operator and viewer roles (ADR-040). |
-| SEC-006 | A viewer is read-only; an operator also sets a device's state (Active, Maintenance, Ping, Disabled), orders interfaces (E.49), and changes the comment and the tags of a device and of an interface (E.56); an admin controls every other configuration-changing action (ADR-040). |
+| SEC-006 | A viewer is read-only; an operator also sets a device's state (Active, Maintenance, Ping, Disabled), orders interfaces (E.49), changes the comment and the tags of a device and of an interface (E.56), and makes, changes and deletes custom pages (E.61); an admin controls every other configuration-changing action (ADR-040). |
 | SEC-007 | Architecture permits later OIDC, SSO, and trusted-proxy authentication without changing collection/storage semantics. |
 | SEC-008 | Use separate DB roles for write, read, integration, and migration where supported. |
 | SEC-009 | Local passwords shall use Argon2id with versioned parameters and transparent rehash on successful authentication when parameters change. |
@@ -1943,6 +1943,9 @@ GET    /api/v1/dashboards/{dashboard_uuid}
 PATCH  /api/v1/dashboards/{dashboard_uuid}
 DELETE /api/v1/dashboards/{dashboard_uuid}            # M4 (E.31 #17)
 GET    /api/v1/dashboards/{dashboard_uuid}/view       # M4: every widget resolved (E.31 #17)
+GET    /api/v1/dashboards/templates/{page}            # a standard page as a body to copy (E.61 #18)
+GET    /api/v1/dashboards/choices                     # terms for the editor's search (E.61 #20)
+POST   /api/v1/dashboards/preview                     # a page that is not saved (E.61 #20)
 POST   /api/v1/dashboards/{dashboard_uuid}/publish    # deferred with public dashboards (27.4)
 GET    /api/v1/collectors
 GET    /api/v1/collectors/{collector_uuid}/health
@@ -3714,6 +3717,7 @@ Statuses: `Not started`, `In progress`, `Implemented`, `Verified`, `Deferred-app
 | ADR-038 | Observed hardware (ENTITY-MIB serial numbers and models), a copy of hirdir's catalog, a device's form (stack, cluster), and object sets matched by model and form ([ADR-038](docs/adr/ADR-038-observed-hardware-and-object-sets.md)) | Accepted 2026-12-17 (the Architect). Phase 1a, vakr alone, is built (Appendix E.46); phase 1b, the catalog and the model recognized, is built in part (Appendix E.47) |
 | ADR-039 | One master time zone for the whole application, as in hirdir and sunstone: `time.timezone`, `America/New_York` by default; every shown time and every file name in it, named; storage, the API, and machine output in UTC ([ADR-039](docs/adr/ADR-039-master-time-zone.md)) | Accepted 2026-12-10 (the Architect's decision) |
 | ADR-040 | Device state as a running status: vakr's own state open on every device, the source's state a second layer, state in two parts (what is polled, a Maintenance mark), and the roles viewer, operator and admin ([ADR-040](docs/adr/ADR-040-device-state-runtime.md)) | Accepted 2026-12-17 (the Architect's decision) |
+| ADR-041 | Custom pages from the sections of the standard pages: a dashboard record with widget schema 4, pages for a set of devices or for any device, selections worked out by the server, and operators as their makers ([ADR-041](docs/adr/ADR-041-custom-pages.md)) | Accepted 2026-12-24 (the numbers of E.61 are proposed) |
 
 ## Appendix D. Recommended first implementation milestone
 
@@ -4564,14 +4568,14 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Custom dashboards | at most 200 | constant (`vakr.domain.dashboards.MAX_DASHBOARDS`); one bounded list read (decision 17) |
 | Dashboard name / description / widget title | 1–80 / 0–500 / 1–80 characters | names unique, compared exactly; one line, trimmed |
 | Carrier filter of a widget | 1 to 255 characters | as long as an interface's carrier (E.26, E.41) |
-| Widgets per dashboard | at most 12, of which at most 2 rankings | rankings scan samples; two keep a `/view` within 12.9's 2 s at the default 15-minute window |
+| Widgets per dashboard | at most 24, of which at most 2 rankings (12 before E.61) | rankings scan samples; two keep a `/view` within 12.9's 2 s at the default 15-minute window |
 | Pinned interfaces per widget | 1 to 50, distinct, in the admin's order | UI-004 |
 | Selection rows (interface or device selection) | 25 | 1 to 100; more matches are counted ("N more"), not listed |
 | Ranking widget rows / window | 10 / `15m` | 1 to 25 / `15m`, `1h`, `6h`, `24h` (E.28) |
 | Dashboard `refresh_s` | 60 s | 15 s to 1 h; a kiosk `refresh` overrides it |
 | Graph cards on a dashboard page | at most 12, first live pinned interfaces in order | the UI-016 bound above, page-wide; 24-hour cards, lazy |
 | Requests per dashboard refresh | 1 (`GET /api/v1/dashboards/{uuid}/view`) | plus the lazy graph cards (each at the 60 s graph interval); DASH-T06 |
-| Widget schema | 2 (schema 1 called the `carrier` filter `provider`, E.41) | stored beside the widgets; older JSON is upgraded on read, newer JSON refused (DASH-007, decision 17) |
+| Widget schema | 4 (E.61 #3; schema 1 called the `carrier` filter `provider`, E.41) | stored beside the widgets; older JSON is upgraded on read, newer JSON refused (DASH-007, decision 17) |
 
 Decisions taken with the M4 web UI:
 
@@ -4591,7 +4595,7 @@ Decisions taken with the M4 web UI:
 14. **Kiosk mode (UI-013).** `/kiosk/overview`, `/kiosk/high-priority`, `/kiosk/wan`, and `/kiosk/rankings` show the built-in dashboards chrome-less: no navigation, no sign-in or sign-out, no admin links, larger type, and rows and names as plain text (a stray tap must not navigate a wall display away). They render the same tables and panels as the normal pages; a kiosk context turns their links into text. Each shows "Data as of HH:MM:SS · refreshes every N s". A refresh keeps the answer on screen and updates rows in place (no loading notice, no flashing, focus kept); a failed refresh keeps the rows with the pages' stale note (UI-015). Displays are set up at `/kiosk/setup` by pasting the token once (E.30 #17); there is deliberately no `#token=` or query form, so a token never lands in history, bookmarks, or a synced profile. A 401 at any request (the token expired or was revoked) drops the data and fills the screen with what to do; under `/kiosk` the app never redirects to the sign-in page. A kiosk principal is a viewer (E.12, E.45 #7): it can read every page a viewer can, if someone navigates there. A value out of bounds or an unknown dashboard is a full-screen error, never a silent fallback, because a display is configured once and then left.
 15. **Dashboard rotation (owner decision 2026-10-21).** `/kiosk/rotate?pages=overview,wan,rankings&every=60` shows the named dashboards in turn. Only the dashboard on screen is mounted, so only its reads poll, each at its own interval (or the kiosk's `refresh`); rotation adds no load beyond the visible page (DASH-T06). Five seconds before a switch the next dashboard's reads are made ahead, so it appears with its data instead of a loading notice; they are the reads it would make at the switch, so the total is unchanged. The switch replaces one dashboard with the next in one update, without a transition, so nothing slides or flashes and `prefers-reduced-motion` has nothing to reduce. The header says "2 of 3 · next: WAN circuits in 40 s" (not a live region; the switch itself is announced politely). Rotation counts only time the tab is visible, and a Pause rotation button stops it. The freshness line, the stale note, and the signed-out screen behave on every rotated dashboard exactly as on a single one.
 16. **Manual rediscovery in the web UI (DISC-003, 2026-10-21).** The device page shows admins a "Rediscover now" button with the device's newest operation: queued, running, or how it ended (the counts of E.32, or the reason). Operators never see it, and the API refuses them anyway. While the operation is active the button is disabled and the page polls it every 2 s; when it ends, the device's data is refreshed. The Admin page lists the newest 25 operations.
-17. **Custom dashboards (UI-004, DASH-006, DASH-007, DASH-010; 2026-10-21).** Admins define dashboards; everyone signed in, kiosk displays included, views them.
+17. **Custom dashboards (UI-004, DASH-006, DASH-007, DASH-010; 2026-10-21).** Admins define dashboards; everyone signed in, kiosk displays included, views them. *Amended by E.61: a dashboard is a custom page now, with more kinds of section, and operators make them too.*
     * **The record.** A metadata record (migration `0005_dashboards`, metadata schema 5, `DashboardRepository`, contract `tests/contract/contract_dashboards.py`): UUID, unique name, description, `refresh_s`, an ordered list of widgets, `managed_by` (META-008), `visibility`, `widget_schema`, created and updated by and at, and `version` for optimistic concurrency (DB-003: a change based on an older version is 409, never a silent overwrite). Dashboards are presentation, not inventory, so DELETE removes the row (no archive); the audit record keeps the name. Edits never move the collection change counter, so the collector never reloads its inventory for one.
     * **Widgets (schema 3; E.41 and E.42 say what each step changed).** `pinned_interfaces` (UI-004: up to 50 interfaces across devices, in the admin's order, optionally with graph cards), `interface_selection` (site, region, tag, group, carrier, WAN, or interest filters; at least one), `device_selection` (site, region, tag, or group; status order), and `ranking` (top utilization or top errors within the same filters; the ranking queries already accept that scope, so it costs what the rankings page costs). Widgets name inventory by UUID only, so a rename never breaks a dashboard. A `region_id` covers every region inside it (META-014). A write that names an interface, site, region, tag, or group that does not exist is 422 with the widget's field path. A pinned interface that is later retired, or that a restore no longer holds, keeps its place with "retired" or "no longer exists" and no values; it never disappears silently and never fails the dashboard.
     * **Schema upgrades (DASH-007).** Widgets are stored as JSON beside the schema that wrote them. `vakr.domain.dashboard_upgrades.UPGRADES[n]` turns schema-*n* JSON into *n + 1*; reading older JSON applies the steps and the next write stores the current schema. JSON from a newer schema than the release knows is refused as unusable, not guessed at.
@@ -6117,3 +6121,57 @@ This round makes a lost link readable in one word, says when a device or a port 
 **The order of interfaces** (#18; LIFE-007; amends E.49 #12).
 
 18. **An order never replaces another person's without a word.** `POST /api/v1/devices/{uuid}/interfaces/order` takes `seen`, the numbers that the page showed. Where a stored number differs, nothing changes, and the answer is 409 `conflict` with each such interface. A caller that leaves `seen` out changes the order as before.
+
+### E.61 Custom pages
+
+This round lets operators make pages from every section of the standard pages (ADR-041). The decisions: the record (#1 to #6), which devices, interfaces and collector (#7 to #12), the answer of a page (#13 to #16), and rights, copies and the editor's helpers (#17 to #20). It adds no option and no migration. The words "dashboard" and "widget" stay in the API and the code; the pages say "page" and "section".
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Sections of one page | 24, of which at most 2 rankings | Twice E.31's 12: a copy of a standard page has 10, and a person adds to it (#5) |
+| Table rows that one answer of a page carries | 1,200 | What 12 widgets of 100 rows could ask before, so every stored dashboard still fits (#5) |
+| Graphs of one page | 240 | Two for each of 100 sites, and room for others (#6) |
+| Terms of one selection | 40 | #7 |
+| A name pattern | 1 to 64 characters | A device's name is seldom longer (#8) |
+| Devices that a section names | 500, with the total | One page of the device list (E.19) (#13) |
+| Interfaces chosen one by one in a section | 1 to 50 | A pinned widget's (E.31) (#9) |
+| Graphs of an "interface graphs" section | 12 | 1 to 24 (#9) |
+| Rows of an interface table | 100 | 1 to 500, one page of a device's interfaces (E.19) (#9) |
+| Rows of needs attention, WAN circuits and high priority | 25 | 1 to 100, as a selection (E.31) |
+| Sites of "a graph for each site" | 24 | 1 to 100 (#11) |
+| WAN circuits named for each site | 4, with the total | As many as stacked bands (#11) |
+| Circuits of stacked bands | 1 to 4 | The owner, 2026-12-24: "four circuits at one site" (#12) |
+| A note | 1 to 2,000 characters | Plain text; about one window (#4) |
+| Choices that the editor's search gives | 20 | 1 to 50 (#20) |
+
+**The record** (#1 to #6; UI-004, DASH-007, DASH-010; amends E.31 #17).
+
+1. **A custom page is a dashboard.** It keeps its record, its address and its routes, the version check (DB-003) and the audit (SEC-018). Every stored dashboard opens as it was, on the page and on the wall.
+2. **`about` says what a page is about:** `set` (as every dashboard before) or `device`. A page for any device is made once. `GET /dashboards/{uuid}/view?device={uuid}` opens it for one device.
+3. **Widget schema 4.** Every widget has `look` (the drawing), `width` (`full`, `half`) and `height` (`low`, `middle`, `high`). The step from schema 3 gives each stored widget the drawing `standard`, the full width and the middle height, which is what schema 3 drew. From schema 4 the stored value is an object with `about` and `widgets`; up to schema 3 it was the array alone. So the kind of a page needs no migration.
+4. **The kinds.** The four of E.31 stay. A page for any device alone can hold `key_figures`, `ping_strips`, `delay_graph` (`line`, `range`, `color`), `ping_graph`, `facts`, `hardware` and `discovery`. Every page can hold `interface_graphs` (`traffic`, `use`, `errors`), `interface_table`, `devices` (`radar`, `usual`, `delay_loss`, `map`, `bars`, `columns`, `dots`, `squares`, `strips`), `site_graphs` (`ping`, `ping_wan`), `bands` (`inbound`, `outbound`, `together`, `three`), `attention`, `counts`, `wan_circuits`, `high_priority`, `events`, `health`, `browse`, `site_facts` and `note`. "Rankings" is the `ranking` widget that vakr has: the two rankings of the overview are two sections of half the width. A choice that a kind does not take is refused, so no page holds a setting that does nothing.
+5. **A page is bounded by what its answer costs,** not by the number of its sections alone: the sum of the rows that its tables may hold, and the two rankings, which scan samples.
+6. **A graph is bounded by sight.** A page asks for a graph when it comes into sight, and refreshes only the graphs in sight. So the number of graphs on a page adds nothing to its first view. E.31's 12 graph cards still hold for the pinned interfaces of a page.
+
+**Which devices, interfaces and collector** (#7 to #12; DASH-006, SEC-019, META-014, META-016, MPOS-008).
+
+7. **A selection is a list of terms, each with or without.** A term names a device, a site, a region (with every region inside it), an organization, a tag, a group, a kind, or a name pattern. A device is chosen when a "with" term covers it and no "without" term does. A list with no "with" term starts from every device, so an empty list means every device. Retired devices are never chosen. An organization is named by its key in hirdir, because vakr keeps no record of its own for one.
+8. **A pattern is matched in a bounded number of steps.** `*` is any run of characters and `?` is one. The pattern covers the whole name, without regard to case, in one Unicode form. It never becomes a regular expression (SEC-019): one whole number holds every place that the match can have reached, and each character of the name moves it once.
+9. **Which interfaces:** `wan`; `wan_sticky`; `watched` (High priority, Primary, WAN and sticky, as E.56 #3 has it); `all`; or `chosen` one by one. On a page for any device they are the interfaces of that device. On a page for a set they are those of the selection. An Ignored interface is never shown, because vakr has no values of it (E.45 #18). A chosen interface that is retired, gone, or on another device than the page's is left out, and a note says how many.
+10. **A kind of device is the type of the model that vakr recognizes** in the catalog (E.47), such as `router`. A device whose model is not known has the kind `unknown`. It is never guessed from the name.
+11. **A graph for each site** stands for the site by one of the chosen devices there. The sites come worst first, by the status of that device. `ping_wan` also names the WAN circuits of the site, whatever device they are on.
+12. **`collector`** is `both` or the name of a position. With one collector that gives data the choice is ignored, never an error. With two, and the chosen one silent or gone, the others are shown and a note says why. Traffic is counted by each collector, so `interface_graphs` and `bands` show one position at a time: the chosen one, else the page's. Two collectors are never merged into one line or one sum.
+
+**The answer of a page** (#13 to #16; DASH-010, DASH-T06).
+
+13. **`GET /dashboards/{uuid}/view` works a page out in one bounded answer.** Tables carry their rows with current values, as before. A section of graphs or a plot carries what to read: its devices, its interfaces, its sites and its collectors. The page then asks the history and latency routes.
+14. **A page for any device names the device before it and after it,** in the natural order of their names, retired ones left out. Without a device the answer has `device: null`, and `next` is the first one, so the page can ask which device to open.
+15. **The answer says which collectors give data,** with the reason for one that does not. A collector gives data while its own health report is fresh and does not say that it is unavailable.
+16. **What the first view may ask:** see the table of measurements below.
+
+**Rights, copies and the editor's helpers** (#17 to #20; SEC-006, SEC-018, META-008; replaces "admin" in E.31 #17).
+
+17. **`Permission.EDIT_PAGES`, held by operators and admins:** make, change, copy and delete a page. Viewers and kiosk tokens never hold it. Everyone signed in sees every page (the owner, 2026-12-24: "operators can change pages and all see the pages, none private"). The stored `visibility` stays `private`, which means "not public" (27.4).
+18. **A copy is a new page.** To copy a page, read its definition and `POST` it under another name. To copy a standard page, read `GET /dashboards/templates/{page}`, where `page` is `overview`, `site` (with `site`) or `device`. The answer is the body to `POST`, with a name that is free.
+19. **A template has every section of its page.** So `hardware`, `discovery` and `site_facts` are kinds too. A template of the overview has the devices in trouble by name and the squares of all, because that page has both views.
+20. **Two helpers for the editor.** `GET /dashboards/choices?q=` finds the terms that fit a text, each with its name and the number of devices that it covers. `POST /dashboards/preview` works out a page that is not saved, with the same checks and the same answer as `view`. It stores nothing, so it is not audited.

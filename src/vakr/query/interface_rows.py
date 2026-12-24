@@ -32,13 +32,14 @@ from vakr.domain.quality import Quality
 from vakr.domain.state import DEFAULT_FRESHNESS, CurrentInterfaceState, FreshnessRule
 from vakr.logic.capacity import Capacity
 from vakr.ports.telemetry.acceptance import StatusMark
-from vakr.query.detail_views import InterfaceRow
+from vakr.query.detail_views import InterfaceRow, LinkView
 from vakr.query.interface_capacity import (
     capacity_of,
     capacity_reading,
     no_capacity_reason,
     utilization,
 )
+from vakr.query.interface_links import NOT_READ
 from vakr.query.interface_order import display_name
 from vakr.query.interface_status import int_status
 from vakr.query.labels import if_state_text, mark_stale, rate_gap_reason
@@ -201,7 +202,7 @@ def _over(reading: Reading, over: bool) -> Reading:
 def interface_row(
     interface: Interface, state: CurrentInterfaceState | None, position: str,
     status: StatusMark | None = None, *, ping: bool = False,
-    freshness: FreshnessRule = DEFAULT_FRESHNESS,
+    freshness: FreshnessRule = DEFAULT_FRESHNESS, link: LinkView = NOT_READ,
 ) -> InterfaceRow:  # fmt: skip
     """Assemble one interface-table row.
 
@@ -213,6 +214,7 @@ def interface_row(
             and not up/up (``interface_status.down_statuses``).
         ping: Its device is in the Ping state; the state says so, and older values stay stale.
         freshness: The freshness rule (E.3, TIME-006); E.3's defaults when omitted.
+        link: Its state in one word (``interface_links``, E.56).
 
     Returns:
         InterfaceRow: The row.
@@ -242,6 +244,7 @@ def interface_row(
         in_capacity=capacity_reading(caps[0], no_cap),
         out_capacity=capacity_reading(caps[1], no_cap),
         state=m.state,
+        link=link,
         in_rate=m.in_rate,
         out_rate=m.out_rate,
         in_util=m.in_util,

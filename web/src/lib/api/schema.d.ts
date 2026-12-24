@@ -405,7 +405,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a device (admin, or operator for its state alone)
+         * Change a device (admin; operator: state, comment, tags)
          * @description Change a device, if a file does not manage it and nobody changed it since ``version``.
          */
         patch: operations["change_api_v1_devices__device_uuid__patch"];
@@ -892,7 +892,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Annotate an interface (admin; carries its version)
+         * Annotate an interface (admin; operator: comment, tags)
          * @description Change an interface's annotation, if nobody changed it since ``version`` (DB-003).
          */
         patch: operations["annotate_api_v1_interfaces__interface_uuid__annotation_patch"];
@@ -2691,6 +2691,8 @@ export interface components {
          *         collector: Position whose evidence the row shows.
          *         interfaces: Active / total interfaces in inventory.
          *         interval: Effective poll interval.
+         *         status_since: When the status it shows began (UTC), where the stored readings
+         *             tell; ``None``: not known (E.56).
          *         positions: Every position's own verdict, in natural position order.
          *         hid: The device's key in hirdir, if any (META-016).
          *         operator: The label of the operator that runs it, from hirdir, if any.
@@ -2748,6 +2750,8 @@ export interface components {
             /** Source */
             source?: string | null;
             status: components["schemas"]["StatusView"];
+            /** Status Since */
+            status_since: string | null;
             /** Tags */
             tags: string[];
             uptime: components["schemas"]["Reading"];
@@ -2959,6 +2963,12 @@ export interface components {
             rank: number;
         };
         /**
+         * EventChange
+         * @description Whether a device or a port went down or came back (E.56).
+         * @enum {string}
+         */
+        EventChange: "down" | "up";
+        /**
          * EventFeed
          * @description Recent events of one kind, or why they cannot be shown (12.2 widget 7).
          *
@@ -2986,12 +2996,15 @@ export interface components {
          * @description One recent event.
          *
          *     Attributes:
-         *         kind: ``restart``, ``rediscovery``, ``identity_review``, or ``telemetry_loss``.
+         *         kind: ``device_state``, ``link_state``, ``restart``, ``rediscovery``,
+         *             ``identity_review``, or ``telemetry_loss``.
          *         at: When it happened or was detected (UTC).
          *         subject: What it concerns, such as a device name or a spool.
          *         device_id: The device, when the event concerns one.
          *         position: The position that saw it, when known.
          *         text: Operator words.
+         *         interface_id: The interface, for ``link_state`` (E.56).
+         *         change: ``down`` or ``up``, for ``device_state`` and ``link_state`` (E.56).
          */
         EventRow: {
             /**
@@ -2999,8 +3012,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            change?: components["schemas"]["EventChange"] | null;
             /** Device Id */
             device_id: string | null;
+            /** Interface Id */
+            interface_id?: string | null;
             /** Kind */
             kind: string;
             /** Position */
@@ -3794,6 +3810,7 @@ export interface components {
          *         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
          *         lifecycle: Inventory lifecycle state.
          *         state: ``admin/oper`` text, such as ``up/down``.
+         *         link: The same state in one word, with its level and since when (E.56).
          *         in_rate: Inbound bits per second.
          *         out_rate: Outbound bits per second.
          *         in_util: Inbound rate as a percentage of ``in_capacity``.
@@ -3820,6 +3837,7 @@ export interface components {
              */
             interface_id: string;
             lifecycle: components["schemas"]["InterfaceLifecycle"];
+            link: components["schemas"]["LinkView"];
             /** Markers */
             markers: string[];
             /** Name */
@@ -4221,6 +4239,44 @@ export interface components {
             window: components["schemas"]["WindowView"];
         };
         /**
+         * LinkLevel
+         * @description How much a port's state matters; always shown with its word (E.56, UI-011).
+         * @enum {string}
+         */
+        LinkLevel: "good" | "error" | "warning" | "attention" | "neutral" | "none";
+        /**
+         * LinkView
+         * @description The state of a port in one word, with how much it matters (E.56).
+         *
+         *     Attributes:
+         *         word: ``Up``, ``Down``, ``Admin down``, or ``Unknown``.
+         *         level: ``good``, ``error``, ``warning``, ``attention``, ``neutral``, or
+         *             ``none``: no colour, for a port that is down and that nobody watches.
+         *         since: When the port stopped being up (UTC); ``None`` while it is up, and
+         *             when it is not known.
+         *         last_traffic_at: When the newest stored sample with traffic was taken (UTC);
+         *             ``None`` when it is not known. For a port that is up: its newest sample,
+         *             when that one shows traffic.
+         *         reason: Why the state is unknown, or what is not known about it, in
+         *             operator words.
+         */
+        LinkView: {
+            /** Last Traffic At */
+            last_traffic_at: string | null;
+            level: components["schemas"]["LinkLevel"];
+            /** Reason */
+            reason: string | null;
+            /** Since */
+            since: string | null;
+            word: components["schemas"]["LinkWord"];
+        };
+        /**
+         * LinkWord
+         * @description The state of a port, as every view words it (E.56).
+         * @enum {string}
+         */
+        LinkWord: "Up" | "Down" | "Admin down" | "Unknown";
+        /**
          * LoginRequest
          * @description Body of ``POST /api/v1/auth/login``.
          *
@@ -4485,6 +4541,13 @@ export interface components {
             interfaces: {
                 [key: string]: number | null;
             };
+            /**
+             * Seen
+             * @description The numbers that the page showed, null for none: where a stored number differs, nothing changes and the answer is 409 conflict (E.56). Name every interface whose place the change rests on.
+             */
+            seen?: {
+                [key: string]: number | null;
+            } | null;
         };
         /**
          * OverviewView
@@ -4497,7 +4560,8 @@ export interface components {
          *         wan: WAN circuits with carrier, circuit, capacity, and state.
          *         top_utilization: Top utilization for the selected window.
          *         top_errors: Top errors for the selected window.
-         *         events: Restart, rediscovery, identity-review, and telemetry-loss feeds.
+         *         events: Device-state, link-state, restart, rediscovery, identity-review, and
+         *             telemetry-loss feeds.
          *         filters: Quick-filter choices.
          *         generated_at: When the view was computed (UTC).
          */
@@ -4629,6 +4693,31 @@ export interface components {
             value: number | null;
         };
         /**
+         * PollCounts
+         * @description How many ping polls of the window lost a probe: polls, not graph steps (E.56).
+         *
+         *     Attributes:
+         *         measured: Polls that sent probes and whose result says something of the
+         *             device; ``None`` when no poll of the window is kept one by one.
+         *         with_loss: Those that lost at least one probe, unanswered ones included.
+         *         unanswered: Those that no probe answered.
+         *         counted_from: Start of what is counted, when single polls are kept for a
+         *             part of the window only (UTC); else ``None``.
+         *         reason: What the counts leave out, or why there are none.
+         */
+        PollCounts: {
+            /** Counted From */
+            counted_from: string | null;
+            /** Measured */
+            measured: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Unanswered */
+            unanswered: number | null;
+            /** With Loss */
+            with_loss: number | null;
+        };
+        /**
          * PortState
          * @description A stack port's state (CISCO-STACKWISE-MIB ``cswStackPortOperStatus``, 1 to 3).
          * @enum {string}
@@ -4647,6 +4736,7 @@ export interface components {
          *         median: Median RTT series (``us``), with the envelope when bucketed.
          *         loss: Loss percentage series.
          *         jitter: Jitter series (``us``).
+         *         polls: How many polls of the window lost a probe (E.56).
          */
         PositionLatency: {
             /**
@@ -4657,6 +4747,7 @@ export interface components {
             jitter: components["schemas"]["SeriesView"];
             loss: components["schemas"]["SeriesView"];
             median: components["schemas"]["SeriesView"];
+            polls: components["schemas"]["PollCounts"];
             /** Position */
             position: string;
             /** Probes */

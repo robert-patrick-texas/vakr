@@ -21,7 +21,32 @@ from datetime import datetime
 
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.ids import InterfaceId
+from vakr.logic.link_state import LinkLevel, LinkWord
 from vakr.query.views import DeviceRow, HealthView, Reading
+
+
+@dataclass(frozen=True, slots=True)
+class LinkView:
+    """The state of a port in one word, with how much it matters (E.56).
+
+    Attributes:
+        word: ``Up``, ``Down``, ``Admin down``, or ``Unknown``.
+        level: ``good``, ``error``, ``warning``, ``attention``, ``neutral``, or
+            ``none``: no colour, for a port that is down and that nobody watches.
+        since: When the port stopped being up (UTC); ``None`` while it is up, and
+            when it is not known.
+        last_traffic_at: When the newest stored sample with traffic was taken (UTC);
+            ``None`` when it is not known. For a port that is up: its newest sample,
+            when that one shows traffic.
+        reason: Why the state is unknown, or what is not known about it, in
+            operator words.
+    """
+
+    word: LinkWord
+    level: LinkLevel
+    since: datetime | None
+    last_traffic_at: datetime | None
+    reason: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +60,7 @@ class InterfaceRow:
         markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.
         lifecycle: Inventory lifecycle state.
         state: ``admin/oper`` text, such as ``up/down``.
+        link: The same state in one word, with its level and since when (E.56).
         in_rate: Inbound bits per second.
         out_rate: Outbound bits per second.
         in_util: Inbound rate as a percentage of ``in_capacity``.
@@ -53,6 +79,7 @@ class InterfaceRow:
     markers: tuple[str, ...]
     lifecycle: InterfaceLifecycle
     state: Reading
+    link: LinkView
     in_rate: Reading
     out_rate: Reading
     in_util: Reading

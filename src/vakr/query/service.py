@@ -44,8 +44,7 @@ from vakr.query.device_rows import Seen, device_row, shown
 from vakr.query.evidence import collector_state
 from vakr.query.hardware_rows import with_observed
 from vakr.query.interface_order import order_key
-from vakr.query.interface_rows import interface_row, pinged
-from vakr.query.interface_status import down_statuses
+from vakr.query.interface_page import PageRead, page_rows
 from vakr.query.labels import quality_words
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
 from vakr.query.positions import (
@@ -169,13 +168,8 @@ class StatusQueries:
             states, problem = read_interface_states(
                 self._telemetry, device.id, best.collector.id, now, cap
             )
-        position = best.collector.position if best.collector else "any collector"
-        shown_id = best.collector.id if best.collector else None
-        down = down_statuses(self._telemetry if snap.available else None, interfaces, shown_id,
-                             states, now)  # fmt: skip
-        table = [interface_row(i, states.get(i.id), position, down.get(i.id), ping=pinged(device),
-                               freshness=self._settings.freshness)
-                 for i in sorted(interfaces, key=order_key)]  # fmt: skip
+        page = PageRead(self._telemetry, best.collector, now, self._settings, problem)
+        table = page_rows(page, sorted(interfaces, key=order_key), {device.id: device}, states)
         state = best.judgement.state
         warnings = quality_words(state.quality) if state is not None else ()
         if problem:

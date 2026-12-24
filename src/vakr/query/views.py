@@ -133,6 +133,8 @@ class DeviceRow:
         collector: Position whose evidence the row shows.
         interfaces: Active / total interfaces in inventory.
         interval: Effective poll interval.
+        status_since: When the status it shows began (UTC), where the stored readings
+            tell; ``None``: not known (E.56).
         positions: Every position's own verdict, in natural position order.
         hid: The device's key in hirdir, if any (META-016).
         operator: The label of the operator that runs it, from hirdir, if any.
@@ -167,6 +169,7 @@ class DeviceRow:
     collector: Reading
     interfaces: Reading
     interval: Reading
+    status_since: datetime | None
     positions: tuple[PositionView, ...] = ()
     hid: UUID | None = None
     operator: str | None = None

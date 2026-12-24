@@ -15,8 +15,9 @@ Each request resolves to at most one principal, from exactly one source:
 
 Handlers declare what they need with ``Viewer`` (``Permission.VIEW``),
 ``Operator`` (``Permission.SET_STATE``, a device's state), ``Orderer``
-(``Permission.SET_ORDER``, the number that orders an interface, E.49 #11)
-or ``Admin`` (``Permission.ADMINISTER``); the decision is ``vakr.auth.allows``
+(``Permission.SET_ORDER``, the number that orders an interface, E.49 #11),
+``Annotator`` (``Permission.ANNOTATE``, comments and tags, E.56 #15) or
+``Admin`` (``Permission.ADMINISTER``); the decision is ``vakr.auth.allows``
 on the principal's role, in the application, never by hiding a control
 (3.1). Anonymous callers get 401, a role without the permission 403.
 
@@ -35,20 +36,22 @@ Example:
     'operator'
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Annotated
 
 from fastapi import Depends, Request
 
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.cookies import MAX_TOKEN_LENGTH, cookie_name, kiosk_cookie_name
-from vakr.api.errors import ApiError
+from vakr.api.errors import ApiError, FieldProblem
 from vakr.api.keys import CLIENT_KEY, PEER_KEY
 from vakr.api.middleware import LOCAL_CLIENT
 from vakr.api.proxy import ClientView
 from vakr.auth import Permission, Principal, PrincipalKind, allows
 from vakr.credentials.secret import Secret
 
+NOTE_FIELDS = frozenset({"comment", "tags"})
+"""What ``Permission.ANNOTATE`` lets an operator change on a device or an interface (E.56 #15)."""
 UNAUTHENTICATED = {"WWW-Authenticate": 'Bearer realm="vakr"'}
 
 
@@ -225,19 +228,26 @@ def require(permission: Permission) -> Callable[..., Awaitable[Principal]]:
     return dependency
 
 
-def require_admin(principal: Principal) -> None:
-    """Refuse an admitted caller whose request needs more than its route asks (ADR-040).
+def require_fields(principal: Principal, changes: Iterable[str], own: frozenset[str]) -> None:
+    """Refuse a whole change that names a field which the caller may not change (E.56 #16).
 
     Args:
         principal: The caller, admitted already.
+        changes: The fields that the body names.
+        own: The fields that this route leaves to an operator.
 
     Returns:
         None
 
     Raises:
-        ApiError: 403 when its role does not administer.
+        ApiError: 403 naming each field that needs the admin role.
     """
-    _refuse(principal, Permission.ADMINISTER)
+    closed = sorted(set(changes) - own)
+    if not closed or allows(principal.role, Permission.ADMINISTER):
+        return
+    why = f"this needs the {_ROLE_FOR[Permission.ADMINISTER]} role"
+    raise ApiError(403, "forbidden", f"{why}: {', '.join(closed)}",
+                   fields=[FieldProblem(f"body.{name}", why) for name in closed])  # fmt: skip
 
 
 def _refuse(principal: Principal, permission: Permission) -> None:
@@ -258,8 +268,10 @@ def _refuse(principal: Principal, permission: Permission) -> None:
 
 
 _ROLE_FOR = {Permission.VIEW: "viewer", Permission.SET_STATE: "operator",
-             Permission.SET_ORDER: "operator", Permission.ADMINISTER: "admin"}  # fmt: skip
+             Permission.SET_ORDER: "operator", Permission.ANNOTATE: "operator",
+             Permission.ADMINISTER: "admin"}  # fmt: skip
 Viewer = Annotated[Principal, Depends(require(Permission.VIEW))]
 Operator = Annotated[Principal, Depends(require(Permission.SET_STATE))]
 Orderer = Annotated[Principal, Depends(require(Permission.SET_ORDER))]
+Annotator = Annotated[Principal, Depends(require(Permission.ANNOTATE))]
 Admin = Annotated[Principal, Depends(require(Permission.ADMINISTER))]

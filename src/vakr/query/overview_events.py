@@ -43,6 +43,7 @@ from vakr.query.history_limits import EVENTS_SHOWN, REVIEWS_READ
 from vakr.query.operation_text import outcome_words
 from vakr.query.overview_views import EventFeed, EventRow
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, pages
+from vakr.query.state_events import state_feeds
 from vakr.query.text import age_text
 
 LOSS_WINDOW = timedelta(hours=24)
@@ -211,7 +212,7 @@ def events(
     now: datetime,
     restart_window_s: float = 3600.0,
 ) -> tuple[EventFeed, ...]:
-    """Return the four feeds: restart, rediscovery, identity review, telemetry loss.
+    """Return the six feeds: devices, ports, restarts, rediscoveries, reviews, telemetry loss.
 
     Args:
         metadata: Opens a metadata unit of work.
@@ -228,6 +229,7 @@ def events(
         StorageError: If the metadata store cannot be read.
     """
     return (
+        *state_feeds(),
         _restarts(inv, snap, restart_window_s),
         _rediscoveries(metadata, inv, now),
         _reviews(metadata, inv),

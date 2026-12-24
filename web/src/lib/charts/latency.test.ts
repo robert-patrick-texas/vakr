@@ -43,7 +43,8 @@ const position: PositionLatency = {
 	],
 	median: s('rtt_median_us', [1000, 1000, null]),
 	loss: s('loss_pct', [0, 40, 100]),
-	jitter: s('jitter_us', [50, 60, null])
+	jitter: s('jitter_us', [50, 60, null]),
+	polls: { measured: 3, with_loss: 2, unanswered: 1, counted_from: null, reason: null }
 };
 
 describe('WEB-T05: latencyData', () => {

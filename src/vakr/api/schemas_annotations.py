@@ -161,6 +161,12 @@ class OrderChange(BaseModel):
         "number first inside its tier; null clears it. A refusal names interfaces[n], counting "
         "from 0 in this order.",
     )  # fmt: skip
+    seen: dict[UUID, Rank | None] | None = Field(
+        default=None, max_length=MAX_TIER_INTERFACES,
+        description="The numbers that the page showed, null for none: where a stored number "
+        "differs, nothing changes and the answer is 409 conflict (E.56). Name every interface "
+        "whose place the change rests on.",
+    )  # fmt: skip
 
 
 def named_twice(raw: bytes) -> UUID | None:

@@ -28,6 +28,8 @@ Example: `<OverviewPanels overview={data} />`
 	const d = $derived(overview.devices);
 	const kiosk = inKiosk();
 	const FEEDS: Record<string, string> = {
+		device_state: 'Devices down and back',
+		link_state: 'Watched ports down and back',
 		restart: 'Recent restarts',
 		rediscovery: 'Rediscovery',
 		identity_review: 'Identity reviews',

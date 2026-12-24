@@ -2887,22 +2887,6 @@ export interface components {
             version: number;
         };
         /**
-         * DevicePlaceIn
-         * @description A device's number and key mark at its site.
-         */
-        DevicePlaceIn: {
-            /**
-             * Key
-             * @description A key device stands above the rest.
-             */
-            key: boolean;
-            /**
-             * Place
-             * @description 0 to 1,000,000, a lower number first; null: none.
-             */
-            place: number | null;
-        };
-        /**
          * DeviceRecordOut
          * @description A device's editable record, as the record endpoint and every write answer it.
          */
@@ -6157,18 +6141,28 @@ export interface components {
         SiteOrderChange: {
             /**
              * Devices
-             * @description Devices of this site, each with its number and its key mark.
+             * @description Devices of this site, each with its number: 0 to 1,000,000, a lower number first; null: none.
              */
             devices: {
-                [key: string]: components["schemas"]["DevicePlaceIn"];
+                [key: string]: number | null;
             };
             /**
+             * Key
+             * @description Which of them are key devices. A device named in devices and not here has no mark after the change.
+             */
+            key?: string[];
+            /**
              * Seen
-             * @description What the page showed, for every device named in devices and any other whose place the change rests on. Where a stored value differs, nothing changes and the answer is 409 conflict.
+             * @description The numbers that the page showed, null for none: for every device named in devices, and any other whose place the change rests on. Where a stored number or mark differs, nothing changes and the answer is 409 conflict.
              */
             seen: {
-                [key: string]: components["schemas"]["DevicePlaceIn"];
+                [key: string]: number | null;
             };
+            /**
+             * Seen Key
+             * @description Which devices of seen the page showed with the mark of a key device.
+             */
+            seen_key?: string[];
         };
         /**
          * SiteOrderOut

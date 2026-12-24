@@ -25,7 +25,6 @@ from typing import Protocol
 from uuid import UUID
 
 from vakr.domain.catalog import Collector
-from vakr.domain.display import DisplaySettings
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import CollectorId
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -180,7 +179,9 @@ class DelayQueries:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        listed, setting = request.listed, DisplaySettings()
+        listed = request.listed
+        with self._metadata() as uow:
+            setting = uow.display.get()
         chosen = self._select(scope, listed)
         judged = chosen.judged
         devices = {d.id: d for d in judged.inv.devices}

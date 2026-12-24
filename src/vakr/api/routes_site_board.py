@@ -14,15 +14,17 @@ over the cookie and are audited (SEC-018).
 Dependencies:
     fastapi: Routing.
     vakr.query.site_boards: ``SiteBoards``.
+    vakr.inventory.edits.site_order: The change of the order.
 
 Safety:
-    Bounded: the devices of one list (E.29), and at most 1,000 devices in one change.
+    Bounded: the devices of one list (E.29), and at most 600 devices in one change.
 
 Example:
     >>> sorted(r.path for r in router.routes)
     ['/site-summaries', '/sites/{site_uuid}/devices/order']
 """
 
+from collections.abc import Mapping, Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -30,10 +32,16 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
-from vakr.api.errors import ApiError, ErrorEnvelope, Responses
+from vakr.api.edit_calls import edit_call
+from vakr.api.errors import ErrorEnvelope, Responses, request_id_of
 from vakr.api.principals import Orderer, Viewer
 from vakr.api.responses import view_response
+from vakr.api.routes_identity import principal_actor
+from vakr.api.schemas_annotations import named_twice
 from vakr.api.schemas_sets import SiteOrderChange, SiteOrderOut
+from vakr.domain.errors import ValidationError
+from vakr.domain.ids import DeviceId, SiteId
+from vakr.inventory.edits.site_order import Arranged, set_site_order
 from vakr.query.site_views import SiteBoardView
 
 router = APIRouter()
@@ -62,6 +70,28 @@ async def summaries(_: Viewer, context: Context) -> JSONResponse:
     return view_response(await call(context.overview.boards.view))
 
 
+def _places(numbers: Mapping[UUID, int | None], marked: Sequence[UUID], field: str
+            ) -> dict[DeviceId, Arranged]:  # fmt: skip
+    """Join the numbers and the key marks of a body.
+
+    Args:
+        numbers: Each device with its number.
+        marked: Those with the mark of a key device.
+        field: The body's name for the marks.
+
+    Returns:
+        dict[DeviceId, Arranged]: Each device's number and mark.
+
+    Raises:
+        ValidationError: If a marked device has no entry in ``numbers`` (422).
+    """
+    keys = set(marked)
+    if strange := keys - numbers.keys():
+        raise ValidationError(f"{field} names device {min(strange)}, which has no number or null "
+                              "beside it", field=field)  # fmt: skip
+    return {DeviceId(i): (n, i in keys) for i, n in numbers.items()}
+
+
 @router.post("/sites/{site_uuid}/devices/order", tags=["devices"], response_model=SiteOrderOut,
              responses=WRITES, summary="Set our order of a site's devices (operator)")  # fmt: skip
 async def order(request: Request, site_uuid: UUID, body: SiteOrderChange, principal: Orderer,
@@ -80,7 +110,16 @@ async def order(request: Request, site_uuid: UUID, body: SiteOrderChange, princi
 
     Raises:
         NotFoundError: An unknown site, or a device that is not at it (404).
+        ValidationError: A device named twice by its UUID, or one that ``seen`` lacks (422).
         ApiError: 409 ``conflict`` when a stored value is not the one seen.
     """
-    del request, site_uuid, body, principal, context  # the next commit stores the order
-    raise ApiError(503, "unavailable", "the order of devices is not stored yet")
+    raw = await request.body()
+    if twice := named_twice(raw):
+        raise ValidationError(f"device {twice} is named twice", field="devices")
+    done = await edit_call(set_site_order, context.metadata, context.clock, SiteId(site_uuid),
+                           _places(body.devices, body.key, "key"),
+                           _places(body.seen, body.seen_key, "seen_key"),
+                           actor=principal_actor(principal),
+                           request_id=request_id_of(request))  # fmt: skip
+    return JSONResponse({"changed": [str(i) for i in done.changed],
+                         "unchanged": [str(i) for i in done.unchanged]})  # fmt: skip

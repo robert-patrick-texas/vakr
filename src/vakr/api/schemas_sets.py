@@ -27,10 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from vakr.api.paging import PageInfo
 from vakr.domain.display import DisplaySettings, Moves, Shadows
 from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK
+from vakr.inventory.edits.site_order import MAX_ORDER_DEVICES
 from vakr.query.delay_views import DelayView
-
-MAX_ORDER_DEVICES = 1_000
-"""Devices one change of a site's order names (E.60 #21)."""
 
 _STRICT = ConfigDict(extra="forbid")
 Place = Annotated[int, Field(ge=MIN_DISPLAY_RANK, le=MAX_DISPLAY_RANK, strict=True)]
@@ -82,29 +80,30 @@ class DisplayPatch(BaseModel):
     shadows: Shadows | None = None
 
 
-class DevicePlaceIn(BaseModel):
-    """A device's number and key mark at its site."""
-
-    model_config = _STRICT
-
-    place: Place | None = Field(description="0 to 1,000,000, a lower number first; null: none.")
-    key: bool = Field(description="A key device stands above the rest.")
-
-
 class SiteOrderChange(BaseModel):
     """Body of ``POST /api/v1/sites/{uuid}/devices/order``: our order of a site's devices."""
 
     model_config = _STRICT
 
-    devices: dict[UUID, DevicePlaceIn] = Field(
+    devices: dict[UUID, Place | None] = Field(
         min_length=1, max_length=MAX_ORDER_DEVICES,
-        description="Devices of this site, each with its number and its key mark.",
+        description="Devices of this site, each with its number: 0 to 1,000,000, a lower number "
+        "first; null: none.",
     )  # fmt: skip
-    seen: dict[UUID, DevicePlaceIn] = Field(
+    key: list[UUID] = Field(
+        default_factory=list, max_length=MAX_ORDER_DEVICES,
+        description="Which of them are key devices. A device named in devices and not here has no "
+        "mark after the change.",
+    )  # fmt: skip
+    seen: dict[UUID, Place | None] = Field(
         min_length=1, max_length=MAX_ORDER_DEVICES,
-        description="What the page showed, for every device named in devices and any other whose "
-        "place the change rests on. Where a stored value differs, nothing changes and the "
-        "answer is 409 conflict.",
+        description="The numbers that the page showed, null for none: for every device named in "
+        "devices, and any other whose place the change rests on. Where a stored number or mark "
+        "differs, nothing changes and the answer is 409 conflict.",
+    )  # fmt: skip
+    seen_key: list[UUID] = Field(
+        default_factory=list, max_length=MAX_ORDER_DEVICES,
+        description="Which devices of seen the page showed with the mark of a key device.",
     )  # fmt: skip
 
 

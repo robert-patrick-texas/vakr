@@ -11,6 +11,7 @@ Example:
     $ uv run pytest tests/contract/sqlite_metadata/test_sqlite_metadata_contracts.py
 """
 
+from tests.contract.contract_arrangement import ArrangementContract
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_dashboards import DashboardsContract
@@ -86,3 +87,7 @@ class TestSqliteModelCatalog(ModelCatalogContract):
 
 class TestSqliteKeywords(KeywordsContract):
     """META-012, E.48: description keywords on SQLite."""
+
+
+class TestSqliteArrangement(ArrangementContract):
+    """LIFE-007, E.60: a site's order of devices and the display settings, on SQLite."""

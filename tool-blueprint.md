@@ -6140,7 +6140,7 @@ This round gives the pages of many sites their data: which devices are far from 
 | Finest step of a shared grid | 120 s | Twice the default interval (#12) |
 | Window of one volume request | 90 days | A quarter (#13) |
 | Devices in trouble that a site lists by name | 12 | The first window of a wide tile (#16) |
-| Devices one change of the order names | 1,000 | As for the interfaces of one device (E.45) (#21) |
+| Devices one change of the order names | 600 | Their old and new numbers fit in `api.max_body_bytes`, 64 KiB (E.30) (#21) |
 
 **Usual, far and shaky** (#1 to #9; 12.6, MPOS-008).
 
@@ -6179,6 +6179,6 @@ This round gives the pages of many sites their data: which devices are far from 
 **Our order of devices** (#20 to #23; LIFE-007, UI-009; amends E.29 decision 1).
 
 20. **One order for everybody** (the owner, 2026-12-24). A device has a number and a key mark at its site. Operators and admins set them (`Permission.SET_ORDER`), on any device: they are vakr's own, whoever manages the record. They change nothing that is collected, so the device's record, its version and its `updated_at` stay as they are.
-21. **`POST /api/v1/sites/{uuid}/devices/order` changes the order of a site, all or nothing,** for up to 1,000 of its devices. The body has `seen`, what the page showed. Where a stored number or mark differs, nothing changes, and the answer is 409 `conflict` with each such device (as E.56 #18). One audit event for each change names the site and the devices that moved (`site.devices.order`).
+21. **`POST /api/v1/sites/{uuid}/devices/order` changes the order of a site, all or nothing,** for up to 600 of its devices. Only the devices that somebody placed need a number, for the others follow by name. So a larger site needs no larger change. The body has the numbers (`devices`) and the marks (`key`), and what the page showed of both (`seen`, `seen_key`). Where a stored number or mark differs, nothing changes, and the answer is 409 `conflict` with each such device (as E.56 #18). Each device that changes gets one audit event, `device.order`, as an interface does (E.49 #12).
 22. **The order is: key devices, then the number, lower first, then the name.** A number and a mark hold at the site where they were given. A device that moves to another site has neither there, for the number belonged to another list.
 23. **The device list puts the worst first, then our order.** Bucket and severity come first (7.7), then key devices, the number, the most recent change (E.51), and the name. While nobody arranged anything, the list is as before. `sort=ours` gives our order alone, site by site.

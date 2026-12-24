@@ -2908,37 +2908,6 @@
         "title": "DevicePatch",
         "type": "object"
       },
-      "DevicePlaceIn": {
-        "additionalProperties": false,
-        "description": "A device's number and key mark at its site.",
-        "properties": {
-          "key": {
-            "description": "A key device stands above the rest.",
-            "title": "Key",
-            "type": "boolean"
-          },
-          "place": {
-            "anyOf": [
-              {
-                "maximum": 1000000.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "0 to 1,000,000, a lower number first; null: none.",
-            "title": "Place"
-          }
-        },
-        "required": [
-          "place",
-          "key"
-        ],
-        "title": "DevicePlaceIn",
-        "type": "object"
-      },
       "DeviceRecordOut": {
         "description": "A device's editable record, as the record endpoint and every write answer it.",
         "properties": {
@@ -9345,10 +9314,19 @@
         "properties": {
           "devices": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/DevicePlaceIn"
+              "anyOf": [
+                {
+                  "maximum": 1000000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
-            "description": "Devices of this site, each with its number and its key mark.",
-            "maxProperties": 1000,
+            "description": "Devices of this site, each with its number: 0 to 1,000,000, a lower number first; null: none.",
+            "maxProperties": 600,
             "minProperties": 1,
             "propertyNames": {
               "format": "uuid"
@@ -9356,18 +9334,47 @@
             "title": "Devices",
             "type": "object"
           },
+          "key": {
+            "description": "Which of them are key devices. A device named in devices and not here has no mark after the change.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 600,
+            "title": "Key",
+            "type": "array"
+          },
           "seen": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/DevicePlaceIn"
+              "anyOf": [
+                {
+                  "maximum": 1000000.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
-            "description": "What the page showed, for every device named in devices and any other whose place the change rests on. Where a stored value differs, nothing changes and the answer is 409 conflict.",
-            "maxProperties": 1000,
+            "description": "The numbers that the page showed, null for none: for every device named in devices, and any other whose place the change rests on. Where a stored number or mark differs, nothing changes and the answer is 409 conflict.",
+            "maxProperties": 600,
             "minProperties": 1,
             "propertyNames": {
               "format": "uuid"
             },
             "title": "Seen",
             "type": "object"
+          },
+          "seen_key": {
+            "description": "Which devices of seen the page showed with the mark of a key device.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 600,
+            "title": "Seen Key",
+            "type": "array"
           }
         },
         "required": [

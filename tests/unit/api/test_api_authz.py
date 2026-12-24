@@ -164,8 +164,7 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/devices/{device_uuid}/interfaces/order": {"interfaces": {str(uuid.uuid4()): 1}},
         "/api/v1/settings/display": {"version": 1},
         "/api/v1/sites/{site_uuid}/devices/order": {
-            "devices": {(one := str(uuid.uuid4())): {"place": 1, "key": False}},
-            "seen": {one: {"place": None, "key": False}}},
+            "devices": {(one := str(uuid.uuid4())): 1}, "seen": {one: None}},
         }  # fmt: skip
 OWN_SESSION = ("/api/v1/auth/logout", "/api/v1/auth/login", "/api/v1/auth/kiosk",
                "/api/v1/auth/kiosk/forget")  # fmt: skip

@@ -24,9 +24,10 @@ from datetime import datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import CollectorState, Freshness, IcmpState, SnmpState, UptimeContinuity
-from vakr.domain.inventory import Device, Site
+from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
 from vakr.logic.status import DeviceStatus
+from vakr.query.device_places import our_place, site_and_region
 from vakr.query.evidence import Judgement
 from vakr.query.labels import ICMP_WORDS, SNMP_NOT_POLLED, SNMP_WORDS, mark_stale, status_view
 from vakr.query.snapshot import Inventory
@@ -212,27 +213,6 @@ def shown(seen: list[Seen]) -> Seen:
     return max(dated, key=lambda pair: pair[0])[1]
 
 
-def _place(inventory: Inventory, site: Site | None) -> tuple[Reading, Reading]:
-    """Return a device's site and the path of that site's region (META-006, META-014).
-
-    Args:
-        inventory: The sites and the regions.
-        site: The device's site, if any.
-
-    Returns:
-        tuple[Reading, Reading]: The site's name and its region's path.
-
-    Raises:
-        None
-    """
-    if site is None:
-        return missing("no site assigned"), missing("no site assigned")
-    region = inventory.regions.ref(site.region_id)
-    return Reading(site.name, site.name), (
-        Reading(region.path, region.path) if region else missing("the site is in no region")
-    )
-
-
 def device_row(
     device: Device, inventory: Inventory, seen: list[Seen], status: DeviceStatus, now: datetime
 ) -> DeviceRow:
@@ -257,7 +237,7 @@ def device_row(
     stale = j.freshness is Freshness.STALE
     icmp, loss, latency = (mark_stale(r, stale) for r in icmp_readings(j))
     found = inventory.sites.get(device.site_id) if device.site_id else None
-    site, region = _place(inventory, found)
+    site, region = site_and_region(inventory, found)
     counts = inventory.interface_counts.get(device.id)
     if counts is not None:
         interfaces = Reading(f"{counts[0]}/{counts[1]}", counts[0])
@@ -266,6 +246,7 @@ def device_row(
     else:
         interfaces = missing("no interfaces in inventory")
     age_s = j.state.age.total_seconds() if j.state else None
+    number, key = our_place(inventory, device)
     return DeviceRow(
         device_id=device.id,
         name=device.name,
@@ -297,4 +278,6 @@ def device_row(
         operator=device.from_source.operator,
         source=device.managed_by.label if device.managed_by.is_source else None,
         form=device.from_source.form,
+        place=number,
+        key_device=key,
     )

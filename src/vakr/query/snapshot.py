@@ -38,6 +38,7 @@ from vakr.domain.observations import CollectorHealthObservation, SnmpDeviceObser
 from vakr.domain.paging import MAX_PAGE_LIMIT, Page, PageRequest
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.series import TimeWindow
+from vakr.domain.site_order import DevicePlace
 from vakr.domain.state import CurrentDeviceState
 from vakr.ports.metadata import DeviceFilter, InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
@@ -87,6 +88,7 @@ class Inventory:
         interface_counts: ``(active, total)`` non-retired interfaces per device.
         counts_truncated: True when interfaces were too many to count.
         last_changes: Each device's newest lifecycle transition, for the 7.7 order (TUI-002).
+        places: Each device's place in our order of a site's devices (E.60).
     """
 
     devices: tuple[Device, ...]
@@ -98,6 +100,7 @@ class Inventory:
     interface_counts: dict[DeviceId, tuple[int, int]] = field(default_factory=dict)
     counts_truncated: bool = False
     last_changes: dict[DeviceId, datetime] = field(default_factory=dict)
+    places: dict[DeviceId, DevicePlace] = field(default_factory=dict)
 
 
 def read_inventory(
@@ -155,6 +158,7 @@ def read_inventory(
         counts,
         counts_truncated,
         changes,
+        {p.device_id: p for p in uow.places.list_all(limit=limits.max_sites)},
     )
 
 

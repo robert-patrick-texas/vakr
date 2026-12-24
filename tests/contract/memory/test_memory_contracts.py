@@ -8,6 +8,7 @@ Example:
 """
 
 from tests.contract.contract_acceptance import AcceptanceContract
+from tests.contract.contract_arrangement import ArrangementContract
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_changes import ChangesContract
@@ -123,6 +124,10 @@ class TestMemoryModelCatalog(ModelCatalogContract):
 
 class TestMemoryKeywords(KeywordsContract):
     """META-012, E.48: description keywords in memory."""
+
+
+class TestMemoryArrangement(ArrangementContract):
+    """LIFE-007, E.60: a site's order of devices and the display settings, in memory."""
 
 
 class TestMemoryChanges(ChangesContract):

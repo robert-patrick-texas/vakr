@@ -38,6 +38,7 @@ from vakr.api.errors import ApiError, FieldProblem
 from vakr.inventory.edits.annotation_order import OrderChangedError
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.region_writes import RegionInUseError
+from vakr.inventory.edits.site_order import SiteOrderChangedError
 from vakr.inventory.edits.site_writes import SiteInUseError
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.upstream import AddedElsewhereError
@@ -89,6 +90,9 @@ async def edit_call[T](function: Callable[..., T], *args: object, **kwargs: obje
     except OrderChangedError as exc:
         fields = [FieldProblem(f"body.seen.{i}", "the stored number differs")
                   for i in exc.interfaces]  # fmt: skip
+        raise ApiError(409, "conflict", str(exc), fields=fields) from None
+    except SiteOrderChangedError as exc:
+        fields = [FieldProblem(f"body.seen.{i}", "the stored place differs") for i in exc.devices]
         raise ApiError(409, "conflict", str(exc), fields=fields) from None
     except (SiteInUseError, RegionInUseError, AddedElsewhereError) as exc:
         raise ApiError(409, "refused", str(exc)) from None

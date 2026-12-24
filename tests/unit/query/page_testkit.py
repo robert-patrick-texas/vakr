@@ -166,7 +166,8 @@ def page_fleet(
         ("mesa-core-01", "Gi1/0/1", {"annotation": away}),
         ("elm-sw-01", "Gi1/0/1", {}),
     ):  # fmt: skip
-        kit.ports[f"{name} {port}"] = fleet.interface(kit.devices[name], port, **extra)
+        kit.ports[f"{name} {port}"] = fleet.interface(kit.devices[name], port, if_type=6,
+                                                          if_high_speed=1000, **extra)  # fmt: skip
     for position in positions:
         fleet.health(position=position)
     return kit

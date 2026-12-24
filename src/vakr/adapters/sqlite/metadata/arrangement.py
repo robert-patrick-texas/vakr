@@ -16,6 +16,7 @@ Example:
     'SqlitePlaceRepository'
 """
 
+import sqlite3
 from collections.abc import Iterable
 from dataclasses import replace
 
@@ -25,8 +26,9 @@ from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
 from vakr.domain.display import DisplaySettings, Moves, Shadows
 from vakr.domain.errors import ConflictError, ValidationError
 from vakr.domain.ids import DeviceId, SiteId
-from vakr.domain.site_order import DevicePlace
+from vakr.domain.site_order import DevicePlace, require_seen
 
+_PLACES = "SELECT device_id, site_id, place, key_device FROM site_device_order"
 _PUT = (
     "INSERT INTO site_device_order (device_id, site_id, place, key_device) VALUES (?, ?, ?, ?) "
     "ON CONFLICT (device_id) DO UPDATE SET site_id = excluded.site_id, place = excluded.place, "
@@ -37,6 +39,22 @@ _SAVE = (
     "ON CONFLICT (id) DO UPDATE SET moves = excluded.moves, shadows = excluded.shadows, "
     "updated_at = excluded.updated_at, version = excluded.version"
 )
+
+
+def _place(r: sqlite3.Row) -> DevicePlace:
+    """Decode a place.
+
+    Args:
+        r: The row.
+
+    Returns:
+        DevicePlace: The place.
+
+    Raises:
+        StorageError: If an ID is damaged.
+    """
+    return DevicePlace(DeviceId(blob_to_uuid(r["device_id"])), SiteId(blob_to_uuid(r["site_id"])),
+                       r["place"], bool(r["key_device"]))  # fmt: skip
 
 
 class SqlitePlaceRepository:
@@ -68,27 +86,28 @@ class SqlitePlaceRepository:
         Raises:
             StorageError: If the database cannot be read.
         """
-        rows = self._tx.query("SELECT device_id, site_id, place, key_device FROM site_device_order "
-                              "ORDER BY device_id LIMIT ?", (max(limit, 0),))  # fmt: skip
-        return tuple(
-            DevicePlace(DeviceId(blob_to_uuid(r["device_id"])), SiteId(blob_to_uuid(r["site_id"])),
-                        r["place"], bool(r["key_device"]))
-            for r in rows
-        )  # fmt: skip
+        rows = self._tx.query(f"{_PLACES} ORDER BY device_id LIMIT ?", (max(limit, 0),))
+        return tuple(_place(r) for r in rows)
 
-    def put(self, places: Iterable[DevicePlace]) -> None:
-        """Store places, each in place of the device's last one; an empty one removes it.
+    def put(
+        self, places: Iterable[DevicePlace], *, seen: Iterable[DevicePlace] = ()
+    ) -> dict[DeviceId, DevicePlace]:
+        """Store places, each in place of the device's last one, checked under the write lock.
 
         Args:
             places: The places.
+            seen: What the change rests on, each at the site of the change.
 
         Returns:
-            None
+            dict[DeviceId, DevicePlace]: What was stored just before, at any site.
 
         Raises:
+            PlacesChangedError: If a stored place is not the one seen.
             StorageError: If the database cannot be written.
         """
-        self._tx.begin_write()
+        self._tx.begin_write()  # what follows reads the newest data, and nobody else writes
+        stored = {p.device_id: p for p in map(_place, self._tx.query(_PLACES))}
+        require_seen(stored, seen)
         for p in places:
             if p.empty:
                 self._tx.execute("DELETE FROM site_device_order WHERE device_id = ?",
@@ -96,6 +115,7 @@ class SqlitePlaceRepository:
                 continue
             self._tx.execute(_PUT, (p.device_id.bytes, p.site_id.bytes, p.place, int(p.key)),
                              ErrorContext("device", p.device_id))  # fmt: skip
+        return stored
 
 
 class SqliteDisplayRepository:

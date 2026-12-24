@@ -3,7 +3,8 @@
 ``set_site_order`` gives 1 to ``MAX_ORDER_DEVICES`` devices of one site their
 number and their key mark, in one unit of work, all or nothing. The caller also
 names what it saw: where a stored number or mark is another one, somebody else
-arranged the site in the meantime, and nothing changes. Any device can be
+arranged the site in the meantime, and nothing changes. The store makes that
+comparison under its write lock, so of two people who save at once one is refused. Any device can be
 arranged, whoever manages its record, because the order is vakr's own and is not
 part of that record. Each device that changes gets one ``device.order`` audit
 event (SEC-018).
@@ -20,13 +21,13 @@ Example:
     ('10, key device', 'no number')
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from vakr.domain.errors import DomainError, NotFoundError, ValidationError
 from vakr.domain.ids import DeviceId, SiteId
 from vakr.domain.inventory import Device
 from vakr.domain.paging import MAX_PAGE_LIMIT, PageRequest
-from vakr.domain.site_order import DevicePlace
+from vakr.domain.site_order import DevicePlace, PlacesChangedError, place_at
 from vakr.inventory.edits.device_bulk import BulkOutcome
 from vakr.inventory.edits.records import audit
 from vakr.ports.clock import Clock
@@ -35,26 +36,27 @@ from vakr.ports.metadata import DeviceFilter, MetadataUnitOfWork, MetadataUnitOf
 MAX_ORDER_DEVICES = 600
 """Devices one change of a site's order names: their old and new numbers fit in a request's
 64 KiB (E.60 #21)."""
-MAX_PLACES = 10_000
-"""Stored places one read takes: twice the devices of one list (E.29)."""
 
 type Arranged = tuple[int | None, bool]
 """A number, or none, and the key mark."""
 
 
 class SiteOrderChangedError(DomainError):
-    """Someone changed the order after the caller read it (E.60 #21).
+    """The site is not as the caller read it (E.60 #21).
 
     Attributes:
-        devices: Each device whose stored number or mark differs from the one seen.
+        devices: Each device whose stored number or mark differs from the one seen, or
+            that is at another site.
+        elsewhere: True when the devices are at another site.
     """
 
-    def __init__(self, site: str, changed: Sequence[Device]) -> None:
+    def __init__(self, site: str, changed: Sequence[Device], *, elsewhere: bool = False) -> None:
         """Create the error.
 
         Args:
             site: The site's name.
             changed: The devices that differ, at least one.
+            elsewhere: They are not at the site.
 
         Returns:
             None
@@ -62,10 +64,17 @@ class SiteOrderChangedError(DomainError):
         Raises:
             None
         """
-        more = f" and {len(changed) - 1} more" if len(changed) > 1 else ""
-        super().__init__(f"someone else changed the order of {site} ({changed[0].name}{more}); "
-                         "read it again, then change it")  # fmt: skip
+        first, more = changed[0].name, len(changed) - 1
+        if elsewhere:
+            said = f"{first} and {more} more are" if more else f"{first} is"
+            text = f"{said} not at {site}; read the site again, then change it"
+        else:
+            named = f"{first} and {more} more" if more else first
+            text = (f"someone else changed the order of {site} ({named}); "
+                    "read it again, then change it")  # fmt: skip
+        super().__init__(text)
         self.devices = tuple(d.id for d in changed)
+        self.elsewhere = elsewhere
 
 
 def place_words(place: int | None, key: bool) -> str:
@@ -124,6 +133,35 @@ def _check(wanted: Mapping[DeviceId, Arranged], seen: Mapping[DeviceId, Arranged
         raise ValidationError(f"seen must also name device {missing[0]}", field="seen")
 
 
+def _require_here(uow: MetadataUnitOfWork, site: str, mine: Mapping[DeviceId, Device],
+                  named: Iterable[DeviceId]) -> None:  # fmt: skip
+    """Refuse a change that names a device which is not at the site.
+
+    Args:
+        uow: The open unit of work.
+        site: The site's name.
+        mine: The devices at the site.
+        named: Every device that the change names.
+
+    Returns:
+        None
+
+    Raises:
+        NotFoundError: No such device (404).
+        SiteOrderChangedError: Devices that are at another site, or at none (409).
+    """
+    away = []
+    for device_id in named:
+        if device_id in mine:
+            continue
+        device = uow.devices.get(device_id)
+        if device is None:
+            raise NotFoundError("device", device_id)
+        away.append(device)
+    if away:
+        raise SiteOrderChangedError(site, away, elsewhere=True)
+
+
 def set_site_order(metadata: MetadataUnitOfWorkFactory, clock: Clock, site_id: SiteId,
                    wanted: Mapping[DeviceId, Arranged], seen: Mapping[DeviceId, Arranged], *,
                    actor: str, request_id: str | None = None) -> BulkOutcome:  # fmt: skip
@@ -144,8 +182,9 @@ def set_site_order(metadata: MetadataUnitOfWorkFactory, clock: Clock, site_id: S
 
     Raises:
         ValidationError: Too many or too few devices, or one that ``seen`` lacks (422).
-        NotFoundError: No such site, or a device that is not at it (404).
-        SiteOrderChangedError: A stored place is not the one seen (409).
+        NotFoundError: No such site, or no such device (404).
+        SiteOrderChangedError: A stored place is not the one seen, or a device is at another
+            site (409).
     """
     _check(wanted, seen)
     with metadata() as uow:
@@ -153,19 +192,19 @@ def set_site_order(metadata: MetadataUnitOfWorkFactory, clock: Clock, site_id: S
         if site is None:
             raise NotFoundError("site", site_id)
         mine = _devices_at(uow, site_id)
-        for device_id in (*wanted, *seen):
-            if device_id not in mine:
-                raise NotFoundError(f"device at {site.name}", device_id)
-        stored = {p.device_id: (p.place, p.key) for p in uow.places.list_all(limit=MAX_PLACES)
-                  if p.site_id == site_id}  # fmt: skip
-        moved = [mine[i] for i, was in seen.items() if stored.get(i, (None, False)) != was]
-        if moved:
-            raise SiteOrderChangedError(site.name, moved)
-        changed = [i for i, new in wanted.items() if stored.get(i, (None, False)) != new]
-        uow.places.put(DevicePlace(i, site_id, *wanted[i]) for i in changed)
+        _require_here(uow, site.name, mine, dict.fromkeys((*wanted, *seen)))
+        try:  # the store compares at the moment of the write, not with an earlier read
+            had = uow.places.put(
+                [DevicePlace(i, site_id, *new) for i, new in wanted.items()],
+                seen=[DevicePlace(i, site_id, *was) for i, was in seen.items()],
+            )
+        except PlacesChangedError as exc:
+            raise SiteOrderChangedError(site.name, [mine[i] for i in exc.devices]) from None
+        before = {i: place_at(had.get(i), i, site_id) for i in wanted}
+        changed = [i for i, was in before.items() if (was.place, was.key) != wanted[i]]
         now = clock.now_utc()
         for i in changed:
-            was = place_words(*stored.get(i, (None, False)))
+            was = place_words(before[i].place, before[i].key)
             audit(uow, now, actor, "device.order", ("device", i), f"{mine[i].name} at {site.name}: "
                   f"{was} -> {place_words(*wanted[i])}", request_id)  # fmt: skip
         uow.commit()

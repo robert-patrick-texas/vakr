@@ -23,7 +23,8 @@ from uuid import UUID
 from vakr.adapters.memory.metadata_store import Transaction
 from vakr.domain.display import DisplaySettings
 from vakr.domain.errors import ConflictError, ValidationError
-from vakr.domain.site_order import DevicePlace
+from vakr.domain.ids import DeviceId
+from vakr.domain.site_order import DevicePlace, require_seen
 
 _ONE = UUID(int=1)
 """The key of the one row of display settings."""
@@ -36,7 +37,8 @@ class _Row[T]:
     Attributes:
         id: The key.
         value: The record.
-        version: Its version; 1 for a place, which has none.
+        version: Its version; for a place, how often it was stored, so that a commit sees that
+            another one came first.
     """
 
     id: UUID
@@ -76,23 +78,33 @@ class MemoryPlaceRepository:
         rows = sorted(self._tx.records("device_place"), key=lambda r: r.id.bytes)
         return tuple(r.value for r in rows[: max(limit, 0)])
 
-    def put(self, places: Iterable[DevicePlace]) -> None:
+    def put(
+        self, places: Iterable[DevicePlace], *, seen: Iterable[DevicePlace] = ()
+    ) -> dict[DeviceId, DevicePlace]:
         """Stage places, each in place of the device's last one; an empty one removes it.
 
         Args:
             places: The places.
+            seen: What the change rests on, each at the site of the change.
 
         Returns:
-            None
+            dict[DeviceId, DevicePlace]: What was stored just before, at any site.
 
         Raises:
-            None
+            PlacesChangedError: If a stored place is not the one seen.
         """
+        rows = {DeviceId(r.id): r for r in self._tx.records("device_place")}
+        stored = {i: r.value for i, r in rows.items()}
+        require_seen(stored, seen)
         for p in places:
+            had = rows.get(p.device_id)
             if p.empty:
                 self._tx.delete("device_place", p.device_id)
             else:
-                self._tx.put("device_place", _Row(p.device_id, p), None)
+                version = 1 if had is None else had.version + 1
+                self._tx.put("device_place", _Row(p.device_id, p, version),
+                             None if had is None else had.version)  # fmt: skip
+        return stored
 
 
 class MemoryDisplayRepository:

@@ -20,7 +20,7 @@ import pytest
 from tests.contract import contract_samples as s
 from vakr.domain.display import DisplaySettings, Moves, Shadows
 from vakr.domain.errors import ConflictError, ValidationError
-from vakr.domain.site_order import DevicePlace
+from vakr.domain.site_order import DevicePlace, PlacesChangedError
 from vakr.ports.metadata import MetadataUnitOfWork
 
 type Factory = Callable[[], MetadataUnitOfWork]
@@ -72,6 +72,47 @@ class ArrangementContract:
             uow.places.put([DevicePlace(one.id, aus.id)])  # not committed
         with metadata_uow_factory() as uow:
             assert len(uow.places.list_all(limit=10)) == 1
+
+    def test_e60_21_a_place_is_compared_at_the_moment_of_the_write(
+        self, metadata_uow_factory: Factory
+    ) -> None:
+        """E.60 #21, DB-003: another unit of work committed after the read, so this one is refused.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        dal, aus = s.site("Dallas"), s.site("Austin", code="AUS1")
+        one, two = (s.device(name, tags=frozenset(), groups=frozenset())
+                    for name in ("core1", "core2"))  # fmt: skip
+        with metadata_uow_factory() as uow:
+            uow.sites.add(dal)
+            uow.sites.add(aus)
+            uow.devices.add(one)
+            uow.devices.add(two)
+            uow.places.put([DevicePlace(two.id, aus.id, 4)])
+            uow.commit()
+        blank = [DevicePlace(one.id, dal.id), DevicePlace(two.id, dal.id)]
+        with metadata_uow_factory() as uow:
+            had = uow.places.put([DevicePlace(one.id, dal.id, 1)], seen=blank)
+            uow.commit()
+        assert had == {two.id: DevicePlace(two.id, aus.id, 4)}  # a place at another site is none
+        with metadata_uow_factory() as uow:
+            with pytest.raises(PlacesChangedError) as refused:
+                uow.places.put([DevicePlace(one.id, dal.id, 9), DevicePlace(two.id, dal.id, 9)],
+                               seen=blank)  # fmt: skip
+            assert refused.value.devices == (one.id,)
+            uow.commit()  # nothing of the refused change is stored
+        with metadata_uow_factory() as uow:
+            stored = {p.device_id: p.place for p in uow.places.list_all(limit=10)}
+            assert stored == {one.id: 1, two.id: 4}
+            now = DevicePlace(one.id, dal.id, 1)
+            assert uow.places.put([DevicePlace(one.id, dal.id, 2)], seen=[now])[one.id] == now
 
     def test_e60_19_display_settings_start_with_defaults_and_check_the_version(
         self, metadata_uow_factory: Factory

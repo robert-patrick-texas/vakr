@@ -149,8 +149,11 @@ def test_e60_21_an_old_order_is_refused_whole_and_a_moved_device_has_no_place() 
     rows = {r["name"]: r for r in operator.get(DEVICES).json()["rows"]}
     assert (rows["sw2"]["place"], rows["sw2"]["key_device"]) == (None, False)
     assert rows["sw1"]["place"] == 1
-    assert operator.post(url, json=order({sw2.id: 1}, {sw2.id: None}),
-                         headers=csrf).status_code == 404  # fmt: skip
+    gone = operator.post(url, json=order({sw1.id: 4, sw2.id: 1}, {sw1.id: 1, sw2.id: None}),
+                         headers=csrf)  # fmt: skip
+    assert (gone.status_code, gone.json()["code"]) == (409, "conflict")
+    assert gone.json()["message"] == "sw2 is not at Dallas; read the site again, then change it"
+    assert fields_of(gone) == [f"body.seen.{sw2.id}"]  # the page can name it, and drop it
     there = operator.post(f"/api/v1/sites/{other.id}/devices/order",
                           json=order({sw2.id: 3}, {sw2.id: None}), headers=csrf)  # fmt: skip
     assert there.status_code == 200, there.text
@@ -180,7 +183,7 @@ def test_e60_21_an_order_refuses_by_role_range_and_size() -> None:
     full = order({uuid.uuid4(): 100_000 + n for n in range(MAX_ORDER_DEVICES)}, {})
     full["seen"] = full["devices"]
     assert len(json.dumps(full)) < 64 * 1024  # the largest change fits in api.max_body_bytes
-    assert operator.post(url, json=full, headers=csrf).status_code == 404  # none is of Dallas
+    assert operator.post(url, json=full, headers=csrf).status_code == 404  # no such devices
     more = {str(uuid.uuid4()): 1 for _ in range(MAX_ORDER_DEVICES + 1)}
     assert operator.post(url, json={"devices": more, "seen": more}, headers=csrf).status_code in (
         413, 422)  # fmt: skip

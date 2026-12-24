@@ -92,7 +92,8 @@ async def edit_call[T](function: Callable[..., T], *args: object, **kwargs: obje
                   for i in exc.interfaces]  # fmt: skip
         raise ApiError(409, "conflict", str(exc), fields=fields) from None
     except SiteOrderChangedError as exc:
-        fields = [FieldProblem(f"body.seen.{i}", "the stored place differs") for i in exc.devices]
+        why = "the device is not at this site" if exc.elsewhere else "the stored place differs"
+        fields = [FieldProblem(f"body.seen.{i}", why) for i in exc.devices]
         raise ApiError(409, "conflict", str(exc), fields=fields) from None
     except (SiteInUseError, RegionInUseError, AddedElsewhereError) as exc:
         raise ApiError(409, "refused", str(exc)) from None

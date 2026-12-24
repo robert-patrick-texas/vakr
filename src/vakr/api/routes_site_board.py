@@ -47,8 +47,11 @@ from vakr.query.site_views import SiteBoardView
 router = APIRouter()
 Context = Annotated[ApiContext, Depends(get_context)]
 WRITES: Responses = {
-    404: {"model": ErrorEnvelope, "description": "no such site, or a device that is not at it"},
-    409: {"model": ErrorEnvelope, "description": "someone else changed the order, or a peer"},
+    404: {"model": ErrorEnvelope, "description": "no such site or device"},
+    409: {
+        "model": ErrorEnvelope,
+        "description": "someone else changed the order, a device is at another site, or a peer",
+    },
 }
 
 
@@ -109,9 +112,10 @@ async def order(request: Request, site_uuid: UUID, body: SiteOrderChange, princi
         JSONResponse: ``SiteOrderOut``.
 
     Raises:
-        NotFoundError: An unknown site, or a device that is not at it (404).
+        NotFoundError: An unknown site or device (404).
         ValidationError: A device named twice by its UUID, or one that ``seen`` lacks (422).
-        ApiError: 409 ``conflict`` when a stored value is not the one seen.
+        ApiError: 409 ``conflict`` when a stored value is not the one seen, or a device is at
+            another site.
     """
     raw = await request.body()
     if twice := named_twice(raw):

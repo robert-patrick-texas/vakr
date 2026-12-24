@@ -13584,7 +13584,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description no such site, or a device that is not at it */
+            /** @description no such site or device */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -13593,7 +13593,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description someone else changed the order, or a peer */
+            /** @description someone else changed the order, a device is at another site, or a peer */
             409: {
                 headers: {
                     [name: string]: unknown;

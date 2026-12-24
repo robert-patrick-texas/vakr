@@ -5,6 +5,10 @@ Rules every backend follows (the contract suite in
 
 - ``places.put`` stores one place for each device, in place of the one it had. A
   place without a number and without the mark removes the row;
+- ``places.put`` compares ``seen`` with what is stored at the moment of the write,
+  under the write lock where the store has one, and never with an earlier read of
+  the same unit of work. Where one differs, it stores nothing and raises
+  ``PlacesChangedError``. So of two people who save at once, one is refused;
 - ``places.list_all`` is ordered by device ID and bounded by ``limit``;
 - neither changes the device's record, its version, or the change counter;
 - ``display.get`` returns the values that vakr came with while nobody changed
@@ -27,6 +31,7 @@ from collections.abc import Iterable
 from typing import Protocol
 
 from vakr.domain.display import DisplaySettings
+from vakr.domain.ids import DeviceId
 from vakr.domain.site_order import DevicePlace
 
 
@@ -47,16 +52,20 @@ class PlaceRepository(Protocol):
         """
         ...
 
-    def put(self, places: Iterable[DevicePlace]) -> None:
+    def put(
+        self, places: Iterable[DevicePlace], *, seen: Iterable[DevicePlace] = ()
+    ) -> dict[DeviceId, DevicePlace]:
         """Store places, each in place of the device's last one; an empty one removes it.
 
         Args:
             places: The places.
+            seen: What the change rests on, each at the site of the change.
 
         Returns:
-            None
+            dict[DeviceId, DevicePlace]: What was stored just before, at any site.
 
         Raises:
+            PlacesChangedError: If a stored place is not the one seen.
             StorageError: If the store cannot be written.
         """
         ...

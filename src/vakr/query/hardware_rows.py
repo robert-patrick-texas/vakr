@@ -123,6 +123,31 @@ def with_observed(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow]
     return tuple(replace(r, **observed_readings(seen[r.device_id], index)) for r in rows)
 
 
+def types_seen(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],
+               catalog: CatalogWatch) -> dict[DeviceId, str]:  # fmt: skip
+    """Return the type of each device's recognized model, such as ``switch`` (E.60 #17).
+
+    Args:
+        metadata: Opens a metadata unit of work; only reads are made.
+        rows: The rows: at most the inventory's 5,000 (E.29).
+        catalog: The process's copy of the catalog, read again when due.
+
+    Returns:
+        dict[DeviceId, str]: The types; a device without a recognized model, or whose model
+        has no type, is left out.
+
+    Raises:
+        StorageError: If the metadata store cannot be read.
+    """
+    if not rows:
+        return {}
+    seen, index = _read(metadata, rows, catalog)
+    if index is None:
+        return {}
+    found = ((key, recognized(index, hardware).entry) for key, hardware in seen.items())
+    return {key: entry.type for key, entry in found if entry is not None and entry.type}
+
+
 def of_model(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],
              model: UUID, catalog: CatalogWatch) -> list[DeviceRow]:  # fmt: skip
     """Keep the rows whose recognized model is this catalog entry (E.49 #2).

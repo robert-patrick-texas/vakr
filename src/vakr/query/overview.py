@@ -37,12 +37,20 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
 from vakr.query.device_scope import DeviceScope, Judged
-from vakr.query.hardware_rows import of_model
+from vakr.query.hardware_rows import of_model, types_seen
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
-from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
+from vakr.query.listing import (
+    DeviceListRequest,
+    DeviceSort,
+    bucket_counts,
+    matches,
+    operators,
+    ordered,
+)
 from vakr.query.overview_events import events
 from vakr.query.overview_parts import filter_options, summary
 from vakr.query.overview_views import OverviewView
+from vakr.query.page_devices import Standing
 from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries
@@ -113,6 +121,29 @@ class OverviewQueries(StatusQueries):
         view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
                               self._health(inv, snap, now), operators(inv.devices))  # fmt: skip
         return Judged(rows, view, inv, snap)
+
+    def standing(self) -> Standing:
+        """Judge every device once for a page of many sections (E.61 #13).
+
+        Args:
+            None
+
+        Returns:
+            Standing: Every device that is not retired, the worst first.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        judged = self._judge()
+        view, inv = judged.view, judged.inv
+        rows = ordered(judged.rows, DeviceSort.STATUS, inv.last_changes)
+        return Standing(
+            rows=tuple(rows),
+            health=view.health,
+            truncated=view.truncated,
+            finish=lambda page: self._finished(page, inv, view.generated_at),
+            kinds=lambda: types_seen(self._metadata, rows, self._catalog),
+        )
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:
         """Return the overview dashboard (12.2).

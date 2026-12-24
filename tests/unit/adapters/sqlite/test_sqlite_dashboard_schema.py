@@ -82,7 +82,7 @@ def test_mig002_a_database_before_dashboards_upgrades_with_data(tmp_path: Path) 
 
 
 def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(tmp_path: Path) -> None:
-    """DASH-007, E.41, E.42 #13: schema 1 opens with its filters; a save stores schema 3.
+    """DASH-007, E.41, E.42 #13, E.61 #3: schema 1 opens with its filters; a save stores schema 4.
 
     Args:
         tmp_path: Directory for the database.
@@ -102,7 +102,8 @@ def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(tmp_pa
     ((text,),) = raw_rows(db, "SELECT widgets FROM dashboard")
     assert '"carrier":"Lumen"' in text
     assert '"interest":"high"' in text
-    old = text.replace('"carrier":', '"provider":').replace('"high"', '"primary"')
+    array = json.dumps(json.loads(text)["widgets"])  # up to schema 3 the array stood alone
+    old = array.replace('"carrier":', '"provider":').replace('"high"', '"primary"')
     raw_write(db, "UPDATE dashboard SET widget_schema = 1, widgets = ?", (old,))
     with sqlite_uow_factory(store)() as uow:
         assert uow.dashboards.get(noc.id) == noc
@@ -110,7 +111,7 @@ def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(tmp_pa
     with sqlite_uow_factory(store)() as uow:
         uow.dashboards.update(replace(noc, description="rewritten"))
         uow.commit()
-    assert raw_rows(db, "SELECT widget_schema, widgets FROM dashboard") == [(3, text)]
+    assert raw_rows(db, "SELECT widget_schema, widgets FROM dashboard") == [(4, text)]
     store.close()
 
 

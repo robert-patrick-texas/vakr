@@ -5,8 +5,8 @@ a kiosk display, or a local process on the Unix socket. Authorization is a
 decision on the principal's role in the application layer, never just a
 hidden UI control (3.1). The matrix is small (ADR-040): viewers and kiosks
 view; operators view, set a device's state, set the number that orders
-an interface (E.49 #11), and change the comment and the tags of a device and
-of an interface (E.56 #15); admins do everything;
+an interface (E.49 #11), change the comment and the tags of a device and
+of an interface (E.56 #15), and edit custom pages (E.61 #17); admins do everything;
 anonymous callers get nothing here (public dashboards, deferred past the
 MVP, have their own allowlist).
 
@@ -48,6 +48,7 @@ class Permission(StrEnum):
     SET_STATE = "set_state"  # vakr's own state of a device: Active, Maintenance, Ping, Disabled
     SET_ORDER = "set_order"  # the number that orders an interface inside its tier (E.49 #11)
     ANNOTATE = "annotate"  # the comment and the tags of a device or an interface (E.56 #15)
+    EDIT_PAGES = "edit_pages"  # make, change, copy and delete custom pages (E.61 #17)
     ADMINISTER = "administer"
 
 

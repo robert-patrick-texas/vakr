@@ -13,7 +13,7 @@ Example: `<WidgetEditor bind:widget={draft.widgets[n]} index={n} count={n2} ... 
 	import type { FilterOptions } from '#lib/state/filters.ts';
 	import CriteriaFields from './CriteriaFields.svelte';
 	import PinPicker from './PinPicker.svelte';
-	import { KIND_NAMES, LIMITS } from './editor.ts';
+	import { LIMITS, kindName } from './editor.ts';
 
 	interface Props {
 		widget: WidgetIn;
@@ -31,7 +31,7 @@ Example: `<WidgetEditor bind:widget={draft.widgets[n]} index={n} count={n2} ... 
 </script>
 
 <fieldset class="widget-editor card t-panel" data-widget-editor={widget.kind}>
-	<legend>Widget {index + 1}: {KIND_NAMES[widget.kind]}</legend>
+	<legend>Widget {index + 1}: {kindName(widget.kind)}</legend>
 	<div class="row">
 		<label for="{id}-title">Title</label>
 		<input id="{id}-title" maxlength={LIMITS.title} required bind:value={widget.title} />
@@ -73,7 +73,7 @@ Example: `<WidgetEditor bind:widget={draft.widgets[n]} index={n} count={n2} ... 
 			max={LIMITS.selectionRows}
 			bind:value={widget.limit}
 		/>
-	{:else}
+	{:else if widget.kind === 'ranking'}
 		<div class="row">
 			<label for="{id}-ranking">Ranking</label>
 			<select id="{id}-ranking" bind:value={widget.ranking}>

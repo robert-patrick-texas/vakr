@@ -269,9 +269,11 @@ def _refuse(principal: Principal, permission: Permission) -> None:
 
 _ROLE_FOR = {Permission.VIEW: "viewer", Permission.SET_STATE: "operator",
              Permission.SET_ORDER: "operator", Permission.ANNOTATE: "operator",
+             Permission.EDIT_PAGES: "operator",
              Permission.ADMINISTER: "admin"}  # fmt: skip
 Viewer = Annotated[Principal, Depends(require(Permission.VIEW))]
 Operator = Annotated[Principal, Depends(require(Permission.SET_STATE))]
 Orderer = Annotated[Principal, Depends(require(Permission.SET_ORDER))]
 Annotator = Annotated[Principal, Depends(require(Permission.ANNOTATE))]
+PageEditor = Annotated[Principal, Depends(require(Permission.EDIT_PAGES))]
 Admin = Annotated[Principal, Depends(require(Permission.ADMINISTER))]

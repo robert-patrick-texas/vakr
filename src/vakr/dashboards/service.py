@@ -6,7 +6,7 @@ dashboard is never stored without the record of who stored it (DB-002):
 - ``create`` refuses a taken name (409), more than ``MAX_DASHBOARDS``
   dashboards (422), and widgets that name missing inventory (422, with the
   widget's field path);
-- ``update`` takes the version the admin's copy was based on; a stale one
+- ``update`` takes the version the person's copy was based on; a stale one
   is a conflict (409, DB-003), never a silent overwrite;
 - ``delete`` removes the dashboard; the audit record keeps its name.
 
@@ -31,6 +31,7 @@ from dataclasses import dataclass, replace
 
 from vakr.dashboards.references import check_references
 from vakr.domain.control import AuditEvent
+from vakr.domain.dashboard_frame import PageAbout
 from vakr.domain.dashboard_widgets import Widget
 from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard, Visibility
 from vakr.domain.enums import AuditOutcome
@@ -44,19 +45,21 @@ from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
 @dataclass(frozen=True, slots=True)
 class DashboardDraft:
-    """What an admin asks a dashboard to be: everything but identity and bookkeeping.
+    """What a person asks a page to be: everything but identity and bookkeeping.
 
     Attributes:
         name: Display name.
         description: Optional text.
         refresh_s: Seconds between refreshes.
         widgets: Widgets in display order.
+        about: A set of devices, or any device (ADR-041).
     """
 
     name: str
     description: str
     refresh_s: int
     widgets: tuple[Widget, ...]
+    about: PageAbout = PageAbout.SET
 
     def typed(self, stored: Dashboard | None = None) -> DashboardDraft:
         """Judge what an admin names, and put it in NFC form (E.41 #19, E.49 #29, #30).
@@ -113,7 +116,7 @@ def _audit(uow: MetadataUnitOfWork, action: str, board: Dashboard, at: Dashboard
 
 
 class DashboardService:
-    """Admin writes and plain reads of custom dashboards."""
+    """Writes and plain reads of custom pages; the API lets operators and admins write."""
 
     def __init__(self, metadata: MetadataUnitOfWorkFactory, clock: Clock) -> None:
         """Bind the service.
@@ -161,12 +164,49 @@ class DashboardService:
         with self._metadata() as uow:
             return uow.dashboards.get(dashboard_id)
 
+    def _new(self, draft: DashboardDraft, actor: str) -> Dashboard:
+        """Build the record of a new page.
+
+        Args:
+            draft: What the page is to be.
+            actor: Who makes it.
+
+        Returns:
+            Dashboard: The record, not stored.
+
+        Raises:
+            ValidationError: If the draft breaks a bound.
+        """
+        draft, now = draft.typed(), self._clock.now_utc()
+        return Dashboard(new_id(DashboardId), draft.name, draft.description, draft.widgets,
+                         draft.refresh_s, API_MANAGED, Visibility.PRIVATE, actor, now, actor,
+                         now, about=draft.about)  # fmt: skip
+
+    def check(self, draft: DashboardDraft, *, actor: str) -> Dashboard:
+        """Make the checks of ``create`` for a preview, and store nothing (E.61 #20).
+
+        Args:
+            draft: The page as the editor has it.
+            actor: Who edits it.
+
+        Returns:
+            Dashboard: The record as ``create`` would store it. Its name may be taken.
+
+        Raises:
+            ValidationError: Bounds, or missing references (422).
+            StorageError: If the metadata store cannot be read.
+        """
+        board = self._new(draft, actor)
+        with self._metadata() as uow:
+            check_references(uow, board.widgets)
+        return board
+
     def create(self, draft: DashboardDraft, *, actor: str, request_id: str | None = None
                ) -> Dashboard:  # fmt: skip
         """Store a new dashboard and its audit record.
 
         Args:
-            draft: Name, description, refresh, and widgets.
+            draft: Name, description, refresh, widgets, and what the page is about.
             actor: Who creates it.
             request_id: The API request, if any.
 
@@ -178,11 +218,7 @@ class DashboardService:
             DuplicateError: The name is taken (409).
             StorageError: If the metadata store fails.
         """
-        draft = draft.typed()
-        now = self._clock.now_utc()
-        board = Dashboard(new_id(DashboardId), draft.name, draft.description, draft.widgets,
-                          draft.refresh_s, API_MANAGED, Visibility.PRIVATE, actor, now, actor,
-                          now)  # fmt: skip
+        board = self._new(draft, actor)
         with self._metadata() as uow:
             if uow.dashboards.count() >= MAX_DASHBOARDS:
                 raise ValidationError(f"at most {MAX_DASHBOARDS} dashboards can exist; "
@@ -200,7 +236,7 @@ class DashboardService:
         Args:
             dashboard_id: The dashboard.
             draft: The new content.
-            version: The version the admin's copy was based on.
+            version: The version the person's copy was based on.
             actor: Who changes it.
             request_id: The API request, if any.
 
@@ -220,7 +256,7 @@ class DashboardService:
             changed = replace(stored, name=draft.name, description=draft.description,
                               refresh_s=draft.refresh_s, widgets=draft.widgets,
                               updated_by=actor, updated_at=self._clock.now_utc(),
-                              version=version)  # fmt: skip
+                              version=version, about=draft.about)  # fmt: skip
             check_references(uow, changed.widgets)
             new = uow.dashboards.update(changed)
             _audit(uow, "dashboard.update", new, None, actor=actor, request_id=request_id)

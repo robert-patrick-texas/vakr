@@ -77,7 +77,29 @@ def _high_priority(widgets: list[Any]) -> list[Any]:
     return out
 
 
-UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {1: _carrier, 2: _high_priority}
+def _frame(widgets: list[Any]) -> list[Any]:
+    """Schema 3 to 4: each widget names its drawing, its width and its height (E.61 #3).
+
+    A stored dashboard keeps its look: one drawing for each kind, over the full width, in
+    the middle height, which is what schema 3 drew. Anything that is not an object passes
+    unchanged, as in schema 1.
+
+    Args:
+        widgets: Schema-3 widgets.
+
+    Returns:
+        list[Any]: The same widgets in schema 4.
+
+    Raises:
+        None
+    """
+    frame = {"look": "standard", "width": "full", "height": "middle"}
+    return [{**frame, **w} if isinstance(w, dict) else w for w in widgets]
+
+
+UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {
+    1: _carrier, 2: _high_priority, 3: _frame,
+}  # fmt: skip
 """Upgrade steps, by the schema they upgrade from."""
 
 

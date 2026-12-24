@@ -1,9 +1,9 @@
 """SQLite custom-dashboard repository (UI-004, DASH-007, DB-003).
 
 Dashboards live in ``dashboard`` (migration ``0005_dashboards``), unique by
-ID and name. Widgets are one canonical-JSON column beside the
-``widget_schema`` that wrote it; reading decodes them through
-``vakr.domain.dashboard_codec``, which upgrades an older schema, and every
+ID and name. The page's content is one canonical-JSON column beside the
+``widget_schema`` that wrote it; reading decodes it through
+``vakr.domain.dashboard_page_codec``, which upgrades an older schema, and every
 write stores the current one. Updates check the optimistic version under
 SQLite's write lock (DB-003).
 
@@ -27,7 +27,7 @@ from dataclasses import replace
 from vakr.adapters.sqlite.encoding import blob_to_uuid, decode_time, encode_time
 from vakr.adapters.sqlite.errors import ErrorContext
 from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
-from vakr.domain.dashboard_codec import widgets_from_json, widgets_to_json
+from vakr.domain.dashboard_page_codec import page_from_json, page_to_json
 from vakr.domain.dashboards import WIDGET_SCHEMA, Dashboard, Visibility
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import (
@@ -59,18 +59,18 @@ _FIXED = ("id", "created_by", "created_at", "managed_by")
 
 
 def _widgets_text(d: Dashboard) -> str:
-    """Encode a dashboard's widgets as canonical JSON text.
+    """Encode what a dashboard is about and its widgets as canonical JSON text.
 
     Args:
         d: The dashboard.
 
     Returns:
-        str: The JSON array.
+        str: The JSON object.
 
     Raises:
         None
     """
-    return canonical_json(widgets_to_json(d.widgets)).decode("utf-8")
+    return canonical_json(page_to_json(d.about, d.widgets)).decode("utf-8")
 
 
 def _encode(d: Dashboard) -> tuple[object, ...]:
@@ -105,7 +105,7 @@ def _decode(r: sqlite3.Row) -> Dashboard:
         StorageError: If the row no longer forms a valid dashboard.
     """
     try:
-        widgets = widgets_from_json(r["widget_schema"], json.loads(r["widgets"]))
+        about, widgets = page_from_json(r["widget_schema"], json.loads(r["widgets"]))
         return Dashboard(
             id=DashboardId(blob_to_uuid(r["id"])),
             name=r["name"],
@@ -119,6 +119,7 @@ def _decode(r: sqlite3.Row) -> Dashboard:
             updated_by=r["updated_by"],
             updated_at=decode_time(r["updated_at"]),
             version=r["version"],
+            about=about,
         )
     except (ValueError, RecursionError) as exc:  # ValidationError is a ValueError
         reason = f": {exc}" if isinstance(exc, ValidationError) else ""

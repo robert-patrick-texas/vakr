@@ -1,9 +1,10 @@
 """Shapes of the dashboard endpoints: bodies, definitions, and list rows (UI-004, DASH-007).
 
 Widget bodies are the widget JSON of ``vakr.domain.dashboard_codec``
-(schema 1), declared here so OpenAPI, and the web UI's generated types,
-know them; the codec stays the one place their rules live, so the API and
-the stored rows can never disagree. Unknown fields are refused rather
+(schema 4). They are declared here, and in ``vakr.api.schemas_sections`` for
+the kinds that came with custom pages, so OpenAPI, and the web UI's generated
+types, know them. The codec stays the one place their rules live, so the API
+and the stored rows can never disagree. Unknown fields are refused rather
 than ignored, so a typo never silently drops a filter.
 
 Dependencies:
@@ -29,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
 from vakr.api.schemas_inventory import nfc_at_most
+from vakr.api.schemas_sections import FrameIn, SectionIn
 from vakr.domain import dashboard_widgets as w
 from vakr.domain import dashboards as d
 from vakr.domain.dashboard_codec import widgets_to_json
@@ -37,8 +39,6 @@ from vakr.domain.dashboards import Dashboard
 from vakr.domain.enums import InterestClass
 from vakr.query.jsonable import iso_utc
 
-Title = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": w.MAX_TITLE_LENGTH}),
-                  nfc_at_most(w.MAX_TITLE_LENGTH)]  # fmt: skip
 _STRICT = ConfigDict(extra="forbid")
 
 
@@ -65,42 +65,38 @@ class DeviceCriteriaIn(BaseModel):
     group_id: UUID | None = None
 
 
-class PinnedInterfacesIn(BaseModel):
+class PinnedInterfacesIn(FrameIn):
     """Interfaces pinned across devices, in this order (UI-004)."""
 
-    model_config = _STRICT
     kind: Literal["pinned_interfaces"]
-    title: Title
+    look: Literal["standard"] = "standard"
     interfaces: list[UUID] = Field(min_length=1, max_length=w.MAX_PINNED)
     graphs: bool = True
 
 
-class InterfaceSelectionIn(BaseModel):
+class InterfaceSelectionIn(FrameIn):
     """Interfaces matching filters (UI-004, DASH-006); at least one filter."""
 
-    model_config = _STRICT
     kind: Literal["interface_selection"]
-    title: Title
+    look: Literal["standard"] = "standard"
     criteria: InterfaceCriteriaIn
     limit: int = Field(default=w.DEFAULT_SELECTION_ROWS, ge=1, le=w.MAX_SELECTION_ROWS)
 
 
-class DeviceSelectionIn(BaseModel):
+class DeviceSelectionIn(FrameIn):
     """Devices matching filters, in status order; at least one filter."""
 
-    model_config = _STRICT
     kind: Literal["device_selection"]
-    title: Title
+    look: Literal["standard"] = "standard"
     criteria: DeviceCriteriaIn
     limit: int = Field(default=w.DEFAULT_SELECTION_ROWS, ge=1, le=w.MAX_SELECTION_ROWS)
 
 
-class RankingIn(BaseModel):
+class RankingIn(FrameIn):
     """Top utilization or top errors within filters (DASH-003, DASH-004)."""
 
-    model_config = _STRICT
     kind: Literal["ranking"]
-    title: Title
+    look: Literal["standard"] = "standard"
     ranking: Literal["utilization", "errors"]
     criteria: InterfaceCriteriaIn = Field(default_factory=InterfaceCriteriaIn)
     window: Literal["15m", "1h", "6h", "24h"] = "15m"
@@ -108,7 +104,7 @@ class RankingIn(BaseModel):
 
 
 WidgetIn = Annotated[
-    PinnedInterfacesIn | InterfaceSelectionIn | DeviceSelectionIn | RankingIn,
+    PinnedInterfacesIn | InterfaceSelectionIn | DeviceSelectionIn | RankingIn | SectionIn,
     Field(discriminator="kind"),
 ]
 Name = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": d.MAX_NAME_LENGTH}),
@@ -116,6 +112,10 @@ Name = Annotated[str, Field(min_length=1, json_schema_extra={"maxLength": d.MAX_
 Description = Annotated[str, Field(max_length=d.MAX_DESCRIPTION_LENGTH)]
 Refresh = Annotated[int, Field(ge=d.MIN_REFRESH_S, le=d.MAX_REFRESH_S)]
 Widgets = Annotated[list[WidgetIn], Field(max_length=d.MAX_WIDGETS)]
+About = Annotated[
+    Literal["set", "device"],
+    Field(description="`set`: a set of devices. `device`: any device, opened by its address."),
+]
 
 
 class DashboardCreate(BaseModel):
@@ -126,6 +126,7 @@ class DashboardCreate(BaseModel):
     description: Description = ""
     refresh_s: Refresh = d.DEFAULT_REFRESH_S
     widgets: Widgets = Field(default_factory=list)
+    about: About = "set"
 
 
 class DashboardPatch(BaseModel):
@@ -137,6 +138,7 @@ class DashboardPatch(BaseModel):
     description: Description | None = None
     refresh_s: Refresh | None = None
     widgets: Widgets | None = None
+    about: About | None = None
 
 
 class DashboardOut(BaseModel):
@@ -155,6 +157,7 @@ class DashboardOut(BaseModel):
     updated_by: str
     updated_at: datetime
     version: int
+    about: Literal["set", "device"]
 
 
 def widgets_json(widgets: list[Any]) -> list[Any]:
@@ -191,6 +194,7 @@ def definition(board: Dashboard) -> dict[str, Any]:
         "visibility": board.visibility.value, "created_by": board.created_by,
         "created_at": iso_utc(board.created_at), "updated_by": board.updated_by,
         "updated_at": iso_utc(board.updated_at), "version": board.version,
+        "about": board.about.value,
     }  # fmt: skip
 
 
@@ -207,6 +211,7 @@ class DashboardSummary:
         updated_by: Who changed it last.
         updated_at: When (UTC).
         version: Its version.
+        about: ``set``, or ``device`` for a page for any device (ADR-041).
     """
 
     id: UUID
@@ -217,6 +222,7 @@ class DashboardSummary:
     updated_by: str
     updated_at: datetime
     version: int
+    about: Literal["set", "device"]
 
     @classmethod
     def of(cls, board: Dashboard) -> DashboardSummary:
@@ -232,7 +238,8 @@ class DashboardSummary:
             None
         """
         return cls(board.id, board.name, board.description, len(board.widgets),
-                   board.refresh_s, board.updated_by, board.updated_at, board.version)  # fmt: skip
+                   board.refresh_s, board.updated_by, board.updated_at, board.version,
+                   board.about.value)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

@@ -5,13 +5,17 @@ dashboard says exactly what those pages say: pinned interfaces through
 ``CatalogQueries.pinned``, interface selections through the interface list,
 device selections through ``OverviewQueries.browse``, and rankings through
 ``RankingQueries``. Every part is bounded by its widget (Appendix E.31):
-at most 12 widgets, 50 pinned interfaces, 100 selection rows, and two
-rankings of at most 25 rows. All parts show one position (MPOS-008): the
-one asked for, else the local collector, else the first.
+50 pinned interfaces, 100 selection rows, and two rankings of at most 25
+rows; and by the page as a whole (E.61). All rows show one position
+(MPOS-008): the one asked for, else the local collector, else the first.
+The kinds that came with custom pages are worked out in
+``vakr.query.page_sections``. A page for any device is opened for one
+device, and the answer names the device before it and the one after it.
 
 Dependencies:
     vakr.query.overview, catalog_order, catalog_scope, listing, ranking_views,
-    dashboard_views, dashboard_criteria: Services, requests, and views.
+    dashboard_views, dashboard_criteria, page_basis, page_sections: Services,
+    requests, and views.
     vakr.ports.metadata: Reads the dashboard definition.
 
 Safety:
@@ -26,6 +30,10 @@ Example:
     True
 """
 
+from dataclasses import replace
+
+from vakr.domain.dashboard_frame import PageAbout
+from vakr.domain.dashboard_sections import Section
 from vakr.domain.dashboard_widgets import (
     DeviceSelection,
     InterfaceSelection,
@@ -35,7 +43,8 @@ from vakr.domain.dashboard_widgets import (
     Widget,
 )
 from vakr.domain.dashboards import Dashboard
-from vakr.domain.ids import CollectorId, DashboardId
+from vakr.domain.errors import NotFoundError, ValidationError
+from vakr.domain.ids import CollectorId, DashboardId, DeviceId
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.catalog_index import CatalogIndex
@@ -52,8 +61,13 @@ from vakr.query.dashboard_views import (
 from vakr.query.history_limits import RankingWindow
 from vakr.query.listing import DeviceListRequest
 from vakr.query.overview import OverviewQueries
+from vakr.query.page_basis import PageBasis
+from vakr.query.page_sections import section_view
 from vakr.query.ranking_views import RankingRequest
+from vakr.query.section_sites import beside, device_ref
 from vakr.query.views import Reading
+
+type SelectedWidget = PinnedInterfaces | InterfaceSelection | DeviceSelection | RankingWidget
 
 
 class DashboardQueries:
@@ -83,60 +97,74 @@ class DashboardQueries:
         self._clock = clock or SystemClock()
 
     def view(
-        self, dashboard_id: DashboardId, collector_id: CollectorId | None = None
-    ) -> DashboardView | None:
+        self, dashboard_id: DashboardId, collector_id: CollectorId | None = None,
+        device_id: DeviceId | None = None,
+    ) -> DashboardView | None:  # fmt: skip
         """Return a dashboard with every widget resolved.
 
         Args:
             dashboard_id: The dashboard.
             collector_id: Position whose current values to show.
+            device_id: The device to open a page for any device for.
 
         Returns:
             DashboardView | None: The view, or ``None`` when no such dashboard exists.
 
         Raises:
-            StorageError: If the metadata store cannot be read.
+            NotFoundError, ValidationError, StorageError: As for ``resolve``.
         """
         with self._metadata() as uow:
             board = uow.dashboards.get(dashboard_id)
-        return None if board is None else self.resolve(board, collector_id)
+        return None if board is None else self.resolve(board, collector_id, device_id)
 
-    def resolve(self, board: Dashboard, collector_id: CollectorId | None = None) -> DashboardView:
+    def resolve(
+        self, board: Dashboard, collector_id: CollectorId | None = None,
+        device_id: DeviceId | None = None,
+    ) -> DashboardView:  # fmt: skip
         """Resolve a dashboard definition (``view`` without the lookup).
 
         Args:
-            board: The definition.
+            board: The definition; one that is not stored gives a preview.
             collector_id: Position whose current values to show.
+            device_id: The device to open a page for any device for.
 
         Returns:
             DashboardView: The view.
 
         Raises:
+            NotFoundError: If there is no such device.
+            ValidationError: If the page is for a set of devices and a device is given.
             StorageError: If the metadata store cannot be read.
         """
+        if device_id is not None and board.about is PageAbout.SET:
+            raise ValidationError("this page is for a set of devices, not for one", field="device")
         catalog = self._overview.catalog
         index = catalog.inventory()
+        device = None if device_id is None else index.devices.get(device_id)
+        if device_id is not None and device is None:
+            raise NotFoundError("device", device_id)
         probe = catalog.pinned((), collector_id)  # the position every widget shows
         chosen = probe.collector_id
-        parts = [self._widget(w, index, chosen) for w in board.widgets]
+        basis = PageBasis(self._overview, device, chosen, board.about)
+        parts = [self._section(w, basis) for w in board.widgets]
         views = tuple(view for view, _ in parts)
         trouble = next((r for _, r in parts if r.value != OK.value), OK)
+        before, after = (None, None) if board.about is PageAbout.SET else beside(index, device)
         return DashboardView(
             dashboard_id=board.id, name=board.name, description=board.description,
             refresh_s=board.refresh_s, version=board.version, widgets=views,
             collector_id=chosen, position=probe.position, telemetry=trouble,
             truncated=index.truncated, generated_at=self._clock.now_utc(),
+            about=board.about.value, collectors=basis.collectors,
+            device=device_ref(index, device) if device else None, previous=before, next=after,
         )  # fmt: skip
 
-    def _widget(
-        self, widget: Widget, index: CatalogIndex, collector_id: CollectorId | None
-    ) -> tuple[WidgetView, Reading]:
-        """Resolve one widget.
+    def _section(self, widget: Widget, basis: PageBasis) -> tuple[WidgetView, Reading]:
+        """Resolve one section, of any kind, with its width and height.
 
         Args:
-            widget: The widget.
-            index: The inventory, for filter names.
-            collector_id: The position.
+            widget: The section.
+            basis: What the whole answer reads.
 
         Returns:
             tuple[WidgetView, Reading]: The view and its telemetry state.
@@ -144,7 +172,25 @@ class DashboardQueries:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        catalog = self._overview.catalog
+        if isinstance(widget, Section):
+            return section_view(basis, widget)
+        view, telemetry = self._widget(widget, basis)
+        return replace(view, width=widget.width.value, height=widget.height.value), telemetry
+
+    def _widget(self, widget: SelectedWidget, basis: PageBasis) -> tuple[WidgetView, Reading]:
+        """Resolve one widget of the kinds that dashboards had before E.61.
+
+        Args:
+            widget: The widget.
+            basis: What the whole answer reads: the inventory, the devices, the position.
+
+        Returns:
+            tuple[WidgetView, Reading]: The view and its telemetry state.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        catalog, index, collector_id = basis.catalog, basis.index, basis.collector_id
         match widget:
             case PinnedInterfaces():
                 rows = catalog.pinned(widget.interfaces, collector_id)

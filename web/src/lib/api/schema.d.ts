@@ -178,10 +178,70 @@ export interface paths {
         get: operations["dashboards_api_v1_dashboards_get"];
         put?: never;
         /**
-         * Create a dashboard (admin)
-         * @description Create a dashboard (SEC-018: audited with the administrator).
+         * Create a dashboard (operator)
+         * @description Create a dashboard (SEC-018: audited with its maker).
          */
         post: operations["create_api_v1_dashboards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices to choose for a section, by a text
+         * @description Find the sites, regions, kinds, names and patterns that fit a text.
+         */
+        get: operations["choices_api_v1_dashboards_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A page that is not saved, with current values (operator)
+         * @description Work out a page as ``view`` does, without storing it.
+         */
+        post: operations["preview_api_v1_dashboards_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/templates/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A standard page as the body of a copy
+         * @description Return a standard page with every section, ready to ``POST`` as a new page.
+         */
+        get: operations["standard_page_api_v1_dashboards_templates__page__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -203,14 +263,14 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a dashboard (admin)
+         * Delete a dashboard (operator)
          * @description Delete a dashboard; kiosk displays showing it say so at their next refresh.
          */
         delete: operations["delete_api_v1_dashboards__dashboard_uuid__delete"];
         options?: never;
         head?: never;
         /**
-         * Change a dashboard (admin; carries its version)
+         * Change a dashboard (operator; carries its version)
          * @description Change a dashboard, if nobody changed it since ``body.version`` (DB-003).
          */
         patch: operations["change_api_v1_dashboards__dashboard_uuid__patch"];
@@ -1771,6 +1831,86 @@ export interface components {
             wan_circuit?: boolean | null;
         };
         /**
+         * AttentionIn
+         * @description The chosen devices that need attention, the worst first.
+         */
+        AttentionIn: {
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "attention";
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
+         * BandsIn
+         * @description The traffic of one to four circuits, stacked: one direction, together, or three graphs.
+         */
+        BandsIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /** Interfaces */
+            interfaces: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bands";
+            /**
+             * Look
+             * @default inbound
+             * @enum {string}
+             */
+            look: "inbound" | "outbound" | "together" | "three";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * BatchDeviceOut
          * @description One line of the answer.
          */
@@ -1797,6 +1937,37 @@ export interface components {
             address: string;
             /** Name */
             name: string;
+        };
+        /**
+         * BrowseIn
+         * @description The lists by carrier, region, site, tag and group.
+         */
+        BrowseIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "browse";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * BucketCounts
@@ -1982,6 +2153,42 @@ export interface components {
             state: string;
         };
         /**
+         * CountsIn
+         * @description The chosen devices, counted by state.
+         */
+        CountsIn: {
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "counts";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * CoverageView
          * @description How many samples a ranking entry rests on (DASH-005).
          *
@@ -2070,6 +2277,13 @@ export interface components {
          */
         DashboardCreate: {
             /**
+             * About
+             * @description `set`: a set of devices. `device`: any device, opened by its address.
+             * @default set
+             * @enum {string}
+             */
+            about: "set" | "device";
+            /**
              * Description
              * @default
              */
@@ -2082,13 +2296,18 @@ export interface components {
              */
             refresh_s: number;
             /** Widgets */
-            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"])[];
+            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
         };
         /**
          * DashboardOut
          * @description A dashboard definition, as ``GET``, ``POST``, and ``PATCH`` answer it.
          */
         DashboardOut: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "set" | "device";
             /**
              * Created At
              * Format: date-time
@@ -2129,7 +2348,7 @@ export interface components {
             /** Widget Schema */
             widget_schema: number;
             /** Widgets */
-            widgets: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"])[];
+            widgets: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
         };
         /**
          * DashboardPage
@@ -2149,6 +2368,8 @@ export interface components {
          * @description Body of ``PATCH /api/v1/dashboards/{uuid}``: ``version`` plus what changes.
          */
         DashboardPatch: {
+            /** About */
+            about?: ("set" | "device") | null;
             /** Description */
             description?: string | null;
             /** Name */
@@ -2161,7 +2382,7 @@ export interface components {
              */
             version: number;
             /** Widgets */
-            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"])[] | null;
+            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[] | null;
         };
         /**
          * DashboardSummary
@@ -2176,8 +2397,14 @@ export interface components {
          *         updated_by: Who changed it last.
          *         updated_at: When (UTC).
          *         version: Its version.
+         *         about: ``set``, or ``device`` for a page for any device (ADR-041).
          */
         DashboardSummary: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "set" | "device";
             /** Description */
             description: string;
             /**
@@ -2217,10 +2444,22 @@ export interface components {
          *         telemetry: ``ok``, or why current values are unavailable (UI-014).
          *         truncated: True when the inventory was larger than one index reads (E.29).
          *         generated_at: When the view was computed (UTC).
+         *         about: ``set``, or ``device`` for a page for any device (ADR-041).
+         *         collectors: Every collector, and which of them give data (E.61 #15).
+         *         device: The device that the page is open for; ``None`` when none was asked for.
+         *         previous: The device before it, in the order of their names.
+         *         next: The device after it; the first device when none was asked for.
          */
         DashboardView: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "set" | "device";
             /** Collector Id */
             collector_id: string | null;
+            /** Collectors */
+            collectors: components["schemas"]["PageCollector"][];
             /**
              * Dashboard Id
              * Format: uuid
@@ -2228,6 +2467,7 @@ export interface components {
             dashboard_id: string;
             /** Description */
             description: string;
+            device: components["schemas"]["DeviceRef"] | null;
             /**
              * Generated At
              * Format: date-time
@@ -2235,8 +2475,10 @@ export interface components {
             generated_at: string;
             /** Name */
             name: string;
+            next: components["schemas"]["DeviceRef"] | null;
             /** Position */
             position: string;
+            previous: components["schemas"]["DeviceRef"] | null;
             /** Refresh S */
             refresh_s: number;
             telemetry: components["schemas"]["Reading"];
@@ -2312,6 +2554,43 @@ export interface components {
             vendor: string | null;
         };
         /**
+         * DelayGraphIn
+         * @description The device's delay as a line, a line with its range, or colored steps.
+         */
+        DelayGraphIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "delay_graph";
+            /**
+             * Look
+             * @default line
+             * @enum {string}
+             */
+            look: "line" | "range" | "color";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * DeviceBatchIn
          * @description Body of ``POST /api/v1/devices/batch``: the list and what each device takes.
          */
@@ -2371,6 +2650,46 @@ export interface components {
             problems: components["schemas"]["FieldNote"][];
             /** Warnings */
             warnings: components["schemas"]["FieldNote"][];
+        };
+        /**
+         * DeviceChoice
+         * @description One term that fits the text.
+         *
+         *     Attributes:
+         *         by: What it names.
+         *         id: The record's UUID; ``None`` for a kind and a pattern.
+         *         text: The kind or the pattern; ``None`` for a record.
+         *         label: The term as people read it, such as ``site Mesa DC1``.
+         *         devices: How many devices it covers now.
+         */
+        DeviceChoice: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "device" | "site" | "region" | "operator" | "tag" | "group" | "kind" | "pattern";
+            /** Devices */
+            devices: number;
+            /** Id */
+            id: string | null;
+            /** Label */
+            label: string;
+            /** Text */
+            text: string | null;
+        };
+        /**
+         * DeviceChoices
+         * @description What fits a text.
+         *
+         *     Attributes:
+         *         rows: The first terms: patterns, then groups of devices, then single devices.
+         *         total: How many fit.
+         */
+        DeviceChoices: {
+            /** Rows */
+            rows: components["schemas"]["DeviceChoice"][];
+            /** Total */
+            total: number;
         };
         /**
          * DeviceCreate
@@ -2667,6 +2986,29 @@ export interface components {
             warnings: components["schemas"]["FieldNote"][];
         };
         /**
+         * DeviceRef
+         * @description One device by name, to link to and to ask values for.
+         *
+         *     Attributes:
+         *         device_id: The device.
+         *         name: Its display name.
+         *         site_id: Its site, if any.
+         *         site: The site's name with its region, if any.
+         */
+        DeviceRef: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Name */
+            name: string;
+            /** Site */
+            site: string | null;
+            /** Site Id */
+            site_id: string | null;
+        };
+        /**
          * DeviceRow
          * @description One line of the device list (12.3, 13.2, TUI-002, TUI-004).
          *
@@ -2774,6 +3116,12 @@ export interface components {
         DeviceSelectionIn: {
             criteria: components["schemas"]["DeviceCriteriaIn"];
             /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -2783,8 +3131,20 @@ export interface components {
              * @default 25
              */
             limit: number;
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** Title */
             title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * DeviceSort
@@ -2848,17 +3208,32 @@ export interface components {
          *         counts: Attention, Active, and Offline among all matches.
          *         total: Matches in all.
          *         more: Matches not shown.
+         *         width: ``full`` or ``half``.
+         *         height: ``low``, ``middle`` or ``high``.
+         *         look: ``standard``, the one drawing of this kind.
          *         kind: ``device_selection``.
          */
         DeviceWidgetView: {
             counts: components["schemas"]["BucketCounts"];
             criteria: components["schemas"]["CriteriaView"];
             /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
              * Kind
              * @default device_selection
              * @constant
              */
             kind: "device_selection";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** More */
             more: number;
             /** Rows */
@@ -2867,6 +3242,91 @@ export interface components {
             title: string;
             /** Total */
             total: number;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
+         * DevicesIn
+         * @description Devices on a plot.
+         */
+        DevicesIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "devices";
+            /**
+             * Look
+             * @default radar
+             * @enum {string}
+             */
+            look: "radar" | "usual" | "delay_loss" | "map" | "bars" | "columns" | "dots" | "squares" | "strips";
+            /**
+             * Per Site
+             * @default all
+             * @enum {string}
+             */
+            per_site: "one" | "best_worst" | "all";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
+         * DiscoveryIn
+         * @description The device's newest discovery, and its identity reviews.
+         */
+        DiscoveryIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "discovery";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * EntryOut
@@ -3027,6 +3487,37 @@ export interface components {
             text: string;
         };
         /**
+         * EventsIn
+         * @description The recent events of the overview.
+         */
+        EventsIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "events";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * ExcludedRow
          * @description An interface left out of a ranking, with the reason (DASH-005).
          *
@@ -3045,6 +3536,37 @@ export interface components {
          * @enum {string}
          */
         ExportFormat: "csv" | "json";
+        /**
+         * FactsIn
+         * @description All facts of the device, with each collector's verdict.
+         */
+        FactsIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "facts";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
         /**
          * FieldNote
          * @description Advice about one field that did not block the change.
@@ -3267,6 +3789,37 @@ export interface components {
             name: string;
         };
         /**
+         * HardwareIn
+         * @description The device's hardware, observed and declared, with its changes.
+         */
+        HardwareIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "hardware";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * HardwareView
          * @description ``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.
          *
@@ -3316,6 +3869,37 @@ export interface components {
             /** Stack Ports */
             stack_ports: components["schemas"]["StackPortOut"][];
             system: components["schemas"]["SystemOut"];
+        };
+        /**
+         * HealthIn
+         * @description The collectors, the spool and the databases.
+         */
+        HealthIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "health";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * HealthInfo
@@ -3388,6 +3972,47 @@ export interface components {
             metadata: components["schemas"]["Reading"];
             replication?: components["schemas"]["Reading"] | null;
             telemetry: components["schemas"]["Reading"];
+        };
+        /**
+         * HighPriorityIn
+         * @description The High priority interfaces of the chosen devices and sites.
+         */
+        HighPriorityIn: {
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "high_priority";
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * IdentityEntryOut
@@ -3529,6 +4154,61 @@ export interface components {
             /** Position */
             position: string;
             telemetry: components["schemas"]["Reading"];
+        };
+        /**
+         * InterfaceGraphsIn
+         * @description A graph for each interface: traffic, use of capacity, or errors and drops.
+         */
+        InterfaceGraphsIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /** Interfaces */
+            interfaces?: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "interface_graphs";
+            /**
+             * Limit
+             * @default 12
+             */
+            limit: number;
+            /**
+             * Look
+             * @default traffic
+             * @enum {string}
+             */
+            look: "traffic" | "use" | "errors";
+            /** Title */
+            title: string;
+            /**
+             * Which
+             * @default wan
+             * @enum {string}
+             */
+            which: "wan" | "wan_sticky" | "watched" | "all" | "chosen";
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * InterfaceLifecycle
@@ -3855,6 +4535,12 @@ export interface components {
         InterfaceSelectionIn: {
             criteria: components["schemas"]["InterfaceCriteriaIn"];
             /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -3864,8 +4550,20 @@ export interface components {
              * @default 25
              */
             limit: number;
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** Title */
             title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * InterfaceSort
@@ -3873,6 +4571,55 @@ export interface components {
          * @enum {string}
          */
         InterfaceSort: "priority" | "name" | "traffic" | "utilization";
+        /**
+         * InterfaceTableIn
+         * @description Interfaces with current values.
+         */
+        InterfaceTableIn: {
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /** Interfaces */
+            interfaces?: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "interface_table";
+            /**
+             * Limit
+             * @default 100
+             */
+            limit: number;
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Which
+             * @default wan
+             * @enum {string}
+             */
+            which: "wan" | "wan_sticky" | "watched" | "all" | "chosen";
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
         /**
          * InventorySourceOut
          * @description The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).
@@ -3890,6 +4637,37 @@ export interface components {
             pages: {
                 [key: string]: string;
             };
+        };
+        /**
+         * KeyFiguresIn
+         * @description The newest figures of the page's device.
+         */
+        KeyFiguresIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "key_figures";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * KeywordIn
@@ -4059,6 +4837,25 @@ export interface components {
             /** Description */
             description: string;
             keyword: components["schemas"]["KeywordIn"];
+        };
+        /**
+         * KindTermIn
+         * @description A term that names the type of the recognized model, or `unknown`.
+         */
+        KindTermIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            by: "kind";
+            /** Text */
+            text: string;
+            /**
+             * Without
+             * @description Take these devices out.
+             * @default false
+             */
+            without: boolean;
         };
         /**
          * KioskCreate
@@ -4405,6 +5202,39 @@ export interface components {
             vendor: string | null;
         };
         /**
+         * NoteIn
+         * @description A note as plain text; never markup.
+         */
+        NoteIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "note";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * OperationOut
          * @description One admin operation (API-011).
          *
@@ -4582,6 +5412,29 @@ export interface components {
             wan: components["schemas"]["InterfaceListView"];
         };
         /**
+         * PageCollector
+         * @description One collector, and whether its values can be shown now.
+         *
+         *     Attributes:
+         *         collector_id: The collector.
+         *         position: Its position's name: what a section's ``collector`` says.
+         *         gives_data: Its own health report is fresh and says that it works.
+         *         reason: Why it gives none; ``None`` when it does.
+         */
+        PageCollector: {
+            /**
+             * Collector Id
+             * Format: uuid
+             */
+            collector_id: string;
+            /** Gives Data */
+            gives_data: boolean;
+            /** Position */
+            position: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /**
          * PageInfo
          * @description Paging facts of one list answer (API-005).
          *
@@ -4597,6 +5450,99 @@ export interface components {
             next_cursor: string | null;
             /** Total */
             total: number | null;
+        };
+        /**
+         * PatternTermIn
+         * @description A term that names devices by a pattern: `*` is any run of characters, `?` is one.
+         */
+        PatternTermIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            by: "pattern";
+            /** Text */
+            text: string;
+            /**
+             * Without
+             * @description Take these devices out.
+             * @default false
+             */
+            without: boolean;
+        };
+        /**
+         * PingGraphIn
+         * @description The device's delay with its spread, its jitter and its loss in one graph.
+         */
+        PingGraphIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ping_graph";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
+         * PingStripsIn
+         * @description The device's ping by the hour, one strip for each collector.
+         */
+        PingStripsIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ping_strips";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * PinnedEntry
@@ -4629,6 +5575,12 @@ export interface components {
              * @default true
              */
             graphs: boolean;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
             /** Interfaces */
             interfaces: string[];
             /**
@@ -4636,8 +5588,20 @@ export interface components {
              * @enum {string}
              */
             kind: "pinned_interfaces";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** Title */
             title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * PinnedWidgetView
@@ -4647,6 +5611,9 @@ export interface components {
          *         title: Heading.
          *         graphs: Whether the page shows graph cards (lazy, at most 12 per page, E.31).
          *         entries: The interfaces in the admin's order.
+         *         width: ``full`` or ``half``.
+         *         height: ``low``, ``middle`` or ``high``.
+         *         look: ``standard``, the one drawing of this kind.
          *         kind: ``pinned_interfaces``.
          */
         PinnedWidgetView: {
@@ -4655,13 +5622,31 @@ export interface components {
             /** Graphs */
             graphs: boolean;
             /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
              * Kind
              * @default pinned_interfaces
              * @constant
              */
             kind: "pinned_interfaces";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** Title */
             title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * PointView
@@ -4813,6 +5798,12 @@ export interface components {
         RankingIn: {
             criteria?: components["schemas"]["InterfaceCriteriaIn"];
             /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
@@ -4823,12 +5814,24 @@ export interface components {
              */
             limit: number;
             /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /**
              * Ranking
              * @enum {string}
              */
             ranking: "utilization" | "errors";
             /** Title */
             title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
             /**
              * Window
              * @default 15m
@@ -4962,22 +5965,43 @@ export interface components {
          *         criteria: Which interfaces could rank, in words.
          *         utilization: The top-utilization ranking, for ``utilization``.
          *         errors: The top-errors ranking, for ``errors``.
+         *         width: ``full`` or ``half``.
+         *         height: ``low``, ``middle`` or ``high``.
+         *         look: ``standard``, the one drawing of this kind.
          *         kind: ``ranking``.
          */
         RankingWidgetView: {
             criteria: components["schemas"]["CriteriaView"];
             errors: components["schemas"]["RankingView_ErrorRow_"] | null;
             /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
              * Kind
              * @default ranking
              * @constant
              */
             kind: "ranking";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** Ranking */
             ranking: string;
             /** Title */
             title: string;
             utilization: components["schemas"]["RankingView_UtilizationRow_"] | null;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * RankingWindow
@@ -5021,6 +6045,28 @@ export interface components {
         };
         Reasons: {
             [key: string]: components["schemas"]["MissingReason"];
+        };
+        /**
+         * RecordTermIn
+         * @description A term that names a record by its UUID; an operator by its key in hirdir.
+         */
+        RecordTermIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            by: "device" | "group" | "operator" | "region" | "site" | "tag";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Without
+             * @description Take these devices out.
+             * @default false
+             */
+            without: boolean;
         };
         /**
          * RediscoveryBatch
@@ -5467,6 +6513,120 @@ export interface components {
             truncated: boolean;
         };
         /**
+         * SectionView
+         * @description One section of a custom page, worked out.
+         *
+         *     Attributes:
+         *         kind: What it shows.
+         *         title: Heading.
+         *         look: How it is drawn.
+         *         width: ``full`` or ``half``.
+         *         height: ``low``, ``middle`` or ``high``.
+         *         collectors: The collectors whose values to draw, each one apart; empty for a kind
+         *             without that choice.
+         *         notes: What a person should know, such as a chosen collector that gives no data.
+         *         selection: Which devices it covers, for a kind with ``devices``.
+         *         per_site: ``one``, ``best_worst`` or ``all``, for ``devices``.
+         *         which: The rule that chose the interfaces, for a kind that has one.
+         *         interfaces: Interfaces with current values: a table's rows, or what to graph.
+         *         device_rows: Devices with their state, for ``attention``.
+         *         total: Rows, interfaces or sites that match; 0 for a kind without a list.
+         *         more: Those that match and are not in the answer.
+         *         summary: The counts by state, for ``counts``.
+         *         sites: One for each site, the worst first, for ``site_graphs``.
+         *         site: The site, for ``site_facts``.
+         *         text: The text of a note.
+         */
+        SectionView: {
+            /**
+             * Collectors
+             * @default []
+             */
+            collectors: string[];
+            /**
+             * Device Rows
+             * @default []
+             */
+            device_rows: components["schemas"]["DeviceRow"][];
+            /**
+             * Height
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * Interfaces
+             * @default []
+             */
+            interfaces: components["schemas"]["InterfaceListRow"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "key_figures" | "ping_strips" | "delay_graph" | "ping_graph" | "facts" | "hardware" | "discovery" | "interface_graphs" | "interface_table" | "devices" | "site_graphs" | "bands" | "attention" | "counts" | "wan_circuits" | "high_priority" | "events" | "health" | "browse" | "site_facts" | "note";
+            /** Look */
+            look: string;
+            /**
+             * More
+             * @default 0
+             */
+            more: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Per Site */
+            per_site?: ("one" | "best_worst" | "all") | null;
+            selection?: components["schemas"]["SelectionView"] | null;
+            site?: components["schemas"]["SiteRef"] | null;
+            /**
+             * Sites
+             * @default []
+             */
+            sites: components["schemas"]["SiteGraphView"][];
+            summary?: components["schemas"]["DeviceSummary"] | null;
+            /** Text */
+            text?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Which */
+            which?: ("wan" | "wan_sticky" | "watched" | "all" | "chosen") | null;
+            /**
+             * Width
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
+         * SelectionView
+         * @description Which devices a section covers now.
+         *
+         *     Attributes:
+         *         text: The terms in words, such as ``region Americas, without kind printer``.
+         *         total: Devices covered.
+         *         more: Devices covered and not in ``devices``, where a section names them.
+         *         devices: The devices to draw, the worst first; empty for a table, whose rows
+         *             name them.
+         */
+        SelectionView: {
+            /**
+             * Devices
+             * @default []
+             */
+            devices: components["schemas"]["DeviceRef"][];
+            /** More */
+            more: number;
+            /** Text */
+            text: string;
+            /** Total */
+            total: number;
+        };
+        /**
          * SelectionWidgetView
          * @description An interface-selection widget (UI-004, DASH-006).
          *
@@ -5476,16 +6636,31 @@ export interface components {
          *         rows: The first ``limit`` matches, in priority order.
          *         total: Matches in all.
          *         more: Matches not shown (``total - len(rows)``).
+         *         width: ``full`` or ``half``.
+         *         height: ``low``, ``middle`` or ``high``.
+         *         look: ``standard``, the one drawing of this kind.
          *         kind: ``interface_selection``.
          */
         SelectionWidgetView: {
             criteria: components["schemas"]["CriteriaView"];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
             /**
              * Kind
              * @default interface_selection
              * @constant
              */
             kind: "interface_selection";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
             /** More */
             more: number;
             /** Rows */
@@ -5494,6 +6669,12 @@ export interface components {
             title: string;
             /** Total */
             total: number;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * SeriesView
@@ -5612,6 +6793,111 @@ export interface components {
              * @description IANA zone, such as America/Chicago.
              */
             time_zone?: string | null;
+        };
+        /**
+         * SiteFactsIn
+         * @description The facts of one site.
+         */
+        SiteFactsIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "site_facts";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
+         * SiteGraphView
+         * @description What one site's graph reads.
+         *
+         *     Attributes:
+         *         site_id: The site; ``None`` for the devices that have none.
+         *         site: Its name with its region; ``No site`` for those.
+         *         device: The device that stands for the site, with its state.
+         *         circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.
+         *         circuits_total: How many the site has, for ``ping_wan``.
+         */
+        SiteGraphView: {
+            /** Circuits */
+            circuits: components["schemas"]["InterfaceListRow"][];
+            /** Circuits Total */
+            circuits_total: number;
+            device: components["schemas"]["DeviceRow"];
+            /** Site */
+            site: string;
+            /** Site Id */
+            site_id: string | null;
+        };
+        /**
+         * SiteGraphsIn
+         * @description A graph for each site: its ping, or its ping over the use of its WAN circuits.
+         */
+        SiteGraphsIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "site_graphs";
+            /**
+             * Limit
+             * @default 24
+             */
+            limit: number;
+            /**
+             * Look
+             * @default ping
+             * @enum {string}
+             */
+            look: "ping" | "ping_wan";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * SiteOut
@@ -5755,6 +7041,23 @@ export interface components {
             warnings: components["schemas"]["FieldNote"][];
         };
         /**
+         * SiteRef
+         * @description The site of a ``site_facts`` section.
+         *
+         *     Attributes:
+         *         site_id: The site.
+         *         name: Its name with its region; ``None`` when vakr no longer has it.
+         */
+        SiteRef: {
+            /** Name */
+            name: string | null;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+        };
+        /**
          * SlowDevice
          * @description One device's latest poll, as the slowest-devices list shows it.
          *
@@ -5881,6 +7184,12 @@ export interface components {
          * @enum {string}
          */
         StackRole: "master" | "member" | "not_member" | "standby";
+        /**
+         * StandardPage
+         * @description The standard pages that can be copied.
+         * @enum {string}
+         */
+        StandardPage: "overview" | "site" | "device";
         /**
          * StateCount
          * @description How many devices show one status label (E.2).
@@ -6189,7 +7498,48 @@ export interface components {
             /** Version */
             version: string;
         };
-        WidgetView: components["schemas"]["PinnedWidgetView"] | components["schemas"]["SelectionWidgetView"] | components["schemas"]["DeviceWidgetView"] | components["schemas"]["RankingWidgetView"];
+        /**
+         * WanCircuitsIn
+         * @description The WAN circuits of the chosen devices and sites.
+         */
+        WanCircuitsIn: {
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "wan_circuits";
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        WidgetView: components["schemas"]["PinnedWidgetView"] | components["schemas"]["SelectionWidgetView"] | components["schemas"]["DeviceWidgetView"] | components["schemas"]["RankingWidgetView"] | components["schemas"]["SectionView"];
         /**
          * WindowView
          * @description The time window a view covers and the zone to show it in (12.6, API-006).
@@ -6853,6 +8203,211 @@ export interface operations {
             };
         };
     };
+    choices_api_v1_dashboards_choices_get: {
+        parameters: {
+            query?: {
+                /** @description Part of a name, or a pattern: `*` and `?`. */
+                q?: string;
+                /** @description Most answers, 1 to 50. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceChoices"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_api_v1_dashboards_preview_post: {
+        parameters: {
+            query?: {
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+                /** @description Open a page for any device for this one; its UUID. */
+                device?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site or device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    standard_page_api_v1_dashboards_templates__page__get: {
+        parameters: {
+            query?: {
+                /** @description The site, for the page `site` alone. */
+                site?: string | null;
+            };
+            header?: never;
+            path: {
+                page: components["schemas"]["StandardPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardCreate"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site or device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     dashboard_api_v1_dashboards__dashboard_uuid__get: {
         parameters: {
             query?: never;
@@ -7070,6 +8625,8 @@ export interface operations {
             query?: {
                 /** @description Show this collector's (position's) values. */
                 collector?: string | null;
+                /** @description Open a page for any device for this one; its UUID. */
+                device?: string | null;
             };
             header?: never;
             path: {

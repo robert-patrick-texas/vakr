@@ -50,6 +50,7 @@ from vakr.api import (
     routes_kiosk,
     routes_metrics,
     routes_operations,
+    routes_pages,
     routes_regions,
     routes_replication,
     routes_replication_obs,
@@ -107,7 +108,7 @@ COMMON_ERRORS: Responses = {
 _ROUTERS = (routes_health, routes_auth, routes_kiosk, routes_devices, routes_inventory,
             routes_interfaces, routes_annotations, routes_interface_bulk, routes_identity,
             routes_catalog, routes_regions, routes_sites, routes_views, routes_export,
-            routes_dashboards, routes_operations,
+            routes_pages, routes_dashboards, routes_operations,
             routes_metrics, routes_replication, routes_replication_obs,
             routes_trouble, routes_devices_batch, routes_hardware, routes_keywords,
             routes_credentials)  # fmt: skip

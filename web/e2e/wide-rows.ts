@@ -51,6 +51,18 @@ function lost(word: Word): object {
 	};
 }
 
+/** The widest that the API writes each value, whatever the hour gives the seed's own. */
+const WIDEST: Record<string, string> = {
+	in_rate: '88.8 Mb/s',
+	out_rate: '88.8 Mb/s',
+	in_util: '320.4%',
+	out_util: '320.4%',
+	in_pps: '88.8 kpps',
+	out_pps: '88.8 kpps',
+	discards: '0/120000',
+	age: '23 h 59 min'
+};
+
 /**
  * Make an interface's row as wide as real ones get: its port is not up since some days, and its
  * values are from an old sample.
@@ -62,8 +74,10 @@ function wideValues(current: Record<string, object>, word: Word): void {
 	for (const [name, part] of Object.entries(current)) {
 		if (name.endsWith('_capacity')) continue; // the inventory's, and never old
 		const reading = part as Reading | null;
-		if (typeof reading?.text !== 'string' || reading.value === null || reading.stale) continue;
-		current[name] = { ...reading, text: `${reading.text} (stale)`, stale: true };
+		if (typeof reading?.text !== 'string' || reading.value === null) continue;
+		const text = WIDEST[name] ?? reading.text;
+		const value = name.endsWith('_util') ? 320.4 : reading.value;
+		current[name] = { ...reading, text: `${text} (stale)`, value, stale: true };
 	}
 	const pair = word === 'Admin down' ? 'down/down' : word === 'Down' ? 'up/down' : 'up/up';
 	current['state'] = { text: `not up/up (${pair})`, value: pair, reason: null, stale: false };

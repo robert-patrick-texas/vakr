@@ -34,6 +34,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
+	import AgeCell from './AgeCell.svelte';
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
@@ -157,8 +158,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	{#if !showIfIndex}<div class="small muted">ifIndex {r.if_index ?? '—'}</div>{/if}
 {/snippet}
 {#snippet age(r: InterfaceListRow)}
-	<div class="age"><ValueText reading={r.current.age} /></div>
-	<div class="small">{r.current.lifecycle}</div>
+	<AgeCell reading={r.current.age} lifecycle={r.current.lifecycle} />
 {/snippet}
 
 <DataTable
@@ -223,16 +223,12 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	.name {
 		white-space: nowrap;
 	}
-	/* "(stale)" stands beside the age, and speaks for the whole row (E.59 #16). */
-	.age {
-		white-space: nowrap;
-	}
 	.order {
 		width: 6rem;
 	}
-	/* An IPv6 address is longer than the column, and breaks inside it. */
+	/* An address that is longer than the column breaks inside it. */
 	.addresses {
-		min-width: 6.4rem;
+		min-width: 5.7rem;
 		overflow-wrap: anywhere;
 	}
 </style>

@@ -37,6 +37,7 @@ The page of a device or an interface opens with its state, its figures and its g
 - **Two people no longer undo each other's order of interfaces** (LIFE-007, DB-003, Appendix E.56 decision 18, E.59 decision 14). When somebody else changed a number since you began, nothing is saved. The page names those interfaces, shows their new numbers and keeps yours.
 - **Typed text is not lost without a word** (UI-011, DB-003, Appendix E.58 decision 18). A form keeps its text while its box is closed, and a page with unsaved text asks before you leave it.
 - **A part of a page that could not be read says so** (UI-014, UI-015, Appendix E.58 decision 3). It read "none", as if there were nothing.
+- **A rate just under a round number keeps three digits**, such as "100 Mb/s" for 99.97 (12.5). It read "100.0 Mb/s". This holds for packets and delays too.
 - **A ping taken in maintenance keeps that mark in the history** (RET-006, Appendix E.56 decision 13), so a graph of last month tells a planned outage from another one.
 
 ### Additional Notes

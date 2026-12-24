@@ -31,8 +31,9 @@ const PREFIXES = [
  */
 export function threeDigits(value: number): string {
 	const abs = Math.abs(value);
-	if (abs >= 100) return value.toFixed(0);
-	if (abs >= 10) return value.toFixed(1);
+	// By what the number reads once it is rounded: 99.97 reads "100", as in the API's texts.
+	if (abs >= 99.95) return value.toFixed(0);
+	if (abs >= 9.995) return value.toFixed(1);
 	return value.toFixed(2);
 }
 
@@ -45,7 +46,8 @@ export function threeDigits(value: number): string {
 export function bitRate(bps: number | null | undefined): string {
 	if (bps === null || bps === undefined || !Number.isFinite(bps)) return DASH;
 	for (const [scale, unit] of PREFIXES) {
-		if (Math.abs(bps) >= scale) return `${threeDigits(bps / scale)} ${unit}`;
+		// 999.97 Mb/s reads "1.00 Gb/s", as in the API's texts.
+		if (Math.abs(bps) >= scale * 0.9995) return `${threeDigits(bps / scale)} ${unit}`;
 	}
 	return `${threeDigits(bps)} b/s`;
 }

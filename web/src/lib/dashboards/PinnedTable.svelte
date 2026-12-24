@@ -15,6 +15,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	import type { PinnedEntry } from '#lib/api/types.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
+	import AgeCell from '#lib/components/AgeCell.svelte';
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import ErrorsCell from '#lib/components/ErrorsCell.svelte';
 	import Link from '#lib/components/Link.svelte';
@@ -64,7 +65,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 							<UsePercent reading={r.current.out_util} side="out" agedRow />
 						</td>
 						<td class="num"><ErrorsCell current={r.current} /></td>
-						<td class="num"><ValueText reading={r.current.age} /></td>
+						<td class="num"><AgeCell reading={r.current.age} /></td>
 					{:else}
 						<th scope="row">
 							{#if e.ref}{e.ref.device} {e.ref.name}{:else}Interface

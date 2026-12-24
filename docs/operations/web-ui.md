@@ -160,7 +160,7 @@ The lists of devices, interfaces and WAN circuits fit a laptop's window ([E.59](
 
 - **Sort** with the buttons in the head of a column. A column with two values has a button for each: **Traffic** sorts by the higher direction, and **in** and **out** by one.
 - **More filters** opens the filters with no room in the row. The number beside it says how many of them are in use.
-- **Old values** are faint. The age at the end of the row says "(stale)" once, for all of them.
+- **Old values** are faint. The end of the row says "(stale)" once, under the age, for all of them.
 - **A device's name** shows whole up to about 45 characters. A longer one is cut with "…"; rest the pointer on it for the whole name.
 - **Use** is in percent of the capacity in its direction. From 80% it is amber with ▲, and from 95% red with ■. These marks change no state. A line under the table says what they mean.
 - **A device's state** is short here: **✖ Down**, or the reason alone, such as **▲ packet loss**, **▲ high latency** or **▲ SNMP failing**. An unknown state has its reason under it.

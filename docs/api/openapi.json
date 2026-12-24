@@ -5236,9 +5236,10 @@
         "type": "object"
       },
       "InterfaceSort": {
-        "description": "Orders of the interface lists; the measured ones are largest first, not known last.",
+        "description": "Orders of the interface lists; the measured ones are largest first, not known last.\n\n``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7).",
         "enum": [
           "priority",
+          "attention",
           "name",
           "traffic",
           "traffic_in",
@@ -14549,6 +14550,24 @@
             "schema": {
               "$ref": "#/components/schemas/InterfaceSort",
               "default": "priority"
+            }
+          },
+          {
+            "description": "Only ports in this state (`link.word`).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LinkWord"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only ports in this state (`link.word`).",
+              "title": "State"
             }
           },
           {

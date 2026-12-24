@@ -47,15 +47,32 @@ export const USE_SORTS = [
 	}
 ] as const;
 
+/** The order of the state column: the page of interfaces starts with it (E.59 #7). */
+export const STATE_SORTS = [
+	{
+		key: 'attention',
+		label: 'State',
+		direction: 'ascending',
+		words: 'watched ports that are down first'
+	}
+] as const;
+
 /** The two orders of the interface's own column. */
 export const NAME_SORTS = [
 	{
 		key: 'priority',
 		label: 'Tier',
+		name: 'Interface tier',
 		direction: 'ascending',
 		words: 'High priority first, then Primary'
 	},
-	{ key: 'name', label: 'Name', direction: 'ascending', words: 'A to Z' }
+	{
+		key: 'name',
+		label: 'Name',
+		name: 'Interface name',
+		direction: 'ascending',
+		words: 'A to Z'
+	}
 ] as const;
 
 /**

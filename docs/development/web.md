@@ -160,6 +160,8 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `themes.spec.ts`, `themes-a11y.spec.ts` | WEB-T12 (UI-018): a chosen theme on every page and after a reload, before the first paint, from the keyboard, with storage blocked, on a graph and on a kiosk display; a name in a heading keeps its letters; no cookie and no request; axe on the main pages in the other five themes and with the menu open |
 | `security.spec.ts` | WEB-T10: no request leaves the origin, no CSP violation on any page, CSP and 15.4 headers, cache headers, envelopes |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |
+| `laptop-lists.spec.ts` | The lists, the dashboards and the wall do not scroll sideways at 1351 and 1265 px, with device names of 45 characters, ports that are down and old values, in every theme; the first row stands at most 220 px from the top at 1351 x 640; the filters take one row (E.59) |
+| `interface-list.spec.ts` | The interface list (E.59): its two views, the state of a port in words, the order with the ports that are down first, a head that sorts by each of its values, and the panel that shows from the first tick |
 | `edit-races.spec.ts` | A background read that began before a save never brings the old values back (DB-003), and a form that is behind its page says so |
 | `edit-refresh.spec.ts` | What an open edit page reads again: the facts and counts follow the stored record while the form stays on the version it opened; a Reload that fails says so |
 | `edit-safely.spec.ts` | Editing while someone else does (DB-003): the region, site, device and dashboard forms keep typed text, and a stale save or retirement offers Reload; Restore keeps typed text unless someone else saved meanwhile; the keyboard's place after each step; a renamed region's path on lists already read |
@@ -189,11 +191,11 @@ HTML carries the page CSP: the API's same-origin policy plus the bootstrap's has
 
 - Fetch only through `#lib/api/client.ts` and a query in `#lib/query/`; add the endpoint to the API (route, schema, tests, `make openapi`, `npm run gen:api`) before the page uses it.
 - Show every block of data through `PageStatus` with a `pageState(...)`, so loading, empty, stale, partial, denied, and unavailable are handled the same way everywhere (UI-014). Never render `null` as 0; show the API's `Reading.text` and its reason.
-- Status needs colour, icon, and words: use `StatusBadge`.
+- Status needs colour, icon, and words: use `StatusBadge` for a device (`narrow` in a list) and `PortState` for a port. A cell shows a `Reading` with `ValueText`, and a use with `UsePercent`.
 - Colours come from the theme's variables ([Themes](#themes)).
 - No inline `style` attributes; use classes, or `style:` directives, which the CSP allows.
 - Charts only in `src/lib/charts/`; ECharts only where uPlot cannot draw the visualization, imported with `import()` and listed in E.31.
-- Tables of server pages use `DataTable` (TanStack Table) with `aria-sort` and an announcement for every sortable header.
+- Tables of server pages use `DataTable` (TanStack Table) with `aria-sort` and an announcement for every sortable header. A column may hold two values: name the second in `under`, and list an order for each in `sorts`. A new list goes into `laptop-lists.spec.ts`.
 - A file stays at or below 300 lines and a function at or below 50, as in Python.
 
 ## Updating dependencies

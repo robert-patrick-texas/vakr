@@ -16,7 +16,7 @@
  *
  * @packageDocumentation
  */
-import type { InterfaceSort } from '#lib/api/types.ts';
+import type { InterfaceSort, LinkWord } from '#lib/api/types.ts';
 import { TIER_VALUES } from '#lib/format/tiers.ts';
 import type { DeviceQuery, InterfaceQuery } from '#lib/query/reads.ts';
 
@@ -29,8 +29,16 @@ export const DEFAULT_PAGE = 100;
 const MAX_TEXT = 256;
 const BUCKETS = ['attention', 'active', 'offline'] as const;
 const DEVICE_SORTS = ['status', 'name', 'site', 'age'] as const;
+/** The states of a port, as the API words them (E.56). */
+export const LINK_WORDS = [
+	'Up',
+	'Down',
+	'Admin down',
+	'Unknown'
+] as const satisfies readonly LinkWord[];
 const INTERFACE_SORTS = [
 	'priority',
+	'attention',
 	'name',
 	'traffic',
 	'traffic_in',
@@ -130,6 +138,7 @@ export function readInterfaceFilters(
 	return {
 		search: (params.get('search') ?? '').slice(0, MAX_TEXT),
 		sort: oneOf(params.get('sort'), INTERFACE_SORTS) ?? sort,
+		state: oneOf(params.get('state'), LINK_WORDS),
 		region: uuid(params, 'region'),
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),

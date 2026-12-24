@@ -105,6 +105,19 @@ export function formatZoned(iso: string | Date | null | undefined, zone: string)
 }
 
 /**
+ * Format an instant for a narrow cell: its time today, else its day.
+ *
+ * @param iso - UTC ISO 8601 time.
+ * @param zone - The master time zone.
+ * @param now - The present; tests pass their own.
+ * @returns `09:18` for a time of today, else `2026-12-20`; `—` for a missing time.
+ */
+export function shortInstant(iso: string | null, zone: string, now: Date = new Date()): string {
+	const [day, time = ''] = formatInstant(iso, zone).split(' ');
+	return day === formatInstant(now, zone).split(' ')[0] ? time.slice(0, 5) : (day ?? '—');
+}
+
+/**
  * Name the zone for a disclosure line.
  *
  * @param zone - The display zone.

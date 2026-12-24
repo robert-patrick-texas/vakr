@@ -21,7 +21,13 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { InterfaceListRow, Reading } from '#lib/api/types.ts';
-	import { aboutInterface, NAME_SORTS, TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
+	import {
+		aboutInterface,
+		NAME_SORTS,
+		STATE_SORTS,
+		TRAFFIC_SORTS,
+		USE_SORTS
+	} from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
 	import CapacityCell from './CapacityCell.svelte';
@@ -30,6 +36,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import PickAll from './PickAll.svelte';
+	import PortState from './PortState.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -118,7 +125,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	{/if}
 {/snippet}
 {#snippet ifIndex(r: InterfaceListRow)}{r.if_index ?? '—'}{/snippet}
-{#snippet state(r: InterfaceListRow)}<ValueText reading={r.current.state} />{/snippet}
+{#snippet state(r: InterfaceListRow)}<PortState current={r.current} />{/snippet}
 {#snippet pair(inbound: Reading, outbound: Reading)}
 	<div><ValueText reading={inbound} side="in" /></div>
 	<div><ValueText reading={outbound} side="out" /></div>
@@ -136,6 +143,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 {#snippet capacity(r: InterfaceListRow)}<CapacityCell current={r.current} />{/snippet}
 {#snippet addresses(r: InterfaceListRow)}
 	<div class="mono small addresses">{r.addresses.join(', ') || '—'}</div>
+	{#if !showIfIndex}<div class="small muted">ifIndex {r.if_index ?? '—'}</div>{/if}
 {/snippet}
 {#snippet age(r: InterfaceListRow)}
 	<ValueText reading={r.current.age} />
@@ -159,7 +167,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		...(showDevice ? [{ id: 'device', header: 'Device', under: 'Site', cell: device }] : []),
 		{ id: 'name', header: 'Interface', cell: name, sorts: NAME_SORTS },
 		...(showIfIndex ? [{ id: 'ifindex', header: 'ifIndex', cell: ifIndex, numeric: true }] : []),
-		{ id: 'state', header: 'State', cell: state },
+		{ id: 'state', header: 'State', cell: state, sorts: STATE_SORTS },
 		{
 			id: 'traffic',
 			header: 'Traffic',
@@ -173,7 +181,16 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		{ id: 'packets', header: 'Packets', under: 'in / out', cell: packets, numeric: true },
 		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
-		...(compact || graph ? [] : [{ id: 'addresses', header: 'Addresses', cell: addresses }]),
+		...(compact || graph
+			? []
+			: [
+					{
+						id: 'addresses',
+						header: 'Addresses',
+						under: showIfIndex ? undefined : 'ifIndex',
+						cell: addresses
+					}
+				]),
 		{ id: 'age', header: 'Age', under: 'Lifecycle', cell: age, numeric: true }
 	] satisfies Column<InterfaceListRow>[]}
 />

@@ -21,7 +21,7 @@ The four built-in dashboards of the [web UI](web-ui.md), without the navigation 
 |---|---|---|
 | Overview: device state, events, vakr's health, high-priority interfaces, WAN circuits, top utilization and errors | `/kiosk/overview` | 1 |
 | High-priority interfaces (the first 100) | `/kiosk/high-priority` | 1 |
-| WAN circuits | `/kiosk/wan` | 1 |
+| WAN circuits, the fullest first | `/kiosk/wan` | 1 |
 | Top utilization and top errors, 10 rows each | `/kiosk/rankings` | 2 |
 
 Each dashboard says when its data arrived, in the master time zone, and how often it refreshes: "Data as of 14:05:09 EST · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads. After `time.timezone` changes, reload each display: it keeps the old zone until then.

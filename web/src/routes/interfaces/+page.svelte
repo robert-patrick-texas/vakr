@@ -2,8 +2,8 @@
 @component
 The global interface list (12.5, UI-002, UI-006; WEB-T03).
 
-High priority interfaces come first, then Primary (E.42), unless another sort
-is chosen. The list has two views, two lines to a cell or one line to a row, with a switch
+A watched port that is down comes first, then High priority, then Primary (E.42, E.59 #7),
+unless another sort is chosen. The list has two views, two lines to a cell or one line to a row, with a switch
 (E.59 #2). Filters, sort, view, and page size live in the URL, and links to an
 interface keep them, so Back returns to the same filtered list. Pages are
 the API's (at most 500 rows, E.19); nothing loads every interface. Admins
@@ -39,10 +39,12 @@ empties the list (E.55 #16).
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
 
+	/** The page's own order: the watched ports that are down, then as every list (E.59 #7). */
+	const DOWN_FIRST = 'attention';
 	const options = filterOptions();
 	const trail = new CursorTrail();
-	const filters = $derived(readInterfaceFilters(page.url.searchParams));
-	const key = $derived(toQuery(filters, 'priority'));
+	const filters = $derived(readInterfaceFilters(page.url.searchParams, DOWN_FIRST));
+	const key = $derived(toQuery(filters, DOWN_FIRST));
 	const view = $derived(interfaceView(page.url.searchParams));
 	/** The view as the address has it, so that a link and Back keep it. */
 	const named = $derived(page.url.searchParams.get('view') === view ? view : null);
@@ -99,7 +101,7 @@ empties the list (E.55 #16).
 	 * @param as - The view to name in the address, if any.
 	 */
 	function apply(next: InterfaceQuery, as: InterfaceView | null = named): void {
-		const q = toQuery({ ...next, view: as }, 'priority');
+		const q = toQuery({ ...next, view: as }, DOWN_FIRST);
 		void goto(`/interfaces${q ? `?${q}` : ''}`, { replace: true, reset: false });
 	}
 </script>
@@ -110,9 +112,9 @@ empties the list (E.55 #16).
 	{const shared = $derived({
 		rows,
 		hideCaption: true,
-		sort: filters.sort ?? 'priority',
+		sort: filters.sort,
 		onSort: (sort: string) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] }),
-		keep: { from: `/interfaces?${toQuery({ ...filters, view: named }, 'priority')}` },
+		keep: { from: `/interfaces?${toQuery({ ...filters, view: named }, DOWN_FIRST)}` },
 		selected,
 		onSelect: isAdmin() ? (row: InterfaceListRow, on: boolean) => select([row], on) : undefined,
 		onSelectPage: (on: boolean) => select(rows, on)
@@ -145,7 +147,13 @@ empties the list (E.55 #16).
 	</div>
 </div>
 <AddressNotice read={{ ...filters, view }} />
-<InterfaceFilters {filters} options={options.value} onChange={(next) => apply(next)} classify />
+<InterfaceFilters
+	{filters}
+	options={options.value}
+	onChange={(next) => apply(next)}
+	states
+	classify
+/>
 <!-- Outside PageStatus, which shows no content for an empty list. -->
 {#if isAdmin() && used}
 	<BulkTag {rows} {selected} {labels} onClear={() => (selected = [])} />

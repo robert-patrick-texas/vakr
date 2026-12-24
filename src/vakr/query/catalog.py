@@ -8,6 +8,7 @@ position is the requested collector, else the local one, else the first
 - ``priority`` (default): rank of the tier, sticky, WAN, display rank (E.42
   #4), then natural device name, then interface name, then UUID, so High
   priority interfaces come first (UI-017, DASH-001);
+- ``attention``: the watched ports that are down first, then ``priority`` (E.59 #7);
 - ``name``: natural device name, then interface name, then UUID;
 - ``traffic`` / ``utilization``: the higher direction, largest first, with
   interfaces without a value last (missing is never zero); ``_in`` and
@@ -56,7 +57,7 @@ from vakr.query.catalog_views import InterfaceListView, SearchView
 from vakr.query.dashboard_views import GONE, RETIRED, PinnedEntry, PinnedRows
 from vakr.query.history_context import pick_collector
 from vakr.query.history_limits import OVERVIEW_ROWS, SEARCH_HITS_PER_KIND
-from vakr.query.interface_sorts import InterfaceSort, ordered
+from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
 from vakr.query.search import search_index
 from vakr.query.settings import QuerySettings
 
@@ -130,21 +131,19 @@ class CatalogQueries:
         collector = pick_collector(
             index.collectors, request.collector_id, self._settings.local_collector
         )
-        rows, telemetry = ordered(
+        rows, total, telemetry = ordered(
             index,
             chosen,
-            request.sort,
-            request.offset,
-            request.limit,
+            Cut(request.sort, request.offset, request.limit, request.state),
             list_rows(self._telemetry, collector, now, self._settings),
         )
         end = request.offset + len(rows)
         return InterfaceListView(
             rows=rows,
-            total=len(chosen),
+            total=total,
             offset=request.offset,
             limit=request.limit,
-            next_offset=end if end < len(chosen) else None,
+            next_offset=end if end < total else None,
             truncated=index.truncated,
             collector_id=collector.id if collector else None,
             position=collector.position if collector else "",

@@ -27,8 +27,43 @@ const LISTS = [
 	['High priority', '/high-priority']
 ] as const;
 
+interface Reading {
+	text: string;
+	value: unknown;
+	stale: boolean;
+}
+
+interface Row {
+	name?: string;
+	status?: { label: string; color: string; icon: string };
+	ref?: { device: string };
+	current?: Record<string, object>;
+}
+
 /**
- * Give every device of the answers a long name.
+ * Make an interface's row as wide as real ones get: its port is down since some days, and its
+ * values are from an old sample.
+ *
+ * @param current - The row's current values, changed in place.
+ */
+function wideValues(current: Record<string, object>): void {
+	const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
+	for (const [name, part] of Object.entries(current)) {
+		const reading = part as Reading | null;
+		if (typeof reading?.text !== 'string' || reading.value === null) continue;
+		current[name] = { ...reading, text: `${reading.text} (stale)`, stale: true };
+	}
+	current['link'] = {
+		word: 'Down',
+		level: 'attention',
+		since: at,
+		last_traffic_at: at,
+		reason: null
+	};
+}
+
+/**
+ * Give every device of the answers a long name, and some rows the widest values there are.
  *
  * @param page - The page, before it opens.
  */
@@ -37,13 +72,19 @@ async function longNames(page: Page): Promise<void> {
 		/\/api\/v1\/(devices|interfaces|wan-circuits|high-priority)\?/,
 		async (route) => {
 			const answer = await route.fetch();
-			const body = (await answer.json()) as {
-				rows?: { name?: string; ref?: { device: string } }[];
-			};
-			for (const row of body.rows ?? []) {
+			const body = (await answer.json()) as { rows?: Row[] };
+			(body.rows ?? []).forEach((row, i) => {
 				if (row.ref) row.ref.device = LONG;
 				else row.name = LONG;
-			}
+				if (i % 3 === 0 && row.current) wideValues(row.current);
+				if (i === 0 && row.status)
+					row.status = {
+						...row.status,
+						label: 'Packet loss and high latency',
+						color: 'amber',
+						icon: '▲'
+					};
+			});
 			await route.fulfill({ response: answer, json: body });
 		}
 	);

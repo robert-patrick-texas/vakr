@@ -14,13 +14,14 @@ Example: `<WanTable rows={page.rows} position={page.position} sort="utilization"
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
-	import { TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
+	import { STATE_SORTS, TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import Link from './Link.svelte';
+	import PortState from './PortState.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -55,7 +56,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort="utilization"
 		<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
 	</div>
 {/snippet}
-{#snippet state(r: Circuit)}<ValueText reading={r.current.state} />{/snippet}
+{#snippet state(r: Circuit)}<PortState current={r.current} />{/snippet}
 {#snippet traffic(r: Circuit)}
 	<div><ValueText reading={r.current.in_rate} side="in" /></div>
 	<div><ValueText reading={r.current.out_rate} side="out" /></div>
@@ -94,7 +95,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort="utilization"
 			sortDirection: 'ascending',
 			sortWords: 'A to Z'
 		},
-		{ id: 'state', header: 'State', cell: state },
+		{ id: 'state', header: 'State', cell: state, sorts: STATE_SORTS },
 		{
 			id: 'traffic',
 			header: 'Traffic',

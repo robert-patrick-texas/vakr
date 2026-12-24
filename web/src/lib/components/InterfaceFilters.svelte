@@ -1,6 +1,6 @@
 <!--
 @component
-The interface list's controls (12.5), in one row (E.59 #10): search, site, tier, and **More
+The interface list's controls (12.5), in one row (E.59 #10): search, the port's state (with `states`), site, tier, and **More
 filters**, which opens the rest: region, tag, group, the position whose values are shown, carrier,
 WAN, and lifecycle; retired interfaces; "not yet classified" (META-013, with `classify`); and page
 size.
@@ -10,7 +10,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 <script lang="ts">
 	import { TIER_VALUES, TIERS } from '#lib/format/tiers.ts';
 	import type { InterfaceQuery } from '#lib/query/reads.ts';
-	import { PAGE_SIZES, type FilterOptions } from '#lib/state/filters.ts';
+	import { LINK_WORDS, PAGE_SIZES, type FilterOptions } from '#lib/state/filters.ts';
 	import MoreFilters from './MoreFilters.svelte';
 
 	interface Props {
@@ -21,6 +21,8 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 		ranking?: boolean;
 		/** Every row is a WAN circuit, so there is nothing to choose. */
 		circuits?: boolean;
+		/** Offer the port's state (E.59 #7); only the interface list has it. */
+		states?: boolean;
 		/** Offer the "not yet classified" filter (META-013); only the interface list has it. */
 		classify?: boolean;
 	}
@@ -31,6 +33,7 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 		onChange,
 		ranking = false,
 		circuits = false,
+		states = false,
 		classify = false
 	}: Props = $props();
 	// svelte-ignore state_referenced_locally
@@ -96,6 +99,19 @@ Example: `<InterfaceFilters filters={f} options={o} onChange={apply} />`
 				/>
 			</label>
 			<button type="submit">Apply</button>
+		{/if}
+		{#if states}
+			<label>
+				State
+				<select
+					value={filters.state ?? ''}
+					onchange={(e) =>
+						set({ state: (e.currentTarget.value || null) as InterfaceQuery['state'] })}
+				>
+					<option value="">Any</option>
+					{#each LINK_WORDS as word (word)}<option value={word}>{word}</option>{/each}
+				</select>
+			</label>
 		{/if}
 		{@render choice('site', 'Site', options.sites)}
 		<label>

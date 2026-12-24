@@ -3,7 +3,7 @@
 WAN circuits with carrier, carrier circuit ID, capacity, and current use (DASH-002, UI-008).
 
 The fullest circuit comes first, by the higher of in and out, unless another sort is chosen
-(E.59 #8). Paged by the API (100 per page), filterable by region, site, tag, group, and carrier,
+(E.59 #8). Paged by the API (500 per page), filterable by region, site, tag, group, and carrier,
 and refreshed every 30 s. Each row has a compact graph of its last 24 hours, read a group
 of rows at a time once the row is on screen (DASH-001, E.52).
 -->

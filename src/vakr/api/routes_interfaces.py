@@ -58,6 +58,7 @@ from vakr.api.principals import Viewer
 from vakr.api.responses import paged, view_response
 from vakr.api.schemas import InterfaceDetail, InterfaceListPage
 from vakr.domain.ids import InterfaceId
+from vakr.logic.link_state import LinkWord
 from vakr.query import GraphKind, GraphRequest, InterfaceListRequest, InterfaceScope, InterfaceSort
 from vakr.query.history_limits import GRAPHS_PER_REQUEST
 from vakr.query.history_views import GraphBatchView, GraphView
@@ -96,6 +97,9 @@ async def interfaces(
     scope: Annotated[InterfaceScope, Depends(interface_list_scope)],
     search: Search = "",
     sort: InterfaceSort = InterfaceSort.PRIORITY,
+    state: Annotated[
+        LinkWord | None, Query(description="Only ports in this state (`link.word`).")
+    ] = None,
     collector: Collector = None,
     limit: Limit = DEFAULT_LIMIT,
     cursor: Cursor = None,
@@ -107,7 +111,8 @@ async def interfaces(
         context: The services.
         scope: Site, region, tag, group, carrier, WAN, interest, lifecycle, not yet classified.
         search: Substring of device, interface, alias, description, carrier, circuit, or site.
-        sort: ``priority``, ``name``, or a measured order (E.59 #9).
+        sort: ``priority``, ``attention``, ``name``, or a measured order (E.59 #7, #9).
+        state: Only the ports that the shown position has in this state.
         collector: Position whose current values to show.
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.
@@ -119,7 +124,7 @@ async def interfaces(
         ValidationError: If a bound is broken (422).
     """
     request = InterfaceListRequest(search, scope, sort, offset_of(cursor), limit,
-                                   collector_id(collector))  # fmt: skip
+                                   collector_id(collector), state)  # fmt: skip
     view = await call(context.overview.catalog.interface_list, request)
     return view_response(paged(InterfaceListPage, view, view.limit, view.total, view.next_offset))
 

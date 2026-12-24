@@ -31,6 +31,7 @@ from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import CurrentInterfaceState
+from vakr.logic.link_state import LinkWord
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import InterfaceScope, interface_ref
@@ -116,6 +117,7 @@ class InterfaceListRequest:
         offset: Index of the first row.
         limit: Rows per page, 1 to 500.
         collector_id: Position whose current values to show.
+        state: Only the ports in this state, from that position (E.59 #7).
     """
 
     search: str = ""
@@ -124,6 +126,7 @@ class InterfaceListRequest:
     offset: int = 0
     limit: int = DEFAULT_PAGE_LIMIT
     collector_id: CollectorId | None = None
+    state: LinkWord | None = None
 
     def __post_init__(self) -> None:
         """Validate the request.

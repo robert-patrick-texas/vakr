@@ -11,7 +11,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 -->
 <script lang="ts">
 	import type { InterfaceListRow } from '#lib/api/types.ts';
-	import { NAME_SORTS, TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
+	import { NAME_SORTS, STATE_SORTS, TRAFFIC_SORTS, USE_SORTS } from '#lib/format/interfaces.ts';
 	import { parted } from '#lib/format/readings.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import CapacityCell from './CapacityCell.svelte';
@@ -20,6 +20,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import PickAll from './PickAll.svelte';
+	import PortState from './PortState.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -81,7 +82,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 {#snippet alias(r: InterfaceListRow)}
 	<div class="alias" title={r.ref.alias}><span>{r.ref.alias || '—'}</span></div>
 {/snippet}
-{#snippet state(r: InterfaceListRow)}<ValueText reading={r.current.state} />{/snippet}
+{#snippet state(r: InterfaceListRow)}<PortState current={r.current} brief />{/snippet}
 {#snippet inRate(r: InterfaceListRow)}<ValueText reading={r.current.in_rate} />{/snippet}
 {#snippet outRate(r: InterfaceListRow)}<ValueText reading={r.current.out_rate} />{/snippet}
 {#snippet inUse(r: InterfaceListRow)}<UsePercent reading={r.current.in_util} />{/snippet}
@@ -119,6 +120,10 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		<div>
 			<dt>Circuit</dt>
 			<dd>{[r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(' · ') || '—'}</dd>
+		</div>
+		<div>
+			<dt>State</dt>
+			<dd><PortState current={r.current} /></dd>
 		</div>
 		<div>
 			<dt>Lifecycle</dt>
@@ -164,7 +169,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		{ id: 'device', header: 'Device', cell: device },
 		{ id: 'name', header: 'Interface', cell: name, sorts: NAME_SORTS },
 		{ id: 'alias', header: 'Alias', cell: alias },
-		{ id: 'state', header: 'State', cell: state },
+		{ id: 'state', header: 'State', cell: state, sorts: STATE_SORTS },
 		{
 			id: 'in',
 			header: 'In',

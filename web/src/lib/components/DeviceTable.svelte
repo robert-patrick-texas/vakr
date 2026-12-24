@@ -18,8 +18,10 @@ recognizes from the catalog, which links to the list of that model (E.49 #1, #2)
 Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 -->
 <script lang="ts">
+	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
 	import { statusWords } from '#lib/format/status.ts';
+	import { formatZoned, shortInstant } from '#lib/format/time.ts';
 	import { modelHref } from '#lib/links.ts';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
@@ -76,6 +78,11 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 {#snippet status(r: DeviceRow)}
 	{const seen = $derived(r.positions.filter((p) => p.age.value !== null))}
 	<StatusBadge color={r.status.color} icon={r.status.icon} label={r.status.label} narrow />
+	{#if r.status_since && r.status.color !== 'green'}
+		<div class="small" title={formatZoned(r.status_since, masterZone())}>
+			since {shortInstant(r.status_since, masterZone())}
+		</div>
+	{/if}
 	{#if seen.length > 1}
 		<div class="positions small">
 			{#each seen as p (p.collector_id)}

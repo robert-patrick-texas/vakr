@@ -10,7 +10,9 @@ links. `compact` draws a small card chart for the device's interface graph
 view (UI-016) with the same gap rules; `onpoint` tells the card which moment
 the cursor is on, because a card has no legend. `spark` draws a list row's
 recent graph (DASH-001): no axes, no cursor, no slider, with words for its
-text alternative (`sparkText`).
+text alternative (`sparkText`). On a page with one cursor the chart takes
+the page's plot area and window (`pageGraph`, E.58 #13), and its heading
+names the unit.
 
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
@@ -18,9 +20,12 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import type uPlot from 'uplot';
 	import type { GraphView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
+	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
+	import { nearestSample, pageGraph } from './page-graph.ts';
+	import { PLOT_LEFT, PLOT_RIGHT, timeSpan } from './plot-area.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import { referenceHook } from './reference-lines.ts';
-	import { alignSeries, formatValue, markerBands } from './series.ts';
+	import { alignSeries, formatValue, markerBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
 	import { bandHook, readPalette, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
@@ -32,6 +37,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		spark?: boolean;
 		/** Draw the capacity lines, extending the scale to them (12.6). */
 		showReferences?: boolean;
+		/** The graph's name on the page's slider. */
+		name?: string;
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
 		onpoint?: (at: number | null) => void;
 	}
@@ -42,27 +49,33 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		compact = false,
 		spark = false,
 		showReferences = false,
+		name = view.kind,
 		onpoint
 	}: Props = $props();
+	const page = pageCursor();
+	const onPage = $derived(page !== undefined && !compact && !spark);
 	let at = $state<number | null>(null);
 	const palette = $derived(readPalette());
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const aligned = $derived(alignSeries(view.series, view.unit));
 	const positions = $derived([...new Set(view.series.map((s) => s.position))]);
+	const units = $derived([...new Set(view.series.map((s) => unitOf(s, view.unit).display))]);
 	const refs = $derived(
 		showReferences ? view.references.map((r) => ({ ...r, value: r.value / view.unit.divisor })) : []
 	);
 
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
 		const top = refs.length > 0 ? Math.max(...refs.map((r) => r.value)) * 1.05 : null;
+		const common = onPage ? pageGraph(timeSpan(view.window), PLOT_RIGHT) : null;
 		return {
 			height,
 			tzDate: zonedDate(zone),
 			legend: { show: !compact && !spark, live: true },
-			cursor: spark ? { show: false } : { drag: { x: false, y: false } },
+			cursor: spark ? { show: false } : (common?.cursor ?? { drag: { x: false, y: false } }),
 			...(spark ? { padding: [3, 2, 3, 2] as uPlot.Padding } : {}),
+			...(common ? { padding: common.padding } : {}),
 			scales: {
-				x: { time: true },
+				x: common?.x ?? { time: true },
 				y: {
 					range: (_u, min, max) => [Math.min(0, min ?? 0), Math.max(max ?? 1, top ?? 0) || 1]
 				}
@@ -72,15 +85,19 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 				: [
 						timeAxis(palette, zone),
 						{
-							label: compact ? undefined : view.unit.display,
+							label: compact || onPage ? undefined : view.unit.display,
 							stroke: palette.muted,
 							grid: { stroke: palette.grid, width: 1 },
-							size: compact ? 40 : 60
+							size: compact ? 40 : PLOT_LEFT
 						}
 					],
 			series: [
-				{ value: (_u, v) => (v === null ? '—' : formatInstant(new Date(v * 1000), zone)) },
-				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, view.unit))
+				{
+					value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone)),
+					// The page's slider names the moment, once for all graphs.
+					...(onPage ? { class: 'u-quiet' } : {})
+				},
+				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, unitOf(s, view.unit)))
 			],
 			hooks: {
 				drawClear: [bandHook(markerBands(view.series), palette)],
@@ -92,21 +109,29 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	const data = $derived([aligned.xs, ...aligned.ys] as uPlot.AlignedData);
 
 	/**
-	 * Say the time and every series' value at one point.
+	 * Say every series' value at one point.
 	 *
 	 * @param i - Index on the shared time axis.
 	 * @returns A sentence for the live readout.
 	 */
 	function readout(i: number): string {
-		const x = aligned.xs[i];
-		if (x === undefined) return '';
 		const values = view.series.map((s, k) => {
-			const v = aligned.ys[k]?.[i];
-			return `${s.label} ${v === undefined ? 'no sample' : v === null ? 'no data (gap)' : formatValue(v, view.unit.display)}`;
+			const v = aligned.ys[k]?.[onPage ? nearestSample({ data }, k + 1, i) : i];
+			return `${s.label} ${v === undefined ? 'no sample' : v === null ? 'no data (gap)' : formatValue(v, unitOf(s, view.unit).display)}`;
 		});
-		return `${formatInstant(new Date(x * 1000), zone)}: ${values.join(', ')}`;
+		return values.join(', ');
 	}
 
+	/**
+	 * Word the time of one point.
+	 *
+	 * @param i - Index on the shared time axis.
+	 * @returns Such as `2026-12-24 14:30:00`.
+	 */
+	function time(i: number): string {
+		const x = aligned.xs[i];
+		return x === undefined ? '—' : formatInstant(new Date(x * 1000), zone);
+	}
 	/**
 	 * Note the cursor's moment, and pass it on.
 	 *
@@ -123,6 +148,9 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	{data}
 	label={spark ? sparkText(view) : `${view.kind} graph of ${view.subject}`}
 	{readout}
+	{time}
+	{name}
+	heading={onPage ? `${name}, ${units.join(', ')}` : undefined}
 	{compact}
 	{spark}
 	onpoint={compact ? point : undefined}

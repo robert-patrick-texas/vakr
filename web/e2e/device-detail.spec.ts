@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { expect, fixtures, openAndRead, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openAndRead, openPart, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => {
 	await signIn(page);
@@ -16,6 +16,7 @@ test('WEB-T02: the device page shows system, reachability, SNMP, uptime, and fre
 	await page.goto(`/devices/${fixtures().devices['core1']}`);
 	await settled(page);
 	await expect(page.getByRole('heading', { level: 1, name: 'core1' })).toBeVisible();
+	await openPart(page, 'All facts');
 	const facts = page.getByTestId('device-facts');
 	for (const label of [
 		'ICMP',
@@ -33,7 +34,8 @@ test('WEB-T02: the device page shows system, reachability, SNMP, uptime, and fre
 		'Object ID',
 		'Contact',
 		'Location',
-		'Comment'
+		'Comment',
+		'Positions'
 	]) {
 		await expect(facts.locator('dt', { hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
 	}
@@ -44,6 +46,25 @@ test('WEB-T02: the device page shows system, reachability, SNMP, uptime, and fre
 	await expect(page.getByText(/not kept in inventory/)).toHaveCount(0);
 	await expect(page.getByText(/not proof of chassis or OS uptime/)).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Interfaces (30)' })).toBeVisible();
+});
+
+test('UI-003, E.58 #2: the figures and one line of facts stand first', async ({ page }) => {
+	await page.goto(`/devices/${fixtures().devices['core1']}`);
+	await settled(page);
+	const figures = page.getByTestId('figures');
+	for (const [name, value] of [
+		['Loss', /^\d+\.\d%$/],
+		['Delay, median', /^\d+\.\d\d ms$/],
+		['SNMP', /^responding$/],
+		['Agent up', /^41 d$/],
+		['Interfaces up', /^30\/30$/]
+	] as const) {
+		await expect(figures.locator(`[data-figure="${name}"] .value`)).toHaveText(value);
+	}
+	const line = page.getByTestId('device-line');
+	await expect(line).toContainText('192.0.2.10');
+	const site = `/devices?site=${fixtures().sites['Dallas DC1']}`;
+	await expect(line.getByRole('link', { name: 'Dallas DC1' })).toHaveAttribute('href', site);
 });
 
 test('WEB-T03, UI-017, E.42: Primary in full, by rank; others on demand, WAN first', async ({
@@ -91,6 +112,7 @@ test('WEB-T11, UI-016: graph cards in priority order, bounded pages, lazy bounde
 		if (url.pathname.endsWith('/interfaces') && url.pathname.includes('/devices/'))
 			lists.push(url.search);
 	});
+	await page.setViewportSize({ width: 1400, height: 320 }); // the first card is far below
 	await page.goto(`/devices/${fixtures().devices['core1']}?view=graphs`);
 	const cards = page.locator('article.graph-card');
 	await expect(cards).toHaveCount(12);
@@ -129,13 +151,16 @@ test('WEB-T05, ICMP-009: the smoke and loss match the source data', async ({ pag
 	const lossy = losses.filter((v: number | null) => v !== null && v > 0).length;
 	const dark = losses.filter((v: number | null) => v === 100).length;
 	expect([lossy, dark]).toEqual([3, 1]);
-	const section = page.getByRole('region', { name: 'Latency from east' });
-	await expect(section.getByText(`Polls with loss: ${lossy} of`)).toBeVisible();
-	await expect(section.getByText(`with every probe lost: ${dark}.`)).toBeVisible();
+	const part = await openPart(page, 'About these graphs');
+	const counts = part.getByTestId('counts-east');
+	await expect(counts).toContainText(`Polls with loss: ${lossy} of`);
+	await expect(counts).toContainText(`with every probe lost: ${dark}.`);
 	const probes = east.probes.flatMap((p: { rtts_us: (number | null)[] }) => p.rtts_us);
 	const answered = probes.filter((r: number | null) => r !== null).length;
-	await expect(section.getByText(`${answered} of ${probes.length} probes answered`)).toBeVisible();
+	await expect(counts).toContainText(`${answered} of ${probes.length} probes answered`);
 	await expect(
-		section.locator('table.summary tr', { hasText: 'Loss (east)' }).locator('td').nth(4)
+		part.locator('table.summary tr', { hasText: 'Loss (east)' }).locator('td').nth(4)
 	).toHaveText('100 %');
+	// The strip above the graph says the same in words.
+	await expect(page.getByTestId('ping-words')).toContainText(/east:\s*No answer \d\d:\d\d to/);
 });

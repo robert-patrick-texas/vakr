@@ -1,6 +1,6 @@
 <!--
 @component
-The add/edit device form (27.4, META-008, DB-003; admins only).
+The add/edit device form (27.4, META-008, DB-003; admins, and operators for the notes).
 
 The fields are those of a `[[devices]]` table in `inventory.toml`, and the
 API applies the file's rules to them; every problem it names is shown
@@ -10,7 +10,8 @@ A device from hirdir has only the fields that stay vakr's own (META-020).
 A change carries the version the form opened: when someone else saved in
 between, the form says so and offers to reload instead of overwriting.
 On a peer node the API refuses and the message names the primary
-(MPOS-003). Writes carry the CSRF token and are never retried.
+(MPOS-003). Writes carry the CSRF token and are never retried. With
+`notesOnly` it has the tags and the comment alone, for an operator (E.58 #17).
 
 Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload={refetch} />`
 -->
@@ -37,13 +38,15 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	interface Props {
 		/** The stored device, or null to add one. */
 		record: DeviceRecordOut | null;
+		/** The comment and the tags alone: all that the API takes from an operator (E.56 #15). */
+		notesOnly?: boolean;
 		/** Read the stored device again after a conflict. */
 		onReload?: () => void;
 		/** The stored record after a save; the page shows it and opens the new version. */
 		onSaved: (answer: DeviceRecordOut) => void;
 	}
 
-	const { record, onReload, onSaved }: Props = $props();
+	const { record, notesOnly = false, onReload, onSaved }: Props = $props();
 	// `OpenedForm` makes the form anew for each version it opens, so these are fixed.
 	// svelte-ignore state_referenced_locally
 	const current = record;
@@ -55,7 +58,10 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	const editable = current?.editable ?? true;
 	const owner = current && !current.editable ? current.managed_by_source : null;
 	const closed = DEVICE_FIELDS.filter((f) => current?.closed_fields.includes(f));
-	const open = DEVICE_FIELDS.filter((f) => !closed.includes(f));
+	// A person's role doesn't change while the form is open.
+	const open = DEVICE_FIELDS.filter(
+		(f) => !closed.includes(f) && (!notesOnly || f === 'tags' || f === 'comment')
+	);
 	/** hirdir's state, when it is the stricter one and so the one that counts (META-021). */
 	const stops = current && current.admin_state !== current.own_admin_state;
 	const notes = {
@@ -109,7 +115,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 		</p>
 	{/if}
 	<DecidedThere
-		labels={closed.map((f) => LABELS[f])}
+		labels={notesOnly ? [] : closed.map((f) => LABELS[f])}
 		kind={current?.form ?? 'single'}
 		hid={current?.hid}
 	/>

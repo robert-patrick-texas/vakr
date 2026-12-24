@@ -40,6 +40,7 @@ test('UI-004: an admin creates a dashboard, edits it, and pins an interface from
 	const board = page.url();
 
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}`);
+	await page.getByRole('button', { name: 'Pin to a dashboard' }).click();
 	await page.getByLabel('Dashboard', { exact: true }).selectOption({ label: `${name} v2` });
 	await page.getByRole('button', { name: 'Pin', exact: true }).click();
 	await expect(page.getByTestId('pin-outcome')).toHaveText(`Pinned to ${name} v2.`);
@@ -63,7 +64,8 @@ test('SEC-006: an operator views a dashboard but gets no edit or pin controls', 
 	await expect(page.locator('[data-widget="device_selection"]')).toContainText('group backbone');
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}`);
 	await settled(page);
-	await expect(page.getByRole('heading', { name: 'Pin to dashboard' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Pin to a dashboard' })).toHaveCount(0);
 });
 
 test('DB-003: saving over someone else’s change is refused and offers a reload', async ({

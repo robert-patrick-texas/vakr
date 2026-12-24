@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { PositionLatency, Series, Unit } from '#lib/api/types.ts';
-import { latencyData, lossCounts } from './latency.ts';
+import { delayTimes, hasReading, latencyData } from './latency.ts';
 
 const MS: Unit = { base: 'us', display: 'ms', divisor: 1000 };
 const T = (m: number) => new Date(Date.UTC(2026, 9, 20, 12, m)).toISOString();
@@ -62,8 +62,29 @@ describe('WEB-T05: latencyData', () => {
 		expect(d.loss).toEqual([0, 40, 100]);
 	});
 
-	it('counts polls with some loss and with total loss', () => {
-		expect(lossCounts(latencyData(position, MS))).toEqual({ polls: 3, lossy: 2, dark: 1 });
+	it('gives two collectors one time axis, and leaves the other one’s times out (MPOS-008)', () => {
+		const west: PositionLatency = {
+			...position,
+			position: 'west',
+			probes: [],
+			median: s('rtt_median_us', [2000]),
+			loss: s('loss_pct', [0])
+		};
+		const later = (series: Series): Series => ({
+			...series,
+			points: series.points.map((p) => ({ ...p, t: p.t.replace(':00.000Z', ':20.000Z') }))
+		});
+		west.median = later(west.median);
+		west.loss = later(west.loss);
+		const xs = delayTimes([position, west]);
+		expect(xs).toHaveLength(4);
+		expect(latencyData(position, MS, xs).median).toEqual([1, undefined, 1, null]);
+		expect(latencyData(west, MS, xs).median).toEqual([undefined, 2, undefined, undefined]);
+	});
+
+	it('a poll that no probe answered is a reading, and nothing stored is none (UI-015)', () => {
+		expect(hasReading({ ...position, probes: [], loss: s('loss_pct', [100]) })).toBe(true);
+		expect(hasReading({ ...position, probes: [], loss: s('loss_pct', [null]) })).toBe(false);
 	});
 
 	it('uses the median envelope bounds in long windows', () => {

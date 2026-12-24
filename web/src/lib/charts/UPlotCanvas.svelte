@@ -14,6 +14,12 @@ point; its value text says the time and every value at that point, so
 keyboard and screen-reader users get the cursor time and values (12.6,
 12.8). Mouse users can hover as usual.
 
+On a page with one cursor for all its graphs (`PageCursor`, E.58 #13), a
+full chart follows that cursor, moves it while the pointer is over the
+chart, and gives its words to the page's slider instead of having one of its
+own. With no moment marked, its legend shows the newest values. `headed`
+puts the legend above the drawing, beside the graph's heading.
+
 A compact chart has no legend. Its owner shows the values itself: `onpoint`
 says which moment the cursor is on, and null once the pointer or the slider
 leaves. The line under the slider then names that moment (`moment`). A list
@@ -23,11 +29,14 @@ gives its words, and its row links to the full graph.
 Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout={fmt} />`
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
-	import { liveOptions, type ChartOptions } from './uplot-options.ts';
+	import { markMoment, watchPointer } from './page-graph.ts';
+	import PointSlider from './PointSlider.svelte';
+	import { layoutOf, liveOptions, type ChartOptions } from './uplot-options.ts';
 
 	interface Props {
 		/** The canvas takes its container's width. */
@@ -35,8 +44,14 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		data: uPlot.AlignedData;
 		/** Text alternative of the whole chart. */
 		label: string;
-		/** Words for the point at data index `i`. */
+		/** Words for the values at data index `i`, without the time. */
 		readout: (i: number) => string;
+		/** The time at data index `i`, in words. */
+		time: (i: number) => string;
+		/** The graph's name on the page's slider, such as `Traffic`. */
+		name?: string;
+		/** The heading beside which the legend stands, above the drawing; it keeps that room free. */
+		heading?: string | undefined;
 		/** A card's chart: the slider has the whole width, with its words under it. */
 		compact?: boolean;
 		/** A list row's chart: no slider, and as narrow as its cell. */
@@ -52,14 +67,20 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		data,
 		label,
 		readout,
+		time,
+		name = '',
+		heading,
 		compact = false,
 		spark = false,
 		onpoint,
 		moment = null
 	}: Props = $props();
-	const HINT = 'Read values point by point';
 	/** Narrowest chart, in CSS pixels: a chart with axes needs room for their words. */
 	const narrowest = $derived(spark ? 60 : 200);
+	const page = pageCursor();
+	const shared = $derived(compact || spark ? undefined : page);
+	/** The pointer is over this chart, so this chart leads and does not follow. */
+	let pointing = false;
 	let host: HTMLDivElement;
 	let plot: uPlot | null = null;
 	let listening = new AbortController();
@@ -67,20 +88,11 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	let touched = $state(false);
 	let signature = '';
 	const count = $derived(data[0].length);
-	const valueText = $derived(touched && count > 0 ? readout(Math.min(index, count - 1)) : label);
-
-	/**
-	 * Identify the series layout and the colours, so a refresh with the same ones only swaps data.
-	 *
-	 * @param o - Options.
-	 * @returns Labels, dash patterns, scales, and colours joined.
-	 */
-	function layoutOf(o: ChartOptions): string {
-		return JSON.stringify([
-			o.series.map((s) => [s.label, s.dash, s.scale, s.stroke]),
-			o.axes?.map((a) => [a.stroke, a.grid?.stroke])
-		]);
-	}
+	const valueText = $derived.by(() => {
+		if (!touched || count === 0) return label;
+		const i = Math.min(index, count - 1);
+		return `${time(i)}: ${readout(i)}`;
+	});
 
 	/**
 	 * Take the chart away, with what listens to it.
@@ -102,7 +114,12 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		const width = Math.max(host.clientWidth, narrowest);
 		const live = liveOptions(() => options);
 		const drawClear = [paintBackground, ...(live.hooks?.drawClear ?? [])];
-		const hooks = { ...live.hooks, drawClear, setCursor: [report] };
+		const hooks = {
+			...live.hooks,
+			drawClear,
+			draw: [...(live.hooks?.draw ?? []), follow],
+			setCursor: [report]
+		};
 		// uPlot fills a point's dot with white, in a dark theme too: it takes the page's colour.
 		const dot: uPlot.Series.Points = { fill: (u) => backgroundOf(u.root) };
 		const series = live.series.map((s) => ({
@@ -112,8 +129,28 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		}));
 		plot = new uPlot({ ...live, series, hooks, width }, data, host);
 		openPictureMenu(plot.over, listening.signal);
+		if (shared) {
+			watchPointer(plot.over, listening.signal, (on) => {
+				pointing = on;
+				if (!on) page?.point(null);
+				if (!on && plot) follow(plot);
+			});
+		}
 		signature = layoutOf(options);
-		if (left >= 0) plot.setCursor({ left, top });
+		if (left >= 0 && !shared) plot.setCursor({ left, top });
+	}
+
+	/**
+	 * Mark the page's moment in this chart, unless the pointer is here and this chart leads.
+	 *
+	 * @param u - The chart, drawn at least once.
+	 */
+	function follow(u: uPlot): void {
+		if (shared && !pointing)
+			markMoment(
+				u,
+				untrack(() => shared.at)
+			);
 	}
 
 	/**
@@ -123,7 +160,11 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	 */
 	function report(u: uPlot): void {
 		const i = u.cursor.idx;
-		onpoint?.(i === null || i === undefined ? null : (u.data[0][i] ?? null));
+		const at = i === null || i === undefined ? null : (u.data[0][i] ?? null);
+		// After each drawing uPlot sets its cursor again; the page's moment comes back here.
+		follow(u);
+		onpoint?.(at);
+		if (pointing) page?.point(at);
 	}
 
 	onMount(() => {
@@ -146,6 +187,19 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		else build();
 	});
 
+	$effect(() => {
+		void shared?.at;
+		// Before the first drawing there is no scale: the draw hook marks the moment then.
+		if (plot?.scales['x']?.min != null) follow(plot);
+	});
+
+	$effect(() =>
+		shared?.tell(name || label, (at) => {
+			const i = nearest(data[0], at);
+			return i < 0 ? 'no data' : readout(i);
+		})
+	);
+
 	/**
 	 * Put the chart's cursor on the point the range control chose.
 	 */
@@ -164,22 +218,23 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	}
 </script>
 
-<div class={['canvas', { spark }]} role="img" aria-label={label} bind:this={host}></div>
-{#if count > 0 && !spark}
-	<label class={['cursor muted', { compact }]}>
-		<span data-testid="moment">{moment ?? HINT}</span>
-		<input
-			type="range"
-			aria-label={HINT}
-			min="0"
-			max={count - 1}
-			step="1"
-			bind:value={index}
-			oninput={move}
-			onblur={leave}
-			aria-valuetext={valueText}
-		/>
-	</label>
+<div
+	class={['canvas', { spark, headed: heading !== undefined }]}
+	style:--heading="{(heading?.length ?? 0) + 2}ch"
+	role="img"
+	aria-label={label}
+	bind:this={host}
+></div>
+{#if count > 0 && !spark && !shared}
+	<PointSlider
+		bind:index
+		{count}
+		words={valueText}
+		{moment}
+		{compact}
+		oninput={move}
+		onblur={leave}
+	/>
 {/if}
 
 <style>
@@ -196,25 +251,42 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		text-align: left;
 		background: none;
 	}
-	.cursor {
+	/* A series that another one speaks for, such as the upper edge of a band. */
+	.canvas :global(.u-quiet) {
+		display: none;
+	}
+	/* The legend above the drawing. Its first column of room is the heading's. */
+	.headed {
+		margin-top: -1.5rem;
+	}
+	.headed :global(.uplot) {
 		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-		font-size: 0.85rem;
-	}
-	.cursor input {
-		flex: 1;
-		max-width: 30rem;
-	}
-	/* The slider over its words: the words change with the cursor, and the slider never moves. */
-	.compact {
 		flex-direction: column-reverse;
-		align-items: stretch;
-		gap: 0;
-		font-size: 0.75rem;
 	}
-	.compact input {
-		max-width: none;
-		margin-inline: 0;
+	.headed :global(.u-legend) {
+		width: 100%;
+		min-height: 1.5rem;
+		margin: 0;
+		padding-left: var(--heading);
+		text-align: right;
+		line-height: 1.3;
+	}
+	.headed :global(.u-legend tr) {
+		margin: 0 0 0 0.9rem;
+	}
+	.headed :global(.u-series > *) {
+		padding: 0.1rem 0.15rem;
+	}
+	@media (max-width: 40rem) {
+		.headed {
+			margin-top: 0;
+		}
+		.headed :global(.u-legend) {
+			padding-left: 0;
+			text-align: left;
+		}
+		.headed :global(.u-legend tr) {
+			margin: 0 0.9rem 0 0;
+		}
 	}
 </style>

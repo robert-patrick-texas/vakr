@@ -195,7 +195,7 @@ test('WEB-T12: a graph on the page draws again in the new colours, as it was lef
 	await signIn(page);
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?range=6h`);
 	const traffic = page.locator('[data-graph="traffic"]');
-	const slider = traffic.getByRole('slider');
+	const slider = page.getByRole('slider');
 	await expect(slider).toBeVisible();
 	const line = traffic.locator('.u-legend .u-series', { hasText: 'Outbound' });
 	const timeline = page.locator('.timeline');

@@ -223,10 +223,10 @@ test('META-026, SEC-006: an operator sets a state on the list and on the page, a
 	await expect(status).toContainText('Set 1 device(s) to Maintenance; 0 had it already.');
 	await page.goto(`/devices/${id}`);
 	await settled(page);
-	await expect(page.getByTestId('state-in-force')).toHaveText('Maintenance');
-	await expect(page.getByRole('link', { name: 'Edit device' })).toHaveCount(0);
-	await page.getByLabel('vakr state').selectOption('Active');
 	await page.getByRole('button', { name: 'Set state' }).click();
+	await expect(page.getByTestId('state-in-force')).toHaveText('Maintenance');
+	await page.getByLabel('vakr state').selectOption('Active');
+	await page.getByRole('button', { name: 'Save state' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'Set to Active.' })).toBeVisible();
 	await expect(page.getByTestId('state-in-force')).toHaveText('Active');
 	// Leave the device retired for the specs that follow.

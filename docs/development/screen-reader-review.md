@@ -107,10 +107,10 @@ This serves the production build with the production Content-Security-Policy, so
 
 | # | Do | Expected |
 |---|---|---|
-| 5.1 | Read the header. | State in words, name, address, site, tags, admin state, collector and last poll. Each position's own verdict is read separately and named. |
-| 5.2 | Read the facts. | ICMP, latency, jitter, SNMP, and `sysUpTime` are read with their units. The `sysUpTime` disclaimer is reachable. |
-| 5.3 | Find the reachability graph. | The graph is announced as an image with a name that says what it shows. Directly after it there is a text description: resolution, display zone, and markers explained in words. A summary table gives exact values. |
-| 5.4 | Use the graph's point slider. | It is read as a slider. Each step announces a time and a value in words ("12:05, 3.2 ms" or similar), not a bare number. A gap is announced as missing, never as 0. |
+| 5.1 | Read the first lines and the figures. | Name, then the state in words, with since when for a device that is down. Then the organization, address, site, region, tags and comment. Each figure is read with its name and where it comes from, or why there is none. |
+| 5.2 | Open **All facts** and read them. | The part is a heading that opens and closes with **Enter**, and it says which. ICMP, latency, jitter, SNMP, and `sysUpTime` are read with their units. The `sysUpTime` disclaimer is reachable. Each position's own verdict is read separately and named. |
+| 5.3 | Find the ping strips and the delay graph. Then open **About these graphs**. | Each strip is announced as an image that names its collector and says when the device did not answer. The graph is an image with a name that says what it shows. The part has the resolution, the display zone, the markers explained in words, and one table of exact values. |
+| 5.4 | Use the slider **Read values point by point**, and then **Now**. | There is one slider for the page. Each step announces a time and the values of each collector in words, not a bare number. A gap is announced as missing, never as 0. |
 | 5.5 | Find the range buttons. | They are a group named "Graph range". The chosen range is announced as pressed. Choosing another announces "Range 24h" (or the range chosen) once. |
 | 5.6 | Open the custom range. | The button reports expanded and collapsed. The from and to fields have labels. An invalid range is announced as an alert, and focus stays in the form. Applying it announces "Custom range applied". |
 | 5.7 | Switch the interfaces between **Table** and **Graphs**. | The current view is announced. In Graphs, each card has a heading naming the interface. At most 12 cards are shown, and the page control is announced. The slider of a card reads the time, inbound, and outbound at each point. |
@@ -122,11 +122,11 @@ This serves the production build with the production Content-Security-Policy, so
 
 | # | Do | Expected |
 |---|---|---|
-| 6.1 | Read the identity and circuit metadata. | Name, alias, description, device, WAN circuit, carrier, carrier circuit ID, enterprise circuit ID, circuit type, circuit rate with its direction, and circuit port speed are each read with a label. |
-| 6.2 | Read the traffic and error graphs. | Steps 5.3 to 5.6 hold for each graph. Interface gaps and invalid-baseline markers are described in words. |
+| 6.1 | Read the first lines, then open **Identity and circuit**. | The port's state is one word, with since when and the last traffic for a port that is down. Name, alias, description, device, WAN circuit, carrier, carrier circuit ID, enterprise circuit ID, circuit type, circuit rate with its direction, and circuit port speed are each read with a label. |
+| 6.2 | Read the graphs, in both choices of **View**. | Steps 5.3 to 5.6 hold, and the slider reads the values of every graph. Interface gaps and invalid-baseline markers are described in words in **Numbers of these graphs**. |
 | 6.3 | Read the state timeline. | The segment table is always present: start, end, admin state, oper state, and samples. "No data" is read for a stretch without samples, never "up". The ECharts picture beside it is decorative, or is described by the table. |
 | 6.4 | Read the identity history. | It is a table with headers. Earlier `ifIndex` values are read with their dates. |
-| 6.5 | As an admin, use **Pin to dashboard**. | The dashboard choice has a label. The result ("Pinned to <dashboard>.") is announced once. A conflict says to pin again. |
+| 6.5 | As an admin, press **Pin**, then use **Pin to dashboard**. | The dashboard choice has a label. The result ("Pinned to <dashboard>.") is announced once. A conflict says to pin again. |
 
 ### 7. Identity reviews (`/identity-reviews`)
 
@@ -203,10 +203,10 @@ These checks need sight but no screen reader. Do them in the same session.
 | 13.1 | Open **Devices** → **Add a device**. | Every field has a label and a note that says what it takes, read after the label. The admin state, reachability, site, and address family are selects with their choices read. |
 | 13.2 | Submit with the name `core1` and the address `169.254.169.254`. | Focus moves to the "Not saved" summary, which is read as an alert. Each refused field is read as invalid, and its note starts with "Problem:". |
 | 13.3 | Add a device with a new name and address and no credential. | "Added <name>" is announced, with the warning about the missing credential in words. "Open the device page" is a link. |
-| 13.4 | On that device's page choose **Edit device**, change the comment, and save. | "Saved <name>" is announced; the page says what changed, and focus is on that message. |
+| 13.4 | On that device's page choose **Edit** (read as "Edit device"), change the comment, and save. | "Saved <name>" is announced; the page says what changed, and focus is on that message. |
 | 13.5 | Open the edit page of a device `inventory.toml` manages. | The notice names the file and `vakr inventory apply`. Every field is read as dimmed or unavailable, and its note says "Managed by inventory.toml". There is no Save button. |
 | 13.6 | Retire the device you added. | **Retire device** is replaced by "Yes, retire <name>" and "Keep it", and focus moves to "Yes, retire <name>". "Retired <name>" is announced, and focus is on the main content of the device page. |
-| 13.7 | On an interface page, read **Classification**, then change the annotation and save. | The tier and where it comes from, the flags, vakr tags, description tags, and "Not yet classified" are read as words. The checkboxes "Sticky" and "WAN circuit" have labels. A rate such as `10 Mb` is refused beside its field before anything is sent. |
+| 13.7 | On an interface page, read **Classification**, then press **Edit**, change the annotation and save. | The tier and where it comes from, the flags, vakr tags, description tags, and "Not yet classified" are read as words. The checkboxes "Sticky" and "WAN circuit" have labels. A rate such as `10 Mb` is refused beside its field before anything is sent. |
 | 13.8 | On **Interfaces**, tick **Only not yet classified**, select two rows, add a tag, and apply. | Each row's checkbox is read as "Select <device> <interface>". The count of selected rows is read as it changes. "Tagged 2 interface(s)" is announced. |
 | 13.9 | Open **Sites** → **Add a site**, and add a site with a time zone of `Mars/Olympus`, then `Europe/Berlin` (E.37). | The first save is refused: focus moves to the "Not saved" summary, and the time zone's note starts with "Problem:". The second announces "Saved <name>" or "Added <name>". |
 | 13.10 | On **Devices**, select the device you added, choose **Move to site**, pick the new site, and move it. | Each row's checkbox is read as "Select <device>". The count of selected devices is read as it changes. "Moved 1 device(s)" is announced. |

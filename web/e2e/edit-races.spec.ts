@@ -6,7 +6,7 @@
 import type { Page, Route } from '@playwright/test';
 import { change, comeBack, make } from './edit-support.ts';
 import { adminCsrf } from './kiosk-support.ts';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openForm, settled, signIn, test } from './support.ts';
 
 /** A read that the server has answered and the page has not got yet. */
 interface Held {
@@ -100,6 +100,7 @@ test('DB-003: the same for a restored region and for an annotation', async ({ pa
 	const id = fixtures().interfaces['access10/Gi1/0/1'];
 	await page.goto(`/interfaces/${id}`);
 	await settled(page);
+	await openForm(page);
 	const second = await hold(page, `/api/v1/interfaces/${id}/annotation`);
 	await comeBack(page);
 	await second.asked;

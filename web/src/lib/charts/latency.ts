@@ -12,7 +12,9 @@
  * - In `median_envelope` mode (long windows) there are no probes; `low`
  *   and `high` bound the per-poll medians in each bucket.
  *
- * Positions are never merged (MPOS-008): one call per position.
+ * Positions are never merged (MPOS-008): one call per position. `delayTimes` gives the time axis
+ * that two positions share in one graph (E.58 #5); a position has no value (`undefined`) at the
+ * other's times.
  *
  * @example
  * ```ts
@@ -37,18 +39,44 @@ export interface LatencyData {
 }
 
 /**
+ * The times at which any of some positions has a poll or a bucket.
+ *
+ * @param positions - Entries of `positions[]` of a `LatencyView`.
+ * @returns Unix seconds, ascending.
+ */
+export function delayTimes(positions: readonly PositionLatency[]): number[] {
+	const times = new Set<number>();
+	for (const position of positions) {
+		position.probes.forEach((p) => times.add(epoch(p.t)));
+		position.median.points.forEach((p) => times.add(epoch(p.t)));
+		position.loss.points.forEach((p) => times.add(epoch(p.t)));
+	}
+	return [...times].sort((a, b) => a - b);
+}
+
+/**
+ * Tell whether a collector has any reading in the window.
+ *
+ * @param position - The collector's entry.
+ * @returns False when nothing was stored; a poll that no probe answered is a reading.
+ */
+export function hasReading(position: PositionLatency): boolean {
+	return position.probes.length > 0 || position.loss.points.some((p) => p.value !== null);
+}
+
+/**
  * Lay out one position's smoke, median, loss, and envelope.
  *
  * @param position - One `positions[]` entry of a `LatencyView`.
  * @param rtt - The RTT unit (`us` shown as `ms`).
+ * @param xs - The time axis; the position's own when left out.
  * @returns The arrays, times ascending.
  */
-export function latencyData(position: PositionLatency, rtt: Unit): LatencyData {
-	const times = new Set<number>();
-	position.probes.forEach((p) => times.add(epoch(p.t)));
-	position.median.points.forEach((p) => times.add(epoch(p.t)));
-	position.loss.points.forEach((p) => times.add(epoch(p.t)));
-	const xs = [...times].sort((a, b) => a - b);
+export function latencyData(
+	position: PositionLatency,
+	rtt: Unit,
+	xs: number[] = delayTimes([position])
+): LatencyData {
 	const at = new Map(xs.map((x, i) => [x, i]));
 	const empty = () => new Array<number | null | undefined>(xs.length);
 	const out: LatencyData = {
@@ -82,23 +110,4 @@ export function latencyData(position: PositionLatency, rtt: Unit): LatencyData {
 		if (i !== undefined) out.loss[i] = p.value;
 	}
 	return out;
-}
-
-/**
- * Count polls by outcome, for the latency summary.
- *
- * @param data - One position's data.
- * @returns Polls with a loss value, polls with some loss, and polls with total loss.
- */
-export function lossCounts(data: LatencyData): { polls: number; lossy: number; dark: number } {
-	let polls = 0;
-	let lossy = 0;
-	let dark = 0;
-	for (const v of data.loss) {
-		if (v === null || v === undefined) continue;
-		polls += 1;
-		if (v > 0) lossy += 1;
-		if (v >= 100) dark += 1;
-	}
-	return { polls, lossy, dark };
 }

@@ -1,0 +1,129 @@
+/**
+ * The one cursor of a page's graphs (12.6, UI-010, UI-011; Appendix E.58 #13).
+ *
+ * A page with several full graphs makes one `PageCursor`. Each graph, ping strip and state
+ * timeline on it follows the same moment. The pointer moves the cursor while it is over any of
+ * them, and the slider pins it. Each graph also registers its words, so the slider can say what
+ * all of them show at that moment.
+ *
+ * Times are Unix seconds. A component that finds no cursor, such as a graph card or a list row's
+ * graph, keeps its own.
+ *
+ * @example
+ * ```ts
+ * const cursor = setPageCursor(); // in the page
+ * pageCursor()?.point(1797000000); // in a graph
+ * ```
+ *
+ * @packageDocumentation
+ */
+import { getContext, setContext, untrack } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+
+const KEY = Symbol('vakr.page-cursor');
+
+/** Says what one graph shows at a moment. */
+export type Teller = (at: number) => string;
+
+/** The moment that every graph of a page marks. */
+export class PageCursor {
+	#pointed = $state<number | null>(null);
+	#pinned = $state<number | null>(null);
+	#tellers = new SvelteMap<string, Teller>();
+
+	/**
+	 * The moment marked now: the pointer's, else the slider's.
+	 *
+	 * @returns Unix seconds; null when nothing is marked.
+	 */
+	get at(): number | null {
+		return this.#pointed ?? this.#pinned;
+	}
+
+	/**
+	 * The moment that the slider holds.
+	 *
+	 * @returns Unix seconds; null when the slider is at the newest values.
+	 */
+	get pinned(): number | null {
+		return this.#pinned;
+	}
+
+	/**
+	 * Follow the pointer.
+	 *
+	 * @param at - Unix seconds; null once the pointer has left.
+	 */
+	point = (at: number | null): void => {
+		this.#pointed = at;
+	};
+
+	/**
+	 * Hold a moment, or let it go.
+	 *
+	 * @param at - Unix seconds; null goes back to the newest values.
+	 */
+	pin = (at: number | null): void => {
+		this.#pinned = at;
+	};
+
+	/**
+	 * Register the words of one graph. Call it in an `$effect` and return its answer.
+	 *
+	 * @param name - The graph's name, such as `Traffic`.
+	 * @param teller - Says what the graph shows at a moment.
+	 * @returns A function that takes the graph away again.
+	 */
+	tell = (name: string, teller: Teller): (() => void) => {
+		untrack(() => this.#tellers.set(name, teller));
+		return () => untrack(() => this.#tellers.delete(name));
+	};
+
+	/**
+	 * Say what every graph shows at a moment.
+	 *
+	 * @param at - Unix seconds.
+	 * @returns Such as `Traffic: Inbound (east) 131 Mbit/s. Errors: none`.
+	 */
+	words(at: number): string {
+		return [...this.#tellers].map(([name, teller]) => `${name}: ${teller(at)}`).join('. ');
+	}
+}
+
+/**
+ * Give the calling page one cursor for all its graphs.
+ *
+ * @returns The cursor.
+ */
+export function setPageCursor(): PageCursor {
+	return setContext(KEY, new PageCursor());
+}
+
+/**
+ * The cursor of the page around the calling component.
+ *
+ * @returns The cursor; undefined where the page has none.
+ */
+export function pageCursor(): PageCursor | undefined {
+	return getContext<PageCursor | undefined>(KEY);
+}
+
+/**
+ * Find the point nearest to a moment.
+ *
+ * @param times - Unix seconds, ascending.
+ * @param at - The moment.
+ * @returns Its index; -1 with no point.
+ */
+export function nearest(times: ArrayLike<number>, at: number): number {
+	let low = 0;
+	let high = times.length - 1;
+	if (high < 0) return -1;
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if ((times[middle] ?? 0) < at) low = middle + 1;
+		else high = middle;
+	}
+	const before = low - 1;
+	return before >= 0 && at - (times[before] ?? 0) <= (times[low] ?? 0) - at ? before : low;
+}

@@ -1,6 +1,7 @@
 <!--
 @component
-Edit a device (27.4, META-008, META-009, DB-003; admins only).
+Edit a device (27.4, META-008, META-009, DB-003; admins, and operators for the tags and the
+comment, E.56 #15).
 
 The form opens on the stored record and its version. A device
 `inventory.toml` manages is shown read-only, naming the file. After a
@@ -10,7 +11,7 @@ Retiring, the soft delete, asks for confirmation first.
 <script lang="ts">
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { canAnnotate, isAdmin } from '#lib/api/session.svelte.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import DeviceForm from '#lib/inventory/DeviceForm.svelte';
 	import OpenedForm from '#lib/inventory/OpenedForm.svelte';
@@ -30,8 +31,8 @@ Retiring, the soft delete, asks for confirmation first.
 <svelte:head><title>Edit {record.data?.name ?? 'device'} · vakr</title></svelte:head>
 
 <p><a href={deviceHref(id)}>← Back to the device</a></p>
-{#if !isAdmin()}
-	<p class="notice t-message t-attention">Only an admin can change devices.</p>
+{#if !canAnnotate()}
+	<p class="notice t-message t-attention">Only an admin or an operator can change devices.</p>
 {:else}
 	<PageStatus state={shown} label="Device">
 		{#snippet children(d)}
@@ -41,13 +42,14 @@ Retiring, the soft delete, asks for confirmation first.
 				{#snippet children(opened, reload, open)}
 					<DeviceForm
 						record={opened}
+						notesOnly={!isAdmin()}
 						onReload={reload}
 						onSaved={(answer) => {
 							saved = answer;
 							open(answer);
 						}}
 					/>
-					<RetireDevice record={d} onReload={reload} />
+					{#if isAdmin()}<RetireDevice record={d} onReload={reload} />{/if}
 				{/snippet}
 			</OpenedForm>
 		{/snippet}

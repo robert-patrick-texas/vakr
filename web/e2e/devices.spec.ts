@@ -102,7 +102,7 @@ test('META-016: the address that hirdir links to opens the device with that key'
 	await page.goto('/devices?hid=0193A8E2-6c1f-7a10-8b2c-3d4e5f001001');
 	await expect(page).toHaveURL(new RegExp(`/devices/${fixtures().devices['dist1']}$`));
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('dist1');
-	await expect(page.getByText('Example Ops')).toBeVisible();
+	await expect(page.getByTestId('organization')).toHaveText('Example Ops');
 	await page.goto('/devices?hid=0193a8e2-6c1f-7a10-8b2c-3d4e5f009999');
 	await expect(page.getByText('No device matches these filters.')).toBeVisible();
 	await expect(page.getByTestId('browsing')).toContainText('hirdir key 0193a8e2');

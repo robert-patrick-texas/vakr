@@ -180,6 +180,16 @@ export function canSetState(): boolean {
 }
 
 /**
+ * Tell whether the signed-in user may write the comment and the tags of a device or an interface
+ * (E.56 #15; the API checks again).
+ *
+ * @returns True for the operator and admin roles; false for a viewer and a kiosk display.
+ */
+export function canAnnotate(): boolean {
+	return canSetState();
+}
+
+/**
  * Tell whether the signed-in user may set the number that orders interfaces (E.49 #11; the API
  * checks again).
  *

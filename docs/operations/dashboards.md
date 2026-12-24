@@ -34,7 +34,7 @@ Every create, change, and delete is recorded in the audit log with the admin's n
 
 ## Pinning an interface from its page
 
-An interface's page has **Pin to dashboard** for admins. Choose a dashboard and select **Pin**: the interface joins the first pinned-interfaces widget with room, or a new one at the end. If someone saved that dashboard at the same moment, the page says so; pin it again.
+An interface's page has **Pin** for admins. It opens **Pin to dashboard**. Choose a dashboard and select **Pin** there: the interface joins the first pinned-interfaces widget with room, or a new one at the end. If someone saved that dashboard at the same moment, the page says so; pin it again.
 
 ## Widgets
 

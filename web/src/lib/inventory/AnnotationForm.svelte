@@ -1,6 +1,6 @@
 <!--
 @component
-The interface annotation form (META-007, META-011, META-013; admins only).
+The interface annotation form (META-007, META-011, META-013; admins, and operators for the notes).
 
 Interest, sticky, WAN circuit, the circuit's fields, capacity override, vakr
 tags, and comment, with the rules of an `[[interface_annotations]]` entry. A
@@ -10,7 +10,8 @@ description gives the interface, which are shown but not edited here. An
 interface `inventory.toml` governs (claimed) is shown read-only, each field
 saying which file manages it. A circuit from hirdir has no fields here, but a
 link to it (META-020). A change carries the version the form opened
-(DB-003); a peer node's refusal names its primary (MPOS-003).
+(DB-003); a peer node's refusal names its primary (MPOS-003). With
+`notesOnly` it has the comment and the tags alone, for an operator (E.58 #17).
 
 Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 -->
@@ -47,6 +48,8 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 		'overview',
 		'dashboard-view'
 	];
+	/** What an operator may write. */
+	const NOTE_FIELDS = ['tags', 'comment'];
 	const MAX_LENGTHS: Record<string, number> = { tags: 4096, enterprise_circuit_id: 100 };
 	const INPUT_MODES: Record<string, 'numeric' | 'decimal'> = {
 		down_mbps: 'decimal',
@@ -77,11 +80,13 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 
 	interface Props {
 		annotation: AnnotationOut;
+		/** The comment and the tags alone: all that the API takes from an operator (E.56 #15). */
+		notesOnly?: boolean;
 		onSaved: (answer: AnnotationOut) => void;
 		onReload: () => void;
 	}
 
-	const { annotation, onSaved, onReload }: Props = $props();
+	const { annotation, notesOnly = false, onSaved, onReload }: Props = $props();
 	// `OpenedForm` makes the form anew for each version it opens, so these are fixed.
 	// svelte-ignore state_referenced_locally
 	const a = annotation;
@@ -97,7 +102,8 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 				? `Not marked: ${TIERS[a.unmarked_interest]}, by a policy rule.`
 				: 'Not marked: Other.';
 	const owner = a.editable ? null : a.managed_by_source;
-	const shut = (field: string) => a.closed_fields.includes(field);
+	const shut = (field: string) =>
+		a.closed_fields.includes(field) || (notesOnly && !NOTE_FIELDS.includes(field));
 	const client = useQueryClient();
 	const local = $derived({
 		port_mbps: mbpsProblem(draft.port_mbps),
@@ -156,24 +162,30 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 			<code>vakr inventory apply</code> (META-008).
 		</p>
 	{/if}
-	{#if a.closed_fields.length > 0}
+	{#if a.closed_fields.length > 0 && !notesOnly}
 		<DecidedThere labels={['circuit', 'WAN circuit mark']} kind="circuit" hid={a.circuit_hid} />
 	{/if}
 	<fieldset disabled={owner !== null}>
 		<legend class="sr-only">Annotation fields</legend>
 		<div class="grid">
-			<FormField
-				id="ann-interest"
-				label="Interest"
-				note={unmarked}
-				problem={problem('interest')}
-				{owner}
-			>
-				<select id="ann-interest" aria-describedby="ann-interest-note" bind:value={draft.interest}>
-					<option value="">Not marked</option>
-					{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
-				</select>
-			</FormField>
+			{#if !shut('interest')}
+				<FormField
+					id="ann-interest"
+					label="Interest"
+					note={unmarked}
+					problem={problem('interest')}
+					{owner}
+				>
+					<select
+						id="ann-interest"
+						aria-describedby="ann-interest-note"
+						bind:value={draft.interest}
+					>
+						<option value="">Not marked</option>
+						{#each TIER_VALUES as tier (tier)}<option value={tier}>{TIERS[tier]}</option>{/each}
+					</select>
+				</FormField>
+			{/if}
 			{#each FLAGS.filter(([f]) => !shut(f)) as [field, label, note] (field)}
 				<FormField id="ann-{field}" {label} {note} problem={problem(field)} {owner}>
 					<input

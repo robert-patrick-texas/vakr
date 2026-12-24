@@ -1,97 +1,251 @@
 /**
- * uPlot options for the latency graph: median line, loss bars, optional median envelope
- * (12.6, ICMP-009; ADR-035 #8).
+ * uPlot options for the delay graph: for each collector a median line, its loss as bars, and its
+ * range (12.6, ICMP-009, MPOS-008; ADR-035 #8; Appendix E.58 #5, #6, #14).
  *
  * The smoke (every probe's RTT) is painted by a draw hook rather than a
  * series, so it never appears as a line and the legend stays short; the
  * RTT scale is widened to include the highest probe. Loss uses its own
- * 0–100 % scale on the right. Only `src/lib/charts/` imports uPlot.
+ * 0–100 % scale on the right. The first collector's line is solid and the second's dashed; with
+ * two, their loss bars stand side by side, and the second's are hollow. Only `src/lib/charts/`
+ * imports uPlot.
  *
  * @packageDocumentation
  */
 import uPlot from 'uplot';
 import type { Unit } from '#lib/api/types.ts';
 import { formatInstant } from '#lib/format/time.ts';
+import type { LatencyData } from './latency.ts';
+import { pageGraph } from './page-graph.ts';
+import { LOSS_AXIS, PLOT_LEFT } from './plot-area.ts';
 import { formatValue } from './series.ts';
-import { timeAxis, withAlpha, zonedDate, type Palette } from './uplot-options.ts';
+import {
+	POSITION_DASH,
+	timeAxis,
+	withAlpha,
+	zonedDate,
+	type ChartOptions,
+	type Palette
+} from './uplot-options.ts';
 
-/** What the latency options depend on. */
-export interface LatencyOptionInput {
+/** How the delay is drawn: the median alone, or with its range. */
+export type DelayDrawing = 'line' | 'range';
+
+/** One collector's part of the graph. */
+export interface DelayPart {
 	position: string;
+	data: LatencyData;
+	/** The range is the band between the lowest and the highest median; false: every probe. */
+	envelope: boolean;
+}
+
+/** What the options depend on. */
+export interface LatencyOptionInput {
+	parts: DelayPart[];
+	drawing: DelayDrawing;
 	rtt: Unit;
 	zone: string;
 	palette: Palette;
 	height: number;
-	envelope: boolean;
-	smokeMax: number;
-	smoke: (u: uPlot) => void;
+	span: [number, number];
 }
 
 /**
- * The series after the time column: median, loss, and the envelope bounds when used.
+ * Tell whether a collector's part draws the band of medians.
  *
  * @param input - The chart's inputs.
+ * @param part - The collector.
+ * @returns True for a long window drawn with its range.
+ */
+const banded = (input: LatencyOptionInput, part: DelayPart) =>
+	input.drawing === 'range' && part.envelope;
+
+/**
+ * The colour and the dash of a collector's line.
+ *
+ * @param input - The chart's inputs.
+ * @param index - The collector's place in the answer.
+ * @returns Its stroke and dash.
+ */
+function lineOf(input: LatencyOptionInput, index: number): { stroke: string; dash: number[] } {
+	const { delay, muted } = input.palette;
+	return {
+		stroke: delay[index % delay.length] ?? muted,
+		dash: index === 0 ? [] : (POSITION_DASH[index + 1] ?? [7, 4])
+	};
+}
+
+/**
+ * The series of one collector: median, loss, and the edges of its band when there is one.
+ *
+ * @param input - The chart's inputs.
+ * @param part - The collector.
+ * @param index - Its place in the answer.
  * @returns uPlot series options.
  */
-function latencySeries(input: LatencyOptionInput): uPlot.Series[] {
-	const { palette, rtt } = input;
-	const bounds: uPlot.Series[] = input.envelope
-		? [
-				{ label: 'Lowest median', stroke: palette.muted, width: 1, dash: [3, 3], spanGaps: false },
-				{ label: 'Highest median', stroke: palette.muted, width: 1, dash: [3, 3], spanGaps: false }
-			]
-		: [];
+function partSeries(input: LatencyOptionInput, part: DelayPart, index: number): uPlot.Series[] {
+	const { palette, rtt, parts } = input;
+	const { stroke, dash } = lineOf(input, index);
+	const beside = parts.length > 1;
+	const edge = {
+		stroke: withAlpha(stroke, 0.5),
+		width: 1,
+		spanGaps: false,
+		points: { show: false }
+	};
+	const { low, high } = part.data;
+	// The median, with its range after it: one entry of the legend for both.
+	const words = (v: number | null, i: number | null) => {
+		const median = formatValue(v, rtt.display);
+		if (!banded(input, part) || i === null || low[i] == null || high[i] == null) return median;
+		return `${median}, ${formatValue(low[i], '').trim()} to ${formatValue(high[i], '').trim()}`;
+	};
 	return [
 		{
-			label: `Median RTT (${input.position})`,
-			stroke: palette.inbound,
+			label: `Median (${part.position})`,
+			stroke,
+			dash,
 			width: 2,
 			spanGaps: false,
-			value: (_u, v) => formatValue(v, rtt.display)
+			value: (_u, v, _series, i) => words(v, i)
 		},
 		{
-			label: 'Loss (bars, right axis)',
+			label: `Loss (${part.position})`,
 			scale: 'loss',
-			stroke: palette.outbound,
-			fill: withAlpha(palette.outbound, 0.35),
+			stroke: index === 0 ? withAlpha(palette.loss, 0.7) : palette.loss,
+			fill: index === 0 ? withAlpha(palette.loss, 0.7) : undefined,
 			width: 1,
-			paths: uPlot.paths.bars?.({ size: [0.7, 10] }),
+			paths: uPlot.paths.bars?.({
+				size: [beside ? 0.4 : 0.7, 10, 2],
+				align: beside ? (index === 0 ? -1 : 1) : 0
+			}),
 			points: { show: false },
 			value: (_u, v) => formatValue(v, '%')
 		},
-		...bounds
+		// The edges of the band. The median's words speak for them in the legend.
+		...(banded(input, part)
+			? [
+					{ ...edge, label: 'Lowest median', class: 'u-quiet' },
+					{ ...edge, label: 'Highest median', class: 'u-quiet' }
+				]
+			: [])
 	];
 }
 
 /**
- * Build the latency chart's options.
+ * The columns of the chart, in the order of its series.
+ *
+ * @param input - The chart's inputs.
+ * @param xs - The time axis that the collectors share.
+ * @returns uPlot's data.
+ */
+export function delayColumns(input: LatencyOptionInput, xs: number[]): uPlot.AlignedData {
+	const columns = input.parts.flatMap((part) => {
+		const { median, loss, low, high } = part.data;
+		return banded(input, part) ? [median, loss, low, high] : [median, loss];
+	});
+	return [xs, ...columns] as uPlot.AlignedData;
+}
+
+/**
+ * Paint every probe's round-trip time as a dot, in its collector's colour.
+ *
+ * @param input - The chart's inputs.
+ * @returns A `drawClear` hook.
+ */
+function smokeHook(input: LatencyOptionInput): (u: uPlot) => void {
+	return (u) => {
+		const { ctx } = u;
+		const r = 1.6 * devicePixelRatio;
+		ctx.save();
+		input.parts.forEach((part, index) => {
+			if (part.envelope) return;
+			ctx.fillStyle =
+				input.parts.length > 1 ? withAlpha(lineOf(input, index).stroke, 0.35) : input.palette.smoke;
+			part.data.smoke.forEach((rtts, i) => {
+				const x = u.valToPos(part.data.xs[i] ?? 0, 'x', true);
+				for (const v of rtts) {
+					ctx.beginPath();
+					ctx.arc(x, u.valToPos(v, 'y', true), r, 0, 2 * Math.PI);
+					ctx.fill();
+				}
+			});
+		});
+		ctx.restore();
+	};
+}
+
+/**
+ * The axes: time, the delay at the left, and the loss in percent at the right.
+ *
+ * @param input - The chart's inputs.
+ * @returns uPlot axes.
+ */
+function delayAxes(input: LatencyOptionInput): uPlot.Axis[] {
+	const { palette, zone } = input;
+	return [
+		timeAxis(palette, zone),
+		{ stroke: palette.muted, grid: { stroke: palette.grid, width: 1 }, size: PLOT_LEFT },
+		{
+			scale: 'loss',
+			side: 1,
+			stroke: palette.muted,
+			grid: { show: false },
+			size: LOSS_AXIS,
+			values: (_u, splits) => splits.map((v) => `${v}%`)
+		}
+	];
+}
+
+/**
+ * The fill between the lowest and the highest median of each collector that has them.
+ *
+ * @param input - The chart's inputs.
+ * @param series - The series of each collector.
+ * @returns uPlot bands.
+ */
+function delayBands(input: LatencyOptionInput, series: uPlot.Series[][]): uPlot.Band[] {
+	let first = 1; // after the time column
+	return input.parts.flatMap((part, index): uPlot.Band[] => {
+		const low = first + 2;
+		first += series[index]?.length ?? 0;
+		if (!banded(input, part)) return [];
+		return [{ series: [low + 1, low], fill: withAlpha(lineOf(input, index).stroke, 0.18) }];
+	});
+}
+
+/**
+ * Build the delay graph's options.
  *
  * @param input - The chart's inputs.
  * @returns Options without width.
  */
-export function latencyOptions(input: LatencyOptionInput): Omit<uPlot.Options, 'width'> {
-	const { palette, zone } = input;
-	const grid = { stroke: palette.grid, width: 1 };
+export function latencyOptions(input: LatencyOptionInput): ChartOptions {
+	const { zone, parts } = input;
+	const common = pageGraph(input.span, 0);
+	// The smoke is painted by a hook, not a series, so the scale must include it explicitly.
+	const probes = input.drawing === 'range' ? parts.flatMap((p) => p.data.smoke.flat()) : [];
+	const highest = probes.reduce((most, v) => Math.max(most, v), 0);
+	const series = parts.map((part, index) => partSeries(input, part, index));
 	return {
 		height: input.height,
 		tzDate: zonedDate(zone),
 		legend: { show: true, live: true },
-		cursor: { drag: { x: false, y: false } },
+		padding: common.padding,
+		cursor: common.cursor,
 		scales: {
-			x: { time: true },
-			y: { range: (_u, _min, max) => [0, Math.max(max ?? 0, input.smokeMax) * 1.1 || 1] },
+			x: common.x,
+			y: { range: (_u, _min, max) => [0, Math.max(max ?? 0, highest) * 1.1 || 1] },
 			loss: { range: [0, 100] }
 		},
-		axes: [
-			timeAxis(palette, zone),
-			{ label: `RTT (${input.rtt.display})`, stroke: palette.muted, grid, size: 60 },
-			{ label: 'Loss %', scale: 'loss', side: 1, stroke: palette.muted, grid: { show: false } }
-		],
+		axes: delayAxes(input),
 		series: [
-			{ value: (_u, v) => (v === null ? '—' : formatInstant(new Date(v * 1000), zone)) },
-			...latencySeries(input)
+			{
+				class: 'u-quiet',
+				value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone))
+			},
+			...series.flat()
 		],
-		bands: input.envelope ? [{ series: [4, 3], fill: withAlpha(palette.inbound, 0.15) }] : [],
-		hooks: { drawClear: input.envelope ? [] : [input.smoke] }
+		bands: delayBands(input, series),
+		hooks: { drawClear: input.drawing === 'range' ? [smokeHook(input)] : [] }
 	};
 }

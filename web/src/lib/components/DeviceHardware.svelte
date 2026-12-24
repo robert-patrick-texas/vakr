@@ -2,7 +2,8 @@
 @component
 A device's hardware on its page (ADR-038, META-001, DISC-008): what the device reports beside
 what hirdir declares, each difference marked, a stack's members and stack ports as tables, and
-the changes (E.46 #64). The system group is in the page's Summary (E.55 #18). A missing value
+the changes (E.46 #64). They are two parts of the page that open, and the first says how many
+differences there are (E.58 #3). The system group is in **All facts** (E.55 #18). A missing value
 shows "—" and a short reason, never an empty cell. A stack port is named by the interface that
 has its ifIndex in the last discovery, for display only, else "ifIndex N" (E.46 #65).
 
@@ -13,6 +14,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	import type { HardwareView, MissingReason } from '#lib/api/types.ts';
 	import { hardwareQuery, newestRead } from '#lib/query/reads.ts';
 	import HardwareChanges from './HardwareChanges.svelte';
+	import OpenPart from './OpenPart.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
 	interface Props {
@@ -56,6 +58,22 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	 */
 	function differs(v: HardwareView, field: string, member: number | null): string | null {
 		return v.differences.find((d) => d.field === field && d.member === member)?.declared ?? null;
+	}
+
+	/**
+	 * Say in a few words what the part holds, so that nobody opens it to find nothing.
+	 *
+	 * @param v - The answer.
+	 * @returns Such as `1 difference to hirdir`.
+	 */
+	function summary(v: HardwareView): string {
+		const n = v.differences.length;
+		if (n > 0)
+			return `${n} ${n === 1 ? 'difference' : 'differences'} to ${v.source ?? 'its source'}`;
+		const model = label(v.model.model_name, v.model.pid) ?? v.identity.pid;
+		return [model ?? 'not read yet', v.source ? `no difference to ${v.source}` : null]
+			.filter(Boolean)
+			.join(', ');
 	}
 
 	/**
@@ -122,8 +140,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 
 {#if hw.data}
 	{const v = $derived(hw.data)}
-	<section class="card t-panel" aria-labelledby="hardware-h" data-testid="hardware">
-		<h2 id="hardware-h">Hardware</h2>
+	<OpenPart title="Hardware" testid="hardware" note={summary(v)}>
 		<div class="table-wrap">
 			<table class="density-compact" data-testid="hardware-compare">
 				<caption class="sr-only">
@@ -214,11 +231,10 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 				</table>
 			</div>
 		{/if}
-
-		{#key deviceId}
-			<HardwareChanges {deviceId} newest={newestRead(v.reads)} {zone} />
-		{/key}
-	</section>
+	</OpenPart>
+	{#key deviceId}
+		<HardwareChanges {deviceId} newest={newestRead(v.reads)} {zone} />
+	{/key}
 {/if}
 
 <style>

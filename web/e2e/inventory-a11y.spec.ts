@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openForm, settled, signIn, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -30,6 +30,7 @@ for (const scheme of ['light', 'dark'] as const) {
 			`/sites/${fx.sites['Frankfurt']}/edit`]) {
 			await page.goto(path);
 			await settled(page);
+			if (path.startsWith('/interfaces/')) await openForm(page);
 			await scan(path);
 		} // prettier-ignore
 		// Problems beside their fields, and a selection with the bulk bar active.
@@ -63,6 +64,7 @@ test('UI-011: the inventory forms fit a screen of 320 px (WCAG 1.4.10)', async (
 		`/sites/${fx.sites['Austin']}/edit`, `/interfaces/${fx.interfaces['core1/Gi0/0/1']}`]) {
 		await page.goto(path);
 		await settled(page);
+		if (path.startsWith('/interfaces/')) await openForm(page);
 		for (const field of await page.locator('form.inventory-form :is(input, select, textarea)').all()) {
 			const box = await field.boundingBox();
 			expect(box && box.x + box.width, `${path} ${await field.getAttribute('id')}`).toBeLessThanOrEqual(320);
@@ -94,6 +96,7 @@ for (const scheme of ['light', 'dark'] as const) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}`);
 			await settled(page);
+			await openForm(page);
 			const down = page.getByLabel('Download rate, in');
 			await down.focus();
 			await page.keyboard.press('ControlOrMeta+a');

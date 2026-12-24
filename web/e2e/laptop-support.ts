@@ -84,3 +84,50 @@ export async function allCollectorsWell(page: Page): Promise<void> {
 		return route.fulfill({ response: answer, json });
 	});
 }
+
+/** A series of an answer, as far as `twoCollectors` changes it. */
+interface Told {
+	label: string;
+	position: string;
+	metric: string;
+	points: { t: string; value: number | null; low: number | null; high: number | null }[];
+}
+
+/**
+ * Give the silent collector `west` the readings of `east`, slower by six tenths and seven seconds
+ * later, so that a device has two collectors with data (MPOS-008).
+ *
+ * @param page - The page, before it opens.
+ */
+export async function twoCollectors(page: Page): Promise<void> {
+	const late = (t: string) => new Date(Date.parse(t) + 7000).toISOString();
+	await page.route('**/history/reachability?**', async (route) => {
+		const answer = await route.fetch();
+		const json = await answer.json();
+		const [east, west] = json.positions;
+		const slower = (series: Told): Told => ({
+			...series,
+			label: series.label.replace('east', 'west'),
+			position: 'west',
+			points: series.points.map((p) => {
+				const by = (v: number | null) =>
+					v === null || series.metric === 'loss_pct' ? v : Math.round(v * 1.6);
+				return { ...p, t: late(p.t), value: by(p.value), low: by(p.low), high: by(p.high) };
+			})
+		});
+		json.positions[1] = {
+			...east,
+			collector_id: west.collector_id,
+			position: 'west',
+			median: slower(east.median),
+			loss: slower(east.loss),
+			jitter: slower(east.jitter),
+			probes: east.probes.map((p: { t: string; rtts_us: (number | null)[] }) => ({
+				...p,
+				t: late(p.t),
+				rtts_us: p.rtts_us.map((r) => (r === null ? null : Math.round(r * 1.6)))
+			}))
+		};
+		return route.fulfill({ response: answer, json });
+	});
+}

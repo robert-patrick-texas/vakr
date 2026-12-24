@@ -1,0 +1,103 @@
+/**
+ * What the graphs of one page share: the cursor's moment, each series' own sample, the plot's
+ * place, the steps of colour, and the largest use (UI-010, MPOS-008; Appendix E.58 #6, #12, #13).
+ *
+ * @packageDocumentation
+ */
+import { describe, expect, it } from 'vitest';
+import type { GraphView, PositionLatency } from '#lib/api/types.ts';
+import { PageCursor, nearest } from '#lib/state/page-cursor.svelte.ts';
+import { nearestSample } from './page-graph.ts';
+import { peakUse } from './peak.ts';
+import { placeOf } from './plot-area.ts';
+import { delayCells, shadeOf, shadeScale } from './shades.ts';
+
+const T = (second: number) => new Date(second * 1000).toISOString();
+
+describe('E.58 #13: one cursor for a page', () => {
+	it('follows the pointer, then goes back to what the slider holds', () => {
+		const cursor = new PageCursor();
+		expect(cursor.at).toBeNull();
+		cursor.pin(100);
+		cursor.point(140);
+		expect([cursor.at, cursor.pinned]).toEqual([140, 100]);
+		cursor.point(null);
+		expect(cursor.at).toBe(100);
+		cursor.pin(null);
+		expect(cursor.at).toBeNull();
+	});
+
+	it('says every graph at a moment, and no graph that has gone', () => {
+		const cursor = new PageCursor();
+		cursor.tell('Traffic', (at) => `${at} in`);
+		const gone = cursor.tell('Errors', () => 'none');
+		expect(cursor.words(5)).toBe('Traffic: 5 in. Errors: none');
+		gone();
+		expect(cursor.words(5)).toBe('Traffic: 5 in');
+	});
+
+	it('finds the nearest point', () => {
+		const times = [10, 20, 30];
+		expect([0, 14, 16, 25, 99].map((at) => nearest(times, at))).toEqual([0, 0, 1, 1, 2]);
+		expect(nearest([], 5)).toBe(-1);
+	});
+
+	it("takes a series' own sample near by, and keeps a gap a gap", () => {
+		const data = [
+			[1, 2, 3, 4],
+			[5, undefined, null, undefined]
+		] as never;
+		expect([0, 1, 2, 3].map((i) => nearestSample({ data }, 1, i))).toEqual([0, 0, 2, 2]);
+	});
+
+	it('places a moment in the window, and nowhere outside it', () => {
+		expect(placeOf(25, [0, 100])).toBe('25.000%');
+		expect([placeOf(101, [0, 100]), placeOf(null, [0, 100])]).toEqual([null, null]);
+	});
+});
+
+describe('E.58 #6: steps of colour', () => {
+	const row = (values: (number | null)[]) =>
+		({
+			median: { points: values.map((value, i) => ({ t: T(i * 10), value, flags: [] })) }
+		}) as unknown as PositionLatency;
+	const MS = { base: 'us', display: 'ms', divisor: 1000 };
+
+	it('has no value where nothing was measured, never a low one', () => {
+		const cells = delayCells(row([1000, null, 3000]), MS, [0, 30]);
+		expect(cells.map((c) => c.value)).toEqual([1, null, 3]);
+		expect(shadeScale([cells])).toEqual([1, 3]);
+		expect(shadeScale([delayCells(row([null]), MS, [0, 10])])).toBeNull();
+	});
+
+	it('runs from the lowest to the highest value', () => {
+		expect([1, 1.9, 5, 11].map((v) => shadeOf(v, [1, 11]))).toEqual([1, 1, 3, 5]);
+		expect(shadeOf(4, [4, 4])).toBe(1);
+	});
+});
+
+describe('E.58 #12: the largest use', () => {
+	const view = (inbound: (number | null)[], outbound: (number | null)[], bucket: number | null) =>
+		({
+			available: true,
+			series: [inbound, outbound].map((values, i) => ({
+				metric: i === 0 ? 'in_util' : 'out_util',
+				resolutions: [{ bucket_seconds: bucket }],
+				points: values.map((value, at) => ({ t: T(at), value }))
+			}))
+		}) as unknown as GraphView;
+
+	it('names the direction, the time and the bucket', () => {
+		expect(peakUse(view([10, 60], [null, 82], 120))).toEqual({
+			value: 82,
+			at: T(1),
+			direction: 'out',
+			bucket: 120
+		});
+	});
+
+	it('is nothing without a value, and not 0', () => {
+		expect(peakUse(view([null], [null], null))).toBeNull();
+		expect(peakUse(undefined)).toBeNull();
+	});
+});

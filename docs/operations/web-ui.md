@@ -5,6 +5,8 @@ vakr's web UI shows devices, interfaces, graphs, rankings, and vakr's own health
 - [Signing in and out](#signing-in-and-out)
 - [Pages](#pages)
 - [What the page states mean](#what-the-page-states-mean)
+- [The page of one device](#the-page-of-one-device)
+- [The page of one interface](#the-page-of-one-interface)
 - [Graphs](#graphs)
 - [Themes](#themes)
 - [Keyboard and screen readers](#keyboard-and-screen-readers)
@@ -33,11 +35,11 @@ The bar at the top has every section, a search box, your name and role, the rele
 |---|---|---|
 | Overview | `/` | Device counts by state and evidence freshness, collector and database health, high-priority interfaces, WAN circuits, top utilization and top errors for 15 minutes to 24 hours, recent events, and quick filters by carrier, region, site, tag, and group. Retired sites, regions and circuits are not offered there. |
 | Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Filter by status, freshness, region, site, tag, group, collector, carrier, and admin state, and by operator where hirdir has given one; sort by state, name, site, or age; choose the page size and compact rows. **Show hardware** adds the vendor, PID and serial number that each device reports, and the model that vakr finds in hirdir's catalog ([hardware](#a-devices-hardware)); it is off at first. A model's name links to the list of the devices of that model. The list reads the catalog at most every 5 minutes, so a new catalog shows there within that time. The filters stay in the address, so you can bookmark or share a view. |
-| A device | `/devices/<uuid>` | The header (state, address, site, tags, admin state, collector and last poll, each position's own verdict), every fact vakr has (ICMP, latency, jitter, SNMP, `sysUpTime` with its disclaimer, intervals, the system name, description, object ID, contact and location that discovery stored, comment), its [hardware](#a-devices-hardware), the reachability graph, the interfaces, and open identity reviews. **Table** lists the Primary interfaces in full, High priority ones first, the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**), and the [Ignored](policies.md#ignored-interfaces) ones on request (25 per page), each with its [`ifIndex`](#a-devices-interfaces); **Graphs** shows a [small traffic graph](#small-interface-graphs) per interface, 12 per page, and none for an Ignored one. |
+| A device | `/devices/<uuid>` | The [state, the figures, the ping strips and the delay graph](#the-page-of-one-device) first, then the interfaces, then the rest in parts that open. **Table** lists the Primary interfaces in full, High priority ones first, the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**), and the [Ignored](policies.md#ignored-interfaces) ones on request (25 per page), each with its [`ifIndex`](#a-devices-interfaces); **Graphs** shows a [small traffic graph](#small-interface-graphs) per interface, 12 per page, and none for an Ignored one. |
 | Add a device | `/devices/new` | The device form (admins): name, poll address, site, SNMP credential name, tags, groups, admin state, intervals, reachability, address family, and comment. **Several devices** adds a list of names and addresses at once. See [adding and changing devices](#adding-and-changing-devices). |
-| Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). |
+| Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). An operator has the tags and the comment alone. |
 | Interfaces | `/interfaces` | Every interface, High priority first, then Primary, with state, lifecycle, rates, utilization, packets, errors, capacity, addresses, and age. Filter by region, site, tag, group, carrier, WAN, interest, lifecycle, **Only not yet classified**, and the collector whose values are shown. Admins can select interfaces and tag them at once. |
-| An interface | `/interfaces/<uuid>` | Identity and circuit metadata, its classification (tier, flags, vakr tags and description tags, and whether it is still not yet classified), current values, traffic, utilization, packets, and errors over a chosen range, the admin/oper state timeline, and the identity history with earlier `ifIndex` values. Admins can change the annotation there. |
+| An interface | `/interfaces/<uuid>` | The [state of the port, the figures and the graphs](#the-page-of-one-interface) first: traffic, use, errors and packets over a chosen range, and the admin/oper state timeline. Then, in parts that open, the numbers of all graphs, identity and circuit metadata, current values, its classification, and the identity history with earlier `ifIndex` values. **Edit** opens the form of the annotation there; an operator has the tags and the comment alone. |
 | Sites | `/sites` | Regions as a tree with the sites in each, sites in no region apart, and tags, groups, carriers, and admin states. Each leads to the matching devices or interfaces. A site with no code says **No code**. |
 | Dashboards | `/dashboards` | The built-in dashboards (overview, rankings, high priority, WAN circuits) and the custom dashboards admins define ([dashboards](dashboards.md)). |
 | Rankings | `/rankings` | Top utilization (p95 of the window against capacity) and top errors, 10 to 100 rows, with coverage per row, interfaces left out and why, and CSV/JSON downloads. Errors per million packets read "under 0.01" when they are very few; "0" means none. |
@@ -66,18 +68,73 @@ Every page says what it knows and what it does not. Colour always comes with an 
 
 Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ Down), amber for degraded or unknown (▲ Packet loss, ? Unknown), green for healthy and fresh (✔ OK), and gray for administratively offline (○ Disabled). No icon is used for two colours, so the states read in grayscale.
 
+## The page of one device
+
+The page opens with what you came for. It fits the first window of a laptop.
+
+1. **The name and the state.** A device that is down says since when, and when it last answered. Where vakr doesn't know, it says "not known". The buttons stand beside the name: **Set state**, **Discover now**, **Edit**, and **Open in hirdir** for a device that hirdir manages.
+2. **One line of facts:** the organization, the address, the site and the region (links to their devices), the tags and the comment.
+3. **The figures:** loss, delay, jitter, SNMP, how long the SNMP agent has run, and the interfaces that are up. Each names the collector that measured it, or says why there is no value.
+4. **The ping strips,** one for each collector:
+
+| On the strip | Means |
+|---|---|
+| Green | Every probe was answered |
+| Amber, half as high | Some probes were lost |
+| Red, crossed | No probe was answered |
+| A dashed edge | The device was in maintenance |
+| Hatched | Nothing was measured. This is not "no answer" |
+
+   The line above the strips names the newest stretch that was not answered. A collector with no reading at all has its words there and no strip.
+
+5. **The delay graph,** with a line for each collector: the first solid, the second dashed. vakr never joins them. The bars are lost probes, on the axis at the right.
+
+**Show delay as** changes the drawing. Your browser keeps the choice, and nothing is sent to vakr.
+
+| Choice | Shows |
+|---|---|
+| **Line** | The median and the loss |
+| **Line and range** | Also every probe as a dot, or in a long window the band from the lowest to the highest median |
+| **Colour** | A row of cells for each collector, with more colour where it is slower. The scale runs from the lowest to the highest delay in the window |
+
+Below the interfaces are parts that open. The line of a closed part says what is in it.
+
+| Part | Holds |
+|---|---|
+| **About these graphs** | How to read them, how many polls lost a probe, the table of numbers, the quality markers, **CSV** and **JSON** |
+| **All facts** | Every fact that vakr has: ICMP, delay, SNMP, `sysUpTime` with its disclaimer, intervals, and the system name, description, object ID, contact and location that discovery stored. Also each collector's own verdict, and who manages the device |
+| **Hardware** and **Hardware changes** | [What the device reports](#a-devices-hardware), beside what hirdir declares |
+| **Rediscovery** | What **Discover now** does, and how the last one ended (operators and admins) |
+| **Identity reviews** | How many interfaces wait for an admin's decision |
+
+## The page of one interface
+
+1. **The name and the state of the port,** in one word: **Up**, **Down**, **Admin down** (a person shut it) or **Unknown**. Beside it stands the pair that the device reports, such as "up/down". A port that is down says since when, and when the last traffic passed. On a port that somebody watches (High priority, Primary, sticky, or a WAN circuit) the colour says how long ago that was: red up to 1 hour, orange up to 24 hours, amber up to 10 days, gray after that. Another port that is down has no colour.
+2. **One line:** the carrier, the circuit IDs, the tags and the comment.
+3. **The figures:** the traffic in and out with its share of the capacity, the largest use in the window with its time, the errors, the packets, and the age of the reading.
+4. **The graphs.** **View** has two choices. **Three graphs** shows the traffic at full width, with the use and the errors side by side. **One graph** has a switch between traffic and use, then the errors. The address holds the view, so a link shows what you see. Your browser keeps your last choice.
+5. **Packets** and the **State timeline** follow.
+
+Below are parts that open: **Numbers of these graphs** (one table for all graphs, the quality markers once, and the downloads), **Identity and circuit**, **Current values**, **Classification** and **Identity history**.
+
+- **Edit** opens the form on the page. An admin has every field, an operator the tags and the comment.
+- **Pin** adds the interface to a [dashboard](dashboards.md) (admins).
+- **Dropped packets.** The errors graph shows them beside the errors where vakr has them. Otherwise it says that vakr counts errors, not dropped packets. A full circuit drops packets without one error.
+
 ## Graphs
 
 Graphs follow blueprint 12.6:
 
 - **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the master time zone. The range stays in the address.
-- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named under each graph, or once above a group of small graphs, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
-- **Resolution.** Under each graph: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
+- **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named with the numbers of the graphs, or once above a group of small graphs, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
+- **Resolution.** With the numbers of the graphs: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
-- **Latency.** One graph per collector position: every probe's round-trip time as a dot (the "smoke"), the median as a line that breaks where all probes were lost, and loss as bars against the right-hand axis. Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
+- **Latency.** One graph with a line for each collector: the median, which breaks where all probes were lost, and the loss as bars against the right-hand axis. With **Line and range**, every probe's round-trip time is a dot (the "smoke"). Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
 - **Capacity.** On traffic graphs, the **Show … capacity** box draws the capacity line, or one line for each direction when they differ. Each line's label names its direction, its rate, and where the rate comes from.
-- **Exact values.** Under each graph a table gives the last, minimum, mean, and maximum of each series, and how many points were missing. The **Read values point by point** slider moves the cursor along the graph with the keyboard and reads out the time and every value.
+- **One cursor for the page.** Point at a graph, a ping strip or the state timeline: the same moment is marked in all of them, and each legend shows its values there. With nothing marked, the legends show the newest values.
+- **The slider.** **Read values point by point**, under the range, holds a moment in every graph. A screen reader hears the time and the values of all graphs. **Now** lets the moment go. The bar with the range and the slider stays in sight as you scroll.
+- **Exact values.** One table for the page gives the last, minimum, mean, and maximum of each series, and how many points were missing. It is in **About these graphs** on a device's page and in **Numbers of these graphs** on an interface's page.
 - **Downloads.** **CSV** and **JSON** download the same window from the API (at most 20,000 rows and 4 MiB).
 - **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment.
 - **Pictures.** Right-click a graph and choose your browser's **Save image as** or **Copy image**. The picture holds the drawing alone, not the interface's name, the time range, or the legend. Edge's **Visual Search** sends the picture to Microsoft.
@@ -116,7 +173,8 @@ A theme changes how the pages look: the colours, the type and the corners. It ne
 - **Tab** reaches every control, and the focused one is outlined. The first **Tab** reaches **Skip to content**.
 - Table headers that sort are buttons: **Enter** sorts, the header says its order to screen readers, and the change is announced ("Sorted by Name, A to Z").
 - Graph ranges are a group of buttons; the chosen one is marked pressed.
-- Each graph has a text description, a table of exact values, and the point-by-point slider.
+- Each graph has a text description. One slider reads all graphs of a page point by point, and one table has the exact values.
+- A part that opens is a heading: **Enter** opens and closes it.
 - On a narrow screen, such as a phone, no page scrolls sideways. A table wider than the screen scrolls in its own box, which **Tab** reaches and the arrow keys scroll.
 - After a save, a retirement, or a change to many devices or interfaces, the focus goes to the message that says what happened, or to the next control. It never falls back to the top of the page.
 - The theme button says what is chosen ("Theme: Texas"). **Down arrow** opens its menu, the arrow keys move in it, **Enter** chooses, and **Escape** closes it.
@@ -139,13 +197,13 @@ A refresh replaces values in place: the page does not flash, the keyboard focus 
 
 ## Who sees what
 
-Viewers and kiosk displays see every page. Operators also see the selection boxes, **Set state** and **Discover now** on the device list, the **State** box's controls on each device's page ([device states](inventory.md#device-states)), and **Discover now** on each device's page. **Discover now** asks the collector to walk the devices now; each device's page shows the result when the collector has finished ([inventory](inventory.md#rediscovering-a-device-now)). While the request waits for a collector, **Cancel** beside it takes it back; a discovery that runs is never stopped. On the list, it asks for every selected device, at most 500, all or none: a refusal names each device and its reason, and nothing is queued. Admins also see **Admin**, the health checks on the **Health** page, **Add a device** and **Edit device**, **Add a site**, **Add a region** and the **Edit** link of each site and region, the selection boxes and **Change selected devices** on the device list, the annotation form on each interface's page, the selection boxes and **Tag selected interfaces** on the interface list, the selection boxes and **Change selected interfaces** on each device's page, and the decision buttons on identity reviews. vakr-api checks every request itself; hiding a button is not the control ([API: who may do what](api.md#who-may-do-what)).
+Viewers and kiosk displays see every page. Operators also see the selection boxes, **Set state** and **Discover now** on the device list, **Set state** ([device states](inventory.md#device-states)) and **Discover now** on each device's page, and **Edit** on the page of a device and of an interface, with the tags and the comment alone. **Discover now** asks the collector to walk the devices now; each device's page shows the result when the collector has finished ([inventory](inventory.md#rediscovering-a-device-now)). While the request waits for a collector, **Cancel** beside it takes it back; a discovery that runs is never stopped. On the list, it asks for every selected device, at most 500, all or none: a refusal names each device and its reason, and nothing is queued. Admins also see **Admin**, the health checks on the **Health** page, **Add a device** and **Edit**, **Add a site**, **Add a region** and the **Edit** link of each site and region, the selection boxes and **Change selected devices** on the device list, every field of the annotation form and **Pin** on each interface's page, the selection boxes and **Tag selected interfaces** on the interface list, the selection boxes and **Change selected interfaces** on each device's page, and the decision buttons on identity reviews. vakr-api checks every request itself; hiding a button is not the control ([API: who may do what](api.md#who-may-do-what)).
 
 To answer an identity review, an admin chooses **It is \<interface\>** (the row is that interface, and its history continues) or **It is a new interface**, then confirms. The decision is recorded with the admin's name in the identity history and the audit log.
 
 ## Adding and changing devices
 
-An admin adds a device with **Devices** → **Add a device**, and changes or retires one with **Edit device** on its page. The fields are those of a `[[devices]]` entry in `inventory.toml`, and vakr applies the same checks ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)). A problem is shown beside its field, with the word "Problem" and the field marked invalid, and the summary above the buttons, "Correct the marked fields.", takes the keyboard focus so a screen reader reads it first. After a save the page says what changed and repeats any warning, such as a device without an SNMP credential. Collectors discover a new device within a minute.
+An admin adds a device with **Devices** → **Add a device**, and changes or retires one with **Edit** on its page. The fields are those of a `[[devices]]` entry in `inventory.toml`, and vakr applies the same checks ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)). A problem is shown beside its field, with the word "Problem" and the field marked invalid, and the summary above the buttons, "Correct the marked fields.", takes the keyboard focus so a screen reader reads it first. After a save the page says what changed and repeats any warning, such as a device without an SNMP credential. Collectors discover a new device within a minute.
 
 - **Several devices at once.** Choose **Several devices** above the form, and type or paste one device per line into the **Devices** box: a name, then a poll address, separated by a tab, a comma or spaces. The fields to the left of the box (above it on a narrow screen) go to every device. **Check** shows a table with each line's problem, or "Ready"; a shared field's problem shows beside the field, and the summary takes the keyboard focus. **Add N devices** shows once a check of the same list finds no problem, and adds them all or none. Then the page lists each device added, linked to its page. At most 500 at once ([inventory](inventory.md#adding-many-devices-at-once)).
 - **A device `inventory.toml` manages** opens read-only: the page names the file, every field says "Managed by inventory.toml" in a plain note, and there is no Save button. Change the file and run `vakr inventory apply`.
@@ -176,7 +234,7 @@ An admin adds a region with **Sites** → **Add a region**, and changes, moves, 
 
 On **Devices**, an operator or an admin ticks devices (or **Select all on this page**); the selection lasts across pages and filters, and the panel names the selected devices that the list does not show. **Set state** gives them one state: Active, Maintenance, Ping (ICMP only) or Disabled ([device states](inventory.md#device-states)). It works on every device, also one from `inventory.toml` or hirdir; the source's stricter state still counts. An admin also has **Move to site**, which gives every selected device one site or no site, and **Retire**, which retires them after one more confirmation. One change covers up to 500 devices and is all or nothing: if a move or a retirement names a device that `inventory.toml` or hirdir manages, or any device fails its checks, nothing changes and the page names those devices. The panel stays when a change empties the list, and says what the change did. When a change empties the last page of a longer list, the page before it shows. To empty a site before you retire it, open its **Edit** page and follow **Show these devices**.
 
-**State** on a device's page shows what counts, such as "Disabled (by hirdir)", vakr's own state, and the source's state. An operator or an admin sets vakr's state there.
+**Set state** on a device's page (**State** for a viewer) opens a box that shows what counts, such as "Disabled (by hirdir)", vakr's own state, and the source's state. An operator or an admin sets vakr's state there.
 
 ## Classifying interfaces
 
@@ -222,7 +280,7 @@ The **Hardware** part of a device's page shows what the device reports, beside w
 - **Changes** lists what the device reported differently at a later discovery, newest first: when, the set, the object, the row, the value before and after, and what read it. "—" alone means no value: it appeared or went. The newest 10 show at first; **Show all** shows every change that vakr keeps, up to 200 for each device. A device that changed nothing says "None yet." The list is read again when the page shows a new discovery, not every 30 s.
 - **A missing value** shows "—" and a short reason: **not read yet**, **not supported**, **read failed**, **left blank** or **not found**. It is never an empty cell or a zero.
 
-The page shows the text a device reports as plain text only. The system name, description, object ID, contact and location are in the page's **Summary**, each on one line of at most 255 characters. `vakr device hardware DEVICE` prints all of it on the node, with the whole values, and `--history` prints the changes ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)).
+The page shows the text a device reports as plain text only. The system name, description, object ID, contact and location are in the page's **All facts**, each on one line of at most 255 characters. `vakr device hardware DEVICE` prints all of it on the node, with the whole values, and `--history` prints the changes ([inventory](inventory.md#adding-devices-by-hand-the-web-ui-the-api-and-vakr-device)).
 
 ## Kiosk displays
 

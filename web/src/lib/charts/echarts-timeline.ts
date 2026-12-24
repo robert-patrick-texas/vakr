@@ -21,6 +21,7 @@ import { CustomChart } from 'echarts/charts';
 import { GridComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { StateSegment } from '#lib/api/types.ts';
+import { PLOT_LEFT, PLOT_RIGHT } from './plot-area.ts';
 
 echarts.use([CustomChart, GridComponent, CanvasRenderer]);
 
@@ -37,6 +38,8 @@ export interface TimelineStyle {
 	word: string;
 	text: string;
 	grid: string;
+	/** Start and end of the window in epoch milliseconds, as the graphs above draw it. */
+	span: [number, number];
 	/** The colour behind the chart, so that a saved picture can be read (UI-016). */
 	background: string;
 	formatTime: (ms: number) => string;
@@ -88,9 +91,11 @@ function timelineOption(items: Item[], style: TimelineStyle): echarts.EChartsCor
 	return {
 		animation: false,
 		backgroundColor: style.background,
-		grid: { left: 60, right: 16, top: 8, bottom: 28 },
+		grid: { left: PLOT_LEFT, right: PLOT_RIGHT, top: 8, bottom: 28 },
 		xAxis: {
 			type: 'time',
+			min: style.span[0],
+			max: style.span[1],
 			axisLabel: { color: style.text, formatter: (v: number) => style.formatTime(v) },
 			splitLine: { lineStyle: { color: style.grid } }
 		},

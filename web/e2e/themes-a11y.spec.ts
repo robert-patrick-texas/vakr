@@ -9,7 +9,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, mainPages, settled, signIn, test } from './support.ts';
+import { expect, mainPages, openEveryPart, settled, signIn, test } from './support.ts';
 
 const RULES = ['color-contrast', 'link-in-text-block', 'target-size'];
 
@@ -48,6 +48,7 @@ test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the other five theme
 	for (const path of mainPages()) {
 		await page.goto(path);
 		await settled(page);
+		await openEveryPart(page);
 		found.push(...(await faults(page, path)));
 	}
 	// The last page still shows, now with the menu over it.

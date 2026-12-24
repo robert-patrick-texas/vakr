@@ -5,7 +5,8 @@ Graph range presets and a bounded custom range (12.6, API-006, E.28).
 The presets are buttons in a labelled group, the chosen one marked with
 `aria-pressed`. The custom range takes wall-clock times in the display
 zone (named beside the inputs), checks the E.28 bounds before asking the
-API, and says why a range is refused.
+API, and says why a range is refused. `children` stands in the row after the
+buttons.
 
 Example: `<RangePicker range={range} zone="America/Chicago" onChange={(r) => setRange(r)} />`
 -->
@@ -17,6 +18,7 @@ Example: `<RangePicker range={range} zone="America/Chicago" onChange={(r) => set
 		wallToEpoch,
 		type GraphRange
 	} from '#lib/state/range.ts';
+	import type { Snippet } from 'svelte';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { knownZone } from '#lib/format/time.ts';
 
@@ -24,9 +26,10 @@ Example: `<RangePicker range={range} zone="America/Chicago" onChange={(r) => set
 		range: GraphRange;
 		zone: string;
 		onChange: (range: GraphRange) => void;
+		children?: Snippet;
 	}
 
-	const { range, zone: named, onChange }: Props = $props();
+	const { range, zone: named, onChange, children }: Props = $props();
 	// A zone the browser does not know cannot convert wall time; UTC is named instead.
 	const zone = $derived(knownZone(named) ? named : 'UTC');
 	let open = $state(false);
@@ -69,27 +72,30 @@ Example: `<RangePicker range={range} zone="America/Chicago" onChange={(r) => set
 	}
 </script>
 
-<div class="range row" role="group" aria-label="Graph range">
-	{#each PRESETS as preset (preset)}
+<div class="line">
+	<div class="range" role="group" aria-label="Graph range">
+		{#each PRESETS as preset (preset)}
+			<button
+				type="button"
+				aria-pressed={range.preset === preset}
+				onclick={() => {
+					onChange({ preset });
+					announce(`Range ${preset}`);
+				}}
+			>
+				{preset}
+			</button>
+		{/each}
 		<button
 			type="button"
-			aria-pressed={range.preset === preset}
-			onclick={() => {
-				onChange({ preset });
-				announce(`Range ${preset}`);
-			}}
+			aria-pressed={range.preset === null}
+			aria-expanded={open}
+			onclick={openCustom}
 		>
-			{preset}
+			Custom…
 		</button>
-	{/each}
-	<button
-		type="button"
-		aria-pressed={range.preset === null}
-		aria-expanded={open}
-		onclick={openCustom}
-	>
-		Custom…
-	</button>
+	</div>
+	{@render children?.()}
 </div>
 {#if open}
 	<form class="custom row" onsubmit={apply}>
@@ -103,8 +109,19 @@ Example: `<RangePicker range={range} zone="America/Chicago" onChange={(r) => set
 {/if}
 
 <style>
+	.line,
+	.range {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+		align-items: center;
+	}
+	.line {
+		gap: 0.3rem 0.8rem;
+	}
 	.range button {
-		min-width: 3rem;
+		min-width: 2.8rem;
+		padding: 0.2rem 0.6rem;
 	}
 	.custom {
 		margin-top: 0.4rem;

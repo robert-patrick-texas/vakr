@@ -50,6 +50,8 @@ export type CollectorOut = Schemas['CollectorOut'];
 export type CollectorPage = Schemas['CollectorPage'];
 export type Coverage = Schemas['CoverageView'];
 export type DeviceDetail = Schemas['DeviceDetailView'];
+/** A device's answer as the client reads it: each fact's label and reading come as a list. */
+export type DeviceAnswer = Omit<DeviceDetail, 'facts'> & { facts: readonly (readonly unknown[])[] };
 export type DeviceListPage = Schemas['DeviceListPage'];
 export type DeviceRow = Schemas['DeviceRow'];
 export type HardwareView = Schemas['HardwareView'];
@@ -82,6 +84,7 @@ export type KioskTokenOut = Schemas['KioskTokenOut'];
 export type KioskTokenPage = Schemas['KioskTokenPage'];
 export type LabelPage = Schemas['LabelPage'];
 export type LatencyView = Schemas['LatencyView'];
+export type LinkView = Schemas['LinkView'];
 export type Marker = Schemas['MarkerView'];
 export type MarkerKind = Schemas['MarkerKind'];
 export type OperationOut = Schemas['OperationOut'];

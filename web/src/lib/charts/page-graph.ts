@@ -1,0 +1,106 @@
+/**
+ * What the full graphs of one page share: the plot area, the window, and the cursor (12.6, UI-010;
+ * Appendix E.58 #13).
+ *
+ * Only `src/lib/charts/` imports uPlot (ADR-035 #10).
+ *
+ * @packageDocumentation
+ */
+import type uPlot from 'uplot';
+
+/**
+ * What a full graph of a page has in common with the others there (E.58 #13): the plot stands at
+ * the same place, the time axis covers the whole window, and the cursor is one upright line that
+ * finds each series' own nearest sample.
+ *
+ * @param span - The window, in Unix seconds.
+ * @param right - Room at the right: `PLOT_RIGHT`, or 0 beside an axis there.
+ * @returns The options to spread into the chart's own.
+ */
+export function pageGraph(
+	span: readonly [number, number],
+	right: number
+): Pick<uPlot.Options, 'padding' | 'cursor'> & { x: uPlot.Scale } {
+	return {
+		padding: [8, right, 0, 0],
+		cursor: {
+			drag: { x: false, y: false },
+			y: false,
+			dataIdx: nearestSample,
+			// A dot in the line's own colour: uPlot's would blot out the value that it marks.
+			points: { size: 7, fill: strokeOf, stroke: strokeOf }
+		},
+		x: { time: true, range: () => [span[0], span[1]] }
+	};
+}
+
+/**
+ * The colour of a series' line.
+ *
+ * @param u - The chart.
+ * @param series - The series' index.
+ * @returns A CSS colour.
+ */
+function strokeOf(u: uPlot, series: number): string {
+	const stroke = u.series[series]?.stroke;
+	const colour = typeof stroke === 'function' ? stroke(u, series) : stroke;
+	return typeof colour === 'string' ? colour : 'currentColor';
+}
+
+/** How many points of the shared axis a series may be away from its own next sample. */
+const SAMPLE_REACH = 6;
+
+/**
+ * Find a series' sample nearest to a point of the shared time axis.
+ *
+ * Two collectors poll some seconds apart, so a series has no sample at the other's times
+ * (`undefined`). A gap (`null`) is an answer of its own, and stays one.
+ *
+ * @param u - The chart.
+ * @param series - The series' index.
+ * @param at - The index under the cursor.
+ * @returns The index of the series' sample, or `at` with none near.
+ */
+export function nearestSample(u: Pick<uPlot, 'data'>, series: number, at: number): number {
+	const values = u.data[series];
+	if (!values) return at;
+	for (let by = 0; by <= SAMPLE_REACH; by += 1) {
+		if (values[at - by] !== undefined) return at - by;
+		if (values[at + by] !== undefined) return at + by;
+	}
+	return at;
+}
+
+/**
+ * Mark a moment in a chart, or show its newest values in the legend when nothing is marked.
+ *
+ * @param u - The chart, drawn at least once.
+ * @param at - Unix seconds, or null. A moment outside the chart's window marks nothing.
+ */
+export function markMoment(u: uPlot, at: number | null): void {
+	const { min, max } = u.scales['x'] ?? {};
+	const inside = at !== null && min != null && max != null && at >= min && at <= max;
+	const here = inside ? { left: u.valToPos(at, 'x'), top: 1 } : { left: -10, top: -10 };
+	u.setCursor(here, false);
+	if (at !== null) return;
+	const newest = (values: ArrayLike<unknown>) =>
+		Array.from(values).findLastIndex((v) => v !== undefined);
+	u.setLegend({ idxs: u.data.map(newest) }, false);
+}
+
+/**
+ * Tell when the pointer is over a chart, which then leads the page's cursor.
+ *
+ * @param over - uPlot's layer over the drawing.
+ * @param signal - Ends the listening when the chart is destroyed.
+ * @param on - Hears true while the pointer is over the chart, and false once it has left. By
+ * then uPlot has cleared the chart's own cursor, because its listener was added first.
+ */
+export function watchPointer(
+	over: HTMLElement,
+	signal: AbortSignal,
+	on: (pointing: boolean) => void
+): void {
+	over.addEventListener('pointermove', () => on(true), { signal });
+	over.addEventListener('mouseleave', () => on(false), { signal });
+}

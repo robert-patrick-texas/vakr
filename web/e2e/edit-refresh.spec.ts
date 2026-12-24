@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import { FORMS, change, comeBack, make } from './edit-support.ts';
 import { adminCsrf } from './kiosk-support.ts';
-import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, openForm, settled, signIn, test } from './support.ts';
 
 /**
  * Open the page of an interface that no other test here uses.
@@ -87,6 +87,7 @@ test('DB-003, UI-011: the annotation form keeps typed text while its card refres
 	await page.clock.install();
 	await signIn(page);
 	const path = await openInterface(page, 'access2/Gi1/0/2');
+	await openForm(page);
 	const comment = page.getByLabel('Comment', { exact: true });
 	await comment.fill('typed here');
 	const { version } = await (await request.get(`/api/v1/${path}`)).json();

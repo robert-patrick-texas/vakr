@@ -500,7 +500,7 @@ ping: 2 changed, 0 had it already
 $ sudo vakr device state enabled edge1.example.net edge2.example.net   # back to Active
 ```
 
-`POST /api/v1/devices/state` does the same ([API](api.md)). One change covers up to 500 devices, and is all or nothing. Each device that changes gets its own audit event, with who made it. It works on every device, also one that `inventory.toml` or hirdir manages. On one device, use the **State** box on its page.
+`POST /api/v1/devices/state` does the same ([API](api.md)). One change covers up to 500 devices, and is all or nothing. Each device that changes gets its own audit event, with who made it. It works on every device, also one that `inventory.toml` or hirdir manages. On one device, use **Set state** on its page.
 
 **Who may set it.** An operator or an admin ([users](users.md)). A viewer and a kiosk display only look. Only an admin retires a device or takes a retired one up again.
 

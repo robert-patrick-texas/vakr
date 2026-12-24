@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, openPart, settled, signIn, test } from './support.ts';
 
 const ZONED = /\d{4}-\d\d-\d\d [0-2]\d:\d\d:\d\d C[DS]T/;
 
@@ -36,9 +36,8 @@ test('TIME-T09: graphs, the state timeline, graph cards and the overview use one
 	await signIn(page, OPERATOR);
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?range=6h`);
 	await settled(page);
-	await expect(page.locator('[data-graph="traffic"]').getByTestId('zone')).toHaveText(
-		'Times in America/Chicago'
-	);
+	const numbers = await openPart(page, 'Numbers of these graphs');
+	await expect(numbers.getByTestId('zone')).toHaveText('Times in America/Chicago');
 	const timeline = page.locator('section[aria-labelledby="timeline-h"]');
 	await expect(timeline.getByTestId('zone')).toHaveText('Times in America/Chicago');
 	await page.goto(`/devices/${fixtures().devices['core1']}?view=graphs`);

@@ -12,7 +12,14 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { LAPTOPS, allCollectorsWell, expectBand, sideways, type Band } from './laptop-support.ts';
+import {
+	LAPTOPS,
+	allCollectorsWell,
+	expectBand,
+	sideways,
+	twoCollectors,
+	type Band
+} from './laptop-support.ts';
 import { expect, fixtures, settled, signIn, test } from './support.ts';
 
 interface LaptopPage {
@@ -28,34 +35,70 @@ interface LaptopPage {
 	scrolls?: string[];
 }
 
+const at = (testid: string) => (page: Page) => page.getByTestId(testid);
+const graph = (name: string) => (page: Page) => page.locator(`[data-graph="${name}"] .canvas`);
+/** The delay graph with its heading: the two heights are the owner's (E.58 #2). */
+const DELAY: Band = {
+	what: 'the delay graph',
+	find: (page) => page.locator('[data-graph="delay"]'),
+	startsBy: 340,
+	to: 600
+};
+/** The interface table gets its two lines in a cell in a change of its own (E.59). */
+const INTERFACES = 'section[aria-labelledby="ifaces-h"]';
+
 const PAGES: LaptopPage[] = [
 	// One device and one interface.
 	{
 		name: 'a device',
 		path: () => `/devices/${fixtures().devices['core1']}`,
-		// The interface table gets its two lines in a cell in its own change.
-		scrolls: ['section[aria-labelledby="ifaces-h"]']
+		bands: [DELAY],
+		scrolls: [INTERFACES]
 	},
-	{ name: 'a device that is down', path: () => `/devices/${fixtures().devices['branch3']}` },
-	{ name: 'an interface', path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}` }
+	{
+		name: 'a device with two collectors',
+		path: () => `/devices/${fixtures().devices['core1']}?range=6h`,
+		before: twoCollectors,
+		bands: [DELAY],
+		scrolls: [INTERFACES]
+	},
+	{
+		name: 'a device that is down',
+		path: () => `/devices/${fixtures().devices['branch3']}`,
+		bands: [{ what: 'since when it is down', find: at('status-since'), to: 160 }, DELAY]
+	},
+	{
+		name: 'an interface with three graphs',
+		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three`,
+		bands: [
+			{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300 },
+			{ what: 'the use graph', find: graph('utilization'), to: 640 },
+			{ what: 'the errors graph', find: graph('errors'), to: 640 }
+		]
+	},
+	{
+		name: 'an interface with one graph',
+		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=one`,
+		bands: [{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300, to: 520 }]
+	}
 	// The lists.
 ];
 
 for (const well of [true, false]) {
-	for (const at of PAGES) {
-		test(`UI-011, E.58 #1: ${at.name} fits a laptop${well ? '' : ', under a collector notice'}`, async ({
+	for (const p of PAGES) {
+		test(`UI-011, E.58 #1: ${p.name} fits a laptop${well ? '' : ', under a collector notice'}`, async ({
 			page
 		}) => {
 			await signIn(page);
 			if (well) await allCollectorsWell(page);
-			await at.before?.(page);
+			await p.before?.(page);
 			for (const window of LAPTOPS) {
 				await page.setViewportSize(window);
-				await page.goto(at.path());
+				await page.goto(p.path());
 				await settled(page);
 				const size = `${window.width} x ${window.height}`;
-				expect(await sideways(page, at.scrolls), size).toEqual([]);
-				for (const band of (well ? at.bands : (at.noticeBands ?? at.bands)) ?? [])
+				expect(await sideways(page, p.scrolls), size).toEqual([]);
+				for (const band of (well ? p.bands : (p.noticeBands ?? p.bands)) ?? [])
 					await test.step(`${band.what} at ${size}`, () => expectBand(page, band));
 			}
 		});

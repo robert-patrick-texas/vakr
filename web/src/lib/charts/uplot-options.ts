@@ -35,7 +35,7 @@ export const MARKER_LETTER: Record<Band['kind'], string> = {
 };
 
 /** Dash patterns per position, so two collectors' lines differ without colour. */
-const POSITION_DASH: number[][] = [[], [2, 3], [10, 3, 2, 3]];
+export const POSITION_DASH: number[][] = [[], [2, 3], [10, 3, 2, 3]];
 
 /** A chart's options; the canvas gives the width. */
 export type ChartOptions = Omit<uPlot.Options, 'width'>;
@@ -45,6 +45,10 @@ export interface Palette {
 	inbound: string;
 	outbound: string;
 	other: string[];
+	/** The delay of each collector, in the order of the answer (E.58 #14). */
+	delay: string[];
+	/** Lost probes. */
+	loss: string;
 	muted: string;
 	/** Words that may stand on a marker's band, where `muted` is too faint. */
 	words: string;
@@ -83,6 +87,19 @@ export function liveOptions(current: () => ChartOptions): ChartOptions {
 	};
 }
 
+/**
+ * Identify a chart's series and colours, so a refresh with the same ones only swaps its data.
+ *
+ * @param o - Options.
+ * @returns Labels, dash patterns, scales, and colours joined.
+ */
+export function layoutOf(o: ChartOptions): string {
+	return JSON.stringify([
+		o.series.map((s) => [s.label, s.dash, s.scale, s.stroke]),
+		o.axes?.map((a) => [a.stroke, a.grid?.stroke])
+	]);
+}
+
 const followTheme = createSubscriber((update) => {
 	addEventListener('themechange', update);
 	return () => removeEventListener('themechange', update);
@@ -112,6 +129,8 @@ export function readPalette(): Palette {
 		inbound: themeColor('--series-in'),
 		outbound: themeColor('--series-out'),
 		other: [themeColor('--series-3'), themeColor('--series-4')],
+		delay: ['--series-4', '--series-3', '--series-5', '--series-6'].map(themeColor),
+		loss: themeColor('--edge-error'),
 		muted: themeColor('--ink-muted'),
 		words: themeColor('--ink-secondary'),
 		grid: themeColor('--chart-grid'),
@@ -123,6 +142,7 @@ export function readPalette(): Palette {
 
 /**
  * Style one series: direction decides solid or dashed, position decides the dash rhythm.
+ * Dropped packets have the two other series colours, so they never read as errors (E.57).
  *
  * @param s - The API series.
  * @param index - Its index in the answer.
@@ -140,18 +160,22 @@ export function seriesStyle(
 ): uPlot.Series {
 	const inbound = s.metric.startsWith('in_');
 	const outbound = s.metric.startsWith('out_');
+	// Dropped packets share the errors graph, so they take colours of their own and no fill.
+	const drops = s.metric.endsWith('_discards');
 	const dash = outbound ? [7, 4] : (POSITION_DASH[positions.indexOf(s.position)] ?? []);
-	const stroke = inbound
-		? palette.inbound
-		: outbound
-			? palette.outbound
-			: (palette.other[index % palette.other.length] ?? palette.muted);
+	const other = palette.other[drops && outbound ? 1 : drops ? 0 : index % palette.other.length];
+	const stroke =
+		drops || !(inbound || outbound)
+			? (other ?? palette.muted)
+			: inbound
+				? palette.inbound
+				: palette.outbound;
 	return {
 		label: s.label,
 		stroke,
 		width: 2,
 		dash,
-		fill: inbound ? withAlpha(stroke, 0.12) : undefined,
+		fill: inbound && !drops ? withAlpha(stroke, 0.12) : undefined,
 		spanGaps: false,
 		value: (_u, v) => formatValue(v, unit.display)
 	};
@@ -233,6 +257,7 @@ export function timeTicks(zone: string): uPlot.Axis.DynamicValues {
  */
 export function timeAxis(palette: Palette, zone = 'UTC'): uPlot.Axis {
 	return {
+		size: 28,
 		stroke: palette.muted,
 		grid: { stroke: palette.grid, width: 1 },
 		ticks: { show: false },

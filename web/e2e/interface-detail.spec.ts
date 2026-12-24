@@ -5,7 +5,16 @@
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
-import { expect, fixtures, openAndRead, picture, settled, signIn, test } from './support.ts';
+import {
+	expect,
+	fixtures,
+	openAndRead,
+	openPart,
+	picture,
+	settled,
+	signIn,
+	test
+} from './support.ts';
 
 const zoned = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'America/Chicago',
@@ -46,15 +55,18 @@ test('WEB-T04: missing and invalid-baseline intervals are gaps and markers, neve
 	const nulls = inbound.points.filter((p: { value: number | null }) => p.value === null).length;
 	expect(nulls).toBeGreaterThan(0);
 	await settled(page);
-	const traffic = page.locator('[data-graph="traffic"]');
-	const row = traffic.locator('table.summary tr', { hasText: 'Inbound (east)' });
+	const numbers = await openPart(page, 'Numbers of these graphs');
+	const row = numbers.locator('[data-numbers="traffic"]', { hasText: 'Inbound (east)' });
 	await expect(row.locator('td').last()).toHaveText(`${inbound.points.length} (${nulls})`);
-	await traffic.getByText(/Quality markers/).click();
+	await numbers.getByText(/Quality markers/).click();
 	for (const kind of ['gap', 'baseline', 'discontinuity']) {
-		await expect(traffic.locator('.markers li strong', { hasText: kind }).first()).toBeVisible();
+		// Once for all the graphs that have it, and it names them (E.58 #10).
+		const marker = numbers.locator('.markers li', { hasText: kind }).first();
+		await expect(marker.locator('strong')).toBeVisible();
+		await expect(marker).toContainText('Traffic, Use of capacity, Packets, Errors');
 	}
 	const gapAt = inbound.points.findIndex((p: { value: number | null }) => p.value === null);
-	const slider = traffic.getByRole('slider');
+	const slider = page.getByRole('slider');
 	await slider.fill(String(gapAt));
 	await expect(slider).toHaveAttribute('aria-valuetext', /Inbound \(east\) no data \(gap\)/);
 });
@@ -75,11 +87,12 @@ test('WEB-T04, UI-013: a refresh draws the quality markers of the new answer', a
 	});
 	await page.goto(`/interfaces/${id}?range=6h`);
 	const traffic = page.locator('[data-graph="traffic"]');
-	await expect(traffic).toContainText('answer 1');
+	const notes = page.locator('details[data-part="Numbers of these graphs"]');
+	await expect(notes).toContainText('answer 1');
 	const pictures: string[] = [];
 	for (const n of [2, 3]) {
 		await page.clock.fastForward('01:01');
-		await expect(traffic).toContainText(`answer ${n}`);
+		await expect(notes).toContainText(`answer ${n}`);
 		pictures.push(await picture(traffic));
 	}
 	expect(pictures[1]).not.toBe(pictures[0]);
@@ -95,20 +108,20 @@ test('WEB-T06: the range picks native or rollup data and the zone is the configu
 		`/api/v1/interfaces/${id}/history/traffic?range=6h`
 	);
 	await settled(page);
-	const traffic = page.locator('[data-graph="traffic"]');
-	await expect(traffic.getByTestId('zone')).toHaveText('Times in America/Chicago');
-	await expect(traffic.getByTestId('resolution')).toContainText('native samples');
+	const numbers = await openPart(page, 'Numbers of these graphs');
+	await expect(numbers.getByTestId('zone')).toHaveText('Times in America/Chicago');
+	await expect(numbers.getByTestId('resolution')).toContainText('native samples');
 	const last = api.series[0].points
 		.filter((p: { value: number | null }) => p.value !== null)
 		.at(-1);
-	const row = traffic.locator('table.summary tr', { hasText: api.series[0].label });
-	await expect(row.locator('td').nth(1)).toHaveText(chicago(last.t));
+	const row = numbers.locator('[data-numbers="traffic"]', { hasText: api.series[0].label });
+	await expect(row.locator('td').nth(2)).toHaveText(chicago(last.t));
 	await page
 		.getByRole('group', { name: 'Graph range' })
 		.getByRole('button', { name: '90d' })
 		.click();
 	await expect(page).toHaveURL(/range=90d/);
-	await expect(traffic.getByTestId('resolution')).toContainText('rollup', { timeout: 20_000 });
+	await expect(numbers.getByTestId('resolution')).toContainText('rollup', { timeout: 20_000 });
 });
 
 test('WEB-T03: a link from a filtered list keeps the filters on the way back', async ({ page }) => {

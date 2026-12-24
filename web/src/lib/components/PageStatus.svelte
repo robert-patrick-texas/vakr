@@ -51,11 +51,20 @@ Example:
 		</p>
 	{/if}
 	{#if state.partial.length > 0}
-		<div class="notice t-message t-attention" role="status" data-state="partial">
+		<div
+			class={['notice t-message t-attention', { brief: state.partial.length === 1 }]}
+			role="status"
+			data-state="partial"
+		>
 			<strong>Partial{label ? ` ${label.toLowerCase()}` : ''}:</strong>
-			<ul>
-				{#each state.partial as note (note)}<li>{note}</li>{/each}
-			</ul>
+			<!-- One note stays on the line: the notice stands above what the reader came for. -->
+			{#if state.partial.length === 1}
+				{state.partial[0]}
+			{:else}
+				<ul>
+					{#each state.partial as note (note)}<li>{note}</li>{/each}
+				</ul>
+			{/if}
 		</div>
 	{/if}
 	{#if state.empty}
@@ -80,6 +89,10 @@ Example:
 {/if}
 
 <style>
+	.brief {
+		margin: 0 0 0.3rem;
+		padding-block: 0.2rem;
+	}
 	ul {
 		margin: 0.25rem 0 0;
 		padding-left: 1.2rem;

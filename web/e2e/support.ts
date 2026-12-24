@@ -192,3 +192,38 @@ export async function picture(graph: Locator): Promise<string> {
 		return (c as HTMLCanvasElement).toDataURL();
 	});
 }
+
+/**
+ * Open a part of a page that opens, by its heading (Appendix E.58 #3).
+ *
+ * @param page - The page.
+ * @param title - Such as `All facts`.
+ * @returns The open part.
+ */
+export async function openPart(page: Page, title: string): Promise<Locator> {
+	const part = page.locator(`details[data-part="${title}"]`);
+	await part.locator('> summary').click();
+	await expect(part).toHaveAttribute('open', '');
+	return part;
+}
+
+/**
+ * Open the form of the interface page that is open, with its **Edit** button.
+ *
+ * @param page - The page.
+ */
+export async function openForm(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(page.locator('form[aria-label="Annotation"]')).toBeVisible();
+}
+
+/**
+ * Open every part of the page that opens, so that a check of the page sees what is in them.
+ *
+ * @param page - The page.
+ */
+export async function openEveryPart(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		for (const part of document.querySelectorAll('details')) part.open = true;
+	});
+}

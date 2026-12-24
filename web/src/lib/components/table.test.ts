@@ -37,6 +37,7 @@ describe('12.5: state timeline items', () => {
 		word: 'white',
 		text: 'black',
 		grid: 'silver',
+		span: [0, 1] as [number, number],
 		background: 'white',
 		formatTime: String
 	};

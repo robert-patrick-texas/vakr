@@ -9,7 +9,8 @@ through the same request as the device list's Set state. The state that
 polling of the two counts, and the Maintenance mark holds if either says so,
 so a person can't make a device less strict than its source: that change
 belongs at the source. A viewer and a kiosk display see the state only. An
-admin takes up a retired device on the edit page.
+admin takes up a retired device on the edit page. The box opens under the
+device's name, from its button there (E.58 #8).
 
 Example: `<DeviceState deviceId={id} />`
 -->
@@ -83,7 +84,7 @@ Example: `<DeviceState deviceId={id} />`
 
 {#if record.data}
 	{const r = $derived(record.data)}
-	<section class="card t-panel" aria-labelledby="device-state-h">
+	<section class="card t-panel box" aria-labelledby="device-state-h">
 		<h2 id="device-state-h">State</h2>
 		<dl class="facts">
 			<dt>Counts</dt>
@@ -110,7 +111,7 @@ Example: `<DeviceState deviceId={id} />`
 						{#each STATE_CHOICES as [value, label] (value)}<option {value}>{label}</option>{/each}
 					</select>
 				</label>
-				<button type="submit" disabled={!chosen || setState.isPending}>Set state</button>
+				<button type="submit" disabled={!chosen || setState.isPending}>Save state</button>
 			</form>
 			<p id="device-state-note" class="muted note">
 				The stricter of the two counts. Ping polls ICMP alone.
@@ -127,6 +128,12 @@ Example: `<DeviceState deviceId={id} />`
 {/if}
 
 <style>
+	.box {
+		margin: 0.4rem 0;
+	}
+	.box h2 {
+		margin-top: 0;
+	}
 	.note {
 		font-size: 0.85rem;
 		margin: 0.2rem 0;

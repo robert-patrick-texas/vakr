@@ -7,7 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openEveryPart, settled, signIn, test } from './support.ts';
 
 /**
  * How far a page is wider than its window.
@@ -78,14 +78,15 @@ test('UI-011: the device and interface pages fit 375 px; a wide table scrolls in
 	]) {
 		await page.goto(path);
 		await settled(page);
+		await openEveryPart(page);
 		const by = await excess(page);
 		if (by > 0) wide.push(`${path}: ${by} px`);
 	}
 	expect(wide).toEqual([]);
-	// The interface page is open. Its traffic summary is wider than the screen: the table keeps
+	// The interface page is open. Its table of numbers is wider than the screen: the table keeps
 	// its header, and the keyboard reaches its box and scrolls it.
-	const box = page.getByRole('region', { name: 'Traffic: summary of each series' });
-	await expect(box.getByRole('columnheader')).toHaveCount(7);
+	const box = page.getByRole('region', { name: 'Numbers of each series' });
+	await expect(box.getByRole('columnheader')).toHaveCount(8);
 	expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
 	await expect(box).toHaveAttribute('tabindex', '0');
 	await box.focus();

@@ -1,118 +1,99 @@
 <!--
 @component
-One position's latency: RTT smoke, median line, and loss bars, SmokePing style (12.6, ICMP-009).
+The delay of a device: a line for each collector, with the loss as bars (12.6, ICMP-009,
+MPOS-008; Appendix E.58 #5, #6).
 
-Every probe RTT of every poll is a dot (the "smoke"); the median of each
-poll is a solid line that breaks where all probes were lost; loss is drawn
-as bars against the right-hand percent axis. The three differ by shape,
-not only colour (WEB-T09). For long windows the API sends no probes, and
-the band between the lowest and highest per-poll median replaces the
-smoke (E.28 #9). A table under the chart gives the counts and values.
+The median of each poll is a line that breaks where every probe was lost. Loss
+is drawn as bars against the right-hand percent axis. With `drawing="range"`,
+every probe's RTT is a dot (the "smoke"); for long windows the API sends no
+probes, and the band between the lowest and highest per-poll median replaces
+the smoke (E.28 #9). The parts differ by shape, not only colour (WEB-T09), and
+the collectors by a solid and a dashed line. They are never joined.
 
-Example: `<LatencyChart position={view.positions[0]} rtt={view.rtt_unit} window={view.window} />`
+Example: `<LatencyChart positions={measured} rtt={view.rtt_unit} window={view.window} drawing="line" />`
 -->
 <script lang="ts">
-	import type uPlot from 'uplot';
 	import type { PositionLatency, Unit, WindowView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
-	import { latencyData, lossCounts } from './latency.ts';
+	import { delayTimes, latencyData } from './latency.ts';
+	import {
+		delayColumns,
+		latencyOptions,
+		type DelayDrawing,
+		type DelayPart
+	} from './latency-options.ts';
+	import { timeSpan } from './plot-area.ts';
 	import { formatValue } from './series.ts';
+	import { nearestSample } from './page-graph.ts';
 	import { readPalette } from './uplot-options.ts';
-	import { latencyOptions } from './latency-options.ts';
 
 	interface Props {
-		position: PositionLatency;
+		/** The collectors with a reading in the window. */
+		positions: PositionLatency[];
 		rtt: Unit;
 		window: WindowView;
+		drawing: DelayDrawing;
 		height?: number;
 	}
 
-	const { position, rtt, window, height = 260 }: Props = $props();
-	const palette = $derived(readPalette());
+	const { positions, rtt, window, drawing, height = 200 }: Props = $props();
 	const zone = $derived(knownZone(window.timezone) ? window.timezone : 'UTC');
-	const d = $derived(latencyData(position, rtt));
-	const counts = $derived(lossCounts(d));
-	const envelope = $derived(position.smoke_mode === 'median_envelope');
-	// The smoke is painted by a hook, not a series, so the scale must include it explicitly.
-	const smokeMax = $derived(Math.max(0, ...d.smoke.flat()));
+	const xs = $derived(delayTimes(positions));
+	const parts = $derived(
+		positions.map((p): DelayPart => ({
+			position: p.position,
+			data: latencyData(p, rtt, xs),
+			envelope: p.smoke_mode === 'median_envelope'
+		}))
+	);
+	const input = $derived({
+		parts,
+		drawing,
+		rtt,
+		zone,
+		palette: readPalette(),
+		height,
+		span: timeSpan(window)
+	});
+	const names = $derived(positions.map((p) => p.position).join(' and '));
 
 	/**
-	 * Paint every probe RTT as a dot under the median line.
+	 * Say one moment's median, loss and probes, for each collector.
 	 *
-	 * @param u - The chart.
+	 * @param at - Index on the time axis.
+	 * @returns Such as `from east median 1.22 ms, loss 0.000 %, probes 1.1 ms, …`.
 	 */
-	function smoke(u: uPlot): void {
-		const ctx = u.ctx;
-		const r = 1.6 * devicePixelRatio;
-		ctx.save();
-		ctx.fillStyle = palette.smoke;
-		d.smoke.forEach((rtts, i) => {
-			const x = u.valToPos(d.xs[i] ?? 0, 'x', true);
-			for (const v of rtts) {
-				ctx.beginPath();
-				ctx.arc(x, u.valToPos(v, 'y', true), r, 0, 2 * Math.PI);
-				ctx.fill();
-			}
+	function readout(at: number): string {
+		const said = parts.map(({ position, data, envelope }) => {
+			const i = nearestSample({ data: [xs, data.loss] as never }, 1, at);
+			const probes = (data.smoke[i] ?? []).map((v) => formatValue(v, rtt.display)).join(', ');
+			if (data.loss[i] == null) return `from ${position} not measured`;
+			const median = data.median[i] == null ? 'no reply' : formatValue(data.median[i], rtt.display);
+			const seen = envelope ? '' : `, probes ${probes || 'none'}`;
+			return `from ${position} median ${median}, loss ${formatValue(data.loss[i], '%')}${seen}`;
 		});
-		ctx.restore();
+		return said.join('; ');
 	}
 
-	const options = $derived(
-		latencyOptions({
-			position: position.position,
-			rtt,
-			zone,
-			palette,
-			height,
-			envelope,
-			smokeMax,
-			smoke
-		})
-	);
-
-	const data = $derived(
-		(envelope
-			? [d.xs, d.median, d.loss, d.low, d.high]
-			: [d.xs, d.median, d.loss]) as uPlot.AlignedData
-	);
-
 	/**
-	 * Say one poll's probes, median, and loss.
+	 * Word the time of one point.
 	 *
 	 * @param i - Index on the time axis.
-	 * @returns A sentence for the live readout.
+	 * @returns Such as `2026-12-24 14:30:00`.
 	 */
-	function readout(i: number): string {
-		const x = d.xs[i];
-		if (x === undefined) return '';
-		const probes = (d.smoke[i] ?? []).map((v) => formatValue(v, rtt.display)).join(', ') || 'none';
-		const median = d.median[i] === null ? 'no reply' : formatValue(d.median[i], rtt.display);
-		return `${formatInstant(new Date(x * 1000), zone)}: median ${median}, loss ${formatValue(d.loss[i], '%')}, probes ${probes}`;
+	function time(i: number): string {
+		const x = xs[i];
+		return x === undefined ? '—' : formatInstant(new Date(x * 1000), zone);
 	}
 </script>
 
 <UPlotCanvas
-	{options}
-	{data}
-	label="Latency of {position.position}: RTT smoke, median, and loss"
+	options={latencyOptions(input)}
+	data={delayColumns(input, xs)}
+	label="Delay from {names}: median, loss{drawing === 'range' ? ' and range' : ''}"
+	name="Delay"
+	heading="Delay, {rtt.display}"
 	{readout}
+	{time}
 />
-<p class="muted legend-note">
-	{#if envelope}
-		The band spans the lowest to highest per-poll median in each bucket (no individual probes at
-		this range).
-	{:else}
-		Dots: every probe's RTT ({d.probes - d.lostProbes} of {d.probes} probes answered; lost probes have
-		no dot and count as loss).
-	{/if}
-	Polls with loss: {counts.lossy} of {counts.polls}; with every probe lost: {counts.dark}.
-	{#if position.probes_truncated}Only part of the probes are shown (point cap).{/if}
-</p>
-
-<style>
-	.legend-note {
-		font-size: 0.85rem;
-		margin: 0.3rem 0;
-	}
-</style>

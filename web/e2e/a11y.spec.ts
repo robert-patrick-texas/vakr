@@ -12,7 +12,7 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, mainPages, settled, signIn, test } from './support.ts';
+import { expect, mainPages, openEveryPart, settled, signIn, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -26,6 +26,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		for (const path of mainPages()) {
 			await page.goto(path);
 			await settled(page);
+			await openEveryPart(page);
 			const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 			const found = result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`);
 			expect(found, path).toEqual([]);

@@ -10,7 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 import { adminCsrf } from './kiosk-support.ts';
-import { expect, fixtures, picture, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openPart, picture, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
 
@@ -40,8 +40,10 @@ test('12.6, E.41 #16: Show capacity draws a line for each direction', async ({ p
 });
 
 test('META-007: the interface page says which direction each rate is', async ({ page }) => {
-	const facts = page.getByRole('region', { name: 'Identity and circuit' });
+	const facts = page.getByTestId('identity');
 	await openInterface(page, 'core1/Gi0/0/1');
+	await openPart(page, 'Identity and circuit');
+	await expect(facts).toBeVisible();
 	await expect(facts).toContainText('500 Mb/s down (in), 50 Mb/s up (out)');
 	await expect(facts).toContainText('Internet');
 	await openInterface(page, 'edge-a/Gi0/0/0');
@@ -114,8 +116,12 @@ test('RATE-008, WEB-T09: use over the capacity has a mark and words, and other u
 			).toHaveCount(0);
 	}
 	await openInterface(page, 'edge-a/Gi0/0/0');
+	// The mark stands under the direction that is over, and again beside both uses.
+	const figure = (name: string) => page.getByTestId('figures').locator(`[data-figure="${name}"]`);
+	await expect(figure('In').getByTestId('over-capacity')).toBeVisible();
+	await openPart(page, 'Current values');
 	await expect(page.getByTestId('current-values').getByTestId('over-capacity')).toBeVisible();
 	await openInterface(page, 'core1/Gi0/0/3');
-	await expect(page.getByTestId('current-values')).toBeVisible();
+	await expect(figure('In')).toBeVisible();
 	await expect(page.getByTestId('over-capacity')).toHaveCount(0);
 });

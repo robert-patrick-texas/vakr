@@ -1,0 +1,144 @@
+<!--
+@component
+The range and the slider of a page's graphs, in one bar that stays in sight (12.6, 12.8;
+Appendix E.58 #13).
+
+The slider goes over the points of the page's first graph. It pins the page's cursor, so every
+graph marks that moment. Its words give the time and the value of each graph, for a person who
+hears the page. **Now** lets the moment go. `children` stands at the right end of the bar.
+
+Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
+-->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import RangePicker from '#lib/components/RangePicker.svelte';
+	import { formatInstant, knownZone } from '#lib/format/time.ts';
+	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
+	import type { GraphRange } from '#lib/state/range.ts';
+
+	interface Props {
+		range: GraphRange;
+		zone: string;
+		onChange: (range: GraphRange) => void;
+		/** The points that the slider stops at, in Unix seconds. */
+		times: number[];
+		/** A graph under it has the loss axis at its right. */
+		lossAxis?: boolean;
+		children?: Snippet;
+	}
+
+	const { range, zone: named, onChange, times, lossAxis = false, children }: Props = $props();
+	const zone = $derived(knownZone(named) ? named : 'UTC');
+	const cursor = pageCursor();
+	const last = $derived(times.length - 1);
+	const at = $derived(cursor?.at ?? null);
+	const index = $derived(at === null ? last : nearest(times, at));
+	const pinned = $derived(cursor?.pinned ?? null);
+	const moment = $derived(times[index]);
+	const time = $derived(moment === undefined ? '—' : formatInstant(new Date(moment * 1000), zone));
+</script>
+
+<div class="time-bar" data-testid="time-bar">
+	<RangePicker {range} zone={named} {onChange}>
+		<span class="mark muted" data-testid="moment">{at === null ? 'Newest values' : time}</span>
+		{#if pinned !== null}
+			<button type="button" onclick={() => cursor?.pin(null)}>Now</button>
+		{/if}
+		{#if children}<span class="end">{@render children()}</span>{/if}
+	</RangePicker>
+	{#if times.length > 0}
+		<div class={['slider', { 'loss-axis': lossAxis }]}>
+			<input
+				type="range"
+				aria-label="Read values point by point"
+				min="0"
+				max={last}
+				step="1"
+				value={index}
+				oninput={(e) => cursor?.pin(times[Number(e.currentTarget.value)] ?? null)}
+				aria-valuetext="{time}: {cursor?.words(moment ?? 0) ?? ''}"
+			/>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.time-bar {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		padding: 0.15rem 0 0;
+		background: var(--page);
+	}
+	.mark {
+		min-width: 9rem;
+		font-size: 0.87rem;
+		font-variant-numeric: tabular-nums;
+	}
+	button {
+		padding: 0.2rem 0.6rem;
+	}
+	.end {
+		margin-left: auto;
+	}
+	/* The slider stands over the plot: its thumb is on the mark (plot-area.ts). */
+	.slider {
+		padding: 0 8px 0 52px;
+	}
+	.loss-axis {
+		padding-right: 42px;
+	}
+	/* A thin track in one colour: the usual one fills up to the thumb, which stands at the end. */
+	.slider input {
+		display: block;
+		width: 100%;
+		height: 16px;
+		margin: 0;
+		padding: 0;
+		appearance: none;
+		background: none;
+		cursor: ew-resize;
+	}
+	/* The ring goes around the thumb: around the whole slider it covers the words beside it. */
+	.slider input:focus-visible {
+		outline: none;
+	}
+	.slider input:focus-visible::-webkit-slider-thumb {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
+	}
+	.slider input:focus-visible::-moz-range-thumb {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: 2px;
+	}
+	.slider input::-webkit-slider-runnable-track {
+		height: 4px;
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--edge-control) 55%, var(--page));
+	}
+	.slider input::-moz-range-track {
+		height: 4px;
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--edge-control) 55%, var(--page));
+	}
+	.slider input::-webkit-slider-thumb {
+		width: 16px;
+		height: 16px;
+		margin-top: -6px;
+		border: 0;
+		border-radius: 50%;
+		appearance: none;
+		background: var(--action);
+	}
+	.slider input::-moz-range-thumb {
+		width: 16px;
+		height: 16px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--action);
+	}
+	/* A control that the keyboard reaches never lands under the bar (WCAG 2.4.11). */
+	:global(html:has(.time-bar)) {
+		scroll-padding-top: 6rem;
+	}
+</style>

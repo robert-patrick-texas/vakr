@@ -1,32 +1,65 @@
 <!--
 @component
-The interface page (12.5, UI-002; WEB-T03, WEB-T04, WEB-T06).
+The interface page (12.5, UI-002; WEB-T03, WEB-T04, WEB-T06; Appendix E.58).
 
-Identity and circuit metadata, its classification (and, for admins, the
-annotation form), current values, then traffic, utilization,
-packets, and errors over the chosen range (presets 1h to 400d or a bounded
-custom range), the admin/oper state timeline, and the identity history
-with prior `ifIndex` values. Every graph names its resolution and zone.
-A link back keeps the list's filters when the user came from a list.
+What a person comes for stands in the first window of a laptop: the device and the
+name with the port's state, the carrier, the circuit IDs and the comment, a strip of
+figures, the range with the slider, and the graphs. The view **Three graphs** has
+the traffic at full width, with the use and the errors side by side; **One graph** has a
+switch between traffic and use, then the errors. The address and the browser keep
+the view. Packets and the admin/oper state timeline follow. Then, in parts that open:
+the numbers of all graphs in one table with the exports, identity and circuit,
+current values, classification, and the identity history with prior `ifIndex` values.
+One cursor moves over all graphs. A link back keeps the list's filters when the user
+came from a list.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin, masterZone } from '#lib/api/session.svelte.ts';
+	import { masterZone } from '#lib/api/session.svelte.ts';
+	import type { InterfaceDetail, Reading } from '#lib/api/types.ts';
+	import { peakUse } from '#lib/charts/peak.ts';
+	import { alignSeries } from '#lib/charts/series.ts';
 	import StatusTimeline from '#lib/charts/StatusTimeline.svelte';
-	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
-	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
-	import { deviceHref, query as qs } from '#lib/links.ts';
+	import TimeBar from '#lib/charts/TimeBar.svelte';
+	import { discardsOf } from '#lib/format/discards.ts';
+	import { shortTime } from '#lib/format/since.ts';
+	import AnnotationFacts from '#lib/inventory/AnnotationFacts.svelte';
+	import { query as qs } from '#lib/links.ts';
 	import { interfaceQuery } from '#lib/query/reads.ts';
 	import { interfaceGraphQuery, timelineQuery } from '#lib/query/reads-history.ts';
+	import { asChoice, keepChoice, keptChoice } from '#lib/state/choice.ts';
+	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import FigureStrip, { type Figure } from '#lib/components/FigureStrip.svelte';
 	import GraphPanel from '#lib/components/GraphPanel.svelte';
 	import IdentityHistory from '#lib/components/IdentityHistory.svelte';
 	import InterfaceFacts from '#lib/components/InterfaceFacts.svelte';
+	import InterfaceHead from '#lib/components/InterfaceHead.svelte';
+	import InterfaceNumbers from '#lib/components/InterfaceNumbers.svelte';
+	import OpenPart from '#lib/components/OpenPart.svelte';
+	import OverCapacity from '#lib/components/OverCapacity.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
-	import RangePicker from '#lib/components/RangePicker.svelte';
+	import ViewSwitch from '#lib/components/ViewSwitch.svelte';
+
+	const VIEWS = [
+		['three', 'Three graphs'],
+		['one', 'One graph']
+	] as const;
+	type View = (typeof VIEWS)[number][0];
+	const VIEW_KEY = 'vakr.interface-view';
+	const GRAPHS = [
+		['traffic', 'Traffic'],
+		['utilization', 'Use of capacity'],
+		['packets', 'Packets'],
+		['errors', 'Errors']
+	] as const;
+	const MAIN = [
+		['traffic', 'Traffic'],
+		['utilization', 'Use of capacity']
+	] as const;
 
 	const id = $derived(page.params['id'] ?? '');
 	const from = $derived(page.url.searchParams.get('from'));
@@ -35,29 +68,80 @@ A link back keeps the list's filters when the user came from a list.
 	);
 	const range = $derived(readRange(page.url.searchParams));
 	const params = $derived(rangeParams(range));
+	const choices = VIEWS.map(([v]) => v);
+	let kept = $state<View>(keptChoice(VIEW_KEY, choices, 'three'));
+	const view = $derived(asChoice(page.url.searchParams.get('view'), choices) ?? kept);
+	let main = $state<'traffic' | 'utilization'>('traffic');
+	setPageCursor();
 	const query = createQuery(() => interfaceQuery(id));
-	// The same request as the traffic panel's (TanStack shares it): it names the display zone.
+	// The same requests as the panels' (TanStack shares them): the zone, the slider, the peak.
 	const traffic = createQuery(() => interfaceGraphQuery(id, 'traffic', params));
+	const use = createQuery(() => interfaceGraphQuery(id, 'utilization', params));
 	const zone = $derived(traffic.data?.window.timezone ?? masterZone());
+	const times = $derived(
+		traffic.data ? alignSeries(traffic.data.series, traffic.data.unit).xs : []
+	);
+	const peak = $derived(peakUse(use.data));
 	const timeline = createQuery(() => timelineQuery(id, params));
 	const shown = $derived(pageState(query));
 	const timelineShown = $derived(
 		pageState(timeline, { partial: (d) => completenessNotes(d, 'state timeline') })
 	);
-	const GRAPHS = [
-		['traffic', 'Traffic'],
-		['utilization', 'Utilization'],
-		['packets', 'Packets'],
-		['errors', 'Errors']
-	] as const;
 
 	/**
-	 * Change the graph range, keeping the return link.
+	 * The figures that a person reads first.
 	 *
-	 * @param next - The new range.
+	 * @param d - The answer.
+	 * @returns The figures, each from the API's own words.
 	 */
-	function setRange(next: GraphRange): void {
-		void goto(`/interfaces/${id}${qs({ ...rangeParams(next), from })}`, {
+	function figures(d: InterfaceDetail): Figure[] {
+		const c = d.current?.current;
+		const none: Reading = { text: '—', value: null, reason: 'no current values', stale: false };
+		const of = (used?: Reading, capacity?: Reading) =>
+			used?.value == null || capacity?.value == null
+				? (used?.reason ?? '')
+				: `${used.text} of ${capacity.text.split(' (')[0]}`;
+		const pair = (a?: Reading, b?: Reading): Reading => {
+			if (!a || !b) return none;
+			// One unit for both is said once: "34.6 / 13.9 kpps".
+			const [, unit] = a.text.split(' ');
+			const first =
+				unit && b.text.endsWith(` ${unit}`) ? a.text.slice(0, -unit.length - 1) : a.text;
+			return { ...(a.value === null ? a : b), text: `${first} / ${b.text}` };
+		};
+		const drops = c && discardsOf(c);
+		return [
+			{ name: 'In', reading: c?.in_rate ?? none, note: of(c?.in_util, c?.in_capacity) },
+			{ name: 'Out', reading: c?.out_rate ?? none, note: of(c?.out_util, c?.out_capacity) },
+			{
+				name: 'Largest use',
+				reading: peak
+					? { text: `${peak.value.toFixed(1)}%`, value: peak.value, reason: null, stale: false }
+					: { ...none, reason: use.data?.reason ?? 'no use in this window' },
+				note: peak
+					? `${peak.direction}, ${shortTime(peak.at, zone, new Date(d.generated_at))}${
+							peak.bucket ? `, mean of ${peak.bucket / 60} min` : ''
+						}`
+					: ''
+			},
+			{ name: 'Errors in / out', reading: c?.errors ?? none, note: 'since the sample before' },
+			...(drops
+				? [{ name: 'Drops in / out', reading: drops, note: 'since the sample before' }]
+				: []),
+			{ name: 'Packets in / out', reading: pair(c?.in_pps, c?.out_pps), note: '' },
+			{ name: 'Age', reading: c?.age ?? none, note: `read from ${d.position}` }
+		];
+	}
+
+	/**
+	 * Change the graph range or the view, keeping the return link.
+	 *
+	 * @param next - The new range, or null to keep it.
+	 * @param nextView - The new view, or null to leave the address as it is.
+	 */
+	function navigate(next: GraphRange | null, nextView: View | null): void {
+		const kept = nextView ?? page.url.searchParams.get('view');
+		void goto(`/interfaces/${id}${qs({ ...rangeParams(next ?? range), view: kept, from })}`, {
 			replace: true,
 			reset: false
 		});
@@ -66,28 +150,55 @@ A link back keeps the list's filters when the user came from a list.
 
 <svelte:head><title>{query.data?.interface.if_name ?? 'Interface'} · vakr</title></svelte:head>
 
-{#if back}<p><a href={back}>← Back to the list</a></p>{/if}
+{#if back}<p class="back"><a href={back}>← Back to the list</a></p>{/if}
 <PageStatus state={shown} label="Interface">
 	{#snippet children(d)}
-		<h1>
-			<a href={deviceHref(d.interface.device_id)}>{d.current?.ref.device ?? 'Device'}</a> ›
-			{d.interface.if_name || d.interface.if_descr}
-		</h1>
-		{#if d.interface.if_alias}<p class="muted">{d.interface.if_alias}</p>{/if}
-		<InterfaceFacts detail={d} />
-		<AnnotationPanel interfaceId={id} />
-		{#if isAdmin()}<PinToDashboard interfaceId={id} />{/if}
+		{const c = $derived(d.current?.current ?? null)}
+		<InterfaceHead detail={d} interfaceId={id} {zone}>
+			<ViewSwitch
+				label="View"
+				choices={VIEWS}
+				value={view}
+				onChoose={(next) => {
+					kept = next;
+					keepChoice(VIEW_KEY, next);
+					navigate(null, next);
+				}}
+			/>
+		</InterfaceHead>
+		<FigureStrip label="Newest figures" figures={figures(d)}>
+			{#snippet mark(name)}
+				{#if c && name === 'In'}<OverCapacity use={[c.in_util.value]} />{/if}
+				{#if c && name === 'Out'}<OverCapacity use={[c.out_util.value]} />{/if}
+			{/snippet}
+		</FigureStrip>
 
-		<section aria-labelledby="graphs-h">
-			<h2 id="graphs-h">History</h2>
-			<RangePicker {range} {zone} onChange={setRange} />
-			{#each GRAPHS as [kind, title] (kind)}
-				<GraphPanel interfaceId={id} {kind} {params} {title} />
-			{/each}
+		<section aria-label="Graphs">
+			<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
+			{#if view === 'three'}
+				<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={170} />
+				<div class="pair">
+					<GraphPanel
+						interfaceId={id}
+						kind="utilization"
+						{params}
+						title="Use of capacity"
+						height={120}
+					/>
+					<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={120} />
+				</div>
+			{:else}
+				<ViewSwitch label="Graph" choices={MAIN} value={main} onChoose={(next) => (main = next)} />
+				{#each MAIN.filter(([kind]) => kind === main) as [kind, title] (kind)}
+					<GraphPanel interfaceId={id} {kind} {params} {title} height={190} />
+				{/each}
+				<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={110} />
+			{/if}
+			<GraphPanel interfaceId={id} kind="packets" {params} title="Packets" height={130} />
 		</section>
 
 		<section aria-labelledby="timeline-h">
-			<h2 id="timeline-h">State timeline</h2>
+			<h3 id="timeline-h">State timeline</h3>
 			<PageStatus state={timelineShown} label="State timeline">
 				{#snippet children(t)}
 					{#if t.available}
@@ -98,19 +209,36 @@ A link back keeps the list's filters when the user came from a list.
 			</PageStatus>
 		</section>
 
-		<section aria-labelledby="identity-h">
-			<h2 id="identity-h">Identity history</h2>
-			<IdentityHistory interfaceId={id} {zone} />
-			<p class="muted note">
-				Identity reviews and the admin's decision are on the <a href="/identity-reviews">
-					identity reviews
-				</a> page. Policy explanations are not in API v1 yet.
-			</p>
-		</section>
+		<div class="parts">
+			<OpenPart title="Numbers of these graphs" note="one table, quality markers, CSV and JSON">
+				<InterfaceNumbers interfaceId={id} {params} graphs={GRAPHS} />
+			</OpenPart>
+			<InterfaceFacts detail={d} />
+			<AnnotationFacts interfaceId={id} />
+			<OpenPart title="Identity history" note="decisions and earlier ifIndex values">
+				<IdentityHistory interfaceId={id} {zone} />
+				<p class="muted note">
+					Identity reviews and the admin's decision are on the <a href="/identity-reviews">
+						identity reviews
+					</a> page. Policy explanations are not in API v1 yet.
+				</p>
+			</OpenPart>
+		</div>
 	{/snippet}
 </PageStatus>
 
 <style>
+	.back {
+		margin: 0 0 0.3rem;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+		gap: 0 1rem;
+	}
+	.parts {
+		margin-top: 1rem;
+	}
 	.note {
 		font-size: 0.85rem;
 	}

@@ -24,6 +24,20 @@
  */
 import type { Marker, Resolution, Series, Unit } from '#lib/api/types.ts';
 
+/**
+ * The unit of one series: its own where the API names one, else the graph's.
+ *
+ * Dropped packets stand in the errors graph with a unit of their own, and share its axis.
+ *
+ * @param s - The series.
+ * @param unit - The graph's unit.
+ * @returns Such as `drop/s` for dropped packets.
+ */
+export function unitOf(s: Series & { unit?: string | null }, unit: Unit): Unit {
+	if (!s.unit) return unit;
+	return { ...unit, base: s.unit, display: unit.display.replace(unit.base, s.unit) };
+}
+
 /** One time axis and one value array per series. */
 export interface Aligned {
 	xs: number[];
@@ -162,6 +176,8 @@ export function resolutionText(resolutions: readonly Resolution[]): string {
  */
 export function formatValue(value: number | null | undefined, display: string): string {
 	if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+	// A measured zero reads plainly, and a value above it never reads as one (E.54 #5).
+	if (value === 0) return `0 ${display}`;
 	const abs = Math.abs(value);
 	const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : abs >= 1 ? 2 : 3;
 	return `${value.toFixed(digits)} ${display}`;

@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, openPart, settled, signIn, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -24,6 +24,8 @@ test('META-001, ADR-038: a stack shows its members and marks the one difference'
 	await settled(page);
 	const part = page.getByTestId('hardware');
 	await expect(part.getByRole('heading', { name: 'Hardware' })).toBeVisible();
+	await expect(part.locator('summary')).toContainText('2 differences to hirdir'); // closed, too
+	await openPart(page, 'Hardware');
 	const compare = part.getByTestId('hardware-compare');
 	await expect(compare.locator('thead')).toContainText('hirdir');
 	const form = compare.locator('[data-row="Form"] td');
@@ -87,6 +89,7 @@ test('META-001, E.46 #65: a stack port is named by its interface, else by its if
 	await signIn(page, OPERATOR, joined.url);
 	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
 	await settled(page);
+	await openPart(page, 'Hardware');
 	const ports = page.getByTestId('hardware-ports');
 	await expect(ports.getByText('Stack ports')).toBeVisible();
 	await expect(ports.locator('tbody tr')).toHaveCount(6);
@@ -99,6 +102,7 @@ test('META-001, E.46 #65: a stack port is named by its interface, else by its if
 	await expect(other.locator('td').nth(0)).toHaveText('— (not found)');
 	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['edge-a']}`);
 	await settled(page);
+	await openPart(page, 'Hardware');
 	await expect(page.getByTestId('hardware-compare')).toBeVisible();
 	await expect(page.getByTestId('hardware-ports')).toHaveCount(0);
 });
@@ -107,6 +111,8 @@ test('E.46 #64: the changes show the newest 10, then all', async ({ page, joined
 	await signIn(page, OPERATOR, joined.url);
 	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
 	await settled(page);
+	const part = await openPart(page, 'Hardware changes');
+	await expect(part.locator('summary')).toContainText('30, newest 2026-12-0');
 	const changes = page.getByTestId('hardware-changes');
 	await expect(changes.locator('tbody tr')).toHaveCount(10);
 	await expect(changes.locator('tbody tr').first()).toContainText('2026-12-0');
@@ -116,7 +122,9 @@ test('E.46 #64: the changes show the newest 10, then all', async ({ page, joined
 	await page.getByRole('button', { name: 'Show all 30' }).click();
 	await expect(changes.locator('tbody tr')).toHaveCount(30);
 	await expect(changes.getByText('— (left blank)')).toHaveCount(2); // the stack's blank maker
-	const scan = await new AxeBuilder({ page }).include('[data-testid="hardware"]').withTags(TAGS);
+	const scan = await new AxeBuilder({ page })
+		.include('[data-part="Hardware changes"]')
+		.withTags(TAGS);
 	expect((await scan.analyze()).violations).toEqual([]);
 	await page.getByRole('button', { name: 'Show the newest 10' }).click();
 	await expect(changes.locator('tbody tr')).toHaveCount(10);

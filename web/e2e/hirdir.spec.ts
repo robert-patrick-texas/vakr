@@ -11,7 +11,16 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+import {
+	OPERATOR,
+	expect,
+	openEveryPart,
+	openForm,
+	openPart,
+	settled,
+	signIn,
+	test
+} from './support.ts';
 
 const HIRDIR = 'https://hirdir.example.net';
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -81,6 +90,9 @@ test('CFG-020, META-021: the form of a device from hirdir has only what is vakrâ
 	const { devices } = joined.fixtures;
 	await page.goto(`${joined.url}/devices/${devices['core1']}`);
 	await settled(page);
+	const button = page.getByRole('link', { name: 'Open in hirdir' });
+	await expect(button).toHaveAttribute('href', `${HIRDIR}/groups/${hid(1)}`);
+	await openPart(page, 'All facts');
 	await expect(page.getByTestId('managed-by-source')).toContainText('hirdir.');
 	await linksTo(page, 'managed-by-source', `groups/${hid(1)}`); // a stack is a device group there
 	await page.getByRole('link', { name: 'Edit device' }).click();
@@ -142,7 +154,9 @@ test('CFG-020: a circuit from hirdir is closed, and the rest of the annotation i
 	await signIn(page, 'e2e-admin', joined.url);
 	await page.goto(`${joined.url}/interfaces/${joined.fixtures.interfaces['core1/Gi0/0/1']}`);
 	await settled(page);
+	await openPart(page, 'Classification');
 	await linksTo(page, 'classification', `circuits/${hid(5)}`);
+	await openForm(page);
 	await linksTo(page, 'decided-by-source', `circuits/${hid(5)}`);
 	expect(await fieldsOf(page, 'ann-')).toEqual([
 		'interest', 'sticky', 'capacity_override_bps', 'tags', 'comment'
@@ -178,6 +192,8 @@ for (const scheme of ['light', 'dark'] as const) {
 			`/interfaces/${interfaces['core1/Gi0/0/1']}`]) {
 			await page.goto(`${joined.url}${path}`);
 			await settled(page);
+			if (path.startsWith('/interfaces/')) await openForm(page);
+			await openEveryPart(page);
 			const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 			found.push(...result.violations.map((v) => `${path} ${v.id}: ${v.nodes[0]?.target}`));
 		} // prettier-ignore

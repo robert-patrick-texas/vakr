@@ -15,7 +15,12 @@ Example: `<StatusTimeline view={timeline} />`
 	import { onMount } from 'svelte';
 	import type { TimelineView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
+	import { scrollRegion } from '#lib/state/kiosk-context.ts';
+	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf } from './picture-menu.ts';
+	import { placeOf, timeSpan } from './plot-area.ts';
+	import { clock } from './ping.ts';
+	import { epoch } from './series.ts';
 	import { readPalette, themeColor } from './uplot-options.ts';
 
 	interface Props {
@@ -24,6 +29,9 @@ Example: `<StatusTimeline view={timeline} />`
 
 	const { view }: Props = $props();
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
+	const span = $derived(timeSpan(view.window));
+	const cursor = pageCursor();
+	const x = $derived(placeOf(cursor?.at ?? null, span));
 	let host: HTMLDivElement;
 	let failed = $state(false);
 	let chart = $state.raw<import('./echarts-timeline.ts').Timeline | null>(null);
@@ -44,6 +52,7 @@ Example: `<StatusTimeline view={timeline} />`
 			text: palette.muted,
 			grid: palette.grid,
 			background: backgroundOf(host),
+			span: [span[0] * 1000, span[1] * 1000] as [number, number],
 			formatTime: (ms: number) => formatInstant(new Date(ms), zone).slice(5, 16)
 		};
 	}
@@ -63,6 +72,32 @@ Example: `<StatusTimeline view={timeline} />`
 		};
 	});
 
+	/**
+	 * Move the page's cursor to the moment under the pointer.
+	 *
+	 * @param event - The pointer's move.
+	 */
+	function follow(event: PointerEvent & { currentTarget: SVGSVGElement }): void {
+		const box = event.currentTarget.getBoundingClientRect();
+		const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+		cursor?.point(span[0] + share * (span[1] - span[0]));
+	}
+
+	/**
+	 * Say both states at a moment.
+	 *
+	 * @param at - Unix seconds.
+	 * @returns Such as `admin up, oper down since 09:41`.
+	 */
+	function words(at: number): string {
+		const now = view.segments.find((s) => at >= epoch(s.start) && at < epoch(s.end));
+		if (!now) return 'no data';
+		const since = clock(epoch(now.start), zone, span[1]);
+		return `admin ${now.admin ?? 'no data'}, oper ${now.oper ?? 'no data'} since ${since}`;
+	}
+
+	$effect(() => cursor?.tell('State', words));
+
 	$effect(() => {
 		// Draws once the chunk has loaded, and again when a refresh brings new segments or the
 		// theme changes.
@@ -70,12 +105,25 @@ Example: `<StatusTimeline view={timeline} />`
 	});
 </script>
 
-<div
-	class="timeline"
-	role="img"
-	aria-label="Admin and oper state of {view.subject} over time; the table follows"
-	bind:this={host}
-></div>
+<div class="frame">
+	<div
+		class="timeline"
+		role="img"
+		aria-label="Admin and oper state of {view.subject} over time; the table follows"
+		bind:this={host}
+	></div>
+	{#if cursor}
+		<!-- Over the plot alone: the page's cursor, and the pointer that moves it. -->
+		<svg
+			class="over"
+			role="presentation"
+			onpointermove={follow}
+			onpointerleave={() => cursor.point(null)}
+		>
+			{#if x}<line x1={x} x2={x} y1="0" y2="100%" />{/if}
+		</svg>
+	{/if}
+</div>
 {#if failed}<p class="muted">
 		The timeline chart could not be loaded; the table has every segment.
 	</p>{/if}
@@ -84,35 +132,53 @@ Example: `<StatusTimeline view={timeline} />`
 </p>
 <details>
 	<summary>State segments ({view.segments.length})</summary>
-	<table class="density-compact">
-		<caption class="sr-only">State segments of {view.subject}</caption>
-		<thead>
-			<tr>
-				<th scope="col">From</th>
-				<th scope="col">To</th>
-				<th scope="col">Admin</th>
-				<th scope="col">Oper</th>
-				<th scope="col" class="num">Samples</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each view.segments as s (s.start)}
+	<!-- The table holds no link, so its box is in the tab order on every page. -->
+	<div class="table-wrap" {...scrollRegion(true, 'State segments')}>
+		<table class="density-compact">
+			<caption class="sr-only">State segments of {view.subject}</caption>
+			<thead>
 				<tr>
-					<td>{formatInstant(s.start, zone)}</td>
-					<td>{formatInstant(s.end, zone)}</td>
-					<td>{s.admin ?? 'no data'}</td>
-					<td>{s.oper ?? 'no data'}</td>
-					<td class="num">{s.samples}</td>
+					<th scope="col">From</th>
+					<th scope="col">To</th>
+					<th scope="col">Admin</th>
+					<th scope="col">Oper</th>
+					<th scope="col" class="num">Samples</th>
 				</tr>
-			{/each}
-		</tbody>
-	</table>
+			</thead>
+			<tbody>
+				{#each view.segments as s (s.start)}
+					<tr>
+						<td>{formatInstant(s.start, zone)}</td>
+						<td>{formatInstant(s.end, zone)}</td>
+						<td>{s.admin ?? 'no data'}</td>
+						<td>{s.oper ?? 'no data'}</td>
+						<td class="num">{s.samples}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 </details>
 
 <style>
+	.frame {
+		position: relative;
+	}
 	.timeline {
 		width: 100%;
 		height: 110px;
+	}
+	/* The grid of echarts-timeline.ts: PLOT_LEFT, PLOT_RIGHT, and its top and bottom. */
+	.over {
+		position: absolute;
+		left: 60px;
+		top: 8px;
+		width: calc(100% - 76px);
+		height: 74px;
+	}
+	.over line {
+		stroke: var(--ink);
+		stroke-width: 1.5;
 	}
 	.zone {
 		font-size: 0.85rem;

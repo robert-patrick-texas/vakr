@@ -1,19 +1,26 @@
 /**
- * Manual inventory entry in the web UI: add, change, and retire a device; annotate an interface;
- * bulk-tag the interfaces not yet classified (27.4, META-007, META-008, META-009, META-011,
- * META-013, DB-003, MPOS-003).
+ * Manual inventory entry: add, change, and retire a device; annotate an interface; bulk-tag the
+ * interfaces not yet classified (27.4, META-007 to META-013, DB-003, MPOS-003).
  *
  * Every write goes to the real API of the `normal` harness. The seeded
  * `edge-b` and its `Gi0/0/1` are managed by `inventory.toml`, so their
  * pages are read-only. A peer node's refusal is the API's envelope, served
- * by the test, since the harness runs a primary. Tests that change shared
- * interfaces put them back, so the specs after this one see the seed.
+ * by the test, since the harness runs a primary. A test that changes the seed puts it back.
  *
  * @packageDocumentation
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
+import {
+	OPERATOR,
+	expect,
+	fixtures,
+	openForm,
+	openPart,
+	settled,
+	signIn,
+	test
+} from './support.ts';
 
 /**
  * Add a vakr tag to interfaces, or remove it, through the API (to put the seed back).
@@ -79,7 +86,8 @@ test('27.4, META-009, DB-003: an admin adds, changes, and retires a device', asy
 	await page.getByRole('button', { name: 'Retire device' }).click();
 	await page.getByRole('button', { name: `Yes, retire ${name}` }).click();
 	await expect(page).toHaveURL(new RegExp(`/devices/${id}$`));
-	await expect(page.locator('.device-header')).toContainText('retired');
+	await expect(page.locator('.device-header')).toContainText('Retired');
+	await expect(page.getByTestId('device-facts')).toContainText('retired');
 });
 
 test('META-008, CONF-008: problems show beside their fields; a file-managed device is read-only', async ({
@@ -160,6 +168,8 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 	await settled(page);
 	const facts = page.getByTestId('classification');
 	await expect(facts).toContainText('Not yet classified');
+	await openPart(page, 'Classification');
+	await openForm(page);
 	await page.getByLabel('Carrier', { exact: true }).fill('E2E Carrier');
 	await page.getByLabel('Circuit type').selectOption('Dark fiber');
 	await page.getByLabel('Enterprise circuit ID').fill('E2E-0042');
@@ -194,8 +204,13 @@ test('META-007, META-011: an admin annotates an interface; vakr tags stay apart'
 		headers: csrf
 	});
 	expect(reset.status()).toBe(200);
+});
+
+test('META-008: the annotation of a file-managed interface is read-only', async ({ page }) => {
+	await signIn(page);
 	await page.goto(`/interfaces/${fixtures().interfaces['edge-b/Gi0/0/1']}`);
 	await settled(page);
+	await openForm(page);
 	await expect(page.getByTestId('managed-by-file')).toContainText('inventory.toml');
 	await expect(page.getByLabel('Carrier', { exact: true })).toBeDisabled();
 	await expect(page.locator('#ann-carrier-note')).toHaveText('Managed by inventory.toml.');
@@ -210,6 +225,7 @@ test('META-011, E.42: an admin marks a tier, and a mark beats the description', 
 	const tier = page.getByTestId('classification').locator('dd').first();
 	// The page names the keyword that gives the tier (E.48 #30).
 	await expect(tier).toHaveText('Primary (by keyword UPLINK)');
+	await openForm(page);
 	await expect(page.locator('#ann-interest-note')).toContainText(
 		'Not marked: Primary, by keyword UPLINK.'
 	);
@@ -273,8 +289,9 @@ test('SEC-006: operators see no edit controls', async ({ page }) => {
 	await expect(page.getByRole('link', { name: 'Add a device' })).toHaveCount(0);
 	await page.goto(`/interfaces/${fixtures().interfaces['access10/Gi1/0/2']}`);
 	await settled(page);
+	await openPart(page, 'Classification');
 	await expect(page.getByTestId('classification')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Save annotation' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Pin to a dashboard' })).toHaveCount(0);
 	await page.goto('/interfaces');
 	await settled(page);
 	await expect(page.getByRole('heading', { name: 'Tag selected interfaces' })).toHaveCount(0);

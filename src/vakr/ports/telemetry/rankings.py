@@ -41,6 +41,7 @@ Example:
     ['error_samples', 'in_errors', 'in_p95_bps']
 """
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
@@ -54,6 +55,10 @@ MAX_RANKING_WINDOW = timedelta(days=1)
 
 MAX_RANKED_INTERFACES = 20_000
 """Most interfaces one ranking read returns (E.28, the E.29 interface bound)."""
+
+
+MAX_DISCARD_INTERFACES = 100
+"""Most interfaces one read of dropped packets covers: the rows a ranking shows (E.28, E.57)."""
 
 
 def check_ranking_bounds(window_s: float, limit: int) -> None:
@@ -74,6 +79,25 @@ def check_ranking_bounds(window_s: float, limit: int) -> None:
         raise ValidationError("a ranking window may be at most one day", field="window")
     if isinstance(limit, bool) or not 1 <= limit <= MAX_RANKED_INTERFACES:
         raise ValidationError("limit is out of range", field="limit")
+
+
+def check_discard_bounds(window_s: float, count: int) -> None:
+    """Refuse a read of dropped packets that is not bounded as E.57 requires.
+
+    Args:
+        window_s: Window length in seconds.
+        count: Interfaces asked for.
+
+    Returns:
+        None
+
+    Raises:
+        ValidationError: If the window is longer than ``MAX_RANKING_WINDOW`` or there are
+            more than ``MAX_DISCARD_INTERFACES`` interfaces.
+    """
+    check_ranking_bounds(window_s, MAX_RANKED_INTERFACES)
+    if count > MAX_DISCARD_INTERFACES:
+        raise ValidationError("too many interfaces for one read of drops", field="interfaces")
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +128,24 @@ class WindowSummary:
     in_errors: int
     out_errors: int
     packets: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class DropTotals:
+    """The packets one interface dropped over a window, each direction by itself (E.57 #15).
+
+    Attributes:
+        in_discards: Inbound drops of the samples that have a difference; ``None`` when
+            none has, never zero.
+        out_discards: Outbound drops, likewise.
+        in_unsupported: A sample says that the device has no counter of inbound drops.
+        out_unsupported: The same for outbound drops.
+    """
+
+    in_discards: int | None = None
+    out_discards: int | None = None
+    in_unsupported: bool = False
+    out_unsupported: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,5 +182,27 @@ class RankingQuery(Protocol):
 
         Raises:
             ValidationError: If the window or limit is out of bounds.
+        """
+        ...
+
+    def discard_totals(
+        self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]
+    ) -> Mapping[InterfaceId, DropTotals]:
+        """Return the packets a few interfaces dropped over the window (E.57 #15).
+
+        Each direction counts the samples that have its delta: a device may have one
+        counter of the two.
+
+        Args:
+            collector_id: The one collector whose samples count.
+            window: Bounded window, at most ``MAX_RANKING_WINDOW``.
+            interfaces: At most ``MAX_DISCARD_INTERFACES``.
+
+        Returns:
+            Mapping: The totals; an interface may be absent when its samples say nothing
+            of drops.
+
+        Raises:
+            ValidationError: If the window or the number of interfaces is out of bounds.
         """
         ...

@@ -114,6 +114,11 @@ class ErrorRow:
         per_million: Errors per million packets, when every counted sample had
             packet deltas and packets moved; else ``None``.
         coverage: Samples counted.
+        in_discards: Packets dropped inbound in the window; ``None`` without a count.
+            Drops are shown and never ranked (E.57 #15).
+        out_discards: Packets dropped outbound.
+        discards_reason: Why a count is missing: ``not supported`` when the device has no
+            such counter, else ``not measured``; ``None`` when both are there.
     """
 
     rank: int
@@ -123,6 +128,9 @@ class ErrorRow:
     out_errors: int
     per_million: float | None
     coverage: CoverageView
+    in_discards: int | None = None
+    out_discards: int | None = None
+    discards_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,10 +1,11 @@
 """Build an interface graph view: series per position, unit, and reference lines (12.5, 12.6).
 
 Traffic and utilization graphs read ``in_bps``/``out_bps``, packet graphs
-``in_pps``/``out_pps``, and error graphs the per-second error rates, each
-from every chosen position separately (MPOS-008). Utilization is the same
-read scaled by ``100 / capacity``, each direction by its own (RATE-008), and
-only exists when the interface has a capacity (E.17 #15: a physical port, a
+``in_pps``/``out_pps``, and error graphs the per-second rates of errors and,
+as series of their own, of dropped packets (E.57), each from every chosen
+position separately (MPOS-008). Utilization is the same read scaled by
+``100 / capacity``, each direction by its own (RATE-008), and only exists
+when the interface has a capacity (E.17 #15: a physical port, a
 port-channel, an interface of unknown type, or a capacity that a person
 stated); otherwise the view is unavailable with the reason, while its
 traffic graph still works. Today's capacity is used for the whole window;
@@ -42,9 +43,14 @@ METRICS: dict[GraphKind, tuple[tuple[Metric, str], ...]] = {
     GraphKind.TRAFFIC: ((Metric.IN_BPS, "Inbound"), (Metric.OUT_BPS, "Outbound")),
     GraphKind.UTILIZATION: ((Metric.IN_BPS, "Inbound"), (Metric.OUT_BPS, "Outbound")),
     GraphKind.PACKETS: ((Metric.IN_PPS, "Inbound"), (Metric.OUT_PPS, "Outbound")),
-    GraphKind.ERRORS: ((Metric.IN_ERRORS, "Input errors"), (Metric.OUT_ERRORS, "Output errors")),
+    GraphKind.ERRORS: (
+        (Metric.IN_ERRORS, "Input errors"),
+        (Metric.OUT_ERRORS, "Output errors"),
+        (Metric.IN_DISCARDS, "Input drops"),
+        (Metric.OUT_DISCARDS, "Output drops"),
+    ),
 }
-"""Metrics and legend words per graph kind, inbound first."""
+"""Metrics and legend words per graph kind, inbound first; drops never add to errors (E.57)."""
 
 _BASE = {
     GraphKind.TRAFFIC: BITS,
@@ -57,6 +63,9 @@ CAPACITY_NOTE = (
     "Utilization uses today's capacity for the whole window; capacity history is not kept."
 )
 ERRORS_NOTE = "Error values are per-second rates over each sample; rankings use the raw deltas."
+DROPS_NOTE = (
+    "Drops are packets the device threw away, often from a full queue. They are not errors."
+)
 
 
 def unavailable_graph(
@@ -128,21 +137,23 @@ def _references(cap: DirectionalCapacity | None) -> tuple[ReferenceView, ...]:
 
 
 def _unit(kind: GraphKind, series: list[SeriesView]) -> UnitView:
-    """Choose the graph's display unit from every value and envelope bound.
+    """Choose the graph's display unit from the values and envelope bounds that it is for.
 
     Args:
         kind: Which graph.
         series: The series.
 
     Returns:
-        UnitView: Shared by every series of the graph.
+        UnitView: Shared by every series that names no unit of its own (E.57 #14).
 
     Raises:
         None
     """
     if kind is GraphKind.UTILIZATION:
         return fixed(PERCENT, PERCENT, 1.0)
-    values = (v for s in series for p in s.points for v in (p.value, p.high))
+    # Drops are in their own base unit: 2,000 of them a second must not make 0.05 errors read 0.
+    own = (s for s in series if s.unit is None)
+    values = (v for s in own for p in s.points for v in (p.value, p.high))
     return scaled(_BASE[kind], values)
 
 
@@ -187,20 +198,20 @@ def interface_graph_view(
     )
     if not chosen:
         return replace(base, available=False, reason="no such collector")
-    scales = (1.0, 1.0)
+    scales: dict[Metric, float] = {}
     if kind is GraphKind.UTILIZATION and cap is not None:
-        scales = (100.0 / cap.inbound.bps, 100.0 / cap.outbound.bps)
+        scales = {Metric.IN_BPS: 100.0 / cap.inbound.bps, Metric.OUT_BPS: 100.0 / cap.outbound.bps}
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
     series: list[SeriesView] = []
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
-        for (metric, label), scale in zip(METRICS[kind], scales, strict=True):
-            ask = SeriesAsk(iface.id, c, metric, label, interval, scale)
+        for metric, label in METRICS[kind]:
+            ask = SeriesAsk(iface.id, c, metric, label, interval, scales.get(metric, 1.0))
             series.append(read_series(backend, ask, window, how, request.max_points))
     lines = _references(cap)
     notes = {GraphKind.UTILIZATION: (*(f"{r.label}." for r in lines), CAPACITY_NOTE),
-             GraphKind.ERRORS: (ERRORS_NOTE,)}  # fmt: skip
+             GraphKind.ERRORS: (ERRORS_NOTE, DROPS_NOTE)}  # fmt: skip
     return replace(
         base,
         unit=_unit(kind, series),

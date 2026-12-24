@@ -9,7 +9,8 @@
 #     on showing every device Active, and the other node keeps its copy. With the primary
 #     updated first, east sets a third device to Ping (metadata migration 0015), and the old
 #     peer keeps it as it was. An update with no metadata migration leaves both nodes on one
-#     schema, so west goes on copying, the Ping state too (E.13 decision 6).
+#     schema, so west goes on copying, the Ping state too (E.13 decision 6). From 0.12.0 on,
+#     each node goes on copying the other's observations (E.57 decision 12).
 #  3. Update the other node; with the peer updated first, east now sets the Ping state. The
 #     copies agree again: High priority, both rates, and the Ping state, on both.
 # shellcheck shell=bash
@@ -62,6 +63,15 @@ polls_on() {
     before=$(poll_rows "$1") && wait_until 180 grew "$1" "$before"
 }
 
+observations_cross() {
+    # observations_cross FROM TO: TO comes to hold every observation that FROM's own collector
+    # has made by now (MPOS-004). From 0.12.0 on, each release reads the health reports of the
+    # next one (E.45 #39), and an updated node leaves out the drops for an older partner (E.57).
+    local own snap
+    own=$(own_collector "$1") && snap=$(on "$1" "${PROBE[@]}" rows) &&
+        wait_until 180 covers "$2" "$snap" "$own"
+}
+
 mpos_t06() {
     local first=east second=west device=${names[0]} pinged=${names[2]} port port2 old_high=high rates=1
     local schema_a schema_b
@@ -103,6 +113,11 @@ mpos_t06() {
         check "$node goes on polling" polls_on "$node"
         check "$node shows all $DEVICE_COUNT devices Active" wait_until 180 all_active "$node"
     done
+    if dpkg --compare-versions "$old_version" ge 0.12; then
+        check "$second, on the old release, goes on copying $first's observations" \
+            observations_cross "$first" "$second"
+        check "$first goes on copying $second's observations" observations_cross "$second" "$first"
+    fi
     if [ "$first" = east ]; then
         # Values that the old release does not know: Primary in its new meaning, and Ping.
         check "east marks a second interface Primary" on east vakr interface annotate \

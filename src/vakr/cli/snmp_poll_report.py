@@ -137,10 +137,13 @@ def _sample_rows(
         None
     """
     head = ["IFINDEX", "NAME", "COUNTERS", "IN-OCTETS", "OUT-OCTETS", "IN-PKTS", "OUT-PKTS"]
-    head += ["IN-ERR", "OUT-ERR"] + ([] if rates is None else ["IN-RATE", "OUT-RATE"])
+    head += ["IN-ERR", "OUT-ERR", "IN-DROP", "OUT-DROP"] + (
+        [] if rates is None else ["IN-RATE", "OUT-RATE"]
+    )
     rows = [tuple(head)]
     for s in samples:
-        values = (s.in_octets, s.out_octets, s.in_packets, s.out_packets, s.in_errors, s.out_errors)
+        values = (s.in_octets, s.out_octets, s.in_packets, s.out_packets, s.in_errors, s.out_errors,
+                  s.in_discards, s.out_discards)  # fmt: skip
         row = [str(s.if_index), names.get(s.if_index, UNKNOWN), s.family.value]
         row += [UNKNOWN if v is None else str(v) for v in values]
         if rates is not None:

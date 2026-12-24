@@ -52,6 +52,8 @@ class Metric(StrEnum):
     OUT_PPS = "out_pps"
     IN_ERRORS = "in_errors"
     OUT_ERRORS = "out_errors"
+    IN_DISCARDS = "in_discards"
+    OUT_DISCARDS = "out_discards"
     RTT_MEDIAN_US = "rtt_median_us"
     LOSS_PCT = "loss_pct"
     JITTER_US = "jitter_us"
@@ -75,7 +77,7 @@ class Metric(StrEnum):
     def field(self) -> str:
         """Return the observation attribute that holds this metric.
 
-        Error metrics are per-second rates (``in_error_rate``), and loss is
+        Error and drop metrics are per-second rates (``in_error_rate``), and loss is
         derived from probe counts (``IcmpObservation.loss_pct``).
 
         Args:
@@ -94,6 +96,8 @@ _ICMP_METRICS = frozenset({Metric.RTT_MEDIAN_US, Metric.LOSS_PCT, Metric.JITTER_
 _FIELDS = {
     Metric.IN_ERRORS: "in_error_rate",
     Metric.OUT_ERRORS: "out_error_rate",
+    Metric.IN_DISCARDS: "in_discard_rate",
+    Metric.OUT_DISCARDS: "out_discard_rate",
     Metric.RTT_MEDIAN_US: "median_rtt_us",
 }
 

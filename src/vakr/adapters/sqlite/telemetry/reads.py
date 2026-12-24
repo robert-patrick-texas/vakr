@@ -34,10 +34,12 @@ from functools import partial
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.codec import decode
+from vakr.adapters.sqlite.telemetry.discards import FAMILY, metric_column, narrow_tables
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key, find_uuid
 from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import HORIZON, state, tables
 from vakr.domain.observations import Observation
+from vakr.domain.series import Metric
 
 SUBJECT_DICTIONARY = {
     "obs_iface": "interface",
@@ -121,6 +123,32 @@ def union(columns: str, names: list[str], where: str) -> str:
     return " UNION ALL ".join(f"SELECT {columns} FROM {name} WHERE {where}" for name in names)
 
 
+def metric_union(
+    conn: sqlite3.Connection, metric: Metric, columns: str, names: list[str], where: str
+) -> str:
+    """Join one ``SELECT`` of a metric per table; ``NULL`` where a table lacks its column (E.57).
+
+    Args:
+        conn: Connection inside the caller's read transaction.
+        metric: The metric, selected as ``v`` after ``columns``.
+        columns: Column list each arm selects before it.
+        names: Checked table names of the metric's family.
+        where: Condition with named parameters.
+
+    Returns:
+        str: The compound ``SELECT``.
+
+    Raises:
+        sqlite3.Error: If the catalog cannot be read.
+    """
+    late = metric in (Metric.IN_DISCARDS, Metric.OUT_DISCARDS)
+    narrow = narrow_tables(conn, FAMILY) if late else frozenset()
+    return " UNION ALL ".join(
+        f"SELECT {columns}, {metric_column(metric, name, narrow)} AS v FROM {name} WHERE {where}"
+        for name in names
+    )
+
+
 def subject_key(
     conn: sqlite3.Connection, cache: KeyCache, family: str, subject: UUID
 ) -> int | None:
@@ -161,10 +189,11 @@ def decoder(
     return lambda row: decode(family, row, uuid_of)
 
 
-def full_union(family: str, names: list[str], where: str) -> str:
+def full_union(conn: sqlite3.Connection, family: str, names: list[str], where: str) -> str:
     """Join one full-row ``SELECT`` per table with ``UNION ALL``, each with its own columns.
 
     Args:
+        conn: Connection inside the caller's read transaction.
         family: A native family.
         names: Checked table names of that family.
         where: Condition with named parameters.
@@ -174,7 +203,9 @@ def full_union(family: str, names: list[str], where: str) -> str:
 
     Raises:
         KeyError: If ``family`` is not native.
+        sqlite3.Error: If the catalog cannot be read.
     """
+    narrow = narrow_tables(conn, family)
     return " UNION ALL ".join(
-        f"SELECT {select_list(family, name)} FROM {name} WHERE {where}" for name in names
+        f"SELECT {select_list(family, name, narrow)} FROM {name} WHERE {where}" for name in names
     )

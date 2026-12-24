@@ -6,9 +6,9 @@ can be subtracted: counter family, ``ifCounterDiscontinuityTime``, and
 whether the persistent interface identity is settled.
 
 Widths follow IF-MIB. Octet and packet counters are 64-bit for the HC family
-and 32-bit for the legacy family (SNMP-007). Error counters are always
-32-bit, because IF-MIB defines no high-capacity error counters, so an error
-counter can wrap even on an HC sample. Packet counters are aggregates of up
+and 32-bit for the legacy family (SNMP-007). The counters of errors and of
+dropped packets are always 32-bit, because IF-MIB defines no high-capacity
+ones, so they can wrap even on an HC sample. Packet counters are aggregates of up
 to three components (SNMP-008), so only their sign is validated.
 
 Dependencies:
@@ -29,12 +29,22 @@ from dataclasses import dataclass
 from vakr.domain.enums import CounterFamily
 from vakr.domain.quality import Quality
 
-COUNTERS = ("in_octets", "out_octets", "in_packets", "out_packets", "in_errors", "out_errors")
+UNSUPPORTED = {
+    "in_discards": Quality.IN_DISCARDS_UNSUPPORTED,
+    "out_discards": Quality.OUT_DISCARDS_UNSUPPORTED,
+}
+"""The flag of each counter that an agent may lack: "not supported", and nothing missing (E.57)."""
+DISCARD_COUNTERS = tuple(UNSUPPORTED)
+"""Dropped packets, inbound first."""
+
+COUNTERS = ("in_octets", "out_octets", "in_packets", "out_packets", "in_errors", "out_errors",
+            *DISCARD_COUNTERS)  # fmt: skip
 """Counter names, in the order results list them."""
 
 OCTET_COUNTERS = frozenset({"in_octets", "out_octets"})
 ERROR_COUNTERS = frozenset({"in_errors", "out_errors"})
 PACKET_COUNTERS = frozenset({"in_packets", "out_packets"})
+_ALWAYS_32 = ERROR_COUNTERS | frozenset(DISCARD_COUNTERS)
 
 
 def counter_width(name: str, family: CounterFamily) -> int:
@@ -50,7 +60,7 @@ def counter_width(name: str, family: CounterFamily) -> int:
     Raises:
         None
     """
-    if name in ERROR_COUNTERS or family is CounterFamily.LEGACY32:
+    if name in _ALWAYS_32 or family is CounterFamily.LEGACY32:
         return 32
     return 64
 
@@ -71,6 +81,9 @@ class CounterSample:
             agent does not support it.
         identity_resolved: False while the interface's persistent identity
             is ambiguous or awaiting review (IFID-004).
+        in_discards: ``ifInDiscards`` (always 32-bit).
+        out_discards: ``ifOutDiscards`` (always 32-bit).
+        unsupported: Counters of drops that the agent does not have (E.57 #3).
     """
 
     family: CounterFamily
@@ -82,6 +95,9 @@ class CounterSample:
     out_errors: int | None = None
     discontinuity_ticks: int | None = None
     identity_resolved: bool = True
+    in_discards: int | None = None
+    out_discards: int | None = None
+    unsupported: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject counter values the agent could not have sent.
@@ -93,8 +109,8 @@ class CounterSample:
             None
 
         Raises:
-            ValueError: If a counter is negative, or an octet or error counter
-                does not fit its width.
+            ValueError: If a counter is negative, or a counter other than a packet
+                total does not fit its width.
         """
         for name in COUNTERS:
             value = self.value(name)
@@ -118,6 +134,21 @@ class CounterSample:
         """
         return getattr(self, name)
 
+    def absence(self, name: str) -> Quality:
+        """Say why a counter that is None is not there (E.57 #3).
+
+        Args:
+            name: A member of ``COUNTERS``.
+
+        Returns:
+            Quality: The counter's flag in ``UNSUPPORTED`` when the agent does not have it,
+            else ``MISSING_FIELDS``.
+
+        Raises:
+            None
+        """
+        return UNSUPPORTED[name] if name in self.unsupported else Quality.MISSING_FIELDS
+
 
 @dataclass(frozen=True, slots=True)
 class MetricRate:
@@ -126,8 +157,8 @@ class MetricRate:
     Attributes:
         delta: Counter increase; None when unavailable.
         rate: Per second over the actual elapsed time (RATE-001): bits/s for
-            octet counters (``delta * 8 / elapsed``, RATE-006), packets/s or
-            errors/s otherwise. None when unavailable.
+            octet counters (``delta * 8 / elapsed``, RATE-006), packets/s,
+            errors/s or drops/s otherwise. None when unavailable.
         quality: Why it is unavailable, or ``COUNTER_WRAP_32`` and
             ``RATE_EXCEEDS_CAPACITY`` evidence when it is not.
     """

@@ -6,8 +6,8 @@ about 1,600 up/up interfaces. This dataset matches it exactly:
 - **router** ``rtr-sim-NNN``: 13 interfaces, 10 up/up. ``Tunnel20``
   (ifIndex 12) has no ifHC* counters, so it is the 32-bit-only interface;
   ``GigabitEthernet0/0/1`` (ifIndex 2) is the one with
-  ``ifCounterDiscontinuityTime``. ``Gi0/0/0`` has one IPv4 and two IPv6
-  addresses, ``Gi0/0/1`` a primary and a secondary IPv4 address.
+  ``ifCounterDiscontinuityTime``. ``Gi0/0/0`` drops outbound packets and
+  has one IPv4 and two IPv6 addresses, ``Gi0/0/1`` a primary and a secondary IPv4 address.
 - **switch** ``sw-sim-NNN``: 57 interfaces, 40 up/up, including SVIs that
   share the chassis MAC (as Catalyst SVIs do), a port-channel, empty access
   ports, and uplinks without optics (``notPresent``).
@@ -217,7 +217,7 @@ def _if_entry(spec: DeviceSpec, port: Port) -> list[Record]:
     in_ucast, out_ucast = c.packets(0, 800), c.packets(1, 800)
     mac = ("4x", port.mac.hex()) if port.mac else ("4", "")
     errors = (spec.seed + i) % 7, (spec.seed + i) % 3
-    return [
+    rows = [
         Record((*IF_ENTRY, 1, i), "2", str(i)),
         Record((*IF_ENTRY, 2, i), "4", port.descr or port.name),
         Record((*IF_ENTRY, 3, i), "2", str(port.if_type)),
@@ -234,9 +234,11 @@ def _if_entry(spec: DeviceSpec, port: Port) -> list[Record]:
         Record((*IF_ENTRY, 15, i), "65", "0"),
         Record((*IF_ENTRY, 16, i), "65", str(c.octets[1] % 2**32), c.rates[1]),
         Record((*IF_ENTRY, 17, i), "65", str(out_ucast[0] % 2**32), out_ucast[1]),
-        Record((*IF_ENTRY, 19, i), "65", "0"),
+        Record((*IF_ENTRY, 19, i), "65", "0", port.drop_rate),
         Record((*IF_ENTRY, 20, i), "65", str(errors[1])),
     ]
+    drops = ((*IF_ENTRY, 13, i), (*IF_ENTRY, 19, i))
+    return rows if port.drops else [r for r in rows if r.oid not in drops]
 
 
 def _ifx_entry(spec: DeviceSpec, port: Port) -> list[Record]:

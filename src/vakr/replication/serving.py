@@ -37,6 +37,7 @@ from vakr.domain.errors import NotFoundError, StorageError, ValidationError
 from vakr.domain.ids import BatchId, CollectorId, new_id
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry.replication import FeedPage, ObservationFeed
+from vakr.replication.older_form import without_drops
 
 MAX_FEED_LIMIT = 10_000
 """Most observations one page holds (E.13)."""
@@ -90,13 +91,16 @@ class ObservationSource:
                               "oldest_seq": oldest, "newest_seq": newest})  # fmt: skip
         return found
 
-    def page(self, collector: CollectorId, after: int, limit: int) -> dict[str, Any]:
+    def page(
+        self, collector: CollectorId, after: int, limit: int, discards: bool = False
+    ) -> dict[str, Any]:
         """Return one page of a local collector's logged observations.
 
         Args:
             collector: One of this node's collectors.
             after: Last seq the partner holds (0 for none).
             limit: 1 to ``MAX_FEED_LIMIT`` observations.
+            discards: The partner asks for dropped packets; an older one does not (E.57).
 
         Returns:
             dict: The page, envelopes oldest first.
@@ -113,16 +117,17 @@ class ObservationSource:
         feed = self._feed()
         if feed is None:
             raise StorageError("no telemetry database yet; start the collector", retryable=True)
-        return _answer(collector, after, feed.feed(collector, after, limit))
+        return _answer(collector, after, feed.feed(collector, after, limit), discards)
 
 
-def _answer(collector: CollectorId, after: int, page: FeedPage) -> dict[str, Any]:
+def _answer(collector: CollectorId, after: int, page: FeedPage, discards: bool) -> dict[str, Any]:
     """Encode a page, stopping early at ``BYTE_BUDGET`` (the rest follows next time).
 
     Args:
         collector: The collector served.
         after: The request's ``after``.
         page: The feed's page.
+        discards: Whether envelopes carry dropped packets.
 
     Returns:
         dict: The wire form of the page.
@@ -141,6 +146,7 @@ def _answer(collector: CollectorId, after: int, page: FeedPage) -> dict[str, Any
         riders.setdefault(a.seq, []).append(rider)
     for entry in page.entries:
         wire = envelope_to_dict(seal(entry.observation, batch))
+        wire = wire if discards else without_drops(wire)
         rides = riders.get(entry.seq, [])
         size += sum(len(json.dumps(w, separators=(",", ":"), default=str)) for w in (wire, *rides))
         if served and size > BYTE_BUDGET:

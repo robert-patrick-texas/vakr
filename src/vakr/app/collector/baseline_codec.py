@@ -29,10 +29,13 @@ from vakr.collectors.snmp import UptimeReading
 from vakr.domain.enums import CounterFamily
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
-from vakr.logic.counters import COUNTERS, CounterSample
+from vakr.logic.counters import COUNTERS, DISCARD_COUNTERS, CounterSample
 
 FORMAT = "vakr-rate-baselines"
 VERSION = 1
+_SIX = tuple(name for name in COUNTERS if name not in DISCARD_COUNTERS)
+"""The counters under ``c``, as every release writes them. The drops stand under ``q``, which an
+older release does not read, so its checkpoint and this one's stay readable both ways (E.57 #11)."""
 
 
 def encode_store(store: BaselineStore, collector_id: CollectorId, at: datetime) -> dict[str, Any]:
@@ -93,7 +96,7 @@ def _encode(baseline: Baseline) -> dict[str, Any]:
         baseline: The baseline.
 
     Returns:
-        dict[str, Any]: Device, ifIndex, times, boot, family, counters, discontinuity.
+        dict[str, Any]: Device, ifIndex, times, boot, family, counters, drops, discontinuity.
 
     Raises:
         None
@@ -106,7 +109,8 @@ def _encode(baseline: Baseline) -> dict[str, Any]:
         "m": baseline.sampled_monotonic,
         "b": baseline.boot_id,
         "f": s.family.value,
-        "c": [s.value(n) for n in COUNTERS],
+        "c": [s.value(n) for n in _SIX],
+        "q": [s.value(n) for n in DISCARD_COUNTERS],
         "x": s.discontinuity_ticks,
     }
 
@@ -123,12 +127,12 @@ def _decode(entry: Mapping[str, Any]) -> Baseline:
     Raises:
         ValueError: If a counter or field is invalid (``KeyError``, ``TypeError`` too).
     """
-    counters = list(entry["c"])
-    if len(counters) != len(COUNTERS) or any(
-        c is not None and type(c) is not int for c in counters
+    counters, drops = list(entry["c"]), list(entry.get("q", (None, None)))
+    if (len(counters), len(drops)) != (len(_SIX), len(DISCARD_COUNTERS)) or any(
+        c is not None and type(c) is not int for c in (*counters, *drops)
     ):
-        raise ValueError("a baseline needs six integer-or-null counters")
-    values = dict(zip(COUNTERS, counters, strict=True))
+        raise ValueError("a baseline needs six integer-or-null counters, and two of drops")
+    values = dict(zip((*_SIX, *DISCARD_COUNTERS), (*counters, *drops), strict=True))
     disc = entry["x"]
     sample = CounterSample(
         CounterFamily(entry["f"]), **values, discontinuity_ticks=None if disc is None else int(disc)

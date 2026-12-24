@@ -114,6 +114,15 @@ def _many(kind: str, *attrs: str, optional: bool = True) -> tuple[Field, ...]:
 
 
 _DEVICE = Field("device_id", "uuid")
+# Added by E.57: an older producer leaves them out, and an older reader refuses them.
+_DISCARDS = (
+    *(Field(name, "int", optional=True, added=True) for name in (
+        "in_discards", "out_discards", "in_discard_delta", "out_discard_delta")),
+    Field("in_discard_rate", "float", optional=True, added=True),
+    Field("out_discard_rate", "float", optional=True, added=True),
+)  # fmt: skip
+DISCARD_KEYS = frozenset(f.key for f in _DISCARDS)
+"""Payload keys of dropped packets, left out for a partner that does not ask for them (E.57)."""
 SPECS: dict[ObservationType, Spec] = {
     ObservationType.ICMP: Spec(IcmpObservation, "timestamp", True, (
         _DEVICE, _e("address_family", AddressFamily), Field("target_address", "str"),
@@ -141,6 +150,7 @@ SPECS: dict[ObservationType, Spec] = {
         Field("sample_elapsed_us", "int", optional=True),
         _e("counter_family", CounterFamily, optional=True),
         Field("counter_discontinuity_ticks", "int", optional=True),
+        *_DISCARDS,
     )),
     ObservationType.DEVICE_POLL: Spec(DevicePoll, "scheduled_at", True, (
         _DEVICE, *_many("int", "configured_interval_s", "effective_interval_s", optional=False),

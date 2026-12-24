@@ -49,6 +49,9 @@ from vakr.domain.series import Metric, TimeWindow
 
 INTERFACE_METRICS = (Metric.IN_BPS, Metric.OUT_BPS, Metric.IN_PPS, Metric.OUT_PPS,
                      Metric.IN_ERRORS, Metric.OUT_ERRORS)  # fmt: skip
+"""The six rates of each interface, which the gap reports judge (E.35, E.57 #10)."""
+
+ROLLED_INTERFACE_METRICS = (*INTERFACE_METRICS, Metric.IN_DISCARDS, Metric.OUT_DISCARDS)
 """Order of ``InterfaceSample.values``: every interface metric the Compact layout rolls up."""
 
 ICMP_METRICS = (Metric.RTT_MEDIAN_US, Metric.LOSS_PCT, Metric.JITTER_US)
@@ -65,7 +68,7 @@ class InterfaceSample:
     Attributes:
         timestamp: When the counters were sampled (UTC).
         observation_id: The observation's UUID, which breaks ties at one instant.
-        values: One value per ``INTERFACE_METRICS`` entry; ``None`` when missing.
+        values: One value per ``ROLLED_INTERFACE_METRICS`` entry; ``None`` when missing.
         quality: The observation's quality flags.
     """
 

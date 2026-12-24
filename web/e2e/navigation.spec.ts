@@ -85,6 +85,8 @@ test('UI-008: rankings, high priority, and WAN circuits', async ({ page }) => {
 	// 18 errors among many packets are few in a million, and never none.
 	await expect(worst.nth(1)).toContainText('18 (18 / 0)');
 	await expect(worst.nth(1).locator('td').nth(3)).toHaveText(/^(\d+\.\d+|under 0\.01)$/);
+	// Dropped packets stand beside the errors, and are not added to them (E.57).
+	await expect(worst.nth(1).locator('td').nth(2)).toContainText('drops 0 / 90');
 	await page.goto('/high-priority');
 	await settled(page);
 	await expect(page.locator('table tbody tr')).toHaveCount(1);

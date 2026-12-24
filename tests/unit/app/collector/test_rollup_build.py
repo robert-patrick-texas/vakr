@@ -24,7 +24,7 @@ from vakr.domain.quality import Quality
 from vakr.domain.rollups import RollupBucket
 from vakr.domain.series import Metric
 from vakr.ports.telemetry.rollup_source import (
-    INTERFACE_METRICS,
+    ROLLED_INTERFACE_METRICS,
     DeviceEvidence,
     InterfaceSample,
     InterfaceSamples,
@@ -49,7 +49,7 @@ def sample(at_s: int, in_bps: float | None, quality: Quality = Quality.NONE) -> 
     Raises:
         None
     """
-    values = (in_bps, 10.0, None, 2.0, 0.0, 0.0)
+    values = (in_bps, 10.0, None, 2.0, 0.0, 0.0, 3.0, None)
     return InterfaceSample(s.T0 + at_s * SECOND, new_id(ObservationId), values, quality)
 
 
@@ -101,7 +101,7 @@ def test_roll_t01_interface_max_p95_and_coverage_counts_are_exact() -> None:
     samples = [sample(30 * k, r) for k, r in enumerate(rates)]
     samples[7] = sample(30 * 7, None, Quality.BASELINE_GAP)  # sampled, but no rate
     buckets = by_metric(interface_buckets(series(samples), SPAN, expected=30))
-    assert list(buckets) == list(INTERFACE_METRICS)
+    assert list(buckets) == list(ROLLED_INTERFACE_METRICS)
     inbound = buckets[Metric.IN_BPS]
     valid = [r for k, r in enumerate(rates) if k != 7]
     assert (inbound.expected_count, inbound.sample_count, inbound.valid_count) == (30, 28, 27)
@@ -112,6 +112,8 @@ def test_roll_t01_interface_max_p95_and_coverage_counts_are_exact() -> None:
     assert buckets[Metric.IN_PPS].valid_count == 0
     assert buckets[Metric.IN_PPS].maximum is None  # a missing metric is a gap, never zero
     assert buckets[Metric.IN_ERRORS].maximum == 0.0  # a measured zero stays zero
+    assert buckets[Metric.IN_DISCARDS].maximum == 3.0  # drops roll up as errors do (E.57 #9)
+    assert buckets[Metric.OUT_DISCARDS].maximum is None
 
 
 def test_roll_t05_thin_and_empty_coverage_stay_visible() -> None:
@@ -147,7 +149,7 @@ def test_db004_two_samples_at_one_instant_count_once_and_the_larger_uuid_wins() 
         None
     """
     low, high = sorted([new_id(ObservationId), new_id(ObservationId)])
-    values = (1.0, None, None, None, None, None)
+    values = (1.0, *([None] * 7))
     first = InterfaceSample(s.T0, low, values, Quality.NONE)
     second = InterfaceSample(s.T0, high, (2.0, *values[1:]), Quality.RETRIED)
     kept = one_per_instant([first, second], lambda x: x.timestamp)

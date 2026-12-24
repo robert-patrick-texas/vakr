@@ -228,6 +228,9 @@ def build_interface_observation(
         in_pps=rates.in_packets.rate, out_pps=rates.out_packets.rate,
         in_error_delta=rates.in_errors.delta, out_error_delta=rates.out_errors.delta,
         in_error_rate=rates.in_errors.rate, out_error_rate=rates.out_errors.rate,
+        in_discards=sample.in_discards, out_discards=sample.out_discards,
+        in_discard_delta=rates.in_discards.delta, out_discard_delta=rates.out_discards.delta,
+        in_discard_rate=rates.in_discards.rate, out_discard_rate=rates.out_discards.rate,
         sample_elapsed_us=elapsed_us, counter_family=sample.family,
         counter_discontinuity_ticks=sample.discontinuity_ticks,
     )  # fmt: skip

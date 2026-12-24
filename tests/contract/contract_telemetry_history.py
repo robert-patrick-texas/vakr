@@ -30,6 +30,7 @@ from vakr.domain.state import RollupBucket
 from vakr.logic.stats import p95
 from vakr.ports.telemetry import TelemetryBackend, TelemetryBackendFactory
 from vakr.ports.telemetry.history import HistoryBackend, HistoryQuery
+from vakr.ports.telemetry.rankings import DropTotals
 
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
@@ -278,6 +279,48 @@ class TelemetryHistoryContract:
         assert first.packets == 20 * 15 * 60
         assert (second.error_samples, second.in_errors, second.packets) == (3, 0, None)
         assert second.in_p95_bps == 1.0
+
+    def test_e57_drops_of_a_few_interfaces_each_direction_by_itself(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.57 #15: one collector, the window alone, never a zero for a count that is not there.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        dev, col, other = s.device().id, new_id(CollectorId), new_id(CollectorId)
+        full, quiet, old, half, away = (new_id(InterfaceId) for _ in range(5))
+        lacks = Quality.OUT_DISCARDS_UNSUPPORTED
+        rows = [
+            s.sample(dev, full, col, s.T0 + m * s.MINUTE, in_discard_delta=1, out_discard_delta=m)
+            for m in range(5)
+        ]
+        rows += [
+            s.sample(dev, full, other, s.T0, in_discard_delta=50, out_discard_delta=50),
+            s.sample(dev, full, col, s.T0 + HOUR, in_discard_delta=70, out_discard_delta=70),
+            s.sample(dev, quiet, col, s.T0, in_discard_delta=0, out_discard_delta=0),
+            s.sample(dev, old, col, s.T0),
+            s.sample(dev, half, col, s.T0, in_discard_delta=9, quality=lacks),
+        ]
+        backend = telemetry_factory()
+        backend.writer.write_batch(new_id(BatchId), rows)
+        h, window = history(telemetry_factory()), TimeWindow(s.T0, s.T0 + HOUR)
+        found = h.discard_totals(col, window, [full, quiet, old, half, away])
+        assert {i: found.get(i, DropTotals()) for i in (full, quiet, old, half, away)} == {
+            full: DropTotals(5, 10), quiet: DropTotals(0, 0), old: DropTotals(),
+            half: DropTotals(9, None, out_unsupported=True), away: DropTotals(),
+        }  # fmt: skip
+        assert h.discard_totals(col, window, []) == {}
+        with pytest.raises(ValidationError):
+            h.discard_totals(col, window, [new_id(InterfaceId) for _ in range(101)])
+        with pytest.raises(ValidationError):
+            h.discard_totals(col, TimeWindow(s.T0, s.T0 + timedelta(days=2)), [full])
 
     def test_sec019_ranking_bounds(self, telemetry_factory: TelemetryBackendFactory) -> None:
         """SEC-019, E.28: windows over one day are refused; ``limit`` truncates in UUID order.

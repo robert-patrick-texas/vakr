@@ -34,8 +34,9 @@ Example:
 import sqlite3
 from collections.abc import Sequence
 
+from vakr.adapters.sqlite.telemetry.discards import narrow_tables
 from vakr.adapters.sqlite.telemetry.keys import DICTIONARIES
-from vakr.adapters.sqlite.telemetry.layout import hot_table
+from vakr.adapters.sqlite.telemetry.layout import DISCARD_COLUMNS, hot_table
 from vakr.adapters.sqlite.telemetry.partitions import tables
 from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, native_start
 
@@ -152,11 +153,15 @@ def page_rows(
     if lo >= hi:
         return []
     dictionary, key, uuid = DICTIONARIES[SUBJECT_DICTIONARY[family]]
+    narrow = narrow_tables(conn, family)
     cols = ", ".join(f"t.{c}" for c in columns)
+    # A partition from before schema 6 has no columns of dropped packets (E.57 #7).
+    less = ", ".join("NULL" if c in DISCARD_COLUMNS else f"t.{c}" for c in columns)
     window = f"t.ts_us >= :lo AND t.ts_us < :hi{extra}"
     chosen = f"d.{uuid} > :after AND d.{uuid} <= :last"
     arms = [
-        f"SELECT {cols} FROM {dictionary} d CROSS JOIN dict_collector c CROSS JOIN {table} t "
+        f"SELECT {less if table in narrow else cols} FROM {dictionary} d "
+        f"CROSS JOIN dict_collector c CROSS JOIN {table} t "
         f"ON t.series_key = d.{key} AND t.collector_key = c.collector_key AND {window} "
         f"WHERE {chosen}"
         for table in tables(conn, family, lo, hi)

@@ -1,7 +1,7 @@
 """Decoding the rollup job's interface rows from the SQLite telemetry store (RET-004).
 
-The rollup source reads interface rows as twelve columns, not whole
-observations: keys, time, identity, device, the six metric values, and the
+The rollup source reads interface rows as 14 columns, not whole
+observations: keys, time, identity, device, the eight metric values, and the
 quality flags (``IFACE_COLUMNS``). These helpers turn such rows into the
 port's ``InterfaceSample`` read models and group them per interface and
 collector.
@@ -32,8 +32,8 @@ from vakr.ports.telemetry.rollup_source import InterfaceSample, InterfaceSamples
 
 IFACE_COLUMNS = ("series_key", "collector_key", "ts_us", "observation_uuid", "device_key",
                  "in_bps", "out_bps", "in_pps", "out_pps", "in_error_rate", "out_error_rate",
-                 "quality_flags")  # fmt: skip
-"""Interface columns a rollup reads; the metric values are in ``INTERFACE_METRICS`` order."""
+                 "in_discard_rate", "out_discard_rate", "quality_flags")  # fmt: skip
+"""Interface columns a rollup reads; the values are in ``ROLLED_INTERFACE_METRICS`` order."""
 
 type Key = tuple[int, int]
 """``(series key, collector key)``."""
@@ -85,9 +85,9 @@ def iface_sample(row: tuple[object, ...]) -> InterfaceSample:
     Raises:
         StorageError: If the row is damaged.
     """
-    values = tuple(map(stored_real, row[5:11]))
+    values = tuple(map(stored_real, row[5:13]))
     return InterfaceSample(decode_time(row[2]), blob_to_uuid(row[3]), values,
-                           Quality(stored_int(row[11])))  # fmt: skip
+                           Quality(stored_int(row[13])))  # fmt: skip
 
 
 def group_interfaces(

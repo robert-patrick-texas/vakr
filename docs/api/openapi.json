@@ -3882,14 +3882,36 @@
         "type": "object"
       },
       "ErrorRow": {
-        "description": "One ranked interface by valid error deltas (DASH-004).\n\nAttributes:\n    rank: 1 for the most errors.\n    interface: The interface.\n    errors: Input plus output errors over the window.\n    in_errors: Input part.\n    out_errors: Output part.\n    per_million: Errors per million packets, when every counted sample had\n        packet deltas and packets moved; else ``None``.\n    coverage: Samples counted.",
+        "description": "One ranked interface by valid error deltas (DASH-004).\n\nAttributes:\n    rank: 1 for the most errors.\n    interface: The interface.\n    errors: Input plus output errors over the window.\n    in_errors: Input part.\n    out_errors: Output part.\n    per_million: Errors per million packets, when every counted sample had\n        packet deltas and packets moved; else ``None``.\n    coverage: Samples counted.\n    in_discards: Packets dropped inbound in the window; ``None`` without a count.\n        Drops are shown and never ranked (E.57 #15).\n    out_discards: Packets dropped outbound.\n    discards_reason: Why a count is missing: ``not supported`` when the device has no\n        such counter, else ``not measured``; ``None`` when both are there.",
         "properties": {
           "coverage": {
             "$ref": "#/components/schemas/CoverageView"
           },
+          "discards_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discards Reason"
+          },
           "errors": {
             "title": "Errors",
             "type": "integer"
+          },
+          "in_discards": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Discards"
           },
           "in_errors": {
             "title": "In Errors",
@@ -3897,6 +3919,17 @@
           },
           "interface": {
             "$ref": "#/components/schemas/InterfaceRef"
+          },
+          "out_discards": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Discards"
           },
           "out_errors": {
             "title": "Out Errors",
@@ -5754,7 +5787,7 @@
         "type": "object"
       },
       "InterfaceRow": {
-        "description": "One line of a device's interface table (TUI-005, 12.5).\n\nAttributes:\n    interface_id: Persistent interface UUID (never ``ifIndex``).\n    name: ``ifName``, or ``ifDescr`` when the agent reports no name.\n    alias: ``ifAlias``, the description configured on the device.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    state: ``admin/oper`` text, such as ``up/down``.\n    link: The same state in one word, with its level and since when (E.56).\n    in_rate: Inbound bits per second.\n    out_rate: Outbound bits per second.\n    in_util: Inbound rate as a percentage of ``in_capacity``.\n    out_util: Outbound rate as a percentage of ``out_capacity``.\n    in_pps: Inbound packets per second.\n    out_pps: Outbound packets per second.\n    errors: Input and output error count since the previous sample.\n    in_capacity: What inbound traffic is measured against, with its source (RATE-008).\n    out_capacity: What outbound traffic is measured against, with its source.\n    age: Age of the sample.",
+        "description": "One line of a device's interface table (TUI-005, 12.5).\n\nAttributes:\n    interface_id: Persistent interface UUID (never ``ifIndex``).\n    name: ``ifName``, or ``ifDescr`` when the agent reports no name.\n    alias: ``ifAlias``, the description configured on the device.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    state: ``admin/oper`` text, such as ``up/down``.\n    link: The same state in one word, with its level and since when (E.56).\n    in_rate: Inbound bits per second.\n    out_rate: Outbound bits per second.\n    in_util: Inbound rate as a percentage of ``in_capacity``.\n    out_util: Outbound rate as a percentage of ``out_capacity``.\n    in_pps: Inbound packets per second.\n    out_pps: Outbound packets per second.\n    errors: Input and output error count since the previous sample.\n    discards: Packets dropped inbound and outbound since the previous sample (E.57).\n    in_capacity: What inbound traffic is measured against, with its source (RATE-008).\n    out_capacity: What outbound traffic is measured against, with its source.\n    age: Age of the sample.",
         "properties": {
           "age": {
             "$ref": "#/components/schemas/Reading"
@@ -5762,6 +5795,9 @@
           "alias": {
             "title": "Alias",
             "type": "string"
+          },
+          "discards": {
+            "$ref": "#/components/schemas/Reading"
           },
           "errors": {
             "$ref": "#/components/schemas/Reading"
@@ -5831,6 +5867,7 @@
           "in_pps",
           "out_pps",
           "errors",
+          "discards",
           "in_capacity",
           "out_capacity",
           "age"
@@ -9014,7 +9051,7 @@
         "type": "object"
       },
       "SeriesView": {
-        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.",
+        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``. The graph's divisor\n        is not for such a series: show its values as they are.",
         "properties": {
           "collector_id": {
             "format": "uuid",
@@ -9061,6 +9098,17 @@
           "truncated": {
             "title": "Truncated",
             "type": "boolean"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
           }
         },
         "required": [
@@ -21016,6 +21064,16 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "discards",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Discards",
+              "type": "boolean"
             }
           }
         ],

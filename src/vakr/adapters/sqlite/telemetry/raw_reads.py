@@ -136,5 +136,5 @@ def _rows(
         where += " AND (ts_us, observation_uuid) > (:t, :u)"
     params = {"s": key, "c": collector, "a": start, "b": end, "n": limit,
               "t": after[0] if after else 0, "u": after[1] if after else b""}  # fmt: skip
-    sql = full_union(family, sources(conn, family, start, end), where)
+    sql = full_union(conn, family, sources(conn, family, start, end), where)
     return conn.execute(f"{sql} ORDER BY ts_us, observation_uuid LIMIT :n", params).fetchall()

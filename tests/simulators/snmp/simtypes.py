@@ -34,6 +34,8 @@ class Port:
         addresses: Interface addresses such as ``192.0.2.0/31``.
         rate_bps: Simulated inbound traffic while up/up.
         error_rate: Inbound errors per second, or ``None`` for none.
+        drop_rate: Outbound packets dropped per second, or ``None`` for none.
+        drops: Whether ``ifInDiscards`` and ``ifOutDiscards`` exist.
     """
 
     if_index: int
@@ -52,6 +54,8 @@ class Port:
     addresses: tuple[str, ...] = ()
     rate_bps: int = 0
     error_rate: int | None = None
+    drop_rate: int | None = None
+    drops: bool = True
 
     @property
     def up(self) -> bool:

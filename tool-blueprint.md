@@ -1196,9 +1196,11 @@ Initial mandatory standards-based objects:
 | `ifLastChange` | `1.3.6.1.2.1.2.2.1.9` | State context |
 | `ifInOctets` | `1.3.6.1.2.1.2.2.1.10` | 32-bit fallback |
 | `ifInUcastPkts` | `1.3.6.1.2.1.2.2.1.11` | 32-bit packet fallback |
+| `ifInDiscards` | `1.3.6.1.2.1.2.2.1.13` | Input drops (E.57) |
 | `ifInErrors` | `1.3.6.1.2.1.2.2.1.14` | Input errors |
 | `ifOutOctets` | `1.3.6.1.2.1.2.2.1.16` | 32-bit fallback |
 | `ifOutUcastPkts` | `1.3.6.1.2.1.2.2.1.17` | 32-bit packet fallback |
+| `ifOutDiscards` | `1.3.6.1.2.1.2.2.1.19` | Output drops (E.57) |
 | `ifOutErrors` | `1.3.6.1.2.1.2.2.1.20` | Output errors |
 | `ifName` | `1.3.6.1.2.1.31.1.1.1.1` | Identity/display |
 | `ifInMulticastPkts` | `1.3.6.1.2.1.31.1.1.1.2` | Packet fallback component |
@@ -1239,7 +1241,7 @@ For each eligible interface:
 
 1. Prefer HC octet counters.
 2. Prefer HC unicast/multicast/broadcast packet components and sum them into aggregate input/output packet counts.
-3. Collect input/output errors.
+3. Collect input/output errors, and dropped packets (`ifInDiscards`, `ifOutDiscards`; E.57).
 4. Collect discontinuity time.
 5. Record the source width/counter family used.
 6. Preserve partial data with per-field quality.
@@ -1401,6 +1403,12 @@ in_error_delta
 out_error_delta
 in_error_rate
 out_error_rate
+in_discards
+out_discards
+in_discard_delta
+out_discard_delta
+in_discard_rate
+out_discard_rate
 sample_elapsed_us
 counter_family
 counter_discontinuity_ticks
@@ -1774,6 +1782,7 @@ Interface list columns:
 - inbound/outbound bps and utilization;
 - inbound/outbound pps;
 - input/output error delta/rate;
+- input/output dropped packets (E.57);
 - effective capacity and source;
 - addresses;
 - observation age/quality;
@@ -1785,7 +1794,7 @@ Interface detail contains:
 - current values and freshness;
 - traffic/utilization graph;
 - packet-rate graph;
-- error graph;
+- error graph, with a graph of dropped packets under it (E.57);
 - state timeline;
 - quality/discontinuity markers;
 - addressing and MAC details;
@@ -3256,7 +3265,7 @@ The load per position is about 24,000 SNMP varbinds and 500 ICMP probes per minu
 
 Rollups cover days 1–400, not 31–400, because each bucket is rolled up while its native rows still exist (E.10). With two positions, each node also stores its peer's observations. Interface status records (telemetry schema 4) are not in the table: they hold changes only, about 73 MB per node at a pessimistic rate (E.35 decision 5), inside the margin of the figures below.
 
-The [ADR-021 benchmark](docs/performance/adr021-compact-sqlite-benchmark.md) and the real adapter (its appendix B) measured the per-node worst case, just before a scheduled drop: 32 native day tables (about 24.8 GB at 799 MB a day) and up to 431 days of rollups (about 15.2 GB), because a month's rollup table is dropped only once all of it is past day 400. That is **40.1 GB per node**, with interface rollup values packed at float32 precision (ADR-021 amendment 3, relative error at most 6×10⁻⁸); lossless rollups would need about 52 GB. Provision at least 100 GB of SSD-class storage for `/var/lib/vakr` on each node. The remainder holds the metadata database, the spool (at most 4 GiB by default, E.24), logs, and one `VACUUM INTO` or backup copy of the telemetry file. Self-update does not copy the telemetry file (E.14).
+The [ADR-021 benchmark](docs/performance/adr021-compact-sqlite-benchmark.md) and the real adapter (its appendix B) measured the per-node worst case, just before a scheduled drop: 32 native day tables (about 24.8 GB at 799 MB a day) and up to 431 days of rollups (about 15.2 GB), because a month's rollup table is dropped only once all of it is past day 400. That is **40.1 GB per node**, with interface rollup values packed at float32 precision (ADR-021 amendment 3, relative error at most 6×10⁻⁸); lossless rollups would need about 52 GB. Dropped packets (E.57) add about 1.2 GB to it when no port drops, by calculation and not by a run of that size: the worst case is then about 41.5 GB with the ranking projection. Provision at least 100 GB of SSD-class storage for `/var/lib/vakr` on each node. The remainder holds the metadata database, the spool (at most 4 GiB by default, E.24), logs, and one `VACUUM INTO` or backup copy of the telemetry file. Self-update does not copy the telemetry file (E.14).
 
 ### 27.4 Scope
 
@@ -3325,7 +3334,7 @@ Goal: during a network partition, each position keeps collecting from every devi
 | MPOS-T03 | System | Primary unreachable; an operator edits metadata on the peer. | The peer keeps polling with last-known inventory and refuses the edit, naming the primary. | MPOS-003 |
 | MPOS-T04 | System | 60 ms emulated inter-position RTT (netem). | Latency graphs show separate east and west series, with no merged statistics. | MPOS-008 |
 | MPOS-T05 | System | The primary is lost: promote the peer (`vakr node promote`), edit metadata on both nodes, restore connectivity, then demote the old primary (`vakr node demote`). Added 2026-10-27 (ADR-024 decisions 23 to 30, E.39). | Promotion is refused while the primary answers. After healing, both nodes report two primaries as CRITICAL node health while every device keeps its state. After demotion, the old primary's replicated metadata equals the new primary's, and its partition edits are reported and backed up. | MPOS-003, MPOS-006 |
-| MPOS-T06 | System | Two nodes on the previous release are updated one at a time: the primary first in one run, the peer first in another (`MPOS_OLD_DEB`, `MPOS_UPDATE_FIRST`). Added 2026-12-13 (E.42, decision 15). | Between the two updates the peer copies nothing and says why, keeps its last copy, and both nodes go on polling. After the second update the copies agree, and each stored value has its new form on both. | MPOS-003, E.13 decision 6 |
+| MPOS-T06 | System | Two nodes on the previous release are updated one at a time: the primary first in one run, the peer first in another (`MPOS_OLD_DEB`, `MPOS_UPDATE_FIRST`). Added 2026-12-13 (E.42, decision 15). | Between the two updates the peer copies no metadata of another schema and says why, keeps its last copy, both nodes go on polling, and each goes on copying the other's observations (E.57 #12). After the second update the copies agree, and each stored value has its new form on both. | MPOS-003, E.13 decision 6 |
 
 ### 27.6 MVP acceptance criteria
 
@@ -3867,7 +3876,7 @@ Rules adopted with the M4 rollup job (`vakr.app.collector.rollup_job`, RET-004 t
 | Atomicity | One write transaction per bucket, for every subject. The frontier is therefore always a bucket every subject has finished, and a re-run bucket replaces itself (RET-009) |
 | Expected count | The device schedule's slots in the bucket. The schedule is the latest poll record scheduled from 1 h before the bucket's start to its end: its scheduled time gives the phase and its effective interval the period. With no such record: `ceil(900 s / polling.default_interval)`, 15 at 60 s. If the interval changes inside a bucket, the latest interval counts for the whole bucket |
 | Sample count | Observations in the bucket, one per instant (the larger UUID wins, DB-004) |
-| Interface metrics | All six (in and out bit, packet, and error rates): minimum, mean (`math.fsum`), nearest-rank p95 (`vakr.logic.stats.p95`, E.17 #13), maximum |
+| Interface metrics | All eight (in and out bit, packet, error, and drop rates; the drops since E.57): minimum, mean (`math.fsum`), nearest-rank p95 (`vakr.logic.stats.p95`, E.17 #13), maximum |
 | ICMP loss | Central value `100 × Σlost / Σsent`, never an average of percentages (RET-008); per-cycle minimum, p95, and maximum; each to one decimal place, half to even (E.7). Cycles flagged `NOT_ATTEMPTED` or `COLLECTOR_DEGRADED` count as samples but give no loss value (invariant 2) |
 | ICMP RTT | Minimum, median (the central value, half to even), p95, and maximum over every reply in the bucket |
 | ICMP jitter | Minimum, mean (half to even), p95, and maximum of the per-cycle jitter |
@@ -4028,7 +4037,7 @@ Building `vakr.logic` exposed edge cases the text above doesn't settle. The deci
 | 5 | E.2 row 3 | Also covers "no reachability result at all": a device is never green without evidence (UI-015). |
 | 6 | E.2 strategy skips | For `icmp_only` and `snmp_only`, the other protocol's *conditions* are dropped rather than whole rows, so an unreachable `icmp_only` device is still Down. Under `snmp_only`: TIMEOUT is Down, ERROR is "SNMP failing", SKIPPED or UNKNOWN is Unknown. |
 | 7 | Composite (MPOS-007) | A position whose own status is Unknown is ignored for "most severe" whenever another position has evidence, so a collector outage cannot turn every device amber. If admin states disagree, row 1 wins. |
-| 8 | E.4 wrap window | The 32-bit wrap check uses the *line rate* (the largest of the override, `ifHighSpeed`, and `ifSpeed`), not a circuit's smaller rate. Accepting a wrap requires a known line rate. For packet and error counters the bound is one octet per packet. RATE-009 flagging uses what the port can carry: the override, else the reported speed (E.41 decision 14). |
+| 8 | E.4 wrap window | The 32-bit wrap check uses the *line rate* (the largest of the override, `ifHighSpeed`, and `ifSpeed`), not a circuit's smaller rate. Accepting a wrap requires a known line rate. For packet counters the bound is one octet per packet. For the counters of errors and of dropped packets it is 84 octets per frame, and less than 2^31 (E.57 #2, #17). RATE-009 flagging uses what the port can carry: the override, else the reported speed (E.41 decision 14). |
 | 9 | RATE-008 normalisation | A saturated `ifSpeed` (4,294,967,295) or a speed of 0 is never a denominator. Below 20 Mb/s an unsaturated `ifSpeed` is preferred over the whole-Mb/s `ifHighSpeed`, so T1/E1 utilization is exact. |
 | 10 | RATE-003 | A discontinuity-time value that appears or disappears counts as a change. `UNKNOWN` uptime continuity, including a missing `sysUpTime`, invalidates the baseline. Non-positive elapsed time sets `BASELINE_ELAPSED_INVALID` (quality bit 23). |
 | 11 | Missing counters | A missing counter blanks only its own metric. The sample-level `BASELINE_*` flags are set only when every metric is unavailable. |
@@ -4202,7 +4211,7 @@ Decisions taken with the M3 SNMP adapter:
 | Setting | Default |
 |---|---|
 | Spool location | `spool.directory`, default `/var/lib/vakr/spool`; each collector writes `<root>/<collector UUID>/` (6.2) |
-| Size limit | `spool.max_size_mib` = 4,096 MiB, quarantined files included. The MVP workload writes about 1,900 observations a minute at about 990 bytes a frame, roughly 108 MB an hour, so the default rides out about 40 hours of telemetry-database outage. |
+| Size limit | `spool.max_size_mib` = 4,096 MiB, quarantined files included. The MVP workload writes about 1,900 observations a minute at about 1,090 bytes a frame, roughly 120 MB an hour, so the default rides out about 36 hours of telemetry-database outage (before E.57: 990 bytes and 40 hours). |
 | Segment size | `spool.segment_size_mib` = 64 MiB (E.8). The limit must hold at least four segments. |
 | Group commit | `spool.fsync_interval` = 1 s, `spool.fsync_records` = 1,000 (E.8) |
 | Timed-fsync lead | The timed fsync starts 10% of the interval plus twice the recent fsync duration early, at most half the interval, so the fsync *completes* within the interval |
@@ -6122,6 +6131,70 @@ This round makes a lost link readable in one word, says when a device or a port 
 **The order of interfaces** (#18; LIFE-007; amends E.49 #12).
 
 18. **An order never replaces another person's without a word.** `POST /api/v1/devices/{uuid}/interfaces/order` takes `seen`, the numbers that the page showed. Where a stored number differs, nothing changes, and the answer is 409 `conflict` with each such interface. A caller that leaves `seen` out changes the order as before. This one route takes a body of 128 KiB, so that a full change with every number seen fits (SEC-019).
+
+### E.57 Dropped packets
+
+vakr reads and stores the packets that a port dropped: `ifInDiscards` and `ifOutDiscards` of IF-MIB. A full circuit drops packets without one error, so the error graph stays flat while people suffer (the owner, 2026-12-24). It adds the telemetry migration `0006_interface_discards.sql`, which is additive, and no option. The decisions: reading (#1 to #5), storing (#6 to #11), a partner on the older release (#12), showing (#13 to #16), and the wrap of the error counters (#17).
+
+| Bound | Value | Why |
+|---|---|---|
+| Objects of one port in Stage 2 | 13, before 11 | Two more 32-bit counters beside the two of errors (#1) |
+| Ports in one request | 2 at `snmp.max_varbinds` 30 | 24 or 26 of 30 objects. A port without `ifCounterDiscontinuityTime` had 10 objects and went three to a request (#5) |
+| Ports in one read of a ranking's drops | 1 to 100, over at most one day | The rows that a ranking shows, and its longest window (E.28; #15) |
+
+**Reading** (#1 to #5; SNMP-004, SNMP-006, SNMP-010, RATE-002 to RATE-007).
+
+1. **Stage 2 reads both counters beside the errors,** in the same request, for the same ports: those that policy collects and that are up/up. IF-MIB defines them as 32-bit only, as it does the errors. Discovery does not read them.
+2. **The rules of the error counters hold for the baseline:** an agent restart, a discontinuity, and the maximum gap. A rate and a delta exist only with a valid baseline. Two rules are the drops' own.
+   - **A wrap must fit the line.** A 32-bit counter that went down counts as a wrap only up to the frames that the port can carry in that time, at 84 octets a frame and the 10% tolerance of E.4, and only below 2^31. At 1 Gb/s and 60 s that is about 98 million. The bound of the other counters, one octet a packet, let each step back pass as a wrap on a port above 521 Mb/s, and a reset from 50,000 to 0 then read as 4.29 billion drops. 2^31 holds where the line alone does not, above about 48 Gb/s at 60 s.
+   - **A counter that went back refuses its own drops alone,** and never the traffic, the packets, the errors or the other direction. Agents are known to give drop counters that go back while `ifCounterDiscontinuityTime` stays still, and this feature must not cost a WAN port its traffic. The sample stays valid, carries the flag `DISCARDS_DECREASE` (bit 27), and that direction reads "counter went backwards". A counter of any other kind that went back still refuses the whole sample (RATE-003).
+3. **"Not supported" is a state of its own.** An agent that answers `noSuchObject` or `noSuchInstance` for a counter does not have it. vakr learns each of the two by itself, as the capabilities `in_discards` and `out_discards` (SNMP-010), and asks again only after `snmp.capability_reprobe_interval`. Each sample of such a port carries the quality flag `IN_DISCARDS_UNSUPPORTED` (bit 25) or `OUT_DISCARDS_UNSUPPORTED` (bit 26), and that direction reads "not supported", never 0. It does not carry `MISSING_FIELDS` for it: nothing went missing, so a device with one counter of the two gets no lasting warning. A timeout is `MISSING_FIELDS`, as for errors.
+4. **The three flags speak of drops alone.** They are not in the quality of the device's SNMP observation, or each such device would show a warning for good. The graphs of traffic, packets and errors leave them out of their points, and a series of drops keeps only those of its own counter.
+5. **What one poll costs.** It depends on whether the device reports `ifCounterDiscontinuityTime`, because a request never splits a port.
+
+   | Ports that are up/up | With it, requests before and now | Without it, before and now |
+   |---|---|---|
+   | 10 | 5, 5 | 4, 5 |
+   | 40 | 20, 20 | 14, 20 |
+   | 170 (the largest stack in the plan) | 85, 85 | 57, 85 |
+   | 600 (a stack of eight 48-port switches) | 300, 300 | 200, 300 |
+
+   - **Size:** a request of two ports grows from 452 to 520 bytes and its answer from 570 to 654, with a community of 32 characters. Both stay far below one Ethernet frame. After a `tooBig`, at 15 objects or fewer, each port has requests of its own, as before.
+   - **The fleet of the load test** (100 devices, 1,600 ports; nearly all without that object) goes from 600 to 800 requests in Stage 2. `make snmp-load` polls it in 5.2 s, before 4.3 s, against an interval of 60 s (one run of each, on a busy host with 64 CPUs, 2026-12-24).
+   - **The default of 30 stays.** An operator who wants three ports in a request sets `snmp.max_varbinds` to 36 or 39.
+   - **The spool:** the frame of an interface sample grows by 121 bytes, so the default spool holds about 36 hours of the MVP workload, before 40 (E.24).
+
+**Storing** (#6 to #11; STORE-009, RET-001 to RET-004, E.14).
+
+6. **Six columns, as the errors have:** the two raw counters, the two deltas and the two rates, at the end of `obs_iface`. An older row reads `NULL` there, which every view words as "not measured". **Why columns and not a table of their own:** a second table repeats the key of each row, about 40 bytes, for values that are nearly always 0. The columns cost about 6 bytes a sample for a port that never dropped a packet, and at most about 31 for one that drops in every minute. In a rollup row, 2 bytes and 14. **A node with two positions** then holds about 1.2 GB more, or about 6.5 GB if every port dropped packets all the time. Before, its worst case was about 40.3 GB (27.3, ADR-021 amendment 7). These totals are calculated.
+7. **The migration changes the staging table alone, and this release widens each day partition itself.** A new partition template is breaking (E.14 #3) and would need the `manual-update-required` marker. So the template stays. The code that finds or creates a partition of `obs_iface` adds the six columns to it in the same transaction, and marks it in the catalog (`partition_catalog.has_discards`). The partition of the day of the update is widened too, so its drops are kept from the first poll on. Older partitions stay as they are until retention drops them, and read `NULL`. **Measured:** the six columns on a day partition of 2.3 million rows take less than 0.01 s, because SQLite writes no row.
+8. **An older release runs on this schema** (E.14). It names each column that it reads and writes, so it never sees the new ones. The release before read, wrote, moved and rolled up a file of this schema on 2026-12-24, and this release then read all of it. **What a rollback loses:** the older release moves the samples in staging to their day table without the new columns, so up to about 17 minutes of drops are gone. The rest of those samples stays. A partition that it creates has no mark, and this release widens it when it next writes there.
+9. **Rollups take the two free slots, 7 and 8,** of the packed row (`rollup_codec`), with minimum, mean, p95 and maximum as the errors have. The retention is the errors'. A bucket from before has no such slot, and reads as a gap. The codes stand in a new table, `vocab_code_added`, because a row in an existing table is breaking (E.14 #2). **Recorded:** the payload now holds its eight metrics, and an older release fails on a longer one. **The way out for a ninth metric is a second rollup table** beside `roll_iface`, with the same key: a new table is additive (E.14 #2). The rollups of ICMP have five slots free.
+10. **The gap report does not count drops** (MVP-ACC-02, MVP-ACC-10). It goes on judging the six metrics that it judged. A port whose agent has no drop counter is whole, and history from before the update has no gap.
+11. **The checkpoint of the baselines keeps its form** (RATE-004). The drops stand beside the six counters under a key of their own. So the first poll after an update, and after a rollback, still has its rates. The drops alone need a second poll.
+
+**A partner on the older release** (#12; MPOS-004, E.13).
+
+12. **It goes on copying.** The older release refuses an envelope with a key that it does not know (E.45 #39). For health reports that stopped one kind of record. For interface samples it would stop the whole copy until the second update. So a node sends the drops only to a partner that asks: `GET /api/v1/replication/observations` takes `discards=true`, and `observations/state` says `"discards": true`, so a node asks only one that knows the parameter (API-004). Without it, the envelope has the older form, with a checksum of its own. **What is lost:** the samples that the older partner copies between the two updates have no drops in its copy, for good. The node that measured them has them. **After a rollback,** the older release cannot read the interface samples that still wait in the spool. A collector that stops cleanly writes its spool out first, so normally none waits. Any that do are set aside and reported as a loss (`undecodable`), and every other record is stored. The release before was run on such a spool on 2026-12-24.
+
+**Showing** (#13 to #16; API-002, API-012, DASH-004, TUI-005).
+
+| Answer | What it gives |
+|---|---|
+| `GET /api/v1/interfaces/{interface_uuid}/history/errors` | Four series for each position, in this order: `in_errors`, `out_errors`, `in_discards` ("Input drops"), `out_discards` ("Output drops"). A series has `unit`: `null` where the graph's unit holds, and `drop/s` for drops. The graph's unit and divisor are chosen from the errors alone; a series with a `unit` of its own is in that unit as it stands (#14) |
+| `GET /api/v1/exports/interfaces/{interface_uuid}/history/errors` | The same four, as rows of their own. The column `unit` of a drop's row says `drop/s` |
+| `current` of an interface row | `discards` beside `errors`, of the same form: `text` such as `"0/12"` (in/out since the sample before), `value` the sum, and `reason` when there is none: "not supported", "not measured", or why no delta exists |
+| `GET /api/v1/rankings/errors`, the overview and a dashboard | Each row has `in_discards` and `out_discards`, the packets dropped in the window, or `null` without a count. `discards_reason` says why one is missing: "not supported" or "not measured" |
+| `GET /api/v1/exports/rankings/errors` | The three as the last columns of the CSV |
+
+13. **Drops are never added to errors,** in no sum, rate, rank or total. They have another cause and another cure: a queue that is full, and not a bad cable.
+14. **On a page, the drops have a small graph of their own under the errors,** with the same time axis and the same width. One axis for both made real errors read as 0: beside 2,000 drops a second, 0.05 errors a second were "0.000 kerr/s" (E.54 #5). **A stretch without drops says so in its own words:** "no dropped-packet count was stored for this stretch", or "the device does not report dropped packets". It is in the list of markers, and the graph does not shade it: the stretch before the update is no outage, and the errors above it have data. When a window has no count at all, those words stand in place of the graph.
+15. **The ranking of errors keeps its rank** (DASH-004). Only the rows shown get their drops, from one read of their samples, after the ranking is made. So the ranking projection (E.28) does not change. Each direction counts the samples that have its delta, because a device may have one counter of the two. The read takes about 2 ms for 10 ports over 24 hours and 20 ms for 100. When it fails, the ranking stays and a note says why its drops are missing. On a page, the drops are a second line under the errors, so the table keeps its width.
+16. **Whatever lists the counters names these too:** `vakr snmp poll`, `vakr collector once`, `vakr status`, `vakr tui` and the simulator. The field kit walks the whole of `ifTable`, so its bundles hold both already. A policy selects ports and names no counter. On the devices, an SNMP view that permits `ifTable` permits both.
+
+**The error counters** (#17; RATE-003, RATE-005; amends E.17 #8).
+
+17. **A wrap of an error counter must fit the line too,** by the rule of #2: at most the frames that the port can carry, at 84 octets each, and below 2^31. Error counters are 32-bit on every port, and their old bound was one octet for each error. So on a port above 521 Mb/s at 60 s, an error counter that went back by any amount read as up to 4.29 billion errors, in the graph and in the ranking. Now it is what it was on a slower port: an unexplained decrease, which refuses the whole sample. **What that costs:** such a port has no traffic, packets or errors for that one poll, where it had a false peak before. **What stays:** a false peak that is already in the rollups stays there until its retention ends.
 
 ### E.60 Latency against usual, sites at a glance, and our order of devices
 

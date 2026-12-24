@@ -70,6 +70,10 @@ class Quality(IntFlag):
     BASELINE_ELAPSED_INVALID = 1 << 23  # non-positive elapsed time between samples
     # Administrative context, continued: SNMP is missing by intent, never zero or down.
     PING = 1 << 24  # polled while the device is in the Ping state: ICMP only (7.5, E.44)
+    # Dropped packets (E.57): each flag speaks of a port's drops alone, and nothing went missing.
+    IN_DISCARDS_UNSUPPORTED = 1 << 25  # the agent has no ifInDiscards for the port
+    OUT_DISCARDS_UNSUPPORTED = 1 << 26  # the agent has no ifOutDiscards for the port
+    DISCARDS_DECREASE = 1 << 27  # a counter of drops went back; its drops alone are refused
 
 
 BASELINE_INVALIDATING = (
@@ -84,6 +88,11 @@ BASELINE_INVALIDATING = (
     | Quality.BASELINE_ELAPSED_INVALID
 )
 """Flags that mean derived rates are unavailable for the sample (RATE-004)."""
+
+DISCARD_FLAGS = (
+    Quality.IN_DISCARDS_UNSUPPORTED | Quality.OUT_DISCARDS_UNSUPPORTED | Quality.DISCARDS_DECREASE
+)
+"""Flags about dropped packets alone; every other value of the sample is good (E.57 #4)."""
 
 UNKNOWN_CONTEXT = Quality.NOT_ATTEMPTED | Quality.COLLECTOR_DEGRADED | Quality.STALE
 """Flags that make a state unknown rather than failed (OBS-002, E.2 row 3)."""

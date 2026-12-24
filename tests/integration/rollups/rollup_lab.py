@@ -25,7 +25,7 @@ from vakr.domain.observations import Observation
 from vakr.domain.series import Metric, TimeWindow
 from vakr.domain.state import RollupBucket
 from vakr.ports.telemetry import TelemetryBackend
-from vakr.ports.telemetry.rollup_source import ICMP_METRICS, INTERFACE_METRICS
+from vakr.ports.telemetry.rollup_source import ICMP_METRICS, ROLLED_INTERFACE_METRICS
 
 SECOND = timedelta(seconds=1)
 
@@ -147,6 +147,6 @@ class Fleet:
         """
         devices, interfaces = self.subjects()
         pairs: list[tuple[UUID, Metric]] = [(d, m) for d in devices for m in ICMP_METRICS]
-        pairs.extend((i, m) for i in interfaces for m in INTERFACE_METRICS)
+        pairs.extend((i, m) for i in interfaces for m in ROLLED_INTERFACE_METRICS)
         return {(subject, m): backend.rollups.read(subject, self.collector, m, window, limit=1200)
                 for subject, m in pairs}  # fmt: skip

@@ -3,7 +3,7 @@
 Each page call opens one read transaction, takes the next ``page.limit``
 subjects of a dictionary in UUID order, and reads their rows in the window
 with ``rollup_scan.page_rows``: one primary-key range per series and day
-partition, plus the staging arm. Interface rows come back as the six metric
+partition, plus the staging arm. Interface rows come back as the eight metric
 columns and the quality flags, not as whole observations, which is what
 keeps a bucket of 1,600 interfaces cheap (ADR-021 amendment 5). ICMP rows
 are decoded in full, because the job needs every probe; polls and SNMP

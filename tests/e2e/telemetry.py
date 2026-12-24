@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from tests.contract import contract_samples as samples
-from tests.e2e.fleet import POLLED, STALE
+from tests.e2e.fleet import POLLED, STALE, IfaceSpec
 from tests.e2e.metadata import Seeded
 from tests.e2e.observations import BOOT_UPTIME_S, device_rows, probe_rtts, sample_row
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
@@ -103,6 +103,28 @@ def _rtts_for(name: str, behavior: str, offset: int, minute: int) -> tuple[int |
     return probe_rtts(minute, "ok" if behavior == STALE else behavior)
 
 
+def _drops_at(spec: IfaceSpec, offset: int, errors: int) -> int | None:
+    """Return what one sample of a port says of its drops, as ``sample_row`` takes it (E.57).
+
+    Args:
+        spec: The port's plan.
+        offset: Minutes before the anchor.
+        errors: The sample's inbound errors.
+
+    Returns:
+        int | None: Outbound drops; -1 without the counters; ``None`` before the update that
+        reads them.
+
+    Raises:
+        None
+    """
+    if offset >= spec.drops_since_h * 60:
+        return None
+    if not spec.counts_drops:
+        return -1
+    return 5 * errors if spec.drops is None else spec.drops
+
+
 def _samples(
     seeded: Seeded, name: str, at: datetime, offset: int, pid: PollId
 ) -> Iterator[Observation]:
@@ -129,9 +151,10 @@ def _samples(
         long = spec.history_h >= 24
         if long and offset in GAP_MINUTES:
             continue
+        errors = 3 if long and offset in ERROR_MINUTES else spec.errors
         yield sample_row(iface, east, at, pid, speed_mbps=spec.speed_mbps, salt=salt,
-                         invalid=INVALID_AT.get(offset) if long else None,
-                         errors=3 if long and offset in ERROR_MINUTES else spec.errors,
+                         invalid=INVALID_AT.get(offset) if long else None, errors=errors,
+                         drops=_drops_at(spec, offset, errors),
                          oper_down=long and offset in OPER_DOWN_MINUTES)  # fmt: skip
 
 

@@ -108,7 +108,8 @@ def test_mig001_fresh_install_creates_the_fixed_schema(tmp_path: Path) -> None:
     names = {r[0] for r in raw(path, "SELECT name FROM sqlite_schema WHERE type = 'table'")}
     fixed = {"dict_collector", "dict_device", "dict_interface", "vocab_code",
              "partition_template", "partition_catalog", "telemetry_state",
-             "rank_unit", "rank_iface", "repl_log", "repl_cursor", "latency_usual"}  # fmt: skip
+             "rank_unit", "rank_iface", "repl_log", "repl_cursor", "vocab_code_added",
+             "latency_usual"}  # fmt: skip
     assert fixed | {f"{f}_hot" for f in NATIVE_FAMILIES} <= names
     assert raw(path, "SELECT value FROM telemetry_state WHERE name = 'staging_boundary_us'") == [
         (0,)
@@ -117,7 +118,7 @@ def test_mig001_fresh_install_creates_the_fixed_schema(tmp_path: Path) -> None:
 
 
 def test_vocab_codes_are_pinned_complete_and_recorded(tmp_path: Path) -> None:
-    """ADR-021: every stored enum member has a unique pinned code, mirrored in ``vocab_code``.
+    """ADR-021, E.57 #9: every stored enum member has a unique pinned code, mirrored in the file.
 
     Args:
         tmp_path: Directory for the file.
@@ -132,7 +133,8 @@ def test_vocab_codes_are_pinned_complete_and_recorded(tmp_path: Path) -> None:
         assert set(codes) == {m.value for m in kind}, f"{kind.__name__} lacks a pinned code"
         assert sorted(codes.values()) == list(range(1, len(codes) + 1))
     store = open_store(tmp_path)
-    stored = raw(store.path, "SELECT vocab, value, code FROM vocab_code ORDER BY 1, 2, 3")
+    every = "SELECT * FROM vocab_code UNION ALL SELECT * FROM vocab_code_added ORDER BY 1, 2, 3"
+    stored = raw(store.path, every)
     assert stored == vocab_rows()
     store.close()
 

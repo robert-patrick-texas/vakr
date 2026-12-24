@@ -6,7 +6,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-The API says which devices are far from their usual latency, how much traffic a circuit carried, and which sites are in trouble. People can arrange the devices of a site in one order for everybody.
+The API says which devices are far from their usual latency, how much traffic a circuit carried, and which sites are in trouble. People can arrange the devices of a site in one order for everybody. vakr also reads, stores and shows the packets that a port dropped, beside its errors.
 
 ### New
 
@@ -16,12 +16,22 @@ The API says which devices are far from their usual latency, how much traffic a 
 - **Traffic volume** (Appendix E.60 decisions 13 and 14): `GET /api/v1/interfaces/history/volume` counts the octets of up to 12 interfaces from their counters, and says how many minutes were not measured.
 - **Every site at a glance** (UI-008, Appendix E.60 decisions 15 to 18): `GET /api/v1/site-summaries` gives each site's devices by state and by kind, and names those in trouble.
 - **Our order of a site's devices** (UI-005, Appendix E.60 decisions 20 to 23): operators and admins give the devices of a site numbers and mark the key devices. The device list puts the worst first, then the key devices, the numbers and the names. A change that rests on an old order is refused.
+- **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. An interface's page has a small graph of them under its errors, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
+- **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last columns, with the reason when a count is missing.
+
+### Fixed
+
+- **An error counter that goes back no longer reads as billions of errors on a fast port** (RATE-003, RATE-005, Appendix E.57 decision 17). On a port above about 500 Mb/s, a counter that was cleared on the device looked like a counter that had passed its end. The graph and the ranking then showed up to 4.29 billion errors. Now that one poll has no rates, as on a slower port. A false peak in the history stays until its retention ends.
 
 ### Additional Notes
 
 - **Metadata migration `0024_site_order.sql`** adds two empty tables (Appendix E.60 decisions 19 and 20). No device changes.
-- **Telemetry migrations `0006_interface_discards.sql` and `0007_latency_usual.sql`** are additive and take milliseconds. A rollback needs nothing.
+- **Telemetry migration `0007_latency_usual.sql`** adds one table (Appendix E.60 decision 9). It takes milliseconds, and a rollback needs nothing.
 - **The first usual figures come within minutes of the update,** from the rollups that vakr already has (Appendix E.60 decision 9).
+- **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds. A rollback needs no step from you, but it loses the dropped packets of up to about 17 minutes: the older release does not know the columns when it moves the newest samples. Their traffic and errors stay.
+- **Two positions:** a node on the older release goes on copying from an updated one (MPOS-004, Appendix E.57 decision 12). What it copies before its own update has no drops in its copy.
+- **A poll asks for two more objects of each port that is up** (Appendix E.57 decision 5). A device that reports `ifCounterDiscontinuityTime` gets as many requests as before. One without it gets up to half as many again in the second stage of a poll.
+- **The default spool holds about 36 hours of a database outage** at the reference workload, before 40 (Appendix E.57 decision 5), because each interface sample is a little longer.
 
 ## 0.20.0 - 2026-12-22
 

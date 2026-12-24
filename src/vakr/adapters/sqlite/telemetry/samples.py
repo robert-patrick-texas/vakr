@@ -29,8 +29,12 @@ from uuid import UUID
 
 from vakr.adapters.sqlite.encoding import decode_time
 from vakr.adapters.sqlite.telemetry.keys import find_key
-from vakr.adapters.sqlite.telemetry.layout import METRIC_COLUMN
-from vakr.adapters.sqlite.telemetry.reads import native_start, sources, subject_key, union
+from vakr.adapters.sqlite.telemetry.reads import (
+    metric_union,
+    native_start,
+    sources,
+    subject_key,
+)
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.quality import Quality
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
@@ -84,9 +88,9 @@ def native_samples(
     if key is None or col is None or budget <= 0:
         return []
     start = native_start(conn, span[0])
-    columns = f"ts_us, observation_uuid, {METRIC_COLUMN[metric]}, quality_flags"
+    columns = "ts_us, observation_uuid, quality_flags"
     where = "series_key = :s AND collector_key = :c AND ts_us >= :a AND ts_us < :b"
-    sql = union(columns, sources(conn, family, start, span[1]), where)
+    sql = metric_union(conn, metric, columns, sources(conn, family, start, span[1]), where)
     rows = conn.execute(
         f"{sql} ORDER BY ts_us, observation_uuid", {"s": key, "c": col, "a": start, "b": span[1]}
     )
@@ -99,7 +103,7 @@ def native_samples(
             budget -= 1
             out.extend(
                 NativeSample(decode_time(ts), UUID(bytes=r[1]),
-                             None if r[2] is None else float(r[2]), Quality(r[3]))
+                             None if r[3] is None else float(r[3]), Quality(r[2]))
                 for r in group
             )  # fmt: skip
     finally:

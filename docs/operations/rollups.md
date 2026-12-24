@@ -17,7 +17,7 @@ One rollup row covers one interface (or device), one collector, and one UTC-alig
 
 | Metric | Smallest, central, p95, largest |
 |---|---|
-| Interface traffic, packets, and errors, in and out | Minimum, mean, nearest-rank 95th percentile, and maximum of the one-minute rates. A 30-second spike stays visible as the maximum after a year. |
+| Interface traffic, packets, errors, and dropped packets, in and out | Minimum, mean, nearest-rank 95th percentile, and maximum of the one-minute rates. A 30-second spike stays visible as the maximum after a year. |
 | ICMP latency | Minimum, **median**, 95th percentile, and maximum of every individual reply in the quarter-hour, not of each cycle's summary. |
 | ICMP loss | Minimum, 95th percentile, and maximum of each cycle's loss, and the quarter-hour's loss from the **summed probe counts**: 5 of 5 lost and 0 of 2 lost is 71.4%, never the 50% an average of percentages would give. Values are kept to one decimal place. |
 | ICMP jitter | Minimum, mean, 95th percentile, and maximum of each cycle's jitter. |

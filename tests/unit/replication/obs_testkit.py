@@ -24,6 +24,7 @@ from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, Sqli
 from vakr.adapters.sqlite.telemetry.replication_feed import SqliteObservationFeed
 from vakr.domain.ids import CollectorId, InterfaceId, new_id
 from vakr.domain.observations import Observation
+from vakr.replication.client import PartnerError
 from vakr.replication.serving import ObservationSource
 
 T0, MINUTE = s.T0, s.MINUTE
@@ -101,11 +102,12 @@ class FakePartner:
 
     base_url = "https://east.test"
 
-    def __init__(self, source: ObservationSource) -> None:
+    def __init__(self, source: ObservationSource, *, older: bool = False) -> None:
         """Bind the partner.
 
         Args:
             source: Serves the pages.
+            older: Play the release before E.57, which refuses the parameter ``discards``.
 
         Returns:
             None
@@ -113,7 +115,7 @@ class FakePartner:
         Raises:
             None
         """
-        self.source, self.calls = source, 0
+        self.source, self.calls, self.older = source, 0, older
 
     def get_json(self, path: str, query: Mapping[str, Any] | None = None) -> Any:
         """Answer one replication call.
@@ -127,14 +129,20 @@ class FakePartner:
 
         Raises:
             KeyError: For a path this fake does not serve.
+            PartnerError: 422, for a parameter that an older partner does not declare.
         """
         self.calls += 1
+        drops = None if query is None else query.get("discards")
+        if self.older and drops is not None:
+            raise PartnerError(422, "unknown_parameter", "discards")
         if path == "observations/state":
             answer: Any = {"role": "primary", "position": "east", "collectors": self.source.state()}
+            answer |= {} if self.older else {"discards": True}
         elif path == "observations" and query is not None:
             answer = self.source.page(
-                CollectorId(UUID(query["collector"])), int(query["after"]), int(query["limit"])
-            )
+                CollectorId(UUID(query["collector"])), int(query["after"]), int(query["limit"]),
+                drops == "true",
+            )  # fmt: skip
         else:
             raise KeyError(path)
         return json.loads(json.dumps(answer))

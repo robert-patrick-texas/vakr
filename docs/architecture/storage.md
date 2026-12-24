@@ -62,7 +62,7 @@ Backends declare their differences in `TelemetryCapabilities` instead of `if bac
 | `MetadataRegionsContract` | META-014 regions: round trips, paging, the name in its parent, a parent that exists, ownership and versions, the change counter; META-015 a site's name in its region, and its code |
 | `MetadataRulesContract` | DB-002 rollback, DB-003 stale versions, META-008 ownership and interface write paths, META-009 soft delete, IFID-005 history, SEC-018 audit |
 | `TelemetryWriteContract` | DB-004 round trips of every type, `None` values, quality, ordering; STORE-009 idempotency; STORE-010 rejected batches |
-| `TelemetrySeriesContract` | STORE-012 gaps and quality, API-006 point cap, STATE-004 per-collector series, DB-006 native/rollup boundary, rollup repository, retention |
+| `TelemetrySeriesContract` | STORE-012 gaps and quality, API-006 point cap, STATE-004 per-collector series, DB-006 native/rollup boundary, rollup repository, the buckets that got results late (E.60 #24), retention |
 | `TelemetryStateContract` | DB-005 latest valid evidence, freshness, ties, listings; OBS-001 collector health; DB-007 |
 | `ChangesContract` | E.56 what changed: a page of ports in one read, status records with the one before the window, runs of answers and losses that leave out what says nothing (MPOS-007), when a device stopped answering, counted polls (RET-008) |
 | `UsualContract`, `VolumesContract` | E.60 the usual latency per collector, which figures are due, ranges and paths with their gaps; octets exact over resets, wraps and gaps, and the measured time |

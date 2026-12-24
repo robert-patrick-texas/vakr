@@ -44,6 +44,7 @@ from datetime import UTC, datetime
 from vakr.adapters.sqlite.telemetry.codec import encode
 from vakr.adapters.sqlite.telemetry.codec_rows import EncodedRow
 from vakr.adapters.sqlite.telemetry.keys import KeyAllocator
+from vakr.adapters.sqlite.telemetry.late_rollups import mark_late
 from vakr.adapters.sqlite.telemetry.layout import (
     KEPT_FAMILIES,
     all_columns,
@@ -294,4 +295,6 @@ def _insert(
     if samples:
         # A projected bucket must keep matching its samples (E.28); a replay changes nothing.
         forget_buckets(conn, (row.ts_us for row in rows if row.family == FAMILY))
+    if inserted:
+        mark_late(conn, ((row.family, row.ts_us) for row in rows))  # E.60 #24
     return inserted

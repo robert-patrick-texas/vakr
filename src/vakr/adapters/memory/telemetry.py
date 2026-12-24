@@ -29,11 +29,11 @@ from vakr.adapters.memory.telemetry_history import MemoryHistoryQuery
 from vakr.adapters.memory.telemetry_projection import MemoryRankingProjection, prune_projection
 from vakr.adapters.memory.telemetry_query import MemoryObservationQuery
 from vakr.adapters.memory.telemetry_rollup_source import MemoryRollupSource
+from vakr.adapters.memory.telemetry_rollups import MemoryRollupRepository
 from vakr.adapters.memory.telemetry_state import MemoryCurrentStateQuery
 from vakr.adapters.memory.telemetry_store import (
     MemoryCollectorHealthRepository,
     MemoryObservationWriter,
-    MemoryRollupRepository,
     MemoryTelemetryStore,
 )
 from vakr.adapters.memory.telemetry_usual import MemoryUsualLatency, MemoryVolumeQuery

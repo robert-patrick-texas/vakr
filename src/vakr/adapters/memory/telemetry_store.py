@@ -4,8 +4,8 @@
 observations keyed by observation UUID (the deduplication key, STORE-009),
 rollup buckets keyed by their identity, the native horizon set by
 retention, and which 15-minute buckets the ranking projection lists
-(E.28: storing an interface sample unlists its bucket). The writer,
-rollup, and collector-health ports here operate on it.
+(E.28: storing an interface sample unlists its bucket). The writer and
+collector-health ports here operate on it.
 
 Dependencies:
     threading: Serialises writes.
@@ -23,27 +23,31 @@ Example:
 
 import threading
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from vakr.domain.checks import require_int
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import BatchId, CollectorId, DeviceId
 from vakr.domain.observations import (
     CollectorHealthObservation,
+    DevicePoll,
+    IcmpObservation,
     InterfaceObservation,
     Observation,
     observation_type,
 )
 from vakr.domain.projections import latest
-from vakr.domain.rollups import bucket_start
-from vakr.domain.series import MAX_SERIES_POINTS, Metric, TimeWindow
+from vakr.domain.rollups import ROLLUP_SETTLE, bucket_start
+from vakr.domain.series import Metric
 from vakr.domain.state import RollupBucket
 from vakr.ports.telemetry.results import RetentionPolicy, TelemetryCapabilities, WriteResult
 from vakr.ports.telemetry.usual import UsualFigure
 
 COMPACT_RETENTION = RetentionPolicy(native=timedelta(days=30), rollup=timedelta(days=400))
 """Compact profile retention: 30 days native, rollups through day 400 (5.1, E.10)."""
+
+_ROLLED = (DevicePoll, IcmpObservation, InterfaceObservation)
+"""What a rollup rests on: a poll record gives the samples that were expected (E.60 #24)."""
 
 type BucketKey = tuple[UUID, UUID, Metric, datetime, int]
 
@@ -60,6 +64,7 @@ class MemoryTelemetryStore:
         horizon: Latest native cutoff applied, or ``None``.
         projected: Starts of the buckets the ranking projection lists (E.28).
         usual: The usual latency of each device at each collector (E.60).
+        late: Buckets that got results late, and how many writes brought some (E.60 #24).
     """
 
     def __init__(
@@ -91,6 +96,7 @@ class MemoryTelemetryStore:
         self.horizon: datetime | None = None
         self.projected: set[datetime] = set()
         self.usual: dict[tuple[CollectorId, DeviceId], UsualFigure] = {}
+        self.late: dict[datetime, int] = {}
 
 
 class MemoryObservationWriter:
@@ -130,7 +136,7 @@ class MemoryObservationWriter:
             )
         for observation in observations:
             observation_type(observation)
-        inserted = 0
+        inserted, late, due = 0, set[datetime](), datetime.now(UTC) - ROLLUP_SETTLE
         with self._store.lock:
             for observation in observations:
                 if observation.observation_id not in self._store.observations:
@@ -138,104 +144,11 @@ class MemoryObservationWriter:
                     inserted += 1
                     if isinstance(observation, InterfaceObservation):
                         self._store.projected.discard(bucket_start(observation.timestamp))
+                    if isinstance(observation, _ROLLED) and observation.timestamp < due:
+                        late.add(bucket_start(observation.timestamp))
+            for at in late:
+                self._store.late[at] = self._store.late.get(at, 0) + 1
         return WriteResult(batch_id, inserted, len(observations) - inserted)
-
-
-class MemoryRollupRepository:
-    """``RollupRepository`` over a ``MemoryTelemetryStore``."""
-
-    def __init__(self, store: MemoryTelemetryStore) -> None:
-        """Bind the repository.
-
-        Args:
-            store: The store.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self._store = store
-
-    def _require_enabled(self) -> None:
-        """Refuse use on a backend without rollups.
-
-        Args:
-            None
-
-        Returns:
-            None
-
-        Raises:
-            NotImplementedError: If rollups are disabled.
-        """
-        if not self._store.capabilities.rollups:
-            raise NotImplementedError("this telemetry backend has no rollups")
-
-    def write(self, buckets: Sequence[RollupBucket]) -> int:
-        """Insert or replace buckets by identity.
-
-        Args:
-            buckets: Buckets.
-
-        Returns:
-            int: Buckets written.
-
-        Raises:
-            NotImplementedError: If rollups are disabled.
-        """
-        self._require_enabled()
-        with self._store.lock:
-            for b in buckets:
-                key = (b.subject_id, b.collector_id, b.metric, b.bucket_start, b.bucket_seconds)
-                self._store.buckets[key] = b
-        return len(buckets)
-
-    def read(
-        self, subject_id: UUID, collector_id: CollectorId, metric: Metric, window: TimeWindow,
-        *, limit: int,
-    ) -> tuple[RollupBucket, ...]:  # fmt: skip
-        """Return buckets starting in the window, oldest first.
-
-        Args:
-            subject_id: Interface or device.
-            collector_id: The collector.
-            metric: The metric.
-            window: Window on ``bucket_start``.
-            limit: Maximum buckets.
-
-        Returns:
-            tuple[RollupBucket, ...]: The buckets.
-
-        Raises:
-            NotImplementedError: If rollups are disabled.
-            ValidationError: If ``limit`` is out of range.
-        """
-        self._require_enabled()
-        require_int(limit, "limit", minimum=1, maximum=MAX_SERIES_POINTS)
-        found = [
-            b for b in self._store.buckets.values()
-            if b.subject_id == subject_id and b.collector_id == collector_id
-            and b.metric is metric and window.contains(b.bucket_start)
-        ]  # fmt: skip
-        found.sort(key=lambda b: (b.bucket_start, b.bucket_seconds))
-        return tuple(found[:limit])
-
-    def coverage_end(self) -> datetime | None:
-        """Return the latest stored bucket end.
-
-        Args:
-            None
-
-        Returns:
-            datetime | None: The rollup frontier.
-
-        Raises:
-            NotImplementedError: If rollups are disabled.
-        """
-        self._require_enabled()
-        return max((b.bucket_end for b in self._store.buckets.values()), default=None)
 
 
 class MemoryCollectorHealthRepository:

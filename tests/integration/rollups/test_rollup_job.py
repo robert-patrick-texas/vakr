@@ -41,6 +41,7 @@ from vakr.domain.rollups import RollupBucket, bucket_start
 from vakr.domain.series import Metric, TimeWindow
 from vakr.ports.clock import SystemClock
 from vakr.ports.telemetry import RetentionPolicy, RollupRepository
+from vakr.ports.telemetry.results import LateBucket
 
 HOUR, DAY, BUCKET = timedelta(hours=1), timedelta(days=1), timedelta(minutes=15)
 SETTLED = timedelta(minutes=11)  # just past E.10's 10-minute completeness delay
@@ -99,6 +100,35 @@ class FailingRollups:
             None
         """
         return self._inner.read(*args, **kwargs)  # ty: ignore[invalid-argument-type]
+
+    def late(self, window: TimeWindow, *, limit: int) -> tuple[LateBucket, ...]:
+        """Delegate the marks of late buckets.
+
+        Args:
+            window: As ``RollupRepository.late``.
+            limit: As ``RollupRepository.late``.
+
+        Returns:
+            tuple[LateBucket, ...]: The marks.
+
+        Raises:
+            None
+        """
+        return self._inner.late(window, limit=limit)
+
+    def rolled(self, bucket: LateBucket) -> None:
+        """Delegate that a bucket was rolled up.
+
+        Args:
+            bucket: Its mark.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._inner.rolled(bucket)
 
     def coverage_end(self) -> datetime | None:
         """Delegate the frontier.

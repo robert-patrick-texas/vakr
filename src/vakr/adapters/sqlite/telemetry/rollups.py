@@ -37,6 +37,7 @@ from uuid import UUID
 
 from vakr.adapters.sqlite.encoding import decode_time, encode_time
 from vakr.adapters.sqlite.telemetry.keys import KeyAllocator
+from vakr.adapters.sqlite.telemetry.late_rollups import forget_late, late_buckets
 from vakr.adapters.sqlite.telemetry.layout import ROLLUP_FAMILY_OF, month_bounds
 from vakr.adapters.sqlite.telemetry.partitions import ROLLUP_HORIZON, ensure_month, state
 from vakr.adapters.sqlite.telemetry.rollup_codec import Aggregates, decode_payload, encode_payload
@@ -51,6 +52,7 @@ from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, TimeWindow
 from vakr.domain.state import RollupBucket
 from vakr.domain.timestamps import to_epoch_us
+from vakr.ports.telemetry.results import LateBucket
 
 type RowKey = tuple[str, UUID, UUID, int, int]
 """``(family, subject, collector, bucket start µs, bucket seconds)``: one stored row."""
@@ -156,6 +158,37 @@ class SqliteRollupRepository:
         """
         with self._store.reading() as conn:
             return coverage_end_us(conn)
+
+    def late(self, window: TimeWindow, *, limit: int) -> tuple[LateBucket, ...]:
+        """Return the marked buckets that start in a window, oldest first; see the port.
+
+        Args:
+            window: The window.
+            limit: Most buckets.
+
+        Returns:
+            tuple[LateBucket, ...]: The buckets.
+
+        Raises:
+            StorageError: If the database is unavailable.
+        """
+        with self._store.reading() as conn:
+            return late_buckets(conn, window, limit)
+
+    def rolled(self, bucket: LateBucket) -> None:
+        """Forget a mark, unless a later write marked the bucket again.
+
+        Args:
+            bucket: The mark, as read before the bucket was rolled up.
+
+        Returns:
+            None
+
+        Raises:
+            StorageError: If the database is unavailable.
+        """
+        with self._store.writing() as conn:
+            forget_late(conn, bucket)
 
 
 def coverage_end_us(conn: sqlite3.Connection) -> datetime | None:

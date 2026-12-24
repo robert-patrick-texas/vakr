@@ -14,6 +14,8 @@ Example:
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
+
 from tests.contract import contract_samples as s
 from tests.contract.contract_usual import pings
 from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import T0, raw, write
@@ -33,11 +35,14 @@ BEFORE = 5
 """The telemetry schema of the release before."""
 
 
-def test_mig002_a_database_of_the_release_before_gets_its_figures(tmp_path: Path) -> None:
+def test_mig002_a_database_of_the_release_before_gets_its_figures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """MIG-002, E.60 #9: rows written at schema 5 stay; the first pass finds 4 days of rollups.
 
     Args:
         tmp_path: Directory for the file.
+        monkeypatch: Writes as the release before did, which marked no late results.
 
     Returns:
         None
@@ -52,7 +57,9 @@ def test_mig002_a_database_of_the_release_before_gets_its_figures(tmp_path: Path
     dev, col = s.device().id, new_id(CollectorId)
     store = SqliteTelemetryStore(path, family=old)
     backend = SqliteTelemetry(store)
-    write(backend, [s.icmp(dev, col, T0 + timedelta(days=4, minutes=n)) for n in range(3)])
+    with monkeypatch.context() as older:
+        older.setattr("vakr.adapters.sqlite.telemetry.writer.mark_late", lambda *_: None)
+        write(backend, [s.icmp(dev, col, T0 + timedelta(days=4, minutes=n)) for n in range(3)])
     backend.rollups.write(list(pings(dev, col, 33_000.0, 900.0, T0, 4 * 96)))
     store.close()
     tables = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'obs_icmp%'"
@@ -67,13 +74,16 @@ def test_mig002_a_database_of_the_release_before_gets_its_figures(tmp_path: Path
     assert backend.usual.refresh(now, older_than=now, limit=10) == 1
     figure = backend.usual.figures(col, [dev])[dev]
     assert (figure.delay_us, figure.jitter_us, figure.steps) == (33_000.0, 900.0, 384)
+    assert backend.rollups.late(TimeWindow(T0, now), limit=9) == ()  # nothing is marked yet
+    write(backend, [s.icmp(dev, col, T0 + timedelta(minutes=1))])
+    assert len(backend.rollups.late(TimeWindow(T0, now), limit=9)) == 1
     day = TimeWindow(now - timedelta(days=1), now)
     assert backend.usual.extremes(col, [dev], day) == {dev: (1_000.0, 1_000.0)}
     store.close()
 
 
 def test_e14_migration_0007_is_additive() -> None:
-    """E.14 #2: one new table; the release before goes on reading and writing the file.
+    """E.14 #2: two new tables; the release before goes on reading and writing the file.
 
     Args:
         None

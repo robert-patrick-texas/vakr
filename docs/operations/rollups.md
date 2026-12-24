@@ -43,6 +43,10 @@ The hourly retention pass removes native data older than `telemetry.native_reten
 
 A quarter-hour is complete, and so ready for its rollup, once it ended more than 10 minutes ago. While the spool still holds observations that could not be stored yet (for example after a database outage), the job also waits until 10 minutes before the oldest of them, so a quarter-hour is never summarised before its data has arrived.
 
+### Results that come late
+
+With [two positions](two-positions.md), a node also stores what the other position measured. When the link was down, those results come hours or days later, after their quarter-hours were summarised. A new node that copies the history of the other has the same case. The write that stores a result more than 10 minutes after its time marks its quarter-hour, and the next hourly pass summarises that quarter-hour again ([E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices), decision 24). New quarter-hours go first. The late ones follow, the oldest first, within the same bounds: about two days of them in each pass at the MVP workload. A quarter-hour whose single results have begun to expire is not summarised again.
+
 ## After an upgrade: the backlog
 
 Collectors that ran a release without rollups (0.2.x) have native data but no rollups. The first pass after the upgrade starts at the oldest native data and works forward. Each hourly pass does at most 7 days of quarter-hours and starts no new quarter-hour after 2 minutes, so polling is never starved. At the MVP workload a quarter-hour takes about 0.6 seconds, so each pass rolls up about two days. Native data for the whole backlog stays until it is covered, so graphs keep working throughout.
@@ -55,6 +59,7 @@ The collector logs each pass:
 |---|---|
 | `telemetry.rollups` | How many quarter-hours a pass rolled up, the new frontier, and how many subject rows held fewer samples than scheduled (incomplete buckets, RET-009). |
 | `telemetry.rollups_behind` | The pass stopped at its bounds; how many hours of complete data remain. The next pass continues. |
+| `telemetry.rollups_late` | How many quarter-hours the pass summarised again, because results came after their first summary. |
 | `telemetry.retention_failed` | The rollup or retention pass failed. It runs again an hour later, and no data is lost. |
 
 ## The `rollups` health check

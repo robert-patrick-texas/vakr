@@ -33,6 +33,9 @@ from vakr.domain.timestamps import EPOCH, require_utc
 
 ROLLUP_BUCKET_SECONDS = 900
 """Reference rollup bucket width, aligned to UTC (RET-003, Appendix E.10)."""
+ROLLUP_SETTLE = timedelta(minutes=10)
+"""A bucket is complete once its end is more than this far in the past (E.10). A result stored
+more than this after its time may have missed the rollup of its bucket (E.60 #24)."""
 
 _AGGREGATES = ("minimum", "mean", "p95", "maximum")
 

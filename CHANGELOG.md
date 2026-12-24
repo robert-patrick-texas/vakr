@@ -25,12 +25,13 @@ The API says which devices are far from their usual latency, how much traffic a 
 
 ### Fixed
 
+- **Results that the other position sends late count in the summaries** (RET-004, MPOS-004, Appendix E.60 decision 24). After a break of the link of more than 10 minutes, this node stored the other one's results, but its 15-minute summaries never counted them. The graphs of older days then had holes. The hourly pass now summarises those quarter-hours again. A hole from before the update stays.
 - **An error counter that goes back no longer reads as billions of errors on a fast port** (RATE-003, RATE-005, Appendix E.57 decision 17). On a port above about 500 Mb/s, a counter that was cleared on the device looked like a counter that had passed its end. The graph and the ranking then showed up to 4.29 billion errors. Now that one poll has no rates, as on a slower port. A false peak in the history stays until its retention ends.
 
 ### Additional Notes
 
 - **Metadata migration `0024_site_order.sql`** adds two empty tables (Appendix E.60 decisions 19 and 20). No device changes.
-- **Telemetry migration `0007_latency_usual.sql`** adds one table (Appendix E.60 decision 9). It takes milliseconds, and a rollback needs nothing.
+- **Telemetry migration `0007_latency_usual.sql`** adds two tables (Appendix E.60 decisions 9 and 24). It takes milliseconds, and a rollback needs nothing.
 - **The first usual figures come within minutes of the update,** from the rollups that vakr already has (Appendix E.60 decision 9).
 - **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds. A rollback needs no step from you, but it loses the dropped packets of up to about 17 minutes: the older release does not know the columns when it moves the newest samples. Their traffic and errors stay.
 - **Two positions:** a node on the older release goes on copying from an updated one (MPOS-004, Appendix E.57 decision 12). What it copies before its own update has no drops in its copy.

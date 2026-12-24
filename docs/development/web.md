@@ -161,6 +161,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `security.spec.ts` | WEB-T10: no request leaves the origin, no CSP violation on any page, CSP and 15.4 headers, cache headers, envelopes |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |
 | `laptop-lists.spec.ts` | The lists, the dashboards and the wall do not scroll sideways at 1351 and 1265 px, with device names of 45 characters, ports that are down and old values, in every theme; the first row stands at most 220 px from the top at 1351 x 640; the filters take one row (E.59) |
+| `list-values.spec.ts` | Every value that the API gives for a device, an interface or a circuit stands in its row, or in the row that opens (E.59) |
 | `interface-list.spec.ts` | The interface list (E.59): its two views, the state of a port in words, the order with the ports that are down first, a head that sorts by each of its values, and the panel that shows from the first tick |
 | `edit-races.spec.ts` | A background read that began before a save never brings the old values back (DB-003), and a form that is behind its page says so |
 | `edit-refresh.spec.ts` | What an open edit page reads again: the facts and counts follow the stored record while the form stays on the version it opened; a Reload that fails says so |

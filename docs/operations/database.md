@@ -297,6 +297,8 @@ Telemetry schema 4 (`0004_interface_status.sql`) adds interface status records (
 
 Telemetry schema 5 (`0005_health_measures.sql`, E.45 #38) adds six columns to `obs_health_hot`: the kernel boot ID, the collector's and the host's CPU, and the collector's and the host's memory (E.45 #37, #38). It is additive: the previous release reads and writes the table by column name and never sees the new columns, so a rollback needs nothing. From this schema on, health reports stay in `obs_health_hot`, as status records do. The day partitions they had before keep their rows until retention drops them, and read the new columns as missing. Health reports are still logged for replication, so the peer gets the measures.
 
+Telemetry schema 6 (`0006_interface_discards.sql`, E.57) adds dropped packets to the interface samples: six columns of `obs_iface_hot`, a mark in `partition_catalog`, and the table `vocab_code_added` with the codes of the two new rollup metrics. It is additive, so a rollback needs nothing. The collector adds the six columns to a day partition when it writes there, today's included, which takes less than 0.01 s whatever its size. Older day partitions stay as they are and read the drops as not measured, until retention drops them.
+
 ```console
 $ sudo systemctl stop vakr-collector vakr-api
 $ sudo -u vakr /opt/vakr/venv/bin/python -c 'import sqlite3; c = sqlite3.connect("/var/lib/vakr/telemetry.db"); c.executescript("BEGIN; DROP TABLE repl_log; DROP TABLE repl_cursor; DELETE FROM schema_compat WHERE version = 3; DELETE FROM schema_migrations WHERE version = 3; COMMIT;")'

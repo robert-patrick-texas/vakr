@@ -145,6 +145,7 @@ These are the standard objects of blueprint 9.4, from SNMPv2-MIB (RFC 3418), IF-
 | `ifInOctets`, `ifOutOctets` | 1.3.6.1.2.1.2.2.1.10, .16 | Counter32 (octets) | Stage 2 | Used only where HC counters are missing; wraps per E.4 | `Tunnel20` |
 | `ifInUcastPkts`, `ifOutUcastPkts` | 1.3.6.1.2.1.2.2.1.11, .17 | Counter32 | Stage 2 | 32-bit packet component | `Tunnel20` |
 | `ifInErrors`, `ifOutErrors` | 1.3.6.1.2.1.2.2.1.14, .20 | Counter32 | Stage 2 | 32-bit only, even on HC interfaces | router `Gi0/0/0` (rising) |
+| `ifInDiscards`, `ifOutDiscards` | 1.3.6.1.2.1.2.2.1.13, .19 | Counter32 | Stage 2 | Dropped packets, 32-bit only. A device without both is learned and reads "not supported", never 0 (E.57) | router `Gi0/0/0` (output drops rising) |
 | `ifName` | 1.3.6.1.2.1.31.1.1.1.1 | DisplayString | Discovery | Display and identity | all |
 | `ifIn/OutMulticastPkts`, `ifIn/OutBroadcastPkts` | 1.3.6.1.2.1.31.1.1.1.2 to .5 | Counter32 | Stage 2 | 32-bit packet components | `Tunnel20` |
 | `ifHCInOctets`, `ifHCOutOctets` | 1.3.6.1.2.1.31.1.1.1.6, .10 | Counter64 (octets) | Discovery probe, Stage 2 | Preferred; absence is learned and 32-bit is used | all but `Tunnel20` |

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { ariaSort, type Column } from './table.ts';
+import { ariaSort, sortedBy, sortsOf, type Column } from './table.ts';
 import { stateColor, timelineItems, type TimelineStyle } from '#lib/charts/echarts-timeline.ts';
 import { MARKER_LETTER, withAlpha } from '#lib/charts/uplot-options.ts';
 
@@ -25,6 +25,33 @@ describe('12.8: aria-sort on sortable headers', () => {
 		expect(ariaSort(age, 'age')).toBe('descending');
 		expect(ariaSort(age, 'name')).toBe('none');
 		expect(ariaSort(plain, 'name')).toBeUndefined();
+	});
+});
+
+describe('E.59 #9: a head with two values has an order for each', () => {
+	const traffic: Column<unknown> = {
+		id: 't',
+		header: 'Traffic',
+		under: 'in / out',
+		cell,
+		sorts: [
+			{ key: 'traffic', label: 'Traffic', direction: 'descending', words: 'busiest first' },
+			{ key: 'traffic_in', label: 'in', name: 'Traffic in', direction: 'descending' }
+		]
+	};
+
+	it('says the direction of the one in use, whichever it is', () => {
+		expect(ariaSort(traffic, 'traffic_in')).toBe('descending');
+		expect(ariaSort(traffic, 'name')).toBe('none');
+	});
+
+	it('names the order in the announcement, and a column with one order as before', () => {
+		expect(sortsOf(traffic).map(sortedBy)).toEqual([
+			'Sorted by Traffic, busiest first',
+			'Sorted by Traffic in'
+		]);
+		const name: Column<unknown> = { id: 'n', header: 'Name', cell, sortKey: 'name' };
+		expect(sortsOf(name).map(sortedBy)).toEqual(['Sorted by Name']);
 	});
 });
 

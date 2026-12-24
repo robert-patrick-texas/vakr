@@ -164,6 +164,43 @@ def test_12_5_list_search_scope_and_measured_order() -> None:
     assert ranked.rows[-1].current.in_rate.value is None
 
 
+def test_e59_a_measured_order_compares_the_higher_direction_or_one() -> None:
+    """E.59 #8, #9, API-005: by use or traffic, in, out, or the higher; not known is last.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = _fleet()
+    with fleet.uow() as uow:
+        found = uow.interfaces.list_page(PageRequest(), InterfaceFilter()).items
+    ports = {i.if_name: i for i in found}
+    # Of 1 Gb/s: 10 % in and 60 % out, then 40 % in and 20 % out. Of 50 Mb/s: 30 % and 90 %.
+    for name, in_bps, out_bps in (
+        ("Gi0/0/1", 1e8, 6e8),
+        ("Gi0/0/2", 4e8, 2e8),
+        ("Gi0/1/0", 1.5e7, 4.5e7),
+    ):
+        minutes(fleet, ports[name], range(3, 0, -1), in_bps=in_bps, out_bps=out_bps)
+    service = catalog(fleet)
+    for sort, first in (
+        (InterfaceSort.TRAFFIC, ["Gi0/0/1", "Gi0/0/2", "Gi0/1/0"]),
+        (InterfaceSort.TRAFFIC_IN, ["Gi0/0/2", "Gi0/0/1", "Gi0/1/0"]),
+        (InterfaceSort.TRAFFIC_OUT, ["Gi0/0/1", "Gi0/0/2", "Gi0/1/0"]),
+        (InterfaceSort.UTILIZATION, ["Gi0/1/0", "Gi0/0/1", "Gi0/0/2"]),
+        (InterfaceSort.UTILIZATION_IN, ["Gi0/0/2", "Gi0/1/0", "Gi0/0/1"]),
+        (InterfaceSort.UTILIZATION_OUT, ["Gi0/1/0", "Gi0/0/1", "Gi0/0/2"]),
+    ):
+        rows = service.interface_list(InterfaceListRequest(sort=sort)).rows
+        assert [r.ref.name for r in rows[:3]] == first, sort
+        assert all(r.current.in_rate.value is None for r in rows[3:]), sort
+
+
 def test_dash002_wan_circuits_carry_circuit_metadata() -> None:
     """DASH-002, UI-008: WAN rows name carrier, circuit, capacity, and site (E.41 #16).
 

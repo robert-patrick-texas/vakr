@@ -90,8 +90,44 @@ test('META-007: search finds a circuit by either ID, and says which one matched'
 	}
 });
 
+test('RATE-008, WEB-T09, E.59 #3: each direction has its own mark, from 80% and from 95%', async ({
+	page
+}) => {
+	// The seed's traffic follows the time of day, so the test gives the uses.
+	const uses = [
+		[79.9, 80],
+		[94.9, 95],
+		[100, 100.1]
+	] as const;
+	await page.route(/\/api\/v1\/wan-circuits\?/, async (route) => {
+		const answer = await route.fetch();
+		const body = (await answer.json()) as { rows: { current: Record<string, object> }[] };
+		uses.forEach((pair, i) => {
+			const current = body.rows[i]?.current;
+			if (!current) throw new Error('the seed has three circuits');
+			(['in_util', 'out_util'] as const).forEach((side, n) => {
+				current[side] = { text: `${pair[n]?.toFixed(1)}%`, value: pair[n], stale: false };
+			});
+		});
+		await route.fulfill({ response: answer, json: body });
+	});
+	await page.goto('/wan');
+	await settled(page);
+	const marks = page.locator('main table tbody [data-use]');
+	await expect(marks).toHaveText([
+		/^\s*▲\s*out 80\.0%\s*, 80% or more\s*$/,
+		/^\s*▲\s*in 94\.9%\s*, 80% or more\s*$/,
+		/^\s*■\s*out 95\.0%\s*, 95% or more\s*$/,
+		/^\s*■\s*in 100\.0%\s*, 95% or more\s*$/,
+		/^\s*■\s*out 100\.1%\s*, over capacity\s*$/
+	]);
+	await expect(marks.nth(1)).toHaveClass(/t-attention/);
+	await expect(marks.nth(2)).toHaveClass(/t-error/);
+	await expect(page.locator('main table tbody tr').first()).toContainText('in 79.9%');
+});
+
 // The last test of the file: it leaves GLX-77 with a capacity that the seed's traffic is always over.
-test('RATE-008, WEB-T09: use over the capacity has a mark and words, and other use has none', async ({
+test('RATE-008, WEB-T09, E.59 #3: use over the capacity has a mark and words, and other use has none', async ({
 	page,
 	request
 }) => {
@@ -102,18 +138,30 @@ test('RATE-008, WEB-T09: use over the capacity has a mark and words, and other u
 	expect((await request.patch(url, { data, headers })).status()).toBe(200);
 	for (const [path, over, within] of [
 		['/wan', /GLX-77/, null],
-		['/interfaces?search=edge-a', /edge-a Gi0\/0\/0 /, /edge-a Gi0\/0\/1 /],
+		['/interfaces?search=edge-a', /edge-a.* Gi0\/0\/0 /, /edge-a.* Gi0\/0\/1 /],
 		['/rankings?window=1h&rows=100', /edge-a Gi0\/0\/0 /, /core1 Gi0\/0\/3 /]
 	] as const) {
 		await page.goto(path);
 		await settled(page);
-		const mark = page.getByRole('row', { name: over }).first().getByTestId('over-capacity');
-		await expect(mark).toHaveText(/▲\s*Over capacity/);
-		await expect(mark.locator('[data-status]')).toHaveAttribute('data-status', 'amber');
-		if (within)
-			await expect(
-				page.getByRole('row', { name: within }).first().getByTestId('over-capacity')
-			).toHaveCount(0);
+		const row = page.getByRole('row', { name: over }).first();
+		const mark = path.startsWith('/rankings')
+			? row.getByTestId('over-capacity')
+			: row.locator('[data-use="over"]').first();
+		// A list marks the number itself, in red; the rankings have the words in amber.
+		if (path.startsWith('/rankings')) {
+			await expect(mark).toHaveText(/▲\s*Over capacity/);
+			await expect(mark.locator('[data-status]')).toHaveAttribute('data-status', 'amber');
+		} else {
+			await expect(mark).toHaveText(/^\s*■\s*in \d{3,}\.\d%\s*, over capacity\s*$/);
+			await expect(mark).toHaveClass(/t-error/);
+		}
+		if (within) {
+			const other = page.getByRole('row', { name: within }).first();
+			await expect(other).toBeVisible();
+			await expect(other.locator('[data-use="over"], [data-testid="over-capacity"]')).toHaveCount(
+				0
+			);
+		}
 	}
 	await openInterface(page, 'edge-a/Gi0/0/0');
 	// The mark stands under the direction that is over, and again beside both uses.

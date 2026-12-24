@@ -1677,6 +1677,7 @@ Authenticated navigation shall include:
 - Overview
 - Devices
 - Interfaces
+- WAN
 - Sites
 - Dashboards
 - Health
@@ -1719,6 +1720,8 @@ Required columns:
 - collector;
 - tags;
 - effective interval.
+
+Two of these may share a cell, one above the other (Appendix E.59).
 
 Required controls:
 
@@ -1780,6 +1783,8 @@ Interface list columns:
 - addresses;
 - observation age/quality;
 - suppression reason where applicable.
+
+Two of these may share a cell, or stand in a row that opens (Appendix E.59).
 
 Interface detail contains, with the figures and the graphs first and the facts in parts that open (Appendix E.58):
 
@@ -3761,7 +3766,7 @@ Rationale: Cisco IOS XE Control Plane Policing commonly rate-limits ICMP to the 
 | 3 | No fresh observation (E.3), last poll `NOT_ATTEMPTED`, or collector `DEGRADED`, `OVERLOADED`, or `UNAVAILABLE` | Attention, amber | Unknown — reason |
 | 4 | ICMP `UNREACHABLE` and SNMP not `RESPONDING` | Attention, red | Down |
 | 5 | ICMP `UNREACHABLE` and SNMP `RESPONDING` (`snmp_fallback`) | Attention, amber | ICMP lost, SNMP OK |
-| 6 | ICMP `IMPAIRED` | Attention, amber | Packet loss / Latency |
+| 6 | ICMP `IMPAIRED` | Attention, amber | Packet loss / High latency |
 | 7 | ICMP `REACHABLE` and SNMP `TIMEOUT` or `ERROR` | Attention, amber | SNMP failing |
 | 8 | SNMP `PARTIAL`, incomplete discovery, or pending identity review | Attention, amber | Partial data |
 | 9 | Uptime `RESET_DETECTED` within `status.recent_restart_window = "60m"` | Attention, amber | Restarted |
@@ -6166,3 +6171,32 @@ This round puts what a person came for into the first window of a laptop. On the
 16. **The state of a port is the API's `link`:** its word, its level, since when, and when the last traffic passed. The page adds no rule of its own. The pair of admin and oper stands beside the word and never alone. The times and the reason start the line below.
 17. **An operator may open the form of a device or an interface for its comment and its tags alone** (E.56 #15). The rest of the form is not there, because the API refuses it from an operator.
 18. **Typed text is not lost without a word** (UI-011, DB-003). A box that closes hides its form and keeps what was typed in it, so **Edit** and **Pin** can be pressed in any order. A page with unsaved text asks before it is left: "Leave this page? What you typed is not saved." This holds for the form of an interface and for the edit page of a device. A reload and a closed tab ask in the browser's own words. Another range or view keeps the page, so it asks nothing. Neither does text that was changed back or saved, the way to the sign-in page, or the page's own step after a retirement.
+
+### E.59 Lists of devices, interfaces and circuits
+
+This round gives the lists of **Devices**, **Interfaces**, **WAN** and **High priority** one shape: the table comes first, the device's name has the room, and a state reads in words. The same tables draw the dashboards and the kiosk displays. No value, control or link of a list goes away: each one is still in its row, in a row that opens, or under **More filters**. It adds no configuration key and no migration.
+
+| Setting or bound | Value |
+|---|---|
+| Use that has the amber mark ▲ | from 80% of the capacity, in its own direction (the owner, 2026-12-24) |
+| Use that has the red mark ■ | from 95% of the capacity, in its own direction (the owner, 2026-12-24) |
+| Levels of a watched port that is down | red to 1 h after its last traffic, orange to 24 h, amber to 10 days, then grey: the table of E.56 |
+| Width where no table of these pages, and no board of a wall, scrolls sideways | 1265 px and more, whatever the state of the ports |
+| Device name that shows whole at that width | about 45 characters; a longer one is cut with "…" and whole in its title |
+| Top of the first row at 1351 x 640 px | at most 220 px, with no notice on the page |
+| Views of the interface list | Two lines (at first), One line |
+
+1. **Two values may share a cell** (12.3, 12.5, UI-002, UI-005; the owner, 2026-12-24). The columns that 12.3 and 12.5 ask for stay, and a column may hold two of them, one above the other: in above out, a name above its address, an age above the lifecycle. The head names both. So a table fits a laptop's window and does not scroll sideways.
+2. **The interface list has two views, with a switch on the page** (12.5, UI-002; the owner, 2026-12-24). **Two lines** shows every value in its row. **One line** shows a row a line high, and a button at its start opens the rest: tier and marks, keyword, description, circuit, admin and oper state, lifecycle, `ifIndex`, packets, capacity with its source, addresses and age. The browser keeps the choice, and the address has it (`view=two` or `view=one`). An address wins over what the browser kept, and does not change it, so a shared link shows what its sender saw.
+3. **Use is a number with a mark, and no bar** (RATE-008, UI-011, WEB-T09; the owner, 2026-12-24). From 80% a use is amber with ▲, and from 95% it is red with ■. Each direction has its own mark. A use above 100% stays as it is, such as "150.7%". A screen reader hears "80% or more", "95% or more" or "over capacity" after the number. In these lists the red mark takes the place of **▲ Over capacity** (amends E.54 #4), which would be a second colour for one fact. The rankings and the interface's page keep that mark. The marks are a view and no finding: they change no state. Use that is not known has no mark. A line under each table that shows a mark says what the two mean, on the pages, the dashboards and the wall. Only the WAN circuits have a small bar beside the number.
+4. **A device's name never wraps.** It is the first thing that a reader looks for, and it has the widest column.
+5. **The state column of a device is narrow in lists** (UI-005, UI-011, WEB-T09; the owner, 2026-12-24). Down reads **✖ Down** in red. An amber state that has a reason shows the reason itself, such as **▲ packet loss** or **▲ SNMP failing**, and a screen reader hears "Degraded: packet loss". An Unknown state shows **? Unknown** with its reason under it. The words are the API's label (E.2), and the page makes none of its own. So that the label is a reason, row 6 of E.2 now reads "High latency" where it read "Latency", in the web UI, `vakr status` and `vakr tui`.
+6. **A port reads as one word, never as a bare pair** (12.5, UI-011; the owner, 2026-12-24): **Up**, **Down**, **Admin down** or **Unknown**. The API sends the word and its level (E.56), and the page draws them. Beside a **Down** stands since when, and under it the admin and oper state, such as "up/down", with the time of the last traffic, or "last traffic not known". A time of today is a time, another day is "Dec 21", and one more than 300 days ago has its year; the title has it whole. So a port that is down takes two lines, as the rest of its row does. Each level has a sign beside its colour: ✖ red, ◆ orange, ▲ amber, ○ grey, and ? for Unknown. A port of tier Other that is down is plain text with no colour, because nobody watches it.
+7. **On the page of interfaces a watched port that is down comes first** (12.5, UI-006). The order `attention` puts the ports with a red, orange or amber level first, the newest traffic first among them, and then every other interface in the order of E.42 #4. It is the page's own default. `priority` stays the API's default, and the order on a device's page does not change. To order them it reads the current values of the watched ports, and then what the page still lacks. The page can also show the ports of one word alone (`state=`, with a word of #6). That reads every interface in scope, as the orders by traffic and use do, so the bounds of E.29 hold. No request reads an interface or a device twice. **An empty list never hides lost telemetry** (UI-014, invariant 2): the answer keeps what the first read said of the telemetry, and `unknown` counts the ports in scope that nobody knows. The page says it, such as "No interface matches these filters. 12 are Unknown, and may be in this state too."
+8. **WAN circuits stand fullest first, under the circuits that are down** (DASH-002, UI-008; fullest first: the owner, 2026-12-24). `GET /api/v1/wan-circuits` takes `sort`, with the values of the interface list. Its default stays `name`, so another reader of the API sees no change. The WAN page and its kiosk display ask for `attention_utilization`. A circuit that is down with a red, orange or amber level comes first, the newest traffic first among them. A circuit that is down has no use to speak of, so by use alone it would stand last, out of sight. Right after them stand the circuits whose device gives no answer. Such a circuit is Unknown and not down (E.56 #4), but it is what a person looks for when a site is lost. A circuit that is Unknown for another reason, such as a collector in trouble, says nothing of an outage and is not lifted. Then the others follow by the higher of in and out, largest first, and a circuit with no known use last. `utilization` stays the order by use alone. The page adds the errors and the graph of the last 24 hours, read as on the High-priority page (E.52). The kiosk has no graph, so that it keeps to one request for each refresh (DASH-T06).
+9. **A head with two values sorts by each** (12.3, 12.8). The head holds a button for each order. For traffic and for use these are the higher direction, in, and out (`traffic`, `traffic_in`, `traffic_out`, `utilization`, `utilization_in`, `utilization_out`). On the WAN page the first button of the use puts the circuits that are down above it (#8). A value that is not known sorts last in each.
+10. **The filters take one row** (12.3, 12.5, UI-009): the search, the state, the site, the tier, and **More filters**, which opens the rest and says how many of those are in use. A choice that only changes the look of the list, such as the rows for each page, is there too and is not counted.
+11. **The panel that changes many rows shows from the first tick** (amends E.55 #16; META-006, META-009, META-013). Before that it took a quarter of a laptop's window and could do nothing. It then stays, as E.55 #16 says. The box that ticks every row on the page now stands in the head of its column. When the panel opens, the page keeps the ticked row where it was, as far as it can scroll.
+12. **WAN is in the menu** (12.1), after Interfaces.
+13. **A wall has fewer columns, because nobody scrolls it** (UI-013, 12.5). Its type is larger than a page's. So the interface tables leave out the packets, the addresses and the `ifIndex`, and the devices leave out the collector and the interval: with any of them, a board is too wide at 1265 px. The WAN circuits have no graph there, for the reason of #8. The pages have all of these. A device's name shows whole up to about 45 characters here too, and is cut a little sooner after that than on a page.
+14. **The page of a device sends the numbers that it showed with a new order** (LIFE-007, E.49 #12, E.56 #18). They are those of every row in its tables when the typing began, and not only of the boxes typed in: a number says where an interface stands among the others. When somebody else changed one of them since, nothing changes. The page names those interfaces, reads their numbers again, and keeps what was typed. A second **Save order** is then a choice, made with both in sight.

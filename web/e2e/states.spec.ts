@@ -31,7 +31,8 @@ test('UI-014: without telemetry, devices are Unknown, never Down, and graphs say
 	await expect(page.locator('[data-state="partial"]')).toContainText('Telemetry unavailable');
 	await expect(page.locator('table tbody [data-status="red"]')).toHaveCount(0);
 	await expect(page.getByText('Down', { exact: true })).toHaveCount(0);
-	await expect(page.getByText(/Unknown — telemetry unavailable/).first()).toBeVisible();
+	const state = page.getByRole('row', { name: /core1/ }).locator('td', { hasText: 'Unknown' });
+	await expect(state).toHaveText(/^\s*\?\s*Unknown\s*—\s*telemetry unavailable\s*$/);
 	await page.goto(`${degraded.url}/interfaces/${degraded.fixtures.interfaces['core1/Gi0/0/1']}`);
 	await expect(page.locator('[data-graph="traffic"] [data-state="partial"]')).toContainText(
 		'Not available'

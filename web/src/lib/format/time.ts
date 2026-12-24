@@ -104,6 +104,27 @@ export function formatZoned(iso: string | Date | null | undefined, zone: string)
 	return p === null ? '—' : `${formatInstant(iso, zone)} ${p['timeZoneName']}`;
 }
 
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+/** A day this long ago says its year: "Dec 21" would read as the last one. */
+const YEAR_NAMED_AFTER_MS = 300 * 86_400_000;
+
+/**
+ * Format an instant for a narrow cell: its time today, else its day.
+ *
+ * @param iso - UTC ISO 8601 time.
+ * @param zone - The master time zone.
+ * @param now - The present; tests pass their own.
+ * @returns `09:18` for a time of today, `Dec 21` for another day, `2025-12-21` for one of
+ *   long ago; `—` for a missing time.
+ */
+export function shortInstant(iso: string | null, zone: string, now: Date = new Date()): string {
+	const [day = '—', time = ''] = formatInstant(iso, zone).split(' ');
+	if (iso === null || day === '—') return '—';
+	if (day === formatInstant(now, zone).split(' ')[0]) return time.slice(0, 5);
+	if (now.getTime() - Date.parse(iso) > YEAR_NAMED_AFTER_MS) return day;
+	return `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+}
+
 /**
  * Name the zone for a disclosure line.
  *

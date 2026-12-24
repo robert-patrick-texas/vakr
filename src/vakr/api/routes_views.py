@@ -12,8 +12,8 @@
   why (DASH-005).
 - ``GET /api/v1/high-priority``: the High priority interfaces (DASH-001).
 - ``GET /api/v1/wan-circuits``: WAN circuits with carrier, circuit, and
-  capacity, in name order; group by ``ref.carrier`` or ``ref.site``
-  (DASH-002).
+  capacity, in name order or another ``sort``, such as fullest first; group
+  by ``ref.carrier`` or ``ref.site`` (DASH-002, E.59 #8).
 - ``GET /api/v1/search?q=``: plain substring search over devices,
   interfaces, regions, sites, carriers, circuits, tags, and groups; interface hits
   carry the UUIDs that open full history (UI-017).
@@ -206,16 +206,19 @@ async def wan_circuits(
     _: Viewer,
     context: Context,
     scope: Scope,
+    sort: InterfaceSort = InterfaceSort.NAME,
     collector: Collector = None,
     limit: Limit = MAX_PAGE_LIMIT,
     cursor: Cursor = None,
 ) -> JSONResponse:
-    """Return WAN circuits in name order (DASH-002); group by carrier or site.
+    """Return WAN circuits, in name order unless asked (DASH-002); group by carrier or site.
 
     Args:
         _: The caller.
         context: The services.
         scope: Site, region, tag, group, carrier, circuit filters (WAN only is always applied).
+        sort: An order of the interface list; ``attention_utilization`` puts the circuits
+            that are down first, then the fullest (E.59 #8).
         collector: Position whose current values to show.
         limit: Page size (500 by default, so one page covers a typical site list).
         cursor: ``page.next_cursor`` of the previous page.
@@ -226,7 +229,7 @@ async def wan_circuits(
     Raises:
         ValidationError: If a bound is broken (422).
     """
-    request = InterfaceListRequest("", replace(scope, wan_only=True), InterfaceSort.NAME,
+    request = InterfaceListRequest("", replace(scope, wan_only=True), sort,
                                    offset_of(cursor), limit, collector_id(collector))  # fmt: skip
     return await _list(context, request)
 

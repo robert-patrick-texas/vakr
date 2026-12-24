@@ -1,0 +1,241 @@
+"""The orders of the cross-device interface lists (12.5, E.42 #4, E.59 #7 to #9, API-005).
+
+``ordered`` sorts the interfaces in scope and pages them, and keeps only the
+ports of one state when asked. For the orders that the inventory alone
+decides it reads current values for the page alone. ``attention`` puts the
+watched ports that are down first, so it reads those a person watches, and
+then what the page still lacks. The measured orders, by traffic and by use,
+and the choice of one state read every interface in scope;
+``attention_utilization`` is the order by use under the circuits that are down
+and those whose device gives no answer. A measured order looks at the higher
+direction, or at one direction alone, and puts an interface without a value
+last: missing is never zero.
+
+Dependencies:
+    vakr.query.catalog_index, catalog_scope, interface_order: Names, refs, and the list order.
+    vakr.query.interface_links: Which ports a person watches, and which device is silent.
+    vakr.query.interface_reads: The rows that a request has read so far.
+
+Safety:
+    Every order ends with the interface's name and UUID, so it is total and
+    pages stay stable. Reads are bounded by the row reader (E.29).
+
+Example:
+    >>> InterfaceSort.PRIORITY.value, InterfaceSort.UTILIZATION_IN.value
+    ('priority', 'utilization_in')
+"""
+
+from collections.abc import Sequence
+from enum import StrEnum
+from typing import NamedTuple
+
+from vakr.domain.interfaces import Interface
+from vakr.logic.link_state import LinkLevel, LinkWord
+from vakr.query.catalog_index import CatalogIndex
+from vakr.query.catalog_scope import interface_ref, ref_key
+from vakr.query.catalog_views import InterfaceListRow
+from vakr.query.interface_links import silent, watched
+from vakr.query.interface_order import OrderKey, order_key
+from vakr.query.interface_reads import RowReader, RowsRead
+from vakr.query.views import Reading
+
+
+class InterfaceSort(StrEnum):
+    """Orders of the interface lists; the measured ones are largest first, not known last.
+
+    ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and
+    ``attention_utilization`` is ``utilization`` with them, and with the ports of a device
+    that gives no answer, above it (E.59 #8).
+    """
+
+    PRIORITY = "priority"
+    ATTENTION = "attention"
+    ATTENTION_UTILIZATION = "attention_utilization"
+    NAME = "name"
+    TRAFFIC = "traffic"
+    TRAFFIC_IN = "traffic_in"
+    TRAFFIC_OUT = "traffic_out"
+    UTILIZATION = "utilization"
+    UTILIZATION_IN = "utilization_in"
+    UTILIZATION_OUT = "utilization_out"
+
+
+_MEASURED = {
+    InterfaceSort.TRAFFIC: ("in_rate", "out_rate"),
+    InterfaceSort.TRAFFIC_IN: ("in_rate",),
+    InterfaceSort.TRAFFIC_OUT: ("out_rate",),
+    InterfaceSort.UTILIZATION: ("in_util", "out_util"),
+    InterfaceSort.UTILIZATION_IN: ("in_util",),
+    InterfaceSort.UTILIZATION_OUT: ("out_util",),
+    InterfaceSort.ATTENTION_UTILIZATION: ("in_util", "out_util"),
+}
+"""The readings that each measured order compares; the higher one counts."""
+
+CONCERNS = frozenset({LinkLevel.ERROR, LinkLevel.WARNING, LinkLevel.ATTENTION})
+"""The levels of a watched port that is down and carried traffic lately (E.56 #2)."""
+
+
+class Cut(NamedTuple):
+    """Which part of the interfaces in scope a page shows, and in which order.
+
+    Attributes:
+        sort: The order.
+        offset: First row.
+        limit: Page size.
+        state: Only the ports in this state; ``None`` for every one (E.59 #7).
+    """
+
+    sort: InterfaceSort
+    offset: int
+    limit: int
+    state: LinkWord | None = None
+
+
+class Listed(NamedTuple):
+    """One page of a list.
+
+    Attributes:
+        rows: Its rows, in order.
+        total: How many interfaces there are on all pages.
+        telemetry: ``ok``, or why current values are missing.
+        unknown: With ``Cut.state``, how many interfaces in scope read ``Unknown``:
+            any of them may be in that state. Else ``None``.
+    """
+
+    rows: tuple[InterfaceListRow, ...]
+    total: int
+    telemetry: Reading
+    unknown: int | None
+
+
+def _priority(index: CatalogIndex, iface: Interface) -> OrderKey:
+    """Sort key of the priority order: the one order, with the device's name (E.49 #9).
+
+    Args:
+        index: The inventory.
+        iface: The interface.
+
+    Returns:
+        OrderKey: Smaller sorts first.
+
+    Raises:
+        None
+    """
+    device = index.devices.get(iface.device_id)
+    return order_key(iface, device.name if device else "")
+
+
+def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:
+    """Sort key of a measured order: largest first, missing last.
+
+    Args:
+        row: A row with current values.
+        sort: An order of ``_MEASURED``.
+
+    Returns:
+        tuple: Smaller sorts first.
+
+    Raises:
+        None
+    """
+    readings: list[Reading] = [getattr(row.current, name) for name in _MEASURED[sort]]
+    values = [float(r.value) for r in readings if isinstance(r.value, int | float)]
+    top = max(values) if values else None
+    return top is None, -(top or 0.0), ref_key(row.ref)
+
+
+def _concern(row: InterfaceListRow) -> float:
+    """Sort key that puts the watched ports that are down first, the newest traffic first.
+
+    Args:
+        row: A row with current values.
+
+    Returns:
+        float: Smaller sorts first; 0 for a row that is no concern.
+
+    Raises:
+        None
+    """
+    link = row.current.link
+    if link.level not in CONCERNS or link.last_traffic_at is None:
+        return 0.0
+    return -link.last_traffic_at.timestamp()
+
+
+def _lost_first(row: InterfaceListRow) -> tuple[int, float]:
+    """Sort key of WAN circuits: down, then no answer from the device, then the rest (E.59 #8).
+
+    Args:
+        row: A row with current values.
+
+    Returns:
+        tuple: Smaller sorts first; in the first two groups the newest traffic is first.
+
+    Raises:
+        None
+    """
+    down = _concern(row)
+    if down < 0:
+        return 0, down
+    link = row.current.link
+    if not silent(link):
+        return 2, 0.0
+    return 1, -link.last_traffic_at.timestamp() if link.last_traffic_at else 0.0
+
+
+def _in_order(
+    index: CatalogIndex, chosen: Sequence[Interface], sort: InterfaceSort, rows: RowsRead
+) -> list[Interface]:
+    """Sort the interfaces of a list.
+
+    Args:
+        index: The inventory.
+        chosen: The interfaces.
+        sort: The order.
+        rows: Reads the current values that the order needs.
+
+    Returns:
+        list[Interface]: Every one of them.
+
+    Raises:
+        None
+    """
+    if sort is InterfaceSort.NAME:
+        return sorted(chosen, key=lambda i: ref_key(interface_ref(index, i)))
+    if sort in _MEASURED:
+        measured = {r.ref.interface_id: r for r in rows.of(chosen)}
+        in_order = sorted(chosen, key=lambda i: _largest(measured[i.id], sort))
+        if sort is InterfaceSort.ATTENTION_UTILIZATION:
+            in_order.sort(key=lambda i: _lost_first(measured[i.id]))  # stable: the rest by use
+        return in_order
+    in_order = sorted(chosen, key=lambda i: _priority(index, i))
+    if sort is InterfaceSort.ATTENTION:
+        keys = {r.ref.interface_id: _concern(r)
+                for r in rows.of([i for i in in_order if watched(i)])}  # fmt: skip
+        in_order.sort(key=lambda i: keys.get(i.id, 0.0))  # stable: the rest keep their place
+    return in_order
+
+
+def ordered(index: CatalogIndex, chosen: Sequence[Interface], cut: Cut, read: RowReader) -> Listed:
+    """Choose, sort, page, and fill in current values.
+
+    Args:
+        index: The inventory.
+        chosen: Interfaces in scope.
+        cut: The state to keep, the order, and the page.
+        read: Builds rows with current values.
+
+    Returns:
+        Listed: The page.
+
+    Raises:
+        None
+    """
+    rows, unknown = RowsRead(index, read), None
+    if cut.state is not None:
+        words = {r.ref.interface_id: r.current.link.word for r in rows.of(chosen)}
+        unknown = sum(word is LinkWord.UNKNOWN for word in words.values())
+        chosen = [i for i in chosen if words[i.id] is cut.state]
+    in_order = _in_order(index, chosen, cut.sort, rows)
+    page = rows.of(in_order[cut.offset : cut.offset + cut.limit])
+    return Listed(tuple(page), len(chosen), rows.telemetry(), unknown)

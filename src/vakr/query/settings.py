@@ -81,7 +81,7 @@ class QuerySettings:
     Attributes:
         default_interval_s: ``polling.default_interval`` in seconds.
         strategy: ``polling.reachability_strategy``.
-        icmp_policy: ICMP thresholds, for the "Packet loss / Latency" label.
+        icmp_policy: ICMP thresholds, for the "Packet loss / High latency" label.
         restart_window_s: How long a detected restart keeps a device amber.
         stale_after: ``lifecycle.stale_after``: a port without traffic for so long is no
             concern when it is down (E.6, E.56).

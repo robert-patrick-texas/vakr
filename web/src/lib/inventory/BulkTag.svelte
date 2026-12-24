@@ -2,7 +2,8 @@
 @component
 Bulk select-and-tag on the interface list (META-013; admins only).
 
-The admin ticks interfaces in the table (or every one on the page), names
+The admin ticks interfaces in the table (or every one on the page, by the box in the
+table's head), and the panel shows (E.59 #11). The admin then names
 vakr tags to add and to remove, and applies them in one change of at most
 500 interfaces, all or nothing. Description tags are never touched. When
 `inventory.toml` governs any selected interface, nothing changes and the
@@ -12,7 +13,7 @@ carry no keyword. A refused tag says which box and why. The request carries the
 CSRF token and is never retried. Each press leaves the keyboard on what it brought:
 the outcome, the refusal, or the count (UI-011, E.55 #21).
 
-Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear} />`
+Example: `<BulkTag rows={page.rows} {selected} {labels} onClear={clear} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
@@ -35,23 +36,18 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 		rows: InterfaceListRow[];
 		/** Selected interface UUIDs, from any page. */
 		selected: string[];
-		/** Select or clear every row on this page. */
-		onSelectPage: (on: boolean) => void;
 		/** Clear the selection. */
 		onClear: () => void;
 		/** Interface UUID to "device interface", for the rows seen so far. */
 		labels: Record<string, string>;
 	}
 
-	const { rows, selected, onSelectPage, onClear, labels }: Props = $props();
+	const { rows, selected, onClear, labels }: Props = $props();
 	const client = useQueryClient();
 	let add = $state('');
 	let remove = $state('');
 	let outcome = $state<string | null>(null);
 	let refused = $state<{ summary: string; which: string[] } | null>(null);
-	const allOnPage = $derived(
-		rows.length > 0 && rows.every((r) => selected.includes(r.ref.interface_id))
-	);
 	const ready = $derived(
 		selected.length > 0 &&
 			selected.length <= MAX &&
@@ -110,15 +106,6 @@ Example: `<BulkTag rows={page.rows} {selected} onSelectPage={all} onClear={clear
 			if (ready) apply.mutate();
 		}}
 	>
-		<label>
-			<input
-				type="checkbox"
-				checked={allOnPage}
-				disabled={rows.length === 0}
-				onchange={(e) => onSelectPage(e.currentTarget.checked)}
-			/>
-			Select all {rows.length} on this page
-		</label>
 		<label>
 			Tags to add <input bind:value={add} maxlength="4096" aria-describedby="bulk-note" />
 		</label>

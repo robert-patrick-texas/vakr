@@ -63,7 +63,7 @@ Each device gets one status from the decision table in blueprint Appendix E.2. T
 | ✖ | Attention | red | Down | No reply of any kind (no ICMP and no SNMP) from a healthy collector with fresh data. |
 | ? | Attention | amber | Unknown — *reason* | vakr cannot see the device right now. The reason says why: `no fresh observation`, `poll not attempted`, `collector degraded`, `collector overloaded`, `collector unavailable`, `no ICMP result`, `telemetry unavailable`, or `telemetry refusing writes`. **Unknown is not Down.** |
 | ▲ | Attention | amber | ICMP lost, SNMP OK | Pings were lost but SNMP answered, so the device is alive. ICMP is filtered or rate-limited. |
-| ▲ | Attention | amber | Packet loss / Latency | The ICMP probe group was impaired: two or three of five probes answered, or the median round-trip time was over `icmp.impaired_rtt_ms`. |
+| ▲ | Attention | amber | Packet loss / High latency | The ICMP probe group was impaired: two or three of five probes answered, or the median round-trip time was over `icmp.impaired_rtt_ms`. |
 | ▲ | Attention | amber | SNMP failing | The device answers pings but SNMP timed out or returned errors. |
 | ▲ | Attention | amber | Partial data | The SNMP reply was partial. |
 | ▲ | Attention | amber | Restarted | The SNMP agent restarted within the last 60 minutes. |

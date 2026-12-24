@@ -137,3 +137,4 @@ export type KeywordOut = Schemas['KeywordOut'];
 export type KeywordPatch = Schemas['KeywordPatch'];
 export type KeywordSaved = Schemas['KeywordSaved'];
 export type KeywordTried = Schemas['KeywordTried'];
+export type LinkWord = Schemas['LinkWord'];

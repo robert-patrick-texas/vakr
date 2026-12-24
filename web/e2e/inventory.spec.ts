@@ -1,6 +1,6 @@
 /**
- * Manual inventory entry: add, change, and retire a device; annotate an interface; bulk-tag the
- * interfaces not yet classified (27.4, META-007 to META-013, DB-003, MPOS-003).
+ * Manual inventory entry: add, change, and retire a device; annotate an interface (27.4, META-007
+ * to META-013, DB-003, MPOS-003). `bulk-panel.spec.ts` tags many interfaces at once.
  *
  * Every write goes to the real API of the `normal` harness. The seeded
  * `edge-b` and its `Gi0/0/1` are managed by `inventory.toml`, so their
@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { adminCsrf, unique } from './kiosk-support.ts';
 import {
 	OPERATOR,
@@ -21,21 +21,6 @@ import {
 	signIn,
 	test
 } from './support.ts';
-
-/**
- * Add a vakr tag to interfaces, or remove it, through the API (to put the seed back).
- *
- * @param request - A request context.
- * @param ids - Interface UUIDs.
- * @param tag - The tag.
- * @param add - Add (true) or remove (false).
- */
-async function retag(request: APIRequestContext, ids: string[], tag: string, add: boolean) {
-	const csrf = await adminCsrf(request);
-	const body = { interfaces: ids, add: add ? [tag] : [], remove: add ? [] : [tag] };
-	const answer = await request.post('/api/v1/interfaces/tags', { data: body, headers: csrf });
-	expect(answer.status()).toBe(200);
-}
 
 /**
  * Fill the device form's name and address.
@@ -242,46 +227,6 @@ test('META-011, E.42: an admin marks a tier, and a mark beats the description', 
 	}
 });
 
-test('META-013: bulk tagging works through the interfaces not yet classified', async ({
-	page,
-	request
-}) => {
-	const fx = fixtures();
-	const ids = [fx.interfaces['access2/Gi1/0/1'] ?? '', fx.interfaces['access2/Gi1/0/2'] ?? ''];
-	await signIn(page);
-	await page.goto('/interfaces?unclassified=true&search=access2');
-	await settled(page);
-	await expect(page.getByLabel('Only not yet classified')).toBeChecked();
-	await page.getByLabel('Select all 2 on this page').check();
-	await expect(page.getByTestId('bulk-status')).toContainText('2 selected');
-	// A refused tag names its box and the reason, and takes the focus (E.55 #20, #21).
-	const alert = page.getByRole('alert');
-	await page.getByLabel('Tags to add').fill('e2e bulk');
-	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	await expect(alert).toContainText("Not tagged. Tags to add: 'e2e bulk': use 1-64 letters");
-	await expect(alert).toBeFocused();
-	await page.getByLabel('Tags to add').fill('e2e-bulk');
-	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	// The change emptied the list, and the panel still says what it did (E.55 #16).
-	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
-	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interface(s)');
-	await expect(page.getByTestId('bulk-status')).toBeFocused();
-	await page.goto('/interfaces?search=edge-b');
-	await settled(page);
-	await page.getByLabel('Select edge-b Gi0/0/0').check();
-	await page.getByLabel('Select edge-b Gi0/0/1').check();
-	await page.getByLabel('Tags to add').fill('e2e-bulk');
-	await page.getByRole('button', { name: 'Apply to 2' }).click();
-	await expect(alert).toContainText('inventory.toml');
-	await expect(alert).toContainText('Managed by a file: edge-b Gi0/0/1');
-	await retag(request, ids, 'e2e-bulk', false);
-	await page.goto(`/devices/${fx.devices['access2']}`);
-	await settled(page);
-	await page.getByRole('button', { name: 'Show other interfaces' }).click();
-	await page.getByLabel('Only not yet classified').check();
-	await expect(page.getByRole('link', { name: 'Gi1/0/1' })).toBeVisible();
-});
-
 test('SEC-006: operators see no edit controls', async ({ page }) => {
 	await signIn(page, OPERATOR);
 	await page.goto('/devices');
@@ -295,6 +240,9 @@ test('SEC-006: operators see no edit controls', async ({ page }) => {
 	await page.goto('/interfaces');
 	await settled(page);
 	await expect(page.getByRole('heading', { name: 'Tag selected interfaces' })).toHaveCount(0);
+	// The panel shows from the first tick, and an operator has nothing to tick (E.59 #11).
+	await expect(page.getByRole('row')).not.toHaveCount(0);
+	await expect(page.getByRole('checkbox', { name: /^Select / })).toHaveCount(0);
 	await page.goto('/devices/new');
 	await expect(page.getByText('Only an admin can add devices.')).toBeVisible();
 });

@@ -166,6 +166,11 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `unsaved.spec.ts` | Typed text stays while the boxes of an interface open and close, and a page with unsaved text asks before it is left (E.58 #18) |
 | `operator-notes.spec.ts` | An operator writes the comment and the tags of a device and an interface, and finds no other field (E.56 #15) |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |
+| `laptop-lists.spec.ts` | The lists and the dashboards do not scroll sideways at 1351 and 1265 px, with device names of 45 characters, old values, and ports that are down, shut or unknown (`wide-rows.ts` puts them in the answers), in every theme; the first row stands at most 220 px from the top at 1351 x 640; a port that is down takes two lines; the filters take one row (E.59) |
+| `wall-lists.spec.ts` | No board of the wall scrolls sideways, with the same rows, and the key of the marks of use stands wherever one shows (E.59) |
+| `first-tick.spec.ts` | The panel that changes many rows shows from the first tick, and the ticked row stays in its place, also where a clicked box gets no focus (E.59) |
+| `list-values.spec.ts` | Every value that the API gives for a device, an interface or a circuit stands in its row, or in the row that opens (E.59) |
+| `interface-list.spec.ts` | The interface list (E.59): its two views, the state of a port in words, the order with the ports that are down first, a list of one state without telemetry, and a head that sorts by each of its values |
 | `edit-races.spec.ts` | A background read that began before a save never brings the old values back (DB-003), and a form that is behind its page says so |
 | `edit-refresh.spec.ts` | What an open edit page reads again: the facts and counts follow the stored record while the form stays on the version it opened; a Reload that fails says so |
 | `edit-safely.spec.ts` | Editing while someone else does (DB-003): the region, site, device and dashboard forms keep typed text, and a stale save or retirement offers Reload; Restore keeps typed text unless someone else saved meanwhile; the keyboard's place after each step; a renamed region's path on lists already read |
@@ -173,7 +178,8 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `auth.spec.ts`, `navigation.spec.ts`, `reviews.spec.ts` | Sign-in and an ended session, navigation and search (UI-017), the dashboards, collector health, the admin's review decision with CSRF |
 | `circuits.spec.ts` | A circuit's rates (E.41): the capacity line for each direction, the direction of each rate on the interface page, two capacities in WAN circuits and rankings at a narrow and a wide width, the mark of use over the capacity, and search by either circuit ID. The seeded `core1` `Gi0/0/1` has unequal rates, `core1` `Gi0/0/2` equal ones, and `edge-a` `Gi0/0/0` a port speed of 1000 Mb/s, no download rate and an upload rate of 40 |
 | `regions.spec.ts`, `regions-tree.spec.ts`, `regions-filter.spec.ts`, `regions-a11y.spec.ts` | Regions (META-014, META-015, E.41): the tree on the Sites page; adding, moving, retiring and restoring one; a file-managed one read-only, and operators without edit controls; the region filter on every list, the links to it, and a dashboard widget that uses it; two sites of one name told apart; axe on the region pages. The seed has regions three deep, a site with no code, and a region that the file manages |
-| `inventory.spec.ts`, `inventory-a11y.spec.ts` | Manual entry (27.4, E.37): add, change, conflict and reload, and retire a device; problems beside their fields; a file-managed device and interface read-only (META-008); a peer's refusal (MPOS-003); an annotation; bulk tagging of the not-yet-classified (META-013); operators see no edit controls; axe on every form and a keyboard-only add. The seeded `edge-b` and `edge-b` `Gi0/0/1` are managed by `inventory.toml`; tests that change shared interfaces put them back for the later tests in the file |
+| `bulk-panel.spec.ts` | The panel that changes many rows (E.55 #16): selected rows that the list does not show, the question before a retirement, an emptied last page, and bulk tagging of the interfaces not yet classified (META-013) |
+| `inventory.spec.ts`, `inventory-a11y.spec.ts` | Manual entry (27.4, E.37): add, change, conflict and reload, and retire a device; problems beside their fields; a file-managed device and interface read-only (META-008); a peer's refusal (MPOS-003); an annotation; operators see no edit controls; axe on every form and a keyboard-only add. The seeded `edge-b` and `edge-b` `Gi0/0/1` are managed by `inventory.toml`; tests that change shared interfaces put them back for the later tests in the file |
 
 `VAKR_E2E_SERVER_LOG=1` shows the servers' logs. A server that fails to start puts its last log lines in the test's error.
 
@@ -195,11 +201,11 @@ HTML carries the page CSP: the API's same-origin policy plus the bootstrap's has
 
 - Fetch only through `#lib/api/client.ts` and a query in `#lib/query/`; add the endpoint to the API (route, schema, tests, `make openapi`, `npm run gen:api`) before the page uses it.
 - Show every block of data through `PageStatus` with a `pageState(...)`, so loading, empty, stale, partial, denied, and unavailable are handled the same way everywhere (UI-014). Never render `null` as 0; show the API's `Reading.text` and its reason.
-- Status needs colour, icon, and words: use `StatusBadge`.
+- Status needs colour, icon, and words: use `StatusBadge` for a device (`narrow` in a list) and `PortCell` for a port. A cell shows a `Reading` with `ValueText`, and a use with `UsePercent`.
 - Colours come from the theme's variables ([Themes](#themes)).
 - No inline `style` attributes; use classes, or `style:` directives, which the CSP allows.
 - Charts only in `src/lib/charts/`; ECharts only where uPlot cannot draw the visualization, imported with `import()` and listed in E.31.
-- Tables of server pages use `DataTable` (TanStack Table) with `aria-sort` and an announcement for every sortable header.
+- Tables of server pages use `DataTable` (TanStack Table) with `aria-sort` and an announcement for every sortable header. A column may hold two values: name the second in `under`, and list an order for each in `sorts`. A new list goes into `laptop-lists.spec.ts`.
 - A file stays at or below 300 lines and a function at or below 50, as in Python.
 
 ## Updating dependencies

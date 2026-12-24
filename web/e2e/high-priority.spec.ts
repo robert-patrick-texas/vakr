@@ -96,10 +96,13 @@ test('DASH-001, UI-010: a row on screen gets its graph, and a gap is a gap, neve
 	expect(pixels.left).toBe(0);
 	expect(pixels.right).toBeGreaterThan(0);
 	// Its state and utilization are beside it.
-	const headers = (await page.locator('table thead th').allInnerTexts()).map((h) => h.trim());
+	const headers = (await page.locator('table thead th').allInnerTexts()).map((h) =>
+		h.trim().replace(/\s+/g, ' ')
+	);
 	const at = headers.indexOf('Last 24 h');
-	expect(headers[at - 1]).toBe('Util. in / out');
-	expect(headers.indexOf('Admin/oper')).toBeLessThan(at);
+	expect(headers[at - 1]).toBe('Use in / out');
+	expect(headers.indexOf('State')).toBeGreaterThan(-1);
+	expect(headers.indexOf('State')).toBeLessThan(at);
 });
 
 test('DASH-001, E.52: rows ask for their graphs in groups of 12, only once on screen', async ({

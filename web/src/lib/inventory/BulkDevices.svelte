@@ -3,8 +3,8 @@
 Set the state of, discover, move, or retire the selected devices on the device list (META-006,
 META-009, DISC-003, E.37, E.44, E.48, ADR-040).
 
-An operator or an admin ticks devices in the table (or every one on the page),
-then gives them one state: Active, Maintenance, Ping or Disabled. That is vakr's
+An operator or an admin ticks devices in the table (or every one on the page, by the
+box in the table's head), and the panel shows (E.59 #11). They then give them one state: Active, Maintenance, Ping or Disabled. That is vakr's
 own state, open on every device, whatever its source; a stricter state of the
 source still counts. **Discover now** asks the collector to walk each selected
 device without waiting for its schedule (E.48): a device in Ping, Disabled or Retired, or with nothing
@@ -19,7 +19,7 @@ list does not show (E.55 #16). Retired sites are not offered. Requests carry
 the CSRF token and are never retried. Each press leaves the keyboard on what it
 brought: the question, the outcome, or the refusal (UI-011).
 
-Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={all} onClear={clear} />`
+Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
@@ -48,13 +48,11 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 		labels: Record<string, string>;
 		/** Offer Move and Retire too: an admin. An operator sets the state alone (ADR-040). */
 		admin: boolean;
-		/** Select or clear every row on this page. */
-		onSelectPage: (on: boolean) => void;
 		/** Clear the selection. */
 		onClear: () => void;
 	}
 
-	const { rows, selected, labels, admin, onSelectPage, onClear }: Props = $props();
+	const { rows, selected, labels, admin, onClear }: Props = $props();
 	const client = useQueryClient();
 	const options = filterOptions();
 	/** Sites a device may be moved to: every one that is not retired. */
@@ -66,7 +64,6 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 	const asking = $derived(askedFor === selected);
 	let outcome = $state<string | null>(null);
 	let refused = $state<{ summary: string; which: string[] } | null>(null);
-	const allOnPage = $derived(rows.length > 0 && rows.every((r) => selected.includes(r.device_id)));
 	const ready = $derived(selected.length > 0 && selected.length <= MAX);
 
 	/**
@@ -176,15 +173,6 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onSelectPage={
 			if (admin && ready && target) move.mutate();
 		}}
 	>
-		<label>
-			<input
-				type="checkbox"
-				checked={allOnPage}
-				disabled={rows.length === 0}
-				onchange={(e) => onSelectPage(e.currentTarget.checked)}
-			/>
-			Select all {rows.length} on this page
-		</label>
 		{#if admin}
 			<label>
 				Move to site

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, settled, signIn, test, moreFilters } from './support.ts';
 
 test('META-014, UI-009: every list filters by a region, inner regions included', async ({
 	page
@@ -20,6 +20,7 @@ test('META-014, UI-009: every list filters by a region, inner regions included',
 	] as const) {
 		await page.goto(path);
 		await settled(page);
+		await moreFilters(page);
 		const choice = page.getByRole('combobox', { name: 'Region', exact: true });
 		const inUse = choice.locator('option').filter({ hasNotText: '(retired)' });
 		await expect(inUse).toHaveText([

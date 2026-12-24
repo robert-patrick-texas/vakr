@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 import { newDashboard } from './dashboards-support.ts';
+import { adminCsrf } from './kiosk-support.ts';
 import { OPERATOR, expect, fixtures, settled, signIn, test } from './support.ts';
 
 test('E.49 #14: an operator orders interfaces by number inside their tiers', async ({ page }) => {
@@ -17,7 +18,7 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 	await page.goto(`/devices/${fixtures().devices['core1']}`);
 	await settled(page);
 	const primary = page.locator('table:has(caption:text("Primary interfaces"))');
-	const names = primary.locator('tbody tr td:nth-child(3) a');
+	const names = primary.locator('tbody tr td:nth-child(2) a');
 	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/1', 'Te1/0/2', 'Gi0/0/4']);
 	await expect(primary.getByRole('columnheader', { name: 'Order' })).toBeVisible();
 	const status = page.getByTestId('order-status');
@@ -40,7 +41,7 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 	await expect(status).toBeFocused(); // the keyboard keeps its place (E.55 #21)
 	// Sticky interfaces lead their tier, ordered by number; WAN circuits lead Other.
 	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/2', 'Te1/0/1', 'Gi0/0/4']);
-	const rest = other.locator('tbody tr td:nth-child(3) a');
+	const rest = other.locator('tbody tr td:nth-child(2) a');
 	await expect(rest.nth(2)).toHaveText('Gi1/0/20');
 	expect((await rest.allTextContents()).slice(0, 4)).toEqual([
 		'Gi0/0/1',
@@ -60,6 +61,50 @@ test('E.49 #14: an operator orders interfaces by number inside their tiers', asy
 	}
 	await page.getByRole('button', { name: 'Save order' }).click();
 	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/1', 'Te1/0/2', 'Gi0/0/4']);
+});
+
+test('E.56 #18, E.59 #14: two people cannot undo each other in the order', async ({
+	page,
+	request
+}) => {
+	const fx = fixtures();
+	const id = (name: string) => fx.interfaces[`core1/${name}`] ?? '';
+	const csrf = await adminCsrf(request);
+	const order = `/api/v1/devices/${fx.devices['core1']}/interfaces/order`;
+	const set = async (numbers: Record<string, number | null>) =>
+		expect((await request.post(order, { data: { interfaces: numbers }, headers: csrf })).ok()).toBe(
+			true
+		);
+	await signIn(page, OPERATOR);
+	await page.goto(`/devices/${fx.devices['core1']}`);
+	await settled(page);
+	const box = (name: string) => page.getByLabel(`Order of core1 ${name}`, { exact: true });
+	await box('Te1/0/1').fill('2');
+	// Somebody else orders two interfaces: one with a number typed here, and one without.
+	await set({ [id('Te1/0/1')]: 9, [id('Te1/0/2')]: 1 });
+	const sent = page.waitForRequest((r) => new URL(r.url()).pathname === order);
+	await page.getByRole('button', { name: 'Save order' }).click();
+	const body = (await sent).postDataJSON() as { interfaces: object; seen: Record<string, null> };
+	expect(body.interfaces).toEqual({ [id('Te1/0/1')]: 2 });
+	expect(body.seen).toEqual(
+		Object.fromEntries(['Gi0/0/3', 'Te1/0/1', 'Te1/0/2', 'Gi0/0/4'].map((n) => [id(n), null]))
+	);
+	const refused = page.getByRole('alert').filter({ hasText: 'Not saved.' });
+	await expect(refused).toContainText('Somebody else changed the order since you began.');
+	await expect(refused).toContainText(/Refused: Te1\/0\/[12], Te1\/0\/[12]\./);
+	await expect(refused).toBeFocused();
+	// Nothing of theirs is lost: the page shows it, beside what was typed here.
+	await expect(box('Te1/0/2')).toHaveValue('1');
+	await expect(box('Te1/0/1')).toHaveValue('2');
+	// With both in sight, a second Save is a choice.
+	await page.getByRole('button', { name: 'Save order' }).click();
+	await expect(page.getByTestId('order-status')).toHaveText('0 changed. Saved 1.');
+	await expect(refused).toHaveCount(0);
+	const names = page.locator(
+		'table:has(caption:text("Primary interfaces")) tbody tr td:nth-child(2) a'
+	);
+	await expect(names).toHaveText(['Gi0/0/3', 'Te1/0/2', 'Te1/0/1', 'Gi0/0/4']);
+	await set({ [id('Te1/0/1')]: null, [id('Te1/0/2')]: null });
 });
 
 test('E.49 #17: an admin moves a pinned interface by its place', async ({ page, request }) => {

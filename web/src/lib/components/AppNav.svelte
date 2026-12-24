@@ -2,7 +2,7 @@
 @component
 Global navigation, global search, the signed-in user (12.1), and the theme menu (UI-018).
 
-The items are those of 12.1: Overview, Devices, Interfaces, Sites,
+The items are those of 12.1: Overview, Devices, Interfaces, WAN, Sites,
 Dashboards, Health, Search, and Admin for admins only (the API
 still checks every admin request; hiding the link is not the control). The
 current page is marked with `aria-current="page"`. The search box submits
@@ -33,6 +33,7 @@ Example: `<AppNav current="/devices" />`
 		{ href: '/', label: 'Overview' },
 		{ href: '/devices', label: 'Devices' },
 		{ href: '/interfaces', label: 'Interfaces' },
+		{ href: '/wan', label: 'WAN' },
 		{ href: '/sites', label: 'Sites' },
 		{ href: '/dashboards', label: 'Dashboards' },
 		{ href: '/health', label: 'Health' },
@@ -146,7 +147,7 @@ Example: `<AppNav current="/devices" />`
 	   the wide capitals of the Military tabs. */
 	.search {
 		display: flex;
-		flex: 1 1 14rem;
+		flex: 1 1 9rem;
 		min-width: 0;
 		max-width: max-content;
 		gap: 0.3rem;

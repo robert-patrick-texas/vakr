@@ -1,0 +1,88 @@
+/**
+ * The lists on a wall display (UI-013, E.59 #3, #13): nobody scrolls a wall, so no board scrolls
+ * sideways at 1351 and 1265 px, with device names longer than it shows whole, old values, and ports
+ * that are down, shut by a person, or unknown. The marks of use have their key there too. What a wall
+ * leaves out stays on the pages (`list-values.spec.ts`).
+ *
+ * @packageDocumentation
+ */
+import { newDashboard } from './dashboards-support.ts';
+import { newToken, setUp, shown } from './kiosk-support.ts';
+import { expect, settled, signIn, test } from './support.ts';
+import {
+	HEIGHT,
+	LONG,
+	LONGER,
+	WIDTHS,
+	WORDS,
+	listWidgets,
+	longNames,
+	sideways
+} from './wide-rows.ts';
+
+test('E.59 #13: no board of the wall scrolls sideways, whatever its ports do', async ({
+	page,
+	request
+}) => {
+	test.slow(); // five boards, two widths, three states of a port
+	const made = await newDashboard(request, listWidgets());
+	const { token } = await newToken(request);
+	await setUp(page, token);
+	const wide: string[] = [];
+	for (const [width, word] of WIDTHS.flatMap((w) => WORDS.map((s) => [w, s] as const))) {
+		await page.setViewportSize({ width, height: HEIGHT });
+		await longNames(page, word, LONGER);
+		for (const board of ['overview', 'high-priority', 'wan', 'rankings', `dashboard/${made.id}`]) {
+			await page.goto(`/kiosk/${board}`);
+			await shown(page);
+			if (board !== 'rankings')
+				await expect(page.getByText(LONGER, { exact: true }).first()).toBeVisible();
+			wide.push(...(await sideways(page, `${board}, ${word}, at ${width}`)));
+		}
+	}
+	// A name of 45 characters is whole on a wall, where nobody can ask for its title.
+	await longNames(page, 'Admin down', LONG);
+	await page.goto('/kiosk/high-priority');
+	await shown(page);
+	const name = page.getByText(LONG, { exact: true }).first();
+	expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	await request.delete(`/api/v1/dashboards/${made.id}`, { headers: made.csrf });
+	expect(wide).toEqual([]);
+});
+
+test('E.59 #3: the key of the two marks stands under each list that shows one, and only there', async ({
+	page,
+	request,
+	browser,
+	baseURL
+}) => {
+	const made = await newDashboard(request, listWidgets().slice(0, 1));
+	await signIn(page);
+	const { token } = await newToken(request);
+	const wall = await browser.newPage({ baseURL });
+	await setUp(wall, token);
+	// At every time of day the seed's circuits use at least 80% outbound, and its access ports never do.
+	const key = /▲ 80% of the capacity or more\s*■ 95% or more/;
+	for (const path of [
+		'/',
+		'/interfaces?view=two',
+		'/interfaces?view=one',
+		'/wan',
+		`/dashboards/${made.id}`
+	]) {
+		await page.goto(path);
+		await settled(page);
+		await expect(page.getByTestId('marks-key').first(), path).toHaveText(key);
+	}
+	for (const board of ['overview', 'wan', `dashboard/${made.id}`]) {
+		await wall.goto(`/kiosk/${board}`);
+		await shown(wall);
+		await expect(wall.getByTestId('marks-key').first(), board).toHaveText(key);
+	}
+	await page.goto('/interfaces?search=access2');
+	await settled(page);
+	await expect(page.locator('main table tbody tr')).toHaveCount(2);
+	await expect(page.getByTestId('marks-key')).toHaveCount(0);
+	await wall.close();
+	await request.delete(`/api/v1/dashboards/${made.id}`, { headers: made.csrf });
+});

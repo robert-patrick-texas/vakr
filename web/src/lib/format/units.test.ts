@@ -1,0 +1,40 @@
+/**
+ * The marks of a use near its capacity, and a value parted from its note (RATE-008, E.59 #1, #3).
+ *
+ * @packageDocumentation
+ */
+import { describe, expect, it } from 'vitest';
+import { parted } from './readings.ts';
+import { useLevel } from './units.ts';
+
+describe('E.59 #3: how near a use is to the capacity', () => {
+	it('starts at 80% and at 95%, as the text rounds them', () => {
+		for (const [pct, level] of [
+			[0, null],
+			[79.9, null],
+			[79.96, 'high'],
+			[80, 'high'],
+			[94.9, 'high'],
+			[94.96, 'full'],
+			[100, 'full'],
+			[150.7, 'over']
+		] as const) {
+			expect([pct, useLevel(pct)]).toEqual([pct, level]);
+		}
+	});
+
+	it('gives a use that is not known no level', () => {
+		for (const pct of [null, undefined, '96', Number.NaN]) expect(useLevel(pct)).toBeNull();
+	});
+});
+
+describe('E.59 #1: a value and its note', () => {
+	it('parts the brackets from the number and its unit', () => {
+		expect(parted('500 Mb/s (circuit rate)')).toEqual(['500 Mb/s', '(circuit rate)']);
+		expect(parted('1200.0% (over port speed) (stale)')).toEqual([
+			'1200.0%',
+			'(over port speed) (stale)'
+		]);
+		expect(parted('—')).toEqual(['—', null]);
+	});
+});

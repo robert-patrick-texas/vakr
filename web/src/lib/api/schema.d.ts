@@ -1563,7 +1563,7 @@ export interface paths {
         };
         /**
          * WAN circuits
-         * @description Return WAN circuits in name order (DASH-002); group by carrier or site.
+         * @description Return WAN circuits, in name order unless asked (DASH-002); group by carrier or site.
          */
         get: operations["wan_circuits_api_v1_wan_circuits_get"];
         put?: never;
@@ -3567,6 +3567,8 @@ export interface components {
             total: number;
             /** Truncated */
             truncated: boolean;
+            /** Unknown */
+            unknown: number | null;
         };
         /**
          * InterfaceListRow
@@ -3605,6 +3607,8 @@ export interface components {
          *         position: Its label.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the view was computed (UTC).
+         *         unknown: When the list keeps the ports of one state: how many interfaces that match
+         *             the other filters read ``Unknown``, so nobody knows their state. Else ``None``.
          */
         InterfaceListView: {
             /** Collector Id */
@@ -3629,6 +3633,8 @@ export interface components {
             total: number;
             /** Truncated */
             truncated: boolean;
+            /** Unknown */
+            unknown: number | null;
         };
         /**
          * InterfaceOut
@@ -3869,10 +3875,14 @@ export interface components {
         };
         /**
          * InterfaceSort
-         * @description Orders of the global interface list.
+         * @description Orders of the interface lists; the measured ones are largest first, not known last.
+         *
+         *     ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and
+         *     ``attention_utilization`` is ``utilization`` with them, and with the ports of a device
+         *     that gives no answer, above it (E.59 #8).
          * @enum {string}
          */
-        InterfaceSort: "priority" | "name" | "traffic" | "utilization";
+        InterfaceSort: "priority" | "attention" | "attention_utilization" | "name" | "traffic" | "traffic_in" | "traffic_out" | "utilization" | "utilization_in" | "utilization_out";
         /**
          * InventorySourceOut
          * @description The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).
@@ -9320,6 +9330,8 @@ export interface operations {
                 /** @description Case-insensitive substring. */
                 search?: string;
                 sort?: components["schemas"]["InterfaceSort"];
+                /** @description Only ports in this state (`link.word`). */
+                state?: components["schemas"]["LinkWord"] | null;
                 /** @description Show this collector's (position's) values. */
                 collector?: string | null;
                 /** @description Page size, 1 to 500. */
@@ -12554,6 +12566,7 @@ export interface operations {
     wan_circuits_api_v1_wan_circuits_get: {
         parameters: {
             query?: {
+                sort?: components["schemas"]["InterfaceSort"];
                 /** @description Show this collector's (position's) values. */
                 collector?: string | null;
                 /** @description Page size, 1 to 500. */

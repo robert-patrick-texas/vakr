@@ -230,9 +230,9 @@ def _impaired(f: Facts) -> str | None:
         return None
     latency = Impairment.LATENCY in f.e.icmp_impairments
     if Impairment.LOSS in f.e.icmp_impairments:
-        return "Packet loss and latency" if latency else "Packet loss"
+        return "Packet loss and high latency" if latency else "Packet loss"
     # Without reasons from the ICMP summary, fall back to the E.2 wording.
-    return "Latency" if latency else "Packet loss / Latency"
+    return "High latency" if latency else "Packet loss / High latency"
 
 
 def _snmp_failing(f: Facts) -> str | None:

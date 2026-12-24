@@ -238,7 +238,7 @@ async def device_interfaces(
         context: The services.
         filters: Retired interfaces, interest class (UI-017), not yet classified.
         search: Substring of interface name, alias, description, carrier, or circuit.
-        sort: ``priority``, ``name``, ``traffic``, or ``utilization``.
+        sort: ``priority``, ``name``, or a measured order (E.59 #9).
         collector: Position whose current values to show.
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.

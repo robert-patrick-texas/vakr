@@ -4558,6 +4558,17 @@
           "truncated": {
             "title": "Truncated",
             "type": "boolean"
+          },
+          "unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown"
           }
         },
         "required": [
@@ -4571,6 +4582,7 @@
           "position",
           "telemetry",
           "generated_at",
+          "unknown",
           "page"
         ],
         "title": "InterfaceListPage",
@@ -4624,7 +4636,7 @@
         "type": "object"
       },
       "InterfaceListView": {
-        "description": "One page of the global interface list (API-005).\n\nAttributes:\n    rows: Interfaces on this page, in the requested order.\n    total: Interfaces matching the request, across pages.\n    offset: Index of the first row.\n    limit: Page size used.\n    next_offset: Offset of the next page, or ``None`` on the last page.\n    truncated: True when the inventory was larger than one index reads (E.29).\n    collector_id: Position whose current values are shown, if any.\n    position: Its label.\n    telemetry: ``ok``, or why current values are unavailable.\n    generated_at: When the view was computed (UTC).",
+        "description": "One page of the global interface list (API-005).\n\nAttributes:\n    rows: Interfaces on this page, in the requested order.\n    total: Interfaces matching the request, across pages.\n    offset: Index of the first row.\n    limit: Page size used.\n    next_offset: Offset of the next page, or ``None`` on the last page.\n    truncated: True when the inventory was larger than one index reads (E.29).\n    collector_id: Position whose current values are shown, if any.\n    position: Its label.\n    telemetry: ``ok``, or why current values are unavailable.\n    generated_at: When the view was computed (UTC).\n    unknown: When the list keeps the ports of one state: how many interfaces that match\n        the other filters read ``Unknown``, so nobody knows their state. Else ``None``.",
         "properties": {
           "collector_id": {
             "anyOf": [
@@ -4683,6 +4695,17 @@
           "truncated": {
             "title": "Truncated",
             "type": "boolean"
+          },
+          "unknown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown"
           }
         },
         "required": [
@@ -4695,7 +4718,8 @@
           "collector_id",
           "position",
           "telemetry",
-          "generated_at"
+          "generated_at",
+          "unknown"
         ],
         "title": "InterfaceListView",
         "type": "object"
@@ -5236,12 +5260,18 @@
         "type": "object"
       },
       "InterfaceSort": {
-        "description": "Orders of the global interface list.",
+        "description": "Orders of the interface lists; the measured ones are largest first, not known last.\n\n``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and\n``attention_utilization`` is ``utilization`` with them, and with the ports of a device\nthat gives no answer, above it (E.59 #8).",
         "enum": [
           "priority",
+          "attention",
+          "attention_utilization",
           "name",
           "traffic",
-          "utilization"
+          "traffic_in",
+          "traffic_out",
+          "utilization",
+          "utilization_in",
+          "utilization_out"
         ],
         "title": "InterfaceSort",
         "type": "string"
@@ -14548,6 +14578,24 @@
             }
           },
           {
+            "description": "Only ports in this state (`link.word`).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LinkWord"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only ports in this state (`link.word`).",
+              "title": "State"
+            }
+          },
+          {
             "description": "Show this collector's (position's) values.",
             "in": "query",
             "name": "collector",
@@ -19956,9 +20004,18 @@
     },
     "/api/v1/wan-circuits": {
       "get": {
-        "description": "Return WAN circuits in name order (DASH-002); group by carrier or site.",
+        "description": "Return WAN circuits, in name order unless asked (DASH-002); group by carrier or site.",
         "operationId": "wan_circuits_api_v1_wan_circuits_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InterfaceSort",
+              "default": "name"
+            }
+          },
           {
             "description": "Show this collector's (position's) values.",
             "in": "query",

@@ -6,11 +6,16 @@ An operator or an admin types a number from 0 to 1,000,000 in the Order box of a
 empties it to clear the number. A lower number comes first inside the interface's tier, after
 sticky and WAN circuits. **Save order** sends every number that changed, in one request, all or
 nothing; a box that is not a whole number in range is named, and nothing is sent. When
-`inventory.toml` governs an interface, nothing changes and the notice names it. The request
+`inventory.toml` governs an interface, nothing changes and the notice names it.
+
+The request also names the numbers that the page showed when the typing began (E.56 #18, E.59 #14).
+When somebody else changed one of them since, nothing changes: the notice names those interfaces, the
+page reads their numbers again, and what was typed stays in its boxes. A second **Save order**
+is then a choice, made with both in sight. The request
 carries the CSRF token and is never retried. Each press leaves the keyboard on what it brought:
 the outcome, the refusal, or the count (UI-011, E.55 #21).
 
-Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={clear} />`
+Example: `<InterfaceOrderActions {deviceId} {numbers} {seen} {labels} onDone={clear} onStale={reread} />`
 -->
 <script lang="ts">
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
@@ -18,7 +23,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
-	import type { TagChangeOut } from '#lib/api/types.ts';
+	import type { InterfaceListPage, InterfaceListRow, TagChangeOut } from '#lib/api/types.ts';
 	import { refusalOf } from '#lib/inventory/edit-forms.ts';
 	import { ORDER_RANGE, orderChange } from '#lib/inventory/order.ts';
 	import { sentences } from '#lib/format/sentences.ts';
@@ -27,17 +32,23 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 		deviceId: string;
 		/** Interface UUID to what its Order box holds, for each box changed. */
 		numbers: Record<string, string>;
-		/** Interface UUID to its stored number, for the same interfaces. */
-		stored: Record<string, number | null>;
+		/** Interface UUID to the number the page showed when the typing began, for every row shown. */
+		seen: Record<string, number | null>;
 		/** Interface UUID to its name, for the rows seen so far. */
 		labels: Record<string, string>;
 		/** Forget what was typed. */
 		onDone: () => void;
+		/** Note these numbers instead: somebody else changed them, and the page has read them. */
+		onStale: (rows: InterfaceListRow[]) => void;
 	}
 
-	const { deviceId, numbers, stored, labels, onDone }: Props = $props();
+	const { deviceId, numbers, seen, labels, onDone, onStale }: Props = $props();
 	const client = useQueryClient();
-	const change = $derived(orderChange(numbers, stored));
+	const NOT_YOURS = "Your role can't change the order.";
+	const CHANGED =
+		'Somebody else changed the order since you began. The page now shows their numbers, and yours ' +
+		'are still in their boxes. Save again to put yours in, or undo.';
+	const change = $derived(orderChange(numbers, seen));
 	const count = $derived(Object.keys(change.body).length);
 	const nameOf = (id: string) => labels[id] ?? 'an interface';
 	let outcome = $state<string | null>(null);
@@ -56,7 +67,7 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 			return unwrap(
 				api.POST('/api/v1/devices/{device_uuid}/interfaces/order', {
 					params: { path: { device_uuid: deviceId } },
-					body: { interfaces: change.body }
+					body: { interfaces: change.body, seen }
 				})
 			);
 		},
@@ -69,17 +80,27 @@ Example: `<InterfaceOrderActions {deviceId} {numbers} {stored} {labels} onDone={
 			}
 			clear();
 		},
-		onError: (error: unknown) => {
+		onError: async (error: unknown) => {
 			const r = refusalOf(error, 'order');
-			const which = Object.keys(r.fields)
+			const keys = Object.keys(r.fields);
+			const others = keys.filter((key) => key.startsWith('seen.')).map((key) => key.slice(5));
+			const which = keys
 				.filter((key) => /^interfaces\[\d+\]$/.test(key))
-				.map((key) => nameOf(sent[Number(key.slice('interfaces['.length, -1))] ?? ''));
+				.map((key) => sent[Number(key.slice('interfaces['.length, -1))] ?? '')
+				.concat(others)
+				.map(nameOf);
 			const forbidden = error instanceof ApiFailure && error.kind === 'forbidden';
-			const summary = forbidden ? "Your role can't change the order." : r.summary;
+			const summary = others.length ? CHANGED : forbidden ? NOT_YOURS : r.summary;
 			refused = { summary, which };
 			outcome = null;
-			announce(summary);
+			announce(`${summary}${others.length ? ` ${which.join(', ')}.` : ''}`);
 			void focusOn('order-refused');
+			if (others.length === 0) return;
+			const queryKey = ['device-interfaces', deviceId];
+			await client.invalidateQueries({ queryKey });
+			// From the cache: the tables themselves show the new answers a moment later.
+			const read = client.getQueriesData<InterfaceListPage>({ queryKey, type: 'active' });
+			onStale(read.flatMap(([, answer]) => answer?.rows ?? []));
 		}
 	}));
 </script>

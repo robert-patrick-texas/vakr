@@ -162,7 +162,7 @@ GATED_ROWS = [
         6,
         ATT,
         AMBER,
-        "Latency",
+        "High latency",
         "E.2 row 6 latency",
     ),
     (
@@ -170,7 +170,7 @@ GATED_ROWS = [
         6,
         ATT,
         AMBER,
-        "Packet loss and latency",
+        "Packet loss and high latency",
         "E.2 row 6 both",
     ),
     (
@@ -178,7 +178,7 @@ GATED_ROWS = [
         6,
         ATT,
         AMBER,
-        "Packet loss / Latency",
+        "Packet loss / High latency",
         "E.2 row 6 beats row 7; reasons unknown",
     ),
     (ev(snmp=S.TIMEOUT), 7, ATT, AMBER, "SNMP failing", "E.2 row 7 SNMP timeout"),
@@ -250,7 +250,7 @@ STRATEGY_ROWS = [
     (
         ev(strategy=ICMP_ONLY, icmp=IC.IMPAIRED),
         6,
-        "Packet loss / Latency",
+        "Packet loss / High latency",
         "ICMP-014 icmp_only row 6",
     ),
     (ev(strategy=ICMP_ONLY, snmp=S.TIMEOUT), 10, "OK", "ICMP-014 icmp_only skips row 7"),

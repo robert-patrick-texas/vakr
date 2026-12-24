@@ -160,6 +160,19 @@ export async function settled(page: Page): Promise<void> {
 }
 
 /**
+ * Open the filters of a list that its one row does not show (E.59 #10).
+ *
+ * @param page - The page.
+ * @returns The part that opened.
+ */
+export async function moreFilters(page: Page): Promise<Locator> {
+	const button = page.getByTestId('more-filters');
+	if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+	await expect(button).toHaveAttribute('aria-expanded', 'true');
+	return page.getByTestId('more-filters-panel');
+}
+
+/**
  * Open a page and return the answer that the page itself got from one endpoint.
  *
  * A test that asks the API again reads another moment: when a poll leaves the time window

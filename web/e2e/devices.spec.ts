@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, moreFilters, settled, signIn, test } from './support.ts';
 
 /**
  * The cells of one column, top to bottom, found by its header (an admin also has "Select").
@@ -21,13 +21,13 @@ async function column(page: Page, header: string): Promise<string[]> {
 }
 
 /**
- * The device names of the table, top to bottom.
+ * The device names of the table, top to bottom. The poll address stands under each.
  *
  * @param page - The device list.
  * @returns Names.
  */
 async function names(page: Page): Promise<string[]> {
-	return (await column(page, 'Name')).map((n) => n.trim());
+	return (await column(page, 'Name')).map((n) => n.trim().split(/\s+/)[0] ?? '');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -111,7 +111,10 @@ test('META-016: the address that hirdir links to opens the device with that key'
 test('META-016: the list filters by the operator that runs a device', async ({ page }) => {
 	await page.goto('/devices');
 	await settled(page);
-	await page.getByLabel('Operator').selectOption('Example Ops');
+	const more = await moreFilters(page);
+	await expect(page.getByTestId('more-filters')).toHaveText(/^More filters\s*▾$/);
+	await more.getByLabel('Operator').selectOption('Example Ops');
+	await expect(page.getByTestId('more-filters')).toContainText('More filters (1)');
 	await expect(page.getByTestId('browsing')).toContainText('operator Example Ops');
 	expect(await names(page)).toEqual(['dist1']);
 });

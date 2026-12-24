@@ -21,8 +21,10 @@ The four built-in dashboards of the [web UI](web-ui.md), without the navigation 
 |---|---|---|
 | Overview: device state, events, vakr's health, high-priority interfaces, WAN circuits, top utilization and errors | `/kiosk/overview` | 1 |
 | High-priority interfaces (the first 100) | `/kiosk/high-priority` | 1 |
-| WAN circuits | `/kiosk/wan` | 1 |
+| WAN circuits: those that are down, then the fullest | `/kiosk/wan` | 1 |
 | Top utilization and top errors, 10 rows each | `/kiosk/rankings` | 2 |
+
+Nobody scrolls a wall, so its tables have fewer columns than the pages and fit a screen 1265 pixels wide ([E.59](../../tool-blueprint.md#e59-lists-of-devices-interfaces-and-circuits)). The interface tables leave out packets, addresses and `ifIndex`. The devices leave out collector and interval. The WAN circuits leave out the small graph. The pages show all of them.
 
 Each dashboard says when its data arrived, in the master time zone, and how often it refreshes: "Data as of 14:05:09 EST · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads. After `time.timezone` changes, reload each display: it keeps the old zone until then.
 

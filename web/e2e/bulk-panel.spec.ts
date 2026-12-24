@@ -5,13 +5,29 @@
  * The panel names each selected row that the list does not show, so nobody changes a row out of
  * sight without a word. "Yes, retire" stands only for the selection it asked about. A change
  * that empties the last page of a list shows the page before it, with what the change did. The
- * devices made here are left retired.
+ * devices made here are left retired, and the tags are taken off again.
  *
  * @packageDocumentation
  */
+import type { APIRequestContext } from '@playwright/test';
 import { make } from './edit-support.ts';
 import { adminCsrf, unique } from './kiosk-support.ts';
-import { expect, fixtures, settled, signIn, test } from './support.ts';
+import { expect, fixtures, moreFilters, settled, signIn, test } from './support.ts';
+
+/**
+ * Add a vakr tag to interfaces, or remove it, through the API (to put the seed back).
+ *
+ * @param request - A request context.
+ * @param ids - Interface UUIDs.
+ * @param tag - The tag.
+ * @param add - Add (true) or remove (false).
+ */
+async function retag(request: APIRequestContext, ids: string[], tag: string, add: boolean) {
+	const csrf = await adminCsrf(request);
+	const body = { interfaces: ids, add: add ? [tag] : [], remove: add ? [] : [tag] };
+	const answer = await request.post('/api/v1/interfaces/tags', { data: body, headers: csrf });
+	expect(answer.status()).toBe(200);
+}
 
 test('E.55 #16: the panel names the selected devices that the list does not show', async ({
 	page,
@@ -122,4 +138,44 @@ test("E.55 #16: a device's other interfaces go back a page when the last one emp
 	await expect(pages).toContainText('Page 2:');
 	await settled(page);
 	await expect(pages).toContainText('Page 2:');
+});
+
+test('META-013: bulk tagging works through the interfaces not yet classified', async ({
+	page,
+	request
+}) => {
+	const fx = fixtures();
+	const ids = [fx.interfaces['access2/Gi1/0/1'] ?? '', fx.interfaces['access2/Gi1/0/2'] ?? ''];
+	await signIn(page);
+	await page.goto('/interfaces?unclassified=true&search=access2');
+	await settled(page);
+	await expect((await moreFilters(page)).getByLabel('Only not yet classified')).toBeChecked();
+	await page.getByLabel('Select all 2 on this page').check();
+	await expect(page.getByTestId('bulk-status')).toContainText('2 selected');
+	// A refused tag names its box and the reason, and takes the focus (E.55 #20, #21).
+	const alert = page.getByRole('alert');
+	await page.getByLabel('Tags to add').fill('e2e bulk');
+	await page.getByRole('button', { name: 'Apply to 2' }).click();
+	await expect(alert).toContainText("Not tagged. Tags to add: 'e2e bulk': use 1-64 letters");
+	await expect(alert).toBeFocused();
+	await page.getByLabel('Tags to add').fill('e2e-bulk');
+	await page.getByRole('button', { name: 'Apply to 2' }).click();
+	// The change emptied the list, and the panel still says what it did (E.55 #16).
+	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
+	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interface(s)');
+	await expect(page.getByTestId('bulk-status')).toBeFocused();
+	await page.goto('/interfaces?search=edge-b');
+	await settled(page);
+	await page.getByLabel('Select edge-b Gi0/0/0').check();
+	await page.getByLabel('Select edge-b Gi0/0/1').check();
+	await page.getByLabel('Tags to add').fill('e2e-bulk');
+	await page.getByRole('button', { name: 'Apply to 2' }).click();
+	await expect(alert).toContainText('inventory.toml');
+	await expect(alert).toContainText('Managed by a file: edge-b Gi0/0/1');
+	await retag(request, ids, 'e2e-bulk', false);
+	await page.goto(`/devices/${fx.devices['access2']}`);
+	await settled(page);
+	await page.getByRole('button', { name: 'Show other interfaces' }).click();
+	await page.getByLabel('Only not yet classified').check();
+	await expect(page.getByRole('link', { name: 'Gi1/0/1' })).toBeVisible();
 });

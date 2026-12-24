@@ -11,7 +11,8 @@ graph cards (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11; E.45).
   `ifIndex`, for display only (E.45 #22). An admin ticks rows, or all
   shown in a section, and changes their tier in one step (E.45 #20). An
   operator or an admin types numbers in the Order column of any section
-  and saves them in one step (E.49 #14); a viewer sees no Order column.
+  and saves them in one step (E.49 #14), unless somebody else changed them since the typing
+  began (E.59 #14); a viewer sees no Order column.
 - Graph view: one compact traffic card per interface, in the same order
   (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
   page, each loading its graph only when it scrolls into view. Ignored
@@ -25,6 +26,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import InterfaceOrderActions from '#lib/inventory/InterfaceOrderActions.svelte';
 	import InterfaceTierActions from '#lib/inventory/InterfaceTierActions.svelte';
+	import { numbersSeen } from '#lib/inventory/order.ts';
 	import { deviceInterfacesQuery } from '#lib/query/reads.ts';
 	import type { GraphParams } from '#lib/query/reads-history.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
@@ -58,13 +60,13 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	const labels: Record<string, string> = {};
 	const orderer = $derived(canSetOrder());
 	let numbers = $state<Record<string, string>>({});
-	let stored = $state<Record<string, number | null>>({});
+	/** The number of every row shown since the typing began, which the change names (E.59 #14). */
+	let seen = $state<Record<string, number | null>>({});
 
 	function number(row: InterfaceListRow, text: string): void {
-		const id = row.ref.interface_id;
-		labels[id] = row.ref.name;
-		stored = { ...stored, [id]: row.display_rank ?? null };
-		numbers = { ...numbers, [id]: text };
+		for (const { ref } of rows) labels[ref.interface_id] = ref.name;
+		seen = numbersSeen(rows, seen);
+		numbers = { ...numbers, [row.ref.interface_id]: text };
 	}
 
 	function select(row: InterfaceListRow, on: boolean): void {
@@ -101,9 +103,8 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		enabled: view === 'graphs'
 	}));
 	const isEmpty = (d: { rows: unknown[] }) => d.rows.length === 0;
-	const shown = $derived(
-		[primary, rest, ignored].flatMap((q) => q.data?.rows ?? []).map((r) => r.ref.interface_id)
-	);
+	const rows = $derived([primary, rest, ignored].flatMap((q) => q.data?.rows ?? []));
+	const shown = $derived(rows.map((r) => r.ref.interface_id));
 	$effect(() => other.leaveEmpty(rest, isEmpty));
 	$effect(() => ignoredTrail.leaveEmpty(ignored, isEmpty));
 </script>
@@ -141,12 +142,13 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		<InterfaceOrderActions
 			{deviceId}
 			{numbers}
-			{stored}
+			{seen}
 			{labels}
 			onDone={() => {
 				numbers = {};
-				stored = {};
+				seen = {};
 			}}
+			onStale={(now) => (seen = numbersSeen(now))}
 		/>
 	{/if}
 	<h3>Primary interfaces</h3>

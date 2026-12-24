@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import type { InterfaceSort, LinkWord } from '#lib/api/types.ts';
 import { TIER_VALUES } from '#lib/format/tiers.ts';
 import type { DeviceQuery, InterfaceQuery } from '#lib/query/reads.ts';
 
@@ -28,7 +29,25 @@ export const DEFAULT_PAGE = 100;
 const MAX_TEXT = 256;
 const BUCKETS = ['attention', 'active', 'offline'] as const;
 const DEVICE_SORTS = ['status', 'name', 'site', 'age'] as const;
-const INTERFACE_SORTS = ['priority', 'name', 'traffic', 'utilization'] as const;
+/** The states of a port, as the API words them (E.56). */
+export const LINK_WORDS = [
+	'Up',
+	'Down',
+	'Admin down',
+	'Unknown'
+] as const satisfies readonly LinkWord[];
+const INTERFACE_SORTS = [
+	'priority',
+	'attention',
+	'attention_utilization',
+	'name',
+	'traffic',
+	'traffic_in',
+	'traffic_out',
+	'utilization',
+	'utilization_in',
+	'utilization_out'
+] as const satisfies readonly InterfaceSort[];
 /** Every device state, mildest first; `ping` polls ICMP alone (E.44). */
 export const ADMIN_STATES = ['enabled', 'maintenance', 'ping', 'disabled', 'retired'] as const;
 /** The word a person reads for each state; a URL keeps the stored value (E.44 #9). */
@@ -39,6 +58,8 @@ export const ADMIN_STATE_LABELS: Record<(typeof ADMIN_STATES)[number], string> =
 	disabled: 'Disabled',
 	retired: 'Retired'
 };
+/** The order of the WAN page and its kiosk display: down first, then the fullest (E.59 #8). */
+export const WAN_SORT = 'attention_utilization' satisfies InterfaceSort;
 const LIFECYCLES = ['active', 'inactive', 'stale', 'retired'] as const;
 const FRESHNESS = ['fresh', 'stale', 'never'] as const;
 
@@ -109,13 +130,18 @@ export function readDeviceFilters(params: Params): DeviceQuery {
  * Read the global interface list filters (12.5).
  *
  * @param params - The page's query string.
+ * @param sort - The page's own order, when the address names none.
  * @returns API query parameters (without the cursor).
  */
-export function readInterfaceFilters(params: Params): InterfaceQuery {
+export function readInterfaceFilters(
+	params: Params,
+	sort: InterfaceSort = 'priority'
+): InterfaceQuery {
 	const wan = params.get('wan');
 	return {
 		search: (params.get('search') ?? '').slice(0, MAX_TEXT),
-		sort: oneOf(params.get('sort'), INTERFACE_SORTS) ?? 'priority',
+		sort: oneOf(params.get('sort'), INTERFACE_SORTS) ?? sort,
+		state: oneOf(params.get('state'), LINK_WORDS),
 		region: uuid(params, 'region'),
 		site: uuid(params, 'site'),
 		tag: uuid(params, 'tag'),

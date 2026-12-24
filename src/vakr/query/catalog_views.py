@@ -103,6 +103,8 @@ class InterfaceListView:
         position: Its label.
         telemetry: ``ok``, or why current values are unavailable.
         generated_at: When the view was computed (UTC).
+        unknown: When the list keeps the ports of one state: how many interfaces that match
+            the other filters read ``Unknown``, so nobody knows their state. Else ``None``.
     """
 
     rows: tuple[InterfaceListRow, ...]
@@ -115,6 +117,7 @@ class InterfaceListView:
     position: str
     telemetry: Reading
     generated_at: datetime
+    unknown: int | None
 
 
 class SearchKind(StrEnum):

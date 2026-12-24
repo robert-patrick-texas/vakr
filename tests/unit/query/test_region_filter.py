@@ -40,7 +40,7 @@ from vakr.query.dashboard_views import (
     SelectionWidgetView,
 )
 from vakr.query.dashboards import DashboardQueries
-from vakr.query.overview import DeviceScope
+from vakr.query.device_scope import DeviceScope
 from vakr.query.ranking_views import RankingRequest
 from vakr.tui.device_screen import summary_lines
 

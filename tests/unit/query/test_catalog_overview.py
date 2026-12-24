@@ -30,7 +30,7 @@ from vakr.ports.metadata import InterfaceFilter
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_order import InterfaceListRequest, InterfaceSort
 from vakr.query.catalog_scope import InterfaceScope
-from vakr.query.overview import DeviceScope
+from vakr.query.device_scope import DeviceScope
 
 HIGH = InterfaceAnnotation(interest=InterestClass.HIGH)
 

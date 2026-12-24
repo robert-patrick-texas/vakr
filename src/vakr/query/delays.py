@@ -21,11 +21,11 @@ Example:
 """
 
 import itertools
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import Protocol
 
 from vakr.domain.enums import CollectorState
-from vakr.domain.ids import CollectorId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.logic.natural import natural_key
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
@@ -47,12 +47,14 @@ from vakr.query.listing import DeviceListRequest
 class Select(Protocol):
     """Judges the devices that a scope and a request take (``OverviewQueries.select``)."""
 
-    def __call__(self, scope: DeviceScope | None, request: DeviceListRequest) -> Selection:
+    def __call__(self, scope: DeviceScope | None, request: DeviceListRequest, *,
+                 only: Collection[DeviceId] | None = None) -> Selection:  # fmt: skip
         """Return the devices, judged once.
 
         Args:
             scope: The grouping filter, if any.
             request: Search and state filters.
+            only: Judge just these devices.
 
         Returns:
             Selection: The devices and what was read.
@@ -200,11 +202,9 @@ class DelayQueries:
         listed = request.listed
         with self._metadata() as uow:
             setting = uow.display.get()
-        chosen = self._select(scope, listed)
-        judged = chosen.judged
+        chosen = self._select(scope, listed, only=request.devices)
+        judged, picked = chosen.judged, chosen.rows
         devices = {d.id: d for d in judged.inv.devices}
-        picked = [r for r in chosen.rows if request.devices is None
-                  or r.device_id in request.devices]  # fmt: skip
         reads = UsualReads(self._telemetry, judged.view.generated_at)
         asked = [c.id for c in judged.inv.collectors if listed.collector in (None, c.id)]
         figures = reads.figures(asked, [r.device_id for r in picked])

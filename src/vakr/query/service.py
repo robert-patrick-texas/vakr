@@ -151,7 +151,7 @@ class StatusQueries:
                 return None
             base = read_inventory(uow, self._settings, devices=False)
             inv, interfaces, truncated, system = read_detail_inventory(uow, device, cap, base)
-        snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, device.id)
+        snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, (device.id,))
         row, seen = self._row(device, inv, snap, now)
         row = self._finished([row], inv, now)[0]
         best = shown(seen)

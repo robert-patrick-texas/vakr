@@ -29,12 +29,13 @@ from typing import Any
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key
-from vakr.adapters.sqlite.telemetry.layout import hot_table
+from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import tables
-from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, sources
+from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, native_start, sources
 
 CHUNK = 500
 """Series per statement, within SQLite's compound-select limit."""
+_FAR_FUTURE = 1 << 62
 
 
 def marks(values: Collection[object]) -> str:
@@ -140,4 +141,54 @@ def newest_values(
                    "ORDER BY ts_us DESC LIMIT 1) FROM c")  # fmt: skip
             rows = conn.execute(sql, (*chunk, collector, *bounds))
             found.update({int(k): int(value) for k, value in rows if value is not None})
+    return found
+
+
+def newest_rows(
+    conn: sqlite3.Connection, family: str, keys: Collection[int], collector: int, condition: str
+) -> dict[int, tuple[Any, ...]]:
+    """Return the newest retained full row of each series that meets a condition (DB-005).
+
+    Of two rows with one time, the larger observation UUID is the newest.
+
+    Args:
+        conn: Connection inside the read transaction.
+        family: A native family without columns that some partitions lack.
+        keys: The series.
+        collector: The collector key.
+        condition: Fixed SQL over the family's columns.
+
+    Returns:
+        dict[int, tuple[Any, ...]]: Series key to its row; a series without one is left out.
+
+    Raises:
+        sqlite3.Error: If a query fails.
+    """
+    since, hot, wanted = native_start(conn, 0), hot_table(family), set(keys)
+    where = f"collector_key = ? AND ts_us >= ? AND {condition}"
+    # A series without a row here would make the walk below read all of staging.
+    here = conn.execute(f"SELECT DISTINCT series_key FROM {hot} WHERE {where}", (collector, since))
+    left = wanted.intersection(int(r[0]) for r in here)
+    found: dict[int, tuple[Any, ...]] = {}
+    newest = "ORDER BY ts_us DESC, observation_uuid DESC"
+    if left:
+        walk = conn.execute(f"SELECT {select_list(family, hot, ())} FROM {hot} WHERE {where} "
+                            f"{newest}", (collector, since))  # fmt: skip
+        for row in walk:
+            if row[0] in left:
+                found[row[0]] = row
+                left.discard(row[0])
+                if not left:
+                    break
+        walk.close()
+    for table in reversed(tables(conn, family, since, _FAR_FUTURE)):
+        for chunk in itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False):
+            sql = (f"WITH c(k) AS (VALUES {', '.join(['(?)'] * len(chunk))}) "
+                   f"SELECT {select_list(family, table, ())} FROM c CROSS JOIN {table} "
+                   "WHERE series_key = c.k AND collector_key = ? "
+                   "AND (ts_us, observation_uuid) = (SELECT ts_us, observation_uuid "
+                   f"FROM {table} WHERE series_key = c.k AND {where} "
+                   f"{newest} LIMIT 1)")  # fmt: skip
+            rows = conn.execute(sql, (*chunk, collector, collector, since))
+            found.update({row[0]: row for row in rows})
     return found

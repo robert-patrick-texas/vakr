@@ -18,7 +18,7 @@ from tests.contract import contract_samples as s
 from vakr.domain.enums import Freshness, IcmpState, PollExecution
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import BatchId, CollectorId, DeviceId, InterfaceId, new_id
-from vakr.domain.observations import IcmpObservation
+from vakr.domain.observations import IcmpObservation, Observation
 from vakr.domain.paging import PageRequest
 from vakr.domain.quality import Quality
 from vakr.domain.series import Metric, TimeWindow
@@ -159,6 +159,60 @@ class TelemetryStateContract:
         ids = [x.device_id for x in (*devices.items, *more.items)]
         assert ids == sorted([dev, *(o.device_id for o in others)], key=str)
         assert devices.total == 3
+
+    def test_e60_18_all_states_at_once_are_the_states_one_by_one(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.60 #18, STATE-001, STATE-004, DB-005: the hard cases, for two collectors.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        east, west, now = new_id(CollectorId), new_id(CollectorId), s.T0 + 10 * s.MINUTE
+        devices = [s.device().id for _ in range(9)]
+        tied, late, silent, no_snmp, no_ping, idle, poll_only, both, west_only = devices
+        # Four results of one time: the larger UUID counts.
+        rows: list[Observation] = [s.icmp(tied, east, s.T0) for _ in range(4)]
+        rows += [s.snmp(tied, east, s.T0) for _ in range(4)]
+        rows += [s.poll(tied, east, s.T0, effective_interval_s=n) for n in (60, 120, 300)]
+        missed = {"execution": PollExecution.NOT_ATTEMPTED, "started_at": None,
+                  "completed_at": None, "quality": Quality.NOT_ATTEMPTED}  # fmt: skip
+        # The collector did not poll: the older ping holds, and the poll record says so.
+        rows += [s.icmp(late, east, s.T0), s.snmp(late, east, s.T0), _not_attempted(late, east, 5),
+                 s.snmp(late, east, s.T0 + 5 * s.MINUTE, quality=Quality.NOT_ATTEMPTED),
+                 s.poll(late, east, s.T0),
+                 s.poll(late, east, s.T0 + 5 * s.MINUTE, **missed)]  # fmt: skip
+        for days in (2, 5):  # silent for two days, in tables of their own
+            at = s.T0 - timedelta(days=days)
+            rows += [s.icmp(silent, east, at), s.snmp(silent, east, at), s.poll(silent, east, at)]
+        rows += [s.icmp(no_snmp, east, s.T0), s.poll(no_snmp, east, s.T0)]
+        rows += [s.snmp(no_ping, east, s.T0 - timedelta(days=1)), s.icmp(both, east, s.T0)]
+        rows += [_not_attempted(idle, east, 0), s.poll(poll_only, east, s.T0)]
+        rows += [s.icmp(both, west, s.T0 + s.MINUTE), s.icmp(west_only, west, s.T0)]
+        telemetry_factory().writer.write_batch(new_id(BatchId), rows)
+        current = telemetry_factory().current
+        for col, having in ((east, {tied, late, silent, no_snmp, no_ping, both}),
+                            (west, {both, west_only})):  # fmt: skip
+            found = current.all_device_states(col, now=now, limit=100)
+            alone = [current.device_state(d, col, now=now) for d in sorted(devices, key=str)]
+            assert list(found) == [state for state in alone if state is not None]
+            assert {state.device_id for state in found} == having
+            assert found[:1] == current.all_device_states(col, now=now, limit=1)
+            if col == east:
+                held = next(state for state in found if state.device_id == late)
+                assert held.icmp is not None
+                assert held.icmp.timestamp == s.T0
+                assert held.poll is not None
+                assert held.poll.execution is PollExecution.NOT_ATTEMPTED
+        assert current.all_device_states(new_id(CollectorId), now=now, limit=9) == ()
+        with pytest.raises(ValidationError):
+            current.all_device_states(east, now=now.replace(tzinfo=None), limit=9)
 
     def test_obs001_collector_health_latest(
         self, telemetry_factory: TelemetryBackendFactory

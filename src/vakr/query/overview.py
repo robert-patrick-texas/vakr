@@ -26,10 +26,11 @@ Example:
     (0, [True, True, True, True, True, False])
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 
 from vakr.domain.enums import AdminState
+from vakr.domain.ids import DeviceId
 from vakr.ingest.incidents import LossIncident
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -98,12 +99,14 @@ class OverviewQueries(StatusQueries):
         self.delays = DelayQueries(self.select, metadata, telemetry)  # E.60
         self.boards = SiteBoards(self.select, self._dated, metadata, self._catalog)  # E.60
 
-    def _judge(self, include_retired: bool = False, *, count: bool = True) -> Judged:
+    def _judge(self, include_retired: bool = False, *, count: bool = True,
+               only: Collection[DeviceId] | None = None) -> Judged:  # fmt: skip
         """Judge every device once, with the health and truncation around the list.
 
         Args:
             include_retired: Also judge retired devices.
             count: Also count interfaces, and read each device's last lifecycle change.
+            only: Judge just these devices, as if there were no other.
 
         Returns:
             Judged: Rows, an empty list view carrying health, inventory, and snapshot.
@@ -114,7 +117,10 @@ class OverviewQueries(StatusQueries):
         now = self._clock.now_utc()
         with self._metadata() as uow:
             inv = read_inventory(uow, self._settings, include_retired=include_retired, count=count)
-        snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings)
+        if only is not None:
+            inv = replace(inv, devices=tuple(d for d in inv.devices if d.id in only))
+        snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings,
+                              None if only is None else [d.id for d in inv.devices])  # fmt: skip
         judged = [self._row(d, inv, snap, now) for d in inv.devices]
         rows, seen = [row for row, _ in judged], {row.device_id: s for row, s in judged}
         view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
@@ -160,14 +166,16 @@ class OverviewQueries(StatusQueries):
         )
 
     def select(
-        self, scope: DeviceScope | None, request: DeviceListRequest, *, count: bool = False
-    ) -> Selection:
+        self, scope: DeviceScope | None, request: DeviceListRequest, *, count: bool = False,
+        only: Collection[DeviceId] | None = None,
+    ) -> Selection:  # fmt: skip
         """Judge every device once, and keep those that a scope and a request take.
 
         Args:
             scope: The grouping filter; ``None`` takes every device.
             request: Search, buckets, freshness and collector; its sort and page are not used.
             count: Also read what the device list alone needs (``_judge``).
+            only: Judge just these devices; a scope and a request take from them.
 
         Returns:
             Selection: The devices, and everything that was read.
@@ -177,7 +185,8 @@ class OverviewQueries(StatusQueries):
         """
         scope = scope or DeviceScope()
         ended = request.include_retired or scope.admin_state is AdminState.RETIRED
-        judged = self._judge(include_retired=ended or scope.hid is not None, count=count)
+        judged = self._judge(include_retired=ended or scope.hid is not None, count=count,
+                             only=only)  # fmt: skip
         index = self._index.get()
         wanted = scope.circuits()
         on_circuit = {

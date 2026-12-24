@@ -17,9 +17,10 @@ from tests.contract import contract_samples as s
 from tests.contract.contract_usual import pings
 from tests.unit.query.history_testkit import UTC_SETTINGS, overview
 from tests.unit.query.query_testkit import NOW, Fleet
+from vakr.adapters.memory.telemetry_state import MemoryCurrentStateQuery
 from vakr.domain.display import Moves, Shadows
 from vakr.domain.enums import AdminState, CollectorState, IcmpState
-from vakr.domain.ids import PollId, new_id
+from vakr.domain.ids import DeviceId, PollId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
 from vakr.domain.site_order import DevicePlace
@@ -111,6 +112,52 @@ def only(view: DelayView, name: str) -> tuple[DelayPosition, ...]:
         StopIteration: If the device is not there.
     """
     return next(r.positions for r in view.rows if r.name == name)
+
+
+def test_e60_18_one_read_for_every_device_and_one_look_for_each_named_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.60 #18: a list looks for no device by itself; named devices read nothing of the others.
+
+    Args:
+        monkeypatch: Counts the reads.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    for position in ("east", "west"):
+        fleet.health(position=position)
+    devices = [fleet.device(f"sw{n}") for n in range(4)]
+    for device in devices:
+        ping(fleet, device, 20)
+        ping(fleet, device, 30, position="west")
+    looks: list[object] = []
+    lists: list[object] = []
+    alone, together = (
+        MemoryCurrentStateQuery.device_state,
+        MemoryCurrentStateQuery.all_device_states,
+    )
+    monkeypatch.setattr(MemoryCurrentStateQuery, "device_state",
+                        lambda q, i, c, **kw: looks.append(i) or alone(q, i, c, **kw))  # fmt: skip
+    monkeypatch.setattr(MemoryCurrentStateQuery, "all_device_states",
+                        lambda q, c, **kw: lists.append(c) or together(q, c, **kw))  # fmt: skip
+    queries = overview(fleet)
+    for read in (queries.device_list, queries.overview, queries.boards.view,
+                 lambda: queries.browse(DeviceScope()),
+                 lambda: queries.delays.view(None, DelayRequest())):  # fmt: skip
+        read()
+        assert (len(lists), looks) == (2, [])  # one read for each collector
+        lists.clear()
+    named = frozenset(d.id for d in devices[:2])
+    view = queries.delays.view(None, DelayRequest(devices=named | {new_id(DeviceId)}))
+    assert (lists, len(looks)) == ([], 4)
+    assert [r.name for r in view.rows] == ["sw0", "sw1"]
+    assert (view.counts.devices, len(view.missing)) == (2, 1)
+    assert [c.gives_data for c in view.collectors] == [True, True]
 
 
 def test_e60_each_collector_is_compared_with_its_own_usual() -> None:

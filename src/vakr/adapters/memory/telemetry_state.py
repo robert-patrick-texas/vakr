@@ -17,7 +17,9 @@ Example:
     'MemoryCurrentStateQuery'
 """
 
+import itertools
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
@@ -128,6 +130,38 @@ class MemoryCurrentStateQuery:
         )
         interval = poll.effective_interval_s if poll is not None else None
         return build_interface_state(sample, effective_interval_s=interval, now=now)
+
+    def all_device_states(
+        self, collector_id: CollectorId, *, now: datetime, limit: int
+    ) -> tuple[CurrentDeviceState, ...]:
+        """Return the state of every device with one from one collector, by device ID.
+
+        Args:
+            collector_id: The collector.
+            now: Reference time (UTC).
+            limit: Most devices.
+
+        Returns:
+            tuple[CurrentDeviceState, ...]: The states.
+
+        Raises:
+            ValidationError: If ``now`` is not UTC.
+        """
+        require_utc(now, "now")
+        found: dict[type[Observation], dict[UUID, list[Any]]] = {}
+        for kind in (IcmpObservation, SnmpDeviceObservation, DevicePoll):
+            groups = found[kind] = {}
+            for o in self._of(kind, collector_id):
+                groups.setdefault(o.device_id, []).append(o)
+        ids = sorted(found[IcmpObservation].keys() | found[SnmpDeviceObservation].keys(), key=str)
+        states = (
+            build_device_state(DeviceId(i), collector_id, now=now,
+                               icmp=latest_evidence(found[IcmpObservation].get(i, ())),
+                               snmp=latest_evidence(found[SnmpDeviceObservation].get(i, ())),
+                               poll=latest(found[DevicePoll].get(i, ())))
+            for i in ids
+        )  # fmt: skip
+        return tuple(itertools.islice((s for s in states if s is not None), max(limit, 0)))
 
     def device_states(
         self, collector_id: CollectorId, page: PageRequest, *, now: datetime

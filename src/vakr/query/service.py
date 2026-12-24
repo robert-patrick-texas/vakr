@@ -41,8 +41,8 @@ from vakr.query.detail import (
 )
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_rows import Seen, device_row, shown
-from vakr.query.evidence import collector_state
 from vakr.query.hardware_rows import with_observed
+from vakr.query.header_health import health_view
 from vakr.query.interface_order import order_key
 from vakr.query.interface_page import PageRead, page_rows
 from vakr.query.labels import quality_words
@@ -57,17 +57,7 @@ from vakr.query.positions import (
 )
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
-from vakr.query.text import age_text, percent
-from vakr.query.views import (
-    CollectorHealthView,
-    DeviceListView,
-    DeviceRow,
-    HealthView,
-    Reading,
-    missing,
-)
-
-OK = Reading("ok", "ok")
+from vakr.query.views import DeviceListView, DeviceRow, HealthView, Reading
 
 
 class StatusQueries:
@@ -248,47 +238,4 @@ class StatusQueries:
         Raises:
             None
         """
-        if snap.available:
-            telemetry = OK
-        else:
-            telemetry = Reading(f"unavailable: {snap.detail}", "unavailable", snap.detail)
-        collectors = []
-        for c in inv.collectors:
-            report = snap.health.get(c.id)
-            judged = collector_state(report, now, self._settings)
-            if report is None or judged is None:
-                none = missing("no health report yet")
-                collectors.append(CollectorHealthView(c.id, c.position, none, none, none))
-                continue
-            age_s = (now - report.timestamp).total_seconds()
-            pct = report.spool_used_pct
-            spool = Reading(percent(pct), pct) if pct is not None else missing("not reported")
-            collectors.append(
-                CollectorHealthView(
-                    c.id,
-                    c.position,
-                    Reading(judged.value, judged.value),
-                    Reading(age_text(age_s), age_s),
-                    spool,
-                )
-            )
-        return HealthView(OK, telemetry, tuple(collectors), self._replication_reading())
-
-    def _replication_reading(self) -> Reading | None:
-        """Read replication health; a failure to read it never costs the view.
-
-        Args:
-            None
-
-        Returns:
-            Reading | None: The reading, or ``None`` without a reader or partner.
-
-        Raises:
-            None
-        """
-        if self._replication is None:
-            return None
-        try:
-            return self._replication()
-        except Exception:  # noqa: BLE001 - a status-file problem must not hide the devices
-            return missing("replication status unreadable")
+        return health_view(inv.collectors, snap, now, self._settings, self._replication)

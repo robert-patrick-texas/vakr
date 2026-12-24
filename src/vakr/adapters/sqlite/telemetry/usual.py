@@ -23,23 +23,24 @@ Example:
 # ruff: noqa: S608
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from vakr.adapters.sqlite.encoding import decode_time
 from vakr.adapters.sqlite.telemetry.keys import find_key
-from vakr.adapters.sqlite.telemetry.many import keys_of, rows_of
+from vakr.adapters.sqlite.telemetry.many import keys_of, last_rows, rows_of
 from vakr.adapters.sqlite.telemetry.partitions import ROLLUP_HORIZON, spans, state
 from vakr.adapters.sqlite.telemetry.reads import native_start
 from vakr.adapters.sqlite.telemetry.rollup_codec import decode_payload
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.vocab import ROLLUP_SLOTS
+from vakr.domain.downsampling import Cell
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import Metric, TimeWindow
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.logic.usual import USUAL_WINDOW, usual_of
-from vakr.ports.telemetry.usual import PathStep, UsualFigure, check_devices
+from vakr.ports.telemetry.usual import PathStep, Ping, UsualFigure, check_devices
 
 _US = 1_000_000
 _STEP_US = ROLLUP_BUCKET_SECONDS * _US
@@ -72,20 +73,41 @@ def _medians(conn: sqlite3.Connection, series: tuple[int, int], bounds: tuple[in
         StorageError: If a stored payload is damaged.
         sqlite3.Error: If a query fails.
     """
-    delays: list[float] = []
-    jitters: list[float] = []
+    delays: dict[int, float] = {}
+    jitters: dict[int, float] = {}
     for name, month_us in spans(conn, "roll_icmp", *bounds):
         rows = conn.execute(
-            f"SELECT payload FROM {name} WHERE series_key = ? AND collector_key = ? "
-            "AND bucket_offset_s >= ? AND bucket_offset_s < ? AND width_adj_s = 0",
+            f"SELECT bucket_offset_s, payload FROM {name} "
+            "WHERE series_key = ? AND collector_key = ? AND bucket_offset_s >= ? "
+            "AND bucket_offset_s < ? AND width_adj_s = 0",
             (series[1], series[0], *(-(-(us - month_us) // _US) for us in bounds)),
         )
-        for (payload,) in rows:
-            found = decode_payload(payload)
+        for offset, payload in rows:
+            found, at = decode_payload(payload), month_us // _US + offset
             for slot, values in ((_DELAY, delays), (_JITTER, jitters)):
                 if slot in found and (mean := found[slot].mean) is not None:
-                    values.append(mean)
+                    values[at] = mean
     return len(delays), usual_of(delays), usual_of(jitters)
+
+
+def _step(number: int, cell: Cell | None) -> PathStep:
+    """Return one step of a path.
+
+    Args:
+        number: The step, counted from the epoch.
+        cell: Its readings, if any.
+
+    Returns:
+        PathStep: Their mean, and when the first and the last were taken.
+
+    Raises:
+        None
+    """
+    at = from_epoch_us(number * _STEP_US)
+    if cell is None or cell.first_us is None or cell.last_us is None:
+        return PathStep(at, None)
+    return PathStep(at, cell.total / cell.valid, from_epoch_us(cell.first_us),
+                    from_epoch_us(cell.last_us))  # fmt: skip
 
 
 class SqliteUsualLatency:
@@ -160,6 +182,35 @@ class SqliteUsualLatency:
             return {hosts[key]: UsualFigure(delay, jitter, steps, decode_time(at))
                     for key, delay, jitter, steps, at in rows if key in hosts}  # fmt: skip
 
+    def recent(
+        self, collector_id: CollectorId, since: Mapping[DeviceId, datetime], *, most: int
+    ) -> dict[DeviceId, tuple[Ping, ...]]:
+        """Return the last readings of each device, the newest first; see the port.
+
+        Args:
+            collector_id: The collector.
+            since: The devices, each with the time from which a reading counts.
+            most: Most readings of a device.
+
+        Returns:
+            dict[DeviceId, tuple[Ping, ...]]: By device.
+
+        Raises:
+            ValidationError: For too many devices.
+        """
+        check_devices(since)
+        with self._store.reading() as conn:
+            col = find_key(conn, self._store.keys, "collector", collector_id)
+            if col is None:
+                return {}
+            hosts = keys_of(conn, self._store.keys, "obs_icmp", list(since))
+            rows = last_rows(conn, "obs_icmp", {k: to_epoch_us(since[d]) for k, d in hosts.items()},
+                             col, ("median_rtt_us, jitter_us", "median_rtt_us IS NOT NULL"),
+                             most)  # fmt: skip
+        return {hosts[key]: tuple(Ping(from_epoch_us(at), delay, jitter)
+                                  for _, at, delay, jitter in found)
+                for key, found in rows.items()}  # fmt: skip
+
     def extremes(
         self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow
     ) -> dict[DeviceId, tuple[float, float]]:
@@ -200,21 +251,15 @@ class SqliteUsualLatency:
         Raises:
             ValidationError: For too many devices.
         """
-        query = (f"series_key, ts_us / {_STEP_US}, sum(median_rtt_us), count(median_rtt_us)",
-                 "median_rtt_us IS NOT NULL", "GROUP BY 1, 2")  # fmt: skip
-        sums: dict[DeviceId, dict[int, tuple[float, int]]] = {}
-        for device, step, total, count in self._pings(collector_id, devices, window, query):
-            had = sums.setdefault(device, {}).get(step, (0.0, 0))
-            sums[device][step] = (had[0] + total, had[1] + count)
+        query = (f"series_key, ts_us / {_STEP_US}, sum(median_rtt_us), count(*), min(ts_us), "
+                 "max(ts_us)", "median_rtt_us IS NOT NULL", "GROUP BY 1, 2")  # fmt: skip
+        sums: dict[DeviceId, dict[int, Cell]] = {}
+        for device, step, total, count, *taken in self._pings(collector_id, devices, window, query):
+            cell = sums.setdefault(device, {}).setdefault(step, Cell())
+            cell.add(count, count, 0.0, 0.0, total, 0, (taken[0], taken[1]))
         first, last = to_epoch_us(window.start) // _STEP_US, -(-to_epoch_us(window.end) // _STEP_US)
-        return {
-            device: tuple(
-                PathStep(from_epoch_us(n * _STEP_US),
-                         steps[n][0] / steps[n][1] if n in steps else None)
-                for n in range(first, last)
-            )
-            for device, steps in sums.items()
-        }  # fmt: skip
+        return {device: tuple(_step(n, steps.get(n)) for n in range(first, last))
+                for device, steps in sums.items()}  # fmt: skip
 
     def _pings(
         self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow,

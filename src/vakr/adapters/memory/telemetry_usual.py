@@ -16,7 +16,7 @@ Example:
     ('MemoryUsualLatency', 'MemoryVolumeQuery')
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
@@ -27,7 +27,7 @@ from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
 from vakr.domain.series import Metric, TimeWindow
 from vakr.logic.usual import USUAL_WINDOW, usual_of
 from vakr.logic.volume import NARROW, WIDE, Tally
-from vakr.ports.telemetry.usual import PathStep, UsualFigure, check_devices
+from vakr.ports.telemetry.usual import PathStep, Ping, UsualFigure, check_devices
 from vakr.ports.telemetry.volumes import LOOK_BACK, SideCount, VolumeCount
 
 _STEP = timedelta(seconds=ROLLUP_BUCKET_SECONDS)
@@ -51,7 +51,7 @@ class MemoryUsualLatency:
         self._store = store
 
     def _steps(self, series: tuple[CollectorId, DeviceId], metric: Metric, now: datetime
-               ) -> list[float]:  # fmt: skip
+               ) -> dict[int, float]:  # fmt: skip
         """Return the values of one metric in the 15-minute steps of the last 14 days.
 
         Args:
@@ -60,17 +60,17 @@ class MemoryUsualLatency:
             now: The end of the window.
 
         Returns:
-            list[float]: The steps that have a value.
+            dict[int, float]: The start of each step that has a value, and the value.
 
         Raises:
             None
         """
         window = TimeWindow(now - USUAL_WINDOW, now)
-        return [
-            b.mean for b in list(self._store.buckets.values())
+        return {
+            round(b.bucket_start.timestamp()): b.mean for b in list(self._store.buckets.values())
             if (b.collector_id, b.subject_id, b.metric) == (*series, metric) and b.mean is not None
             and b.bucket_seconds == ROLLUP_BUCKET_SECONDS and window.contains(b.bucket_start)
-        ]  # fmt: skip
+        }  # fmt: skip
 
     def refresh(self, now: datetime, *, older_than: datetime, limit: int) -> int:
         """Work out the figures that are due, the oldest first; see the port.
@@ -147,6 +147,35 @@ class MemoryUsualLatency:
                 out.setdefault(o.device_id, []).append((o.timestamp, o.median_rtt_us))
         return out
 
+    def recent(
+        self, collector_id: CollectorId, since: Mapping[DeviceId, datetime], *, most: int
+    ) -> dict[DeviceId, tuple[Ping, ...]]:
+        """Return the last readings of each device, the newest first; see the port.
+
+        Args:
+            collector_id: The collector.
+            since: The devices, each with the time from which a reading counts.
+            most: Most readings of a device.
+
+        Returns:
+            dict[DeviceId, tuple[Ping, ...]]: By device.
+
+        Raises:
+            ValidationError: For too many devices.
+        """
+        check_devices(since)
+        found: dict[DeviceId, list[IcmpObservation]] = {}
+        for o in list(self._store.observations.values()):
+            if isinstance(o, IcmpObservation) and o.collector_id == collector_id and (
+                    o.device_id in since and o.timestamp >= since[o.device_id]):  # fmt: skip
+                found.setdefault(o.device_id, []).append(o)
+        out = {}
+        for device, polls in found.items():
+            polls.sort(key=lambda o: (o.timestamp, o.observation_id.bytes), reverse=True)
+            out[device] = tuple(Ping(o.timestamp, o.median_rtt_us, o.jitter_us) for o in polls
+                                if o.median_rtt_us is not None)[:most]  # fmt: skip
+        return {device: pings for device, pings in out.items() if pings}
+
     def extremes(
         self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow
     ) -> dict[DeviceId, tuple[float, float]]:
@@ -187,8 +216,9 @@ class MemoryUsualLatency:
         for device, pings in self._pings(collector_id, devices, window).items():
             steps, at = [], bucket_start(window.start)
             while at < window.end:
-                inside = [v for t, v in pings if at <= t < at + _STEP]
-                steps.append(PathStep(at, sum(inside) / len(inside) if inside else None))
+                inside = sorted((t, v) for t, v in pings if at <= t < at + _STEP)
+                steps.append(PathStep(at, sum(v for _, v in inside) / len(inside), inside[0][0],
+                                      inside[-1][0]) if inside else PathStep(at, None))  # fmt: skip
                 at += _STEP
             out[device] = tuple(steps)
         return out
@@ -260,9 +290,9 @@ class MemoryVolumeQuery:
                     tally.sample(counter, rate, o.sample_elapsed_us, modulus,
                                  counts=o.timestamp >= cut)  # fmt: skip
             for b in list(store.buckets.values()):
-                if (b.subject_id, b.collector_id) == (i, collector_id) and b.metric in sides and (
-                        window.start <= b.bucket_start < cut):  # fmt: skip
+                if (b.subject_id, b.collector_id) == (i, collector_id) and b.metric in sides:
+                    inside = min(b.bucket_start + _STEP, cut) - max(b.bucket_start, window.start)
                     sides[b.metric].bucket(b.mean, b.valid_count, b.expected_count,
-                                           ROLLUP_BUCKET_SECONDS)  # fmt: skip
+                                           inside // timedelta(microseconds=1))  # fmt: skip
             out[i] = VolumeCount(*(SideCount(t.octets, t.measured_us) for t in sides.values()))
         return out

@@ -77,14 +77,14 @@ class Tally:
         self.octets += grown
         self.measured_us += elapsed_us
 
-    def bucket(self, mean_bps: float | None, valid: int, expected: int, seconds: int) -> None:
+    def bucket(self, mean_bps: float | None, valid: int, expected: int, inside_us: int) -> None:
         """Add a rollup bucket, over the share of it that was measured.
 
         Args:
             mean_bps: The mean of the rates; ``None`` without one.
             valid: Samples that had a rate.
             expected: Samples that the schedule meant.
-            seconds: The bucket's width.
+            inside_us: How much of the bucket lies in the window.
 
         Returns:
             None
@@ -92,8 +92,8 @@ class Tally:
         Raises:
             None
         """
-        if mean_bps is None or valid <= 0:
+        if mean_bps is None or valid <= 0 or inside_us <= 0:
             return
-        measured = round(seconds * _US * min(1.0, valid / max(expected, 1)))
+        measured = round(inside_us * min(1.0, valid / max(expected, 1)))
         self.octets += round(mean_bps * measured / (8 * _US))
         self.measured_us += measured

@@ -207,9 +207,9 @@ class DelayQueries:
         devices = {d.id: d for d in judged.inv.devices}
         reads = UsualReads(self._telemetry, judged.view.generated_at)
         asked = [c.id for c in judged.inv.collectors if listed.collector in (None, c.id)]
-        figures = reads.figures(asked, [r.device_id for r in picked])
+        known = reads.compared(asked, {r.device_id: judged.seen[r.device_id] for r in picked})
         rows = [
-            delay_row(r, devices[r.device_id], judged.seen[r.device_id], figures, setting.moves,
+            delay_row(r, devices[r.device_id], judged.seen[r.device_id], known, setting.moves,
                       listed.collector)
             for r in picked
         ]  # fmt: skip

@@ -116,7 +116,7 @@ class UsualContract:
         Raises:
             None
         """
-        dev, fresh, gone = (s.device().id for _ in range(3))
+        dev, fresh, gone, hourly = (s.device().id for _ in range(4))
         east, west = new_id(CollectorId), new_id(CollectorId)
         backend = cast(UsualBackend, with_rollups(telemetry_factory))
         old = NOW - timedelta(days=15)
@@ -128,6 +128,8 @@ class UsualContract:
             bucket(dev, west, Metric.RTT_MEDIAN_US, NOW - timedelta(days=1), None),
             *pings(fresh, east, 5_000.0, 100.0, NOW - timedelta(days=2), 192),
             *pings(gone, east, 5_000.0, 100.0, old, 90),
+            *(b for n in range(80) for b in  # polled once an hour: 80 readings are 3 days
+              pings(hourly, east, 7_000.0, 100.0, NOW - timedelta(hours=80 - n), 1)),
         ])  # fmt: skip
         assert backend.usual.figures(east, [dev]) == {}
         while backend.usual.refresh(NOW, older_than=NOW, limit=2) == 2:
@@ -137,6 +139,7 @@ class UsualContract:
         assert found[fresh] == UsualFigure(None, None, 192, NOW)
         assert found[gone] == UsualFigure(None, None, 0, NOW)
         assert len(found) == 3
+        assert backend.usual.figures(east, [hourly])[hourly] == UsualFigure(7_000.0, 100.0, 80, NOW)
         assert backend.usual.figures(west, [dev])[dev] == UsualFigure(70_000.0, 500.0, 300, NOW)
         assert backend.usual.figures(new_id(CollectorId), [dev]) == {}
 
@@ -210,7 +213,43 @@ class UsualContract:
         assert set(paths) == {dev}
         assert [(p.at, p.delay_us) for p in paths[dev]] == [
             (at(0), 1_000.0), (at(15), None), (at(30), 1_000.0), (at(45), None)]  # fmt: skip
+        assert [(p.first, p.last) for p in paths[dev]] == [
+            (at(1), at(5)), (None, None), (at(31), at(44)), (None, None)]  # fmt: skip
         assert port.paths(new_id(CollectorId), [dev], hour) == {}
+
+    def test_e60_3_the_last_readings_of_each_device(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.60 #3, MPOS-008: the newest first, from a time on; a poll without an answer is none.
+
+        Args:
+            telemetry_factory: Opens views of one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        dev, late, silent = (s.device().id for _ in range(3))
+        col, other = new_id(CollectorId), new_id(CollectorId)
+        polls = [s.icmp(dev, col, s.T0 + n * s.MINUTE, median_rtt_us=1_000 + n, jitter_us=n)
+                 for n in range(6)]  # fmt: skip
+        polls += [s.icmp(dev, col, s.T0 + 6 * s.MINUTE, **NO_REPLY),
+                  s.icmp(dev, other, s.T0 + 5 * s.MINUTE, median_rtt_us=1_099),
+                  s.icmp(late, col, s.T0, median_rtt_us=1_050, jitter_us=None),
+                  s.icmp(late, col, s.T0 + 5 * s.MINUTE, median_rtt_us=1_055, jitter_us=5),
+                  s.icmp(silent, col, s.T0, median_rtt_us=1_060)]  # fmt: skip
+        telemetry_factory().writer.write_batch(new_id(BatchId), polls)
+        port = cast(UsualBackend, telemetry_factory()).usual
+        since = {dev: s.T0, late: s.T0, silent: s.T0 + s.MINUTE, s.device().id: s.T0}
+        found = port.recent(col, since, most=3)
+        assert [(p.at, p.delay_us, p.jitter_us) for p in found[dev]] == [
+            (s.T0 + n * s.MINUTE, 1_000 + n, n) for n in (5, 4, 3)]  # fmt: skip
+        assert [(p.delay_us, p.jitter_us) for p in found[late]] == [(1_055, 5), (1_050, None)]
+        assert set(found) == {dev, late}
+        assert len(port.recent(col, {dev: s.T0 + 4 * s.MINUTE}, most=3)[dev]) == 2
+        assert port.recent(new_id(CollectorId), since, most=3) == {}
 
     def test_e60_a_read_names_a_bounded_number_of_devices(
         self, telemetry_factory: TelemetryBackendFactory
@@ -230,6 +269,7 @@ class UsualContract:
         many = [DeviceId(UUID(int=n)) for n in range(MAX_USUAL_DEVICES + 1)]
         window = TimeWindow(s.T0, NOW)
         for read in (lambda: port.figures(new_id(CollectorId), many),
+                     lambda: port.recent(new_id(CollectorId), dict.fromkeys(many, s.T0), most=3),
                      lambda: port.extremes(new_id(CollectorId), many, window),
                      lambda: port.paths(new_id(CollectorId), many, window)):  # fmt: skip
             with pytest.raises(ValidationError):
@@ -337,3 +377,28 @@ class VolumesContract:
         found = port.volumes(col, [iface], TimeWindow(s.T0, end))[iface]
         assert (found.inbound.octets, found.inbound.measured_us) == (600_600, 11 * minute)
         assert (found.outbound.octets, found.outbound.measured_us) == (60, minute)
+
+        def edge(first: int, last: int) -> tuple[int, int]:
+            """Count inbound octets of a window inside or across the quarter-hour of ``T0``.
+
+            Args:
+                first: Start, in minutes after ``T0``.
+                last: End, likewise.
+
+            Returns:
+                tuple[int, int]: The octets, and the minutes measured.
+
+            Raises:
+                None
+            """
+            window = TimeWindow(s.T0 + first * s.MINUTE, s.T0 + last * s.MINUTE)
+            side = port.volumes(col, [iface], window)[iface].inbound
+            return side.octets, side.measured_us // minute
+
+        # 10 of the 15 minutes were measured, so 10 of each 15 minutes of the window count.
+        assert edge(0, 15) == (600_000, 10)
+        assert edge(0, 6) == (240_000, 4)
+        assert edge(3, 9) == (240_000, 4)
+        assert edge(-9, 3) == (120_000, 2)
+        assert edge(12, 40) == (120_000, 2)
+        assert edge(15, 40) == (0, 0)

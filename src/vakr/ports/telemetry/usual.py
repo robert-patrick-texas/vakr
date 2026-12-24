@@ -9,13 +9,14 @@ Semantics every backend reproduces:
 
 - **One collector at a time.** No read merges what two collectors saw (MPOS-008).
 - **A figure is worked out from rollup buckets of 15 minutes** that hold a value
-  for the metric. With fewer than ``USUAL_STEPS`` of them the figure is ``None``,
-  with the count beside it, so a view can say "not known yet".
+  for the metric. With readings in fewer than ``USUAL_HOURS`` hours the figure is
+  ``None``, with the count of steps beside it, so a view can say "not known yet".
 - **``refresh`` is bounded and resumes.** It takes the series whose figures are
   oldest first, and stops after ``limit`` of them. A series without a bucket in
   the window has a figure of 0 steps and no value.
-- **``extremes`` and ``paths`` read native results,** so they hold up to the last
-  poll. A device without a reading in the window is left out.
+- **``recent``, ``extremes`` and ``paths`` read native results,** so they hold up to the
+  last poll. A device without a reading in the window is left out. A poll that no probe
+  came back from has no delay, so it is no reading.
 
 Dependencies:
     vakr.domain, vakr.logic.usual: IDs, windows, and the length of the window.
@@ -28,7 +29,7 @@ Example:
     12
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -66,13 +67,32 @@ class PathStep:
     Attributes:
         at: Start of the step (UTC).
         delay_us: The mean of the step's median delays; ``None`` without a reading.
+        first: When its first reading was taken; ``None`` without one.
+        last: When its last reading was taken; ``None`` without one.
     """
 
     at: datetime
     delay_us: float | None
+    first: datetime | None = None
+    last: datetime | None = None
 
 
-def check_devices(devices: Sequence[DeviceId]) -> None:
+@dataclass(frozen=True, slots=True)
+class Ping:
+    """What one poll measured of a device that answered.
+
+    Attributes:
+        at: When (UTC).
+        delay_us: The median delay of its probes.
+        jitter_us: Their jitter; ``None`` when too few probes came back.
+    """
+
+    at: datetime
+    delay_us: float
+    jitter_us: float | None
+
+
+def check_devices(devices: Collection[DeviceId]) -> None:
     """Refuse a read that names too many devices.
 
     Args:
@@ -118,6 +138,25 @@ class UsualLatency(Protocol):
 
         Returns:
             dict[DeviceId, UsualFigure]: By device.
+
+        Raises:
+            ValidationError: For too many devices.
+            StorageError: If the store cannot be read.
+        """
+        ...
+
+    def recent(
+        self, collector_id: CollectorId, since: Mapping[DeviceId, datetime], *, most: int
+    ) -> dict[DeviceId, tuple[Ping, ...]]:
+        """Return the last readings of each device, the newest first.
+
+        Args:
+            collector_id: The collector.
+            since: The devices, each with the time from which a reading counts.
+            most: Most readings of a device.
+
+        Returns:
+            dict[DeviceId, tuple[Ping, ...]]: A device without a reading is left out.
 
         Raises:
             ValidationError: For too many devices.

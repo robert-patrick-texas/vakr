@@ -273,6 +273,38 @@ def test_e60_18_all_states_at_once_across_staging_and_day_tables(
         assert together
 
 
+def test_e60_3_the_last_readings_across_staging_and_day_tables(backend: SqliteTelemetry) -> None:
+    """E.60 #3: a device polled each minute ends in staging; one polled each hour goes on behind it.
+
+    Args:
+        backend: The backend.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    col = new_id(CollectorId)
+    often, hourly, gone = (s.device().id for _ in range(3))
+    polls = {often: [at(2, 23, 57 + n) for n in range(3)] + [at(3, 0, n) for n in range(4)],
+             hourly: [at(2, 21, 10), at(2, 22, 10), at(2, 23, 10), at(3, 0, 1)],
+             gone: [at(1, 23, 50), at(2, 0, 10)]}  # fmt: skip
+    split = at(3)
+    write(backend, [s.icmp(d, col, t) for d, times in polls.items() for t in times if t < split])
+    backend.maintain(split)
+    write(backend, [s.icmp(d, col, t) for d, times in polls.items() for t in times if t >= split])
+    since = {often: at(3, 0, 0), hourly: at(2, 21, 30), gone: at(1, 23, 0)}
+    found = backend.usual.recent(col, since, most=3)
+    assert {d: [p.at for p in pings] for d, pings in found.items()} == {
+        often: [at(3, 0, 3), at(3, 0, 2), at(3, 0, 1)],
+        hourly: [at(3, 0, 1), at(2, 23, 10), at(2, 22, 10)],
+        gone: [at(2, 0, 10), at(1, 23, 50)],
+    }
+    short = backend.usual.recent(col, {hourly: at(2, 23, 30), often: at(2, 23, 0)}, most=5)
+    assert [len(short[d]) for d in (hourly, often)] == [1, 5]
+
+
 def test_raw_reads_merge_collectors_in_timestamp_and_id_order(backend: SqliteTelemetry) -> None:
     """DB-004, STATE-004: without a collector filter, collectors interleave by (time, id).
 

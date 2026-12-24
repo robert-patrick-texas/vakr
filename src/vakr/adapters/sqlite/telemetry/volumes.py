@@ -42,6 +42,7 @@ _COLUMNS = ("series_key, ts_us, sample_elapsed_us, counter_family, in_octets, in
 _ORDER = "ORDER BY series_key, ts_us, observation_uuid"
 _LEGACY = code_of(CounterFamily.LEGACY32)
 _LOOK_BACK_US = int(LOOK_BACK.total_seconds()) * 1_000_000
+_BUCKET_US = ROLLUP_BUCKET_SECONDS * 1_000_000
 
 type Sides = tuple[Tally, Tally]
 """The octets in, and the octets out."""
@@ -139,6 +140,9 @@ class SqliteVolumeQuery:
             StorageError: If a stored payload is damaged.
         """
         for metric, tally in zip((Metric.IN_BPS, Metric.OUT_BPS), sides, strict=True):
-            for _, _, a in stored_slots(self._store, conn, *series, metric, bounds,
-                                        ROLLUP_BUCKET_SECONDS):  # fmt: skip
-                tally.bucket(a.mean, a.valid_count, a.expected_count, ROLLUP_BUCKET_SECONDS)
+            # The first bucket may begin before the window: only what lies inside it counts.
+            whole = (bounds[0] // _BUCKET_US * _BUCKET_US, bounds[1])
+            for at, _, a in stored_slots(self._store, conn, *series, metric, whole,
+                                         ROLLUP_BUCKET_SECONDS):  # fmt: skip
+                inside = min(at + _BUCKET_US, bounds[1]) - max(at, bounds[0])
+                tally.bucket(a.mean, a.valid_count, a.expected_count, inside)

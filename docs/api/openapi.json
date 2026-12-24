@@ -1861,7 +1861,7 @@
         "type": "object"
       },
       "DelayPosition": {
-        "description": "What one collector sees of a device (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    status: That collector's E.2 verdict: icon, label and color together.\n    reason: Short words on what stands out, such as ``packet loss`` or ``high latency``,\n        or why nothing is known; ``None`` when nothing does.\n    stands_out: No answer, a loss, far from usual, or shaky; never in maintenance.\n    measured_at: When the newest ping result was made, old or not (UTC).\n    delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.\n    loss_percent: Its loss, likewise.\n    jitter_ms: Its jitter, likewise.\n    low_ms: The lowest delay of a poll in 24 hours, if any.\n    high_ms: The highest one, if any.\n    usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.\n    usual_jitter_ms: The usual jitter, likewise.\n    usual_reason: Why the usual figures are not known.\n    far: How far the delay is from its usual one; ``None`` when it is not far.\n    shaky: The jitter is far above its usual (E.60 #5).\n    path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.",
+        "description": "What one collector sees of a device (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    status: That collector's E.2 verdict: icon, label and color together.\n    reason: Short words on what stands out, such as ``packet loss`` or ``high latency``,\n        or why nothing is known; ``None`` when nothing does.\n    stands_out: No answer, a loss, far from usual, or shaky; never in maintenance.\n    measured_at: When the newest ping result was made, old or not (UTC).\n    delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.\n    loss_percent: Its loss, likewise.\n    jitter_ms: Its jitter, likewise.\n    judged_delay_ms: The delay on which ``far`` rests: the median of the last three polls\n        (E.60 #3). ``None`` with fewer than two polls, or without a usual delay.\n    judged_jitter_ms: The jitter on which ``shaky`` rests, likewise.\n    low_ms: The lowest delay of a poll in 24 hours, if any.\n    high_ms: The highest one, if any.\n    usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.\n    usual_jitter_ms: The usual jitter, likewise.\n    usual_reason: Why the usual figures are not known.\n    usual_computed_at: When the usual figures were worked out (UTC); ``None`` if never.\n    far: How far the judged delay is from its usual one; ``None`` when it is not far.\n    shaky: The judged jitter is far above its usual (E.60 #5).\n    path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.",
         "properties": {
           "collector_id": {
             "format": "uuid",
@@ -1910,6 +1910,28 @@
               }
             ],
             "title": "Jitter Ms"
+          },
+          "judged_delay_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judged Delay Ms"
+          },
+          "judged_jitter_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judged Jitter Ms"
           },
           "loss_percent": {
             "anyOf": [
@@ -1985,6 +2007,18 @@
           "status": {
             "$ref": "#/components/schemas/StatusView"
           },
+          "usual_computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Computed At"
+          },
           "usual_delay_ms": {
             "anyOf": [
               {
@@ -2029,11 +2063,14 @@
           "delay_ms",
           "loss_percent",
           "jitter_ms",
+          "judged_delay_ms",
+          "judged_jitter_ms",
           "low_ms",
           "high_ms",
           "usual_delay_ms",
           "usual_jitter_ms",
           "usual_reason",
+          "usual_computed_at",
           "far",
           "shaky",
           "path"
@@ -4114,7 +4151,7 @@
         "type": "string"
       },
       "FarView": {
-        "description": "How far a delay is from its usual figure (E.60 #3, #4).\n\nAttributes:\n    direction: ``slower`` or ``faster``.\n    large: True by the rule that always counts; False: a smaller move, which counts\n        by the admin's setting.\n    by_ms: The size of the move.\n    times: The delay now divided by the usual one, if that is more than 0.",
+        "description": "How far a delay is from its usual figure (E.60 #3, #4).\n\nAttributes:\n    direction: ``slower`` or ``faster``.\n    large: True by the rule that always counts; False: a smaller move, which counts\n        by the admin's setting.\n    by_ms: The size of the move.\n    times: The judged delay divided by the usual one, if that is more than 0.",
         "properties": {
           "by_ms": {
             "title": "By Ms",
@@ -19214,26 +19251,26 @@
             }
           },
           {
-            "description": "Only devices with no answer, a loss, or far from usual.",
+            "description": "Only devices with no answer, a loss, far from usual, or high jitter.",
             "in": "query",
             "name": "stands_out",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Only devices with no answer, a loss, or far from usual.",
+              "description": "Only devices with no answer, a loss, far from usual, or high jitter.",
               "title": "Stands Out",
               "type": "boolean"
             }
           },
           {
-            "description": "one: the key device; two: the best and worst two; all.",
+            "description": "one: the first in our order that has a delay now, key devices first; two: the best and worst two; all.",
             "in": "query",
             "name": "per_site",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/PerSite",
               "default": "all",
-              "description": "one: the key device; two: the best and worst two; all."
+              "description": "one: the first in our order that has a delay now, key devices first; two: the best and worst two; all."
             }
           }
         ],

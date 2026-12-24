@@ -10,8 +10,10 @@ Example:
     $ uv run pytest tests/unit/api/test_api_latency.py
 """
 
+import json
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -87,6 +89,25 @@ def test_api005_latency_takes_the_filters_of_the_device_list() -> None:
     for bad in ({"device": many}, {"sort": "loss"}, {"per_site": "three"}, {"limit": 501},
                 {"sites": "x"}):  # fmt: skip
         assert client.get(LATENCY, params=bad).status_code == 422, bad
+
+
+def test_api008_the_latency_parameters_say_what_they_keep() -> None:
+    """API-008, E.60 #7, #8: shaky devices stand out too, and which device stands for a site.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    document = json.loads((Path(__file__).parents[3] / "docs/api/openapi.json").read_text("utf-8"))
+    said = {p["name"]: p.get("description", "")
+            for p in document["paths"][LATENCY]["get"]["parameters"]}  # fmt: skip
+    assert "high jitter" in said["stands_out"]
+    assert "the first in our order that has a delay now" in said["per_site"]
 
 
 def test_api006_pings_traffic_and_volume_in_one_answer_each() -> None:

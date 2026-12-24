@@ -110,7 +110,7 @@ def _unusual(row: DelayRow) -> Key:
     down = any(p.status.row == DOWN_ROW for p in seen)
     loss = max((p.loss_percent or 0.0 for p in seen if p.stands_out), default=0.0)
     large, share = max((move_weight(p) for p in seen), default=(False, 0.0))
-    shaky = max((p.jitter_ms or 0.0 for p in seen if p.shaky), default=0.0)
+    shaky = max((p.judged_jitter_ms or 0.0 for p in seen if p.shaky), default=0.0)
     return not down, -loss, not large, -share, -shaky, *_name(row)
 
 

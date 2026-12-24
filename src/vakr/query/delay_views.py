@@ -74,7 +74,7 @@ class FarView:
         large: True by the rule that always counts; False: a smaller move, which counts
             by the admin's setting.
         by_ms: The size of the move.
-        times: The delay now divided by the usual one, if that is more than 0.
+        times: The judged delay divided by the usual one, if that is more than 0.
     """
 
     direction: Direction
@@ -111,13 +111,17 @@ class DelayPosition:
         delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.
         loss_percent: Its loss, likewise.
         jitter_ms: Its jitter, likewise.
+        judged_delay_ms: The delay on which ``far`` rests: the median of the last three polls
+            (E.60 #3). ``None`` with fewer than two polls, or without a usual delay.
+        judged_jitter_ms: The jitter on which ``shaky`` rests, likewise.
         low_ms: The lowest delay of a poll in 24 hours, if any.
         high_ms: The highest one, if any.
         usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.
         usual_jitter_ms: The usual jitter, likewise.
         usual_reason: Why the usual figures are not known.
-        far: How far the delay is from its usual one; ``None`` when it is not far.
-        shaky: The jitter is far above its usual (E.60 #5).
+        usual_computed_at: When the usual figures were worked out (UTC); ``None`` if never.
+        far: How far the judged delay is from its usual one; ``None`` when it is not far.
+        shaky: The judged jitter is far above its usual (E.60 #5).
         path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.
     """
 
@@ -130,11 +134,14 @@ class DelayPosition:
     delay_ms: float | None
     loss_percent: float | None
     jitter_ms: float | None
+    judged_delay_ms: float | None
+    judged_jitter_ms: float | None
     low_ms: float | None
     high_ms: float | None
     usual_delay_ms: float | None
     usual_jitter_ms: float | None
     usual_reason: str | None
+    usual_computed_at: datetime | None
     far: FarView | None
     shaky: bool
     path: tuple[PathPoint, ...] | None

@@ -1,8 +1,9 @@
 """One device's row in a latency plot, each collector apart (E.60, MPOS-008).
 
 A reading counts as "now" while it is fresh (E.3) and its collector is well;
-an old one is no delay now, and its time is still given. A device in
-maintenance, disabled or retired is never called far or shaky: a person knows.
+an old one is no delay now, and its time is still given. Far and shaky rest on
+the last three polls, not on the newest one alone. A device in maintenance,
+disabled or retired is never called far or shaky: a person knows.
 
 Dependencies:
     vakr.logic.usual: The rules of far and shaky.
@@ -18,14 +19,15 @@ Example:
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from vakr.domain.display import Moves
 from vakr.domain.enums import CollectorState, Freshness, IcmpState
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.observations import IcmpObservation
-from vakr.logic.usual import Direction, Move, is_shaky, move_of
-from vakr.ports.telemetry.usual import UsualFigure
+from vakr.logic.usual import Direction, Move, is_shaky, judged, move_of
+from vakr.ports.telemetry.usual import Ping, UsualFigure
 from vakr.query.delay_views import DelayPosition, DelayRow, FarView
 from vakr.query.device_rows import Seen
 from vakr.query.evidence import Judgement
@@ -101,12 +103,28 @@ def _reason(j: Judgement, loss: float | None, move: Move | None, shaky: bool) ->
     return ", ".join(words(["packet loss"] if loss else [], move, shaky)) or None
 
 
-def delay_position(seen: Seen, figure: UsualFigure | None, moves: Moves) -> DelayPosition | None:
+@dataclass(frozen=True, slots=True)
+class Compared:
+    """What the readings of now are compared with, and the polls that are judged.
+
+    Attributes:
+        figures: The stored usual figures.
+        recent: The last polls that have a delay, the newest first; only of a device with a
+            fresh ping and a usual figure.
+    """
+
+    figures: Mapping[FigureKey, UsualFigure]
+    recent: Mapping[FigureKey, Sequence[Ping]]
+
+
+def delay_position(seen: Seen, device: DeviceId, known: Compared, moves: Moves
+                   ) -> DelayPosition | None:  # fmt: skip
     """Return one collector's view of a device.
 
     Args:
         seen: The collector and its judgement.
-        figure: The device's usual figures at this collector, if stored.
+        device: The device.
+        known: The usual figures and the last polls.
         moves: Which moves count.
 
     Returns:
@@ -117,11 +135,13 @@ def delay_position(seen: Seen, figure: UsualFigure | None, moves: Moves) -> Dela
     """
     if seen.collector is None:
         return None
-    j = seen.judgement
+    j, key = seen.judgement, (seen.collector.id, device)
     now, quiet = fresh_ping(j), j.status.row in QUIET_ROWS
-    delay, jitter = (now.median_rtt_us, now.jitter_us) if now else (None, None)
+    figure, last = known.figures.get(key), known.recent.get(key, ()) if now else ()
     loss = now.loss_pct if now else None
     usual, usual_jitter = (figure.delay_us, figure.jitter_us) if figure else (None, None)
+    delay = judged([p.delay_us for p in last], usual)
+    jitter = judged([p.jitter_us for p in last if p.jitter_us is not None], usual_jitter)
     move = None if quiet else move_of(delay, usual, moves.least_us)
     shaky = not quiet and is_shaky(jitter, usual_jitter)
     lost = not quiet and (bool(loss) or j.status.row == DOWN_ROW)
@@ -132,14 +152,17 @@ def delay_position(seen: Seen, figure: UsualFigure | None, moves: Moves) -> Dela
         _reason(j, None if quiet else loss, move, shaky),
         lost or shaky or move is not None,
         j.state.icmp.timestamp if j.state is not None and j.state.icmp is not None else None,
-        ms(delay),
+        ms(now.median_rtt_us if now else None),
         loss,
+        ms(now.jitter_us if now else None),
+        ms(delay),
         ms(jitter),
         None,
         None,
         ms(usual),
         ms(usual_jitter),
         None if usual is not None else NOT_YET if figure else NOT_WORKED_OUT,
+        figure.computed_at if figure else None,
         FarView(move.direction, move.large, move.by_us / 1000, move.times) if move else None,
         shaky,
         None,
@@ -162,8 +185,8 @@ def ms(value_us: float | None) -> float | None:
 
 
 def delay_row(
-    row: DeviceRow, device: Device, seen: Sequence[Seen],
-    figures: Mapping[FigureKey, UsualFigure], moves: Moves, only: CollectorId | None,
+    row: DeviceRow, device: Device, seen: Sequence[Seen], known: Compared, moves: Moves,
+    only: CollectorId | None,
 ) -> DelayRow:  # fmt: skip
     """Assemble one device's row.
 
@@ -171,7 +194,7 @@ def delay_row(
         row: Its row in the device list.
         device: The device.
         seen: Every position's judgement, in position order.
-        figures: The stored usual figures.
+        known: The usual figures and the last polls.
         moves: Which moves count.
         only: Only this collector's view, if given.
 
@@ -182,7 +205,7 @@ def delay_row(
         None
     """
     found = (
-        delay_position(s, figures.get((s.collector.id, device.id)), moves)
+        delay_position(s, device.id, known, moves)
         for s in seen
         if s.collector is not None and only in (None, s.collector.id)
     )

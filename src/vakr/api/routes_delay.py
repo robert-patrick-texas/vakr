@@ -57,11 +57,15 @@ def delay_choice(
         DelaySort, Query(description="unusual: the worst first; delay: the highest first; name.")
     ] = DelaySort.UNUSUAL,
     stands_out: Annotated[
-        bool, Query(description="Only devices with no answer, a loss, or far from usual.")
+        bool,
+        Query(description="Only devices with no answer, a loss, far from usual, or high jitter."),
     ] = False,
     per_site: Annotated[
         PerSite,
-        Query(description="one: the key device; two: the best and worst two; all."),
+        Query(
+            description="one: the first in our order that has a delay now, key devices first; "
+            "two: the best and worst two; all."
+        ),
     ] = PerSite.ALL,
 ) -> DelayRequest:
     """Read what the latency answer has beside the device list's own filters.

@@ -33,7 +33,7 @@ Interface values are stored at float32 precision (about 7 significant digits); I
 
 ## The usual latency
 
-The API compares each device's latency now with what is usual for it (`GET /api/v1/latency`, [E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices)). Usual is the median of the last 14 days of quarter-hours, for the delay and for the jitter, at each collector apart. So one bad hour changes nothing, and a line that moves to a new level counts as usual after a week. With fewer than 3 days of quarter-hours the figure is "not known yet".
+The API compares each device's latency now with what is usual for it (`GET /api/v1/latency`, [E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices)). Usual is the median of the last 14 days of quarter-hours, for the delay and for the jitter, at each collector apart. So one bad hour changes nothing, and a line that moves to a new level counts as usual after a week. With readings in fewer than 72 hours (3 days) the figure is "not known yet". A device is far from usual, or shaky, by the median of its last three polls, so one slow poll says nothing.
 
 The collector works the figures out after each hourly rollup pass, the oldest first. One figure takes about 8 ms, and a pass starts no more work after 30 seconds, so with thousands of devices one pass may not take all of them. It then logs `telemetry.usual_behind`, and the next pass goes on where it stopped. When the rollup pass fails, the figures wait for the next one, and the pages use the last ones.
 

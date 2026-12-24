@@ -28,11 +28,12 @@ Example:
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
+from typing import Protocol
 
 from vakr.domain.downsampling import LADDER_S, ladder_width
 from vakr.domain.errors import ValidationError
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
-from vakr.domain.series import SeriesPoint, TimeWindow
+from vakr.domain.series import TimeWindow
 from vakr.query.history_limits import BATCH_MAX_SPAN, GAP_FACTOR, GRID_LEAST_STEP_S, GRID_POINTS
 from vakr.query.history_requests import GraphRequest, SourceChoice, TimeRange
 from vakr.query.history_views import GridView
@@ -88,9 +89,43 @@ def grid_request(
     return fixed, GridView(whole.start, whole.end, step, preset.value if preset else None)
 
 
-def without_false_gaps(
-    points: Sequence[SeriesPoint], window: TimeWindow, interval_s: float
-) -> list[SeriesPoint]:
+class Taken(Protocol):
+    """One step of a line that says when its readings were taken."""
+
+    @property
+    def first(self) -> datetime | None:
+        """When the first reading was taken.
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: ``None`` for a step without a reading.
+
+        Raises:
+            None
+        """
+        ...
+
+    @property
+    def last(self) -> datetime | None:
+        """When the last reading was taken.
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: ``None`` for a step without a reading.
+
+        Raises:
+            None
+        """
+        ...
+
+
+def without_false_gaps[T: Taken](
+    points: Sequence[T], window: TimeWindow, interval_s: float
+) -> list[T]:
     """Leave out the empty steps in which no poll was due.
 
     The times of the samples decide, by the rule of a graph of single samples: a poll is
@@ -104,14 +139,14 @@ def without_false_gaps(
         interval_s: The poll interval in force.
 
     Returns:
-        list[SeriesPoint]: The points; an empty one is left only where a poll is missing.
+        list[T]: The points; an empty one is left only where a poll is missing.
 
     Raises:
         None
     """
     near = timedelta(seconds=GAP_FACTOR * interval_s)
-    out: list[SeriesPoint] = []
-    empty: list[SeriesPoint] = []
+    out: list[T] = []
+    empty: list[T] = []
     before = window.start
     for point in points:
         if point.first is None or point.last is None:

@@ -2543,13 +2543,17 @@ export interface components {
          *         delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.
          *         loss_percent: Its loss, likewise.
          *         jitter_ms: Its jitter, likewise.
+         *         judged_delay_ms: The delay on which ``far`` rests: the median of the last three polls
+         *             (E.60 #3). ``None`` with fewer than two polls, or without a usual delay.
+         *         judged_jitter_ms: The jitter on which ``shaky`` rests, likewise.
          *         low_ms: The lowest delay of a poll in 24 hours, if any.
          *         high_ms: The highest one, if any.
          *         usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.
          *         usual_jitter_ms: The usual jitter, likewise.
          *         usual_reason: Why the usual figures are not known.
-         *         far: How far the delay is from its usual one; ``None`` when it is not far.
-         *         shaky: The jitter is far above its usual (E.60 #5).
+         *         usual_computed_at: When the usual figures were worked out (UTC); ``None`` if never.
+         *         far: How far the judged delay is from its usual one; ``None`` when it is not far.
+         *         shaky: The judged jitter is far above its usual (E.60 #5).
          *         path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.
          */
         DelayPosition: {
@@ -2565,6 +2569,10 @@ export interface components {
             high_ms: number | null;
             /** Jitter Ms */
             jitter_ms: number | null;
+            /** Judged Delay Ms */
+            judged_delay_ms: number | null;
+            /** Judged Jitter Ms */
+            judged_jitter_ms: number | null;
             /** Loss Percent */
             loss_percent: number | null;
             /** Low Ms */
@@ -2582,6 +2590,8 @@ export interface components {
             /** Stands Out */
             stands_out: boolean;
             status: components["schemas"]["StatusView"];
+            /** Usual Computed At */
+            usual_computed_at: string | null;
             /** Usual Delay Ms */
             usual_delay_ms: number | null;
             /** Usual Jitter Ms */
@@ -3432,7 +3442,7 @@ export interface components {
          *         large: True by the rule that always counts; False: a smaller move, which counts
          *             by the admin's setting.
          *         by_ms: The size of the move.
-         *         times: The delay now divided by the usual one, if that is more than 0.
+         *         times: The judged delay divided by the usual one, if that is more than 0.
          */
         FarView: {
             /** By Ms */
@@ -11784,9 +11794,9 @@ export interface operations {
                 device?: string[];
                 /** @description unusual: the worst first; delay: the highest first; name. */
                 sort?: components["schemas"]["DelaySort"];
-                /** @description Only devices with no answer, a loss, or far from usual. */
+                /** @description Only devices with no answer, a loss, far from usual, or high jitter. */
                 stands_out?: boolean;
-                /** @description one: the key device; two: the best and worst two; all. */
+                /** @description one: the first in our order that has a delay now, key devices first; two: the best and worst two; all. */
                 per_site?: components["schemas"]["PerSite"];
             };
             header?: never;

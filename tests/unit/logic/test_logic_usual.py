@@ -12,7 +12,7 @@ Example:
 
 import pytest
 
-from vakr.logic.usual import USUAL_STEPS, Move, is_shaky, move_of, move_size, usual_of
+from vakr.logic.usual import USUAL_HOURS, Move, is_shaky, judged, move_of, move_size, usual_of
 from vakr.logic.volume import NARROW, WIDE, Tally
 
 MS = 1_000
@@ -109,6 +109,22 @@ def test_e60_5_jitter_is_shaky_above_double_and_from_3_ms() -> None:
     assert not is_shaky(9_000.0, None)
 
 
+def figure(values: list[float], every: int = 1) -> float | None:
+    """Work out the usual figure of consecutive steps.
+
+    Args:
+        values: The value of each step with a reading.
+        every: Steps of 15 minutes from one to the next.
+
+    Returns:
+        float | None: The figure.
+
+    Raises:
+        None
+    """
+    return usual_of({n * every * 900: value for n, value in enumerate(values)})
+
+
 def test_e60_1_a_new_level_is_usual_after_a_week() -> None:
     """E.60 #1, #2: the median of 14 days turns when more than half of them are new; 3 days first.
 
@@ -123,12 +139,50 @@ def test_e60_1_a_new_level_is_usual_after_a_week() -> None:
     """
     day = 96
     before = [33.0] * (14 * day)
-    assert usual_of(before[7 * day - 1 :] + [38.0] * (7 * day - 1)) == 33.0
-    assert usual_of(before[7 * day + 1 :] + [38.0] * (7 * day + 1)) == 38.0
-    assert usual_of([5.0] * (USUAL_STEPS - 1)) is None
-    assert usual_of([5.0] * USUAL_STEPS) == 5.0
-    assert usual_of([1.0] * 200 + [2.0] * 200) == 1.5  # an even count: the middle of the two
-    assert usual_of([4.0, 9.0, 2.0] * 101) == 4.0
+    assert figure(before[7 * day - 1 :] + [38.0] * (7 * day - 1)) == 33.0
+    assert figure(before[7 * day + 1 :] + [38.0] * (7 * day + 1)) == 38.0
+    assert figure([1.0] * 200 + [2.0] * 200) == 1.5  # an even count: the middle of the two
+    assert figure([4.0, 9.0, 2.0] * 101) == 4.0
+
+
+def test_e60_2_three_days_of_readings_however_often_a_device_is_polled() -> None:
+    """E.60 #2: hours with a reading count, so a device polled once an hour needs 3 days, not 12.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    for every in (1, 2, 4):  # a reading in each step, each half hour, each hour
+        steps = USUAL_HOURS * 4 // every
+        assert figure([5.0] * steps, every) == 5.0
+        assert figure([5.0] * (steps - 4 // every), every) is None
+    assert figure([]) is None
+
+
+@pytest.mark.parametrize(("newest", "verdict"), [
+    ([90, 33, 33], 33), ([33, 90, 34], 34), ([90, 80, 33], 80), ([90, 80, 85, 33, 33], 85),
+    ([90, 40], 40), ([10, 30], 30), ([90], None), ([], None),
+])  # fmt: skip
+def test_e60_3_one_slow_poll_judges_nothing(newest: list[float], verdict: float | None) -> None:
+    """E.60 #3, #5: two of the last three polls decide; of two, the one nearer to the usual.
+
+    Args:
+        newest: The last polls, the newest first.
+        verdict: The figure that is judged.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert judged(newest, 33) == verdict
+    assert judged(newest, None) is None
 
 
 def test_e60_6_the_largest_moves_win_and_a_short_line_does_not_take_every_place() -> None:
@@ -213,8 +267,12 @@ def test_e60_14_a_bucket_counts_only_its_measured_share() -> None:
         None
     """
     t = Tally()
-    t.bucket(8_000.0, 10, 15, 900)
+    quarter = 900_000_000
+    t.bucket(8_000.0, 10, 15, quarter)
     assert (t.octets, t.measured_us) == (600_000, 600_000_000)
-    t.bucket(None, 0, 15, 900)
-    t.bucket(8_000.0, 16, 15, 900)  # one sample more than meant is still one quarter of an hour
+    t.bucket(None, 0, 15, quarter)
+    t.bucket(8_000.0, 16, 15, quarter)  # one sample more than meant is still one quarter of an hour
     assert (t.octets, t.measured_us) == (1_500_000, 1_500_000_000)
+    t.bucket(8_000.0, 15, 15, quarter // 3)  # 5 of its minutes are in the window
+    t.bucket(8_000.0, 15, 15, -1)  # it lies outside
+    assert (t.octets, t.measured_us) == (1_800_000, 1_800_000_000)

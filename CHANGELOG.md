@@ -10,7 +10,7 @@ The API says which devices are far from their usual latency, how much traffic a 
 
 ### New
 
-- **Latency against usual** (MPOS-008, Appendix E.60 decisions 1 to 9): `GET /api/v1/latency` compares each device's delay and jitter now with the median of its last 14 days, for each collector apart. It says which devices are far from usual, slower or faster, and gives the path of the last 5 hours of those that moved most. With fewer than 3 days of readings, the usual figure is "not known yet".
+- **Latency against usual** (MPOS-008, Appendix E.60 decisions 1 to 9): `GET /api/v1/latency` compares each device's delay and jitter with the median of its last 14 days, for each collector apart. The last three polls count, so one slow poll makes no device stand out. It says which devices are far from usual, slower or faster, and gives the path of the last 5 hours of those that moved most. With fewer than 3 days of readings, the usual figure is "not known yet".
 - **Two display settings for the latency views** (SEC-006, Appendix E.60 decision 19): which moves count, and the most shadows. Everybody reads them, and an admin changes them.
 - **History of several devices on one time grid** (API-006, Appendix E.60 decisions 10 to 12): `GET /api/v1/devices/history/reachability` gives the pings of up to 24 devices. With `grid=true`, the traffic of several interfaces has the same steps, so the graphs line up.
 - **Traffic volume** (Appendix E.60 decisions 13 and 14): `GET /api/v1/interfaces/history/volume` counts the octets of up to 12 interfaces from their counters, and says how many minutes were not measured.

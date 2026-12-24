@@ -24,13 +24,13 @@ Example:
 
 import itertools
 import sqlite3
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key
 from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
-from vakr.adapters.sqlite.telemetry.partitions import tables
+from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, native_start, sources
 
 CHUNK = 500
@@ -192,3 +192,56 @@ def newest_rows(
             rows = conn.execute(sql, (*chunk, collector, collector, since))
             found.update({row[0]: row for row in rows})
     return found
+
+
+def last_rows(
+    conn: sqlite3.Connection, family: str, since: Mapping[int, int], collector: int,
+    query: tuple[str, str], most: int,
+) -> dict[int, list[tuple[Any, ...]]]:  # fmt: skip
+    """Return the last few rows of each series that meet a condition, the newest first.
+
+    Args:
+        conn: Connection inside the read transaction.
+        family: A native family that moves to day partitions.
+        since: Each series with the time from which its rows count, in epoch microseconds.
+        collector: The collector key.
+        query: The select list, after the series key and the time, and a condition.
+        most: Most rows of a series.
+
+    Returns:
+        dict[int, list[tuple[Any, ...]]]: Series key to its rows; one without a row is left out.
+
+    Raises:
+        sqlite3.Error: If a query fails.
+    """
+    found: dict[int, list[tuple[Any, ...]]] = {}
+    if not since:
+        return found
+    first = native_start(conn, min(since.values()))
+    columns = f"series_key, ts_us, {query[0]}"
+    where = f"collector_key = ? AND ts_us >= ? AND {query[1]}"
+    newest = "ORDER BY ts_us DESC, observation_uuid DESC"
+    left = dict(since)
+    walk = conn.execute(f"SELECT {columns} FROM {hot_table(family)} WHERE {where} {newest}",
+                        (collector, first))  # fmt: skip
+    for row in walk:
+        if row[1] >= left.get(row[0], _FAR_FUTURE):
+            rows = found.setdefault(row[0], [])
+            rows.append(row)
+            if len(rows) == most:
+                del left[row[0]]
+                if not left:
+                    break
+    walk.close()
+    boundary = state(conn, BOUNDARY) or 0  # a series that asks for staged rows alone is done
+    left = {key: max(at, first) for key, at in left.items() if at < boundary}
+    for table in reversed(tables(conn, family, first, _FAR_FUTURE)) if left else ():
+        for key, at in list(left.items()):
+            rows = found.setdefault(key, [])
+            rows += conn.execute(
+                f"SELECT {columns} FROM {table} WHERE series_key = ? AND {where} {newest} LIMIT ?",
+                (key, collector, at, most - len(rows)),
+            )
+            if len(rows) == most:
+                del left[key]
+    return {key: rows for key, rows in found.items() if rows}

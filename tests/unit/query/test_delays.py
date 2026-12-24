@@ -58,15 +58,16 @@ def usual(fleet: Fleet, device: Device, delay_ms: float, *, jitter_ms: float = 0
 
 
 def ping(fleet: Fleet, device: Device, *delays_ms: float | None, position: str = "east",
-         ago: float = 30, **extra: Any) -> None:  # fmt: skip
-    """Record one poll with these round-trip times.
+         ago: float = 30, polls: int = 3, **extra: Any) -> None:  # fmt: skip
+    """Record polls with these round-trip times, one each minute: three judge a device (E.60 #3).
 
     Args:
         fleet: The fleet.
         device: The device.
         *delays_ms: One time for each probe; ``None`` for a lost one.
         position: The collector.
-        ago: Seconds before now.
+        ago: Seconds before now, of the newest one.
+        polls: How many polls.
         **extra: Fields of ``Fleet.poll``.
 
     Returns:
@@ -78,7 +79,9 @@ def ping(fleet: Fleet, device: Device, *delays_ms: float | None, position: str =
     rtts = tuple(None if d is None else round(d * MS) for d in delays_ms)
     state = IcmpState.REACHABLE if any(r is not None for r in rtts) else IcmpState.UNREACHABLE
     snmp = {} if state is IcmpState.REACHABLE else {"snmp": None}
-    fleet.poll(device, ago=ago, icmp=state, rtts=rtts, position=position, **(snmp | extra))
+    for n in range(polls):
+        fleet.poll(device, ago=ago + 60 * n, icmp=state, rtts=rtts, position=position,
+                   **(snmp | extra))  # fmt: skip
 
 
 def ask(fleet: Fleet, scope: DeviceScope | None = None, **request: Any) -> DelayView:
@@ -245,6 +248,127 @@ def test_e60_nothing_is_guessed_without_a_reading_or_a_figure() -> None:
     assert {p.reason for r in dark.rows for p in r.positions} == {"telemetry unavailable"}
 
 
+def unsteady(fleet: Fleet, device: Device, *ago: float) -> None:
+    """Record polls with the usual delay of 21 ms and a high jitter.
+
+    Args:
+        fleet: The fleet.
+        device: The device.
+        *ago: Seconds before now, one for each poll.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    col = fleet.collectors["east"].id
+    for seconds in ago:
+        at, pid = NOW - timedelta(seconds=seconds), new_id(PollId)
+        fleet.write(s.poll(device.id, col, at, poll_id=pid),
+                    s.snmp(device.id, col, at, poll_id=pid),
+                    s.icmp(device.id, col, at, poll_id=pid, state=IcmpState.REACHABLE,
+                           quality=Quality.NONE, rtts_us=(14_000, 14_000, 21_000, 28_000, 28_000),
+                           min_rtt_us=14_000, avg_rtt_us=21_000, median_rtt_us=21_000,
+                           max_rtt_us=28_000, jitter_us=6_261))  # fmt: skip
+
+
+def test_e60_3_and_5_one_poll_makes_no_device_far_or_shaky() -> None:
+    """E.60 #3, #5: two of the last three polls do; the delay now is the newest poll's all the same.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.health()
+    names = ("spike", "over", "moved", "burst", "rough", "back", "apart")
+    made = {name: fleet.device(name) for name in names}
+    for device in made.values():
+        usual(fleet, device, 21)
+    line = [21.0] * 5
+    slow = [80.0] * 5
+    for name, newest_first in (("spike", (slow, line, line)), ("over", (line, slow, line)),
+                               ("moved", (slow, line, slow)), ("back", (slow,)),
+                               ("apart", (slow, None, None, None, slow))):  # fmt: skip
+        for n, delays in enumerate(newest_first):
+            if delays is not None:
+                ping(fleet, made[name], *delays, ago=30 + 60 * n, polls=1)
+    ping(fleet, made["burst"], *line, ago=90, polls=2)
+    unsteady(fleet, made["burst"], 30)
+    ping(fleet, made["rough"], *line, ago=90, polls=1)
+    unsteady(fleet, made["rough"], 30, 150)
+    view = ask(fleet)
+    seen = {name: only(view, name)[0] for name in names}
+    assert {n: (p.delay_ms, p.judged_delay_ms) for n, p in seen.items()} == {
+        "spike": (80.0, 21.0), "over": (21.0, 21.0), "moved": (80.0, 80.0), "burst": (21.0, 21.0),
+        "rough": (21.0, 21.0), "back": (80.0, None), "apart": (80.0, None)}  # fmt: skip
+    assert [n for n, p in seen.items() if p.far is not None] == ["moved"]
+    assert [n for n, p in seen.items() if p.shaky] == ["rough"]
+    assert (seen["burst"].jitter_ms, seen["burst"].judged_jitter_ms) == (6.261, 0.05)
+    assert (view.counts.far, view.counts.shaky, view.counts.stands_out) == (1, 1, 2)
+
+
+def test_e60_9_the_answer_says_when_a_usual_figure_was_worked_out() -> None:
+    """E.60 #9: an old figure does not read as a new one; none has no time.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    fleet.health()
+    device = fleet.device("sw1")
+    usual(fleet, device, 20)
+    ping(fleet, device, *[21.0] * 5)
+    fleet.clock.advance(timedelta(hours=6))
+    east, west = only(ask(fleet), "sw1")
+    assert (east.usual_delay_ms, east.usual_computed_at) == (20.0, NOW)
+    assert (west.usual_delay_ms, west.usual_computed_at) == (None, None)
+
+
+def test_e60_6_a_path_has_no_hole_where_no_poll_was_due() -> None:
+    """E.60 #6, #12: a device polled once an hour; one poll that is missing is a hole.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.health()
+    for name, hours in (("whole", (0, 1, 2, 3, 4)), ("holed", (0, 1, 2, 4))):
+        device, col = fleet.device(name, poll_interval_s=3_600), fleet.collectors["east"].id
+        usual(fleet, device, 20)
+        for hour in hours:
+            at = NOW - timedelta(hours=hour, minutes=10)
+            fleet.write(s.poll(device.id, col, at, effective_interval_s=3_600),
+                        s.icmp(device.id, col, at, rtts_us=(90_000,) * 5, min_rtt_us=90_000,
+                               avg_rtt_us=90_000, median_rtt_us=90_000, max_rtt_us=90_000,
+                               jitter_us=0))  # fmt: skip
+    view = ask(fleet)
+    path = only(view, "whole")[0].path
+    assert path is not None
+    assert [p.delay_ms for p in path] == [90.0] * 5
+    holed = only(view, "holed")[0].path
+    assert holed is not None
+    assert [p.delay_ms for p in holed] == [90.0, *[None] * 7, 90.0, 90.0, 90.0]
+
+
 def test_e60_what_stands_out_is_kept_and_the_worst_comes_first() -> None:
     """E.60 #5, #7: no answer, loss, far, shaky; a device in maintenance never; counts stay whole.
 
@@ -270,13 +394,7 @@ def test_e60_what_stands_out_is_kept_and_the_worst_comes_first() -> None:
     ping(fleet, made["lossy"], None, 21, 21, 21, 21)
     ping(fleet, made["far"], *[41.0] * 5)
     ping(fleet, made["farther"], *[90.0] * 5)
-    col, at, pid = fleet.collectors["east"].id, NOW - timedelta(seconds=30), new_id(PollId)
-    fleet.write(s.poll(made["shaky"].id, col, at, poll_id=pid),
-                s.snmp(made["shaky"].id, col, at, poll_id=pid),
-                s.icmp(made["shaky"].id, col, at, poll_id=pid, state=IcmpState.REACHABLE,
-                       quality=Quality.NONE, rtts_us=(14_000, 14_000, 21_000, 28_000, 28_000),
-                       min_rtt_us=14_000, avg_rtt_us=21_000, median_rtt_us=21_000,
-                       max_rtt_us=28_000, jitter_us=6_261))  # fmt: skip
+    unsteady(fleet, made["shaky"], 30, 90, 150)
     ping(fleet, made["fast"], *[10.0] * 5)
     ping(fleet, made["mnt"], None, 90, 90, 90, 90)
     view = ask(fleet, stands_out=True)

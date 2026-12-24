@@ -69,7 +69,7 @@ A missing value is `null`, never `0` (invariant 1).
 
 ## Latency against usual
 
-`DelayQueries` (`overview.delays`) answers for every device that the filters of the device list take, or for up to 100 by ID (E.60). It judges each device once, as the device list does, and adds the stored usual figures with one read for each collector. `logic/usual.py` has the rules of far and shaky, and `delay_order.py` the orders, the devices that stand for a site, and which marks get a shadow. Only the rows of the page are asked for the lowest and highest delay of 24 hours, and only those with a shadow for their path.
+`DelayQueries` (`overview.delays`) answers for every device that the filters of the device list take, or for up to 100 by ID (E.60). It judges each device once, as the device list does, and adds the stored usual figures and the last three polls with one read of each for each collector. Far and shaky rest on those three polls, not on the newest one alone. `logic/usual.py` has the rules of far and shaky, and `delay_order.py` the orders, the devices that stand for a site, and which marks get a shadow. Only the rows of the page are asked for the lowest and highest delay of 24 hours, and only those with a shadow for their path.
 
 A reading counts as "now" while it is fresh (E.3) and its collector is well. An old reading gives `null` with `measured_at`. `reason` says why nothing is known, such as "collector degraded", and that is never "no answer" (invariant 2). A device in maintenance, disabled or retired never stands out.
 

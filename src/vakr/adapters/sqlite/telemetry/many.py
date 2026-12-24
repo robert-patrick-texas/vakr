@@ -103,11 +103,11 @@ def rows_of(
             yield from conn.execute(sql, (*chunk, collector, *bounds))
 
 
-def newest_times(
+def newest_values(
     conn: sqlite3.Connection, family: str, keys: Collection[int], collector: int,
-    bounds: tuple[int, int], condition: str,
+    bounds: tuple[int, int], condition: str, column: str = "ts_us",
 ) -> dict[int, int]:  # fmt: skip
-    """Return the time of each series' newest row that meets a condition.
+    """Return one column of each series' newest row that meets a condition: its time by default.
 
     Args:
         conn: Connection inside the read transaction.
@@ -116,26 +116,28 @@ def newest_times(
         collector: The collector key.
         bounds: ``(start_us, end_us)``.
         condition: Fixed SQL over the family's columns.
+        column: A whole-number column that is never ``NULL``.
 
     Returns:
-        dict[int, int]: Series key to epoch microseconds; a series without one is left out.
+        dict[int, int]: Series key to the value; a series without such a row is left out.
 
     Raises:
         sqlite3.Error: If a query fails.
     """
     wanted = set(keys)
+    # Beside MAX, SQLite takes a plain column from the row that holds the maximum.
     staged = conn.execute(
-        f"SELECT series_key, MAX(ts_us) FROM {hot_table(family)} WHERE collector_key = ? "
+        f"SELECT series_key, {column}, MAX(ts_us) FROM {hot_table(family)} WHERE collector_key = ? "
         f"AND ts_us >= ? AND ts_us < ? AND {condition} GROUP BY series_key",
         (collector, *bounds),
     )
-    found = {int(k): int(at) for k, at in staged if k in wanted}
+    found = {int(k): int(value) for k, value, _ in staged if k in wanted}
     for table in reversed(tables(conn, family, *bounds)):
         for chunk in itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False):
             sql = (f"WITH c(k) AS (VALUES {', '.join(['(?)'] * len(chunk))}) SELECT k, "
-                   f"(SELECT ts_us FROM {table} WHERE series_key = c.k AND collector_key = ? "
+                   f"(SELECT {column} FROM {table} WHERE series_key = c.k AND collector_key = ? "
                    f"AND ts_us >= ? AND ts_us < ? AND {condition} "
                    "ORDER BY ts_us DESC LIMIT 1) FROM c")  # fmt: skip
             rows = conn.execute(sql, (*chunk, collector, *bounds))
-            found.update({int(k): int(at) for k, at in rows if at is not None})
+            found.update({int(k): int(value) for k, value in rows if value is not None})
     return found

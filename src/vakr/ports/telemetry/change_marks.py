@@ -105,11 +105,14 @@ class LinkMarks:
         status: Each port's newest status record.
         traffic_us: Each port's newest sample with traffic, epoch microseconds.
         answered_us: Each device's newest SNMP answer that carried data.
+        interval_s: Each device's effective poll interval, from its newest poll: a policy
+            may have set it, so only the poll's record knows it.
     """
 
     status: Mapping[InterfaceId, StatusMark]
     traffic_us: Mapping[InterfaceId, int]
     answered_us: Mapping[DeviceId, int]
+    interval_s: Mapping[DeviceId, int]
 
 
 def collapse(results: Iterable[tuple[int, bool]], gap_us: int) -> tuple[ReachRun, ...]:

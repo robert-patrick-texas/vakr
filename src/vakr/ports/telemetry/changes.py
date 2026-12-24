@@ -119,6 +119,25 @@ class ChangeQuery(Protocol):
         """
         ...
 
+    def intervals(
+        self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow
+    ) -> dict[DeviceId, int]:
+        """Return the longest effective poll interval of each device in the window.
+
+        Args:
+            collector_id: The collector.
+            devices: The devices.
+            window: The window on the scheduled time.
+
+        Returns:
+            dict[DeviceId, int]: Seconds; a device without a poll record is left out.
+
+        Raises:
+            ValidationError: For too many subjects.
+            StorageError: If the store is unavailable.
+        """
+        ...
+
     def losses(
         self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],
         window: TimeWindow,

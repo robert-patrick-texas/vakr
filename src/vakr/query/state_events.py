@@ -186,9 +186,10 @@ def _device_events(
     asked = sources.lossy(devices, read.window)
     rule, default = read.settings.freshness, read.settings.default_interval_s
     runs = sources.runs(asked, read.window, int(rule.threshold_s(default) * _US))
+    longest = sources.intervals(asked, read.window)
     rows = []
     for d in asked:
-        hold = int(rule.threshold_s(d.poll_interval_s or default) * _US)
+        hold = int(rule.threshold_s(longest.get(d.id) or d.poll_interval_s or default) * _US)
         seen = runs.get(d.id, [])
         for turn in turns([found for _, found in seen], hold, to_epoch_us(read.now)):
             where = " or ".join(dict.fromkeys(seen[n][0] for n in turn.knew))

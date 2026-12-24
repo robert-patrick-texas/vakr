@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from tests.contract import contract_samples as samples
-from tests.unit.query.query_testkit import NOW, Fleet
+from tests.unit.query.query_testkit import NOW, RTTS, Fleet, icmp_summary
 from vakr.adapters.memory.telemetry_changes import MemoryChangeQuery
 from vakr.domain.enums import (
     AdminState,
@@ -147,6 +147,36 @@ def test_mpos007_one_collector_in_trouble_takes_no_device_down() -> None:
         ("alone", 15, "went down: no answer to east"),  # west knew nothing of it then
         ("dead", 29, "went down: no answer to east or west"),
     ]
+
+
+def test_mpos007_a_longer_interval_leaves_no_hole_between_two_polls() -> None:
+    """MPOS-007, E.3: polled every 5 minutes, west still knows while east has its own trouble.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    core = fleet.device("core1")
+    for position, lost in (("east", range(60, 30, -1)), ("west", ())):
+        collector = fleet.collectors[position].id
+        for m in range(120, 0, -5):
+            at = NOW - timedelta(minutes=m - (position == "west"))
+            gone = m in lost
+            fleet.write(
+                samples.poll(core.id, collector, at, effective_interval_s=300,
+                             configured_interval_s=300),
+                samples.icmp(core.id, collector, at, quality=Quality.NONE,
+                             state=LOST if gone else IcmpState.REACHABLE,
+                             rtts_us=RTTS[LOST if gone else IcmpState.REACHABLE],
+                             **icmp_summary(RTTS[LOST if gone else IcmpState.REACHABLE])),
+            )  # fmt: skip
+    assert told(feed(fleet, "device_state")) == []
 
 
 def test_obs003_a_poll_that_proves_nothing_is_no_outage() -> None:

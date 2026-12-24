@@ -25,6 +25,7 @@ from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
 from vakr.domain.enums import IcmpState, ObservationType
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.observations import (
+    DevicePoll,
     IcmpObservation,
     InterfaceObservation,
     observation_subject,
@@ -110,17 +111,21 @@ class MemoryChangeQuery:
         """
         check_subjects(interfaces)
         check_subjects(devices)
-        records = self._select(ObservationType.INTERFACE_STATUS, collector_id, interfaces, window)
+        states = self._select(ObservationType.INTERFACE_STATUS, collector_id, interfaces, window)
         samples: list[InterfaceObservation] = self._select(
             ObservationType.INTERFACE, collector_id, interfaces if quiet is None else quiet, window
         )
         polls = self._select(ObservationType.SNMP_DEVICE, collector_id, devices, window)
+        records: list[DevicePoll] = self._select(
+            ObservationType.DEVICE_POLL, collector_id, devices, window
+        )
         return LinkMarks(
-            {o.interface_id: status_mark(o) for o in records},
+            {o.interface_id: status_mark(o) for o in states},
             {o.interface_id: to_epoch_us(o.timestamp) for o in samples
              if (o.in_bps or 0) > 0 or (o.out_bps or 0) > 0},
             {o.device_id: to_epoch_us(o.timestamp) for o in polls
              if o.state in ANSWERED and not o.quality & Quality.NOT_ATTEMPTED},
+            {o.device_id: o.effective_interval_s for o in records},
         )  # fmt: skip
 
     def status_log(
@@ -216,6 +221,28 @@ class MemoryChangeQuery:
         """
         found = self._results(kind, collector_id, devices, window)
         return {device: collapse(results, gap_us) for device, results in found.items()}
+
+    def intervals(
+        self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow
+    ) -> dict[DeviceId, int]:
+        """Return each device's longest effective interval; see the port.
+
+        Args:
+            collector_id: The collector.
+            devices: The devices.
+            window: The window.
+
+        Returns:
+            dict[DeviceId, int]: Seconds.
+
+        Raises:
+            ValidationError: For too many subjects.
+        """
+        check_subjects(devices)
+        out: dict[DeviceId, int] = {}
+        for o in self._select(ObservationType.DEVICE_POLL, collector_id, devices, window):
+            out[o.device_id] = max(out.get(o.device_id, 0), o.effective_interval_s)
+        return out
 
     def losses(
         self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],

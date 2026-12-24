@@ -23,11 +23,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
+from vakr.domain.enums import AdminState, Freshness, InterestClass, InterfaceLifecycle
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
-from vakr.domain.state import CurrentInterfaceState
+from vakr.domain.state import CurrentInterfaceState, FreshnessRule
 from vakr.domain.timestamps import from_epoch_us
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.detail_views import InterfaceRow
@@ -114,10 +114,8 @@ def page_rows(
     Raises:
         None
     """
-    rules = {i.id: LinkRule(read.now, read.settings.freshness,
-                            _interval(devices.get(i.device_id), read.settings),
-                            read.settings.stale_after) for i in interfaces}  # fmt: skip
-    quiet = [i.id for i in interfaces if not rules[i.id].fresh(_sampled(samples.get(i.id)))]
+    freshness = read.settings.freshness
+    quiet = [i.id for i in interfaces if not _fresh(samples.get(i.id), freshness)]
     marks, problem = NOTHING, read.problem
     if problem is None:
         marks, problem = read_marks(read.telemetry, read.collector.id if read.collector else None,
@@ -131,30 +129,35 @@ def page_rows(
                         None if answered is None else from_epoch_us(answered),
                         sample_traffic(sample) if traffic is None else from_epoch_us(traffic),
                         )  # fmt: skip
-        link = link_view(i, seen, rules[i.id], blocked(i, device, problem))
+        interval = marks.interval_s.get(i.device_id) or _interval(device, read.settings)
+        rule = LinkRule(read.now, freshness, interval, read.settings.stale_after)
+        link = link_view(i, seen, rule, blocked(i, device, problem))
         down = shown_down(i, marks.status, sample)
         rows.append(interface_row(i, sample, read.position, down, ping=pinged(device),
-                                  freshness=read.settings.freshness, link=link))  # fmt: skip
+                                  freshness=freshness, link=link))  # fmt: skip
     return rows
 
 
-def _sampled(sample: CurrentInterfaceState | None) -> datetime | None:
-    """Return when a port was last sampled.
+def _fresh(sample: CurrentInterfaceState | None, freshness: FreshnessRule) -> bool:
+    """Tell whether a port has a fresh sample, so that its last traffic is known (E.3).
 
     Args:
         sample: Its newest sample, if any.
+        freshness: The freshness rule.
 
     Returns:
-        datetime | None: The time.
+        bool: ``False`` without one.
 
     Raises:
         None
     """
-    return None if sample is None else sample.observed_at
+    if sample is None:
+        return False
+    return freshness.judge(sample.age, sample.effective_interval_s) is Freshness.FRESH
 
 
 def _interval(device: Device | None, settings: QuerySettings) -> float:
-    """Return the poll interval that a device's readings are judged by (E.3).
+    """Return the poll interval of a device whose polls are not stored (E.3).
 
     Args:
         device: The device, if known.

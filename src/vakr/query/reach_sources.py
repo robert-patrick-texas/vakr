@@ -105,6 +105,29 @@ class ReachSources:
             found |= self.changes.lossy(kind, collector.id, ids, window)
         return [d for d in devices if d.id in found]
 
+    def intervals(self, devices: Sequence[Device], window: TimeWindow) -> dict[DeviceId, int]:
+        """Return the longest poll interval of each device, at any collector.
+
+        A result counts until it is stale, and that depends on the interval in force. With
+        too short a one, a collector would seem to know nothing between two of its polls.
+
+        Args:
+            devices: The devices.
+            window: The window.
+
+        Returns:
+            dict[DeviceId, int]: Seconds; a device without a poll record is left out.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        found: dict[DeviceId, int] = {}
+        for collector in self.collectors:
+            read = self.changes.intervals(collector.id, [d.id for d in devices], window)
+            for device, seconds in read.items():
+                found[device] = max(found.get(device, 0), seconds)
+        return found
+
     def runs(
         self, devices: Sequence[Device], window: TimeWindow, gap_us: int
     ) -> dict[DeviceId, list[tuple[str, tuple[ReachRun, ...]]]]:

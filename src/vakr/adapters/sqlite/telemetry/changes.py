@@ -29,7 +29,7 @@ from vakr.adapters.sqlite.telemetry.many import (
     CHUNK,
     keys_of,
     marks,
-    newest_times,
+    newest_values,
     rows_of,
 )
 from vakr.adapters.sqlite.telemetry.reach import SqliteReachQuery
@@ -77,17 +77,20 @@ class SqliteChangeQuery(SqliteReachQuery):
         with self._store.reading() as conn:
             col = find_key(conn, self._store.keys, "collector", collector_id)
             if col is None:
-                return LinkMarks({}, {}, {})
+                return LinkMarks({}, {}, {}, {})
             bounds = self._bounds(conn, window)
             ports = keys_of(conn, self._store.keys, "obs_iface", interfaces)
             hosts = keys_of(conn, self._store.keys, "obs_snmp", devices)
             status = _newest_status(conn, ports, col, bounds)
             asked = ports if quiet is None else keys_of(conn, self._store.keys, "obs_iface", quiet)
-            traffic = newest_times(conn, "obs_iface", asked, col, bounds, _TRAFFIC)
-            answered = newest_times(conn, "obs_snmp", hosts, col, bounds, _CARRIED)
+            traffic = newest_values(conn, "obs_iface", asked, col, bounds, _TRAFFIC)
+            answered = newest_values(conn, "obs_snmp", hosts, col, bounds, _CARRIED)
+            every = newest_values(conn, "obs_poll", hosts, col, bounds, "1 = 1",
+                                  "effective_interval_s")  # fmt: skip
         return LinkMarks({ports[k]: mark for k, mark in status.items()},
                          {asked[k]: at for k, at in traffic.items()},
-                         {hosts[k]: at for k, at in answered.items()})  # fmt: skip
+                         {hosts[k]: at for k, at in answered.items()},
+                         {hosts[k]: seconds for k, seconds in every.items()})  # fmt: skip
 
     def status_log(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId], window: TimeWindow

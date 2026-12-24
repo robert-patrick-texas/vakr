@@ -42,7 +42,7 @@ from vakr.ports.telemetry.changes import ChangeBackend
 LOOKBACK = timedelta(days=30)
 """Samples and status records are native data, kept 30 days (E.10)."""
 
-NOTHING = LinkMarks({}, {}, {})
+NOTHING = LinkMarks({}, {}, {}, {})
 """The marks of a page when the store holds none, or cannot be read."""
 
 

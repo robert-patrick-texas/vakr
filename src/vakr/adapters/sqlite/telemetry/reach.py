@@ -24,7 +24,7 @@ import sqlite3
 from collections.abc import Sequence
 
 from vakr.adapters.sqlite.telemetry.keys import find_key
-from vakr.adapters.sqlite.telemetry.many import keys_of, newest_times, rows_of
+from vakr.adapters.sqlite.telemetry.many import keys_of, newest_values, rows_of
 from vakr.adapters.sqlite.telemetry.reads import native_start, sources
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.vocab import code_of
@@ -147,6 +147,35 @@ class SqliteReachQuery:
                 results.setdefault(key, []).append((at, not gone))
         return {hosts[key]: collapse(found, gap_us) for key, found in results.items()}
 
+    def intervals(
+        self, collector_id: CollectorId, devices: Sequence[DeviceId], window: TimeWindow
+    ) -> dict[DeviceId, int]:
+        """Return each device's longest effective interval; see the port.
+
+        Args:
+            collector_id: The collector.
+            devices: The devices.
+            window: The window.
+
+        Returns:
+            dict[DeviceId, int]: Seconds.
+
+        Raises:
+            ValidationError: For too many subjects.
+        """
+        check_subjects(devices)
+        out: dict[DeviceId, int] = {}
+        with self._store.reading() as conn:
+            col = find_key(conn, self._store.keys, "collector", collector_id)
+            if col is None:
+                return {}
+            hosts = keys_of(conn, self._store.keys, "obs_poll", devices)
+            query = ("series_key, MAX(effective_interval_s)", "1 = 1", "GROUP BY series_key")
+            for key, longest in rows_of(conn, "obs_poll", hosts, col, self._bounds(conn, window),
+                                        query):  # fmt: skip
+                out[hosts[key]] = max(out.get(hosts[key], 0), longest)
+        return out
+
     def losses(
         self, kind: ObservationType, collector_id: CollectorId, devices: Sequence[DeviceId],
         window: TimeWindow,
@@ -174,7 +203,7 @@ class SqliteReachQuery:
                 return {}
             start, end = self._bounds(conn, window)
             hosts = keys_of(conn, self._store.keys, family, devices)
-            newest = newest_times(conn, family, hosts, col, (start, end), f"{said} AND NOT {lost}")
+            newest = newest_values(conn, family, hosts, col, (start, end), f"{said} AND NOT {lost}")
             for key, device in hosts.items():
                 last = newest.get(key)
                 after = (start if last is None else last + 1, end)

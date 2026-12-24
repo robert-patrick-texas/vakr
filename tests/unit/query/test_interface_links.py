@@ -247,6 +247,30 @@ def test_e56_4_what_vakr_does_not_poll_is_unknown(
     assert (told(link), link.reason) == (("Unknown", "neutral"), reason)
 
 
+def test_e3_a_policys_longer_interval_keeps_a_port_known_between_polls() -> None:
+    """E.3, E.56 #4: polled every 5 minutes by a rule, a port is not Unknown after 4 of them.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    core, east = fleet.device("core1"), fleet.collectors["east"].id
+    at = ago(4 * MINUTE)
+    poll = samples.poll(core.id, east, at, effective_interval_s=300, configured_interval_s=300)
+    fleet.write(poll, samples.snmp(core.id, east, at, poll_id=poll.poll_id))
+    up = fleet.interface(core, "Gi1", annotation=HIGH)
+    fleet.write(samples.sample(core.id, up.id, east, at, poll_id=poll.poll_id, **UP))
+    port(fleet, core, "Gi2", down_for=HOUR, traffic=HOUR + 60, annotation=HIGH)
+    found = links(fleet)
+    assert (told(found["Gi1"]), told(found["Gi2"])) == (("Up", "good"), ("Down", "warning"))
+
+
 def test_e56_5_a_first_record_after_a_start_proves_no_change() -> None:
     """E.56 #5, #1: without a lifecycle's start, only a changed record gives a time.
 

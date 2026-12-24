@@ -227,6 +227,32 @@ class ChangesContract:
         assert {d: tuple(mark) for d, mark in found.items()} == {
             dev: (us(2), us(3)), gone: (None, us(5))}  # fmt: skip
 
+    def test_e3_the_interval_comes_from_the_polls(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.3, E.56 #4, #9: the newest poll's interval for a page, the longest one for a window.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        dev, bare, col = s.device().id, s.device().id, new_id(CollectorId)
+        port = stored(
+            telemetry_factory,
+            s.poll(dev, col, at(0), effective_interval_s=300),
+            s.poll(dev, col, at(5), effective_interval_s=60),
+            s.poll(dev, new_id(CollectorId), at(6), effective_interval_s=900),
+        )
+        assert port.link_marks(col, [], [dev, bare], DAY).interval_s == {dev: 60}
+        assert port.intervals(col, [dev, bare], DAY) == {dev: 300}
+        assert port.intervals(col, [dev], TimeWindow(at(1), at(9))) == {dev: 60}
+        assert port.intervals(new_id(CollectorId), [dev], DAY) == {}
+
     def test_ret008_polls_with_loss_are_counted_poll_by_poll(
         self, telemetry_factory: TelemetryBackendFactory
     ) -> None:

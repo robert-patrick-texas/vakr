@@ -11,6 +11,7 @@ Example: `<OpenPart title="Hardware" note="1 difference">…</OpenPart>`
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { partsOpen } from '#lib/state/open-parts.ts';
 
 	interface Props {
 		title: string;
@@ -22,6 +23,7 @@ Example: `<OpenPart title="Hardware" note="1 difference">…</OpenPart>`
 	}
 
 	const { title, note = null, testid, children }: Props = $props();
+	const open = partsOpen();
 	let part: HTMLDetailsElement;
 	let forPrint = false;
 
@@ -39,7 +41,7 @@ Example: `<OpenPart title="Hardware" note="1 difference">…</OpenPart>`
 
 <svelte:window onbeforeprint={() => print(true)} onafterprint={() => print(false)} />
 
-<details class="part" data-part={title} data-testid={testid} bind:this={part}>
+<details class="part" data-part={title} data-testid={testid} {open} bind:this={part}>
 	<summary>
 		<h2>{title}</h2>
 		{#if note}<span class="muted">{note}</span>{/if}

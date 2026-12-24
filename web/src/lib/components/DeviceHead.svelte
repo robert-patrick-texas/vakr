@@ -22,6 +22,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	import type { Rediscovery } from '#lib/operations/rediscovery.svelte.ts';
 	import { sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { deviceRecordQuery } from '#lib/query/reads-inventory.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import ReadingText from './ReadingText.svelte';
 	import RediscoverPanel from './RediscoverPanel.svelte';
 	import StatusBadge from './StatusBadge.svelte';
@@ -33,9 +34,16 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		/** The last answer in the graph's window; left out where the window does not end now. */
 		last: LastAnswer | null | undefined;
 		zone: string;
+		/** `h3` inside a section of a custom page, which has a heading of its own (E.63 #1). */
+		heading?: 'h1' | 'h3';
 	}
 
-	const { detail, deviceId, rediscovery, last, zone }: Props = $props();
+	const { detail, deviceId, rediscovery, last, zone, heading = 'h1' }: Props = $props();
+	const own = $props.id();
+	const box = $derived(heading === 'h1' ? 'state-box' : own);
+	/** On a wall display nothing leads away, and nothing is changed (UI-013). */
+	const kiosk = inKiosk();
+	const to = (href: string) => (kiosk ? undefined : href);
 	const row = $derived(detail.row);
 	const record = createQuery(() => deviceRecordQuery(deviceId));
 	const sites = createQuery(() => sitesQuery());
@@ -60,32 +68,34 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 
 <header class="device-header">
 	<div class="first">
-		<h1>{row.name}</h1>
+		<svelte:element this={heading} class="title">{row.name}</svelte:element>
 		<StatusBadge color={row.status.color} icon={row.status.icon} label={row.status.label} />
-		<div class="actions">
-			<button
-				type="button"
-				aria-expanded={stateOpen}
-				aria-controls="state-box"
-				onclick={() => {
-					stateOpen = !stateOpen;
-					stateSeen = true;
-				}}
-			>
-				{settable ? 'Set state' : 'State'}
-			</button>
-			{#if canSetState()}
-				<button type="button" disabled={rediscovery.busy} onclick={rediscovery.ask}>
-					Discover now
+		{#if !kiosk}
+			<div class="actions">
+				<button
+					type="button"
+					aria-expanded={stateOpen}
+					aria-controls={box}
+					onclick={() => {
+						stateOpen = !stateOpen;
+						stateSeen = true;
+					}}
+				>
+					{settable ? 'Set state' : 'State'}
 				</button>
-			{/if}
-			{#if canAnnotate()}
-				<a class="t-button" href="/devices/{deviceId}/edit" aria-label="Edit device">Edit</a>
-			{/if}
-			{#if row.source}
-				<SourceLink kind={row.form} hid={row.hid}>Open in {row.source}</SourceLink>
-			{/if}
-		</div>
+				{#if canSetState()}
+					<button type="button" disabled={rediscovery.busy} onclick={rediscovery.ask}>
+						Discover now
+					</button>
+				{/if}
+				{#if canAnnotate()}
+					<a class="t-button" href="/devices/{deviceId}/edit" aria-label="Edit device">Edit</a>
+				{/if}
+				{#if row.source}
+					<SourceLink kind={row.form} hid={row.hid}>Open in {row.source}</SourceLink>
+				{/if}
+			</div>
+		{/if}
 	</div>
 	<p class="second header-facts" data-testid="device-line">
 		{#if since}<b class="whole" data-testid="status-since">{since}</b>{/if}
@@ -97,24 +107,25 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 			class="whole place"
 			title={[row.site.value, row.region.value].filter(Boolean).join(', ') || null}
 		>
-			{#if siteId}<a href={devicesHref({ site: siteId })}>{row.site.text}</a>{:else}<ReadingText
+			{#if siteId}<a href={to(devicesHref({ site: siteId }))}>{row.site.text}</a>{:else}<ReadingText
 					reading={row.site}
 				/>{/if}
 			{#if row.region.value !== null}
-				({#if regionId}<a href={devicesHref({ region: regionId })}>{row.region.text}</a>{:else}{row
-						.region.text}{/if})
+				({#if regionId}<a href={to(devicesHref({ region: regionId }))}>
+						{row.region.text}
+					</a>{:else}{row.region.text}{/if})
 			{/if}
 		</span>
 		<span title={row.tags.join(', ') || null}>
 			tags
-			{#each row.tags as t (t)}<a class="tag" href={devicesHref({ search: t })}>
+			{#each row.tags as t (t)}<a class="tag" href={to(devicesHref({ search: t }))}>
 					{t}
 				</a>{:else}—{/each}
 		</span>
 		{#if comment}<span class="comment" title={comment}>comment: {comment}</span>{/if}
 	</p>
 </header>
-<div id="state-box" hidden={!stateOpen}>
+<div id={box} hidden={!stateOpen}>
 	{#if stateSeen}<DeviceState {deviceId} />{/if}
 </div>
 {#if canSetState()}<RediscoverPanel {rediscovery} line />{/if}
@@ -127,8 +138,9 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		gap: 0.1rem 0.8rem;
 		align-items: center;
 	}
-	h1 {
+	.title {
 		margin: 0;
+		font-size: 1.45rem;
 		overflow-wrap: anywhere;
 	}
 	.actions {

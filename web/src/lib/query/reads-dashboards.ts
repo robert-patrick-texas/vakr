@@ -70,15 +70,20 @@ export function viewInterval(data: DashboardView | undefined, overrideMs: number
  *
  * @param id - Dashboard UUID.
  * @param overrideMs - A kiosk refresh interval, or null for the dashboard's `refresh_s`.
+ * @param device - The device that a page for any device is open for, or null.
  * @returns Query options.
  */
-export function dashboardViewQuery(id: string, overrideMs: number | null = null) {
+export function dashboardViewQuery(
+	id: string,
+	overrideMs: number | null = null,
+	device: string | null = null
+) {
 	return {
-		queryKey: ['dashboard-view', id] as const,
+		queryKey: ['dashboard-view', id, device] as const,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/dashboards/{dashboard_uuid}/view', {
-					params: { path: { dashboard_uuid: id } }
+					params: { path: { dashboard_uuid: id }, query: { device } }
 				})
 			),
 		refetchInterval: (query: { state: { data: DashboardView | undefined } }) =>

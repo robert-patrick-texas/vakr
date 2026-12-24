@@ -19,19 +19,27 @@ Example: `<ErrorsChart view={graph} height={95} dropsHeight={85} />`
 		view: GraphView;
 		height?: number;
 		dropsHeight?: number;
+		/** Whose graph it is, where a page has several (E.63 #6). */
+		subject?: string;
 	}
 
-	const { view, height = 110, dropsHeight = 90 }: Props = $props();
+	const { view, height = 110, dropsHeight = 90, subject = '' }: Props = $props();
 	const DROPS = 'Dropped packets';
 	const parts = $derived(splitDrops(view));
 </script>
 
-<TimeSeriesChart view={parts.errors} {height} axis={view.series} name="Errors" />
+<TimeSeriesChart view={parts.errors} {height} axis={view.series} name="Errors" {subject} />
 {#if parts.drops}
 	<div data-graph="drops">
 		{#if parts.noDrops === null}
 			<h4>{DROPS}, {parts.drops.unit.display}</h4>
-			<TimeSeriesChart view={parts.drops} height={dropsHeight} axis={view.series} name={DROPS} />
+			<TimeSeriesChart
+				view={parts.drops}
+				height={dropsHeight}
+				axis={view.series}
+				name={DROPS}
+				{subject}
+			/>
 		{:else}
 			<p><b>{DROPS}:</b> no count in this window: {parts.noDrops}.</p>
 		{/if}

@@ -1,0 +1,87 @@
+<!--
+@component
+What a section of a custom page shows, by its kind (ADR-041; Appendix E.61 #4, E.63 #1).
+
+Each kind is drawn by the component of the standard page that has it. The notes of the answer always
+stand on top: they say why a section is empty, or what it leaves out. A kind that this release does not know
+says so.
+
+Example: `<SectionBody {view} number={0} cards={[]} />`
+-->
+<script lang="ts">
+	import type { InterfaceListRow, SectionView, WidgetView } from '#lib/api/types.ts';
+	import BandsSection from './BandsSection.svelte';
+	import DeviceSection from './DeviceSection.svelte';
+	import InterfaceGraphs from './InterfaceGraphs.svelte';
+	import { kindName } from './kinds.ts';
+	import ListSection from './ListSection.svelte';
+	import OverviewSection from './OverviewSection.svelte';
+	import { frameOf } from './page-frame.ts';
+	import PingSection from './PingSection.svelte';
+	import PlotSection from './PlotSection.svelte';
+	import SiteFacts from './SiteFacts.svelte';
+	import SiteGraphs from './SiteGraphs.svelte';
+	import TableSection from './TableSection.svelte';
+
+	interface Props {
+		view: WidgetView;
+		/** Its place on the page, from 0. */
+		number: number;
+		/** The pinned interfaces that get a graph card (UI-016). */
+		cards: InterfaceListRow[];
+	}
+
+	const { view, number, cards }: Props = $props();
+	const FIRST = ['pinned_interfaces', 'interface_selection', 'device_selection', 'ranking'];
+	const page = frameOf();
+	const device = $derived(page().device?.device_id ?? null);
+	const first = $derived(FIRST.includes(view.kind));
+</script>
+
+{#snippet noDevice()}<p class="muted">Choose a device at the top of the page.</p>{/snippet}
+
+{#snippet section(w: SectionView)}
+	{#each w.notes as note (note)}
+		<p class="notice t-message t-attention" role="note" data-testid="section-note">{note}.</p>
+	{/each}
+	{#if w.kind === 'note'}
+		<p class="note">{w.text}</p>
+	{:else if w.kind === 'devices'}
+		<PlotSection view={w} {number} />
+	{:else if w.kind === 'site_graphs'}
+		<SiteGraphs view={w} {number} />
+	{:else if w.kind === 'bands'}
+		<BandsSection view={w} {number} />
+	{:else if w.kind === 'interface_graphs'}
+		<InterfaceGraphs view={w} {number} />
+	{:else if ['interface_table', 'attention', 'wan_circuits', 'high_priority'].includes(w.kind)}
+		<TableSection view={w} {number} />
+	{:else if ['counts', 'events', 'health', 'browse'].includes(w.kind)}
+		<OverviewSection view={w} />
+	{:else if w.kind === 'site_facts'}
+		{#if w.site}<SiteFacts id={w.site.site_id} name={w.site.name} />{/if}
+	{:else if ['ping_strips', 'delay_graph', 'ping_graph', 'graph_numbers'].includes(w.kind)}
+		{#if device}
+			<PingSection view={w} {number} deviceId={device} />
+		{:else}{@render noDevice()}{/if}
+	{:else if w.kind === 'head' || w.kind === 'key_figures' || w.kind === 'facts' || w.kind === 'hardware' || w.kind === 'discovery'}
+		{#if device}<DeviceSection kind={w.kind} deviceId={device} />{:else}{@render noDevice()}{/if}
+	{:else}
+		<p data-testid="unknown-kind">This release does not know the section “{kindName(w.kind)}”.</p>
+	{/if}
+{/snippet}
+
+{#if first}
+	<ListSection view={view as Exclude<WidgetView, SectionView>} {cards} />
+{:else}
+	{@render section(view as SectionView)}
+{/if}
+
+<style>
+	/* A person's own words, with the lines and tabs that they typed. */
+	.note {
+		margin: 0;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+</style>

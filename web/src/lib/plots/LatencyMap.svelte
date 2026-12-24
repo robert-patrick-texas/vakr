@@ -1,0 +1,130 @@
+<!--
+@component
+The latency map: the collector in the centre, and each site at its delay (Appendix E.63 #14, #15,
+#17; MPOS-008, WEB-T09).
+
+Distance is latency, and it needs no coordinates. The angle is the place of the site by region and
+name, so two maps of the same devices have a site at the same angle. A site with several marks has a
+line through them. With `alone`, the map shows the devices of one site, each with its own name.
+
+Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="shadow" />`
+-->
+<script lang="ts">
+	import type { DelayRow } from '#lib/api/types.ts';
+	import { atPlaces } from './labels.ts';
+	import Mark from './Mark.svelte';
+	import { markState, placed, views } from './marks.ts';
+	import PlotFrame from './PlotFrame.svelte';
+	import { delayScale, placeLabels, pointsText, polar, type Label } from './scale.ts';
+	import Shadow from './Shadow.svelte';
+
+	interface Props {
+		rows: DelayRow[];
+		/** The one collector that this map is drawn from. */
+		collector: string;
+		/** Its place among all collectors, which gives its shape. */
+		place: number;
+		/** Its name. */
+		from: string;
+		size: number;
+		shadow: 'shadow' | 'trail' | 'off';
+		/** One site alone: its devices go all the way round. */
+		alone?: boolean;
+		/** Devices in trouble and all devices of a site, by its ID. */
+		trouble?: ReadonlyMap<string, readonly [number, number]>;
+	}
+
+	const {
+		rows,
+		collector,
+		place,
+		from,
+		size,
+		shadow,
+		alone = false,
+		trouble = new Map()
+	}: Props = $props();
+	const centre = $derived(size / 2);
+	const radius = $derived(size / 2 - 34);
+	const who = $derived([collector]);
+	/** Each site with its devices; one site alone gives each device a place of its own. */
+	const groups = $derived(atPlaces(rows, alone));
+	const scale = $derived(delayScale(rows.flatMap((r) => views(r, who).map((p) => placed(p) ?? 0))));
+	const sites = $derived(
+		groups.map(([key, devices], i) => {
+			const turn = (2 * Math.PI) / groups.length;
+			const marks = devices.flatMap((row, j) => {
+				const [p] = views(row, who);
+				if (!p) return [];
+				// The devices of a site stand beside each other, inside the site's own angle.
+				const beside = devices.length > 1 ? ((j + 0.5) / devices.length - 0.5) * turn * 0.72 : 0;
+				const angle = i * turn + beside;
+				const delay = placed(p);
+				const [x, y] = polar(centre, delay === null ? radius : scale.share(delay) * radius, angle);
+				return [{ row, p, angle, x, y, state: markState(p) }];
+			});
+			const [first] = devices;
+			const [bad = 0, all = 0] = trouble.get(key) ?? [];
+			const site = alone ? (first?.name ?? '') : (first?.site ?? 'No site');
+			return { key, marks, hot: marks.some((m) => m.p.stands_out) || bad > 0,
+				name: bad > 0 && !alone ? `${site} ${bad}/${all}` : site };
+		}) // prettier-ignore
+	);
+	const labels = $derived.by(() => {
+		const texts = sites.flatMap((s): (Label & { hot: boolean })[] => {
+			const [m] = s.marks;
+			if (!m) return [];
+			const right = m.x > centre;
+			return [{ key: s.key, x: m.x + (right ? 10 : -10), y: m.y + 4, text: s.name, hot: s.hot,
+				anchor: right ? 'start' : 'end' }]; // prettier-ignore
+		});
+		// What stands out has the first call on the room.
+		texts.sort((a, b) => Number(b.hot) - Number(a.hot));
+		const hot = new Set(texts.filter((t) => t.hot).map((t) => t.key));
+		return placeLabels(texts, size).map((l) => ({ ...l, hot: hot.has(l.key) }));
+	});
+</script>
+
+<PlotFrame
+	width={size}
+	height={size}
+	label="Latency map from {from}: {alone
+		? `${sites.length} devices of one site`
+		: `${rows.length} devices at ${sites.length} sites`}. Distance is delay. Arrow keys go from mark to mark."
+>
+	{#each scale.lines as ms (ms)}
+		<circle class="gridline" cx={centre} cy={centre} r={scale.share(ms) * radius} />
+		<text x={centre + 3} y={centre - scale.share(ms) * radius + 12}>{ms} ms</text>
+	{/each}
+	{#each sites as s (s.key)}
+		{#if s.marks.length > 1}
+			<polyline class="axis" points={pointsText(s.marks.map((m) => [m.x, m.y] as const))} />
+		{/if}
+		{#each s.marks as m (m.row.device_id)}
+			<Shadow
+				position={m.p}
+				mode={shadow}
+				{centre}
+				{radius}
+				angle={m.angle}
+				{scale}
+				collector={place}
+			/>
+		{/each}
+	{/each}
+	<circle class="centre" cx={centre} cy={centre} r="6" />
+	{#each sites as s (s.key)}
+		{#each s.marks as m (m.row.device_id)}
+			<Mark row={m.row} {who} collector={place} state={m.state} x={m.x} y={m.y} />
+		{/each}
+	{/each}
+	{#each labels as l (l.key)}
+		<text class={l.hot ? 'name' : 'quiet'} x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+	{/each}
+</PlotFrame>
+
+<style>
+	.centre {
+		fill: var(--ink);
+	}
+</style>

@@ -20,11 +20,14 @@ Example: `<OverviewPanels overview={data} />`
 	import StatusBadge from './StatusBadge.svelte';
 
 	interface Props {
-		overview: OverviewAnswer;
+		/** The answer, or the parts of it that `only` shows. */
+		overview: Pick<OverviewAnswer, 'devices' | 'events' | 'filters'>;
 		zone: string;
+		/** One panel alone, without its frame: a section of a custom page (E.63 #1). */
+		only?: 'counts' | 'events' | 'browse' | null;
 	}
 
-	const { overview, zone }: Props = $props();
+	const { overview, zone, only = null }: Props = $props();
 	const d = $derived(overview.devices);
 	const kiosk = inKiosk();
 	const FEEDS: Record<string, string> = {
@@ -37,8 +40,7 @@ Example: `<OverviewPanels overview={data} />`
 	};
 </script>
 
-<section class="card t-panel" aria-labelledby="summary-h">
-	<h2 id="summary-h">Device state</h2>
+{#snippet counts()}
 	<p class="row">
 		<Link href={devicesHref({ bucket: ['attention'] })}>
 			Attention: <strong>{d.counts.attention}</strong>
@@ -64,10 +66,9 @@ Example: `<OverviewPanels overview={data} />`
 		<Link href={devicesHref({ freshness: ['stale'] })}>{d.stale} stale</Link>,
 		<Link href={devicesHref({ freshness: ['never'] })}>{d.never} never observed</Link>.
 	</p>
-</section>
+{/snippet}
 
-<section class="card t-panel" aria-labelledby="events-h">
-	<h2 id="events-h">Recent events</h2>
+{#snippet events()}
 	{#each overview.events as feed (feed.kind)}
 		<h3>{FEEDS[feed.kind] ?? feed.kind} ({feed.total})</h3>
 		{#if !feed.available}
@@ -91,34 +92,53 @@ Example: `<OverviewPanels overview={data} />`
 			</ul>
 		{/if}
 	{/each}
-</section>
+{/snippet}
 
-{#if !kiosk}
-	<section class="card t-panel" aria-labelledby="filters-h">
-		<h2 id="filters-h">Quick filters</h2>
-		<p>
-			<a href="/wan">WAN circuits ({overview.filters.wan_circuits})</a> ·
-			<a href="/high-priority">High-priority interfaces</a>
+{#snippet browse()}
+	<p>
+		<a href="/wan">WAN circuits ({overview.filters.wan_circuits})</a> ·
+		<a href="/high-priority">High-priority interfaces</a>
+	</p>
+	{#if overview.filters.carriers.length > 0}
+		<h3>Carriers</h3>
+		<p class="row">
+			{#each overview.filters.carriers as c (c)}<a href={interfacesHref({ carrier: c })}>
+					{c}
+				</a>{/each}
 		</p>
-		{#if overview.filters.carriers.length > 0}
-			<h3>Carriers</h3>
+	{/if}
+	{#each [['Regions', 'region', overview.filters.regions], ['Sites', 'site', overview.filters.sites], ['Tags', 'tag', overview.filters.tags], ['Groups', 'group', overview.filters.groups]] as const as [title, key, list] (key)}
+		{#if list.length > 0}
+			<h3>{title}</h3>
 			<p class="row">
-				{#each overview.filters.carriers as c (c)}<a href={interfacesHref({ carrier: c })}>
-						{c}
-					</a>{/each}
+				{#each list as item (String(item[0]))}
+					<a href={devicesHref({ [key]: String(item[0]) })}>{String(item[1])}</a>
+				{/each}
 			</p>
 		{/if}
-		{#each [['Regions', 'region', overview.filters.regions], ['Sites', 'site', overview.filters.sites], ['Tags', 'tag', overview.filters.tags], ['Groups', 'group', overview.filters.groups]] as const as [title, key, list] (key)}
-			{#if list.length > 0}
-				<h3>{title}</h3>
-				<p class="row">
-					{#each list as item (String(item[0]))}
-						<a href={devicesHref({ [key]: String(item[0]) })}>{String(item[1])}</a>
-					{/each}
-				</p>
-			{/if}
-		{/each}
+	{/each}
+{/snippet}
+
+{#if only === 'counts'}{@render counts()}
+{:else if only === 'events'}{@render events()}
+{:else if only === 'browse'}{@render browse()}
+{:else}
+	<section class="card t-panel" aria-labelledby="summary-h">
+		<h2 id="summary-h">Device state</h2>
+		{@render counts()}
 	</section>
+
+	<section class="card t-panel" aria-labelledby="events-h">
+		<h2 id="events-h">Recent events</h2>
+		{@render events()}
+	</section>
+
+	{#if !kiosk}
+		<section class="card t-panel" aria-labelledby="filters-h">
+			<h2 id="filters-h">Quick filters</h2>
+			{@render browse()}
+		</section>
+	{/if}
 {/if}
 
 <style>

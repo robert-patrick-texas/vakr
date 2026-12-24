@@ -1,0 +1,79 @@
+<!--
+@component
+The device that a page for any device is open for: choose one, or go to the one before it or after it
+(ADR-041; Appendix E.61 #14, E.63; UI-004).
+
+The order is that of the names. Without a device the page offers the first one.
+
+Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
+-->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { createQuery } from '@tanstack/svelte-query';
+	import type { DashboardView } from '#lib/api/types.ts';
+	import Combobox from '#lib/components/Combobox.svelte';
+	import { deviceHref } from '#lib/links.ts';
+	import { searchQuery } from '#lib/query/reads-catalog.ts';
+
+	interface Props {
+		view: DashboardView;
+		/** The page's address for a device. */
+		to: (device: string) => string;
+	}
+
+	const { view, to }: Props = $props();
+	let term = $state('');
+	const found = createQuery(() => searchQuery(term));
+	const options = $derived(
+		(found.data?.hits ?? []).flatMap((h) =>
+			h.kind === 'device' && h.device_id
+				? [{ key: h.device_id, label: h.label, note: h.detail }]
+				: []
+		)
+	);
+	const open = (id: string) => void goto(to(id), { reset: false });
+</script>
+
+<nav class="bar" aria-label="Device of this page">
+	{#if view.device}
+		<span>
+			Device <b><a href={deviceHref(view.device.device_id)}>{view.device.name}</a></b>
+			{#if view.device.site}<span class="muted">{view.device.site}</span>{/if}
+		</span>
+	{:else}
+		<b>This page opens for one device. Choose it here.</b>
+	{/if}
+	<Combobox
+		label="Open for another device"
+		placeholder="Find a device"
+		{options}
+		none="No device fits."
+		onType={(text) => (term = text)}
+		onPick={open}
+	/>
+	{#if view.previous}
+		<a class="t-button" href={to(view.previous.device_id)} data-sveltekit-noscroll>
+			‹ Previous <span class="sr-only">device, {view.previous.name}</span>
+		</a>
+	{/if}
+	{#if view.next}
+		<a class="t-button" href={to(view.next.device_id)} data-sveltekit-noscroll>
+			{view.device ? 'Next' : 'First'}
+			<span class="sr-only">device, {view.next.name}</span> ›
+		</a>
+	{/if}
+</nav>
+
+<style>
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 0.8rem;
+		align-items: center;
+		margin: 0.2rem 0 0.4rem;
+		font-size: 0.93rem;
+	}
+	.t-button {
+		padding: 0.15rem 0.6rem;
+	}
+</style>

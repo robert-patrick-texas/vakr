@@ -1,0 +1,257 @@
+/**
+ * The data and the uPlot options of the ping graph: delay with its spread, jitter, and loss on a
+ * foot of its own, in three colours (Appendix E.63 #21; ICMP-009, MPOS-008).
+ *
+ * The delay and the jitter share the scale in milliseconds. The loss has its own scale, whose 0 to
+ * 100 percent take only the foot at the bottom of the plot, so a loss never hides the delay. The three
+ * differ by shape as well: a solid line in a band, a dotted line, and bars. Only `src/lib/charts/`
+ * imports uPlot (ADR-035 #10).
+ *
+ * @packageDocumentation
+ */
+import uPlot from 'uplot';
+import type { PositionLatency, Unit } from '#lib/api/types.ts';
+import { formatInstant } from '#lib/format/time.ts';
+import { latencyData } from './latency.ts';
+import { pageGraph } from './page-graph.ts';
+import { PLOT_LEFT } from './plot-area.ts';
+import { epoch, formatValue, shadedBands } from './series.ts';
+import {
+	bandHook,
+	timeAxis,
+	withAlpha,
+	zonedDate,
+	type ChartOptions,
+	type Palette
+} from './uplot-options.ts';
+
+type Column = (number | null | undefined)[];
+
+/** One collector's pings on one time axis, in the unit that the graph shows. */
+export interface PingData {
+	xs: number[];
+	delay: Column;
+	low: Column;
+	high: Column;
+	jitter: Column;
+	loss: Column;
+}
+
+/** Height of the foot that has the loss, and the space over it, in CSS pixels. */
+const FOOT = 22;
+const SPACE = 8;
+/** What the time axis and the edge at the top take of a graph's height. */
+const AROUND = 36;
+
+/**
+ * Lay out one collector's pings.
+ *
+ * Where the answer has single probes, the spread goes from the fastest to the slowest of a poll.
+ *
+ * @param position - The collector's entry.
+ * @param rtt - The unit of the delay and the jitter.
+ * @returns The columns, times ascending; a poll without a value stays without one.
+ */
+export function pingData(position: PositionLatency, rtt: Unit): PingData {
+	const base = latencyData(position, rtt);
+	const { xs, median: delay, loss, smoke } = base;
+	const single = position.smoke_mode === 'probes' && position.probes.length > 0;
+	const edge = (pick: (...rtts: number[]) => number) =>
+		smoke.map((rtts) => (rtts.length > 0 ? pick(...rtts) : null));
+	const jitter: Column = new Array<number | null | undefined>(xs.length);
+	const at = new Map(xs.map((x, i) => [x, i]));
+	for (const p of position.jitter.points) {
+		const i = at.get(epoch(p.t));
+		if (i !== undefined) jitter[i] = p.value === null ? null : p.value / rtt.divisor;
+	}
+	return {
+		xs,
+		delay,
+		low: single ? edge(Math.min) : base.low,
+		high: single ? edge(Math.max) : base.high,
+		jitter,
+		loss
+	};
+}
+
+/** What the options depend on. */
+export interface PingInput {
+	position: PositionLatency;
+	data: PingData;
+	rtt: Unit;
+	zone: string;
+	palette: Palette;
+	height: number;
+	span: [number, number];
+	/** Room at the right of the plot. */
+	right: number;
+}
+
+/**
+ * Word the delay with its spread.
+ *
+ * @param data - The columns.
+ * @param i - Index on the time axis.
+ * @param unit - Such as `ms`.
+ * @returns Such as `49.4 ms, 40.1 to 58.0`; `—` without a value.
+ */
+export function delayWords(data: PingData, i: number, unit: string): string {
+	const [delay, low, high] = [data.delay[i], data.low[i], data.high[i]];
+	const text = formatValue(delay, unit);
+	if (delay == null || low == null || high == null || low === high) return text;
+	return `${text}, ${formatValue(low, '').trim()} to ${formatValue(high, '').trim()}`;
+}
+
+/**
+ * The scale of the delay: its zero stands above the foot.
+ *
+ * @param highest - The highest value drawn.
+ * @param height - The graph's height, in CSS pixels.
+ * @returns The lowest and the highest value of the scale.
+ */
+export function delayRange(highest: number, height: number): [number, number] {
+	const top = highest * 1.1 || 1;
+	const plot = Math.max(height - AROUND, FOOT + SPACE + 10);
+	return [(-top * (FOOT + SPACE)) / (plot - FOOT - SPACE), top];
+}
+
+/**
+ * The scale of the loss: 100 percent is as high as the foot.
+ *
+ * @param height - The graph's height, in CSS pixels.
+ * @returns The lowest and the highest value of the scale.
+ */
+export function lossRange(height: number): [number, number] {
+	return [0, (100 * Math.max(height - AROUND, FOOT)) / FOOT];
+}
+
+/**
+ * Draw the line that parts the foot from the delay, and name the foot.
+ *
+ * @param palette - Colours.
+ * @returns A `draw` hook.
+ */
+function footHook(palette: Palette): (u: uPlot) => void {
+	return (u) => {
+		const { ctx, bbox } = u;
+		const y = Math.round(u.valToPos(0, 'y', true));
+		ctx.save();
+		ctx.strokeStyle = palette.muted;
+		ctx.lineWidth = devicePixelRatio;
+		ctx.beginPath();
+		ctx.moveTo(bbox.left, y);
+		ctx.lineTo(bbox.left + bbox.width, y);
+		ctx.stroke();
+		ctx.fillStyle = palette.muted;
+		ctx.font = `${Math.round(12 * devicePixelRatio)}px ${getComputedStyle(u.root).fontFamily}`;
+		ctx.textAlign = 'right';
+		ctx.textBaseline = 'bottom';
+		ctx.fillText('loss', bbox.left - 5 * devicePixelRatio, bbox.top + bbox.height);
+		ctx.restore();
+	};
+}
+
+/**
+ * The series: time, delay, the two edges of its spread, jitter, and loss.
+ *
+ * @param input - The chart's inputs.
+ * @returns uPlot series options, in the order of `pingColumns`.
+ */
+function pingSeries(input: PingInput): uPlot.Series[] {
+	const { data, palette, rtt, zone } = input;
+	const delay = palette.delay[0] ?? palette.muted;
+	const jitter = palette.delay[1] ?? palette.muted;
+	const edge: uPlot.Series = {
+		class: 'u-quiet',
+		stroke: withAlpha(delay, 0.35),
+		width: 1,
+		spanGaps: false,
+		points: { show: false }
+	};
+	return [
+		{
+			class: 'u-quiet',
+			value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone))
+		},
+		{
+			label: 'Delay',
+			stroke: delay,
+			width: 2,
+			spanGaps: false,
+			value: (_u, _v, _s, i) => (i === null ? '—' : delayWords(data, i, rtt.display))
+		},
+		{ ...edge, label: 'Lowest' },
+		{ ...edge, label: 'Highest' },
+		{
+			label: 'Jitter',
+			stroke: jitter,
+			dash: [2, 3],
+			width: 2,
+			spanGaps: false,
+			value: (_u, v) => formatValue(v, rtt.display)
+		},
+		{
+			label: 'Loss',
+			scale: 'loss',
+			stroke: palette.loss,
+			fill: palette.loss,
+			width: 1,
+			paths: uPlot.paths.bars?.({ size: [0.9, 10, 2] }),
+			points: { show: false },
+			value: (_u, v) => formatValue(v, '%')
+		}
+	];
+}
+
+/**
+ * The columns of the chart, in the order of its series.
+ *
+ * @param data - The pings.
+ * @returns uPlot's data.
+ */
+export function pingColumns(data: PingData): uPlot.AlignedData {
+	const { xs, delay, low, high, jitter, loss } = data;
+	return [xs, delay, low, high, jitter, loss] as uPlot.AlignedData;
+}
+
+/**
+ * Build the ping graph's options.
+ *
+ * @param input - The chart's inputs.
+ * @returns Options without width.
+ */
+export function pingOptions(input: PingInput): ChartOptions {
+	const { palette, zone, height } = input;
+	const common = pageGraph(input.span, input.right);
+	const delay = palette.delay[0] ?? palette.muted;
+	// The foot has no value of the delay: no line and no number stands there.
+	const above = (_u: uPlot, splits: number[]) => splits.map((v) => (v < 0 ? null : v));
+	return {
+		height,
+		tzDate: zonedDate(zone),
+		legend: { show: true, live: true },
+		padding: common.padding,
+		cursor: common.cursor,
+		scales: {
+			x: common.x,
+			y: { range: (_u, _min, max) => delayRange(max ?? 0, height) },
+			loss: { range: () => lossRange(height) }
+		},
+		axes: [
+			timeAxis(palette, zone),
+			{
+				stroke: palette.muted,
+				grid: { stroke: palette.grid, width: 1, filter: above },
+				filter: above,
+				size: PLOT_LEFT,
+				space: 24
+			}
+		],
+		series: pingSeries(input),
+		bands: [{ series: [3, 2], fill: withAlpha(delay, 0.22) }],
+		hooks: {
+			drawClear: [bandHook(shadedBands([input.position.loss]), palette)],
+			draw: [footHook(palette)]
+		}
+	};
+}

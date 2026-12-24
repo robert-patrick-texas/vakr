@@ -15,7 +15,9 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 	import { createQuery } from '@tanstack/svelte-query';
 	import { ApiFailure } from '#lib/api/errors.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
-	import DashboardWidgets from '#lib/dashboards/DashboardWidgets.svelte';
+	import PageBody from '#lib/dashboards/PageBody.svelte';
+	import { placedSections } from '#lib/dashboards/placed.ts';
+	import SectionGrid from '#lib/dashboards/SectionGrid.svelte';
 	import { dashboardViewQuery, viewInterval } from '#lib/query/reads-dashboards.ts';
 	import type { RotationPosition } from '#lib/state/kiosk.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -63,7 +65,9 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 	<PageStatus state={shown} label="Dashboard">
 		{#snippet children(d)}
 			{#if d.widgets.length === 0}<p>This dashboard has no widgets yet.</p>{/if}
-			<DashboardWidgets view={d} />
+			<PageBody view={d} stored range={{ preset: '24h' }}>
+				<SectionGrid sections={placedSections(d)} />
+			</PageBody>
 		{/snippet}
 	</PageStatus>
 {/if}

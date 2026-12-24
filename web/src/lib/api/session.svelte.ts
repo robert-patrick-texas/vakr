@@ -190,6 +190,16 @@ export function canAnnotate(): boolean {
 }
 
 /**
+ * Tell whether the signed-in user may make, change and delete custom pages (ADR-041, E.61 #17; the
+ * API checks again).
+ *
+ * @returns True for the operator and admin roles; false for a viewer and a kiosk display.
+ */
+export function canEditPages(): boolean {
+	return canSetState();
+}
+
+/**
  * Tell whether the signed-in user may set the number that orders interfaces (E.49 #11; the API
  * checks again).
  *

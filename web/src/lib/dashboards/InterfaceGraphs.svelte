@@ -1,0 +1,111 @@
+<!--
+@component
+The section "Interface graphs": a graph for each interface, all on one width and one time (Appendix
+E.61 #9, E.63 #3; UI-010, UI-016).
+
+Traffic, use of the capacity, or errors with the dropped packets under them. Each collector counts
+the same traffic, so the section shows one position at a time. A graph is read when it comes near
+the window.
+
+Example: `<InterfaceGraphs {view} number={4} />`
+-->
+<script lang="ts">
+	import type { InterfaceListRow, SectionView } from '#lib/api/types.ts';
+	import Link from '#lib/components/Link.svelte';
+	import { interfaceHref } from '#lib/links.ts';
+	import { perRequest } from '#lib/query/reads-sections.ts';
+	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
+	import CollectorSwitch from './CollectorSwitch.svelte';
+	import ErrorsGraph from './ErrorsGraph.svelte';
+	import Near from './Near.svelte';
+	import { frameOf } from './page-frame.ts';
+	import SectionPager from './SectionPager.svelte';
+	import { SectionChoice } from './section-choice.svelte.ts';
+	import TrafficGraph from './TrafficGraph.svelte';
+	import { GRAPH_HEIGHT, POINTS } from './window.ts';
+
+	interface Props {
+		view: SectionView;
+		number: number;
+	}
+
+	const { view, number }: Props = $props();
+	const page = frameOf();
+	const choice = new SectionChoice(
+		() => view,
+		() => number
+	);
+	const rows = $derived(choice.view.interfaces);
+	const groups = $derived(
+		groupsOf(
+			rows.map((r) => r.ref.interface_id),
+			perRequest(page().window)
+		)
+	);
+	const height = $derived(GRAPH_HEIGHT[view.height]);
+	const points = $derived(POINTS[view.width]);
+	const collector = $derived(choice.who[0] ?? null);
+	// The device is in the page's own head, on a page for one device.
+	const nameOf = (r: InterfaceListRow) =>
+		page().device ? r.ref.name : `${r.ref.device} ${r.ref.name}`;
+	const groupOf = (id: string) => groups.find((g) => g.includes(id)) ?? [id];
+</script>
+
+<div class="line">
+	<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+</div>
+{#each rows as r (r.ref.interface_id)}
+	{const id = $derived(r.ref.interface_id)}
+	<article class="one">
+		<p class="about">
+			<Link href={interfaceHref(id)}>{nameOf(r)}</Link>
+			{#if r.ref.alias}<span class="muted">{r.ref.alias}</span>{/if}
+		</p>
+		<Near height={height + 26}>
+			{#if view.look === 'errors'}
+				<ErrorsGraph {id} name={nameOf(r)} {collector} {points} {height} />
+			{:else}
+				<TrafficGraph
+					{id}
+					group={groupOf(id)}
+					name={view.look === 'use' ? 'Use' : 'Traffic'}
+					subject={nameOf(r)}
+					use={view.look === 'use'}
+					{collector}
+					{points}
+					{height}
+				/>
+			{/if}
+		</Near>
+	</article>
+{:else}
+	<p class="muted">No interface to draw.</p>
+{/each}
+<SectionPager
+	{choice}
+	shown={rows.length}
+	total={choice.view.total}
+	first={view.interfaces.length}
+	noun="interfaces"
+/>
+
+<style>
+	.line {
+		display: flex;
+		justify-content: flex-end;
+	}
+	.one {
+		margin-bottom: 0.4rem;
+	}
+	.about {
+		display: flex;
+		gap: 0 0.8rem;
+		margin: 0;
+		font-size: 0.93rem;
+	}
+	.about span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+</style>

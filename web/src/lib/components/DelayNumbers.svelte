@@ -10,7 +10,7 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import type { PositionLatency } from '#lib/api/types.ts';
+	import type { LatencyView, PositionLatency } from '#lib/api/types.ts';
 	import GraphDetails from '#lib/charts/GraphDetails.svelte';
 	import { formatInstant } from '#lib/format/time.ts';
 	import { reachabilityExportHref } from '#lib/links.ts';
@@ -21,10 +21,19 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 	interface Props {
 		deviceId: string;
 		params: GraphParams;
+		/** The collectors to tell of; every one when left out (E.61 #12). */
+		who?: readonly string[] | undefined;
+		/** The window is closed, and somebody else reads it: nothing is read anew here (E.63 #3). */
+		closed?: boolean;
 	}
 
-	const { deviceId, params }: Props = $props();
-	const query = createQuery(() => reachabilityQuery(deviceId, params));
+	const { deviceId, params, who, closed = false }: Props = $props();
+	const query = createQuery(() => ({
+		...reachabilityQuery(deviceId, params),
+		...(closed ? { staleTime: Infinity, refetchInterval: false as const } : {}),
+		select: (d: LatencyView) =>
+			who ? { ...d, positions: d.positions.filter((p) => who.includes(p.collector_id)) } : d
+	}));
 	const exports = $derived([
 		{ label: 'CSV', href: reachabilityExportHref(deviceId, 'csv', params) },
 		{ label: 'JSON', href: reachabilityExportHref(deviceId, 'json', params) }

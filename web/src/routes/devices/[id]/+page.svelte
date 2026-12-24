@@ -17,25 +17,24 @@ when, and when it last answered.
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { canSetState, masterZone } from '#lib/api/session.svelte.ts';
-	import type { DeviceAnswer, Reading } from '#lib/api/types.ts';
 	import { delayTimes, hasReading } from '#lib/charts/latency.ts';
 	import TimeBar from '#lib/charts/TimeBar.svelte';
 	import { lastAnswer } from '#lib/format/since.ts';
 	import { Rediscovery } from '#lib/operations/rediscovery.svelte.ts';
 	import { deviceQuery } from '#lib/query/reads.ts';
-	import { reviewsQuery } from '#lib/query/reads-catalog.ts';
 	import { reachabilityQuery } from '#lib/query/reads-history.ts';
 	import { keepChoice, keptChoice } from '#lib/state/choice.ts';
 	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
-	import { healthNotes, noteOf, pageState } from '#lib/state/page-state.ts';
+	import { healthNotes, pageState } from '#lib/state/page-state.ts';
 	import { query as qs } from '#lib/links.ts';
 	import DelayNumbers from '#lib/components/DelayNumbers.svelte';
 	import DeviceFacts from '#lib/components/DeviceFacts.svelte';
+	import DeviceFigures from '#lib/components/DeviceFigures.svelte';
 	import DeviceHardware from '#lib/components/DeviceHardware.svelte';
 	import DeviceHead from '#lib/components/DeviceHead.svelte';
 	import DeviceInterfaces from '#lib/components/DeviceInterfaces.svelte';
-	import FigureStrip, { type Figure } from '#lib/components/FigureStrip.svelte';
+	import IdentityReviewsPart from '#lib/components/IdentityReviewsPart.svelte';
 	import OpenPart from '#lib/components/OpenPart.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import ReachabilitySection from '#lib/components/ReachabilitySection.svelte';
@@ -69,8 +68,6 @@ when, and when it last answered.
 	setPageCursor();
 	const rediscovery = new Rediscovery(() => id, canSetState);
 	const query = createQuery(() => deviceQuery(id));
-	const reviews = createQuery(() => reviewsQuery(id, null));
-	const reviewsRead = $derived(pageState(reviews));
 	// The same request as the reachability section's (TanStack shares it): it names the zone.
 	const reach = createQuery(() => reachabilityQuery(id, params));
 	const zone = $derived(reach.data?.window.timezone ?? masterZone());
@@ -91,38 +88,6 @@ when, and when it last answered.
 	);
 
 	/**
-	 * The figures that a person reads first.
-	 *
-	 * @param d - The answer.
-	 * @returns Six figures, each from the API's own words.
-	 */
-	function figures(d: DeviceAnswer): Figure[] {
-		const { row } = d;
-		const fact = (label: string): Reading =>
-			(d.facts.find(([name]) => String(name) === label)?.[1] as Reading | undefined) ?? {
-				text: '—',
-				value: null,
-				reason: 'not in the answer',
-				stale: false
-			};
-		const from = row.collector.value === null ? '' : `from ${row.collector.text}`;
-		// The count comes from the inventory. Without a fresh SNMP answer it is the last one known.
-		const counted = row.freshness.value === 'fresh' && row.snmp.value === 'responding';
-		return [
-			{ name: 'Loss', reading: row.loss, note: from },
-			{ name: 'Delay, median', reading: row.latency, note: from },
-			{ name: 'Jitter', reading: fact('Jitter'), note: from },
-			{ name: 'SNMP', reading: row.snmp, note: `polled ${row.last_poll.text}` },
-			{ name: 'Agent up', reading: row.uptime, note: 'SNMP agent, not chassis' },
-			{
-				name: 'Interfaces up',
-				reading: { ...row.interfaces, stale: !counted },
-				note: counted ? 'active / total' : 'last known'
-			}
-		];
-	}
-
-	/**
 	 * Change the range or the interface view, keeping the rest of the URL.
 	 *
 	 * @param next - The new range, or `null` to keep it.
@@ -141,7 +106,7 @@ when, and when it last answered.
 	{#snippet children(d)}
 		<DeviceHead detail={d} deviceId={id} {rediscovery} {last} {zone} />
 		{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
-		<FigureStrip label="Newest figures" figures={figures(d)} />
+		<DeviceFigures detail={d} />
 
 		<section aria-label="Reachability">
 			<TimeBar {range} {zone} {times} lossAxis onChange={(r) => navigate(r, view)}>
@@ -180,25 +145,7 @@ when, and when it last answered.
 			</OpenPart>
 			<DeviceHardware deviceId={id} {zone} />
 			{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
-			<OpenPart
-				title="Identity reviews"
-				note={noteOf(reviewsRead, ({ items }) =>
-					items.length === 0 ? 'none open' : `${items.length} waiting for an admin`
-				)}
-			>
-				<PageStatus state={reviewsRead} label="Identity reviews">
-					{#snippet children({ items })}
-						{#if items.length === 0}
-							<p>No interface of this device waits for an identity decision.</p>
-						{:else}
-							<p>
-								{items.length} interface identity decision(s) wait for an admin.
-								<a href="/identity-reviews?device={id}">Open the reviews</a>
-							</p>
-						{/if}
-					{/snippet}
-				</PageStatus>
-			</OpenPart>
+			<IdentityReviewsPart deviceId={id} />
 		</div>
 	{/snippet}
 </PageStatus>

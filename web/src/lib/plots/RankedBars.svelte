@@ -1,0 +1,71 @@
+<!--
+@component
+Delay as bars, the highest first (Appendix E.63 #18; MPOS-008, WEB-T09).
+
+A bar is the delay now, one for each collector. The thick mark is the usual delay, and the thin line goes from
+the lowest to the highest of 24 hours. A bar far from its usual is amber, and its number has the sign ▲.
+A device that gives no answer has the words, and no bar.
+
+Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
+-->
+<script lang="ts">
+	import Bar from './Bar.svelte';
+	import Mark from './Mark.svelte';
+	import { markState, placed } from './marks.ts';
+	import PlotFrame from './PlotFrame.svelte';
+	import { lineText, QUARTERS, rankEnd, type Rank } from './ranks.ts';
+
+	interface Props {
+		ranks: Rank[];
+		who: string[];
+		order: string[];
+	}
+
+	const { ranks, who, order }: Props = $props();
+	const [W, LEFT, RIGHT] = [620, 168, 112];
+	const one = $derived(who.length < 2);
+	const line = $derived(one ? 19 : 8 + who.length * 10);
+	const thick = $derived(one ? 11 : 9);
+	const height = $derived(ranks.length * line + 22);
+	const end = $derived(rankEnd(ranks));
+	const x = $derived((ms: number) => LEFT + (Math.min(ms, end) / end) * (W - LEFT - RIGHT));
+	const short = (name: string) => (name.length > 25 ? `${name.slice(0, 24)}…` : name);
+</script>
+
+<PlotFrame
+	width={W}
+	{height}
+	label="Delay of {ranks.length}, the highest first. Arrow keys go from bar to bar."
+>
+	{#each QUARTERS as share (share)}
+		<line class="gridline" x1={x(end * share)} x2={x(end * share)} y1="0" y2={height - 20} />
+		<text x={x(end * share)} y={height - 5} text-anchor="middle">{lineText(end * share)}</text>
+	{/each}
+	{#each ranks as r, i (r.row.device_id)}
+		{const top = $derived(i * line)}
+		<Mark row={r.row} {who} state={r.far ? 'trouble' : 'well'}>
+			<rect class="hit" x="1" y={top} width={W - 2} height={line} />
+			<text class={r.far ? 'name' : 'quiet'} x={LEFT - 8} y={top + line / 2 + 4} text-anchor="end">
+				{short(r.name)}
+			</text>
+			{#each r.views as p, j (p.collector_id)}
+				{const at = $derived(top + (line - r.views.length * (thick + 1)) / 2 + j * (thick + 1))}
+				{#if placed(p) === null}
+					<text class="quiet" x={LEFT + 4} y={at + thick - 1}>
+						{markState(p) === 'none' ? '✖ no answer' : '? no reading'}
+					</text>
+				{:else}
+					<Bar position={p} place={order.indexOf(p.collector_id)} across {at} {thick} on={x} />
+				{/if}
+			{/each}
+			<text class="number" x={W - 2} y={top + line / 2 + 4} text-anchor="end">{r.text}</text>
+		</Mark>
+	{/each}
+</PlotFrame>
+
+<style>
+	.number {
+		font-size: 11px;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

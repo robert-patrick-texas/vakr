@@ -1,0 +1,128 @@
+<!--
+@component
+The section "Stacked bands": what one to four circuits carry together, and the volume of each in
+the window (Appendix E.63 #23, #24; E.60 #13; the owner, 2026-12-24).
+
+Inbound, outbound, both together, or three graphs on one scale. The table has the octets that the
+counters grew by, the share of each circuit, and the time that was not measured.
+
+Example: `<BandsSection {view} number={0} />`
+-->
+<script lang="ts">
+	import { createQueries } from '@tanstack/svelte-query';
+	import type { InterfaceListRow, SectionView } from '#lib/api/types.ts';
+	import { FLOW_WORDS, isMeasured, rateUnit, stackOf, type Flow } from '#lib/charts/bands.ts';
+	import StackedBands from '#lib/charts/StackedBands.svelte';
+	import PageStatus from '#lib/components/PageStatus.svelte';
+	import { perRequest, trafficsQuery } from '#lib/query/reads-sections.ts';
+	import { pageState } from '#lib/state/page-state.ts';
+	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
+	import BandsVolume from './BandsVolume.svelte';
+	import CollectorSwitch from './CollectorSwitch.svelte';
+	import { frameOf } from './page-frame.ts';
+	import { SectionChoice } from './section-choice.svelte.ts';
+	import { GRAPH_HEIGHT, isCounted, POINTS } from './window.ts';
+
+	interface Props {
+		view: SectionView;
+		number: number;
+	}
+
+	const { view, number }: Props = $props();
+	const FLOWS: Record<string, Flow[]> = {
+		inbound: ['in'],
+		outbound: ['out'],
+		together: ['both'],
+		three: ['in', 'out', 'both']
+	};
+	const page = frameOf();
+	const choice = new SectionChoice(
+		() => view,
+		() => number
+	);
+	const rows = $derived(view.interfaces);
+	const ids = $derived(rows.map((r) => r.ref.interface_id));
+	const collector = $derived(choice.who[0] ?? null);
+	const read = createQueries(() => ({
+		queries: groupsOf(ids, perRequest(page().window)).map((g) =>
+			trafficsQuery(g, page().window, POINTS[view.width], collector)
+		)
+	}));
+	const one = $derived(read[0]);
+	const views = $derived(read.flatMap((q) => q.data ?? []));
+	const shown = $derived(
+		pageState({
+			data: read.every((q) => q.data) ? views : undefined,
+			error: read.find((q) => q.error)?.error ?? null,
+			isPending: read.some((q) => q.isPending),
+			dataUpdatedAt: one?.dataUpdatedAt ?? 0
+		})
+	);
+
+	/**
+	 * Name a circuit so that no two of a stack read the same.
+	 *
+	 * @param r - Its row.
+	 * @returns The carrier with its circuit ID, else the interface.
+	 */
+	function nameOf(r: InterfaceListRow): string {
+		const circuit = [r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(' ');
+		return circuit || `${r.ref.device} ${r.ref.name}`;
+	}
+
+	const circuits = $derived(
+		rows.map((r) => ({
+			id: r.ref.interface_id,
+			name: nameOf(r),
+			view: views.find((v) => v.subject_id === r.ref.interface_id)
+		}))
+	);
+	const stacks = $derived(
+		(FLOWS[view.look] ?? ['in']).map((flow) => ({ flow, stack: stackOf(circuits, flow) }))
+	);
+	const top = $derived(Math.max(0, ...stacks.map((s) => s.stack.highest)));
+	const span = $derived(
+		[page().window.start, page().window.end].map((t) => Date.parse(t) / 1000) as [number, number]
+	);
+	const missing = $derived(circuits.filter((c) => !isMeasured(c.view)).map((c) => c.name));
+</script>
+
+{#if rows.length === 0}
+	<p class="muted">No circuit to draw.</p>
+{:else}
+	<div class="line">
+		<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+	</div>
+	<PageStatus state={shown} label="Traffic">
+		{#if missing.length > 0}
+			<p class="notice t-message t-attention" role="note">
+				Not measured in this window, so not in the sum: {missing.join(', ')}.
+			</p>
+		{/if}
+		{#if missing.length < circuits.length}
+			{#each stacks as { flow, stack } (flow)}
+				<StackedBands
+					{stack}
+					name={FLOW_WORDS[flow]}
+					{top}
+					unit={rateUnit(top)}
+					{span}
+					zone={page().zone}
+					height={GRAPH_HEIGHT[view.height]}
+				/>
+			{/each}
+		{/if}
+	</PageStatus>
+	{#if isCounted(page().window)}
+		<BandsVolume circuits={circuits.map(({ id, name }) => ({ id, name }))} {collector} />
+	{:else}
+		<p class="muted">The volume is counted for at most 90 days.</p>
+	{/if}
+{/if}
+
+<style>
+	.line {
+		display: flex;
+		justify-content: flex-end;
+	}
+</style>

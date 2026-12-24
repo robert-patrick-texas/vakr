@@ -22,7 +22,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { nearestSample, pageGraph } from './page-graph.ts';
-	import { PLOT_LEFT, PLOT_RIGHT, timeSpan } from './plot-area.ts';
+	import { PLOT_LEFT, timeSpan } from './plot-area.ts';
+	import { plotRoom } from './plot-room.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
@@ -39,6 +40,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		showReferences?: boolean;
 		/** The graph's name on the page's slider. */
 		name?: string;
+		/** Whose graph it is, where a page has several of one name. */
+		subject?: string;
 		/** Series whose times the time axis covers too: two graphs of one answer then line up. */
 		axis?: Series[];
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
@@ -52,10 +55,12 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		spark = false,
 		showReferences = false,
 		name = view.kind,
+		subject = '',
 		axis = [],
 		onpoint
 	}: Props = $props();
 	const page = pageCursor();
+	const room = plotRoom();
 	const onPage = $derived(page !== undefined && !compact && !spark);
 	let at = $state<number | null>(null);
 	const palette = $derived(readPalette());
@@ -69,7 +74,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
 		const top = refs.length > 0 ? Math.max(...refs.map((r) => r.value)) * 1.05 : null;
-		const common = onPage ? pageGraph(timeSpan(view.window), PLOT_RIGHT) : null;
+		const common = onPage ? pageGraph(timeSpan(view.window), room()) : null;
 		return {
 			height,
 			tzDate: zonedDate(zone),
@@ -152,7 +157,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	label={spark ? sparkText(view) : `${view.kind} graph of ${view.subject}`}
 	{readout}
 	{time}
-	{name}
+	name={[subject, name].filter(Boolean).join(', ')}
 	heading={onPage ? `${name}, ${units.join(', ')}` : undefined}
 	{compact}
 	{spark}

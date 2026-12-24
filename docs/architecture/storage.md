@@ -39,6 +39,7 @@ Repository behaviour every backend reproduces:
 - **Raw reads.** `read_raw` pages stored observations of one type for one subject, ordered by `(timestamp, observation_id)`. Its `total` is `None`, because counting raw telemetry is not bounded-cost.
 - **Current state.** `CurrentStateQuery` returns the latest observation not flagged `NOT_ATTEMPTED`, per collector, built with `vakr.domain.projections` so that age, freshness (E.3), and quality are computed the same way everywhere (DB-005).
 - **What changed.** `ChangeQuery` answers for many ports or devices in one call (E.56): the newest status record and SNMP answer of a page of ports; the last traffic of ports, by any collector; the status records of many ports in a window; which devices lost a poll, their runs of answers and losses, and when they stopped answering; and how many ping polls lost a probe. `ports/telemetry/change_marks.py` holds the rules that every backend shares.
+- **What is usual.** `UsualLatency` keeps the usual latency of each device at each collector (E.60): `refresh` works out the figures that are due from the rollups, and `figures` reads them for many devices. `recent` reads the last polls of many devices, and `extremes` and `paths` read the lowest and highest delay and the recent path from the native results. `VolumeQuery` counts octets from the stored counters, and from the rollups before the native horizon. `logic/usual.py` and `logic/volume.py` hold the rules that every backend shares.
 - **Rollups and retention.** `RollupRepository` stores `RollupBucket`s by identity, so re-running a job replaces buckets (RET-009). `RetentionManager.apply(now)` removes native data older than the policy allows. With rollups, it never removes data past `coverage_end()`, and it aligns the cutoff to a bucket boundary (E.10). The cutoff becomes the native horizon that series use.
 
 ### Capabilities
@@ -61,9 +62,11 @@ Backends declare their differences in `TelemetryCapabilities` instead of `if bac
 | `MetadataRegionsContract` | META-014 regions: round trips, paging, the name in its parent, a parent that exists, ownership and versions, the change counter; META-015 a site's name in its region, and its code |
 | `MetadataRulesContract` | DB-002 rollback, DB-003 stale versions, META-008 ownership and interface write paths, META-009 soft delete, IFID-005 history, SEC-018 audit |
 | `TelemetryWriteContract` | DB-004 round trips of every type, `None` values, quality, ordering; STORE-009 idempotency; STORE-010 rejected batches |
-| `TelemetrySeriesContract` | STORE-012 gaps and quality, API-006 point cap, STATE-004 per-collector series, DB-006 native/rollup boundary, rollup repository, retention |
+| `TelemetrySeriesContract` | STORE-012 gaps and quality, API-006 point cap, STATE-004 per-collector series, DB-006 native/rollup boundary, rollup repository, the buckets that got results late (E.60 #24), retention |
 | `TelemetryStateContract` | DB-005 latest valid evidence, freshness, ties, listings; OBS-001 collector health; DB-007 |
 | `ChangesContract` | E.56 what changed: a page of ports in one read, status records with the one before the window, runs of answers and losses that leave out what says nothing (MPOS-007), when a device stopped answering, counted polls (RET-008) |
+| `UsualContract`, `VolumesContract` | E.60 the usual latency per collector, which figures are due, ranges and paths with their gaps; octets exact over resets, wraps and gaps, and the measured time |
+| `ArrangementContract` | E.60 a site's order of devices beside the device records, and the versioned display settings (DB-003) |
 | `RollupSourceContract` | RET-004/006/009 rollup reads: slim interface samples, device evidence (cycles, poll schedule, SNMP restarts), keyset pages per subject and collector, the native horizon |
 
 The suites take their implementation from two fixtures:

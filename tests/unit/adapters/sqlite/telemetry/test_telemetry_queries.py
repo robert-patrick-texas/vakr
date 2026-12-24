@@ -14,8 +14,9 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/telemetry/test_telemetry_queries.py
 """
 
+import random
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,7 @@ from vakr.adapters.sqlite.telemetry.downsample import ladder_width
 from vakr.domain.enums import ObservationType, SeriesSource
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId, new_id
+from vakr.domain.observations import Observation
 from vakr.domain.paging import MAX_PAGE_LIMIT, PageRequest
 from vakr.domain.quality import Quality
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, TimeWindow
@@ -217,6 +219,90 @@ def test_state003_stale_subjects_keep_their_true_age(backend: SqliteTelemetry) -
     found = backend.current.interface_state(iface, col, now=now)
     assert found is not None
     assert found.effective_interval_s == 60  # the poll is outside the 24 h lookback (E.21)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_e60_18_all_states_at_once_across_staging_and_day_tables(
+    backend: SqliteTelemetry, seed: int
+) -> None:
+    """E.60 #18, STATE-003, DB-005: the same states as one by one, wherever the newest row is.
+
+    Args:
+        backend: The backend.
+        seed: Seed of the random polls: few times, so that many are equal.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    rnd = random.Random(seed)  # noqa: S311 - test data, not a secret
+    devices, cols = [s.device().id for _ in range(25)], [new_id(CollectorId) for _ in range(2)]
+
+    def polls(times: list[datetime], share: float) -> list[Observation]:
+        """Make polls of some devices at some of the times, a few of them not attempted.
+
+        Args:
+            times: The times to choose from.
+            share: The share of the devices that has any.
+
+        Returns:
+            list[Observation]: The records.
+
+        Raises:
+            None
+        """
+        out: list[Observation] = []
+        for device in rnd.sample(devices, round(share * len(devices))):
+            for make in (s.icmp, s.snmp, s.poll):
+                for _ in range(rnd.randrange(4)):
+                    skipped = Quality.NOT_ATTEMPTED if rnd.random() < 0.3 else Quality.NONE
+                    out.append(make(device, rnd.choice(cols), rnd.choice(times), quality=skipped))
+        return out
+
+    for day in (0, 1, 2):
+        write(backend, polls([at(day, 12), at(day, 13)], 0.5))
+    backend.maintain(at(3))
+    write(backend, polls([at(3, 0, 5), at(3, 0, 6)], 0.4))
+    now = at(3, 1)
+    for col in cols:
+        alone = [backend.current.device_state(d, col, now=now) for d in sorted(devices, key=str)]
+        together = backend.current.all_device_states(col, now=now, limit=100)
+        assert list(together) == [state for state in alone if state is not None]
+        assert together
+
+
+def test_e60_3_the_last_readings_across_staging_and_day_tables(backend: SqliteTelemetry) -> None:
+    """E.60 #3: a device polled each minute ends in staging; one polled each hour goes on behind it.
+
+    Args:
+        backend: The backend.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    col = new_id(CollectorId)
+    often, hourly, gone = (s.device().id for _ in range(3))
+    polls = {often: [at(2, 23, 57 + n) for n in range(3)] + [at(3, 0, n) for n in range(4)],
+             hourly: [at(2, 21, 10), at(2, 22, 10), at(2, 23, 10), at(3, 0, 1)],
+             gone: [at(1, 23, 50), at(2, 0, 10)]}  # fmt: skip
+    split = at(3)
+    write(backend, [s.icmp(d, col, t) for d, times in polls.items() for t in times if t < split])
+    backend.maintain(split)
+    write(backend, [s.icmp(d, col, t) for d, times in polls.items() for t in times if t >= split])
+    since = {often: at(3, 0, 0), hourly: at(2, 21, 30), gone: at(1, 23, 0)}
+    found = backend.usual.recent(col, since, most=3)
+    assert {d: [p.at for p in pings] for d, pings in found.items()} == {
+        often: [at(3, 0, 3), at(3, 0, 2), at(3, 0, 1)],
+        hourly: [at(3, 0, 1), at(2, 23, 10), at(2, 22, 10)],
+        gone: [at(2, 0, 10), at(1, 23, 50)],
+    }
+    short = backend.usual.recent(col, {hourly: at(2, 23, 30), often: at(2, 23, 0)}, most=5)
+    assert [len(short[d]) for d in (hourly, often)] == [1, 5]
 
 
 def test_raw_reads_merge_collectors_in_timestamp_and_id_order(backend: SqliteTelemetry) -> None:

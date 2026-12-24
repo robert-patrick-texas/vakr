@@ -108,6 +108,19 @@ BATCH_MAX_SPAN = timedelta(days=7)
 """Each series of a request for several graphs has at most a graph card's 120 points
 (E.31), and the range is at most 7 days (E.52): what a row's small graph needs."""
 
+DEVICES_PER_REQUEST = 24
+"""Devices one request for several reachability graphs names at most (E.60)."""
+
+GRID_POINTS = 300
+"""Most points of each series on a shared time grid (E.60)."""
+
+GRID_LEAST_STEP_S = 120
+"""The finest step of a shared grid, in seconds: twice the default interval, so that a poll
+that comes a little late never leaves an empty step that reads as a gap (E.60)."""
+
+VOLUME_MAX_SPAN = timedelta(days=90)
+"""Longest window whose volume one request counts (E.60)."""
+
 TIMELINE_MAX_SPAN = timedelta(days=7)
 TIMELINE_MAX_OBSERVATIONS = 10_080
 """A state timeline reads at most 7 days and 10,080 samples (7 days at 60 s)."""

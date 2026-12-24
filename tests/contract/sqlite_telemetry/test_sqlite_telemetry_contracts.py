@@ -19,6 +19,7 @@ from tests.contract.contract_telemetry_history import TelemetryHistoryContract
 from tests.contract.contract_telemetry_series import TelemetrySeriesContract
 from tests.contract.contract_telemetry_state import TelemetryStateContract
 from tests.contract.contract_telemetry_write import TelemetryWriteContract
+from tests.contract.contract_usual import UsualContract, VolumesContract
 
 
 class TestSqliteTelemetryWrite(TelemetryWriteContract):
@@ -55,3 +56,11 @@ class TestSqliteInterfaceStatus(InterfaceStatusContract):
 
 class TestSqliteChanges(ChangesContract):
     """E.56: what changed, on a SQLite telemetry file."""
+
+
+class TestSqliteUsual(UsualContract):
+    """E.60: the usual latency, on SQLite."""
+
+
+class TestSqliteVolumes(VolumesContract):
+    """E.60: the volume of interfaces, on SQLite."""

@@ -29,7 +29,12 @@ from vakr.domain.ids import BatchId, CollectorId
 from vakr.domain.observations import CollectorHealthObservation, Observation
 from vakr.domain.series import Metric, TimeWindow
 from vakr.domain.state import RollupBucket
-from vakr.ports.telemetry.results import RetentionPolicy, RetentionReport, WriteResult
+from vakr.ports.telemetry.results import (
+    LateBucket,
+    RetentionPolicy,
+    RetentionReport,
+    WriteResult,
+)
 
 
 class ObservationWriter(Protocol):
@@ -58,6 +63,10 @@ class RollupRepository(Protocol):
     """Fixed-width rollup buckets (10.5); usable only when ``capabilities.rollups``.
 
     Backends without rollups raise ``NotImplementedError`` from every method.
+
+    ``ObservationWriter`` marks a bucket as late (E.60 #24) when it stores a ping, an
+    interface sample or a poll record of it more than ``ROLLUP_SETTLE`` after the
+    observation's time, in the same transaction. A write that stores nothing new marks none.
     """
 
     def write(self, buckets: Sequence[RollupBucket]) -> int:
@@ -112,6 +121,37 @@ class RollupRepository(Protocol):
 
         Raises:
             NotImplementedError: If the backend has no rollups.
+        """
+        ...
+
+    def late(self, window: TimeWindow, *, limit: int) -> tuple[LateBucket, ...]:
+        """Return the marked buckets that start in a window, oldest first.
+
+        Args:
+            window: The window; a bucket behind the native horizon is left out.
+            limit: Most buckets.
+
+        Returns:
+            tuple[LateBucket, ...]: The buckets.
+
+        Raises:
+            NotImplementedError: If the backend has no rollups.
+            StorageError: If the store cannot be read.
+        """
+        ...
+
+    def rolled(self, bucket: LateBucket) -> None:
+        """Forget a mark, unless a later write marked the bucket again.
+
+        Args:
+            bucket: The mark, as read before the bucket was rolled up.
+
+        Returns:
+            None
+
+        Raises:
+            NotImplementedError: If the backend has no rollups.
+            StorageError: If the store cannot be written.
         """
         ...
 

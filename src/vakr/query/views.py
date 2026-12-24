@@ -147,6 +147,8 @@ class DeviceRow:
         observed_model: The model that vakr recognizes from the catalog, by name and PID;
             "—" with the reason when none fits, never hirdir's (E.49 #1).
         observed_catalog_entry_hid: That model's catalog entry, else ``None``.
+        place: Its number in our order of its site's devices, if any (E.60).
+        key_device: It is a key device of its site (E.60).
     """
 
     device_id: DeviceId
@@ -180,6 +182,8 @@ class DeviceRow:
     observed_serial_number: Reading | None = None
     observed_model: Reading | None = None
     observed_catalog_entry_hid: UUID | None = None
+    place: int | None = None
+    key_device: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -20,6 +20,10 @@ Example:
 from types import TracebackType
 
 from vakr.adapters.sqlite.metadata import specs_catalog as catalog
+from vakr.adapters.sqlite.metadata.arrangement import (
+    SqliteDisplayRepository,
+    SqlitePlaceRepository,
+)
 from vakr.adapters.sqlite.metadata.audit import SqliteAuditRepository
 from vakr.adapters.sqlite.metadata.dashboards import SqliteDashboardRepository
 from vakr.adapters.sqlite.metadata.devices import SqliteDeviceRepository
@@ -73,6 +77,8 @@ class SqliteUnitOfWork:
         inventory_values: Object-set values, their reads and history (ADR-038).
         model_catalog: The copy of the model catalog (ADR-038 phase 1b).
         keywords: Description keywords that admins keep (E.48).
+        places: Our order of the devices at a site (E.60).
+        display: The display settings (E.60).
     """
 
     def __init__(self, pool: ConnectionPool, gate: WriterGate) -> None:
@@ -116,6 +122,8 @@ class SqliteUnitOfWork:
         self.inventory_values = SqliteInventoryValueRepository(self._tx)
         self.model_catalog = SqliteModelCatalogRepository(self._tx)
         self.keywords = SqliteKeywordRepository(self._tx)
+        self.places = SqlitePlaceRepository(self._tx)
+        self.display = SqliteDisplayRepository(self._tx)
 
     def change_counter(self) -> int:
         """Return the metadata change counter; see ``MetadataUnitOfWork``.

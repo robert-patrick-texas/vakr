@@ -15,6 +15,7 @@ Example:
     False
 """
 
+from vakr.ports.metadata.arrangement import DisplayRepository, PlaceRepository
 from vakr.ports.metadata.dashboards import DashboardRepository
 from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilter, NoFilter
 from vakr.ports.metadata.inventory_values import InventoryValueRepository
@@ -46,6 +47,7 @@ __all__ = [
     "DashboardRepository",
     "DeviceFilter",
     "DeviceRepository",
+    "DisplayRepository",
     "EntityRepository",
     "GroupRepository",
     "IdentityReviewRepository",
@@ -62,6 +64,7 @@ __all__ = [
     "NoFilter",
     "OperationFilter",
     "OperationRepository",
+    "PlaceRepository",
     "PolicyRepository",
     "RegionRepository",
     "ReviewFilter",

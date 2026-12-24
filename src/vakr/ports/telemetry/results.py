@@ -137,6 +137,19 @@ class RetentionPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class LateBucket:
+    """A 15-minute bucket that got results after they were due, perhaps after its rollup.
+
+    Attributes:
+        start: Its start (UTC).
+        writes: How many writes brought such results: a new one makes it another record.
+    """
+
+    start: datetime
+    writes: int
+
+
+@dataclass(frozen=True, slots=True)
 class RetentionReport:
     """What one retention pass removed (DB-009, RET-007).
 

@@ -53,6 +53,12 @@ LEVELS = {
     ("GET", "/api/v1/device-lookup"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/interfaces"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/history/reachability"): VIEW,
+    ("GET", "/api/v1/devices/history/reachability"): VIEW,  # E.60
+    ("GET", "/api/v1/latency"): VIEW,  # E.60
+    ("GET", "/api/v1/settings/display"): VIEW,  # E.60: everybody reads it
+    ("PATCH", "/api/v1/settings/display"): ADMIN,  # E.60
+    ("GET", "/api/v1/site-summaries"): VIEW,  # E.60
+    ("POST", "/api/v1/sites/{site_uuid}/devices/order"): STATE,  # E.60, SET_ORDER
     ("POST", "/api/v1/devices/{device_uuid}/rediscovery"): STATE,  # E.48
     ("POST", "/api/v1/devices/rediscovery"): STATE,  # E.48
     ("GET", "/api/v1/devices/{device_uuid}/record"): VIEW,
@@ -77,6 +83,7 @@ LEVELS = {
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/errors"): VIEW,
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/utilization"): VIEW,
     ("GET", "/api/v1/interfaces/history/traffic"): VIEW,  # DASH-001, E.52
+    ("GET", "/api/v1/interfaces/history/volume"): VIEW,  # E.60
     ("GET", "/api/v1/interfaces/{interface_uuid}/identity-history"): VIEW,
     ("POST", "/api/v1/interfaces/{interface_uuid}/identity-resolution"): ADMIN,
     ("GET", "/api/v1/interfaces/{interface_uuid}/annotation"): VIEW,
@@ -155,6 +162,9 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/devices/{device_uuid}/interfaces/tier": {"interfaces": [str(uuid.uuid4())],
                                                           "tier": "ignored"},
         "/api/v1/devices/{device_uuid}/interfaces/order": {"interfaces": {str(uuid.uuid4()): 1}},
+        "/api/v1/settings/display": {"version": 1},
+        "/api/v1/sites/{site_uuid}/devices/order": {
+            "devices": {(one := str(uuid.uuid4())): 1}, "seen": {one: None}},
         }  # fmt: skip
 OWN_SESSION = ("/api/v1/auth/logout", "/api/v1/auth/login", "/api/v1/auth/kiosk",
                "/api/v1/auth/kiosk/forget")  # fmt: skip

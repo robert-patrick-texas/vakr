@@ -25,6 +25,7 @@ from datetime import datetime
 from typing import cast
 from uuid import UUID
 
+from vakr.adapters.sqlite.telemetry.device_states import STATE_FAMILIES, all_states, state_of
 from vakr.adapters.sqlite.telemetry.keys import find_key, find_uuid
 from vakr.adapters.sqlite.telemetry.latest import (
     keyset_page,
@@ -38,13 +39,10 @@ from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.observations import (
     CollectorHealthObservation,
-    DevicePoll,
-    IcmpObservation,
     InterfaceObservation,
-    SnmpDeviceObservation,
 )
 from vakr.domain.paging import Page, PageRequest
-from vakr.domain.projections import build_device_state, build_interface_state
+from vakr.domain.projections import build_interface_state
 from vakr.domain.state import CurrentDeviceState, CurrentInterfaceState
 from vakr.domain.timestamps import require_utc
 
@@ -109,16 +107,30 @@ class SqliteCurrentStateQuery:
                                                                      collector_id)  # fmt: skip
         if d is None or c is None:
             return None
-        found = {}
-        for family, evidence in (("obs_icmp", True), ("obs_snmp", True), ("obs_poll", False)):
-            row = newest(conn, family, d, c, evidence=evidence)
-            found[family] = None if row is None else decoder(conn, keys, family)(row)
-        return build_device_state(
-            device_id, collector_id, now=now,
-            icmp=cast(IcmpObservation | None, found["obs_icmp"]),
-            snmp=cast(SnmpDeviceObservation | None, found["obs_snmp"]),
-            poll=cast(DevicePoll | None, found["obs_poll"]),
-        )  # fmt: skip
+        rows = {family: newest(conn, family, d, c, evidence=evidence)
+                for family, evidence in STATE_FAMILIES}  # fmt: skip
+        return state_of(conn, keys, (device_id, collector_id), now, rows)
+
+    def all_device_states(
+        self, collector_id: CollectorId, *, now: datetime, limit: int
+    ) -> tuple[CurrentDeviceState, ...]:
+        """Return the state of every device with one from one collector, by device ID.
+
+        Args:
+            collector_id: The collector.
+            now: Reference time (UTC).
+            limit: Most devices.
+
+        Returns:
+            tuple[CurrentDeviceState, ...]: The states.
+
+        Raises:
+            ValidationError: If ``now`` is not UTC.
+            StorageError: If the store cannot be read.
+        """
+        require_utc(now, "now")
+        with self._store.reading() as conn:
+            return all_states(conn, self._store.keys, collector_id, now, limit)
 
     def interface_state(
         self, interface_id: InterfaceId, collector_id: CollectorId, *, now: datetime

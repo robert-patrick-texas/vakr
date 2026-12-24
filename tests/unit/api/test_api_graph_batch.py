@@ -193,9 +193,9 @@ def test_dash001_the_service_refuses_no_interface_and_too_many() -> None:
     """
     fleet, _, iface = physical_fleet()
     service = history(fleet)
-    found = service.interface_graphs([iface.id] * 3, GraphKind.TRAFFIC, GraphRequest())
+    found = service.sets.graphs([iface.id] * 3, GraphKind.TRAFFIC, GraphRequest())
     assert [g.subject_id for g in found.graphs] == [iface.id]
     more = [new_id(InterfaceId) for _ in range(GRAPHS_PER_REQUEST)]
     for ids in ([], [iface.id, *more]):
         with pytest.raises(ValidationError):
-            service.interface_graphs(ids, GraphKind.TRAFFIC, GraphRequest())
+            service.sets.graphs(ids, GraphKind.TRAFFIC, GraphRequest())

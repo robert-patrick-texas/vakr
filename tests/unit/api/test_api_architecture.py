@@ -30,6 +30,7 @@ from vakr.api.settings import ApiSettings, api_problems, api_settings_from_confi
 from vakr.app.api.readonly import ReadOnlyTelemetry
 from vakr.config.cross_checks import first_problem
 from vakr.config.loader import EffectiveConfig
+from vakr.domain.ids import CollectorId, new_id
 from vakr.paths import InstallPaths
 
 SRC = Path(vakr.__file__).parent.parent
@@ -132,6 +133,9 @@ def test_6_2_the_api_view_of_telemetry_cannot_write() -> None:
         view.rollups.write(())
     with pytest.raises(PermissionError):
         view.retention.apply(None)
+    with pytest.raises(PermissionError):  # E.60: only the collector works out what is usual
+        view.usual.refresh(None)
+    assert view.usual.figures(new_id(CollectorId), []) == {}
     assert view.retention.policy is not None
     assert view.rollups.coverage_end() is None or view.rollups.coverage_end()
     assert view.capabilities is not None

@@ -28,13 +28,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from vakr.domain.paging import MAX_PAGE_LIMIT
-from vakr.domain.rollups import bucket_start
+from vakr.domain.rollups import ROLLUP_SETTLE, bucket_start
 from vakr.domain.timestamps import EPOCH, from_epoch_us
 from vakr.ingest import Ingester
 
 _LOG = logging.getLogger("vakr.app.collector.rollup_job")
 
-SETTLE = timedelta(minutes=10)
+SETTLE = ROLLUP_SETTLE
 """A bucket is complete once its end is more than this far in the past (E.10)."""
 
 MAX_BUCKETS_PER_PASS = 672
@@ -78,6 +78,7 @@ class RollupPass:
         frontier: Rollup coverage after the pass, or ``None``.
         complete_end: End of the newest complete bucket.
         stopped: ``caught_up``, ``bucket_limit``, or ``time_budget``.
+        late: Buckets among them that were rolled up again, for results that came late.
     """
 
     buckets: int
@@ -86,6 +87,7 @@ class RollupPass:
     frontier: datetime | None
     complete_end: datetime
     stopped: str
+    late: int = 0
 
 
 def complete_end(now: datetime, pending: datetime | None, settle: timedelta) -> datetime:
@@ -126,6 +128,13 @@ def log_pass(report: RollupPass) -> None:
             "nothing" if report.frontier is None else report.frontier.isoformat(),
             report.thin,
             extra={"event_id": "telemetry.rollups"},
+        )
+    if report.late:
+        _LOG.info(
+            "%d of these bucket(s) were rolled up again, because results came after their "
+            "first rollup, for example from the other position",
+            report.late,
+            extra={"event_id": "telemetry.rollups_late"},
         )
     if report.stopped != "caught_up" and report.frontier is not None:
         behind = (report.complete_end - report.frontier).total_seconds() / 3600

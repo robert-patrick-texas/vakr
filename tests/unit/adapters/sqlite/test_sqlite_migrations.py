@@ -127,8 +127,8 @@ def test_db007_schema_has_no_row_ids(tmp_path: Path) -> None:
     # 0006 adds replication_token; 0010 region and site_before_0010; 0018 the three of the
     # object-set store (inventory_read, inventory_value, inventory_change); 0019 the two of the
     # model catalog (catalog_vendor, catalog_entry); 0020 description_keyword (E.48);
-    # 0022 interface_transition (LIFE-006, E.51)
-    assert len(tables) == 30
+    # 0022 interface_transition (LIFE-006, E.51); 0024 site_device_order and display_setting (E.60)
+    assert len(tables) == 32
     assert all("WITHOUT ROWID" in str(sql) for _, sql in tables)
 
 

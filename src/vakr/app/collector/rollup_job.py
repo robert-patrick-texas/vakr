@@ -16,7 +16,11 @@ retention pass. Each pass:
    and re-running a bucket replaces it (RET-009, ROLL-T03);
 3. rolls buckets forward in time, a page of subjects at a time, stepping
    over stretches with no native data at all;
-4. stops after ``max_buckets`` buckets or ``budget_s`` seconds, whichever
+4. once the frontier has caught up, rolls the buckets up again that got
+   results late, the oldest first, such as those of the other position after
+   a break of the link (E.60 #24). A bucket behind the native horizon never
+   is, because its single results are partly gone;
+5. stops after ``max_buckets`` buckets or ``budget_s`` seconds, whichever
    comes first, so weeks of backlog after an upgrade drain over several
    passes without starving the collector (E.10).
 
@@ -69,6 +73,9 @@ from vakr.ingest import Ingester
 from vakr.ports.clock import Clock
 from vakr.ports.telemetry import RollupRepository, RollupSource
 from vakr.ports.telemetry.rollup_source import PollSlot
+
+_WIDTH = timedelta(seconds=ROLLUP_BUCKET_SECONDS)
+"""The reference bucket width, 15 minutes (E.10)."""
 
 
 class RollupJob:
@@ -137,24 +144,50 @@ class RollupJob:
             StorageError: If the database is unavailable.
         """
         require_utc(now, "now")
-        s, width = self._settings, timedelta(seconds=ROLLUP_BUCKET_SECONDS)
+        s = self._settings
         limit = complete_end(now, self._pending(), s.settle)
         start = self._resume(limit)
         deadline = self._monotonic() + s.budget_s
-        rolled = written = thin = 0
+        rolled = written = thin = late = 0
         stopped = "caught_up"
-        while start is not None and start + width <= limit:
+        while start is not None and start + _WIDTH <= limit:
             if rolled >= s.max_buckets or self._monotonic() >= deadline:
                 stopped = "bucket_limit" if rolled >= s.max_buckets else "time_budget"
                 break
-            buckets, thin_here = self._roll(start)
-            rolled += 1
-            if buckets:
-                written, thin = written + self._rollups.write(buckets), thin + thin_here
-                start += width
-            else:
-                start = self._next(start + width, limit)
-        return RollupPass(rolled, written, thin, self._rollups.coverage_end(), limit, stopped)
+            stored, thin_here = self._store(start)
+            rolled, written, thin = rolled + 1, written + stored, thin + thin_here
+            start = start + _WIDTH if stored else self._next(start + _WIDTH, limit)
+        frontier = self._rollups.coverage_end()
+        if stopped == "caught_up" and frontier is not None:
+            before = TimeWindow(EPOCH, frontier)
+            for mark in self._rollups.late(before, limit=s.max_buckets - rolled):
+                if self._monotonic() >= deadline:
+                    break
+                stored, thin_here = self._store(mark.start)
+                late, written, thin = late + 1, written + stored, thin + thin_here
+        return RollupPass(rolled + late, written, thin, frontier, limit, stopped, late)
+
+    def _store(self, start: datetime) -> tuple[int, int]:
+        """Roll one bucket up and store it, in place of what was stored.
+
+        The mark of a late bucket is read before its results are, and forgotten after its
+        rollup is stored. So results that come in between leave it marked.
+
+        Args:
+            start: The bucket start.
+
+        Returns:
+            tuple[int, int]: Metric buckets written, and how many subjects were thin.
+
+        Raises:
+            StorageError: If the database is unavailable.
+        """
+        marks = self._rollups.late(TimeWindow(start, start + _WIDTH), limit=1)
+        buckets, thin = self._roll(start)
+        written = self._rollups.write(buckets) if buckets else 0
+        for mark in marks:
+            self._rollups.rolled(mark)
+        return written, thin
 
     def _resume(self, limit: datetime) -> datetime | None:
         """Return the first bucket to roll up: at the frontier, else at the oldest data.
@@ -201,7 +234,7 @@ class RollupJob:
         Raises:
             StorageError: If the database is unavailable.
         """
-        span, window = (start, ROLLUP_BUCKET_SECONDS), TimeWindow(start, start + _width())
+        span, window = (start, ROLLUP_BUCKET_SECONDS), TimeWindow(start, start + _WIDTH)
         fallback = self._settings.fallback_interval_s()
         schedules: dict[tuple[UUID, UUID], PollSlot | None] = {}
         buckets: list[RollupBucket] = []
@@ -239,21 +272,6 @@ class RollupJob:
             if page.next_cursor is None:
                 return
             cursor = page.next_cursor
-
-
-def _width() -> timedelta:
-    """Return the reference bucket width.
-
-    Args:
-        None
-
-    Returns:
-        timedelta: 15 minutes (E.10).
-
-    Raises:
-        None
-    """
-    return timedelta(seconds=ROLLUP_BUCKET_SECONDS)
 
 
 def collector_job(parts: CollectorParts, clock: Clock, ingester: Ingester) -> RollupJob:

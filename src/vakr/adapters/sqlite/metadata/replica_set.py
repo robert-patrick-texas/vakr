@@ -40,6 +40,7 @@ TABLES: tuple[tuple[str, str], ...] = (
     ("dashboard", MIRROR), ("identity_review", UPSERT),
     ("inventory_read", MIRROR), ("inventory_value", MIRROR), ("inventory_change", MIRROR),
     ("catalog_vendor", MIRROR), ("catalog_entry", MIRROR), ("description_keyword", MIRROR),
+    ("site_device_order", MIRROR), ("display_setting", MIRROR),
 )  # fmt: skip
 """Replicated tables, parents first, and how each is applied."""
 UNIQUE_TEXTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {

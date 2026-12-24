@@ -22,6 +22,10 @@ Example:
 from types import TracebackType
 
 from vakr.adapters.memory import metadata_specs as specs
+from vakr.adapters.memory.metadata_arrangement import (
+    MemoryDisplayRepository,
+    MemoryPlaceRepository,
+)
 from vakr.adapters.memory.metadata_dashboards import MemoryDashboardRepository
 from vakr.adapters.memory.metadata_failures import MemoryLoginFailureRepository
 from vakr.adapters.memory.metadata_interfaces import (
@@ -70,6 +74,8 @@ class MemoryUnitOfWork:
         inventory_values: Object-set values, their reads and history (ADR-038).
         model_catalog: The copy of the model catalog (ADR-038 phase 1b).
         keywords: Description keywords that admins keep (E.48).
+        places: Our order of the devices at a site (E.60).
+        display: The display settings (E.60).
     """
 
     def __init__(self, store: MemoryMetadataStore) -> None:
@@ -109,6 +115,8 @@ class MemoryUnitOfWork:
         self.inventory_values = MemoryInventoryValueRepository(self._tx)
         self.model_catalog = MemoryModelCatalogRepository(self._tx)
         self.keywords = MemoryKeywordRepository(self._tx)
+        self.places = MemoryPlaceRepository(self._tx)
+        self.display = MemoryDisplayRepository(self._tx)
 
     def change_counter(self) -> int:
         """Return the metadata change counter; see ``MetadataUnitOfWork``.

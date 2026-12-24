@@ -6,19 +6,33 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-vakr reads, stores and shows the packets that a port dropped, beside its errors.
+The API says which devices are far from their usual latency, how much traffic a circuit carried, and which sites are in trouble. People can arrange the devices of a site in one order for everybody. vakr also reads, stores and shows the packets that a port dropped, beside its errors.
 
 ### New
 
+- **Latency against usual** (MPOS-008, Appendix E.60 decisions 1 to 9): `GET /api/v1/latency` compares each device's delay and jitter with the median of its last 14 days, for each collector apart. The last three polls count, so one slow poll makes no device stand out. It says which devices are far from usual, slower or faster, and gives the path of the last 5 hours of those that moved most. With fewer than 3 days of readings, the usual figure is "not known yet".
+- **Two display settings for the latency views** (SEC-006, Appendix E.60 decision 19): which moves count, and the most shadows. Everybody reads them, and an admin changes them.
+- **History of several devices on one time grid** (API-006, Appendix E.60 decisions 10 to 12): `GET /api/v1/devices/history/reachability` gives the pings of up to 24 devices. With `grid=true`, the traffic of several interfaces has the same steps, so the graphs line up.
+- **Traffic volume** (Appendix E.60 decisions 13 and 14): `GET /api/v1/interfaces/history/volume` counts the octets of up to 12 interfaces from their counters, and says how many minutes were not measured.
+- **Every site at a glance** (UI-008, Appendix E.60 decisions 15 to 18): `GET /api/v1/site-summaries` gives each site's devices by state and by kind, and names those in trouble.
+- **Our order of a site's devices** (UI-005, Appendix E.60 decisions 20 to 23): operators and admins give the devices of a site numbers and mark the key devices. The device list puts the worst first, then the key devices, the numbers and the names. A change that rests on an old order is refused.
 - **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. An interface's page has a small graph of them under its errors, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
 - **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last columns, with the reason when a count is missing.
 
+### Changed
+
+- **Lists of many devices answer much faster** (STATE-001, Appendix E.60 decision 18). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.8 s now. With 100 devices it is a little faster too.
+
 ### Fixed
 
+- **Results that the other position sends late count in the summaries** (RET-004, MPOS-004, Appendix E.60 decision 24). After a break of the link of more than 10 minutes, this node stored the other one's results, but its 15-minute summaries never counted them. The graphs of older days then had holes. The hourly pass now summarises those quarter-hours again. A hole from before the update stays.
 - **An error counter that goes back no longer reads as billions of errors on a fast port** (RATE-003, RATE-005, Appendix E.57 decision 17). On a port above about 500 Mb/s, a counter that was cleared on the device looked like a counter that had passed its end. The graph and the ranking then showed up to 4.29 billion errors. Now that one poll has no rates, as on a slower port. A false peak in the history stays until its retention ends.
 
 ### Additional Notes
 
+- **Metadata migration `0024_site_order.sql`** adds two empty tables (Appendix E.60 decisions 19 and 20). No device changes.
+- **Telemetry migration `0007_latency_usual.sql`** adds two tables (Appendix E.60 decisions 9 and 24). It takes milliseconds, and a rollback needs nothing.
+- **The first usual figures come within minutes of the update,** from the rollups that vakr already has (Appendix E.60 decision 9).
 - **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds. A rollback needs no step from you, but it loses the dropped packets of up to about 17 minutes: the older release does not know the columns when it moves the newest samples. Their traffic and errors stay.
 - **Two positions:** a node on the older release goes on copying from an updated one (MPOS-004, Appendix E.57 decision 12). What it copies before its own update has no drops in its copy.
 - **A poll asks for two more objects of each port that is up** (Appendix E.57 decision 5). A device that reports `ifCounterDiscontinuityTime` gets as many requests as before. One without it gets up to half as many again in the second stage of a poll.

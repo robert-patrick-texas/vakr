@@ -137,7 +137,7 @@ async def devices(
         scope: Place, tag, group, circuit, operator, admin-state, or ``hid`` filter, if any.
         filters: Bucket, retired, freshness, and collector filters.
         search: Substring of name, address, site, or tag.
-        sort: ``status`` (7.7), ``name``, ``site``, or ``age``.
+        sort: ``status`` (7.7), ``name``, ``site``, ``age``, or ``ours`` (E.60).
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.
 

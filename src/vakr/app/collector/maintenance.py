@@ -13,7 +13,7 @@ the store in shape:
   Retention never expires native rows that no rollup covers (ROLL-T04),
   so it runs even when the rollup pass fails.
 
-``CollectorService`` builds the real jobs (``rollup_job.collector_job``,
+``CollectorService`` builds the real jobs (``usual_job.hourly_jobs``,
 ``ranking_projector.collector_projector``); ``NoRollups``, which computes
 nothing and so keeps every native row, is the default only for callers
 that pass no job, and without a projector rankings scan native data.

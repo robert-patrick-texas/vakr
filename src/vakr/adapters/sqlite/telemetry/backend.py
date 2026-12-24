@@ -36,6 +36,8 @@ from vakr.adapters.sqlite.telemetry.state import (
 )
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.tuning import MAX_BATCH_ROWS
+from vakr.adapters.sqlite.telemetry.usual import SqliteUsualLatency
+from vakr.adapters.sqlite.telemetry.volumes import SqliteVolumeQuery
 from vakr.adapters.sqlite.telemetry.writer import SqliteObservationWriter
 from vakr.ports.telemetry import TelemetryBackend, TelemetryBackendFactory
 from vakr.ports.telemetry.results import TelemetryCapabilities
@@ -62,6 +64,8 @@ class SqliteTelemetry:
         ranking_projection: Exact per-bucket ranking partials (E.28, ``ProjectionBackend``).
         acceptance: Lean reads for the acceptance reports (E.35, ``AcceptanceBackend``).
         changes: What changed: links, reachability, lost polls (E.56, ``ChangeBackend``).
+        usual: The usual latency of each device (E.60, ``UsualBackend``).
+        volumes: Octets of interfaces over a window (E.60, ``VolumeBackend``).
     """
 
     def __init__(self, store: SqliteTelemetryStore) -> None:
@@ -89,6 +93,8 @@ class SqliteTelemetry:
         self.ranking_projection = SqliteRankingProjection(store)
         self.acceptance = SqliteAcceptanceQuery(store)
         self.changes = SqliteChangeQuery(store)
+        self.usual = SqliteUsualLatency(store)
+        self.volumes = SqliteVolumeQuery(store)
 
     def maintain(self, now: datetime) -> MaintenanceReport:
         """Move staged rows older than ``now - MOVE_LAG`` and truncate the WAL.

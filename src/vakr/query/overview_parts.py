@@ -32,15 +32,14 @@ from vakr.query.overview_views import DeviceSummary, FilterOptions, StateCount
 from vakr.query.views import DeviceRow
 
 
-def summary(rows: list[DeviceRow], truncated: bool) -> DeviceSummary:
-    """Count devices per bucket, per status label, and per freshness.
+def state_counts(rows: Iterable[DeviceRow]) -> tuple[StateCount, ...]:
+    """Count devices per status label, the most severe first.
 
     Args:
-        rows: Every device row (retired excluded).
-        truncated: Whether the inventory read was cut short.
+        rows: Device rows.
 
     Returns:
-        DeviceSummary: The counts.
+        tuple[StateCount, ...]: One count for each label shown.
 
     Raises:
         None
@@ -55,16 +54,31 @@ def summary(rows: list[DeviceRow], truncated: bool) -> DeviceSummary:
         )
         for r in rows
     )
-    by_status = tuple(
+    return tuple(
         StateCount(label, bucket, color, icon, n)
         for (_, label, bucket, color, icon), n in sorted(labels.items())
     )
+
+
+def summary(rows: list[DeviceRow], truncated: bool) -> DeviceSummary:
+    """Count devices per bucket, per status label, and per freshness.
+
+    Args:
+        rows: Every device row (retired excluded).
+        truncated: Whether the inventory read was cut short.
+
+    Returns:
+        DeviceSummary: The counts.
+
+    Raises:
+        None
+    """
     fresh = sum(1 for r in rows if r.freshness.value == "fresh")
     never = sum(1 for r in rows if r.observed_at is None)
     return DeviceSummary(
         len(rows),
         bucket_counts(rows),
-        by_status,
+        state_counts(rows),
         fresh,
         len(rows) - fresh - never,
         never,

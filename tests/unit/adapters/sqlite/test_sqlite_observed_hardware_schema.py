@@ -80,7 +80,8 @@ def test_mig002_observed_hardware_keeps_every_device_and_runs_once(tmp_path: Pat
 
     assert [m.name for m in applied] == ["observed_hardware", "model_catalog",
                                          "description_keywords", "operation_cancelled",
-                                         "lifecycle_transitions", "rule_interest"]  # fmt: skip
+                                         "lifecycle_transitions", "rule_interest",
+                                         "site_order"]  # fmt: skip
     assert again == ()
     assert raw_rows(db, DEVICES) == before
     assert len(before) == 2

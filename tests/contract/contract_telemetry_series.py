@@ -12,7 +12,7 @@ Example:
     $ uv run pytest tests/contract -k TelemetrySeries
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -25,6 +25,7 @@ from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, SeriesResolution, TimeWindow
 from vakr.domain.state import RollupBucket
 from vakr.ports.telemetry import TelemetryBackendFactory
+from vakr.ports.telemetry.results import LateBucket
 
 HOUR = timedelta(hours=1)
 BUCKET = timedelta(seconds=ROLLUP_BUCKET_SECONDS)
@@ -280,6 +281,45 @@ class TelemetrySeriesContract:
         assert backend.rollups.coverage_end() == s.T0 + 2 * BUCKET
         with pytest.raises(ValidationError):
             backend.rollups.read(iface, col, Metric.IN_BPS, window, limit=0)
+
+    def test_e60_24_a_write_marks_the_buckets_of_late_results(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.60 #24: old results mark their bucket, new ones and repeated ones don't; one is kept.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        backend, dev, col = telemetry_factory(), s.device().id, new_id(CollectorId)
+        whole = TimeWindow(s.T0 - HOUR, datetime.now(UTC) + HOUR)
+        if not backend.capabilities.rollups:
+            with pytest.raises(NotImplementedError):
+                backend.rollups.late(whole, limit=9)
+            return
+        minute = timedelta(minutes=1)
+        old = [s.icmp(dev, col, s.T0), s.icmp(dev, col, s.T0 + minute),
+               s.sample(dev, new_id(InterfaceId), col, s.T0 + 2 * BUCKET),
+               s.poll(dev, col, s.T0 + 3 * BUCKET),
+               s.snmp(dev, col, s.T0 + 5 * BUCKET)]  # fmt: skip
+        backend.writer.write_batch(new_id(BatchId), old)
+        backend.writer.write_batch(new_id(BatchId), old)  # a replay stores nothing
+        backend.writer.write_batch(new_id(BatchId), [s.icmp(dev, col, datetime.now(UTC))])
+        marks = backend.rollups.late(whole, limit=9)
+        assert marks == tuple(LateBucket(s.T0 + n * BUCKET, 1) for n in (0, 2, 3))
+        assert backend.rollups.late(whole, limit=2) == marks[:2]
+        assert backend.rollups.late(TimeWindow(s.T0 + BUCKET, s.T0 + 3 * BUCKET), limit=9) == (
+            marks[1],)  # fmt: skip
+        backend.writer.write_batch(new_id(BatchId), [s.icmp(dev, col, s.T0 + 2 * minute)])
+        for mark in marks[:2]:
+            backend.rollups.rolled(mark)  # the first one got more in the meantime
+        assert telemetry_factory().rollups.late(whole, limit=9) == (
+            LateBucket(s.T0, 2), marks[2])  # fmt: skip
 
     def test_retention_follows_policy(self, telemetry_factory: TelemetryBackendFactory) -> None:
         """RET-007, E.10: native expires by policy, and never ahead of rollup coverage.

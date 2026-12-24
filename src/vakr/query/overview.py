@@ -26,24 +26,24 @@ Example:
     (0, [True, True, True, True, True, False])
 """
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
-from uuid import UUID
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import replace
 
 from vakr.domain.enums import AdminState
-from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
-from vakr.domain.inventory import Device
+from vakr.domain.ids import DeviceId
 from vakr.ingest.incidents import LossIncident
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
-from vakr.query.catalog_scope import InterfaceScope, operated_by
+from vakr.query.delays import DelayQueries
+from vakr.query.device_order import ordered
+from vakr.query.device_scope import DeviceScope, Judged, Selection
 from vakr.query.event_read import EventRead
 from vakr.query.hardware_rows import of_model
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
-from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
+from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators
 from vakr.query.overview_events import events
 from vakr.query.overview_parts import filter_options, summary
 from vakr.query.overview_views import OverviewView
@@ -51,101 +51,11 @@ from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries
 from vakr.query.settings import QuerySettings
-from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
-from vakr.query.views import DeviceListView, DeviceRow, Reading
+from vakr.query.site_boards import SiteBoards
+from vakr.query.snapshot import read_inventory, read_telemetry
+from vakr.query.views import DeviceListView, Reading
 
 type IncidentReader = Callable[[], Sequence[LossIncident]]
-
-
-@dataclass(frozen=True, slots=True)
-class DeviceScope:
-    """Which devices to browse (UI-009); ``None`` fields do not filter.
-
-    Attributes:
-        site_id: Only devices at this site.
-        region_id: Only devices at a site in this region or in a region inside it.
-        tag_id: Only devices with this tag.
-        group_id: Only devices in this group.
-        carrier: Only devices with an interface of this carrier (case-insensitive).
-        enterprise_circuit_id: Only devices with an interface of this circuit, compared
-            whole (case-insensitive); with a carrier, the same interface has both.
-        admin_state: Only devices in this admin state.
-        hid: Only the device with this key in hirdir (META-016).
-        operator: Only devices that this operator runs (case-insensitive).
-        circuit_hid: Only devices with an interface of this circuit in hirdir.
-        model: Only devices whose recognized model is this catalog entry (E.49 #2).
-    """
-
-    site_id: SiteId | None = None
-    region_id: RegionId | None = None
-    tag_id: TagId | None = None
-    group_id: GroupId | None = None
-    carrier: str | None = None
-    admin_state: AdminState | None = None
-    enterprise_circuit_id: str | None = None
-    hid: UUID | None = None
-    operator: str | None = None
-    circuit_hid: UUID | None = None
-    model: UUID | None = None
-
-    def circuits(self) -> InterfaceScope | None:
-        """Return the filter that one of a device's interfaces must pass.
-
-        Args:
-            None
-
-        Returns:
-            InterfaceScope | None: ``None`` when no circuit filter is set.
-
-        Raises:
-            None
-        """
-        if not (self.carrier or self.enterprise_circuit_id or self.circuit_hid):
-            return None
-        return InterfaceScope(
-            carrier=self.carrier,
-            enterprise_circuit_id=self.enterprise_circuit_id,
-            circuit_hid=self.circuit_hid,
-        )
-
-    def matches(self, device: Device, sites: frozenset[SiteId] | None) -> bool:
-        """Tell whether a device is in scope, apart from its circuits.
-
-        Args:
-            device: The device.
-            sites: The sites in scope (``CatalogIndex.sites_at``), or ``None`` for any and none.
-
-        Returns:
-            bool: True when every set filter of the device itself matches.
-
-        Raises:
-            None
-        """
-        return (
-            (sites is None or device.site_id in sites)
-            and (self.tag_id is None or self.tag_id in device.tags)
-            and (self.group_id is None or self.group_id in device.groups)
-            and (self.admin_state is None or device.admin_state is self.admin_state)
-            and (self.hid is None or device.hid == self.hid)
-            and operated_by(device, self.operator)
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class _Judged:
-    """Every device judged once, with what was read to judge them.
-
-    Attributes:
-        rows: Device rows in inventory order.
-        view: An empty list view carrying counts, health, and truncation.
-        inv: The inventory read.
-        snap: The telemetry snapshot read.
-    """
-
-    rows: list[DeviceRow]
-    view: DeviceListView
-    inv: Inventory
-    snap: TelemetrySnapshot
 
 
 class OverviewQueries(StatusQueries):
@@ -186,27 +96,36 @@ class OverviewQueries(StatusQueries):
             metadata, telemetry, self._settings, self._clock, self._index
         )
         self.catalog = CatalogQueries(metadata, telemetry, self._settings, self._clock, self._index)
+        self.delays = DelayQueries(self.select, metadata, telemetry)  # E.60
+        self.boards = SiteBoards(self.select, self._dated, metadata, self._catalog)  # E.60
 
-    def _judge(self, include_retired: bool = False) -> _Judged:
+    def _judge(self, include_retired: bool = False, *, count: bool = True,
+               only: Collection[DeviceId] | None = None) -> Judged:  # fmt: skip
         """Judge every device once, with the health and truncation around the list.
 
         Args:
             include_retired: Also judge retired devices.
+            count: Also count interfaces, and read each device's last lifecycle change.
+            only: Judge just these devices, as if there were no other.
 
         Returns:
-            _Judged: Rows, an empty list view carrying health, inventory, and snapshot.
+            Judged: Rows, an empty list view carrying health, inventory, and snapshot.
 
         Raises:
             StorageError: If the metadata store cannot be read.
         """
         now = self._clock.now_utc()
         with self._metadata() as uow:
-            inv = read_inventory(uow, self._settings, include_retired=include_retired, count=True)
-        snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings)
-        rows = [self._row(d, inv, snap, now)[0] for d in inv.devices]
+            inv = read_inventory(uow, self._settings, include_retired=include_retired, count=count)
+        if only is not None:
+            inv = replace(inv, devices=tuple(d for d in inv.devices if d.id in only))
+        snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings,
+                              None if only is None else [d.id for d in inv.devices])  # fmt: skip
+        judged = [self._row(d, inv, snap, now) for d in inv.devices]
+        rows, seen = [row for row, _ in judged], {row.device_id: s for row, s in judged}
         view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
                               self._health(inv, snap, now), operators(inv.devices))  # fmt: skip
-        return _Judged(rows, view, inv, snap)
+        return Judged(rows, view, inv, snap, dict(seen))
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:
         """Return the overview dashboard (12.2).
@@ -246,25 +165,28 @@ class OverviewQueries(StatusQueries):
             generated_at=view.generated_at,
         )
 
-    def browse(
-        self, scope: DeviceScope, request: DeviceListRequest | None = None
-    ) -> DeviceListView:
-        """Return the device list filtered by place, tag, group, carrier, or state (UI-009).
+    def select(
+        self, scope: DeviceScope | None, request: DeviceListRequest, *, count: bool = False,
+        only: Collection[DeviceId] | None = None,
+    ) -> Selection:  # fmt: skip
+        """Judge every device once, and keep those that a scope and a request take.
 
         Args:
-            scope: The grouping filter.
-            request: Search, buckets, sort, and page, as for ``device_list``.
+            scope: The grouping filter; ``None`` takes every device.
+            request: Search, buckets, freshness and collector; its sort and page are not used.
+            count: Also read what the device list alone needs (``_judge``).
+            only: Judge just these devices; a scope and a request take from them.
 
         Returns:
-            DeviceListView: The filtered, ordered page with counts and health.
+            Selection: The devices, and everything that was read.
 
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        request = request or DeviceListRequest()
+        scope = scope or DeviceScope()
         ended = request.include_retired or scope.admin_state is AdminState.RETIRED
-        include = ended or scope.hid is not None
-        judged = self._judge(include_retired=include)
+        judged = self._judge(include_retired=ended or scope.hid is not None, count=count,
+                             only=only)  # fmt: skip
         index = self._index.get()
         wanted = scope.circuits()
         on_circuit = {
@@ -283,7 +205,27 @@ class OverviewQueries(StatusQueries):
             chosen = of_model(self._metadata, chosen, scope.model, self._catalog)
         if scope.hid is not None and not ended:  # a key may have been a retired device's before
             chosen = [r for r in chosen if r.admin_state is not AdminState.RETIRED] or chosen
-        listed = ordered(chosen, request.sort, judged.inv.last_changes)
+        return Selection(judged, chosen)
+
+    def browse(
+        self, scope: DeviceScope, request: DeviceListRequest | None = None
+    ) -> DeviceListView:
+        """Return the device list filtered by place, tag, group, carrier, or state (UI-009).
+
+        Args:
+            scope: The grouping filter.
+            request: Search, buckets, sort, and page, as for ``device_list``.
+
+        Returns:
+            DeviceListView: The filtered, ordered page with counts and health.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        request = request or DeviceListRequest()
+        chosen = self.select(scope, request, count=True)
+        judged = chosen.judged
+        listed = ordered(chosen.rows, request.sort, judged.inv.last_changes)
         page = listed[request.offset : request.offset + request.limit]
         return replace(
             judged.view,

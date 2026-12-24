@@ -165,6 +165,28 @@ class CurrentStateQuery(Protocol):
         """
         ...
 
+    def all_device_states(
+        self, collector_id: CollectorId, *, now: datetime, limit: int
+    ) -> tuple[CurrentDeviceState, ...]:
+        """Return the state of every device with one from one collector, by device ID (E.60 #18).
+
+        Each state is the one that ``device_state`` gives. A backend reads them together, so
+        that a list of thousands of devices does not look for each of them alone.
+
+        Args:
+            collector_id: The collector.
+            now: Reference time (UTC).
+            limit: Most devices; the first ones by ID when there are more.
+
+        Returns:
+            tuple[CurrentDeviceState, ...]: The states.
+
+        Raises:
+            ValidationError: If ``now`` is not UTC.
+            StorageError: If the store cannot be read.
+        """
+        ...
+
     def device_states(
         self, collector_id: CollectorId, page: PageRequest, *, now: datetime
     ) -> Page[CurrentDeviceState]:

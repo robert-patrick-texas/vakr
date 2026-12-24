@@ -33,7 +33,8 @@ from vakr.inventory.export_render import export_csv
 from vakr.inventory.source.bundle import read_bundle
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query import DeviceListRequest
-from vakr.query.overview import DeviceScope, OverviewQueries
+from vakr.query.device_scope import DeviceScope
+from vakr.query.overview import OverviewQueries
 from vakr.query.settings import QuerySettings
 
 C9300_24P = UUID("0193a8e2-6c1f-7a10-8b2c-3d4e5f000042")

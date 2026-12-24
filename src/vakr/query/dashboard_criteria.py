@@ -26,7 +26,7 @@ from vakr.domain.dashboard_widgets import DeviceCriteria, InterfaceCriteria
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.dashboard_views import CriteriaView
-from vakr.query.overview import DeviceScope
+from vakr.query.device_scope import DeviceScope
 
 _INTEREST = {"high": "high priority", "primary": "primary", "secondary": "other interfaces"}
 

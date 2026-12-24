@@ -7,6 +7,7 @@ The short version:
 - Every hour the collector rolls up each complete quarter-hour, then runs the retention pass.
 - **Native data is removed only after a rollup covers it.** If rollups fall behind, native data stays (the disk grows) and nothing is lost.
 - After the first upgrade to a release with rollups, the job works through the backlog in bounded steps of at most two minutes each hour. A few weeks of data takes a few hours.
+- After each rollup pass the collector works out the usual latency of each device from the rollups ([usual latency](#the-usual-latency)).
 - `vakr check health` warns when rollups are more than 3 hours behind. It reports CRITICAL when native data older than its retention is still waiting for a rollup.
 - Every 15 minutes the collector also projects the newest complete quarter-hours for long rankings, so 24-hour rankings answer within 2 seconds with exact values ([ranking projection](#ranking-projection)).
 
@@ -30,11 +31,21 @@ The quality flags of every member sample are kept as well. Two cases are worth k
 
 Interface values are stored at float32 precision (about 7 significant digits); ICMP values exactly. Rollups do not keep probe totals, SNMP success and failure counts, or the exact time of an outage or restart inside the quarter-hour; [ADR-021 amendment 6](../adr/ADR-021-compact-sqlite-telemetry.md#amendment-6-what-the-rollup-rows-cannot-hold-yet-2026-10-20-m4-rollup-job) explains why and what a later schema would add.
 
+## The usual latency
+
+The API compares each device's latency now with what is usual for it (`GET /api/v1/latency`, [E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices)). Usual is the median of the last 14 days of quarter-hours, for the delay and for the jitter, at each collector apart. So one bad hour changes nothing, and a line that moves to a new level counts as usual after a week. With readings in fewer than 72 hours (3 days) the figure is "not known yet". A device is far from usual, or shaky, by the median of its last three polls, so one slow poll says nothing.
+
+The collector works the figures out after each hourly rollup pass, the oldest first. One figure takes about 8 ms, and a pass starts no more work after 30 seconds, so with thousands of devices one pass may not take all of them. It then logs `telemetry.usual_behind`, and the next pass goes on where it stopped. When the rollup pass fails, the figures wait for the next one, and the pages use the last ones.
+
 ## When native data expires
 
 The hourly retention pass removes native data older than `telemetry.native_retention_days` (30), **but never past the rollup frontier**: the end of the newest quarter-hour the rollup job has finished for every subject. Until rollups cover a quarter-hour, its native data stays, whatever its age. Rollups older than `telemetry.rollup_retention_days` (400) are removed the same way.
 
 A quarter-hour is complete, and so ready for its rollup, once it ended more than 10 minutes ago. While the spool still holds observations that could not be stored yet (for example after a database outage), the job also waits until 10 minutes before the oldest of them, so a quarter-hour is never summarised before its data has arrived.
+
+### Results that come late
+
+With [two positions](two-positions.md), a node also stores what the other position measured. When the link was down, those results come hours or days later, after their quarter-hours were summarised. A new node that copies the history of the other has the same case. The write that stores a result more than 10 minutes after its time marks its quarter-hour, and the next hourly pass summarises that quarter-hour again ([E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices), decision 24). New quarter-hours go first. The late ones follow, the oldest first, within the same bounds: about two days of them in each pass at the MVP workload. A quarter-hour whose single results have begun to expire is not summarised again.
 
 ## After an upgrade: the backlog
 
@@ -48,6 +59,7 @@ The collector logs each pass:
 |---|---|
 | `telemetry.rollups` | How many quarter-hours a pass rolled up, the new frontier, and how many subject rows held fewer samples than scheduled (incomplete buckets, RET-009). |
 | `telemetry.rollups_behind` | The pass stopped at its bounds; how many hours of complete data remain. The next pass continues. |
+| `telemetry.rollups_late` | How many quarter-hours the pass summarised again, because results came after their first summary. |
 | `telemetry.retention_failed` | The rollup or retention pass failed. It runs again an hour later, and no data is lost. |
 
 ## The `rollups` health check

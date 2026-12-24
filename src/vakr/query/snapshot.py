@@ -3,7 +3,7 @@
 A device list needs every device at once: its order depends on computed
 status, which no store can sort by. So a refresh reads inventory in
 bounded pages (E.29 ``max_devices``), the current state of each collector
-(``CurrentStateQuery.device_states``), each collector's latest health, and,
+(``CurrentStateQuery.all_device_states``), each collector's latest health, and,
 only for devices whose ``sysUpTime`` is shorter than the restart window,
 their recent SNMP history to find when the restart was detected (E.2 row 9).
 
@@ -25,7 +25,7 @@ Example:
     (False, 'no telemetry database yet')
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
@@ -38,6 +38,7 @@ from vakr.domain.observations import CollectorHealthObservation, SnmpDeviceObser
 from vakr.domain.paging import MAX_PAGE_LIMIT, Page, PageRequest
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.series import TimeWindow
+from vakr.domain.site_order import DevicePlace
 from vakr.domain.state import CurrentDeviceState
 from vakr.ports.metadata import DeviceFilter, InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
@@ -87,6 +88,7 @@ class Inventory:
         interface_counts: ``(active, total)`` non-retired interfaces per device.
         counts_truncated: True when interfaces were too many to count.
         last_changes: Each device's newest lifecycle transition, for the 7.7 order (TUI-002).
+        places: Each device's place in our order of a site's devices (E.60).
     """
 
     devices: tuple[Device, ...]
@@ -98,6 +100,7 @@ class Inventory:
     interface_counts: dict[DeviceId, tuple[int, int]] = field(default_factory=dict)
     counts_truncated: bool = False
     last_changes: dict[DeviceId, datetime] = field(default_factory=dict)
+    places: dict[DeviceId, DevicePlace] = field(default_factory=dict)
 
 
 def read_inventory(
@@ -155,6 +158,7 @@ def read_inventory(
         counts,
         counts_truncated,
         changes,
+        {p.device_id: p for p in uow.places.list_all(limit=limits.max_sites)},
     )
 
 
@@ -244,7 +248,7 @@ def read_telemetry(
     collectors: tuple[Collector, ...],
     now: datetime,
     settings: QuerySettings,
-    only: DeviceId | None = None,
+    only: Collection[DeviceId] | None = None,
 ) -> TelemetrySnapshot:
     """Read the current state of every collector, or record why it could not be read.
 
@@ -253,7 +257,7 @@ def read_telemetry(
         collectors: Collectors to read.
         now: Reference time (UTC).
         settings: Bounds and restart window.
-        only: Read just this device (the detail view), if given.
+        only: Read just these devices, each by itself: for a few, such as a page names.
 
     Returns:
         TelemetrySnapshot: States, health, and restart times.
@@ -270,13 +274,11 @@ def read_telemetry(
             if (health := backend.collector_health.latest(c.id)) is not None:
                 snap.health[c.id] = health
             if only is not None:
-                one = backend.current.device_state(only, c.id, now=now)
-                found = [one] if one is not None else []
+                each = (backend.current.device_state(i, c.id, now=now) for i in only)
+                found = tuple(state for state in each if state is not None)
             else:
-                found, _ = pages(
-                    lambda p, cid=c.id: backend.current.device_states(cid, p, now=now),
-                    settings.limits.max_devices,
-                )
+                most = settings.limits.max_devices
+                found = backend.current.all_device_states(c.id, now=now, limit=most)
             for state in found:
                 key = (c.id, state.device_id)
                 snap.states[key] = state

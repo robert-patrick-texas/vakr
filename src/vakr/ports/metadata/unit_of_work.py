@@ -41,6 +41,7 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Protocol
 
+from vakr.ports.metadata.arrangement import ArrangementRepositories
 from vakr.ports.metadata.auth import AuthRepositories
 from vakr.ports.metadata.dashboards import DashboardRepositories
 from vakr.ports.metadata.inventory_values import InventoryValueRepositories
@@ -69,6 +70,7 @@ class MetadataUnitOfWork(
     InventoryValueRepositories,
     ModelCatalogRepositories,
     KeywordRepositories,
+    ArrangementRepositories,
     Protocol,
 ):
     """A transaction spanning all metadata repositories, including authentication's."""

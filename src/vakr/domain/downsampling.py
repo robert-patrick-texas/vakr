@@ -12,8 +12,9 @@ a memory store and a SQLite store return equal series (DB-004, DB-006):
    "native" request). Rollup spans use at least the 15-minute width.
 3. Each output bucket is UTC-aligned (``epoch_us // width``) and folds its
    inputs into a ``Cell``: sample and valid counts, minimum, maximum, sum,
-   and the union of quality flags. Rollup buckets fold in with their own
-   counts, ``mean x valid_count`` as the sum, and their minimum and maximum.
+   the union of quality flags, and when the first and the last sample were
+   taken. Rollup buckets fold in with their own counts, ``mean x valid_count``
+   as the sum, their minimum and maximum, and their start as the time.
 4. ``bucket_points`` emits one point per bucket of a span, ``None`` where no
    valid value exists (STORE-012), with the min/max envelope so peaks
    survive (10.6). The first point sits at the span start when its bucket
@@ -29,7 +30,7 @@ Example:
     >>> ladder_width(86_400, 1200), ladder_width(30 * 86_400, 1200)
     (120, 3600)
     >>> c = Cell()
-    >>> c.add(2, 2, 1.0, 3.0, 4.0, 0)
+    >>> c.add(2, 2, 1.0, 3.0, 4.0, 0, (5, 35))
     >>> [p.value for p in bucket_points({0: c}, (0, 120_000_000), 60, 10)]
     [2.0, None]
 """
@@ -125,6 +126,8 @@ class Cell:
         high: Largest value, once ``valid > 0``.
         total: Sum of values (rollups: mean times valid count).
         quality: Union of quality flags.
+        first_us: When its first sample was taken, once ``count > 0``.
+        last_us: When its last sample was taken, once ``count > 0``.
     """
 
     count: int = 0
@@ -133,10 +136,12 @@ class Cell:
     high: float | None = None
     total: float = 0.0
     quality: int = 0
+    first_us: int | None = None
+    last_us: int | None = None
 
     def add(
         self, count: int, valid: int, low: float | None, high: float | None, total: float,
-        quality: int,
+        quality: int, taken: tuple[int, int],
     ) -> None:  # fmt: skip
         """Fold one partial aggregate in.
 
@@ -147,6 +152,7 @@ class Cell:
             high: Its maximum, or ``None`` when ``valid`` is 0.
             total: Its sum.
             quality: Its quality flags.
+            taken: When its first and its last sample were taken; not used without a sample.
 
         Returns:
             None
@@ -155,6 +161,9 @@ class Cell:
             None
         """
         self.count += count
+        if count:
+            self.first_us = min(taken[0], self.first_us if self.first_us is not None else taken[0])
+            self.last_us = max(taken[1], self.last_us if self.last_us is not None else taken[1])
         if valid and low is not None and high is not None:
             self.low = low if self.low is None else min(self.low, low)
             self.high = high if self.high is None else max(self.high, high)
@@ -187,9 +196,11 @@ def bucket_points(
     for bucket in range(first, min(-(-bounds[1] // w), first + max(room, 0))):
         at = from_epoch_us(max(bucket * w, bounds[0]))
         cell = cells.get(bucket, Cell())
+        first, last = (None if us is None else from_epoch_us(us)
+                       for us in (cell.first_us, cell.last_us))  # fmt: skip
         if not cell.valid or cell.low is None or cell.high is None:
-            out.append(SeriesPoint(at, None, Quality(cell.quality)))
+            out.append(SeriesPoint(at, None, Quality(cell.quality), first=first, last=last))
             continue
         mean = min(max(cell.total / cell.valid, cell.low), cell.high)
-        out.append(SeriesPoint(at, mean, Quality(cell.quality), cell.low, cell.high))
+        out.append(SeriesPoint(at, mean, Quality(cell.quality), cell.low, cell.high, first, last))
     return out

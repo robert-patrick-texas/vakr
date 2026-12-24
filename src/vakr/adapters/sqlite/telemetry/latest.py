@@ -53,7 +53,9 @@ from vakr.domain.paging import decode_cursor, encode_cursor
 _FAR_FUTURE = 1 << 62
 _CHUNK = 500  # candidates per statement, within SQLite's compound-select limit
 _ONE_US = timedelta(microseconds=1)
-_EVIDENCE = f" AND (quality_flags & {NOT_ATTEMPTED_BIT}) = 0"
+EVIDENCE = f"(quality_flags & {NOT_ATTEMPTED_BIT}) = 0"
+"""Leaves out the record of a poll that was not made: it says nothing of the target."""
+_EVIDENCE = f" AND {EVIDENCE}"
 
 
 def _newest_first(conn: sqlite3.Connection, family: str) -> list[str]:

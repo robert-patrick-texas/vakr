@@ -34,7 +34,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from vakr.domain.ids import CollectorId, DeviceId
-from vakr.query.history_views import SeriesView, UnitView, WindowView
+from vakr.query.history_views import GridView, SeriesView, UnitView, WindowView
 
 
 class SmokeMode(StrEnum):
@@ -142,6 +142,21 @@ class LatencyView:
     reason: str | None
     generated_at: datetime
     notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class LatencyBatchView:
+    """The reachability graphs of several devices on one time grid (E.60 #10).
+
+    Attributes:
+        grid: The grid, the same for every series.
+        devices: One graph for each device asked for that exists, in the order asked.
+        missing: The devices asked for that do not exist.
+    """
+
+    grid: GridView
+    devices: tuple[LatencyView, ...]
+    missing: tuple[DeviceId, ...]
 
 
 @dataclass(frozen=True, slots=True)

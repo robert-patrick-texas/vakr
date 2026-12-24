@@ -8,6 +8,7 @@ Example:
 """
 
 from tests.contract.contract_acceptance import AcceptanceContract
+from tests.contract.contract_arrangement import ArrangementContract
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_changes import ChangesContract
@@ -31,6 +32,7 @@ from tests.contract.contract_telemetry_history import TelemetryHistoryContract
 from tests.contract.contract_telemetry_series import TelemetrySeriesContract
 from tests.contract.contract_telemetry_state import TelemetryStateContract
 from tests.contract.contract_telemetry_write import TelemetryWriteContract
+from tests.contract.contract_usual import UsualContract, VolumesContract
 
 
 class TestMemoryMetadataCrud(MetadataCrudContract):
@@ -125,5 +127,17 @@ class TestMemoryKeywords(KeywordsContract):
     """META-012, E.48: description keywords in memory."""
 
 
+class TestMemoryArrangement(ArrangementContract):
+    """UI-005, E.60: a site's order of devices and the display settings, in memory."""
+
+
 class TestMemoryChanges(ChangesContract):
     """E.56: what changed, in memory: the reference."""
+
+
+class TestMemoryUsual(UsualContract):
+    """E.60: the usual latency, in memory: the reference."""
+
+
+class TestMemoryVolumes(VolumesContract):
+    """E.60: the volume of interfaces, in memory: the reference."""

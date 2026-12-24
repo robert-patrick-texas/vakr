@@ -53,6 +53,7 @@ from vakr.query.catalog_index import IndexCache
 from vakr.query.catalog_order import InterfaceListRequest, InterfaceSort
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.detail_views import DeviceDetailView, InterfaceRow
+from vakr.query.device_scope import DeviceScope
 from vakr.query.export import ExportFormat, export_view
 from vakr.query.from_json import ContractError, from_jsonable
 from vakr.query.history import HistoryQueries
@@ -60,7 +61,7 @@ from vakr.query.history_limits import RangePreset, RankingWindow
 from vakr.query.history_requests import GraphKind, GraphRequest, SourceChoice, TimeRange
 from vakr.query.jsonable import to_jsonable
 from vakr.query.listing import DeviceListRequest, DeviceSort, FreshnessFilter
-from vakr.query.overview import DeviceScope, OverviewQueries
+from vakr.query.overview import OverviewQueries
 from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries

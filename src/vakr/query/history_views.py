@@ -217,13 +217,35 @@ class GraphView:
 
 
 @dataclass(frozen=True, slots=True)
+class GridView:
+    """The time grid that every series of an answer is on (E.60 #11).
+
+    Each point stands at the start of its step, a multiple of ``step_seconds`` since the
+    epoch. Requests with the same range and point cap have the same grid.
+
+    Attributes:
+        start: Start of the first step (UTC).
+        end: End of the window (UTC); the last step may be cut short by it.
+        step_seconds: The step.
+        preset: The preset asked for, such as ``24h``; ``None`` for a custom range.
+    """
+
+    start: datetime
+    end: datetime
+    step_seconds: int
+    preset: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class GraphBatchView:
     """The graphs of several interfaces in one answer (DASH-001, E.52).
 
     Attributes:
         graphs: One graph for each interface asked for that exists, in the order asked.
         missing: The interfaces asked for that do not exist.
+        grid: The shared time grid, when the request asked for one (E.60).
     """
 
     graphs: tuple[GraphView, ...]
     missing: tuple[UUID, ...]
+    grid: GridView | None = None

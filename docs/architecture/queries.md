@@ -57,6 +57,22 @@ A missing value is `null`, never `0` (invariant 1).
 - **Flags.** Each point lists its quality flags by name, such as `baseline_uptime_reset`.
 - **Markers.** Each series has `markers`: stretches with a `kind`, `start`, `end`, and operator `text`. The kinds are `restart` (agent restart reset the counters), `discontinuity` (counter discontinuity, width change, decrease, or unresolved identity), `baseline` (first sample, missing prior, baseline gap, or non-advancing time), `partial` (partial SNMP reply or missing fields), `collector` (collector degraded or poll not attempted), `over_capacity` (a rate above 110% of what the port can carry, kept), and `gap` (no data, including empty stretches at the start or end of the window). Consecutive markers of one kind are merged.
 
+## Several subjects on one grid
+
+`SetHistory` (`history.sets`) reads the traffic of up to 12 interfaces, the pings of up to 24 devices, and the volume of up to 12 interfaces (E.52, E.60). Each subject is read as its own graph is. On a shared grid, `history_grid.grid_request` first fixes the window and the step for all of them:
+
+- The step is the narrowest one of the ladder that keeps the window within the point cap (300 at most), but never finer than 2 minutes. It is at least 15 minutes when a part of the window comes from rollups.
+- The window starts on a multiple of the step. `grid` in the answer gives `start`, `end` and `step_seconds`. Two requests with the same window and cap have the same grid.
+- A step without a value is a gap only when a poll is missing. A device that is polled every 5 minutes has no poll in most steps of 2 minutes, and `without_false_gaps` leaves those steps out.
+
+**Volume.** `VolumeSide` gives `octets`, `measured_minutes` and `unmeasured_minutes` of one direction. The octets are the differences of the stored counters (`logic/volume.py`). A reset, a restart or a gap that is too long for a rate (E.4) adds neither octets nor time. Where nothing was measured, `octets` is `null`. Before the native horizon the octets come from the rollups, over the share of each quarter-hour that had samples, and `exact_from` says where that part ends.
+
+## Latency against usual
+
+`DelayQueries` (`overview.delays`) answers for every device that the filters of the device list take, or for up to 100 by ID (E.60). It judges each device once, as the device list does, and adds the stored usual figures and the last three polls with one read of each for each collector. Far and shaky rest on those three polls, not on the newest one alone. `logic/usual.py` has the rules of far and shaky, and `delay_order.py` the orders, the devices that stand for a site, and which marks get a shadow. Only the rows of the page are asked for the lowest and highest delay of 24 hours, and only those with a shadow for their path.
+
+A reading counts as "now" while it is fresh (E.3) and its collector is well. An old reading gives `null` with `measured_at`. `reason` says why nothing is known, such as "collector degraded", and that is never "no answer" (invariant 2). A device in maintenance, disabled or retired never stands out.
+
 ## Units, positions, and reference lines
 
 Values are always in the unit named by `unit.base`: `bit/s`, `pkt/s`, `err/s`, `%`, or `us` (microseconds, for RTT and jitter). `unit.display` and `unit.divisor` suggest the axis unit. Rates use SI network prefixes (`kbit/s`, `Mbit/s`, `Gbit/s`) chosen from the largest magnitude in the graph, and RTT is shown in `ms`.
@@ -112,6 +128,8 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 - `top_utilization` and `top_errors`: the 15-minute window by default;
 - `events`: six feeds;
 - `filters`: carriers, sites (with their region in the text), regions (by path), tags, groups, and the WAN circuit count. Retired sites, regions and interfaces are left out.
+
+**Sites at a glance.** `SiteBoards` (`overview.boards`) gives every site in use from one read (E.60): its devices by bucket, by status label and by kind, and at most 12 names of those in the Attention bucket, in the order of the device list. The kind is the type of the recognized model (E.47), else the type that hirdir gives the device, else "Kind not known".
 
 The event feeds are `device_state` and `link_state` (below), `restart` (management-agent restarts detected within `status.recent_restart_window`, per position), `rediscovery`, `identity_review` (open reviews, newest first), and `telemetry_loss` (spool incidents of the last 24 hours, from the injected reader). The `rediscovery` feed is always `available=False`, because no store records discovery runs yet. A feed without a source says so in `reason` and is never just empty (UI-014).
 

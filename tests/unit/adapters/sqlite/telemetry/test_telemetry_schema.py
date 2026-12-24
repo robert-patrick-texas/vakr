@@ -100,6 +100,7 @@ def test_mig001_fresh_install_creates_the_fixed_schema(tmp_path: Path) -> None:
         "interface_status",
         "health_measures",
         "interface_discards",
+        "latency_usual",
     ]
     assert manager.status().state is SchemaState.CURRENT
     assert raw(path, "PRAGMA application_id") == [(TELEMETRY_APPLICATION_ID,)]
@@ -107,7 +108,8 @@ def test_mig001_fresh_install_creates_the_fixed_schema(tmp_path: Path) -> None:
     names = {r[0] for r in raw(path, "SELECT name FROM sqlite_schema WHERE type = 'table'")}
     fixed = {"dict_collector", "dict_device", "dict_interface", "vocab_code",
              "partition_template", "partition_catalog", "telemetry_state",
-             "rank_unit", "rank_iface", "repl_log", "repl_cursor", "vocab_code_added"}  # fmt: skip
+             "rank_unit", "rank_iface", "repl_log", "repl_cursor", "vocab_code_added",
+             "latency_usual", "rollup_late"}  # fmt: skip
     assert fixed | {f"{f}_hot" for f in NATIVE_FAMILIES} <= names
     assert raw(path, "SELECT value FROM telemetry_state WHERE name = 'staging_boundary_us'") == [
         (0,)

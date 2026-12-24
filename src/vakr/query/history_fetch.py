@@ -35,6 +35,7 @@ from vakr.domain.quality import DISCARD_FLAGS, Quality
 from vakr.domain.series import Metric, Series, SeriesPoint, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.history import HistoryQuery
+from vakr.query.history_grid import without_false_gaps
 from vakr.query.history_markers import (
     DROP_GAP_TEXT,
     GAP_TEXT,
@@ -204,6 +205,8 @@ def read_series(
             ask.subject, ask.collector.id, ask.metric, window, max_points=cap, source=how.source
         )
         points, truncated = list(series.points), series.truncated
+        if how.step_s is not None:
+            points = without_false_gaps(points, window, ask.interval_s)
     drops = ask.metric in DROP_METRICS
     points = [_own_flags(p, ask.metric) for p in points]
     spans = tuple(

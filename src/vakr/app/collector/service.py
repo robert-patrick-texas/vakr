@@ -50,13 +50,13 @@ from vakr.app.collector.reload import reload_service
 from vakr.app.collector.replan import Replanner
 from vakr.app.collector.replication_loop import replication_loops
 from vakr.app.collector.resources import ResourceSampler
-from vakr.app.collector.rollup_job import collector_job
 from vakr.app.collector.shutdown import shut_down
 from vakr.app.collector.snmp_step import CollectorSnmpStep
 from vakr.app.collector.status_tracker import lifecycle_loop
 from vakr.app.collector.tally import FaultTally
 from vakr.app.collector.timers import health_loop, repeat, write_checkpoint
 from vakr.app.collector.timings import EX_PREFLIGHT, ServiceTimings
+from vakr.app.collector.usual_job import hourly_jobs
 from vakr.collectors.icmp.cycle import IcmpCollector
 from vakr.domain.ids import WorkerId, new_id
 from vakr.ingest import Ingester
@@ -94,7 +94,7 @@ class CollectorService:
             parts: From ``build_parts``.
             timings: Cadences (E.27); the defaults in production.
             clock: Time source; the system clocks by default.
-            rollups: The rollup hook; the real job (``collector_job``) by default.
+            rollups: The rollup hook; the real jobs (``hourly_jobs``) by default.
 
         Returns:
             None
@@ -132,7 +132,7 @@ class CollectorService:
         self.discovery.on_plan = self.replanner.refresh_capacity
         self.operations = OperationWatcher(self.discovery, parts.uow_factory,
                                            parts.collector.id, clock)  # fmt: skip
-        job = rollups if rollups is not None else collector_job(parts, clock, self.ingester)
+        job = rollups if rollups is not None else hourly_jobs(parts, clock, self.ingester)
         projector = collector_projector(parts, clock, self.ingester)
         self.upkeep = TelemetryUpkeep(parts.telemetry, clock, self.timings, job, projector)
         self.failed = self.exit_code = None

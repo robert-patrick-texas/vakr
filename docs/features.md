@@ -41,6 +41,7 @@ Guide: [ICMP](operations/icmp.md).
 
 - **SmokePing-style probe groups.** Every poll sends five ICMP Echo probes 200 ms apart and waits up to 1 second for each reply. Each probe's round-trip time is kept, not just an average.
 - **Latency, jitter, and loss** for every poll: median round-trip time, jitter, and packet loss.
+- **Latency against usual.** vakr compares each device's delay and jitter with the median of its last 14 days, for each collector apart, and says which devices are far from it, slower or faster. An admin decides whether smaller moves count too.
 - **Reachability states.** A device is reachable, impaired (40% loss or more by default, or above an optional latency limit), or unreachable.
 - **IPv4 and IPv6**, following the device's management address.
 - **Three reachability strategies.** `icmp_gated` (the default) polls SNMP only after ICMP replies. `snmp_fallback` and `icmp_only` are available for devices that need them.
@@ -164,6 +165,7 @@ Guides: [API](operations/api.md), [metrics](operations/metrics.md), [acceptance]
 
 - **A JSON API (version 1)** with an OpenAPI document. The web UI, the TUI, and the CLI all read monitoring state through it, so your own tools see exactly what they see.
 - **Two ways in.** A local socket serves the CLI and TUI, and HTTP behind the reverse proxy serves remote clients, with sessions and CSRF protection.
+- **Many devices in one answer.** The pings of up to 24 devices and the traffic of up to 12 interfaces come on one time grid, so graphs line up. Traffic volume is counted from the counters, with the minutes that were not measured. One answer gives every site with its devices by state and by kind.
 - **History exports** as CSV and JSON, in UTC ISO 8601 timestamps, with bounded sizes.
 - **`vakr check health` for CheckMK and Nagios.** It uses the standard exit codes (0 OK, 1 warning, 2 critical, 3 unknown) and covers the services, the collector, the spool, ingestion, rollups, replication, and updates. It also warns of a mistake in a saved file before the next restart or reboot meets it.
 - **Prometheus metrics** about vakr itself: poll durations and lateness, spool fill, ingestion and rollup lag, and API load. A metric that can't be read disappears instead of reading zero.

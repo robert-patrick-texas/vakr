@@ -150,6 +150,40 @@ class _ReadOnlyRetention:
         raise PermissionError(WRITE_REFUSED)
 
 
+class _ReadOnlyUsual:
+    """The usual figures as stored; never worked out here."""
+
+    def __init__(self, inner: Any) -> None:  # a UsualLatency
+        """Wrap the port.
+
+        Args:
+            inner: The adapter's port.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        """Pass the reads through, and refuse the one method that writes.
+
+        Args:
+            name: The method.
+
+        Returns:
+            Any: The bound method.
+
+        Raises:
+            PermissionError: For ``refresh``.
+        """
+        if name == "refresh":
+            raise PermissionError(WRITE_REFUSED)
+        return getattr(self._inner, name)
+
+
 class ReadOnlyTelemetry:
     """Every read port of a telemetry backend; no writer."""
 
@@ -188,4 +222,6 @@ class ReadOnlyTelemetry:
             return _ReadOnlyRollups(value)
         if name == "retention":
             return _ReadOnlyRetention(value)
+        if name == "usual":
+            return _ReadOnlyUsual(value)
         return value

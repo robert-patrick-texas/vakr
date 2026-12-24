@@ -27,19 +27,16 @@ Example:
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
-from uuid import UUID
+from dataclasses import replace
 
 from vakr.domain.enums import AdminState
-from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
-from vakr.domain.inventory import Device
 from vakr.ingest.incidents import LossIncident
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
-from vakr.query.catalog_scope import InterfaceScope, operated_by
+from vakr.query.device_scope import DeviceScope, Judged
 from vakr.query.hardware_rows import of_model
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
@@ -50,102 +47,11 @@ from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries
 from vakr.query.settings import QuerySettings
-from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
+from vakr.query.snapshot import read_inventory, read_telemetry
 from vakr.query.state_events import EventRead
-from vakr.query.views import DeviceListView, DeviceRow, Reading
+from vakr.query.views import DeviceListView, Reading
 
 type IncidentReader = Callable[[], Sequence[LossIncident]]
-
-
-@dataclass(frozen=True, slots=True)
-class DeviceScope:
-    """Which devices to browse (UI-009); ``None`` fields do not filter.
-
-    Attributes:
-        site_id: Only devices at this site.
-        region_id: Only devices at a site in this region or in a region inside it.
-        tag_id: Only devices with this tag.
-        group_id: Only devices in this group.
-        carrier: Only devices with an interface of this carrier (case-insensitive).
-        enterprise_circuit_id: Only devices with an interface of this circuit, compared
-            whole (case-insensitive); with a carrier, the same interface has both.
-        admin_state: Only devices in this admin state.
-        hid: Only the device with this key in hirdir (META-016).
-        operator: Only devices that this operator runs (case-insensitive).
-        circuit_hid: Only devices with an interface of this circuit in hirdir.
-        model: Only devices whose recognized model is this catalog entry (E.49 #2).
-    """
-
-    site_id: SiteId | None = None
-    region_id: RegionId | None = None
-    tag_id: TagId | None = None
-    group_id: GroupId | None = None
-    carrier: str | None = None
-    admin_state: AdminState | None = None
-    enterprise_circuit_id: str | None = None
-    hid: UUID | None = None
-    operator: str | None = None
-    circuit_hid: UUID | None = None
-    model: UUID | None = None
-
-    def circuits(self) -> InterfaceScope | None:
-        """Return the filter that one of a device's interfaces must pass.
-
-        Args:
-            None
-
-        Returns:
-            InterfaceScope | None: ``None`` when no circuit filter is set.
-
-        Raises:
-            None
-        """
-        if not (self.carrier or self.enterprise_circuit_id or self.circuit_hid):
-            return None
-        return InterfaceScope(
-            carrier=self.carrier,
-            enterprise_circuit_id=self.enterprise_circuit_id,
-            circuit_hid=self.circuit_hid,
-        )
-
-    def matches(self, device: Device, sites: frozenset[SiteId] | None) -> bool:
-        """Tell whether a device is in scope, apart from its circuits.
-
-        Args:
-            device: The device.
-            sites: The sites in scope (``CatalogIndex.sites_at``), or ``None`` for any and none.
-
-        Returns:
-            bool: True when every set filter of the device itself matches.
-
-        Raises:
-            None
-        """
-        return (
-            (sites is None or device.site_id in sites)
-            and (self.tag_id is None or self.tag_id in device.tags)
-            and (self.group_id is None or self.group_id in device.groups)
-            and (self.admin_state is None or device.admin_state is self.admin_state)
-            and (self.hid is None or device.hid == self.hid)
-            and operated_by(device, self.operator)
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class _Judged:
-    """Every device judged once, with what was read to judge them.
-
-    Attributes:
-        rows: Device rows in inventory order.
-        view: An empty list view carrying counts, health, and truncation.
-        inv: The inventory read.
-        snap: The telemetry snapshot read.
-    """
-
-    rows: list[DeviceRow]
-    view: DeviceListView
-    inv: Inventory
-    snap: TelemetrySnapshot
 
 
 class OverviewQueries(StatusQueries):
@@ -187,14 +93,14 @@ class OverviewQueries(StatusQueries):
         )
         self.catalog = CatalogQueries(metadata, telemetry, self._settings, self._clock, self._index)
 
-    def _judge(self, include_retired: bool = False) -> _Judged:
+    def _judge(self, include_retired: bool = False) -> Judged:
         """Judge every device once, with the health and truncation around the list.
 
         Args:
             include_retired: Also judge retired devices.
 
         Returns:
-            _Judged: Rows, an empty list view carrying health, inventory, and snapshot.
+            Judged: Rows, an empty list view carrying health, inventory, and snapshot.
 
         Raises:
             StorageError: If the metadata store cannot be read.
@@ -206,7 +112,7 @@ class OverviewQueries(StatusQueries):
         rows = [self._row(d, inv, snap, now)[0] for d in inv.devices]
         view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
                               self._health(inv, snap, now), operators(inv.devices))  # fmt: skip
-        return _Judged(rows, view, inv, snap)
+        return Judged(rows, view, inv, snap)
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:
         """Return the overview dashboard (12.2).

@@ -5188,12 +5188,16 @@
         "type": "object"
       },
       "InterfaceSort": {
-        "description": "Orders of the global interface list.",
+        "description": "Orders of the interface lists; the measured ones are largest first, not known last.",
         "enum": [
           "priority",
           "name",
           "traffic",
-          "utilization"
+          "traffic_in",
+          "traffic_out",
+          "utilization",
+          "utilization_in",
+          "utilization_out"
         ],
         "title": "InterfaceSort",
         "type": "string"
@@ -19727,9 +19731,18 @@
     },
     "/api/v1/wan-circuits": {
       "get": {
-        "description": "Return WAN circuits in name order (DASH-002); group by carrier or site.",
+        "description": "Return WAN circuits, in name order unless asked (DASH-002); group by carrier or site.",
         "operationId": "wan_circuits_api_v1_wan_circuits_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InterfaceSort",
+              "default": "name"
+            }
+          },
           {
             "description": "Show this collector's (position's) values.",
             "in": "query",

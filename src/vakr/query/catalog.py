@@ -10,7 +10,8 @@ position is the requested collector, else the local one, else the first
   priority interfaces come first (UI-017, DASH-001);
 - ``name``: natural device name, then interface name, then UUID;
 - ``traffic`` / ``utilization``: the higher direction, largest first, with
-  interfaces without a value last (missing is never zero).
+  interfaces without a value last (missing is never zero); ``_in`` and
+  ``_out`` compare one direction (E.59 #9).
 
 Paging is by offset over the ordered list with ``total`` and
 ``next_offset``; pages are 1 to 500 rows (E.19). Current values are read
@@ -46,17 +47,16 @@ from vakr.query.catalog_index import CatalogIndex, IndexCache
 from vakr.query.catalog_order import (
     OK,
     InterfaceListRequest,
-    InterfaceSort,
     check_text,
     list_rows,
     matches_text,
-    ordered,
 )
 from vakr.query.catalog_scope import InterfaceScope, interface_ref
 from vakr.query.catalog_views import InterfaceListView, SearchView
 from vakr.query.dashboard_views import GONE, RETIRED, PinnedEntry, PinnedRows
 from vakr.query.history_context import pick_collector
 from vakr.query.history_limits import OVERVIEW_ROWS, SEARCH_HITS_PER_KIND
+from vakr.query.interface_sorts import InterfaceSort, ordered
 from vakr.query.search import search_index
 from vakr.query.settings import QuerySettings
 

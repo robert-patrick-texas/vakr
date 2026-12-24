@@ -57,7 +57,7 @@ One collector's view of a device is decided by the table below. Rows are checked
 | 3 | No fresh observation, last poll not attempted, collector degraded, overloaded, or unavailable, or no reachability result at all | amber, Attention: "Unknown — *reason*" | vakr cannot currently see this device. That is not the same as the device being down. |
 | 4 | ICMP unreachable and SNMP did not answer | red, Attention: "Down" | No reply of any kind from a healthy collector. |
 | 5 | ICMP unreachable but SNMP answered | amber: "ICMP lost, SNMP OK" | ICMP is filtered or rate-limited; the device is alive. |
-| 6 | ICMP impaired | amber: "Packet loss", "Latency", or both | |
+| 6 | ICMP impaired | amber: "Packet loss", "High latency", or both | |
 | 7 | ICMP reachable but SNMP timed out or errored | amber: "SNMP failing" | Credentials, ACLs, or an overloaded agent. |
 | 8 | Partial SNMP reply, incomplete discovery, or an interface identity awaiting review | amber: "Partial data" | |
 | 9 | Management agent restarted within `status.recent_restart_window` (60 minutes) | amber: "Restarted" | See uptime below: this is not proof of a chassis reboot. |

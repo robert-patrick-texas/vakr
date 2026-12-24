@@ -107,7 +107,7 @@ async def interfaces(
         context: The services.
         scope: Site, region, tag, group, carrier, WAN, interest, lifecycle, not yet classified.
         search: Substring of device, interface, alias, description, carrier, circuit, or site.
-        sort: ``priority``, ``name``, ``traffic``, or ``utilization``.
+        sort: ``priority``, ``name``, or a measured order (E.59 #9).
         collector: Position whose current values to show.
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.

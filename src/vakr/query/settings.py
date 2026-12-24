@@ -80,7 +80,7 @@ class QuerySettings:
     Attributes:
         default_interval_s: ``polling.default_interval`` in seconds.
         strategy: ``polling.reachability_strategy``.
-        icmp_policy: ICMP thresholds, for the "Packet loss / Latency" label.
+        icmp_policy: ICMP thresholds, for the "Packet loss / High latency" label.
         restart_window_s: How long a detected restart keeps a device amber.
         freshness: The freshness rule, ``freshness.*`` (E.3, TIME-006).
         timezone: ``time.timezone``, the master time zone (ADR-039).

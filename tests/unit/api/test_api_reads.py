@@ -244,6 +244,9 @@ def test_views_detail_search_and_catalog_answer() -> None:
     hits = client.get("/api/v1/search", params={"q": "gi0/0/0"}).json()["hits"]
     assert any(h.get("interface_id") == str(wan.id) for h in hits)
     assert client.get("/api/v1/wan-circuits").json()["rows"][0]["ref"]["carrier"] == "Example ISP"
+    fullest = client.get("/api/v1/wan-circuits", params={"sort": "utilization"})  # E.59 #8
+    assert [r["ref"]["name"] for r in fullest.json()["rows"]] == ["Gi0/0/0"]
+    assert client.get("/api/v1/wan-circuits", params={"sort": "fullest"}).status_code == 422
     for path in ("/api/v1/interfaces", "/api/v1/wan-circuits", "/api/v1/devices"):
         for carrier, rows in (("example isp", 1), ("Other", 0)):  # E.41, UI-009
             found = client.get(path, params={"carrier": carrier}).json()["rows"]

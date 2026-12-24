@@ -1,10 +1,8 @@
-"""Requests, order, and current values of cross-device interface lists (12.5, E.42 #4, API-005).
+"""Requests and current values of cross-device interface lists (12.5, API-005).
 
 ``InterfaceListRequest`` bounds a list request: offset paging, 1 to 500
-rows, search text of at most 256 characters (SEC-019). ``ordered`` sorts
-the interfaces in scope and pages them; for the metadata-only orders it
-reads current values for the page alone, for the traffic and utilization
-orders it reads them for every interface first.
+rows, search text of at most 256 characters (SEC-019). The orders are in
+``vakr.query.interface_sorts``.
 ``list_rows`` reads one position's current samples device by device and
 builds rows with ``interface_rows.interface_row``, so the global list says
 exactly what the device screen says about an interface.
@@ -25,7 +23,6 @@ Example:
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import StrEnum
 
 from vakr.domain.catalog import Collector
 from vakr.domain.checks import require_int
@@ -36,30 +33,17 @@ from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import CurrentInterfaceState
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_scope import InterfaceScope, interface_ref, ref_key
+from vakr.query.catalog_scope import InterfaceScope, interface_ref
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail import read_interface_states
 from vakr.query.history_limits import SEARCH_TEXT_MAX
-from vakr.query.interface_order import OrderKey, order_key
 from vakr.query.interface_rows import interface_row, pinged
+from vakr.query.interface_sorts import InterfaceSort, RowReader
 from vakr.query.interface_status import down_statuses
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
 
 OK = Reading("ok", "ok")
-
-type RowReader = Callable[
-    [CatalogIndex, Sequence[Interface]], tuple[list[InterfaceListRow], Reading]
-]
-
-
-class InterfaceSort(StrEnum):
-    """Orders of the global interface list."""
-
-    PRIORITY = "priority"
-    NAME = "name"
-    TRAFFIC = "traffic"
-    UTILIZATION = "utilization"
 
 
 def list_rows(
@@ -127,80 +111,6 @@ def list_rows(
         )
 
     return read
-
-
-def _priority(index: CatalogIndex, iface: Interface) -> OrderKey:
-    """Sort key of the priority order: the one order, with the device's name (E.49 #9).
-
-    Args:
-        index: The inventory.
-        iface: The interface.
-
-    Returns:
-        OrderKey: Smaller sorts first.
-
-    Raises:
-        None
-    """
-    device = index.devices.get(iface.device_id)
-    return order_key(iface, device.name if device else "")
-
-
-def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:
-    """Sort key of the measured orders: the higher direction, largest first, missing last.
-
-    Args:
-        row: A row with current values.
-        sort: ``traffic`` or ``utilization``.
-
-    Returns:
-        tuple: Smaller sorts first.
-
-    Raises:
-        None
-    """
-    c = row.current
-    pair = (c.in_rate, c.out_rate) if sort is InterfaceSort.TRAFFIC else (c.in_util, c.out_util)
-    values = [float(r.value) for r in pair if isinstance(r.value, int | float)]
-    top = max(values) if values else None
-    return top is None, -(top or 0.0), ref_key(row.ref)
-
-
-def ordered(
-    index: CatalogIndex,
-    chosen: Sequence[Interface],
-    sort: InterfaceSort,
-    offset: int,
-    limit: int,
-    read: RowReader,
-) -> tuple[tuple[InterfaceListRow, ...], Reading]:
-    """Sort, page, and fill in current values.
-
-    Args:
-        index: The inventory.
-        chosen: Interfaces in scope.
-        sort: The order.
-        offset: First row.
-        limit: Page size.
-        read: Builds rows with current values.
-
-    Returns:
-        tuple: The page's rows, and the telemetry reading.
-
-    Raises:
-        None
-    """
-    if sort in (InterfaceSort.PRIORITY, InterfaceSort.NAME):
-        if sort is InterfaceSort.PRIORITY:
-            page = sorted(chosen, key=lambda i: _priority(index, i))[offset : offset + limit]
-        else:
-            page = sorted(chosen, key=lambda i: ref_key(interface_ref(index, i)))
-            page = page[offset : offset + limit]
-        rows, telemetry = read(index, page)
-        return tuple(rows), telemetry
-    rows, telemetry = read(index, chosen)
-    rows.sort(key=lambda r: _largest(r, sort))
-    return tuple(rows[offset : offset + limit]), telemetry
 
 
 @dataclass(frozen=True, slots=True)

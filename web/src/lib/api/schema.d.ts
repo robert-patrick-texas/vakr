@@ -1563,7 +1563,7 @@ export interface paths {
         };
         /**
          * WAN circuits
-         * @description Return WAN circuits in name order (DASH-002); group by carrier or site.
+         * @description Return WAN circuits, in name order unless asked (DASH-002); group by carrier or site.
          */
         get: operations["wan_circuits_api_v1_wan_circuits_get"];
         put?: never;
@@ -3851,10 +3851,10 @@ export interface components {
         };
         /**
          * InterfaceSort
-         * @description Orders of the global interface list.
+         * @description Orders of the interface lists; the measured ones are largest first, not known last.
          * @enum {string}
          */
-        InterfaceSort: "priority" | "name" | "traffic" | "utilization";
+        InterfaceSort: "priority" | "name" | "traffic" | "traffic_in" | "traffic_out" | "utilization" | "utilization_in" | "utilization_out";
         /**
          * InventorySourceOut
          * @description The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).
@@ -12463,6 +12463,7 @@ export interface operations {
     wan_circuits_api_v1_wan_circuits_get: {
         parameters: {
             query?: {
+                sort?: components["schemas"]["InterfaceSort"];
                 /** @description Show this collector's (position's) values. */
                 collector?: string | null;
                 /** @description Page size, 1 to 500. */

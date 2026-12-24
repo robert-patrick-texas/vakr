@@ -13,6 +13,7 @@ Example:
 
 import asyncio
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -20,15 +21,22 @@ import pytest
 
 from tests.integration.rollups.rollup_lab import Fleet
 from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import T0, open_store, raw
+from tests.unit.app.collector.col_fakes import ScriptedProber, make_device, make_target, poll_ctx
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
+from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.maintenance import TelemetryUpkeep
 from vakr.app.collector.rollup_job import RollupJob
 from vakr.app.collector.rollup_settings import RollupSettings
+from vakr.app.collector.tally import FaultTally
 from vakr.app.collector.timings import ServiceTimings
-from vakr.domain.enums import ObservationType
+from vakr.collectors.icmp.cycle import IcmpCollector
+from vakr.collectors.icmp.settings import IcmpSettings
+from vakr.domain.enums import AdminState, ObservationType
 from vakr.domain.errors import StorageError
-from vakr.domain.observations import DevicePoll, Observation
+from vakr.domain.ids import BatchId, new_id
+from vakr.domain.observations import DevicePoll, IcmpObservation, Observation
 from vakr.domain.paging import PageRequest
+from vakr.domain.quality import Quality
 from vakr.domain.rollups import RollupBucket, bucket_start
 from vakr.domain.series import Metric, TimeWindow
 from vakr.ports.clock import SystemClock
@@ -455,3 +463,35 @@ def test_roll_t04_upkeep_runs_the_job_before_each_retention_pass(tmp_path: Path)
     page = store.query.read_raw(ObservationType.INTERFACE, iface, TimeWindow(base, base + HOUR),
                                 PageRequest(10))  # fmt: skip
     assert page.items == ()
+
+
+@pytest.mark.parametrize("maintenance", [True, False])
+def test_e56_13_the_rollup_of_a_ping_in_maintenance_says_so(
+    tmp_path: Path, maintenance: bool
+) -> None:
+    """E.56 #13, E.2 row 2, RET-006: from the collector's ping step to the 15-minute bucket.
+
+    Args:
+        tmp_path: Test directory.
+        maintenance: Whether the device is in maintenance.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    own = AdminState.MAINTENANCE if maintenance else AdminState.ENABLED
+    target = make_target(make_device(1, own_admin_state=own))
+    step = CollectorIcmpStep(
+        IcmpCollector(ScriptedProber([900, 1100]), IcmpSettings(probes=2)), FaultTally()
+    )
+    (ping,) = asyncio.run(step.icmp(poll_ctx(target))).observations
+    assert isinstance(ping, IcmpObservation)
+    assert (Quality.MAINTENANCE in ping.quality) is maintenance
+    store = backend(tmp_path)
+    store.writer.write_batch(new_id(BatchId), [replace(ping, timestamp=T0)])
+    RollupJob(store.rollup_source, store.rollups).run_pass(T0 + HOUR + SETTLED)
+    (bucket,) = store.rollups.read(ping.device_id, ping.collector_id, Metric.LOSS_PCT,
+                                   TimeWindow(T0, T0 + BUCKET), limit=10)  # fmt: skip
+    assert (Quality.MAINTENANCE in bucket.quality) is maintenance

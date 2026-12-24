@@ -211,7 +211,7 @@ def interface_row(
         state: Its current sample from the shown position, if any.
         position: That position's label, for the "no sample" reason.
         status: Its newest Stage 1 status record, when that is newer than the sample
-            and not up/up (``interface_status.down_statuses``).
+            and not up/up (``interface_status.shown_down``).
         ping: Its device is in the Ping state; the state says so, and older values stay stale.
         freshness: The freshness rule (E.3, TIME-006); E.3's defaults when omitted.
         link: Its state in one word (``interface_links``, E.56).

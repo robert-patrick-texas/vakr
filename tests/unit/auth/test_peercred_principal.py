@@ -9,9 +9,13 @@ Example:
 
 import os
 import socket
+import sys
+from pathlib import Path
+from types import ModuleType
 
 import pytest
 
+from vakr.auth import principal
 from vakr.auth.peercred import (
     ADMIN_GROUP,
     OPERATOR_GROUP,
@@ -153,4 +157,34 @@ def test_auth001_authorization_matrix(role: Role | None, view: bool, set_state: 
     assert allows(role, Permission.VIEW) is view
     assert allows(role, Permission.SET_STATE) is set_state
     assert allows(role, Permission.SET_ORDER) is set_state
+    assert allows(role, Permission.ANNOTATE) is set_state  # E.56 #15
     assert allows(role, Permission.ADMINISTER) is administer
+
+
+def test_sec006_a_new_permission_goes_to_no_operator_by_itself() -> None:
+    """SEC-006, E.56 #15: the operator's four permissions are named, so a fifth stays with admins.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    held = {p for p in Permission if allows(Role.OPERATOR, p)}
+    assert held == {Permission.VIEW, Permission.SET_STATE, Permission.SET_ORDER,
+                    Permission.ANNOTATE}  # fmt: skip
+    source = Path(principal.__file__).read_text(encoding="utf-8")
+    added = source.replace('    VIEW = "view"\n', '    VIEW = "view"\n    NEW = "new"\n')
+    assert added != source
+    later = ModuleType("principal_with_one_more")
+    sys.modules[later.__name__] = later  # a dataclass looks its module up
+    try:
+        exec(compile(added, "principal.py", "exec"), later.__dict__)  # noqa: S102 - our own source
+    finally:
+        del sys.modules[later.__name__]
+    assert later.allows(Role.ADMIN, later.Permission.NEW)
+    assert not later.allows(Role.OPERATOR, later.Permission.NEW)
+    assert not later.allows(Role.VIEWER, later.Permission.NEW)

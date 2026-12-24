@@ -24,6 +24,7 @@ Example:
 from datetime import datetime
 
 from vakr.adapters.memory.telemetry_acceptance import MemoryAcceptanceQuery
+from vakr.adapters.memory.telemetry_changes import MemoryChangeQuery
 from vakr.adapters.memory.telemetry_history import MemoryHistoryQuery
 from vakr.adapters.memory.telemetry_projection import MemoryRankingProjection, prune_projection
 from vakr.adapters.memory.telemetry_query import MemoryObservationQuery
@@ -141,6 +142,7 @@ class MemoryTelemetry:
         history: Downsampled series and ranking summaries (M4, ``HistoryBackend``).
         ranking_projection: Projected-bucket bookkeeping (E.28, ``ProjectionBackend``).
         acceptance: Lean reads for the acceptance reports (E.35, ``AcceptanceBackend``).
+        changes: What changed: links, reachability, lost polls (E.56, ``ChangeBackend``).
     """
 
     def __init__(self, store: MemoryTelemetryStore) -> None:
@@ -166,3 +168,4 @@ class MemoryTelemetry:
         self.history = MemoryHistoryQuery(store)
         self.ranking_projection = MemoryRankingProjection(store)
         self.acceptance = MemoryAcceptanceQuery(store)
+        self.changes = MemoryChangeQuery(store)

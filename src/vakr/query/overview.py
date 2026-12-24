@@ -23,7 +23,7 @@ Example:
     >>> from vakr.adapters.memory import memory_telemetry_factory, memory_uow_factory
     >>> view = OverviewQueries(memory_uow_factory(), memory_telemetry_factory()).overview()
     >>> view.devices.total, [f.available for f in view.events]
-    (0, [False, False, True, True, True, False])
+    (0, [True, True, True, True, True, False])
 """
 
 from collections.abc import Callable, Sequence
@@ -40,7 +40,8 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
 from vakr.query.catalog_scope import InterfaceScope, operated_by
-from vakr.query.hardware_rows import of_model, with_observed
+from vakr.query.event_read import EventRead
+from vakr.query.hardware_rows import of_model
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
 from vakr.query.overview_events import events
@@ -236,6 +237,9 @@ class OverviewQueries(StatusQueries):
                 judged.snap,
                 self._incidents,
                 view.generated_at,
+                EventRead(
+                    self._telemetry, judged.inv, index.interfaces, self._settings, view.generated_at
+                ),
                 self._settings.restart_window_s,
             ),
             filters=filter_options(index),
@@ -283,7 +287,7 @@ class OverviewQueries(StatusQueries):
         page = listed[request.offset : request.offset + request.limit]
         return replace(
             judged.view,
-            rows=with_observed(self._metadata, page, self._catalog),
+            rows=self._finished(page, judged.inv, judged.view.generated_at),
             total=len(listed),
             offset=request.offset,
             limit=request.limit,

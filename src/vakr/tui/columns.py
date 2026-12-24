@@ -22,11 +22,14 @@ Example:
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from rich.text import Text
 
 from vakr.domain.enums import StatusColor
+from vakr.logic.link_state import LinkLevel
 from vakr.query import DeviceRow, InterfaceRow, Reading
+from vakr.query.link_text import ago, link_words
 
 CELL_PADDING = 1
 """Blank cells on each side of a column (Textual ``DataTable.cell_padding``)."""
@@ -38,6 +41,16 @@ COLOR_STYLES = {
     StatusColor.GRAY: "dim",
 }
 """Colour per status; the icon and label always accompany it (12.8)."""
+
+LEVEL_STYLES = {
+    LinkLevel.GOOD: "green",
+    LinkLevel.ERROR: "bold red",
+    LinkLevel.WARNING: "bold dark_orange",
+    LinkLevel.ATTENTION: "bold yellow",
+    LinkLevel.NEUTRAL: "dim",
+    LinkLevel.NONE: "",
+}
+"""Colour per level of a port's state; its word always accompanies it (E.56)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +105,21 @@ def state_cell(row: DeviceRow) -> Text:
     return Text(f"{s.icon} {s.label}", style=COLOR_STYLES[s.color])
 
 
+def link_cell(row: InterfaceRow) -> Text:
+    """Render a port's state: its word, with the pair when it is not up, coloured (E.56).
+
+    Args:
+        row: The interface row.
+
+    Returns:
+        Text: Such as ``"Down (up/down)"`` in bold red.
+
+    Raises:
+        None
+    """
+    return Text(link_words(row.link, row.state.value), style=LEVEL_STYLES[row.link.level])
+
+
 DEVICE_COLUMNS: tuple[Column[DeviceRow], ...] = (
     Column("state", "State", 0, 34, state_cell),
     Column("device", "Device", 0, 24, lambda r: Text(r.name, style="bold")),
@@ -113,7 +141,7 @@ INTERFACE_COLUMNS: tuple[Column[InterfaceRow], ...] = (
     Column("name", "Interface", 0, 22, lambda r: Text(r.name, style="bold")),
     Column("flags", "Flags", 3, 18, lambda r: Text(",".join(r.markers), style="cyan")),
     Column("alias", "Alias", 2, 24, lambda r: Text(r.alias)),
-    Column("state", "Adm/Oper", 0, 18, lambda r: reading_cell(r.state)),
+    Column("state", "State", 0, 30, link_cell),
     Column("in", "In", 0, 18, lambda r: reading_cell(r.in_rate)),
     Column("out", "Out", 0, 18, lambda r: reading_cell(r.out_rate)),
     Column("in_util", "In%", 1, 25, lambda r: reading_cell(r.in_util)),
@@ -124,7 +152,28 @@ INTERFACE_COLUMNS: tuple[Column[InterfaceRow], ...] = (
     Column("capacity", "Capacity", 2, 44, lambda r: reading_cell(r.capacity)),
     Column("age", "Age", 0, 17, lambda r: reading_cell(r.age)),
 )
-"""Interface-table columns in display order (TUI-005)."""
+"""Interface-table columns in display order (TUI-005); ``interface_columns`` adds two ages."""
+
+
+def interface_columns(now: datetime) -> tuple[Column[InterfaceRow], ...]:
+    """Return the interface columns with how long a port is down, and its last traffic (E.56).
+
+    Args:
+        now: The time of the view (UTC).
+
+    Returns:
+        tuple[Column[InterfaceRow], ...]: ``INTERFACE_COLUMNS`` with both after the state.
+
+    Raises:
+        None
+    """
+    ages = (
+        Column[InterfaceRow]("since", "For", 1, 10, lambda r: Text(ago(r.link.since, now))),
+        Column[InterfaceRow]("traffic", "Traffic ago", 2, 11,
+                             lambda r: Text(ago(r.link.last_traffic_at, now))),
+    )  # fmt: skip
+    after = next(n for n, c in enumerate(INTERFACE_COLUMNS, 1) if c.key == "state")
+    return (*INTERFACE_COLUMNS[:after], *ages, *INTERFACE_COLUMNS[after:])
 
 
 def natural_width[R](column: Column[R], rows: Sequence[R]) -> int:

@@ -22,6 +22,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from vakr.domain.dashboard_kinds import PerSite
 from vakr.domain.display import Moves, Shadows
 from vakr.domain.ids import CollectorId, DeviceId, SiteId
 from vakr.logic.usual import Direction
@@ -35,14 +36,6 @@ class DelaySort(StrEnum):
     UNUSUAL = "unusual"
     DELAY = "delay"
     NAME = "name"
-
-
-class PerSite(StrEnum):
-    """How many devices stand for a site: one, the best and worst two, or all (E.60 #8)."""
-
-    ONE = "one"
-    TWO = "two"
-    ALL = "all"
 
 
 @dataclass(frozen=True, slots=True)

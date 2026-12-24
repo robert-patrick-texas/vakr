@@ -1,11 +1,12 @@
-"""Custom dashboards: admin writes and their checks (UI-004, DASH-007, SEC-018).
+"""Custom pages: writes and their checks (UI-004, DASH-007, SEC-018, ADR-041).
 
-Admins define dashboards through the API (``vakr.api.routes_dashboards``);
+Operators and admins define pages through the API (``vakr.api.routes_dashboards``);
 ``vakr.query.dashboards`` turns one into a bounded view with current values.
 
 Modules:
     service: ``DashboardService`` (create, update, delete, audited).
     references: Checks that widgets name inventory that exists.
+    templates: Each standard page as a definition to copy.
 
 Dependencies:
     vakr.domain, vakr.ports: Records and the metadata unit of work.

@@ -548,6 +548,165 @@
         "title": "AnnotationPatch",
         "type": "object"
       },
+      "AttentionIn": {
+        "additionalProperties": false,
+        "description": "The chosen devices that need attention, the worst first.",
+        "properties": {
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "attention",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "AttentionIn",
+        "type": "object"
+      },
+      "BandsIn": {
+        "additionalProperties": false,
+        "description": "The traffic of one to four circuits, stacked: one direction, together, or three graphs.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "interfaces": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "kind": {
+            "const": "bands",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "default": "inbound",
+            "enum": [
+              "inbound",
+              "outbound",
+              "together",
+              "three"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "interfaces"
+        ],
+        "title": "BandsIn",
+        "type": "object"
+      },
       "BatchDeviceOut": {
         "description": "One line of the answer.",
         "properties": {
@@ -602,6 +761,54 @@
           "address"
         ],
         "title": "BatchLine",
+        "type": "object"
+      },
+      "BrowseIn": {
+        "additionalProperties": false,
+        "description": "The lists by carrier, region, site, tag and group.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "browse",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "BrowseIn",
         "type": "object"
       },
       "BucketCounts": {
@@ -884,6 +1091,86 @@
         "title": "CollectorTrouble",
         "type": "object"
       },
+      "CountsIn": {
+        "additionalProperties": false,
+        "description": "The chosen devices, counted by state.",
+        "properties": {
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "counts",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "CountsIn",
+        "type": "object"
+      },
       "CoverageView": {
         "description": "How many samples a ranking entry rests on (DASH-005).\n\nAttributes:\n    valid: Samples that counted.\n    expected: Samples the window should hold at the effective interval.\n    complete: True when ``valid >= expected``.\n    label: Such as ``13 of 15 samples``.",
         "properties": {
@@ -1070,6 +1357,16 @@
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/dashboards``.",
         "properties": {
+          "about": {
+            "default": "set",
+            "description": "`set`: a set of devices. `device`: any device, opened by its address.",
+            "enum": [
+              "set",
+              "device"
+            ],
+            "title": "About",
+            "type": "string"
+          },
           "description": {
             "default": "",
             "maxLength": 500,
@@ -1093,10 +1390,33 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "attention": "#/components/schemas/AttentionIn",
+                  "bands": "#/components/schemas/BandsIn",
+                  "browse": "#/components/schemas/BrowseIn",
+                  "counts": "#/components/schemas/CountsIn",
+                  "delay_graph": "#/components/schemas/DelayGraphIn",
                   "device_selection": "#/components/schemas/DeviceSelectionIn",
+                  "devices": "#/components/schemas/DevicesIn",
+                  "discovery": "#/components/schemas/DiscoveryIn",
+                  "events": "#/components/schemas/EventsIn",
+                  "facts": "#/components/schemas/FactsIn",
+                  "graph_numbers": "#/components/schemas/GraphNumbersIn",
+                  "hardware": "#/components/schemas/HardwareIn",
+                  "head": "#/components/schemas/HeadIn",
+                  "health": "#/components/schemas/HealthIn",
+                  "high_priority": "#/components/schemas/HighPriorityIn",
+                  "interface_graphs": "#/components/schemas/InterfaceGraphsIn",
                   "interface_selection": "#/components/schemas/InterfaceSelectionIn",
+                  "interface_table": "#/components/schemas/InterfaceTableIn",
+                  "key_figures": "#/components/schemas/KeyFiguresIn",
+                  "note": "#/components/schemas/NoteIn",
+                  "ping_graph": "#/components/schemas/PingGraphIn",
+                  "ping_strips": "#/components/schemas/PingStripsIn",
                   "pinned_interfaces": "#/components/schemas/PinnedInterfacesIn",
-                  "ranking": "#/components/schemas/RankingIn"
+                  "ranking": "#/components/schemas/RankingIn",
+                  "site_facts": "#/components/schemas/SiteFactsIn",
+                  "site_graphs": "#/components/schemas/SiteGraphsIn",
+                  "wan_circuits": "#/components/schemas/WanCircuitsIn"
                 },
                 "propertyName": "kind"
               },
@@ -1112,10 +1432,79 @@
                 },
                 {
                   "$ref": "#/components/schemas/RankingIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HeadIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KeyFiguresIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PingStripsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/DelayGraphIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PingGraphIn"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphNumbersIn"
+                },
+                {
+                  "$ref": "#/components/schemas/FactsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HardwareIn"
+                },
+                {
+                  "$ref": "#/components/schemas/DiscoveryIn"
+                },
+                {
+                  "$ref": "#/components/schemas/InterfaceGraphsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/InterfaceTableIn"
+                },
+                {
+                  "$ref": "#/components/schemas/DevicesIn"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteGraphsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/BandsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/AttentionIn"
+                },
+                {
+                  "$ref": "#/components/schemas/CountsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/WanCircuitsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HighPriorityIn"
+                },
+                {
+                  "$ref": "#/components/schemas/EventsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HealthIn"
+                },
+                {
+                  "$ref": "#/components/schemas/BrowseIn"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteFactsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/NoteIn"
                 }
               ]
             },
-            "maxItems": 12,
+            "maxItems": 24,
             "title": "Widgets",
             "type": "array"
           }
@@ -1129,6 +1518,14 @@
       "DashboardOut": {
         "description": "A dashboard definition, as ``GET``, ``POST``, and ``PATCH`` answer it.",
         "properties": {
+          "about": {
+            "enum": [
+              "set",
+              "device"
+            ],
+            "title": "About",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1189,10 +1586,33 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "attention": "#/components/schemas/AttentionIn",
+                  "bands": "#/components/schemas/BandsIn",
+                  "browse": "#/components/schemas/BrowseIn",
+                  "counts": "#/components/schemas/CountsIn",
+                  "delay_graph": "#/components/schemas/DelayGraphIn",
                   "device_selection": "#/components/schemas/DeviceSelectionIn",
+                  "devices": "#/components/schemas/DevicesIn",
+                  "discovery": "#/components/schemas/DiscoveryIn",
+                  "events": "#/components/schemas/EventsIn",
+                  "facts": "#/components/schemas/FactsIn",
+                  "graph_numbers": "#/components/schemas/GraphNumbersIn",
+                  "hardware": "#/components/schemas/HardwareIn",
+                  "head": "#/components/schemas/HeadIn",
+                  "health": "#/components/schemas/HealthIn",
+                  "high_priority": "#/components/schemas/HighPriorityIn",
+                  "interface_graphs": "#/components/schemas/InterfaceGraphsIn",
                   "interface_selection": "#/components/schemas/InterfaceSelectionIn",
+                  "interface_table": "#/components/schemas/InterfaceTableIn",
+                  "key_figures": "#/components/schemas/KeyFiguresIn",
+                  "note": "#/components/schemas/NoteIn",
+                  "ping_graph": "#/components/schemas/PingGraphIn",
+                  "ping_strips": "#/components/schemas/PingStripsIn",
                   "pinned_interfaces": "#/components/schemas/PinnedInterfacesIn",
-                  "ranking": "#/components/schemas/RankingIn"
+                  "ranking": "#/components/schemas/RankingIn",
+                  "site_facts": "#/components/schemas/SiteFactsIn",
+                  "site_graphs": "#/components/schemas/SiteGraphsIn",
+                  "wan_circuits": "#/components/schemas/WanCircuitsIn"
                 },
                 "propertyName": "kind"
               },
@@ -1208,6 +1628,75 @@
                 },
                 {
                   "$ref": "#/components/schemas/RankingIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HeadIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KeyFiguresIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PingStripsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/DelayGraphIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PingGraphIn"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphNumbersIn"
+                },
+                {
+                  "$ref": "#/components/schemas/FactsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HardwareIn"
+                },
+                {
+                  "$ref": "#/components/schemas/DiscoveryIn"
+                },
+                {
+                  "$ref": "#/components/schemas/InterfaceGraphsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/InterfaceTableIn"
+                },
+                {
+                  "$ref": "#/components/schemas/DevicesIn"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteGraphsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/BandsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/AttentionIn"
+                },
+                {
+                  "$ref": "#/components/schemas/CountsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/WanCircuitsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HighPriorityIn"
+                },
+                {
+                  "$ref": "#/components/schemas/EventsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/HealthIn"
+                },
+                {
+                  "$ref": "#/components/schemas/BrowseIn"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteFactsIn"
+                },
+                {
+                  "$ref": "#/components/schemas/NoteIn"
                 }
               ]
             },
@@ -1228,7 +1717,8 @@
           "created_at",
           "updated_by",
           "updated_at",
-          "version"
+          "version",
+          "about"
         ],
         "title": "DashboardOut",
         "type": "object"
@@ -1258,6 +1748,22 @@
         "additionalProperties": false,
         "description": "Body of ``PATCH /api/v1/dashboards/{uuid}``: ``version`` plus what changes.",
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "description": "`set`: a set of devices. `device`: any device, opened by its address.",
+                "enum": [
+                  "set",
+                  "device"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
           "description": {
             "anyOf": [
               {
@@ -1308,10 +1814,33 @@
                 "items": {
                   "discriminator": {
                     "mapping": {
+                      "attention": "#/components/schemas/AttentionIn",
+                      "bands": "#/components/schemas/BandsIn",
+                      "browse": "#/components/schemas/BrowseIn",
+                      "counts": "#/components/schemas/CountsIn",
+                      "delay_graph": "#/components/schemas/DelayGraphIn",
                       "device_selection": "#/components/schemas/DeviceSelectionIn",
+                      "devices": "#/components/schemas/DevicesIn",
+                      "discovery": "#/components/schemas/DiscoveryIn",
+                      "events": "#/components/schemas/EventsIn",
+                      "facts": "#/components/schemas/FactsIn",
+                      "graph_numbers": "#/components/schemas/GraphNumbersIn",
+                      "hardware": "#/components/schemas/HardwareIn",
+                      "head": "#/components/schemas/HeadIn",
+                      "health": "#/components/schemas/HealthIn",
+                      "high_priority": "#/components/schemas/HighPriorityIn",
+                      "interface_graphs": "#/components/schemas/InterfaceGraphsIn",
                       "interface_selection": "#/components/schemas/InterfaceSelectionIn",
+                      "interface_table": "#/components/schemas/InterfaceTableIn",
+                      "key_figures": "#/components/schemas/KeyFiguresIn",
+                      "note": "#/components/schemas/NoteIn",
+                      "ping_graph": "#/components/schemas/PingGraphIn",
+                      "ping_strips": "#/components/schemas/PingStripsIn",
                       "pinned_interfaces": "#/components/schemas/PinnedInterfacesIn",
-                      "ranking": "#/components/schemas/RankingIn"
+                      "ranking": "#/components/schemas/RankingIn",
+                      "site_facts": "#/components/schemas/SiteFactsIn",
+                      "site_graphs": "#/components/schemas/SiteGraphsIn",
+                      "wan_circuits": "#/components/schemas/WanCircuitsIn"
                     },
                     "propertyName": "kind"
                   },
@@ -1327,10 +1856,79 @@
                     },
                     {
                       "$ref": "#/components/schemas/RankingIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HeadIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/KeyFiguresIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PingStripsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DelayGraphIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PingGraphIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GraphNumbersIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FactsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HardwareIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiscoveryIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InterfaceGraphsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InterfaceTableIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevicesIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SiteGraphsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BandsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AttentionIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CountsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WanCircuitsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HighPriorityIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EventsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HealthIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BrowseIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SiteFactsIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoteIn"
                     }
                   ]
                 },
-                "maxItems": 12,
+                "maxItems": 24,
                 "type": "array"
               },
               {
@@ -1347,8 +1945,23 @@
         "type": "object"
       },
       "DashboardSummary": {
-        "description": "One dashboard in the list.\n\nAttributes:\n    id: The dashboard.\n    name: Its name.\n    description: Its description.\n    widgets: How many widgets it has.\n    refresh_s: Seconds between refreshes.\n    updated_by: Who changed it last.\n    updated_at: When (UTC).\n    version: Its version.",
+        "description": "One dashboard in the list.\n\nAttributes:\n    id: The dashboard.\n    name: Its name.\n    description: Its description.\n    widgets: How many widgets it has.\n    refresh_s: Seconds between refreshes.\n    updated_by: Who changed it last.\n    updated_at: When (UTC).\n    version: Its version.\n    about: ``set``, or ``device`` for a page for any device (ADR-041).\n    problem: Why this release can't read the page, which then has no ``widgets`` and no\n        ``about`` here (E.61 #21); ``None`` for every other page.",
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "enum": [
+                  "set",
+                  "device"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -1361,6 +1974,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
           },
           "refresh_s": {
             "title": "Refresh S",
@@ -1380,8 +2004,15 @@
             "type": "integer"
           },
           "widgets": {
-            "title": "Widgets",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widgets"
           }
         },
         "required": [
@@ -1392,14 +2023,23 @@
           "refresh_s",
           "updated_by",
           "updated_at",
-          "version"
+          "version",
+          "about"
         ],
         "title": "DashboardSummary",
         "type": "object"
       },
       "DashboardView": {
-        "description": "A custom dashboard with every widget resolved (UI-004, DASH-T06).\n\nAttributes:\n    dashboard_id: The dashboard.\n    name: Its name.\n    description: Its description.\n    refresh_s: Seconds between refreshes the page should use.\n    version: The definition's version (DB-003).\n    widgets: One view per widget, in order.\n    collector_id: The position whose current values are shown, if any (MPOS-008).\n    position: Its label.\n    telemetry: ``ok``, or why current values are unavailable (UI-014).\n    truncated: True when the inventory was larger than one index reads (E.29).\n    generated_at: When the view was computed (UTC).",
+        "description": "A custom dashboard with every widget resolved (UI-004, DASH-T06).\n\nAttributes:\n    dashboard_id: The dashboard.\n    name: Its name.\n    description: Its description.\n    refresh_s: Seconds between refreshes the page should use.\n    version: The definition's version (DB-003).\n    widgets: One view per widget, in order.\n    collector_id: The position whose current values are shown, if any (MPOS-008).\n    position: Its label.\n    telemetry: ``ok``, or why current values are unavailable (UI-014).\n    truncated: True when the inventory was larger than one index reads (E.29).\n    generated_at: When the view was computed (UTC).\n    about: ``set``, or ``device`` for a page for any device (ADR-041).\n    collectors: Every collector, and which of them give data (E.60 #7).\n    device: The device that the page is open for; ``None`` when none was asked for.\n    previous: The device before it, in the order of their names.\n    next: The device after it; the first device when none was asked for.",
         "properties": {
+          "about": {
+            "enum": [
+              "set",
+              "device"
+            ],
+            "title": "About",
+            "type": "string"
+          },
           "collector_id": {
             "anyOf": [
               {
@@ -1412,6 +2052,13 @@
             ],
             "title": "Collector Id"
           },
+          "collectors": {
+            "items": {
+              "$ref": "#/components/schemas/DelayCollector"
+            },
+            "title": "Collectors",
+            "type": "array"
+          },
           "dashboard_id": {
             "format": "uuid",
             "title": "Dashboard Id",
@@ -1420,6 +2067,16 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "generated_at": {
             "format": "date-time",
@@ -1430,9 +2087,29 @@
             "title": "Name",
             "type": "string"
           },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "position": {
             "title": "Position",
             "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "refresh_s": {
             "title": "Refresh S",
@@ -1468,7 +2145,12 @@
           "position",
           "telemetry",
           "truncated",
-          "generated_at"
+          "generated_at",
+          "about",
+          "collectors",
+          "device",
+          "previous",
+          "next"
         ],
         "title": "DashboardView",
         "type": "object"
@@ -1765,6 +2447,66 @@
           "usual_unknown"
         ],
         "title": "DelayCounts",
+        "type": "object"
+      },
+      "DelayGraphIn": {
+        "additionalProperties": false,
+        "description": "The device's delay as a line, a line with its range, or colored steps.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "delay_graph",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "default": "line",
+            "enum": [
+              "line",
+              "range",
+              "color"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "DelayGraphIn",
         "type": "object"
       },
       "DelayPage": {
@@ -2351,6 +3093,87 @@
           "warnings"
         ],
         "title": "DeviceBatchOut",
+        "type": "object"
+      },
+      "DeviceChoice": {
+        "description": "One term that fits the text.\n\nAttributes:\n    by: What it names.\n    id: The record's UUID; ``None`` for a kind and a pattern.\n    text: The kind or the pattern; ``None`` for a record.\n    label: The term as people read it, such as ``site Mesa DC1``.\n    devices: How many devices it covers now.",
+        "properties": {
+          "by": {
+            "enum": [
+              "device",
+              "site",
+              "region",
+              "operator",
+              "tag",
+              "group",
+              "kind",
+              "pattern"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "by",
+          "id",
+          "text",
+          "label",
+          "devices"
+        ],
+        "title": "DeviceChoice",
+        "type": "object"
+      },
+      "DeviceChoices": {
+        "description": "What fits a text.\n\nAttributes:\n    rows: The first terms: patterns, then groups of devices, then single devices.\n    total: How many fit.",
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceChoice"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "total"
+        ],
+        "title": "DeviceChoices",
         "type": "object"
       },
       "DeviceCreate": {
@@ -3237,6 +4060,51 @@
         "title": "DeviceRecordOut",
         "type": "object"
       },
+      "DeviceRef": {
+        "description": "One device by name, to link to and to ask values for.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    site_id: Its site, if any.\n    site: The site's name with its region, if any.",
+        "properties": {
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "site_id",
+          "site"
+        ],
+        "title": "DeviceRef",
+        "type": "object"
+      },
       "DeviceRow": {
         "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.\n    place: Its number in our order of its site's devices, if any (E.60).\n    key_device: It is a key device of its site (E.60).",
         "properties": {
@@ -3505,6 +4373,16 @@
           "criteria": {
             "$ref": "#/components/schemas/DeviceCriteriaIn"
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "kind": {
             "const": "device_selection",
             "title": "Kind",
@@ -3517,16 +4395,31 @@
             "title": "Limit",
             "type": "integer"
           },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
           "title": {
             "maxLength": 80,
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
           }
         },
         "required": [
-          "kind",
           "title",
+          "kind",
           "criteria"
         ],
         "title": "DeviceSelectionIn",
@@ -3625,7 +4518,7 @@
         "type": "object"
       },
       "DeviceWidgetView": {
-        "description": "A device-selection widget, in status order (7.7).\n\nAttributes:\n    title: Heading.\n    criteria: The filters in words.\n    rows: The first ``limit`` matching devices.\n    counts: Attention, Active, and Offline among all matches.\n    total: Matches in all.\n    more: Matches not shown.\n    kind: ``device_selection``.",
+        "description": "A device-selection widget, in status order (7.7).\n\nAttributes:\n    title: Heading.\n    criteria: The filters in words.\n    rows: The first ``limit`` matching devices.\n    counts: Attention, Active, and Offline among all matches.\n    total: Matches in all.\n    more: Matches not shown.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    look: ``standard``, the one drawing of this kind.\n    kind: ``device_selection``.",
         "properties": {
           "counts": {
             "$ref": "#/components/schemas/BucketCounts"
@@ -3633,10 +4526,26 @@
           "criteria": {
             "$ref": "#/components/schemas/CriteriaView"
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "kind": {
             "const": "device_selection",
             "default": "device_selection",
             "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
             "type": "string"
           },
           "more": {
@@ -3657,6 +4566,15 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
           }
         },
         "required": [
@@ -3670,6 +4588,114 @@
         "title": "DeviceWidgetView",
         "type": "object"
       },
+      "DevicesIn": {
+        "additionalProperties": false,
+        "description": "Devices on a plot.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "devices",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "default": "radar",
+            "enum": [
+              "radar",
+              "usual",
+              "delay_loss",
+              "map",
+              "bars",
+              "columns",
+              "dots",
+              "squares",
+              "strips"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "per_site": {
+            "default": "all",
+            "enum": [
+              "one",
+              "two",
+              "all"
+            ],
+            "title": "Per Site",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "DevicesIn",
+        "type": "object"
+      },
       "Direction": {
         "description": "Which way a delay moved.",
         "enum": [
@@ -3678,6 +4704,54 @@
         ],
         "title": "Direction",
         "type": "string"
+      },
+      "DiscoveryIn": {
+        "additionalProperties": false,
+        "description": "The device's newest discovery, and its identity reviews.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "discovery",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "DiscoveryIn",
+        "type": "object"
       },
       "DisplayOut": {
         "description": "The display settings (E.60 #4, #6).",
@@ -4123,6 +5197,54 @@
         "title": "EventRow",
         "type": "object"
       },
+      "EventsIn": {
+        "additionalProperties": false,
+        "description": "The recent events of the overview.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "events",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "EventsIn",
+        "type": "object"
+      },
       "ExcludedRow": {
         "description": "An interface left out of a ranking, with the reason (DASH-005).\n\nAttributes:\n    interface: The interface.\n    reason: Operator words.",
         "properties": {
@@ -4149,6 +5271,54 @@
         ],
         "title": "ExportFormat",
         "type": "string"
+      },
+      "FactsIn": {
+        "additionalProperties": false,
+        "description": "All facts of the device, with each collector's verdict.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "facts",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "FactsIn",
+        "type": "object"
       },
       "FarView": {
         "description": "How far a delay is from its usual figure (E.60 #3, #4).\n\nAttributes:\n    direction: ``slower`` or ``faster``.\n    large: True by the rule that always counts; False: a smaller move, which counts\n        by the admin's setting.\n    by_ms: The size of the move.\n    times: The judged delay divided by the usual one, if that is more than 0.",
@@ -4373,6 +5543,62 @@
         ],
         "title": "GraphKind",
         "type": "string"
+      },
+      "GraphNumbersIn": {
+        "additionalProperties": false,
+        "description": "What the ping graphs rest on: numbers, quality markers, and the CSV and JSON files.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "graph_numbers",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "GraphNumbersIn",
+        "type": "object"
       },
       "GraphView": {
         "description": "An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).\n\nAttributes:\n    kind: ``traffic``, ``packets``, ``errors``, or ``utilization``.\n    subject_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone.\n    source: Requested source: ``auto``, ``native``, or ``rollup``.\n    unit: Unit of every value.\n    series: One per metric and collector; never merged (MPOS-008).\n    references: The capacity line, or one for each direction, when known.\n    truncated: True when any series hit the point cap.\n    available: False when the graph cannot be drawn at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
@@ -4631,6 +5857,54 @@
         "title": "HardwareHistory",
         "type": "object"
       },
+      "HardwareIn": {
+        "additionalProperties": false,
+        "description": "The device's hardware, observed and declared, with its changes.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "hardware",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "HardwareIn",
+        "type": "object"
+      },
       "HardwareView": {
         "description": "``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    source: The inventory source that declares its hardware, such as ``hirdir``;\n        ``null`` when none does.\n    form: The form hirdir declares.\n    observed_form: The form the device reports.\n    system: The system group.\n    entries: The chassis and stack entries, by index.\n    members: A stack's members, by switch number; empty without the switch table.\n    stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.\n    identity: The observed vendor, PID and serial number.\n    model: The model that vakr recognizes from the catalog.\n    declared: hirdir's declared hardware.\n    differences: Each value declared and reported otherwise. A missing value\n        differs from nothing (E.46 #48 to #50).\n    reads: The last read of each set, by set name.\n    reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.",
         "properties": {
@@ -4743,6 +6017,102 @@
           "reasons"
         ],
         "title": "HardwareView",
+        "type": "object"
+      },
+      "HeadIn": {
+        "additionalProperties": false,
+        "description": "The page's device: its state and since when, its place, its comment, and its warnings.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "head",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "HeadIn",
+        "type": "object"
+      },
+      "HealthIn": {
+        "additionalProperties": false,
+        "description": "The collectors, the spool and the databases.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "health",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "HealthIn",
         "type": "object"
       },
       "HealthInfo": {
@@ -4868,6 +6238,93 @@
           "telemetry"
         ],
         "title": "HealthView",
+        "type": "object"
+      },
+      "HighPriorityIn": {
+        "additionalProperties": false,
+        "description": "The High priority interfaces of the chosen devices and sites.",
+        "properties": {
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "high_priority",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "HighPriorityIn",
         "type": "object"
       },
       "IdentityEntryOut": {
@@ -5189,6 +6646,126 @@
           "generated_at"
         ],
         "title": "InterfaceDetail",
+        "type": "object"
+      },
+      "InterfaceGraphsIn": {
+        "additionalProperties": false,
+        "description": "A graph for each interface: traffic, use of capacity, or errors and drops.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "interfaces": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "kind": {
+            "const": "interface_graphs",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 12,
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "look": {
+            "default": "traffic",
+            "enum": [
+              "traffic",
+              "use",
+              "errors"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "which": {
+            "default": "wan",
+            "enum": [
+              "wan",
+              "wan_sticky",
+              "watched",
+              "all",
+              "chosen"
+            ],
+            "title": "Which",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "InterfaceGraphsIn",
         "type": "object"
       },
       "InterfaceLifecycle": {
@@ -5943,6 +7520,16 @@
           "criteria": {
             "$ref": "#/components/schemas/InterfaceCriteriaIn"
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "kind": {
             "const": "interface_selection",
             "title": "Kind",
@@ -5955,16 +7542,31 @@
             "title": "Limit",
             "type": "integer"
           },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
           "title": {
             "maxLength": 80,
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
           }
         },
         "required": [
-          "kind",
           "title",
+          "kind",
           "criteria"
         ],
         "title": "InterfaceSelectionIn",
@@ -5987,6 +7589,115 @@
         "title": "InterfaceSort",
         "type": "string"
       },
+      "InterfaceTableIn": {
+        "additionalProperties": false,
+        "description": "Interfaces with current values.",
+        "properties": {
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "interfaces": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "kind": {
+            "const": "interface_table",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 100,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "which": {
+            "default": "wan",
+            "enum": [
+              "wan",
+              "wan_sticky",
+              "watched",
+              "all",
+              "ignored",
+              "chosen"
+            ],
+            "title": "Which",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "InterfaceTableIn",
+        "type": "object"
+      },
       "InventorySourceOut": {
         "description": "The inventory source, which adds vakr's devices, sites and regions (META-020, E.43).\n\nAttributes:\n    name: Such as ``hirdir``.\n    pages: Where each kind of record is there: add the record's ``hid`` to the address.\n        By ``region``, ``site``, ``circuit``, and the ``form`` of a device. Empty\n        without ``inventory.source.address``.",
         "properties": {
@@ -6007,6 +7718,54 @@
           "pages"
         ],
         "title": "InventorySourceOut",
+        "type": "object"
+      },
+      "KeyFiguresIn": {
+        "additionalProperties": false,
+        "description": "The newest figures of the page's device.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "key_figures",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "KeyFiguresIn",
         "type": "object"
       },
       "KeywordIn": {
@@ -6400,6 +8159,35 @@
           "states"
         ],
         "title": "KindCount",
+        "type": "object"
+      },
+      "KindTermIn": {
+        "additionalProperties": false,
+        "description": "A term that names the type of a device's model, or `Kind not known`.",
+        "properties": {
+          "by": {
+            "const": "kind",
+            "title": "By",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "without": {
+            "default": false,
+            "description": "Take these devices out.",
+            "title": "Without",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "by",
+          "text"
+        ],
+        "title": "KindTermIn",
         "type": "object"
       },
       "KioskCreate": {
@@ -7074,6 +8862,61 @@
         "title": "Moves",
         "type": "string"
       },
+      "NoteIn": {
+        "additionalProperties": false,
+        "description": "A note as plain text; never markup.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "text"
+        ],
+        "title": "NoteIn",
+        "type": "object"
+      },
       "OperationOut": {
         "description": "One admin operation (API-011).\n\nAttributes:\n    id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.\n    kind: ``rediscovery``.\n    device_id: The device.\n    device_name: Its current display name; ``null`` if it cannot be read.\n    state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or\n        ``cancelled`` (E.49).\n    requested_by: Username, ``local:<account>``, or ``cli:<login>``.\n    requested_at: When it was asked for (UTC).\n    started_at: When a collector claimed it.\n    finished_at: When it ended.\n    collector_id: The collector that ran it.\n    result: What a succeeded rediscovery found and changed.\n    error: Why a failed or expired operation did not succeed.",
         "properties": {
@@ -7450,6 +9293,35 @@
         "title": "PathPoint",
         "type": "object"
       },
+      "PatternTermIn": {
+        "additionalProperties": false,
+        "description": "A term that names devices by a pattern: `*` is any run of characters, `?` is one.",
+        "properties": {
+          "by": {
+            "const": "pattern",
+            "title": "By",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "without": {
+            "default": false,
+            "description": "Take these devices out.",
+            "title": "Without",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "by",
+          "text"
+        ],
+        "title": "PatternTermIn",
+        "type": "object"
+      },
       "PerSite": {
         "description": "How many devices stand for a site: one, the best and worst two, or all (E.60 #8).",
         "enum": [
@@ -7459,6 +9331,118 @@
         ],
         "title": "PerSite",
         "type": "string"
+      },
+      "PingGraphIn": {
+        "additionalProperties": false,
+        "description": "The device's delay with its spread, its jitter and its loss in one graph.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "ping_graph",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "PingGraphIn",
+        "type": "object"
+      },
+      "PingStripsIn": {
+        "additionalProperties": false,
+        "description": "The device's ping by the hour, one strip for each collector.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "ping_strips",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "PingStripsIn",
+        "type": "object"
       },
       "PinnedEntry": {
         "description": "One pinned interface in its place.\n\nAttributes:\n    interface_id: The pinned UUID.\n    row: Current values, or ``None`` when retired or gone.\n    ref: The interface's names when retired (``None`` when gone or when ``row`` is set).\n    note: ``retired`` or ``no longer exists``; ``None`` for a live interface.",
@@ -7518,6 +9502,16 @@
             "title": "Graphs",
             "type": "boolean"
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "interfaces": {
             "items": {
               "format": "uuid",
@@ -7533,23 +9527,38 @@
             "title": "Kind",
             "type": "string"
           },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
           "title": {
             "maxLength": 80,
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
           }
         },
         "required": [
-          "kind",
           "title",
+          "kind",
           "interfaces"
         ],
         "title": "PinnedInterfacesIn",
         "type": "object"
       },
       "PinnedWidgetView": {
-        "description": "A pinned-interfaces widget (UI-004).\n\nAttributes:\n    title: Heading.\n    graphs: Whether the page shows graph cards (lazy, at most 12 per page, E.31).\n    entries: The interfaces in the admin's order.\n    kind: ``pinned_interfaces``.",
+        "description": "A pinned-interfaces widget (UI-004).\n\nAttributes:\n    title: Heading.\n    graphs: Whether the page shows graph cards (lazy, at most 12 per page, E.31).\n    entries: The interfaces in the admin's order.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    look: ``standard``, the one drawing of this kind.\n    kind: ``pinned_interfaces``.",
         "properties": {
           "entries": {
             "items": {
@@ -7562,14 +9571,39 @@
             "title": "Graphs",
             "type": "boolean"
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "kind": {
             "const": "pinned_interfaces",
             "default": "pinned_interfaces",
             "title": "Kind",
             "type": "string"
           },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
             "type": "string"
           }
         },
@@ -7850,6 +9884,16 @@
           "criteria": {
             "$ref": "#/components/schemas/InterfaceCriteriaIn"
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "kind": {
             "const": "ranking",
             "title": "Kind",
@@ -7861,6 +9905,12 @@
             "minimum": 1.0,
             "title": "Limit",
             "type": "integer"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
           },
           "ranking": {
             "enum": [
@@ -7876,6 +9926,15 @@
             "title": "Title",
             "type": "string"
           },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          },
           "window": {
             "default": "15m",
             "enum": [
@@ -7889,8 +9948,8 @@
           }
         },
         "required": [
-          "kind",
           "title",
+          "kind",
           "ranking"
         ],
         "title": "RankingIn",
@@ -8129,7 +10188,7 @@
         "type": "object"
       },
       "RankingWidgetView": {
-        "description": "A ranking widget: one of ``utilization`` and ``errors`` is set (DASH-003, DASH-004).\n\nAttributes:\n    title: Heading.\n    ranking: ``utilization`` or ``errors``.\n    criteria: Which interfaces could rank, in words.\n    utilization: The top-utilization ranking, for ``utilization``.\n    errors: The top-errors ranking, for ``errors``.\n    kind: ``ranking``.",
+        "description": "A ranking widget: one of ``utilization`` and ``errors`` is set (DASH-003, DASH-004).\n\nAttributes:\n    title: Heading.\n    ranking: ``utilization`` or ``errors``.\n    criteria: Which interfaces could rank, in words.\n    utilization: The top-utilization ranking, for ``utilization``.\n    errors: The top-errors ranking, for ``errors``.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    look: ``standard``, the one drawing of this kind.\n    kind: ``ranking``.",
         "properties": {
           "criteria": {
             "$ref": "#/components/schemas/CriteriaView"
@@ -8144,10 +10203,26 @@
               }
             ]
           },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
           "kind": {
             "const": "ranking",
             "default": "ranking",
             "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
             "type": "string"
           },
           "ranking": {
@@ -8167,6 +10242,15 @@
                 "type": "null"
               }
             ]
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
           }
         },
         "required": [
@@ -8249,6 +10333,41 @@
         "additionalProperties": {
           "$ref": "#/components/schemas/MissingReason"
         },
+        "type": "object"
+      },
+      "RecordTermIn": {
+        "additionalProperties": false,
+        "description": "A term that names a record by its UUID; an operator by its key in hirdir.",
+        "properties": {
+          "by": {
+            "enum": [
+              "device",
+              "site",
+              "region",
+              "operator",
+              "tag",
+              "group"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "without": {
+            "default": false,
+            "description": "Take these devices out.",
+            "title": "Without",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "by",
+          "id"
+        ],
+        "title": "RecordTermIn",
         "type": "object"
       },
       "RediscoveryBatch": {
@@ -9075,16 +11194,279 @@
         "title": "SearchView",
         "type": "object"
       },
+      "SectionView": {
+        "description": "One section of a custom page, worked out.\n\nAttributes:\n    kind: What it shows.\n    title: Heading.\n    look: How it is drawn.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    collectors: The collectors whose values to draw, each one apart; empty for a kind\n        without that choice.\n    notes: What a person should know, such as a chosen collector that gives no data, or\n        why the section is empty.\n    selection: Which devices it covers, for a kind with ``devices``.\n    per_site: ``one``, ``two`` (the best and the worst two) or ``all``, for ``devices``.\n    which: The rule that chose the interfaces, for a kind that has one.\n    interfaces: Interfaces with current values: a table's rows, or what to graph.\n    device_rows: Devices with their state, for ``attention``; the page's device, for\n        ``head``.\n    total: Rows, interfaces or sites that match; 0 for a kind without a list.\n    offset: How many of them come before this answer.\n    more: How many come after it; ask for the next page of the section.\n    summary: The counts by state, for ``counts``.\n    sites: One for each site, the worst first, for ``site_graphs``.\n    site: The site, for ``site_facts``.\n    text: The text of a note.",
+        "properties": {
+          "collectors": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Collectors",
+            "type": "array"
+          },
+          "device_rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DeviceRow"
+            },
+            "title": "Device Rows",
+            "type": "array"
+          },
+          "height": {
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "interfaces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InterfaceListRow"
+            },
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "head",
+              "key_figures",
+              "ping_strips",
+              "delay_graph",
+              "ping_graph",
+              "graph_numbers",
+              "facts",
+              "hardware",
+              "discovery",
+              "interface_graphs",
+              "interface_table",
+              "devices",
+              "site_graphs",
+              "bands",
+              "attention",
+              "counts",
+              "wan_circuits",
+              "high_priority",
+              "events",
+              "health",
+              "browse",
+              "site_facts",
+              "note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "title": "Look",
+            "type": "string"
+          },
+          "more": {
+            "default": 0,
+            "title": "More",
+            "type": "integer"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "per_site": {
+            "anyOf": [
+              {
+                "enum": [
+                  "one",
+                  "two",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Site"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "site": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sites": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SiteGraphView"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "which": {
+            "anyOf": [
+              {
+                "enum": [
+                  "wan",
+                  "wan_sticky",
+                  "watched",
+                  "all",
+                  "ignored",
+                  "chosen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Which"
+          },
+          "width": {
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "look",
+          "width",
+          "height"
+        ],
+        "title": "SectionView",
+        "type": "object"
+      },
+      "SelectionView": {
+        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.",
+        "properties": {
+          "devices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DeviceRef"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "drawn": {
+            "title": "Drawn",
+            "type": "integer"
+          },
+          "latency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelayCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "total",
+          "drawn",
+          "more"
+        ],
+        "title": "SelectionView",
+        "type": "object"
+      },
       "SelectionWidgetView": {
-        "description": "An interface-selection widget (UI-004, DASH-006).\n\nAttributes:\n    title: Heading.\n    criteria: The filters in words.\n    rows: The first ``limit`` matches, in priority order.\n    total: Matches in all.\n    more: Matches not shown (``total - len(rows)``).\n    kind: ``interface_selection``.",
+        "description": "An interface-selection widget (UI-004, DASH-006).\n\nAttributes:\n    title: Heading.\n    criteria: The filters in words.\n    rows: The first ``limit`` matches, in priority order.\n    total: Matches in all.\n    more: Matches not shown (``total - len(rows)``).\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    look: ``standard``, the one drawing of this kind.\n    kind: ``interface_selection``.",
         "properties": {
           "criteria": {
             "$ref": "#/components/schemas/CriteriaView"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
           },
           "kind": {
             "const": "interface_selection",
             "default": "interface_selection",
             "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
             "type": "string"
           },
           "more": {
@@ -9105,6 +11487,15 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
           }
         },
         "required": [
@@ -9421,6 +11812,216 @@
           "name"
         ],
         "title": "SiteCreate",
+        "type": "object"
+      },
+      "SiteFactsIn": {
+        "additionalProperties": false,
+        "description": "The facts of one site.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "site_facts",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "site_id"
+        ],
+        "title": "SiteFactsIn",
+        "type": "object"
+      },
+      "SiteGraphView": {
+        "description": "What one site's graph reads.\n\nAttributes:\n    site_id: The site; ``None`` for the devices that have none.\n    site: Its name with its region; ``No site`` for those.\n    device: The device that stands for the site, with its state.\n    circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.\n    circuits_total: How many the site has, for ``ping_wan``.\n    devices: How many chosen devices the site has.\n    trouble: How many of them need attention.\n    worst: The worst of them, which may be another one than ``device``.",
+        "properties": {
+          "circuits": {
+            "items": {
+              "$ref": "#/components/schemas/InterfaceListRow"
+            },
+            "title": "Circuits",
+            "type": "array"
+          },
+          "circuits_total": {
+            "title": "Circuits Total",
+            "type": "integer"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceRow"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          },
+          "trouble": {
+            "title": "Trouble",
+            "type": "integer"
+          },
+          "worst": {
+            "$ref": "#/components/schemas/WorstDevice"
+          }
+        },
+        "required": [
+          "site_id",
+          "site",
+          "device",
+          "circuits",
+          "circuits_total",
+          "devices",
+          "trouble",
+          "worst"
+        ],
+        "title": "SiteGraphView",
+        "type": "object"
+      },
+      "SiteGraphsIn": {
+        "additionalProperties": false,
+        "description": "A graph for each site: its ping, or its ping over the use of its WAN circuits.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "site_graphs",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 24,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "look": {
+            "default": "ping",
+            "enum": [
+              "ping",
+              "ping_wan"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "SiteGraphsIn",
         "type": "object"
       },
       "SiteOrderChange": {
@@ -9854,6 +12455,33 @@
         "title": "SiteRecordOut",
         "type": "object"
       },
+      "SiteRef": {
+        "description": "The site of a ``site_facts`` section.\n\nAttributes:\n    site_id: The site.\n    name: Its name with its region; ``None`` when vakr no longer has it.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "name"
+        ],
+        "title": "SiteRef",
+        "type": "object"
+      },
       "SiteSummary": {
         "description": "One site at a glance.\n\nAttributes:\n    site_id: The site; ``None`` for the devices that have none.\n    name: Its name; ``No site`` for those.\n    code: Its short code, if any.\n    region: The path of its region, if any.\n    devices: Its devices, retired ones left out.\n    counts: Per bucket: Attention, Active, Offline.\n    states: Per status label, most severe first.\n    kinds: Per kind: the kinds with trouble first, then by name.\n    trouble: The devices in trouble, in the order of the device list; at most\n        ``TROUBLE_SHOWN``.\n    trouble_total: Every device in trouble.",
         "properties": {
@@ -10155,6 +12783,16 @@
           "standby"
         ],
         "title": "StackRole",
+        "type": "string"
+      },
+      "StandardPage": {
+        "description": "The standard pages that can be copied.",
+        "enum": [
+          "overview",
+          "site",
+          "device"
+        ],
+        "title": "StandardPage",
         "type": "string"
       },
       "StateCount": {
@@ -10983,6 +13621,93 @@
         "title": "VolumeView",
         "type": "object"
       },
+      "WanCircuitsIn": {
+        "additionalProperties": false,
+        "description": "The WAN circuits of the chosen devices and sites.",
+        "properties": {
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "wan_circuits",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "WanCircuitsIn",
+        "type": "object"
+      },
       "WidgetView": {
         "anyOf": [
           {
@@ -10996,6 +13721,9 @@
           },
           {
             "$ref": "#/components/schemas/RankingWidgetView"
+          },
+          {
+            "$ref": "#/components/schemas/SectionView"
           }
         ]
       },
@@ -11046,6 +13774,23 @@
           "timezone"
         ],
         "title": "WindowView",
+        "type": "object"
+      },
+      "WorstDevice": {
+        "description": "The worst chosen device of a site, by name and state.\n\nAttributes:\n    device: The device.\n    status: Its status, merged over the positions (MPOS-007).",
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/DeviceRef"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusView"
+          }
+        },
+        "required": [
+          "device",
+          "status"
+        ],
+        "title": "WorstDevice",
         "type": "object"
       }
     },
@@ -11760,7 +14505,7 @@
         ]
       },
       "post": {
-        "description": "Create a dashboard (SEC-018: audited with the administrator).",
+        "description": "Create a dashboard (SEC-018: audited with its maker).",
         "operationId": "create_api_v1_dashboards_post",
         "requestBody": {
           "content": {
@@ -11844,7 +14589,321 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Create a dashboard (admin)",
+        "summary": "Create a dashboard (operator)",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/choices": {
+      "get": {
+        "description": "Find the sites, regions, kinds, names and patterns that fit a text.",
+        "operationId": "choices_api_v1_dashboards_choices_get",
+        "parameters": [
+          {
+            "description": "Part of a name, or a pattern: `*` and `?`.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Part of a name, or a pattern: `*` and `?`.",
+              "maxLength": 256,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most answers, 1 to 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Most answers, 1 to 50.",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Devices to choose for a section, by a text",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/preview": {
+      "post": {
+        "description": "Work out a page as ``view`` does, without storing it.",
+        "operationId": "preview_api_v1_dashboards_preview_post",
+        "parameters": [
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          },
+          {
+            "description": "Open a page for any device for this one; its UUID.",
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Open a page for any device for this one; its UUID.",
+              "title": "Device"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such site or device"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "A page that is not saved, with current values (operator)",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/templates/{page}": {
+      "get": {
+        "description": "Return a standard page with every section, ready to ``POST`` as a new page.",
+        "operationId": "standard_page_api_v1_dashboards_templates__page__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/StandardPage"
+            }
+          },
+          {
+            "description": "The site, for the page `site` alone.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The site, for the page `site` alone.",
+              "title": "Site"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCreate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such site or device"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "A standard page as the body of a copy",
         "tags": [
           "dashboards"
         ]
@@ -11921,7 +14980,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Delete a dashboard (admin)",
+        "summary": "Delete a dashboard (operator)",
         "tags": [
           "dashboards"
         ]
@@ -12105,7 +15164,178 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Change a dashboard (admin; carries its version)",
+        "summary": "Change a dashboard (operator; carries its version)",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {
+      "get": {
+        "description": "Work out the next page of one section, so that no graph or row is out of reach (E.61 #13).",
+        "operationId": "section_api_v1_dashboards__dashboard_uuid__sections__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Its place, from 0.",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Its place, from 0.",
+              "exclusiveMaximum": 24,
+              "minimum": 0,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The page's version that you show; 409 when it changed since.",
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "description": "The page's version that you show; 409 when it changed since.",
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows, graphs, sites or devices to pass over.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows, graphs, sites or devices to pass over.",
+              "maximum": 20000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          },
+          {
+            "description": "Open a page for any device for this one; its UUID.",
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Open a page for any device for this one; its UUID.",
+              "title": "Device"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such site or device"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "the page changed since"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "One section of a page, from any item on",
         "tags": [
           "dashboards"
         ]
@@ -12143,6 +15373,25 @@
               ],
               "description": "Show this collector's (position's) values.",
               "title": "Collector"
+            }
+          },
+          {
+            "description": "Open a page for any device for this one; its UUID.",
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Open a page for any device for this one; its UUID.",
+              "title": "Device"
             }
           }
         ],

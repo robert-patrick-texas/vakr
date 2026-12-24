@@ -13,11 +13,13 @@ widget view carries ``kind`` so a client can tell them apart.
   matches, the total, and how many more there are.
 - ``RankingWidgetView``: a ranking within the selection, exactly as the
   rankings page computes it.
+- ``SectionView``: every kind that came with custom pages (E.61); see
+  ``vakr.query.section_views``.
 
 Missing values stay missing (``Reading`` with a reason), never zero.
 
 Dependencies:
-    vakr.query.catalog_views, ranking_views, views: The row and ranking views.
+    vakr.query.catalog_views, ranking_views, section_views, views: The row views.
 
 Safety:
     Views carry display names and measurements only.
@@ -33,7 +35,9 @@ from typing import Literal
 
 from vakr.domain.ids import CollectorId, DashboardId, InterfaceId
 from vakr.query.catalog_views import InterfaceListRow, InterfaceRef
+from vakr.query.delay_views import DelayCollector
 from vakr.query.ranking_views import ErrorRow, RankingView, UtilizationRow
+from vakr.query.section_views import DeviceRef, SectionView
 from vakr.query.views import BucketCounts, DeviceRow, Reading
 
 GONE = "no longer exists"
@@ -108,12 +112,18 @@ class PinnedWidgetView:
         title: Heading.
         graphs: Whether the page shows graph cards (lazy, at most 12 per page, E.31).
         entries: The interfaces in the admin's order.
+        width: ``full`` or ``half``.
+        height: ``low``, ``middle`` or ``high``.
+        look: ``standard``, the one drawing of this kind.
         kind: ``pinned_interfaces``.
     """
 
     title: str
     graphs: bool
     entries: tuple[PinnedEntry, ...]
+    width: Literal["full", "half"] = "full"
+    height: Literal["low", "middle", "high"] = "middle"
+    look: Literal["standard"] = "standard"
     kind: Literal["pinned_interfaces"] = "pinned_interfaces"
 
 
@@ -127,6 +137,9 @@ class SelectionWidgetView:
         rows: The first ``limit`` matches, in priority order.
         total: Matches in all.
         more: Matches not shown (``total - len(rows)``).
+        width: ``full`` or ``half``.
+        height: ``low``, ``middle`` or ``high``.
+        look: ``standard``, the one drawing of this kind.
         kind: ``interface_selection``.
     """
 
@@ -135,6 +148,9 @@ class SelectionWidgetView:
     rows: tuple[InterfaceListRow, ...]
     total: int
     more: int
+    width: Literal["full", "half"] = "full"
+    height: Literal["low", "middle", "high"] = "middle"
+    look: Literal["standard"] = "standard"
     kind: Literal["interface_selection"] = "interface_selection"
 
 
@@ -149,6 +165,9 @@ class DeviceWidgetView:
         counts: Attention, Active, and Offline among all matches.
         total: Matches in all.
         more: Matches not shown.
+        width: ``full`` or ``half``.
+        height: ``low``, ``middle`` or ``high``.
+        look: ``standard``, the one drawing of this kind.
         kind: ``device_selection``.
     """
 
@@ -158,6 +177,9 @@ class DeviceWidgetView:
     counts: BucketCounts
     total: int
     more: int
+    width: Literal["full", "half"] = "full"
+    height: Literal["low", "middle", "high"] = "middle"
+    look: Literal["standard"] = "standard"
     kind: Literal["device_selection"] = "device_selection"
 
 
@@ -171,6 +193,9 @@ class RankingWidgetView:
         criteria: Which interfaces could rank, in words.
         utilization: The top-utilization ranking, for ``utilization``.
         errors: The top-errors ranking, for ``errors``.
+        width: ``full`` or ``half``.
+        height: ``low``, ``middle`` or ``high``.
+        look: ``standard``, the one drawing of this kind.
         kind: ``ranking``.
     """
 
@@ -179,10 +204,15 @@ class RankingWidgetView:
     criteria: CriteriaView
     utilization: RankingView[UtilizationRow] | None
     errors: RankingView[ErrorRow] | None
+    width: Literal["full", "half"] = "full"
+    height: Literal["low", "middle", "high"] = "middle"
+    look: Literal["standard"] = "standard"
     kind: Literal["ranking"] = "ranking"
 
 
-type WidgetView = PinnedWidgetView | SelectionWidgetView | DeviceWidgetView | RankingWidgetView
+type WidgetView = (
+    PinnedWidgetView | SelectionWidgetView | DeviceWidgetView | RankingWidgetView | SectionView
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +231,11 @@ class DashboardView:
         telemetry: ``ok``, or why current values are unavailable (UI-014).
         truncated: True when the inventory was larger than one index reads (E.29).
         generated_at: When the view was computed (UTC).
+        about: ``set``, or ``device`` for a page for any device (ADR-041).
+        collectors: Every collector, and which of them give data (E.60 #7).
+        device: The device that the page is open for; ``None`` when none was asked for.
+        previous: The device before it, in the order of their names.
+        next: The device after it; the first device when none was asked for.
     """
 
     dashboard_id: DashboardId
@@ -214,3 +249,8 @@ class DashboardView:
     telemetry: Reading
     truncated: bool
     generated_at: datetime
+    about: Literal["set", "device"]
+    collectors: tuple[DelayCollector, ...]
+    device: DeviceRef | None
+    previous: DeviceRef | None
+    next: DeviceRef | None

@@ -24,6 +24,7 @@ import itertools
 from collections.abc import Callable, Collection, Sequence
 from typing import Protocol
 
+from vakr.domain.display import Moves
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.logic.natural import natural_key
@@ -42,6 +43,7 @@ from vakr.query.delay_views import (
 )
 from vakr.query.device_scope import DeviceScope, Judged, Selection
 from vakr.query.listing import DeviceListRequest
+from vakr.query.views import DeviceRow
 
 
 class Select(Protocol):
@@ -186,6 +188,55 @@ class DelayQueries:
         """
         self._select, self._metadata, self._telemetry = select, metadata, telemetry
 
+    def compare(
+        self, judged: Judged, picked: Sequence[DeviceRow], collector: CollectorId | None = None
+    ) -> list[DelayRow]:
+        """Compare the latency of judged devices with their usual, by the one rule (E.60 #3).
+
+        Args:
+            judged: What was read of every device.
+            picked: The devices to compare.
+            collector: What this collector sees alone; ``None`` for all of them.
+
+        Returns:
+            list[DelayRow]: One for each device, in the same order, without the 24 hours and
+            the path, which only shown rows get.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        with self._metadata() as uow:
+            moves = uow.display.get().moves
+        reads = UsualReads(self._telemetry, judged.view.generated_at)
+        return self._rows(reads, judged, picked, collector, moves)
+
+    def _rows(
+        self, reads: UsualReads, judged: Judged, picked: Sequence[DeviceRow],
+        collector: CollectorId | None, moves: Moves,
+    ) -> list[DelayRow]:  # fmt: skip
+        """Compare devices, with the reads of one answer.
+
+        Args:
+            reads: The answer's reads; they keep what the shown rows need later.
+            judged: What was read of every device.
+            picked: The devices to compare.
+            collector: What this collector sees alone; ``None`` for all of them.
+            moves: The admin's setting: which moves count.
+
+        Returns:
+            list[DelayRow]: One for each device, in the same order.
+
+        Raises:
+            None
+        """
+        devices = {d.id: d for d in judged.inv.devices}
+        asked = [c.id for c in judged.inv.collectors if collector in (None, c.id)]
+        known = reads.compared(asked, {r.device_id: judged.seen[r.device_id] for r in picked})
+        return [
+            delay_row(r, devices[r.device_id], judged.seen[r.device_id], known, moves, collector)
+            for r in picked
+        ]
+
     def view(self, scope: DeviceScope | None, request: DelayRequest) -> DelayView:
         """Return delay now against usual for a set of devices.
 
@@ -200,19 +251,12 @@ class DelayQueries:
             StorageError: If the metadata store cannot be read.
         """
         listed = request.listed
+        chosen = self._select(scope, listed, only=request.devices)
+        judged = chosen.judged
         with self._metadata() as uow:
             setting = uow.display.get()
-        chosen = self._select(scope, listed, only=request.devices)
-        judged, picked = chosen.judged, chosen.rows
-        devices = {d.id: d for d in judged.inv.devices}
         reads = UsualReads(self._telemetry, judged.view.generated_at)
-        asked = [c.id for c in judged.inv.collectors if listed.collector in (None, c.id)]
-        known = reads.compared(asked, {r.device_id: judged.seen[r.device_id] for r in picked})
-        rows = [
-            delay_row(r, devices[r.device_id], judged.seen[r.device_id], known, setting.moves,
-                      listed.collector)
-            for r in picked
-        ]  # fmt: skip
+        rows = self._rows(reads, judged, chosen.rows, listed.collector, setting.moves)
         shown = [
             r for r in rows if not request.stands_out or any(p.stands_out for p in r.positions)
         ]

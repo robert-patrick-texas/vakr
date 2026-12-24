@@ -7,20 +7,21 @@ name: a device with neither is ``Kind not known``.
 
 Dependencies:
     vakr.query.device_scope: Every device judged once.
-    vakr.query.hardware_rows: The models recognized, in one read.
+    vakr.query.device_kinds, hardware_rows: The kind, and the models recognized, in one read.
 
 Safety:
     Read-only and bounded (E.29): one read of the hardware for each 1,000 devices, and one
     read of "since when" for the devices that are listed by name.
 
 Example:
-    >>> KIND_UNKNOWN
-    'Kind not known'
+    >>> NO_SITE
+    'No site'
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 
+from vakr.domain.device_terms import UNKNOWN_KIND
 from vakr.domain.enums import StatusBucket
 from vakr.domain.ids import DeviceId, SiteId
 from vakr.domain.inventory import Device
@@ -28,6 +29,7 @@ from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.logic.natural import natural_key
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.delays import Select
+from vakr.query.device_kinds import kind_of
 from vakr.query.device_order import ordered
 from vakr.query.hardware_rows import types_seen
 from vakr.query.listing import DeviceListRequest, DeviceSort, bucket_counts
@@ -42,8 +44,6 @@ from vakr.query.site_views import (
 from vakr.query.snapshot import Inventory
 from vakr.query.views import DeviceRow
 
-KIND_UNKNOWN = "Kind not known"
-"""What a device without a type in the catalog is called (E.60 #17)."""
 NO_SITE = "No site"
 
 type Dated = Callable[[Sequence[DeviceRow], Inventory, datetime], tuple[DeviceRow, ...]]
@@ -82,7 +82,7 @@ def _kind_counts(rows: Sequence[DeviceRow], kinds: Mapping[DeviceId, str]) -> tu
     for row in rows:
         groups.setdefault(kinds[row.device_id], []).append(row)
     found = [
-        KindCount(kind, kind != KIND_UNKNOWN, len(group), sum(map(in_trouble, group)),
+        KindCount(kind, kind != UNKNOWN_KIND, len(group), sum(map(in_trouble, group)),
                   state_counts(group))
         for kind, group in groups.items()
     ]  # fmt: skip
@@ -163,9 +163,7 @@ class SiteBoards:
             StorageError: If the metadata store cannot be read.
         """
         seen = types_seen(self._metadata, rows, self._catalog)
-        return {r.device_id: seen.get(r.device_id)
-                or devices[r.device_id].from_source.hardware.type or KIND_UNKNOWN
-                for r in rows}  # fmt: skip
+        return {r.device_id: kind_of(devices[r.device_id], seen) for r in rows}
 
 
 def _place(site: SiteSummary) -> tuple[object, ...]:

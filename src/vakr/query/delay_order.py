@@ -137,12 +137,30 @@ SORTS: dict[DelaySort, Callable[[DelayRow], Key]] = {
 }
 
 
-def _stand_for(rows: list[DelayRow], per_site: PerSite) -> list[DelayRow]:
+def measured(row: DelayRow) -> int:
+    """Say how little a device's pings tell now: the least comes first.
+
+    Args:
+        row: The row.
+
+    Returns:
+        int: 0 with a delay, 1 with a loss alone, as for a device that is down, and 2 when
+        no collector has a fresh ping, as for a disabled device.
+
+    Raises:
+        None
+    """
+    if highest(row) is not None:
+        return 0
+    return 1 if any(p.loss_percent is not None for p in row.positions) else 2
+
+
+def stand_for(rows: list[DelayRow], per_site: PerSite) -> list[DelayRow]:
     """Choose the devices that stand for one site.
 
     Args:
         rows: The site's devices, at least one.
-        per_site: One, or the best and the worst two.
+        per_site: One, the best and the worst two, or all.
 
     Returns:
         list[DelayRow]: The devices.
@@ -151,9 +169,8 @@ def _stand_for(rows: list[DelayRow], per_site: PerSite) -> list[DelayRow]:
         None
     """
     if per_site is PerSite.ONE:
-        ours = sorted(rows, key=our_key)
-        return [next((r for r in ours if highest(r) is not None), ours[0])]
-    if len(rows) <= 4:
+        return [min(rows, key=lambda r: (measured(r), *our_key(r)))]
+    if per_site is PerSite.ALL or len(rows) <= 4:
         return rows
     # Best first; a device without a delay is among the worst, so an outage stays in sight.
     ranked = sorted(rows, key=lambda r: (highest(r) is None, highest(r) or 0.0, *_name(r)))
@@ -173,12 +190,10 @@ def for_sites(rows: Sequence[DelayRow], per_site: PerSite) -> list[DelayRow]:
     Raises:
         None
     """
-    if per_site is PerSite.ALL:
-        return list(rows)
     sites: dict[UUID | None, list[DelayRow]] = {}
     for row in rows:
         sites.setdefault(row.site_id, []).append(row)
-    return [row for group in sites.values() for row in _stand_for(group, per_site)]
+    return [row for group in sites.values() for row in stand_for(group, per_site)]
 
 
 def shadowed(rows: Iterable[DelayRow], most: int | None) -> set[Mark]:

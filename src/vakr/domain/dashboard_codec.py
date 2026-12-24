@@ -2,13 +2,15 @@
 
 Widgets are stored as a JSON array beside the ``widget_schema`` version
 that wrote them, and the API takes the same shape in request bodies, so
-one decoder checks both. Schema 3 (schema 1 called ``carrier`` ``provider``;
-in schema 2 ``interest`` ``primary`` meant ``high``):
+one decoder checks both. Schema 4 (schema 1 called ``carrier`` ``provider``;
+in schema 2 ``interest`` ``primary`` meant ``high``; schema 3 had no ``look``,
+``width`` or ``height``, which every widget has now):
 
 - ``{"kind": "pinned_interfaces", "title", "interfaces": [uuid, ...], "graphs"}``
 - ``{"kind": "interface_selection", "title", "criteria": {...}, "limit"}``
 - ``{"kind": "device_selection", "title", "criteria": {...}, "limit"}``
 - ``{"kind": "ranking", "title", "ranking", "criteria": {...}, "window", "limit"}``
+- every other kind: ``vakr.domain.dashboard_section_codec``
 
 Interface criteria are ``site_id``, ``region_id``, ``tag_id``, ``group_id``,
 ``carrier``, ``wan_only``, and ``interest``; device criteria the first four. Absent
@@ -21,7 +23,8 @@ rules below only ever see the current shape.
 
 Dependencies:
     collections.abc: Mappings.
-    vakr.domain.dashboard_upgrades, dashboard_widgets, enums, errors, ids.
+    vakr.domain.dashboard_section_codec, dashboard_upgrades, dashboard_widgets, enums,
+    errors, ids.
 
 Safety:
     Error messages name the field path (``widgets[2].criteria.site_id``).
@@ -38,6 +41,17 @@ Example:
 from collections.abc import Mapping
 from typing import Any
 
+from vakr.domain.dashboard_frame import STANDARD, Height, Width
+from vakr.domain.dashboard_kinds import SectionKind
+from vakr.domain.dashboard_section_codec import (
+    FRAME,
+    interface_ids,
+    known_object,
+    one_of,
+    section_from_json,
+    section_to_json,
+)
+from vakr.domain.dashboard_sections import Section
 from vakr.domain.dashboard_upgrades import upgrade
 from vakr.domain.dashboard_widgets import (
     DeviceCriteria,
@@ -52,39 +66,17 @@ from vakr.domain.dashboard_widgets import (
 )
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import GroupId, InterfaceId, RegionId, SiteId, TagId, parse_uuid
+from vakr.domain.ids import GroupId, RegionId, SiteId, TagId, parse_uuid
 
 type Json = Any
 _ID_KEYS = {"site_id": SiteId, "region_id": RegionId, "tag_id": TagId, "group_id": GroupId}
 _INTERFACE_KEYS = frozenset({*_ID_KEYS, "carrier", "wan_only", "interest"})
 _WIDGET_KEYS = {
-    WidgetKind.PINNED_INTERFACES: frozenset({"kind", "title", "interfaces", "graphs"}),
-    WidgetKind.INTERFACE_SELECTION: frozenset({"kind", "title", "criteria", "limit"}),
-    WidgetKind.DEVICE_SELECTION: frozenset({"kind", "title", "criteria", "limit"}),
-    WidgetKind.RANKING: frozenset({"kind", "title", "ranking", "criteria", "window", "limit"}),
+    WidgetKind.PINNED_INTERFACES: frozenset({"interfaces", "graphs"}),
+    WidgetKind.INTERFACE_SELECTION: frozenset({"criteria", "limit"}),
+    WidgetKind.DEVICE_SELECTION: frozenset({"criteria", "limit"}),
+    WidgetKind.RANKING: frozenset({"ranking", "criteria", "window", "limit"}),
 }
-
-
-def _object(value: Json, where: str, allowed: frozenset[str]) -> dict[str, Any]:
-    """Require a JSON object with only known keys.
-
-    Args:
-        value: Candidate object.
-        where: Field path for messages.
-        allowed: Keys it may have.
-
-    Returns:
-        dict[str, Any]: The object; its values are checked by the records built from it.
-
-    Raises:
-        ValidationError: If it is not an object or has an unknown key.
-    """
-    if not isinstance(value, Mapping):
-        raise ValidationError(f"{where} must be an object", field=where)
-    unknown = sorted(str(k) for k in value if k not in allowed)
-    if unknown:
-        raise ValidationError(f"{where} has unknown field {unknown[0][:40]!r}", field=where)
-    return dict(value)
 
 
 def _ids(value: Json, where: str) -> dict[str, Any]:
@@ -120,7 +112,7 @@ def _interface_criteria(value: Json, where: str) -> InterfaceCriteria:
     Raises:
         ValidationError: If a field is invalid.
     """
-    obj = _object({} if value is None else value, where, _INTERFACE_KEYS)
+    obj = known_object({} if value is None else value, where, _INTERFACE_KEYS)
     interest = obj.get("interest")
     graphed = {c.value for c in InterestClass if c is not InterestClass.IGNORED}  # E.45 #18
     if interest is not None and interest not in graphed:
@@ -146,36 +138,37 @@ def _widget(value: Json, where: str) -> Widget:
     Raises:
         ValidationError: If the kind is unknown or a field is invalid.
     """
-    kinds = {k.value for k in WidgetKind}
     kind = value.get("kind") if isinstance(value, Mapping) else None
-    if kind not in kinds:
-        raise ValidationError(f"{where}.kind must be one of {', '.join(sorted(kinds))}",
+    if kind in [k.value for k in SectionKind]:
+        return section_from_json(value, where)
+    kinds = sorted(k.value for k in (*WidgetKind, *SectionKind))
+    if kind not in [k.value for k in WidgetKind]:
+        raise ValidationError(f"{where}.kind must be one of {', '.join(kinds)}",
                               field=f"{where}.kind")  # fmt: skip
-    obj = _object(value, where, _WIDGET_KEYS[WidgetKind(kind)])
+    obj = known_object(value, where, _WIDGET_KEYS[WidgetKind(kind)] | {"kind", "title", *FRAME})
     title: Any = obj.get("title")  # any JSON value; the widget's own check refuses a non-name
+    if obj.get("look", STANDARD) != STANDARD:
+        raise ValidationError(f"{where}.look must be {STANDARD}", field=f"{where}.look")
+    size: dict[str, Any] = {
+        "width": one_of(Width, obj.get("width", Width.FULL.value), f"{where}.width"),
+        "height": one_of(Height, obj.get("height", Height.MIDDLE.value), f"{where}.height"),
+    }
     match WidgetKind(kind):
         case WidgetKind.PINNED_INTERFACES:
-            raw = obj.get("interfaces")
-            if not isinstance(raw, list):
-                raise ValidationError(f"{where}.interfaces must be an array",
-                                      field=f"{where}.interfaces")  # fmt: skip
-            ids = tuple(InterfaceId(parse_uuid(t, f"{where}.interfaces")) for t in raw)
-            return PinnedInterfaces(title, ids, obj.get("graphs", True))
+            ids = interface_ids(obj.get("interfaces"), f"{where}.interfaces")
+            return PinnedInterfaces(title, ids, obj.get("graphs", True), **size)
         case WidgetKind.INTERFACE_SELECTION:
             criteria = _interface_criteria(obj.get("criteria"), f"{where}.criteria")
-            return InterfaceSelection(title, criteria, obj.get("limit", 25))
+            return InterfaceSelection(title, criteria, obj.get("limit", 25), **size)
         case WidgetKind.DEVICE_SELECTION:
-            crit = _object(obj.get("criteria") or {}, f"{where}.criteria", frozenset(_ID_KEYS))
+            crit = known_object(obj.get("criteria") or {}, f"{where}.criteria", frozenset(_ID_KEYS))
             device = DeviceCriteria(**_ids(crit, f"{where}.criteria"))
-            return DeviceSelection(title, device, obj.get("limit", 25))
+            return DeviceSelection(title, device, obj.get("limit", 25), **size)
         case WidgetKind.RANKING:
-            ranking = obj.get("ranking")
-            if ranking not in {r.value for r in RankingKind}:
-                raise ValidationError(f"{where}.ranking must be utilization or errors",
-                                      field=f"{where}.ranking")  # fmt: skip
+            ranking = one_of(RankingKind, obj.get("ranking"), f"{where}.ranking")
             criteria = _interface_criteria(obj.get("criteria"), f"{where}.criteria")
-            return RankingWidget(title, RankingKind(ranking), criteria,
-                                 obj.get("window", "15m"), obj.get("limit", 10))  # fmt: skip
+            return RankingWidget(title, ranking, criteria, obj.get("window", "15m"),
+                                 obj.get("limit", 10), **size)  # fmt: skip
 
 
 def _located(exc: ValidationError, where: str) -> ValidationError:
@@ -262,7 +255,11 @@ def widgets_to_json(widgets: tuple[Widget, ...]) -> list[Json]:
     """
     out: list[Json] = []
     for w in widgets:
-        base: dict[str, Json] = {"kind": w.kind.value, "title": w.title}
+        if isinstance(w, Section):
+            out.append(section_to_json(w))
+            continue
+        base: dict[str, Json] = {"kind": w.kind.value, "title": w.title, "look": STANDARD,
+                                 "width": w.width.value, "height": w.height.value}  # fmt: skip
         match w:
             case PinnedInterfaces():
                 base |= {"interfaces": [str(i) for i in w.interfaces], "graphs": w.graphs}

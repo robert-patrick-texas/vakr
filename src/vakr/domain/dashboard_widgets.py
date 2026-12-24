@@ -14,6 +14,9 @@ for an unbounded amount of work (DASH-010, Appendix E.31):
 - ``RankingWidget``: top utilization or top errors within a selection,
   with the same exact rankings as the rankings page (DASH-003, DASH-004).
 
+``vakr.domain.dashboard_sections`` holds every kind that came with custom pages
+(ADR-041). Each widget also has a width and a height on the page.
+
 Widgets refer to inventory by UUID only, never by name, so renaming a
 site or an interface never breaks a dashboard. The filters live in
 ``vakr.domain.dashboard_filters`` and are re-exported here.
@@ -34,17 +37,26 @@ Example:
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from vakr.domain.checks import require_bool, require_enum, require_int, require_name, require_uuid
+from vakr.domain.checks import require_bool, require_enum, require_int, require_uuid
 from vakr.domain.dashboard_filters import DeviceCriteria, InterfaceCriteria
+from vakr.domain.dashboard_frame import MAX_TITLE_LENGTH, Height, Width, require_frame
+from vakr.domain.dashboard_sections import Section
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId
 
 __all__ = [
-    "DeviceCriteria", "DeviceSelection", "InterfaceCriteria", "InterfaceSelection",
-    "PinnedInterfaces", "RankingKind", "RankingWidget", "Widget", "WidgetKind",
+    "MAX_TITLE_LENGTH",
+    "DeviceCriteria",
+    "DeviceSelection",
+    "InterfaceCriteria",
+    "InterfaceSelection",
+    "PinnedInterfaces",
+    "RankingKind",
+    "RankingWidget",
+    "Widget",
+    "WidgetKind",
 ]  # fmt: skip
 
-MAX_TITLE_LENGTH = 80
 MAX_PINNED = 50
 """Interfaces one pinned widget holds (Appendix E.31)."""
 MAX_SELECTION_ROWS = 100
@@ -57,7 +69,7 @@ RANKING_WINDOWS = ("15m", "1h", "6h", "24h")
 
 
 class WidgetKind(StrEnum):
-    """The kinds of dashboard widget (widget schema 1)."""
+    """The four kinds of widget that dashboards had before E.61; ``SectionKind`` has the rest."""
 
     PINNED_INTERFACES = "pinned_interfaces"
     INTERFACE_SELECTION = "interface_selection"
@@ -72,23 +84,6 @@ class RankingKind(StrEnum):
     ERRORS = "errors"
 
 
-def _require_title(title: object) -> None:
-    """Require a widget title: a name of at most ``MAX_TITLE_LENGTH`` characters.
-
-    Args:
-        title: Candidate title.
-
-    Returns:
-        None
-
-    Raises:
-        ValidationError: If it is empty, untrimmed, multi-line, or too long.
-    """
-    require_name(title, "title")
-    if isinstance(title, str) and len(title) > MAX_TITLE_LENGTH:
-        raise ValidationError(f"title must be at most {MAX_TITLE_LENGTH} characters", field="title")
-
-
 @dataclass(frozen=True, slots=True)
 class PinnedInterfaces:
     """Interfaces pinned across devices, in the admin's order (UI-004).
@@ -97,12 +92,16 @@ class PinnedInterfaces:
         title: Heading shown above the widget.
         interfaces: 1 to ``MAX_PINNED`` distinct interface UUIDs.
         graphs: Also show a graph card per interface (lazy, E.31's 12-card bound).
+        width: Full or half of the page.
+        height: Low, middle or high.
         kind: Always ``PINNED_INTERFACES``.
     """
 
     title: str
     interfaces: tuple[InterfaceId, ...]
     graphs: bool = True
+    width: Width = Width.FULL
+    height: Height = Height.MIDDLE
     kind: WidgetKind = field(default=WidgetKind.PINNED_INTERFACES, init=False)
 
     def __post_init__(self) -> None:
@@ -117,7 +116,7 @@ class PinnedInterfaces:
         Raises:
             ValidationError: If the title or the interface list breaks its bounds.
         """
-        _require_title(self.title)
+        require_frame(self.title, self.width, self.height)
         if not isinstance(self.interfaces, tuple) or not 1 <= len(self.interfaces) <= MAX_PINNED:
             raise ValidationError(
                 f"interfaces must hold 1 to {MAX_PINNED} interface UUIDs", field="interfaces"
@@ -137,12 +136,16 @@ class InterfaceSelection:
         title: Heading shown above the widget.
         criteria: The filters; at least one must be set.
         limit: Rows shown, 1 to ``MAX_SELECTION_ROWS``.
+        width: Full or half of the page.
+        height: Low, middle or high.
         kind: Always ``INTERFACE_SELECTION``.
     """
 
     title: str
     criteria: InterfaceCriteria
     limit: int = DEFAULT_SELECTION_ROWS
+    width: Width = Width.FULL
+    height: Height = Height.MIDDLE
     kind: WidgetKind = field(default=WidgetKind.INTERFACE_SELECTION, init=False)
 
     def __post_init__(self) -> None:
@@ -157,7 +160,7 @@ class InterfaceSelection:
         Raises:
             ValidationError: If a field breaks its rule, or no filter is set.
         """
-        _require_title(self.title)
+        require_frame(self.title, self.width, self.height)
         if not isinstance(self.criteria, InterfaceCriteria):
             raise ValidationError("criteria must be interface criteria", field="criteria")
         if self.criteria == InterfaceCriteria():
@@ -177,12 +180,16 @@ class DeviceSelection:
         title: Heading shown above the widget.
         criteria: The filters; at least one must be set.
         limit: Rows shown, 1 to ``MAX_SELECTION_ROWS``.
+        width: Full or half of the page.
+        height: Low, middle or high.
         kind: Always ``DEVICE_SELECTION``.
     """
 
     title: str
     criteria: DeviceCriteria
     limit: int = DEFAULT_SELECTION_ROWS
+    width: Width = Width.FULL
+    height: Height = Height.MIDDLE
     kind: WidgetKind = field(default=WidgetKind.DEVICE_SELECTION, init=False)
 
     def __post_init__(self) -> None:
@@ -197,7 +204,7 @@ class DeviceSelection:
         Raises:
             ValidationError: If a field breaks its rule, or no filter is set.
         """
-        _require_title(self.title)
+        require_frame(self.title, self.width, self.height)
         if not isinstance(self.criteria, DeviceCriteria):
             raise ValidationError("criteria must be device criteria", field="criteria")
         if self.criteria == DeviceCriteria():
@@ -218,6 +225,8 @@ class RankingWidget:
         criteria: Which interfaces may rank; empty criteria rank every interface.
         window: One of ``RANKING_WINDOWS``.
         limit: Rows, 1 to ``MAX_RANKING_ROWS``.
+        width: Full or half of the page.
+        height: Low, middle or high.
         kind: Always ``RANKING``.
     """
 
@@ -226,6 +235,8 @@ class RankingWidget:
     criteria: InterfaceCriteria = field(default_factory=InterfaceCriteria)
     window: str = "15m"
     limit: int = DEFAULT_RANKING_ROWS
+    width: Width = Width.FULL
+    height: Height = Height.MIDDLE
     kind: WidgetKind = field(default=WidgetKind.RANKING, init=False)
 
     def __post_init__(self) -> None:
@@ -240,7 +251,7 @@ class RankingWidget:
         Raises:
             ValidationError: If a field breaks its rule.
         """
-        _require_title(self.title)
+        require_frame(self.title, self.width, self.height)
         require_enum(self.ranking, RankingKind, "ranking")
         if not isinstance(self.criteria, InterfaceCriteria):
             raise ValidationError("criteria must be interface criteria", field="criteria")
@@ -251,5 +262,5 @@ class RankingWidget:
         require_int(self.limit, "limit", minimum=1, maximum=MAX_RANKING_ROWS)
 
 
-type Widget = PinnedInterfaces | InterfaceSelection | DeviceSelection | RankingWidget
-WIDGET_TYPES = (PinnedInterfaces, InterfaceSelection, DeviceSelection, RankingWidget)
+type Widget = PinnedInterfaces | InterfaceSelection | DeviceSelection | RankingWidget | Section
+WIDGET_TYPES = (PinnedInterfaces, InterfaceSelection, DeviceSelection, RankingWidget, Section)

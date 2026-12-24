@@ -3,8 +3,8 @@
 Every route is called by every kind of caller: anonymous, a viewer, an
 operator and an admin signed in with a cookie, a kiosk display with a bearer
 token, and Unix-socket peers mapped to admin, operator, viewer, or refused.
-A viewer and a kiosk view; an operator also sets a device's state; an admin
-does everything (ADR-040). The expected
+A viewer and a kiosk view; an operator also sets a device's state and edits
+custom pages (ADR-040, ADR-041); an admin does everything. The expected
 decision comes from ``LEVELS``, which lists every route explicitly, so a
 route added without a declared access level fails here. "Allowed" means
 the request got past authorization: any answer but 401 and 403 (an unknown
@@ -116,10 +116,14 @@ LEVELS = {
     ("GET", "/api/v1/exports/devices/{device_uuid}/history/reachability"): VIEW,
     ("GET", "/api/v1/exports/rankings/{kind}"): VIEW,
     ("GET", "/api/v1/dashboards"): VIEW,
-    ("POST", "/api/v1/dashboards"): ADMIN,
+    ("POST", "/api/v1/dashboards"): STATE,  # E.61 #17
     ("GET", "/api/v1/dashboards/{dashboard_uuid}"): VIEW,
-    ("PATCH", "/api/v1/dashboards/{dashboard_uuid}"): ADMIN,
-    ("DELETE", "/api/v1/dashboards/{dashboard_uuid}"): ADMIN,
+    ("PATCH", "/api/v1/dashboards/{dashboard_uuid}"): STATE,  # E.61 #17
+    ("DELETE", "/api/v1/dashboards/{dashboard_uuid}"): STATE,  # E.61 #17
+    ("GET", "/api/v1/dashboards/templates/{page}"): VIEW,
+    ("GET", "/api/v1/dashboards/choices"): VIEW,
+    ("GET", "/api/v1/dashboards/{dashboard_uuid}/sections/{number}"): VIEW,  # E.61 #13
+    ("POST", "/api/v1/dashboards/preview"): STATE,  # E.61 #20
     ("GET", "/api/v1/keywords"): ADMIN,
     ("POST", "/api/v1/keywords"): ADMIN,
     ("PATCH", "/api/v1/keywords/{keyword_uuid}"): ADMIN,
@@ -128,17 +132,23 @@ LEVELS = {
     ("GET", "/api/v1/dashboards/{dashboard_uuid}/view"): VIEW,
 }
 """Every route and the least role it needs; the session route needs any caller."""
-FILL = {"{kind}": "errors", "{device_uuid}": str(uuid.uuid4()),
+FILL = {"{kind}": "errors", "{page}": "overview", "{number}": "0",
+        "{device_uuid}": str(uuid.uuid4()),
         "{interface_uuid}": str(uuid.uuid4()), "{collector_uuid}": str(uuid.uuid4()),
         "{kiosk_uuid}": str(uuid.uuid4()), "{operation_uuid}": str(uuid.uuid4()),
         "{dashboard_uuid}": str(uuid.uuid4()), "{site_uuid}": str(uuid.uuid4()),
         "{region_uuid}": str(uuid.uuid4()), "{keyword_uuid}": str(uuid.uuid4())}  # fmt: skip
-QUERY = {"/api/v1/search": {"q": "core"}, "/api/v1/device-lookup": {"key": "core"}}
+QUERY = {
+    "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {"version": "1"},
+    "/api/v1/search": {"q": "core"},
+    "/api/v1/device-lookup": {"key": "core"},
+}
 BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         {"review_id": str(uuid.uuid4()), "decision": "map"},
         "/api/v1/auth/login": {"username": "nobody", "password": new_password()},
         "/api/v1/kiosk-tokens": {"label": "matrix-wall"},
         "/api/v1/dashboards": {"name": "matrix board"},
+        "/api/v1/dashboards/preview": {"name": "matrix preview"},
         "/api/v1/dashboards/{dashboard_uuid}": {"version": 1},
         "/api/v1/keywords": {"text": "matrix", "match": "word", "tag": "matrix"},
         "/api/v1/keywords/{keyword_uuid}": {"text": "matrix", "match": "word", "tag": "matrix",

@@ -20,6 +20,7 @@ Example:
 import json
 from collections.abc import Callable
 from datetime import timedelta
+from itertools import batched
 from pathlib import Path
 from uuid import UUID
 
@@ -42,6 +43,8 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 
 BUCKET = timedelta(seconds=ROLLUP_BUCKET_SECONDS)
+WRITE_ROWS = 20_000
+"""Rows of one write: a minute of a large network is more than one batch may hold."""
 
 
 def metadata_for(topo: Topology) -> MetadataUnitOfWorkFactory:
@@ -113,7 +116,8 @@ def load_minutes(backend: SqliteTelemetry, topo: Topology, minutes: int) -> int:
     """
     gen, rows = Generator(topo, 21), 0
     for m in range(minutes):
-        rows += backend.writer.write_batch(new_id(BatchId), gen.minute(m)).inserted
+        for part in batched(gen.minute(m), WRITE_ROWS, strict=False):
+            rows += backend.writer.write_batch(new_id(BatchId), part).inserted
         if (m + 1) % 15 == 0 or m + 1 == minutes:
             backend.maintain(START + timedelta(minutes=m + 4))
     return rows

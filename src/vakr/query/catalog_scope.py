@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
-from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
+from vakr.domain.ids import DeviceId, GroupId, InterfaceId, RegionId, SiteId, TagId
 from vakr.domain.interest import interest_listed
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device
@@ -60,6 +60,7 @@ class InterfaceScope:
         unclassified: Only interfaces not yet classified (META-013).
         circuit_hid: Only the circuit with this key in hirdir (META-016).
         operator: Only interfaces of devices that this operator runs (case-insensitive).
+        interface_ids: Only these, which a section of a custom page has worked out (E.61).
     """
 
     device_id: DeviceId | None = None
@@ -76,6 +77,7 @@ class InterfaceScope:
     enterprise_circuit_id: str | None = None
     circuit_hid: UUID | None = None
     operator: str | None = None
+    interface_ids: frozenset[InterfaceId] | None = None
 
     def select(self, index: CatalogIndex) -> list[Interface]:
         """List the interfaces in scope.
@@ -140,6 +142,8 @@ class InterfaceScope:
         Raises:
             None
         """
+        if self.interface_ids is not None and iface.id not in self.interface_ids:
+            return False
         if self.lifecycle is not None:
             if iface.lifecycle is not self.lifecycle:
                 return False

@@ -91,18 +91,20 @@ Example: `<DashboardWidgets view={answer} />`
 			{#if w.more > 0}<p class="muted" data-testid="widget-more">
 					{moreNote(w.more, w.total)}
 				</p>{/if}
-		{:else if w.utilization}
+		{:else if w.kind === 'ranking' && w.utilization}
 			<p class="muted">Ranked among: {w.criteria.text}.</p>
 			{#each completenessNotes(w.utilization, 'ranking') as note (note)}<p class="muted">
 					{note}
 				</p>{/each}
 			<RankingTables kind="utilization" view={w.utilization} limit={w.utilization.rows.length} />
-		{:else if w.errors}
+		{:else if w.kind === 'ranking' && w.errors}
 			<p class="muted">Ranked among: {w.criteria.text}.</p>
 			{#each completenessNotes(w.errors, 'ranking') as note (note)}<p class="muted">
 					{note}
 				</p>{/each}
 			<RankingTables kind="errors" view={w.errors} limit={w.errors.rows.length} />
+		{:else if w.kind !== 'ranking'}
+			<p class="muted">{w.text ?? 'This page cannot draw this section yet.'}</p>
 		{/if}
 	</section>
 {/each}

@@ -35,14 +35,15 @@ function stored(widgets: WidgetIn[]): DashboardOut {
 		description: '',
 		refresh_s: 60,
 		widgets,
-		widget_schema: 3,
+		widget_schema: 4,
 		managed_by: 'api',
 		visibility: 'private',
 		created_by: 'adam',
 		created_at: '2026-10-21T12:00:00Z',
 		updated_by: 'adam',
 		updated_at: '2026-10-21T12:00:00Z',
-		version: 3
+		version: 3,
+		about: 'set'
 	};
 }
 

@@ -29,12 +29,12 @@ import type {
 	WidgetIn
 } from '#lib/api/types.ts';
 
-/** Appendix E.31 bounds, as the API enforces them. */
+/** Appendix E.31 and E.61 bounds, as the API enforces them. */
 export const LIMITS = {
 	name: 80,
 	description: 500,
 	title: 80,
-	widgets: 12,
+	widgets: 24,
 	rankings: 2,
 	pinned: 50,
 	selectionRows: 100,
@@ -46,7 +46,12 @@ export const LIMITS = {
 /** Refresh choices offered by the editor, seconds. */
 export const REFRESH_CHOICES = [15, 30, 60, 120, 300, 600, 1800, 3600] as const;
 
-export type WidgetKind = WidgetIn['kind'];
+/** The kinds that this editor can add and change. A page keeps every other section as it is. */
+export type WidgetKind =
+	'pinned_interfaces' | 'interface_selection' | 'device_selection' | 'ranking';
+
+/** The drawing, the width and the height that a new widget starts with (E.61). */
+const FRAME = { look: 'standard', width: 'full', height: 'middle' } as const;
 
 /** Each kind's name in the editor, and the default title of a new widget. */
 export const KIND_NAMES: Record<WidgetKind, string> = {
@@ -56,12 +61,24 @@ export const KIND_NAMES: Record<WidgetKind, string> = {
 	ranking: 'Ranking'
 };
 
+/**
+ * Name the kind of a section, also of one that this editor can't change.
+ *
+ * @param kind - The kind.
+ * @returns Its name, such as `Ranking`, or `Site graphs`.
+ */
+export function kindName(kind: WidgetIn['kind']): string {
+	const words = kind.replaceAll('_', ' ');
+	return KIND_NAMES[kind as WidgetKind] ?? words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** What the editor holds: the create body with every field present. */
 export interface Draft {
 	name: string;
 	description: string;
 	refresh_s: number;
 	widgets: WidgetIn[];
+	about: DashboardOut['about'];
 }
 
 /**
@@ -70,7 +87,7 @@ export interface Draft {
  * @returns The draft.
  */
 export function newDraft(): Draft {
-	return { name: '', description: '', refresh_s: 60, widgets: [] };
+	return { name: '', description: '', refresh_s: 60, widgets: [], about: 'set' };
 }
 
 /**
@@ -89,18 +106,18 @@ export function noInterfaceFilter(): InterfaceCriteriaIn {
  * @returns The widget.
  */
 export function emptyWidget(kind: WidgetKind): WidgetIn {
-	const title = KIND_NAMES[kind];
+	const base = { ...FRAME, title: KIND_NAMES[kind] };
 	switch (kind) {
 		case 'pinned_interfaces':
-			return { kind, title, interfaces: [], graphs: true };
+			return { kind, ...base, interfaces: [], graphs: true };
 		case 'interface_selection':
-			return { kind, title, criteria: noInterfaceFilter(), limit: 25 };
+			return { kind, ...base, criteria: noInterfaceFilter(), limit: 25 };
 		case 'device_selection':
-			return { kind, title, criteria: {}, limit: 25 };
+			return { kind, ...base, criteria: {}, limit: 25 };
 		case 'ranking':
 			return {
 				kind,
-				title,
+				...base,
 				ranking: 'utilization',
 				criteria: noInterfaceFilter(),
 				window: '15m',
@@ -117,7 +134,8 @@ export function emptyWidget(kind: WidgetKind): WidgetIn {
  */
 export function fromDefinition(d: DashboardOut): Draft {
 	const widgets = JSON.parse(JSON.stringify(d.widgets)) as WidgetIn[];
-	return { name: d.name, description: d.description, refresh_s: d.refresh_s, widgets };
+	const { name, description, refresh_s, about } = d;
+	return { name, description, refresh_s, widgets, about };
 }
 
 /**
@@ -164,8 +182,7 @@ export function problems(d: Draft): string[] {
 	}
 	d.widgets.forEach((w, n) => {
 		const problem = widgetProblem(w);
-		if (problem)
-			found.push(`Widget ${n + 1} (${w.title.trim() || KIND_NAMES[w.kind]}): ${problem}`);
+		if (problem) found.push(`Widget ${n + 1} (${w.title.trim() || kindName(w.kind)}): ${problem}`);
 	});
 	return found;
 }
@@ -182,7 +199,8 @@ export function toCreate(d: Draft): DashboardCreate {
 		name: d.name.trim(),
 		description: d.description.trim(),
 		refresh_s: d.refresh_s,
-		widgets
+		widgets,
+		about: d.about
 	};
 }
 

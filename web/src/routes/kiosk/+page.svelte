@@ -56,7 +56,7 @@ their bounds (E.31), and lets the display forget its token.
 {#if custom.data && custom.data.rows.length > 0}
 	<h2>Custom dashboards</h2>
 	<ul class="boards" aria-label="Custom dashboards">
-		{#each custom.data.rows as b (b.id)}
+		{#each custom.data.rows.filter((r) => !r.problem) as b (b.id)}
 			<li><a href="/kiosk/dashboard/{b.id}">{b.name}</a></li>
 		{/each}
 	</ul>

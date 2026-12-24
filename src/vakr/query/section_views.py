@@ -1,0 +1,175 @@
+"""View models of the sections that E.61 adds to custom pages (ADR-041, DASH-T06, MPOS-008).
+
+``SectionView`` answers for every kind of ``vakr.domain.dashboard_kinds``: a section's
+frame, and what its kind reads. A table's rows are in the answer. A graph or a plot gets
+the devices, the interfaces, the sites and the collectors to ask the history and latency
+routes for, when it comes into sight. A field that the kind does not use stays empty.
+
+Dependencies:
+    vakr.query.catalog_views, delay_views, overview_views, views: Rows and counts of the
+    other pages.
+
+Safety:
+    Views carry display names, a person's plain text, and measurements only.
+
+Example:
+    >>> SelectionView("every device", 3, 0, 0).total
+    3
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+from vakr.domain.ids import CollectorId, DeviceId, SiteId
+from vakr.query.catalog_views import InterfaceListRow
+from vakr.query.delay_views import DelayCounts
+from vakr.query.overview_views import DeviceSummary
+from vakr.query.views import DeviceRow, StatusView
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceRef:
+    """One device by name, to link to and to ask values for.
+
+    Attributes:
+        device_id: The device.
+        name: Its display name.
+        site_id: Its site, if any.
+        site: The site's name with its region, if any.
+    """
+
+    device_id: DeviceId
+    name: str
+    site_id: SiteId | None
+    site: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SelectionView:
+    """Which devices a section covers now.
+
+    Attributes:
+        text: The terms in words, such as ``region Americas, without kind printer``.
+        total: Devices covered.
+        drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a
+            section that is no plot.
+        more: Devices to draw that come after those in ``devices``.
+        devices: The devices to draw, what a person should see first at the start; empty
+            for a table, whose rows name them.
+        latency: How many of the covered devices stand out, for a plot of latency: no
+            answer, a loss, far from usual, or shaky (E.60). They stand first in
+            ``devices`` while all devices are drawn.
+    """
+
+    text: str
+    total: int
+    drawn: int
+    more: int
+    devices: tuple[DeviceRef, ...] = ()
+    latency: DelayCounts | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class WorstDevice:
+    """The worst chosen device of a site, by name and state.
+
+    Attributes:
+        device: The device.
+        status: Its status, merged over the positions (MPOS-007).
+    """
+
+    device: DeviceRef
+    status: StatusView
+
+
+@dataclass(frozen=True, slots=True)
+class SiteGraphView:
+    """What one site's graph reads.
+
+    Attributes:
+        site_id: The site; ``None`` for the devices that have none.
+        site: Its name with its region; ``No site`` for those.
+        device: The device that stands for the site, with its state.
+        circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.
+        circuits_total: How many the site has, for ``ping_wan``.
+        devices: How many chosen devices the site has.
+        trouble: How many of them need attention.
+        worst: The worst of them, which may be another one than ``device``.
+    """
+
+    site_id: SiteId | None
+    site: str
+    device: DeviceRow
+    circuits: tuple[InterfaceListRow, ...]
+    circuits_total: int
+    devices: int
+    trouble: int
+    worst: WorstDevice
+
+
+@dataclass(frozen=True, slots=True)
+class SiteRef:
+    """The site of a ``site_facts`` section.
+
+    Attributes:
+        site_id: The site.
+        name: Its name with its region; ``None`` when vakr no longer has it.
+    """
+
+    site_id: SiteId
+    name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SectionView:
+    """One section of a custom page, worked out.
+
+    Attributes:
+        kind: What it shows.
+        title: Heading.
+        look: How it is drawn.
+        width: ``full`` or ``half``.
+        height: ``low``, ``middle`` or ``high``.
+        collectors: The collectors whose values to draw, each one apart; empty for a kind
+            without that choice.
+        notes: What a person should know, such as a chosen collector that gives no data, or
+            why the section is empty.
+        selection: Which devices it covers, for a kind with ``devices``.
+        per_site: ``one``, ``two`` (the best and the worst two) or ``all``, for ``devices``.
+        which: The rule that chose the interfaces, for a kind that has one.
+        interfaces: Interfaces with current values: a table's rows, or what to graph.
+        device_rows: Devices with their state, for ``attention``; the page's device, for
+            ``head``.
+        total: Rows, interfaces or sites that match; 0 for a kind without a list.
+        offset: How many of them come before this answer.
+        more: How many come after it; ask for the next page of the section.
+        summary: The counts by state, for ``counts``.
+        sites: One for each site, the worst first, for ``site_graphs``.
+        site: The site, for ``site_facts``.
+        text: The text of a note.
+    """
+
+    kind: Literal[
+        "head", "key_figures", "ping_strips", "delay_graph", "ping_graph", "graph_numbers",
+        "facts", "hardware", "discovery", "interface_graphs", "interface_table", "devices",
+        "site_graphs", "bands", "attention", "counts", "wan_circuits", "high_priority", "events",
+        "health", "browse", "site_facts", "note",
+    ]  # fmt: skip
+    title: str
+    look: str
+    width: Literal["full", "half"]
+    height: Literal["low", "middle", "high"]
+    collectors: tuple[CollectorId, ...] = ()
+    notes: tuple[str, ...] = ()
+    selection: SelectionView | None = None
+    per_site: Literal["one", "two", "all"] | None = None
+    which: Literal["wan", "wan_sticky", "watched", "all", "ignored", "chosen"] | None = None
+    interfaces: tuple[InterfaceListRow, ...] = ()
+    device_rows: tuple[DeviceRow, ...] = ()
+    total: int = 0
+    offset: int = 0
+    more: int = 0
+    summary: DeviceSummary | None = None
+    sites: tuple[SiteGraphView, ...] = ()
+    site: SiteRef | None = None
+    text: str | None = None

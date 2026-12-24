@@ -41,7 +41,7 @@ from vakr.query.delays import DelayQueries
 from vakr.query.device_order import ordered
 from vakr.query.device_scope import DeviceScope, Judged, Selection
 from vakr.query.event_read import EventRead
-from vakr.query.hardware_rows import of_model
+from vakr.query.hardware_rows import of_model, types_seen
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators
 from vakr.query.overview_events import events
@@ -53,6 +53,7 @@ from vakr.query.service import StatusQueries
 from vakr.query.settings import QuerySettings
 from vakr.query.site_boards import SiteBoards
 from vakr.query.snapshot import read_inventory, read_telemetry
+from vakr.query.standing import Standing
 from vakr.query.views import DeviceListView, Reading
 
 type IncidentReader = Callable[[], Sequence[LossIncident]]
@@ -126,6 +127,24 @@ class OverviewQueries(StatusQueries):
         view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
                               self._health(inv, snap, now), operators(inv.devices))  # fmt: skip
         return Judged(rows, view, inv, snap, dict(seen))
+
+    def standing(self) -> Standing:
+        """Judge every device once for a page of many sections (E.61 #13).
+
+        Args:
+            None
+
+        Returns:
+            Standing: Every device that is not retired, and what more the page may ask of it.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        judged = self._judge()
+        return Standing(
+            judged, self.delays, lambda: types_seen(self._metadata, judged.rows, self._catalog),
+            lambda page: self._finished(page, judged.inv, judged.view.generated_at),
+        )  # fmt: skip
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:
         """Return the overview dashboard (12.2).

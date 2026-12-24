@@ -6,7 +6,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-The API says which devices are far from their usual latency, how much traffic a circuit carried, and which sites are in trouble. People can arrange the devices of a site in one order for everybody. vakr also reads, stores and shows the packets that a port dropped, beside its errors.
+The API says which devices are far from their usual latency, how much traffic a circuit carried, and which sites are in trouble. People can arrange the devices of a site in one order for everybody, and operators can make pages of their own from every section of the standard pages. vakr also reads, stores and shows the packets that a port dropped, beside its errors.
 
 ### New
 
@@ -16,6 +16,8 @@ The API says which devices are far from their usual latency, how much traffic a 
 - **Traffic volume** (Appendix E.60 decisions 13 and 14): `GET /api/v1/interfaces/history/volume` counts the octets of up to 12 interfaces from their counters, and says how many minutes were not measured.
 - **Every site at a glance** (UI-008, Appendix E.60 decisions 15 to 18): `GET /api/v1/site-summaries` gives each site's devices by state and by kind, and names those in trouble.
 - **Our order of a site's devices** (UI-005, Appendix E.60 decisions 20 to 23): operators and admins give the devices of a site numbers and mark the key devices. The device list puts the worst first, then the key devices, the numbers and the names. A change that rests on an old order is refused.
+- **Pages of your own hold every section of the standard pages** (UI-004, DASH-006, DASH-007, ADR-041, Appendix E.61). A custom dashboard is a custom page now: it has up to 24 sections, each with a drawing, a width and a height. A section chooses its devices by site, region, organization, kind, tag, group, single device, or a name pattern such as `*-rtr-*`, each with or without. A page can also be made once and opened for any device. A copy of the overview, a site or a device page starts with every section of it. The API has all of this; the web UI's editor adds the first four kinds.
+- **Operators make and change custom pages** (SEC-006, Appendix E.61 decision 17). Everyone signed in sees every page.
 - **vakr counts dropped packets** (`ifInDiscards`, `ifOutDiscards`; SNMP-010, RATE-007, Appendix E.57). A full circuit drops packets without one error. An interface's page has a small graph of them under its errors, and `vakr status`, `vakr tui`, `vakr snmp poll` and `vakr collector once` show them beside the errors. The API gives them with the current values of each interface. A device without the counters says "not supported", and a time before this release says "not measured". Neither reads as 0.
 - **The ranking of errors shows the drops of each row** (DASH-004, Appendix E.57 decision 15). They do not change the rank. The CSV has them in its last columns, with the reason when a count is missing.
 
@@ -23,14 +25,18 @@ The API says which devices are far from their usual latency, how much traffic a 
 
 - **Lists of many devices answer much faster** (STATE-001, Appendix E.60 decision 18). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.8 s now. With 100 devices it is a little faster too.
 
+- **A dashboard with many sections answers within its time** (DASH-010, Appendix E.61 decisions 13 and 16). One answer reads each device once, where each section read them again. With a full day of data, the largest dashboard took 2.2 s, and takes about 0.6 s now.
+
 ### Fixed
 
+- **A page that this release cannot read hides no other** (DASH-007, Appendix E.61 decision 21). The list of dashboards names it with the reason. The whole list failed before.
 - **Results that the other position sends late count in the summaries** (RET-004, MPOS-004, Appendix E.60 decision 24). After a break of the link of more than 10 minutes, this node stored the other one's results, but its 15-minute summaries never counted them. The graphs of older days then had holes. The hourly pass now summarises those quarter-hours again. A hole from before the update stays.
 - **An error counter that goes back no longer reads as billions of errors on a fast port** (RATE-003, RATE-005, Appendix E.57 decision 17). On a port above about 500 Mb/s, a counter that was cleared on the device looked like a counter that had passed its end. The graph and the ranking then showed up to 4.29 billion errors. Now that one poll has no rates, as on a slower port. A false peak in the history stays until its retention ends.
 
 ### Additional Notes
 
 - **Metadata migration `0024_site_order.sql`** adds two empty tables (Appendix E.60 decisions 19 and 20). No device changes.
+- **Dashboards need no migration of their own** (DASH-007, Appendix E.61 decision 3). A stored one opens as it was, and the next save stores the new format. An older release cannot read that format, so going back to one needs the metadata backup from before the update.
 - **Telemetry migration `0007_latency_usual.sql`** adds two tables (Appendix E.60 decisions 9 and 24). It takes milliseconds, and a rollback needs nothing.
 - **The first usual figures come within minutes of the update,** from the rollups that vakr already has (Appendix E.60 decision 9).
 - **Telemetry migration `0006_interface_discards.sql`** adds six columns to the interface samples (Appendix E.57 decisions 6 to 8). It takes milliseconds. A rollback needs no step from you, but it loses the dropped packets of up to about 17 minutes: the older release does not know the columns when it moves the newest samples. Their traffic and errors stay.

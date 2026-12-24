@@ -46,12 +46,18 @@ from vakr.query.views import Reading
 
 OK = Reading("ok", "ok")
 
+type SeenStates = dict[
+    tuple[CollectorId, DeviceId], tuple[dict[InterfaceId, CurrentInterfaceState], str | None]
+]
+"""The current samples of some devices from some positions, or why they can't be read."""
+
 
 def list_rows(
     telemetry: Callable[[], TelemetryBackend] | None,
     collector: Collector | None,
     now: datetime,
     settings: QuerySettings,
+    seen: SeenStates | None = None,
 ) -> RowReader:
     """Return a reader of list rows with one position's current values, for one request.
 
@@ -60,6 +66,7 @@ def list_rows(
         collector: The position, or ``None`` when none exists.
         now: Reference time (UTC).
         settings: Bounds.
+        seen: What one answer has read already, so that its lists read each device once.
 
     Returns:
         RowReader: Builds rows for given interfaces, plus the telemetry reading.
@@ -67,9 +74,10 @@ def list_rows(
     Raises:
         None
     """
-    # A read takes a whole device, so a request that reads again keeps what it has (E.59 #7).
+    # A read takes a whole device, so a request that reads again keeps what it has (E.59 #7),
+    # and the lists of one answer share it (E.61 #13).
+    known = {} if seen is None else seen
     states: dict[InterfaceId, CurrentInterfaceState] = {}
-    read_already: set[DeviceId] = set()
 
     def read(
         index: CatalogIndex, interfaces: Sequence[Interface]
@@ -90,13 +98,13 @@ def list_rows(
         for device_id in dict.fromkeys(i.device_id for i in interfaces):
             if problem or collector is None:
                 break
-            if device_id in read_already:
-                continue
-            found, problem = read_interface_states(
-                telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
-            )
+            key = (collector.id, device_id)
+            if key not in known:
+                known[key] = read_interface_states(
+                    telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
+                )
+            found, problem = known[key]
             states.update(found)
-            read_already.add(device_id)
         page = PageRead(telemetry, collector, now, settings, problem, index.collectors)
         current = page_rows(page, interfaces, index.devices, states)
         rows = [

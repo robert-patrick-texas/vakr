@@ -280,7 +280,8 @@ def test_dash007_a_peer_stores_an_older_dashboard_as_the_primary_wrote_it(
     read = "SELECT widget_schema, widgets FROM dashboard"
     with closing(sqlite3.connect(tmp_path / "east.db", autocommit=True)) as conn:
         conn.execute("UPDATE dashboard SET widget_schema = 1, "
-                     "widgets = replace(widgets, '\"carrier\":', '\"provider\":')")  # fmt: skip
+                     "widgets = replace(json_extract(widgets, '$.widgets'), "
+                     "'\"carrier\":', '\"provider\":')")  # fmt: skip
         old = conn.execute(read).fetchall()
     assert '"provider":"Lumen"' in old[0][1]
     assert puller(FakePrimary(pf), qf, record).pull_once() == "applied"

@@ -162,7 +162,7 @@ def test_auth001_authorization_matrix(role: Role | None, view: bool, set_state: 
 
 
 def test_sec006_a_new_permission_goes_to_no_operator_by_itself() -> None:
-    """SEC-006, E.56 #15: the operator's four permissions are named, so a fifth stays with admins.
+    """SEC-006, E.56 #15: the operator's permissions are named, so a new one stays with admins.
 
     Args:
         None
@@ -175,7 +175,7 @@ def test_sec006_a_new_permission_goes_to_no_operator_by_itself() -> None:
     """
     held = {p for p in Permission if allows(Role.OPERATOR, p)}
     assert held == {Permission.VIEW, Permission.SET_STATE, Permission.SET_ORDER,
-                    Permission.ANNOTATE}  # fmt: skip
+                    Permission.ANNOTATE, Permission.EDIT_PAGES}  # fmt: skip
     source = Path(principal.__file__).read_text(encoding="utf-8")
     added = source.replace('    VIEW = "view"\n', '    VIEW = "view"\n    NEW = "new"\n')
     assert added != source

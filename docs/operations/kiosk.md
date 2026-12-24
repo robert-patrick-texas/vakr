@@ -82,7 +82,7 @@ Set the display up once with that profile (for example by opening `/kiosk/setup`
 
 For example, `/kiosk/rankings?window=1h&refresh=120`. A value outside these bounds, or an unknown dashboard name, fills the screen with what is allowed instead of showing something else.
 
-A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`; its page in vakr shows that address. Without `refresh` it keeps the interval the admin set on it.
+A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`; its page in vakr shows that address. Without `refresh` it keeps the interval that its maker set on it.
 
 ## Rotating through dashboards
 

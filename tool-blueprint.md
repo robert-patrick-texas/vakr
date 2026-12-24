@@ -254,7 +254,7 @@ Other Linux distributions may work but are not release blockers unless explicitl
 | Role | Capabilities |
 |---|---|
 | Admin | Manage local users, API-managed devices and metadata, sites, tags/groups, policies, dashboard definitions, public publication, interface annotations, credential references, manual rediscovery, migrations/maintenance actions exposed by the product, and audit review. |
-| Operator | Everything a viewer can, and set a device's state on any device: Active, Maintenance, Ping or Disabled (ADR-040); set the number that orders an interface (E.49); and change the comment and the tags of a device and of an interface (E.56). Not Retire, and no other configuration change. |
+| Operator | Everything a viewer can, and set a device's state on any device: Active, Maintenance, Ping or Disabled (ADR-040); set the number that orders an interface (E.49) and our order of a site's devices (E.60); and change the comment and the tags of a device and of an interface (E.56). Not Retire, and no other configuration change. |
 | Viewer | Read current and historical monitoring state, dashboards, graphs, inventory, collector health, and approved data exports. Nothing that changes anything. A kiosk display is a viewer (ADR-040). |
 | Anonymous | Read only dashboards explicitly published as public and only through the public field/query allowlist. |
 
@@ -1029,7 +1029,7 @@ ADR-038 (Appendix E.46 #13, #19, #20): POLICY-003's match fields include ten fac
 | SEC-003 | Secrets shall never be returned or logged in any presentation, diagnostic, exception, support, or audit payload. |
 | SEC-004 | Services run under dedicated unprivileged identities; capabilities are narrowly scoped. |
 | SEC-005 | Built-in authentication supports the admin, operator and viewer roles (ADR-040). |
-| SEC-006 | A viewer is read-only; an operator also sets a device's state (Active, Maintenance, Ping, Disabled), orders interfaces (E.49), and changes the comment and the tags of a device and of an interface (E.56); an admin controls every other configuration-changing action (ADR-040). |
+| SEC-006 | A viewer is read-only; an operator also sets a device's state (Active, Maintenance, Ping, Disabled), orders interfaces (E.49) and the devices of a site (E.60), and changes the comment and the tags of a device and of an interface (E.56); an admin controls every other configuration-changing action (ADR-040). |
 | SEC-007 | Architecture permits later OIDC, SSO, and trusted-proxy authentication without changing collection/storage semantics. |
 | SEC-008 | Use separate DB roles for write, read, integration, and migration where supported. |
 | SEC-009 | Local passwords shall use Argon2id with versioned parameters and transparent rehash on successful authentication when parameters change. |
@@ -6117,3 +6117,68 @@ This round makes a lost link readable in one word, says when a device or a port 
 **The order of interfaces** (#18; LIFE-007; amends E.49 #12).
 
 18. **An order never replaces another person's without a word.** `POST /api/v1/devices/{uuid}/interfaces/order` takes `seen`, the numbers that the page showed. Where a stored number differs, nothing changes, and the answer is 409 `conflict` with each such interface. A caller that leaves `seen` out changes the order as before.
+
+### E.60 Latency against usual, sites at a glance, and our order of devices
+
+This round gives the pages of many sites their data: which devices are far from their usual latency, how much traffic a circuit carried, which sites are in trouble, and an order of a site's devices that everybody shares. The decisions: usual, far and shaky (#1 to #9), history of several subjects (#10 to #12), volume (#13 and #14), sites (#15 to #18), the display settings (#19), and the order of devices (#20 to #23). It adds no option.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Window of the usual figures | 14 days | A line at a new level then counts as usual after a week, as the owner described on 2026-12-24 (#1) |
+| 15-minute steps with a reading before a figure is known | 288 (3 days) | A figure of one day would follow that day (#2) |
+| Usual delay under 3 ms: far above | 5 ms | The owner's rule, 2026-12-24 (#3) |
+| Any other usual delay: far above | 2 times the usual | The owner's rule, 2026-12-24 (#3) |
+| Usual delay from which a faster line is far too, at half or less | 10 ms | The path changed (#3) |
+| Smaller moves that count | `large` (none; the default), `10ms`, `5ms` | An admin's setting (#4) |
+| Jitter is shaky above | 2 times its usual, and at least 3 ms | A change under 3 ms is not felt (#5) |
+| Shadows for each collector | 5, 12 (the default), or all | An admin's setting (#6) |
+| Recent path of a shadow | 5 hours in 15-minute steps | It shows a slow drift and a jump apart (#6) |
+| Devices one latency request names by ID | 100 | A page of chosen devices; the filters have no such bound (#7) |
+| Age at which a usual figure is worked out again | 1 h | The rollups it comes from are written each hour (#9) |
+| Devices one request for pings names | 24 | Two for each site of a page (#10) |
+| Points of each series on a shared grid | 300 | A card of half a page is about 600 px wide (#10) |
+| Finest step of a shared grid | 120 s | Twice the default interval (#12) |
+| Window of one volume request | 90 days | A quarter (#13) |
+| Devices in trouble that a site lists by name | 12 | The first window of a wide tile (#16) |
+| Devices one change of the order names | 1,000 | As for the interfaces of one device (E.45) (#21) |
+
+**Usual, far and shaky** (#1 to #9; 12.6, MPOS-008).
+
+1. **Usual is the median of the last 14 days** of 15-minute steps, for the delay and for the jitter, from the rollups (E.10). A median does not follow a bad hour. A line that moves to a new level counts as usual after a week, when more than half of the steps are at the new level.
+2. **With fewer than 3 days of steps nothing is usual yet.** The answer then says "not known yet" with the reason, and the device is never far and never shaky. A missing figure is never taken as zero (invariant 1).
+3. **Far is the owner's rule.** A line that is usually under 3 ms is far above 5 ms. Any other line is far above double its usual delay. Half the usual delay or less, from a usual delay of 10 ms up, is far too: a faster line means another path. The delay now is the median of the newest poll, while that poll is fresh (E.3). So one slow poll makes a device far until the next one.
+4. **A smaller move counts only when an admin asks for it** (#19): from 10 ms, or from 5 ms. So 33 ms to 38 ms shows only with `5ms`. The answer says for each device whether the move is a large one.
+5. **Shaky is jitter above double its usual,** and at least 3 ms.
+6. **The largest moves get a shadow:** the path of the last 5 hours. The setting says how many for each collector (#19). A large move comes before a smaller one, then the larger share of the usual delay wins. A usual delay under 3 ms counts as 3 ms there, or short lines would take every place.
+7. **Each collector stands apart** (MPOS-008): `GET /api/v1/latency` gives one entry for each, and nothing in it is an average of two. It takes the filters of `GET /api/v1/devices`, or devices by ID. `collectors` says which collectors give data now, and why one does not, so a page can offer East, West and Both only when they mean something. A reading of a collector in trouble says nothing of the device (invariant 2). A device in maintenance, disabled or retired never stands out: a person knows. `counts` covers every device that the filters take, so a plot that draws only what stands out can say how many it leaves out.
+8. **One, two, or all devices stand for a site** (`per_site`). One: the first in our order (#22) that has a delay now, so that a site is not drawn at the edge of a map while its other devices answer. When none has a delay, the first of all. Two: the two lowest and the two highest; a device without a delay is among the highest. A site with four devices or fewer gives all of them.
+9. **The usual figures are stored** in `latency_usual` (telemetry migration 0007), one row for each device and collector. One figure takes up to 1,344 rollup rows, which no page can read for 1,000 devices. The collector works out the figures that are older than an hour after each rollup pass, the oldest first, within a time budget. They are derived data: a lost table fills again by itself. The lowest and highest delay of 24 hours and the path come from the native results, for the devices of one page.
+
+**History of several subjects** (#10 to #12; API-006, DASH-001; amends E.52).
+
+10. **`GET /api/v1/devices/history/reachability` gives the pings of up to 24 devices** over at most 7 days: delay with its lowest and highest, jitter and loss, each collector apart. Each device's entry has the shape of its own graph (12.6), without the single probes and without the counted polls.
+11. **Every series is on one time grid.** The step follows from the window and the point cap alone, never from a device. The first step starts on a multiple of the step. `GET /api/v1/interfaces/history/traffic` takes `grid=true` for the same grid. So two requests with the same start, end and `max_points` line up step by step.
+12. **A step is no gap when no poll was due in it.** A device polled every 5 minutes has a poll in two steps of five when the step is 2 minutes. The empty steps give no point. A step whose poll is missing stays a point without a value. The finest step is 2 minutes, because a poll that comes a second late would leave a step of 1 minute empty.
+
+**Volume** (#13 and #14; RATE-004).
+
+13. **`GET /api/v1/interfaces/history/volume` counts octets,** for up to 12 interfaces, each direction and each collector apart. Every stored sample has the growth of the counter since the sample before it, and the time between the two. The volume is the sum of those growths. A sample after a restart, a reset or a first poll has none, so its time counts as not measured. A sample after missed polls covers the whole time since the last one, so nothing is lost and nothing is guessed. A rate is never multiplied by a time that nobody measured. The answer gives the minutes measured and not measured. A sample belongs to the window in which it was taken.
+14. **An older part of the window comes from the 15-minute summaries,** where single samples are no longer kept (E.10). A summary gives a mean rate and how many of its polls had one, so only that share of the 15 minutes counts as measured. `exact_from` says from when on the octets are the counters' own.
+
+**Sites at a glance** (#15 to #18; UI-008, UI-009).
+
+15. **`GET /api/v1/site-summaries` gives every site in use in one answer:** its devices by state and by kind, and those in trouble. Every device is judged once, as for the device list. A site without devices is there with zeros. The devices without a site are the last entry.
+16. **Trouble is the Attention bucket** (7.7), and a site lists at most 12 of its devices by name, in the order of the device list, with the whole count. The counts by kind say the rest, such as "171 switches down".
+17. **Kind is the type of the model** that vakr recognizes from the catalog (E.47), such as `switch`. Where vakr recognizes none, it is the type that hirdir gives the device, which comes from the same catalog. Without either it is "Kind not known". vakr never guesses it from a name.
+18. **The reads are bounded:** one read of the inventory, one of the current states for each collector, one of the hardware for each 1,000 devices, and one of "since when" for the devices that are listed by name.
+
+**The display settings** (#19; SEC-006, SEC-018).
+
+19. **Two settings, one record for the installation:** which moves count (#4) and the most shadows (#6). Everybody reads them at `GET /api/v1/settings/display`, for the latency answer follows them. Only an admin changes them, with the version that the page read (DB-003), and the change is audited (`settings.display`). They are in the inventory database (metadata migration 0024), so the peer has them too (MPOS-003).
+
+**Our order of devices** (#20 to #23; LIFE-007, UI-009; amends E.29 decision 1).
+
+20. **One order for everybody** (the owner, 2026-12-24). A device has a number and a key mark at its site. Operators and admins set them (`Permission.SET_ORDER`), on any device: they are vakr's own, whoever manages the record. They change nothing that is collected, so the device's record, its version and its `updated_at` stay as they are.
+21. **`POST /api/v1/sites/{uuid}/devices/order` changes the order of a site, all or nothing,** for up to 1,000 of its devices. The body has `seen`, what the page showed. Where a stored number or mark differs, nothing changes, and the answer is 409 `conflict` with each such device (as E.56 #18). One audit event for each change names the site and the devices that moved (`site.devices.order`).
+22. **The order is: key devices, then the number, lower first, then the name.** A number and a mark hold at the site where they were given. A device that moves to another site has neither there, for the number belonged to another list.
+23. **The device list puts the worst first, then our order.** Bucket and severity come first (7.7), then key devices, the number, the most recent change (E.51), and the name. While nobody arranged anything, the list is as before. `sort=ours` gives our order alone, site by site.

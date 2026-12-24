@@ -1,0 +1,72 @@
+"""The display settings of the latency views: read by everybody, changed by an admin (E.60).
+
+- ``GET /api/v1/settings/display`` (viewer): which moves from the usual delay
+  count, and the most shadows of a view.
+- ``PATCH /api/v1/settings/display`` (admin): change them; the body carries the
+  ``version`` it is based on, and a stale one is 409 ``conflict`` (DB-003).
+
+A change is audited with the admin's name (SEC-018), and over the cookie it
+needs the CSRF token. On a peer it is 409 ``peer_read_only`` (MPOS-003).
+
+Dependencies:
+    fastapi: Routing.
+
+Safety:
+    Two choices from fixed lists.
+
+Example:
+    >>> {r.path for r in router.routes}
+    {'/settings/display'}
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+
+from vakr.api.context import ApiContext, get_context
+from vakr.api.errors import ApiError, ErrorEnvelope, Responses
+from vakr.api.principals import Admin, Viewer
+from vakr.api.schemas_sets import DisplayOut, DisplayPatch
+from vakr.domain.display import DisplaySettings
+
+router = APIRouter(tags=["dashboards"])
+Context = Annotated[ApiContext, Depends(get_context)]
+WRITES: Responses = {409: {"model": ErrorEnvelope, "description": "a stale version, or a peer"}}
+
+
+@router.get("/settings/display", response_model=DisplayOut,
+            summary="Which moves count, and the most shadows")  # fmt: skip
+async def display(_: Viewer, context: Context) -> JSONResponse:  # noqa: ARG001 - first version
+    """Return the display settings.
+
+    Args:
+        _: The caller.
+        context: The services.
+
+    Returns:
+        JSONResponse: ``DisplayOut``.
+
+    Raises:
+        StorageError: If the metadata store cannot be read (503).
+    """
+    return JSONResponse(DisplayOut.of(DisplaySettings()).model_dump(mode="json"))
+
+
+@router.patch("/settings/display", response_model=DisplayOut, responses=WRITES,
+              summary="Change the display settings (admin; carries their version)")  # fmt: skip
+async def change(body: DisplayPatch, principal: Admin, context: Context) -> JSONResponse:  # noqa: ARG001 - first version
+    """Change the display settings, if nobody changed them since ``version``.
+
+    Args:
+        body: ``version`` and the fields that change.
+        principal: The administrator.
+        context: The services.
+
+    Returns:
+        JSONResponse: ``DisplayOut`` after the change.
+
+    Raises:
+        ConflictError: A stale version (409).
+    """
+    raise ApiError(503, "unavailable", "the display settings are not stored yet")

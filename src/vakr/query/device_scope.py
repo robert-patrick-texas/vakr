@@ -24,6 +24,7 @@ from vakr.domain.enums import AdminState
 from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Device
 from vakr.query.catalog_scope import InterfaceScope, operated_by
+from vakr.query.device_rows import Seen
 from vakr.query.snapshot import Inventory, TelemetrySnapshot
 from vakr.query.views import DeviceListView, DeviceRow
 
@@ -111,9 +112,24 @@ class Judged:
         view: An empty list view carrying counts, health, and truncation.
         inv: The inventory read.
         snap: The telemetry snapshot read.
+        seen: What each position made of each device, in position order.
     """
 
     rows: list[DeviceRow]
     view: DeviceListView
     inv: Inventory
     snap: TelemetrySnapshot
+    seen: dict[UUID, list[Seen]]
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    """The devices that a scope and a request take.
+
+    Attributes:
+        judged: Every device, and what was read.
+        rows: The rows that passed the filters, in inventory order.
+    """
+
+    judged: Judged
+    rows: list[DeviceRow]

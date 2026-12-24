@@ -1681,6 +1681,458 @@
         "title": "DeclaredOut",
         "type": "object"
       },
+      "DelayCollector": {
+        "description": "One collector, and whether it gives data now (E.60 #7).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    gives_data: It has a fresh ping result of at least one device.\n    reason: Why not, in operator words.",
+        "properties": {
+          "collector_id": {
+            "format": "uuid",
+            "title": "Collector Id",
+            "type": "string"
+          },
+          "gives_data": {
+            "title": "Gives Data",
+            "type": "boolean"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "collector_id",
+          "position",
+          "gives_data",
+          "reason"
+        ],
+        "title": "DelayCollector",
+        "type": "object"
+      },
+      "DelayCounts": {
+        "description": "How many devices the filters took, and what they show at any collector.\n\nOne device may count more than once, such as far and shaky.\n\nAttributes:\n    devices: Every device that the filters took.\n    stands_out: Those that stand out at one collector or more.\n    no_answer: No answer at one collector or more.\n    loss: A lost probe in the newest poll.\n    far: Far from the usual delay.\n    shaky: Far above the usual jitter.\n    no_reading: No collector has a fresh ping result.\n    usual_unknown: No collector knows the usual delay yet.",
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "far": {
+            "title": "Far",
+            "type": "integer"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "no_reading": {
+            "title": "No Reading",
+            "type": "integer"
+          },
+          "shaky": {
+            "title": "Shaky",
+            "type": "integer"
+          },
+          "stands_out": {
+            "title": "Stands Out",
+            "type": "integer"
+          },
+          "usual_unknown": {
+            "title": "Usual Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "devices",
+          "stands_out",
+          "no_answer",
+          "loss",
+          "far",
+          "shaky",
+          "no_reading",
+          "usual_unknown"
+        ],
+        "title": "DelayCounts",
+        "type": "object"
+      },
+      "DelayPage": {
+        "description": "The latency view plus paging facts (API-005).\n\nAttributes:\n    page: Paging facts; ``next_cursor`` continues the same order.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "collectors": {
+            "items": {
+              "$ref": "#/components/schemas/DelayCollector"
+            },
+            "title": "Collectors",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DelayCounts"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "moves": {
+            "$ref": "#/components/schemas/Moves"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DelayRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "shadows": {
+            "$ref": "#/components/schemas/Shadows"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rows",
+          "total",
+          "offset",
+          "limit",
+          "counts",
+          "collectors",
+          "moves",
+          "shadows",
+          "missing",
+          "available",
+          "reason",
+          "truncated",
+          "generated_at",
+          "page"
+        ],
+        "title": "DelayPage",
+        "type": "object"
+      },
+      "DelayPosition": {
+        "description": "What one collector sees of a device (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    status: That collector's E.2 verdict: icon, label and color together.\n    reason: Short words on what stands out, such as ``packet loss`` or ``high latency``,\n        or why nothing is known; ``None`` when nothing does.\n    stands_out: No answer, a loss, far from usual, or shaky; never in maintenance.\n    measured_at: When the newest ping result was made, old or not (UTC).\n    delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.\n    loss_percent: Its loss, likewise.\n    jitter_ms: Its jitter, likewise.\n    low_ms: The lowest delay of a poll in 24 hours, if any.\n    high_ms: The highest one, if any.\n    usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.\n    usual_jitter_ms: The usual jitter, likewise.\n    usual_reason: Why the usual figures are not known.\n    far: How far the delay is from its usual one; ``None`` when it is not far.\n    shaky: The jitter is far above its usual (E.60 #5).\n    path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.",
+        "properties": {
+          "collector_id": {
+            "format": "uuid",
+            "title": "Collector Id",
+            "type": "string"
+          },
+          "delay_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Ms"
+          },
+          "far": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FarView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "high_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Ms"
+          },
+          "jitter_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jitter Ms"
+          },
+          "loss_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Percent"
+          },
+          "low_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Ms"
+          },
+          "measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PathPoint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "shaky": {
+            "title": "Shaky",
+            "type": "boolean"
+          },
+          "stands_out": {
+            "title": "Stands Out",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusView"
+          },
+          "usual_delay_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Delay Ms"
+          },
+          "usual_jitter_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Jitter Ms"
+          },
+          "usual_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Reason"
+          }
+        },
+        "required": [
+          "collector_id",
+          "position",
+          "status",
+          "reason",
+          "stands_out",
+          "measured_at",
+          "delay_ms",
+          "loss_percent",
+          "jitter_ms",
+          "low_ms",
+          "high_ms",
+          "usual_delay_ms",
+          "usual_jitter_ms",
+          "usual_reason",
+          "far",
+          "shaky",
+          "path"
+        ],
+        "title": "DelayPosition",
+        "type": "object"
+      },
+      "DelayRow": {
+        "description": "One device of a latency plot.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    site_id: Its site, if any.\n    site: The site's name, if any.\n    region: The path of the site's region, if any.\n    key_device: A key device of its site (E.60 #22).\n    place: Its number in our order of the site's devices, if any.\n    positions: Each collector's view, in natural position order.",
+        "properties": {
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "key_device": {
+            "title": "Key Device",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/DelayPosition"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "site_id",
+          "site",
+          "region",
+          "key_device",
+          "place",
+          "positions"
+        ],
+        "title": "DelayRow",
+        "type": "object"
+      },
+      "DelaySort": {
+        "description": "Orders of the latency answer.",
+        "enum": [
+          "unusual",
+          "delay",
+          "name"
+        ],
+        "title": "DelaySort",
+        "type": "string"
+      },
       "DeviceBatchIn": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/devices/batch``: the list and what each device takes.",
@@ -2456,6 +2908,37 @@
         "title": "DevicePatch",
         "type": "object"
       },
+      "DevicePlaceIn": {
+        "additionalProperties": false,
+        "description": "A device's number and key mark at its site.",
+        "properties": {
+          "key": {
+            "description": "A key device stands above the rest.",
+            "title": "Key",
+            "type": "boolean"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 1,000,000, a lower number first; null: none.",
+            "title": "Place"
+          }
+        },
+        "required": [
+          "place",
+          "key"
+        ],
+        "title": "DevicePlaceIn",
+        "type": "object"
+      },
       "DeviceRecordOut": {
         "description": "A device's editable record, as the record endpoint and every write answer it.",
         "properties": {
@@ -2749,7 +3232,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.\n    place: Its number in our order of its site's devices, if any (E.60).\n    key_device: It is a key device of its site (E.60).",
         "properties": {
           "address": {
             "title": "Address",
@@ -2802,6 +3285,11 @@
           },
           "interval": {
             "$ref": "#/components/schemas/Reading"
+          },
+          "key_device": {
+            "default": false,
+            "title": "Key Device",
+            "type": "boolean"
           },
           "last_poll": {
             "$ref": "#/components/schemas/Reading"
@@ -2890,6 +3378,17 @@
               }
             ],
             "title": "Operator"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           },
           "positions": {
             "default": [],
@@ -3033,7 +3532,8 @@
           "status",
           "name",
           "site",
-          "age"
+          "age",
+          "ours"
         ],
         "title": "DeviceSort",
         "type": "string"
@@ -3162,6 +3662,91 @@
           "more"
         ],
         "title": "DeviceWidgetView",
+        "type": "object"
+      },
+      "Direction": {
+        "description": "Which way a delay moved.",
+        "enum": [
+          "slower",
+          "faster"
+        ],
+        "title": "Direction",
+        "type": "string"
+      },
+      "DisplayOut": {
+        "description": "The display settings (E.60 #4, #6).",
+        "properties": {
+          "moves": {
+            "$ref": "#/components/schemas/Moves",
+            "description": "Which moves from usual count: large ones only, or also those of 10 ms or 5 ms and more."
+          },
+          "shadows": {
+            "$ref": "#/components/schemas/Shadows",
+            "description": "The most devices of one collector with a shadow."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the values that vakr came with.",
+            "title": "Updated At"
+          },
+          "version": {
+            "description": "Send it back with a change (DB-003).",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moves",
+          "shadows",
+          "version",
+          "updated_at"
+        ],
+        "title": "DisplayOut",
+        "type": "object"
+      },
+      "DisplayPatch": {
+        "additionalProperties": false,
+        "description": "Body of ``PATCH /api/v1/settings/display``; an absent field keeps its value.",
+        "properties": {
+          "moves": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moves"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shadows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shadows"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "The version this change is based on (DB-003).",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DisplayPatch",
         "type": "object"
       },
       "EntryOut": {
@@ -3526,6 +4111,41 @@
         "title": "ExportFormat",
         "type": "string"
       },
+      "FarView": {
+        "description": "How far a delay is from its usual figure (E.60 #3, #4).\n\nAttributes:\n    direction: ``slower`` or ``faster``.\n    large: True by the rule that always counts; False: a smaller move, which counts\n        by the admin's setting.\n    by_ms: The size of the move.\n    times: The delay now divided by the usual one, if that is more than 0.",
+        "properties": {
+          "by_ms": {
+            "title": "By Ms",
+            "type": "number"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "large": {
+            "title": "Large",
+            "type": "boolean"
+          },
+          "times": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Times"
+          }
+        },
+        "required": [
+          "direction",
+          "large",
+          "by_ms",
+          "times"
+        ],
+        "title": "FarView",
+        "type": "object"
+      },
       "FieldNote": {
         "description": "Advice about one field that did not block the change.",
         "properties": {
@@ -3669,7 +4289,7 @@
         "type": "string"
       },
       "GraphBatchView": {
-        "description": "The graphs of several interfaces in one answer (DASH-001, E.52).\n\nAttributes:\n    graphs: One graph for each interface asked for that exists, in the order asked.\n    missing: The interfaces asked for that do not exist.",
+        "description": "The graphs of several interfaces in one answer (DASH-001, E.52).\n\nAttributes:\n    graphs: One graph for each interface asked for that exists, in the order asked.\n    missing: The interfaces asked for that do not exist.\n    grid: The shared time grid, when the request asked for one (E.60).",
         "properties": {
           "graphs": {
             "items": {
@@ -3677,6 +4297,16 @@
             },
             "title": "Graphs",
             "type": "array"
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GridView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "missing": {
             "items": {
@@ -3793,6 +4423,44 @@
           "generated_at"
         ],
         "title": "GraphView",
+        "type": "object"
+      },
+      "GridView": {
+        "description": "The time grid that every series of an answer is on (E.60 #11).\n\nEach point stands at the start of its step, a multiple of ``step_seconds`` since the\nepoch. Requests with the same range and point cap have the same grid.\n\nAttributes:\n    start: Start of the first step (UTC).\n    end: End of the window (UTC); the last step may be cut short by it.\n    step_seconds: The step.\n    preset: The preset asked for, such as ``24h``; ``None`` for a custom range.",
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "step_seconds": {
+            "title": "Step Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "step_seconds",
+          "preset"
+        ],
+        "title": "GridView",
         "type": "object"
       },
       "HardwareChangeOut": {
@@ -5624,6 +6292,43 @@
         "title": "KeywordTry",
         "type": "object"
       },
+      "KindCount": {
+        "description": "The devices of one kind at a site.\n\nAttributes:\n    kind: The type from the model catalog, such as ``switch``; ``Kind not known``\n        where vakr has none.\n    known: False for ``Kind not known``.\n    devices: How many the site has.\n    trouble: How many of them are in trouble (the Attention bucket).\n    states: Per status label, most severe first.",
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "known": {
+            "title": "Known",
+            "type": "boolean"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateCount"
+            },
+            "title": "States",
+            "type": "array"
+          },
+          "trouble": {
+            "title": "Trouble",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "known",
+          "devices",
+          "trouble",
+          "states"
+        ],
+        "title": "KindCount",
+        "type": "object"
+      },
       "KioskCreate": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/kiosk-tokens``.\n\nAttributes:\n    label: The display's name (E.12 label rule).\n    lifetime: Such as ``90d``; ``auth.kiosk_token_lifetime`` when omitted; 1 to 365 days.",
@@ -5814,6 +6519,36 @@
           "page"
         ],
         "title": "LabelPage",
+        "type": "object"
+      },
+      "LatencyBatchView": {
+        "description": "The reachability graphs of several devices on one time grid (E.60 #10).\n\nAttributes:\n    grid: The grid, the same for every series.\n    devices: One graph for each device asked for that exists, in the order asked.\n    missing: The devices asked for that do not exist.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/LatencyView"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridView"
+          },
+          "missing": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grid",
+          "devices",
+          "missing"
+        ],
+        "title": "LatencyBatchView",
         "type": "object"
       },
       "LatencyView": {
@@ -6256,6 +6991,16 @@
         "title": "ModelOut",
         "type": "object"
       },
+      "Moves": {
+        "description": "Which moves away from the usual delay count (E.60 #4).",
+        "enum": [
+          "large",
+          "10ms",
+          "5ms"
+        ],
+        "title": "Moves",
+        "type": "string"
+      },
       "OperationOut": {
         "description": "One admin operation (API-011).\n\nAttributes:\n    id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.\n    kind: ``rediscovery``.\n    device_id: The device.\n    device_name: Its current display name; ``null`` if it cannot be read.\n    state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or\n        ``cancelled`` (E.49).\n    requested_by: Username, ``local:<account>``, or ``cli:<login>``.\n    requested_at: When it was asked for (UTC).\n    started_at: When a collector claimed it.\n    finished_at: When it ended.\n    collector_id: The collector that ran it.\n    result: What a succeeded rediscovery found and changed.\n    error: Why a failed or expired operation did not succeed.",
         "properties": {
@@ -6604,6 +7349,43 @@
         ],
         "title": "PageInfo",
         "type": "object"
+      },
+      "PathPoint": {
+        "description": "One 15-minute step of the recent path.\n\nAttributes:\n    t: Start of the step (UTC).\n    delay_ms: The mean delay of the step; ``None`` without a reading.",
+        "properties": {
+          "delay_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Ms"
+          },
+          "t": {
+            "format": "date-time",
+            "title": "T",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t",
+          "delay_ms"
+        ],
+        "title": "PathPoint",
+        "type": "object"
+      },
+      "PerSite": {
+        "description": "How many devices stand for a site: one, the best and worst two, or all (E.60 #8).",
+        "enum": [
+          "one",
+          "two",
+          "all"
+        ],
+        "title": "PerSite",
+        "type": "string"
       },
       "PinnedEntry": {
         "description": "One pinned interface in its place.\n\nAttributes:\n    interface_id: The pinned UUID.\n    row: Current values, or ``None`` when retired or gone.\n    ref: The interface's names when retired (``None`` when gone or when ``row`` is set).\n    note: ``retired`` or ``no longer exists``; ``None`` for a live interface.",
@@ -8435,6 +9217,57 @@
         "title": "SetReadOut",
         "type": "object"
       },
+      "Shadows": {
+        "description": "How many devices of one collector show where they were (E.60 #6).",
+        "enum": [
+          "5",
+          "12",
+          "all"
+        ],
+        "title": "Shadows",
+        "type": "string"
+      },
+      "SiteBoardView": {
+        "description": "Every site at a glance, from one read of the stores.\n\nAttributes:\n    sites: The sites in use, by region and name; a site without devices is there\n        with zeros, and the devices without a site come last.\n    devices: Every device counted.\n    counts: Per bucket, over every site.\n    health: Storage and collector health, as above every list.\n    truncated: True when more devices exist than one view reads (E.29).\n    generated_at: When the view was computed (UTC).",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/BucketCounts"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "health": {
+            "$ref": "#/components/schemas/HealthView"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteSummary"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sites",
+          "devices",
+          "counts",
+          "health",
+          "truncated",
+          "generated_at"
+        ],
+        "title": "SiteBoardView",
+        "type": "object"
+      },
       "SiteCreate": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/sites``.",
@@ -8504,6 +9337,71 @@
           "name"
         ],
         "title": "SiteCreate",
+        "type": "object"
+      },
+      "SiteOrderChange": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/sites/{uuid}/devices/order``: our order of a site's devices.",
+        "properties": {
+          "devices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DevicePlaceIn"
+            },
+            "description": "Devices of this site, each with its number and its key mark.",
+            "maxProperties": 1000,
+            "minProperties": 1,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Devices",
+            "type": "object"
+          },
+          "seen": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DevicePlaceIn"
+            },
+            "description": "What the page showed, for every device named in devices and any other whose place the change rests on. Where a stored value differs, nothing changes and the answer is 409 conflict.",
+            "maxProperties": 1000,
+            "minProperties": 1,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Seen",
+            "type": "object"
+          }
+        },
+        "required": [
+          "devices",
+          "seen"
+        ],
+        "title": "SiteOrderChange",
+        "type": "object"
+      },
+      "SiteOrderOut": {
+        "description": "What a change of the order did.",
+        "properties": {
+          "changed": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "unchanged": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unchanged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "unchanged"
+        ],
+        "title": "SiteOrderOut",
         "type": "object"
       },
       "SiteOut": {
@@ -8832,6 +9730,95 @@
           "warnings"
         ],
         "title": "SiteRecordOut",
+        "type": "object"
+      },
+      "SiteSummary": {
+        "description": "One site at a glance.\n\nAttributes:\n    site_id: The site; ``None`` for the devices that have none.\n    name: Its name; ``No site`` for those.\n    code: Its short code, if any.\n    region: The path of its region, if any.\n    devices: Its devices, retired ones left out.\n    counts: Per bucket: Attention, Active, Offline.\n    states: Per status label, most severe first.\n    kinds: Per kind: the kinds with trouble first, then by name.\n    trouble: The devices in trouble, in the order of the device list; at most\n        ``TROUBLE_SHOWN``.\n    trouble_total: Every device in trouble.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BucketCounts"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindCount"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateCount"
+            },
+            "title": "States",
+            "type": "array"
+          },
+          "trouble": {
+            "items": {
+              "$ref": "#/components/schemas/TroubleRow"
+            },
+            "title": "Trouble",
+            "type": "array"
+          },
+          "trouble_total": {
+            "title": "Trouble Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "code",
+          "region",
+          "devices",
+          "counts",
+          "states",
+          "kinds",
+          "trouble",
+          "trouble_total"
+        ],
+        "title": "SiteSummary",
         "type": "object"
       },
       "SlowDevice": {
@@ -9501,6 +10488,65 @@
         "title": "TroubleInfo",
         "type": "object"
       },
+      "TroubleRow": {
+        "description": "One device in trouble.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    kind: Its kind, as in ``KindCount``.\n    status: The status, merged over the positions (MPOS-007).\n    status_since: Since when it is Down, where the stored readings tell (E.56).\n    key_device: A key device of its site.\n    place: Its number in our order of the site's devices, if any.",
+        "properties": {
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "key_device": {
+            "title": "Key Device",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusView"
+          },
+          "status_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Since"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "kind",
+          "status",
+          "status_since",
+          "key_device",
+          "place"
+        ],
+        "title": "TroubleRow",
+        "type": "object"
+      },
       "UnitView": {
         "description": "The unit of a graph's values and the suggested display unit.\n\nAttributes:\n    base: Unit of every value in the view, such as ``bit/s`` or ``us``.\n    display: Suggested axis unit, such as ``Mbit/s`` or ``ms``.\n    divisor: ``display value = base value / divisor``.",
         "properties": {
@@ -9652,6 +10698,167 @@
           "version"
         ],
         "title": "VersionInfo",
+        "type": "object"
+      },
+      "VolumeBatchView": {
+        "description": "The volume of several interfaces over one window.\n\nAttributes:\n    window: The window and its zone.\n    interfaces: One entry for each interface that exists, in the order asked.\n    missing: The interfaces asked for that do not exist.\n    available: False when telemetry could not be read.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "interfaces": {
+            "items": {
+              "$ref": "#/components/schemas/VolumeView"
+            },
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "window": {
+            "$ref": "#/components/schemas/WindowView"
+          }
+        },
+        "required": [
+          "window",
+          "interfaces",
+          "missing",
+          "available",
+          "reason",
+          "generated_at"
+        ],
+        "title": "VolumeBatchView",
+        "type": "object"
+      },
+      "VolumePosition": {
+        "description": "What one collector counted of an interface (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    inbound: Octets in.\n    outbound: Octets out.\n    exact_from: From here on the octets are the counters' own; an older part of the\n        window comes from 15-minute summaries. ``None``: no part is exact.",
+        "properties": {
+          "collector_id": {
+            "format": "uuid",
+            "title": "Collector Id",
+            "type": "string"
+          },
+          "exact_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exact From"
+          },
+          "inbound": {
+            "$ref": "#/components/schemas/VolumeSide"
+          },
+          "outbound": {
+            "$ref": "#/components/schemas/VolumeSide"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collector_id",
+          "position",
+          "inbound",
+          "outbound",
+          "exact_from"
+        ],
+        "title": "VolumePosition",
+        "type": "object"
+      },
+      "VolumeSide": {
+        "description": "The octets of one direction.\n\nAttributes:\n    octets: What the counter grew by; ``None`` when no minute was measured.\n    measured_minutes: The time that the octets were counted over.\n    unmeasured_minutes: The rest of the window.",
+        "properties": {
+          "measured_minutes": {
+            "title": "Measured Minutes",
+            "type": "number"
+          },
+          "octets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Octets"
+          },
+          "unmeasured_minutes": {
+            "title": "Unmeasured Minutes",
+            "type": "number"
+          }
+        },
+        "required": [
+          "octets",
+          "measured_minutes",
+          "unmeasured_minutes"
+        ],
+        "title": "VolumeSide",
+        "type": "object"
+      },
+      "VolumeView": {
+        "description": "The volume of one interface over the window.\n\nAttributes:\n    interface_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    positions: One entry for each collector shown; never added together.",
+        "properties": {
+          "interface_id": {
+            "format": "uuid",
+            "title": "Interface Id",
+            "type": "string"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/VolumePosition"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interface_id",
+          "subject",
+          "positions"
+        ],
+        "title": "VolumeView",
         "type": "object"
       },
       "WidgetView": {
@@ -11519,6 +12726,185 @@
           }
         },
         "summary": "Check or add many devices (admin; all or nothing)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/api/v1/devices/history/reachability": {
+      "get": {
+        "description": "Return the reachability graphs of several devices on one time grid (E.60).",
+        "operationId": "reachabilities_api_v1_devices_history_reachability_get",
+        "parameters": [
+          {
+            "description": "Device UUIDs, 1 to 24; repeat the parameter.",
+            "in": "query",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "description": "Device UUIDs, 1 to 24; repeat the parameter.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 24,
+              "minItems": 1,
+              "title": "Device",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Preset; 24h by default.",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RangePreset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preset; 24h by default.",
+              "title": "Range"
+            }
+          },
+          {
+            "description": "Custom start, ISO 8601.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom start, ISO 8601.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Custom end, ISO 8601.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom end, ISO 8601.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "auto (10.6), native, or rollup.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceChoice",
+              "default": "auto",
+              "description": "auto (10.6), native, or rollup."
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1200,
+              "maximum": 1200,
+              "minimum": 1,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatencyBatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Latency, loss and jitter of 1 to 24 devices, on one time grid",
         "tags": [
           "devices"
         ]
@@ -14899,6 +16285,18 @@
             }
           },
           {
+            "description": "Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points.",
+            "in": "query",
+            "name": "grid",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points.",
+              "title": "Grid",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Preset; 24h by default.",
             "in": "query",
             "name": "range",
@@ -15050,6 +16448,185 @@
           }
         },
         "summary": "Traffic graphs of 1 to 12 interfaces, in one answer",
+        "tags": [
+          "interfaces"
+        ]
+      }
+    },
+    "/api/v1/interfaces/history/volume": {
+      "get": {
+        "description": "Return the traffic volume of several interfaces (E.60).",
+        "operationId": "volumes_api_v1_interfaces_history_volume_get",
+        "parameters": [
+          {
+            "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+            "in": "query",
+            "name": "interface",
+            "required": true,
+            "schema": {
+              "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "title": "Interface",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Preset; 24h by default.",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RangePreset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preset; 24h by default.",
+              "title": "Range"
+            }
+          },
+          {
+            "description": "Custom start, ISO 8601.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom start, ISO 8601.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Custom end, ISO 8601.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom end, ISO 8601.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "auto (10.6), native, or rollup.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceChoice",
+              "default": "auto",
+              "description": "auto (10.6), native, or rollup."
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1200,
+              "maximum": 1200,
+              "minimum": 1,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeBatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Octets in and out of 1 to 12 interfaces over a window",
         "tags": [
           "interfaces"
         ]
@@ -17241,6 +18818,428 @@
         ]
       }
     },
+    "/api/v1/latency": {
+      "get": {
+        "description": "Return delay now against usual, for each collector apart.",
+        "operationId": "latency_api_v1_latency_get",
+        "parameters": [
+          {
+            "description": "Case-insensitive substring.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Case-insensitive substring.",
+              "maxLength": 256,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1 to 500.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Page size, 1 to 500.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`page.next_cursor` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`page.next_cursor` of the previous page.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Tag UUID.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tag UUID.",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "Group UUID.",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Group UUID.",
+              "title": "Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "admin_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AdminState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admin State"
+            }
+          },
+          {
+            "description": "The device's key in hirdir.",
+            "in": "query",
+            "name": "hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The device's key in hirdir.",
+              "title": "Hid"
+            }
+          },
+          {
+            "description": "The recognized model's catalog entry",
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The recognized model's catalog entry",
+              "title": "Model"
+            }
+          },
+          {
+            "description": "Site UUID.",
+            "in": "query",
+            "name": "site",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Site UUID.",
+              "title": "Site"
+            }
+          },
+          {
+            "description": "Region UUID; every region inside it counts too.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region UUID; every region inside it counts too.",
+              "title": "Region"
+            }
+          },
+          {
+            "description": "An operator's label in hirdir, whole.",
+            "in": "query",
+            "name": "operator",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An operator's label in hirdir, whole.",
+              "title": "Operator"
+            }
+          },
+          {
+            "in": "query",
+            "name": "carrier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            }
+          },
+          {
+            "description": "The enterprise's own circuit ID, compared whole.",
+            "in": "query",
+            "name": "enterprise_circuit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The enterprise's own circuit ID, compared whole.",
+              "title": "Enterprise Circuit Id"
+            }
+          },
+          {
+            "description": "The circuit's key in hirdir.",
+            "in": "query",
+            "name": "circuit_hid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The circuit's key in hirdir.",
+              "title": "Circuit Hid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/StatusBucket"
+              },
+              "maxItems": 3,
+              "title": "Bucket",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_retired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Retired",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "freshness",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/FreshnessFilter"
+              },
+              "maxItems": 3,
+              "title": "Freshness",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only devices this collector (position) has evidence for.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only devices this collector (position) has evidence for.",
+              "title": "Collector"
+            }
+          },
+          {
+            "description": "Only these devices, up to 100; repeat the parameter.",
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only these devices, up to 100; repeat the parameter.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Device",
+              "type": "array"
+            }
+          },
+          {
+            "description": "unusual: the worst first; delay: the highest first; name.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DelaySort",
+              "default": "unusual",
+              "description": "unusual: the worst first; delay: the highest first; name."
+            }
+          },
+          {
+            "description": "Only devices with no answer, a loss, or far from usual.",
+            "in": "query",
+            "name": "stands_out",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only devices with no answer, a loss, or far from usual.",
+              "title": "Stands Out",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "one: the key device; two: the best and worst two; all.",
+            "in": "query",
+            "name": "per_site",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PerSite",
+              "default": "all",
+              "description": "one: the key device; two: the best and worst two; all."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DelayPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Latency now against usual (E.60)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
     "/api/v1/metrics": {
       "get": {
         "description": "Answer the self-metrics.",
@@ -19230,6 +21229,210 @@
         ]
       }
     },
+    "/api/v1/settings/display": {
+      "get": {
+        "description": "Return the display settings.",
+        "operationId": "display_api_v1_settings_display_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Which moves count, and the most shadows",
+        "tags": [
+          "dashboards"
+        ]
+      },
+      "patch": {
+        "description": "Change the display settings, if nobody changed them since ``version``.",
+        "operationId": "change_api_v1_settings_display_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisplayPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a stale version, or a peer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Change the display settings (admin; carries their version)",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/site-summaries": {
+      "get": {
+        "description": "Return every site at a glance.",
+        "operationId": "summaries_api_v1_site_summaries_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteBoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Each site: devices by state and kind, and those in trouble",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
     "/api/v1/sites": {
       "get": {
         "description": "Return a page of sites.",
@@ -19730,6 +21933,110 @@
         "summary": "Change or restore a site (admin; carries its version)",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/sites/{site_uuid}/devices/order": {
+      "post": {
+        "description": "Set the numbers and the key marks of a site's devices, all or nothing.",
+        "operationId": "order_api_v1_sites__site_uuid__devices_order_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteOrderChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such site, or a device that is not at it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "someone else changed the order, or a peer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Set our order of a site's devices (operator)",
+        "tags": [
+          "devices"
         ]
       }
     },

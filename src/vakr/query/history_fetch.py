@@ -34,6 +34,7 @@ from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.series import Metric, Series, SeriesPoint, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.history import HistoryQuery
+from vakr.query.history_grid import without_false_gaps
 from vakr.query.history_markers import insert_gaps, markers, point_view
 from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
@@ -152,6 +153,8 @@ def read_series(
             ask.subject, ask.collector.id, ask.metric, window, max_points=cap, source=how.source
         )
         points, truncated = list(series.points), series.truncated
+        if how.step_s is not None:
+            points = without_false_gaps(points, window, ask.interval_s, how.step_s)
     spans = tuple(
         ResolutionView(s.source.value, s.start, s.end, s.bucket_seconds) for s in series.resolutions
     )

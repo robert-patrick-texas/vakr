@@ -145,12 +145,15 @@ class GraphRequest:
         collector_id: Only this collector's series; ``None`` picks the default
             (the local collector for traffic graphs, every position for latency).
         max_points: Point cap per series, 1 to 1,200 (E.19).
+        step_s: The step of a shared grid (``history_grid``, E.60); ``None`` for a graph
+            of its own.
     """
 
     range: TimeRange = field(default_factory=TimeRange)
     source: SourceChoice = SourceChoice.AUTO
     collector_id: CollectorId | None = None
     max_points: int = MAX_SERIES_POINTS
+    step_s: int | None = None
 
     def __post_init__(self) -> None:
         """Validate the request.
@@ -197,10 +200,12 @@ class Plan(NamedTuple):
     Attributes:
         raw: One point per observation (``ObservationQuery``) rather than buckets.
         source: For bucketed reads, the forced source, or ``None`` to split at the horizon.
+        step_s: The step of a shared grid, if the series is on one (E.60).
     """
 
     raw: bool
     source: SeriesSource | None
+    step_s: int | None = None
 
 
 def plan(
@@ -239,3 +244,30 @@ def plan(
     if window.duration > ROLLUP_AUTO_AFTER and rollups:
         return Plan(False, SeriesSource.ROLLUP)
     return Plan(fits, None)
+
+
+def plan_of(
+    request: GraphRequest, window: TimeWindow, interval_s: float, *, horizon: datetime | None,
+    rollups: bool,
+) -> Plan:  # fmt: skip
+    """Choose the read for a request: buckets on a shared grid, else as ``plan`` says.
+
+    Args:
+        request: The request.
+        window: Its window.
+        interval_s: Effective poll interval in seconds.
+        horizon: Native horizon, if retention has run.
+        rollups: Whether the store keeps rollups.
+
+    Returns:
+        Plan: Raw or bucketed, the forced source, and the grid's step.
+
+    Raises:
+        ValidationError: If ``rollup`` is asked of a store without rollups.
+    """
+    how = plan(window, request.source, interval_s, request.max_points, horizon=horizon,
+               rollups=rollups)  # fmt: skip
+    if request.step_s is None:
+        return how
+    native = request.source is SourceChoice.NATIVE
+    return Plan(False, SeriesSource.NATIVE if native else how.source, request.step_s)

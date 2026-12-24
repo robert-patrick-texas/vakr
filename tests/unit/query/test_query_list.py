@@ -19,7 +19,7 @@ from vakr.domain.enums import (
 )
 from vakr.domain.errors import ValidationError
 from vakr.query import DeviceListRequest, DeviceSort, QueryLimits
-from vakr.query.listing import ordered
+from vakr.query.device_order import ordered
 
 
 def names(fleet: Fleet, **request: Any) -> list[str]:

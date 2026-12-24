@@ -71,6 +71,11 @@ Interfaces = Annotated[
     Query(min_length=1, max_length=GRAPHS_PER_REQUEST,
           description=f"Interface UUIDs, 1 to {GRAPHS_PER_REQUEST}; repeat the parameter."),
 ]  # fmt: skip
+Grid = Annotated[
+    bool,
+    Query(description="Every series on one time grid, at most 300 points each (E.60): the grid of "
+          "/devices/history/reachability for the same range and max_points."),
+]  # fmt: skip
 NOT_FOUND: Responses = {404: {"model": ErrorEnvelope, "description": "no such interface"}}
 
 
@@ -229,7 +234,7 @@ def _graph_route(kind: GraphKind) -> Callable[..., Awaitable[JSONResponse]]:
     summary=f"Traffic graphs of 1 to {GRAPHS_PER_REQUEST} interfaces, in one answer",
 )
 async def traffic_histories(
-    _: Viewer, context: Context, request: Graph, interface: Interfaces
+    _: Viewer, context: Context, request: Graph, interface: Interfaces, grid: Grid = False
 ) -> JSONResponse:
     """Return the traffic graphs of several interfaces (DASH-001, E.52).
 
@@ -238,6 +243,7 @@ async def traffic_histories(
         context: The services.
         request: Range, source, point cap, and optional position of every graph.
         interface: The interfaces, in the order the answer keeps.
+        grid: Put every series on one time grid, as the pings of several devices are.
 
     Returns:
         JSONResponse: ``GraphBatchView``; an interface that does not exist is in ``missing``.
@@ -246,7 +252,7 @@ async def traffic_histories(
         ValidationError: If a bound is broken (422).
     """
     ids = [InterfaceId(i) for i in interface]
-    view = await call(context.history.interface_graphs, ids, GraphKind.TRAFFIC, request)
+    view = await call(context.history.sets.graphs, ids, GraphKind.TRAFFIC, request, grid=grid)
     return view_response(view)
 
 

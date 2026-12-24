@@ -36,10 +36,12 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import IndexCache
-from vakr.query.device_scope import DeviceScope, Judged
+from vakr.query.delays import DelayQueries
+from vakr.query.device_order import ordered
+from vakr.query.device_scope import DeviceScope, Judged, Selection
 from vakr.query.hardware_rows import of_model
 from vakr.query.history_limits import OVERVIEW_ROWS, RankingWindow
-from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
+from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators
 from vakr.query.overview_events import events
 from vakr.query.overview_parts import filter_options, summary
 from vakr.query.overview_views import OverviewView
@@ -47,6 +49,7 @@ from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries
 from vakr.query.settings import QuerySettings
+from vakr.query.site_boards import SiteBoards
 from vakr.query.snapshot import read_inventory, read_telemetry
 from vakr.query.state_events import EventRead
 from vakr.query.views import DeviceListView, Reading
@@ -92,12 +95,15 @@ class OverviewQueries(StatusQueries):
             metadata, telemetry, self._settings, self._clock, self._index
         )
         self.catalog = CatalogQueries(metadata, telemetry, self._settings, self._clock, self._index)
+        self.delays = DelayQueries(self.select, metadata, telemetry)  # E.60
+        self.boards = SiteBoards(self.select, self._dated, metadata, self._catalog)  # E.60
 
-    def _judge(self, include_retired: bool = False) -> Judged:
+    def _judge(self, include_retired: bool = False, *, count: bool = True) -> Judged:
         """Judge every device once, with the health and truncation around the list.
 
         Args:
             include_retired: Also judge retired devices.
+            count: Also count interfaces, and read each device's last lifecycle change.
 
         Returns:
             Judged: Rows, an empty list view carrying health, inventory, and snapshot.
@@ -107,12 +113,13 @@ class OverviewQueries(StatusQueries):
         """
         now = self._clock.now_utc()
         with self._metadata() as uow:
-            inv = read_inventory(uow, self._settings, include_retired=include_retired, count=True)
+            inv = read_inventory(uow, self._settings, include_retired=include_retired, count=count)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings)
-        rows = [self._row(d, inv, snap, now)[0] for d in inv.devices]
+        judged = [self._row(d, inv, snap, now) for d in inv.devices]
+        rows, seen = [row for row, _ in judged], {row.device_id: s for row, s in judged}
         view = DeviceListView((), len(rows), 0, 1, bucket_counts(rows), inv.truncated, now,
                               self._health(inv, snap, now), operators(inv.devices))  # fmt: skip
-        return Judged(rows, view, inv, snap)
+        return Judged(rows, view, inv, snap, dict(seen))
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:
         """Return the overview dashboard (12.2).
@@ -152,25 +159,25 @@ class OverviewQueries(StatusQueries):
             generated_at=view.generated_at,
         )
 
-    def browse(
-        self, scope: DeviceScope, request: DeviceListRequest | None = None
-    ) -> DeviceListView:
-        """Return the device list filtered by place, tag, group, carrier, or state (UI-009).
+    def select(
+        self, scope: DeviceScope | None, request: DeviceListRequest, *, count: bool = False
+    ) -> Selection:
+        """Judge every device once, and keep those that a scope and a request take.
 
         Args:
-            scope: The grouping filter.
-            request: Search, buckets, sort, and page, as for ``device_list``.
+            scope: The grouping filter; ``None`` takes every device.
+            request: Search, buckets, freshness and collector; its sort and page are not used.
+            count: Also read what the device list alone needs (``_judge``).
 
         Returns:
-            DeviceListView: The filtered, ordered page with counts and health.
+            Selection: The devices, and everything that was read.
 
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        request = request or DeviceListRequest()
+        scope = scope or DeviceScope()
         ended = request.include_retired or scope.admin_state is AdminState.RETIRED
-        include = ended or scope.hid is not None
-        judged = self._judge(include_retired=include)
+        judged = self._judge(include_retired=ended or scope.hid is not None, count=count)
         index = self._index.get()
         wanted = scope.circuits()
         on_circuit = {
@@ -189,7 +196,27 @@ class OverviewQueries(StatusQueries):
             chosen = of_model(self._metadata, chosen, scope.model, self._catalog)
         if scope.hid is not None and not ended:  # a key may have been a retired device's before
             chosen = [r for r in chosen if r.admin_state is not AdminState.RETIRED] or chosen
-        listed = ordered(chosen, request.sort, judged.inv.last_changes)
+        return Selection(judged, chosen)
+
+    def browse(
+        self, scope: DeviceScope, request: DeviceListRequest | None = None
+    ) -> DeviceListView:
+        """Return the device list filtered by place, tag, group, carrier, or state (UI-009).
+
+        Args:
+            scope: The grouping filter.
+            request: Search, buckets, sort, and page, as for ``device_list``.
+
+        Returns:
+            DeviceListView: The filtered, ordered page with counts and health.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        request = request or DeviceListRequest()
+        chosen = self.select(scope, request, count=True)
+        judged = chosen.judged
+        listed = ordered(chosen.rows, request.sort, judged.inv.last_changes)
         page = listed[request.offset : request.offset + request.limit]
         return replace(
             judged.view,

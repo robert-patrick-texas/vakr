@@ -303,6 +303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/history/reachability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latency, loss and jitter of 1 to 24 devices, on one time grid
+         * @description Return the reachability graphs of several devices on one time grid (E.60).
+         */
+        get: operations["reachabilities_api_v1_devices_history_reachability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/move": {
         parameters: {
             query?: never;
@@ -834,6 +854,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interfaces/history/volume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Octets in and out of 1 to 12 interfaces over a window
+         * @description Return the traffic volume of several interfaces (E.60).
+         */
+        get: operations["volumes_api_v1_interfaces_history_volume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interfaces/tags": {
         parameters: {
             query?: never;
@@ -1150,6 +1190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/latency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latency now against usual (E.60)
+         * @description Return delay now against usual, for each collector apart.
+         */
+        get: operations["latency_api_v1_latency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/metrics": {
         parameters: {
             query?: never;
@@ -1442,6 +1502,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which moves count, and the most shadows
+         * @description Return the display settings.
+         */
+        get: operations["display_api_v1_settings_display_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the display settings (admin; carries their version)
+         * @description Change the display settings, if nobody changed them since ``version``.
+         */
+        patch: operations["change_api_v1_settings_display_patch"];
+        trace?: never;
+    };
+    "/api/v1/site-summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each site: devices by state and kind, and those in trouble
+         * @description Return every site at a glance.
+         */
+        get: operations["summaries_api_v1_site_summaries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites": {
         parameters: {
             query?: never;
@@ -1492,6 +1596,26 @@ export interface paths {
          * @description Change a site, if a file does not manage it and nobody changed it since ``version``.
          */
         patch: operations["change_api_v1_sites__site_uuid__patch"];
+        trace?: never;
+    };
+    "/api/v1/sites/{site_uuid}/devices/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set our order of a site's devices (operator)
+         * @description Set the numbers and the key marks of a site's devices, all or nothing.
+         */
+        post: operations["order_api_v1_sites__site_uuid__devices_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/tags": {
@@ -2312,6 +2436,201 @@ export interface components {
             vendor: string | null;
         };
         /**
+         * DelayCollector
+         * @description One collector, and whether it gives data now (E.60 #7).
+         *
+         *     Attributes:
+         *         collector_id: The collector.
+         *         position: Its position label.
+         *         gives_data: It has a fresh ping result of at least one device.
+         *         reason: Why not, in operator words.
+         */
+        DelayCollector: {
+            /**
+             * Collector Id
+             * Format: uuid
+             */
+            collector_id: string;
+            /** Gives Data */
+            gives_data: boolean;
+            /** Position */
+            position: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /**
+         * DelayCounts
+         * @description How many devices the filters took, and what they show at any collector.
+         *
+         *     One device may count more than once, such as far and shaky.
+         *
+         *     Attributes:
+         *         devices: Every device that the filters took.
+         *         stands_out: Those that stand out at one collector or more.
+         *         no_answer: No answer at one collector or more.
+         *         loss: A lost probe in the newest poll.
+         *         far: Far from the usual delay.
+         *         shaky: Far above the usual jitter.
+         *         no_reading: No collector has a fresh ping result.
+         *         usual_unknown: No collector knows the usual delay yet.
+         */
+        DelayCounts: {
+            /** Devices */
+            devices: number;
+            /** Far */
+            far: number;
+            /** Loss */
+            loss: number;
+            /** No Answer */
+            no_answer: number;
+            /** No Reading */
+            no_reading: number;
+            /** Shaky */
+            shaky: number;
+            /** Stands Out */
+            stands_out: number;
+            /** Usual Unknown */
+            usual_unknown: number;
+        };
+        /**
+         * DelayPage
+         * @description The latency view plus paging facts (API-005).
+         *
+         *     Attributes:
+         *         page: Paging facts; ``next_cursor`` continues the same order.
+         */
+        DelayPage: {
+            /** Available */
+            available: boolean;
+            /** Collectors */
+            collectors: components["schemas"]["DelayCollector"][];
+            counts: components["schemas"]["DelayCounts"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Limit */
+            limit: number;
+            /** Missing */
+            missing: string[];
+            moves: components["schemas"]["Moves"];
+            /** Offset */
+            offset: number;
+            page: components["schemas"]["PageInfo"];
+            /** Reason */
+            reason: string | null;
+            /** Rows */
+            rows: components["schemas"]["DelayRow"][];
+            shadows: components["schemas"]["Shadows"];
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
+         * DelayPosition
+         * @description What one collector sees of a device (MPOS-008).
+         *
+         *     Attributes:
+         *         collector_id: The collector.
+         *         position: Its position label.
+         *         status: That collector's E.2 verdict: icon, label and color together.
+         *         reason: Short words on what stands out, such as ``packet loss`` or ``high latency``,
+         *             or why nothing is known; ``None`` when nothing does.
+         *         stands_out: No answer, a loss, far from usual, or shaky; never in maintenance.
+         *         measured_at: When the newest ping result was made, old or not (UTC).
+         *         delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.
+         *         loss_percent: Its loss, likewise.
+         *         jitter_ms: Its jitter, likewise.
+         *         low_ms: The lowest delay of a poll in 24 hours, if any.
+         *         high_ms: The highest one, if any.
+         *         usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.
+         *         usual_jitter_ms: The usual jitter, likewise.
+         *         usual_reason: Why the usual figures are not known.
+         *         far: How far the delay is from its usual one; ``None`` when it is not far.
+         *         shaky: The jitter is far above its usual (E.60 #5).
+         *         path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.
+         */
+        DelayPosition: {
+            /**
+             * Collector Id
+             * Format: uuid
+             */
+            collector_id: string;
+            /** Delay Ms */
+            delay_ms: number | null;
+            far: components["schemas"]["FarView"] | null;
+            /** High Ms */
+            high_ms: number | null;
+            /** Jitter Ms */
+            jitter_ms: number | null;
+            /** Loss Percent */
+            loss_percent: number | null;
+            /** Low Ms */
+            low_ms: number | null;
+            /** Measured At */
+            measured_at: string | null;
+            /** Path */
+            path: components["schemas"]["PathPoint"][] | null;
+            /** Position */
+            position: string;
+            /** Reason */
+            reason: string | null;
+            /** Shaky */
+            shaky: boolean;
+            /** Stands Out */
+            stands_out: boolean;
+            status: components["schemas"]["StatusView"];
+            /** Usual Delay Ms */
+            usual_delay_ms: number | null;
+            /** Usual Jitter Ms */
+            usual_jitter_ms: number | null;
+            /** Usual Reason */
+            usual_reason: string | null;
+        };
+        /**
+         * DelayRow
+         * @description One device of a latency plot.
+         *
+         *     Attributes:
+         *         device_id: The device.
+         *         name: Its display name.
+         *         site_id: Its site, if any.
+         *         site: The site's name, if any.
+         *         region: The path of the site's region, if any.
+         *         key_device: A key device of its site (E.60 #22).
+         *         place: Its number in our order of the site's devices, if any.
+         *         positions: Each collector's view, in natural position order.
+         */
+        DelayRow: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Key Device */
+            key_device: boolean;
+            /** Name */
+            name: string;
+            /** Place */
+            place: number | null;
+            /** Positions */
+            positions: components["schemas"]["DelayPosition"][];
+            /** Region */
+            region: string | null;
+            /** Site */
+            site: string | null;
+            /** Site Id */
+            site_id: string | null;
+        };
+        /**
+         * DelaySort
+         * @description Orders of the latency answer.
+         * @enum {string}
+         */
+        DelaySort: "unusual" | "delay" | "name";
+        /**
          * DeviceBatchIn
          * @description Body of ``POST /api/v1/devices/batch``: the list and what each device takes.
          */
@@ -2568,6 +2887,22 @@ export interface components {
             version: number;
         };
         /**
+         * DevicePlaceIn
+         * @description A device's number and key mark at its site.
+         */
+        DevicePlaceIn: {
+            /**
+             * Key
+             * @description A key device stands above the rest.
+             */
+            key: boolean;
+            /**
+             * Place
+             * @description 0 to 1,000,000, a lower number first; null: none.
+             */
+            place: number | null;
+        };
+        /**
          * DeviceRecordOut
          * @description A device's editable record, as the record endpoint and every write answer it.
          */
@@ -2705,6 +3040,8 @@ export interface components {
          *         observed_model: The model that vakr recognizes from the catalog, by name and PID;
          *             "—" with the reason when none fits, never hirdir's (E.49 #1).
          *         observed_catalog_entry_hid: That model's catalog entry, else ``None``.
+         *         place: Its number in our order of its site's devices, if any (E.60).
+         *         key_device: It is a key device of its site (E.60).
          */
         DeviceRow: {
             /** Address */
@@ -2724,6 +3061,11 @@ export interface components {
             icmp: components["schemas"]["Reading"];
             interfaces: components["schemas"]["Reading"];
             interval: components["schemas"]["Reading"];
+            /**
+             * Key Device
+             * @default false
+             */
+            key_device: boolean;
             last_poll: components["schemas"]["Reading"];
             latency: components["schemas"]["Reading"];
             loss: components["schemas"]["Reading"];
@@ -2739,6 +3081,8 @@ export interface components {
             observed_vendor?: components["schemas"]["Reading"] | null;
             /** Operator */
             operator?: string | null;
+            /** Place */
+            place?: number | null;
             /**
              * Positions
              * @default []
@@ -2791,7 +3135,7 @@ export interface components {
          * @description Device-list orders (TUI-003).
          * @enum {string}
          */
-        DeviceSort: "status" | "name" | "site" | "age";
+        DeviceSort: "status" | "name" | "site" | "age" | "ours";
         /**
          * DeviceStates
          * @description Body of ``POST /api/v1/devices/state``: give every device vakr's own state (E.44).
@@ -2867,6 +3211,45 @@ export interface components {
             title: string;
             /** Total */
             total: number;
+        };
+        /**
+         * Direction
+         * @description Which way a delay moved.
+         * @enum {string}
+         */
+        Direction: "slower" | "faster";
+        /**
+         * DisplayOut
+         * @description The display settings (E.60 #4, #6).
+         */
+        DisplayOut: {
+            /** @description Which moves from usual count: large ones only, or also those of 10 ms or 5 ms and more. */
+            moves: components["schemas"]["Moves"];
+            /** @description The most devices of one collector with a shadow. */
+            shadows: components["schemas"]["Shadows"];
+            /**
+             * Updated At
+             * @description null: the values that vakr came with.
+             */
+            updated_at: string | null;
+            /**
+             * Version
+             * @description Send it back with a change (DB-003).
+             */
+            version: number;
+        };
+        /**
+         * DisplayPatch
+         * @description Body of ``PATCH /api/v1/settings/display``; an absent field keeps its value.
+         */
+        DisplayPatch: {
+            moves?: components["schemas"]["Moves"] | null;
+            shadows?: components["schemas"]["Shadows"] | null;
+            /**
+             * Version
+             * @description The version this change is based on (DB-003).
+             */
+            version: number;
         };
         /**
          * EntryOut
@@ -3046,6 +3429,26 @@ export interface components {
          */
         ExportFormat: "csv" | "json";
         /**
+         * FarView
+         * @description How far a delay is from its usual figure (E.60 #3, #4).
+         *
+         *     Attributes:
+         *         direction: ``slower`` or ``faster``.
+         *         large: True by the rule that always counts; False: a smaller move, which counts
+         *             by the admin's setting.
+         *         by_ms: The size of the move.
+         *         times: The delay now divided by the usual one, if that is more than 0.
+         */
+        FarView: {
+            /** By Ms */
+            by_ms: number;
+            direction: components["schemas"]["Direction"];
+            /** Large */
+            large: boolean;
+            /** Times */
+            times: number | null;
+        };
+        /**
          * FieldNote
          * @description Advice about one field that did not block the change.
          */
@@ -3121,10 +3524,12 @@ export interface components {
          *     Attributes:
          *         graphs: One graph for each interface asked for that exists, in the order asked.
          *         missing: The interfaces asked for that do not exist.
+         *         grid: The shared time grid, when the request asked for one (E.60).
          */
         GraphBatchView: {
             /** Graphs */
             graphs: components["schemas"]["GraphView"][];
+            grid?: components["schemas"]["GridView"] | null;
             /** Missing */
             missing: string[];
         };
@@ -3187,6 +3592,35 @@ export interface components {
             truncated: boolean;
             unit: components["schemas"]["UnitView"];
             window: components["schemas"]["WindowView"];
+        };
+        /**
+         * GridView
+         * @description The time grid that every series of an answer is on (E.60 #11).
+         *
+         *     Each point stands at the start of its step, a multiple of ``step_seconds`` since the
+         *     epoch. Requests with the same range and point cap have the same grid.
+         *
+         *     Attributes:
+         *         start: Start of the first step (UTC).
+         *         end: End of the window (UTC); the last step may be cut short by it.
+         *         step_seconds: The step.
+         *         preset: The preset asked for, such as ``24h``; ``None`` for a custom range.
+         */
+        GridView: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Preset */
+            preset: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Step Seconds */
+            step_seconds: number;
         };
         /**
          * HardwareChangeOut
@@ -4061,6 +4495,30 @@ export interface components {
             keyword: components["schemas"]["KeywordIn"];
         };
         /**
+         * KindCount
+         * @description The devices of one kind at a site.
+         *
+         *     Attributes:
+         *         kind: The type from the model catalog, such as ``switch``; ``Kind not known``
+         *             where vakr has none.
+         *         known: False for ``Kind not known``.
+         *         devices: How many the site has.
+         *         trouble: How many of them are in trouble (the Attention bucket).
+         *         states: Per status label, most severe first.
+         */
+        KindCount: {
+            /** Devices */
+            devices: number;
+            /** Kind */
+            kind: string;
+            /** Known */
+            known: boolean;
+            /** States */
+            states: components["schemas"]["StateCount"][];
+            /** Trouble */
+            trouble: number;
+        };
+        /**
          * KioskCreate
          * @description Body of ``POST /api/v1/kiosk-tokens``.
          *
@@ -4187,6 +4645,22 @@ export interface components {
             /** Items */
             items: components["schemas"]["LabelOut"][];
             page: components["schemas"]["PageInfo"];
+        };
+        /**
+         * LatencyBatchView
+         * @description The reachability graphs of several devices on one time grid (E.60 #10).
+         *
+         *     Attributes:
+         *         grid: The grid, the same for every series.
+         *         devices: One graph for each device asked for that exists, in the order asked.
+         *         missing: The devices asked for that do not exist.
+         */
+        LatencyBatchView: {
+            /** Devices */
+            devices: components["schemas"]["LatencyView"][];
+            grid: components["schemas"]["GridView"];
+            /** Missing */
+            missing: string[];
         };
         /**
          * LatencyView
@@ -4405,6 +4879,12 @@ export interface components {
             vendor: string | null;
         };
         /**
+         * Moves
+         * @description Which moves away from the usual delay count (E.60 #4).
+         * @enum {string}
+         */
+        Moves: "large" | "10ms" | "5ms";
+        /**
          * OperationOut
          * @description One admin operation (API-011).
          *
@@ -4598,6 +5078,29 @@ export interface components {
             /** Total */
             total: number | null;
         };
+        /**
+         * PathPoint
+         * @description One 15-minute step of the recent path.
+         *
+         *     Attributes:
+         *         t: Start of the step (UTC).
+         *         delay_ms: The mean delay of the step; ``None`` without a reading.
+         */
+        PathPoint: {
+            /** Delay Ms */
+            delay_ms: number | null;
+            /**
+             * T
+             * Format: date-time
+             */
+            t: string;
+        };
+        /**
+         * PerSite
+         * @description How many devices stand for a site: one, the best and worst two, or all (E.60 #8).
+         * @enum {string}
+         */
+        PerSite: "one" | "two" | "all";
         /**
          * PinnedEntry
          * @description One pinned interface in its place.
@@ -5589,6 +6092,40 @@ export interface components {
             set_name: string;
         };
         /**
+         * Shadows
+         * @description How many devices of one collector show where they were (E.60 #6).
+         * @enum {string}
+         */
+        Shadows: "5" | "12" | "all";
+        /**
+         * SiteBoardView
+         * @description Every site at a glance, from one read of the stores.
+         *
+         *     Attributes:
+         *         sites: The sites in use, by region and name; a site without devices is there
+         *             with zeros, and the devices without a site come last.
+         *         devices: Every device counted.
+         *         counts: Per bucket, over every site.
+         *         health: Storage and collector health, as above every list.
+         *         truncated: True when more devices exist than one view reads (E.29).
+         *         generated_at: When the view was computed (UTC).
+         */
+        SiteBoardView: {
+            counts: components["schemas"]["BucketCounts"];
+            /** Devices */
+            devices: number;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            health: components["schemas"]["HealthView"];
+            /** Sites */
+            sites: components["schemas"]["SiteSummary"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
          * SiteCreate
          * @description Body of ``POST /api/v1/sites``.
          */
@@ -5612,6 +6149,36 @@ export interface components {
              * @description IANA zone, such as America/Chicago.
              */
             time_zone?: string | null;
+        };
+        /**
+         * SiteOrderChange
+         * @description Body of ``POST /api/v1/sites/{uuid}/devices/order``: our order of a site's devices.
+         */
+        SiteOrderChange: {
+            /**
+             * Devices
+             * @description Devices of this site, each with its number and its key mark.
+             */
+            devices: {
+                [key: string]: components["schemas"]["DevicePlaceIn"];
+            };
+            /**
+             * Seen
+             * @description What the page showed, for every device named in devices and any other whose place the change rests on. Where a stored value differs, nothing changes and the answer is 409 conflict.
+             */
+            seen: {
+                [key: string]: components["schemas"]["DevicePlaceIn"];
+            };
+        };
+        /**
+         * SiteOrderOut
+         * @description What a change of the order did.
+         */
+        SiteOrderOut: {
+            /** Changed */
+            changed: string[];
+            /** Unchanged */
+            unchanged: string[];
         };
         /**
          * SiteOut
@@ -5753,6 +6320,44 @@ export interface components {
             version: number;
             /** Warnings */
             warnings: components["schemas"]["FieldNote"][];
+        };
+        /**
+         * SiteSummary
+         * @description One site at a glance.
+         *
+         *     Attributes:
+         *         site_id: The site; ``None`` for the devices that have none.
+         *         name: Its name; ``No site`` for those.
+         *         code: Its short code, if any.
+         *         region: The path of its region, if any.
+         *         devices: Its devices, retired ones left out.
+         *         counts: Per bucket: Attention, Active, Offline.
+         *         states: Per status label, most severe first.
+         *         kinds: Per kind: the kinds with trouble first, then by name.
+         *         trouble: The devices in trouble, in the order of the device list; at most
+         *             ``TROUBLE_SHOWN``.
+         *         trouble_total: Every device in trouble.
+         */
+        SiteSummary: {
+            /** Code */
+            code: string | null;
+            counts: components["schemas"]["BucketCounts"];
+            /** Devices */
+            devices: number;
+            /** Kinds */
+            kinds: components["schemas"]["KindCount"][];
+            /** Name */
+            name: string;
+            /** Region */
+            region: string | null;
+            /** Site Id */
+            site_id: string | null;
+            /** States */
+            states: components["schemas"]["StateCount"][];
+            /** Trouble */
+            trouble: components["schemas"]["TroubleRow"][];
+            /** Trouble Total */
+            trouble_total: number;
         };
         /**
          * SlowDevice
@@ -6099,6 +6704,37 @@ export interface components {
             problems: components["schemas"]["ProblemOut"][];
         };
         /**
+         * TroubleRow
+         * @description One device in trouble.
+         *
+         *     Attributes:
+         *         device_id: The device.
+         *         name: Its display name.
+         *         kind: Its kind, as in ``KindCount``.
+         *         status: The status, merged over the positions (MPOS-007).
+         *         status_since: Since when it is Down, where the stored readings tell (E.56).
+         *         key_device: A key device of its site.
+         *         place: Its number in our order of the site's devices, if any.
+         */
+        TroubleRow: {
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Key Device */
+            key_device: boolean;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Place */
+            place: number | null;
+            status: components["schemas"]["StatusView"];
+            /** Status Since */
+            status_since: string | null;
+        };
+        /**
          * UnitView
          * @description The unit of a graph's values and the suggested display unit.
          *
@@ -6188,6 +6824,102 @@ export interface components {
             role: string;
             /** Version */
             version: string;
+        };
+        /**
+         * VolumeBatchView
+         * @description The volume of several interfaces over one window.
+         *
+         *     Attributes:
+         *         window: The window and its zone.
+         *         interfaces: One entry for each interface that exists, in the order asked.
+         *         missing: The interfaces asked for that do not exist.
+         *         available: False when telemetry could not be read.
+         *         reason: Why not, in operator words.
+         *         generated_at: When the view was computed (UTC).
+         *         notes: Standing explanations.
+         */
+        VolumeBatchView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Interfaces */
+            interfaces: components["schemas"]["VolumeView"][];
+            /** Missing */
+            missing: string[];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Reason */
+            reason: string | null;
+            window: components["schemas"]["WindowView"];
+        };
+        /**
+         * VolumePosition
+         * @description What one collector counted of an interface (MPOS-008).
+         *
+         *     Attributes:
+         *         collector_id: The collector.
+         *         position: Its position label.
+         *         inbound: Octets in.
+         *         outbound: Octets out.
+         *         exact_from: From here on the octets are the counters' own; an older part of the
+         *             window comes from 15-minute summaries. ``None``: no part is exact.
+         */
+        VolumePosition: {
+            /**
+             * Collector Id
+             * Format: uuid
+             */
+            collector_id: string;
+            /** Exact From */
+            exact_from: string | null;
+            inbound: components["schemas"]["VolumeSide"];
+            outbound: components["schemas"]["VolumeSide"];
+            /** Position */
+            position: string;
+        };
+        /**
+         * VolumeSide
+         * @description The octets of one direction.
+         *
+         *     Attributes:
+         *         octets: What the counter grew by; ``None`` when no minute was measured.
+         *         measured_minutes: The time that the octets were counted over.
+         *         unmeasured_minutes: The rest of the window.
+         */
+        VolumeSide: {
+            /** Measured Minutes */
+            measured_minutes: number;
+            /** Octets */
+            octets: number | null;
+            /** Unmeasured Minutes */
+            unmeasured_minutes: number;
+        };
+        /**
+         * VolumeView
+         * @description The volume of one interface over the window.
+         *
+         *     Attributes:
+         *         interface_id: The interface.
+         *         subject: Display text, such as ``core1 Gi0/0/1``.
+         *         positions: One entry for each collector shown; never added together.
+         */
+        VolumeView: {
+            /**
+             * Interface Id
+             * Format: uuid
+             */
+            interface_id: string;
+            /** Positions */
+            positions: components["schemas"]["VolumePosition"][];
+            /** Subject */
+            subject: string;
         };
         WidgetView: components["schemas"]["PinnedWidgetView"] | components["schemas"]["SelectionWidgetView"] | components["schemas"]["DeviceWidgetView"] | components["schemas"]["RankingWidgetView"];
         /**
@@ -7412,6 +8144,76 @@ export interface operations {
             };
             /** @description hirdir adds, or a peer */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reachabilities_api_v1_devices_history_reachability_get: {
+        parameters: {
+            query: {
+                /** @description Device UUIDs, 1 to 24; repeat the parameter. */
+                device: string[];
+                /** @description Preset; 24h by default. */
+                range?: components["schemas"]["RangePreset"] | null;
+                /** @description Custom start, ISO 8601. */
+                start?: string | null;
+                /** @description Custom end, ISO 8601. */
+                end?: string | null;
+                /** @description auto (10.6), native, or rollup. */
+                source?: components["schemas"]["SourceChoice"];
+                max_points?: number;
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatencyBatchView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9408,6 +10210,8 @@ export interface operations {
             query: {
                 /** @description Interface UUIDs, 1 to 12; repeat the parameter. */
                 interface: string[];
+                /** @description Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points. */
+                grid?: boolean;
                 /** @description Preset; 24h by default. */
                 range?: components["schemas"]["RangePreset"] | null;
                 /** @description Custom start, ISO 8601. */
@@ -9433,6 +10237,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraphBatchView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    volumes_api_v1_interfaces_history_volume_get: {
+        parameters: {
+            query: {
+                /** @description Interface UUIDs, 1 to 12; repeat the parameter. */
+                interface: string[];
+                /** @description Preset; 24h by default. */
+                range?: components["schemas"]["RangePreset"] | null;
+                /** @description Custom start, ISO 8601. */
+                start?: string | null;
+                /** @description Custom end, ISO 8601. */
+                end?: string | null;
+                /** @description auto (10.6), native, or rollup. */
+                source?: components["schemas"]["SourceChoice"];
+                max_points?: number;
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeBatchView"];
                 };
             };
             /** @description not signed in */
@@ -10860,6 +11734,102 @@ export interface operations {
             };
         };
     };
+    latency_api_v1_latency_get: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring. */
+                search?: string;
+                /** @description Page size, 1 to 500. */
+                limit?: number;
+                /** @description `page.next_cursor` of the previous page. */
+                cursor?: string | null;
+                /** @description Tag UUID. */
+                tag?: string | null;
+                /** @description Group UUID. */
+                group?: string | null;
+                admin_state?: components["schemas"]["AdminState"] | null;
+                /** @description The device's key in hirdir. */
+                hid?: string | null;
+                /** @description The recognized model's catalog entry */
+                model?: string | null;
+                /** @description Site UUID. */
+                site?: string | null;
+                /** @description Region UUID; every region inside it counts too. */
+                region?: string | null;
+                /** @description An operator's label in hirdir, whole. */
+                operator?: string | null;
+                carrier?: string | null;
+                /** @description The enterprise's own circuit ID, compared whole. */
+                enterprise_circuit_id?: string | null;
+                /** @description The circuit's key in hirdir. */
+                circuit_hid?: string | null;
+                bucket?: components["schemas"]["StatusBucket"][];
+                include_retired?: boolean;
+                freshness?: components["schemas"]["FreshnessFilter"][];
+                /** @description Only devices this collector (position) has evidence for. */
+                collector?: string | null;
+                /** @description Only these devices, up to 100; repeat the parameter. */
+                device?: string[];
+                /** @description unusual: the worst first; delay: the highest first; name. */
+                sort?: components["schemas"]["DelaySort"];
+                /** @description Only devices with no answer, a loss, or far from usual. */
+                stands_out?: boolean;
+                /** @description one: the key device; two: the best and worst two; all. */
+                per_site?: components["schemas"]["PerSite"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayPage"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     metrics_api_v1_metrics_get: {
         parameters: {
             query?: never;
@@ -12011,6 +12981,187 @@ export interface operations {
             };
         };
     };
+    display_api_v1_settings_display_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_api_v1_settings_display_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    summaries_api_v1_site_summaries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteBoardView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     sites_api_v1_sites_get: {
         parameters: {
             query?: {
@@ -12350,6 +13501,86 @@ export interface operations {
                 };
             };
             /** @description managed by a file, a stale version, devices at the site, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    order_api_v1_sites__site_uuid__devices_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteOrderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOrderOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site, or a device that is not at it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description someone else changed the order, or a peer */
             409: {
                 headers: {
                     [name: string]: unknown;

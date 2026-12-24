@@ -33,7 +33,7 @@ from vakr.ports.telemetry.changes import ChangeBackend
 from vakr.query.history_context import Subject, choose_collectors, interval_of
 from vakr.query.history_fetch import SeriesAsk, read_series
 from vakr.query.history_markers import flag_names
-from vakr.query.history_requests import GraphRequest, Plan, plan
+from vakr.query.history_requests import GraphRequest, Plan, plan_of
 from vakr.query.latency_views import PollCounts, PositionLatency, SmokeMode, SmokePoint
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import pages
@@ -225,9 +225,7 @@ def latency_positions(
     found, raw = [], True
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
-        how = plan(
-            window, request.source, interval, request.max_points, horizon=horizon, rollups=rollups
-        )
+        how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
         raw = raw and how.raw
         found.append(
             position_latency(

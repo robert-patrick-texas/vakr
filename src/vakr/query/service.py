@@ -40,13 +40,14 @@ from vakr.query.detail import (
     read_interface_states,
 )
 from vakr.query.detail_views import DeviceDetailView
+from vakr.query.device_order import ordered
 from vakr.query.device_rows import Seen, device_row, shown
 from vakr.query.hardware_rows import with_observed
 from vakr.query.header_health import health_view
 from vakr.query.interface_order import order_key
 from vakr.query.interface_page import PageRead, page_rows
 from vakr.query.labels import quality_words
-from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators, ordered
+from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators
 from vakr.query.positions import (
     Sight,
     Sights,
@@ -221,9 +222,26 @@ class StatusQueries:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        rows = with_observed(self._metadata, page, self._catalog)
+        return self._dated(with_observed(self._metadata, page, self._catalog), inv, now)
+
+    def _dated(
+        self, page: Sequence[DeviceRow], inv: Inventory, now: datetime
+    ) -> tuple[DeviceRow, ...]:
+        """Add to rows since when each device is Down (E.56 #11).
+
+        Args:
+            page: The rows.
+            inv: The inventory they come from.
+            now: Reference time (UTC).
+
+        Returns:
+            tuple[DeviceRow, ...]: The rows, in the same order.
+
+        Raises:
+            None
+        """
         devices = {d.id: d for d in inv.devices}
-        return with_since(self._telemetry, rows, devices, inv.collectors, now, self._settings)
+        return with_since(self._telemetry, page, devices, inv.collectors, now, self._settings)
 
     def _row(
         self, device: Device, inv: Inventory, snap: TelemetrySnapshot, now: datetime

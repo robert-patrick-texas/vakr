@@ -40,6 +40,8 @@ from vakr.domain.observations import Observation
 from vakr.domain.quality import Quality
 
 DAY_S = 86_400
+SLOW_US = 150_000
+"""A delay above this is impaired: ``icmp.impaired_rtt_ms`` of the scenario ``campus``."""
 BOOT_UPTIME_S = 41 * DAY_S
 """``sysUpTime`` of every device at the seed's start: 41 days, no restart in view."""
 
@@ -71,7 +73,7 @@ def probe_rtts(minute: int, behavior: str) -> tuple[int | None, ...]:
 
     Args:
         minute: Minutes since the epoch of the poll, for variation.
-        behavior: ``ok``, ``loss`` (two lost), or ``down`` (all lost).
+        behavior: ``ok``, ``loss`` (two lost), ``down`` (all lost), or ``slow`` (260 ms more).
 
     Returns:
         tuple: Five RTTs in microseconds or ``None``.
@@ -85,6 +87,8 @@ def probe_rtts(minute: int, behavior: str) -> tuple[int | None, ...]:
     rtts: list[int | None] = [base + (k * 97 + minute * 31) % 400 for k in range(5)]
     if behavior == "loss":
         rtts[1] = rtts[3] = None
+    if behavior == "slow":
+        return tuple(260_000 + r for r in rtts if r is not None)
     return tuple(rtts)
 
 
@@ -103,6 +107,8 @@ def icmp_state(rtts: tuple[int | None, ...]) -> tuple[IcmpState, Quality]:
     replies = sum(1 for r in rtts if r is not None)
     if replies == 0:
         return IcmpState.UNREACHABLE, Quality.NONE
+    if min(r for r in rtts if r is not None) > SLOW_US:
+        return IcmpState.IMPAIRED, Quality.NONE
     if replies == 5:
         return IcmpState.REACHABLE, Quality.NONE
     if replies == 4:

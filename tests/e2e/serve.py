@@ -1,7 +1,7 @@
 """Run a real ``vakr api serve`` on a freshly seeded install for Playwright (WEB-T01 to WEB-T12).
 
 ``python -m tests.e2e.serve --port PORT --web-dir DIR --fixtures-out FILE
-[--scenario normal|no-telemetry|hirdir]``:
+[--scenario normal|no-telemetry|hirdir|campus]``:
 
 1. takes the loopback port, or with ``--port 0`` one the operating system
    picks, and holds it until the server listens on it, so no other program

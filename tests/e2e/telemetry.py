@@ -13,6 +13,8 @@ minute, and polls are one per 60 s (the E.9 default):
   to ``- 30 min``, and oper status down from ``- 300`` to ``- 291 min``.
 - Other interfaces: 6 h (``core1``) or 1 h of samples; other devices: 1 h
   of polls, except ``branch9``, whose last poll is ``- 15 min`` (stale).
+- In the scenario ``campus``, a ``fell`` device answers until ``- 26 min`` and a
+  ``slow`` one is slow from ``- 179 min`` on, each with 24 h of polls.
 - Collector ``east`` reports healthy; ``west`` last reported 60 min ago,
   so the API judges it unavailable (WEB-T07).
 
@@ -37,7 +39,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from tests.contract import contract_samples as samples
-from tests.e2e.fleet import POLLED, STALE, IfaceSpec
+from tests.e2e.fleet import FELL, POLLED, SLOW, STALE, IfaceSpec
 from tests.e2e.metadata import Seeded
 from tests.e2e.observations import BOOT_UPTIME_S, device_rows, probe_rtts, sample_row
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
@@ -55,6 +57,10 @@ OPER_DOWN_MINUTES = range(291, 301)
 LOSS_OFFSETS = {60: "one", 50: "loss", 40: "down"}
 """``core1`` polls with lost probes: one lost, two lost, all lost."""
 STALE_AGE = 15
+FELL_AGE = 25
+"""Minutes before the anchor of the first poll that a ``fell`` device lost."""
+SLOW_AGE = 3 * 60
+"""Minutes before the anchor since when a ``slow`` device is slow."""
 BATCH = 20_000
 
 
@@ -71,7 +77,7 @@ def _history_minutes(spec_name: str, behavior: str) -> range:
     Raises:
         None
     """
-    if spec_name == "core1":
+    if spec_name == "core1" or behavior in (FELL, SLOW):
         return range(0, 24 * 60)
     if behavior == STALE:
         return range(STALE_AGE, STALE_AGE + 60)
@@ -100,6 +106,10 @@ def _rtts_for(name: str, behavior: str, offset: int, minute: int) -> tuple[int |
         return tuple(rtts)
     if special is not None:
         return probe_rtts(minute, special)
+    if behavior == FELL:
+        return probe_rtts(minute, "down" if offset < FELL_AGE else "ok")
+    if behavior == SLOW:
+        return probe_rtts(minute, SLOW if offset < SLOW_AGE else "ok")
     return probe_rtts(minute, "ok" if behavior == STALE else behavior)
 
 
@@ -158,6 +168,33 @@ def _samples(
                          oper_down=long and offset in OPER_DOWN_MINUTES)  # fmt: skip
 
 
+def _poll(
+    seeded: Seeded, name: str, at: datetime, offset: int, boot: datetime
+) -> Iterator[Observation]:
+    """Yield one poll of a device by each healthy collector; the traffic is ``east``'s alone.
+
+    Args:
+        seeded: The stored fleet.
+        name: Device name.
+        at: Poll time.
+        offset: Minutes before the anchor; 0 for a poll after it.
+        boot: When the device's agent started.
+
+    Returns:
+        Iterator[Observation]: Polls, probes, SNMP replies, and samples.
+
+    Raises:
+        None
+    """
+    rtts = _rtts_for(name, seeded.specs[name].behavior, offset, int(at.timestamp() // 60))
+    for position in seeded.healthy:
+        collector = seeded.collectors[position]
+        pid, rows = device_rows(seeded.devices[name], collector, at, rtts, boot)
+        yield from rows
+        if position == "east":
+            yield from _samples(seeded, name, at, offset, pid)
+
+
 def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:
     """Yield every historical observation of the plan.
 
@@ -171,18 +208,15 @@ def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:
     Raises:
         None
     """
-    east, west = seeded.collectors["east"], seeded.collectors["west"]
     boot = anchor - timedelta(seconds=BOOT_UPTIME_S)
     for name, spec in seeded.specs.items():
-        device = seeded.devices[name]
         for offset in _history_minutes(name, spec.behavior):
-            at = anchor - offset * MINUTE
-            rtts = _rtts_for(name, spec.behavior, offset, int(at.timestamp() // 60))
-            pid, rows = device_rows(device, east, at, rtts, boot)
-            yield from rows
-            yield from _samples(seeded, name, at, offset, pid)
-    yield samples.health(east.id, anchor, state=CollectorState.HEALTHY, spool_used_pct=1.5)
-    yield samples.health(west.id, anchor - 60 * MINUTE, state=CollectorState.HEALTHY)
+            yield from _poll(seeded, name, anchor - offset * MINUTE, offset, boot)
+    for position, collector in seeded.collectors.items():
+        fresh = position in seeded.healthy
+        yield samples.health(collector.id, anchor if fresh else anchor - 60 * MINUTE,
+                             state=CollectorState.HEALTHY,
+                             **({"spool_used_pct": 1.5} if fresh else {}))  # fmt: skip
 
 
 def write_all(backend: SqliteTelemetry, rows: Iterator[Observation]) -> int:
@@ -259,18 +293,15 @@ class LiveCollector:
         Raises:
             None
         """
-        east = self.seeded.collectors["east"]
-        rows: list[Observation] = [samples.health(east.id, now, state=CollectorState.HEALTHY,
-                                                  spool_used_pct=1.5)]  # fmt: skip
+        rows: list[Observation] = [
+            samples.health(self.seeded.collectors[position].id, now, state=CollectorState.HEALTHY,
+                           spool_used_pct=1.5) for position in self.seeded.healthy]  # fmt: skip
         if now - self.last_poll >= MINUTE:
             at = self.last_poll + MINUTE * int((now - self.last_poll) / MINUTE)
             for name, spec in self.seeded.specs.items():
                 if spec.behavior not in POLLED:
                     continue
-                rtts = probe_rtts(int(at.timestamp() // 60), spec.behavior)
-                pid, polled = device_rows(self.seeded.devices[name], east, at, rtts, self.boot)
-                rows += polled
-                rows += _samples(self.seeded, name, at, 0, pid)
+                rows += _poll(self.seeded, name, at, 0, self.boot)
             self.last_poll = at
         return write_all(self.backend, iter(rows))
 

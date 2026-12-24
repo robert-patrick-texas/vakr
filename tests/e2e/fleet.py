@@ -33,7 +33,9 @@ from dataclasses import dataclass, field
 from vakr.domain.enums import CircuitType, InterestClass
 
 OK, DOWN, LOSS, STALE, DISABLED, RETIRED = "ok", "down", "loss", "stale", "disabled", "retired"
-POLLED = frozenset({OK, DOWN, LOSS})
+FELL, SLOW = "fell", "slow"
+"""Behaviours of the scenario ``campus``: Down since a while ago, and far slower than usual."""
+POLLED = frozenset({OK, DOWN, LOSS, FELL, SLOW})
 """Behaviours the fixture collector keeps polling, so their state never decays."""
 
 
@@ -95,11 +97,13 @@ class DeviceSpec:
     Attributes:
         name: Display name.
         address: Poll address.
-        behavior: ``ok``, ``down``, ``loss``, ``stale``, ``disabled``, or ``retired``.
+        behavior: ``ok``, ``down``, ``loss``, ``stale``, ``disabled``, ``retired``, ``fell``, or
+            ``slow``.
         site: Site code, or ``None``.
         tags: Tag names.
         groups: Group names.
         interfaces: Planned interfaces.
+        kind: The type of its model that hirdir gives, or ``None`` (E.60 #17).
     """
 
     name: str
@@ -109,6 +113,7 @@ class DeviceSpec:
     tags: tuple[str, ...] = ()
     groups: tuple[str, ...] = ()
     interfaces: tuple[IfaceSpec, ...] = field(default_factory=tuple)
+    kind: str | None = None
 
 
 REGIONS = (

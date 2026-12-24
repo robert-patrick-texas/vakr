@@ -36,9 +36,10 @@ export interface Fixtures {
 
 /**
  * `normal` is the fleet; `no-telemetry` has no telemetry database (UI-014); in `hirdir` a part of the
- * fleet comes from hirdir (META-020).
+ * fleet comes from hirdir (META-020); `campus` adds a site of 47 devices, a second collector that
+ * gives data, and three days of ping rollups, so the usual delay is known (E.60).
  */
-export type Scenario = 'normal' | 'no-telemetry' | 'hirdir';
+export type Scenario = 'normal' | 'no-telemetry' | 'hirdir' | 'campus';
 
 /** A running server: its origin and its seeded fixtures. */
 export interface Server {

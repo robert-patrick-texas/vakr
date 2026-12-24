@@ -40,6 +40,7 @@ from tests.e2e.fleet import (
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import AdminState, DeviceForm
+from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.regions import Region
@@ -48,6 +49,8 @@ from vakr.inventory.model import FILE_OWNER
 from vakr.policy.classify import classify
 from vakr.policy.keywords import packaged_keywords
 
+type SitePlan = tuple[tuple[str, str | None, str | None, str | None], ...]
+"""Name, code, time zone, and region of each site, as ``tests.e2e.fleet.SITES`` has them."""
 _ADMIN = {"disabled": AdminState.DISABLED, "retired": AdminState.RETIRED}
 ETHERNET = 6
 
@@ -64,6 +67,7 @@ class Seeded:
         iface_specs: Interface plans by ``device/ifName``.
         labels: Site, tag, and group UUIDs by kind and name.
         reviews: Open review UUIDs.
+        healthy: The collectors that give data.
     """
 
     collectors: dict[str, Collector] = field(default_factory=dict)
@@ -73,12 +77,13 @@ class Seeded:
     iface_specs: dict[str, IfaceSpec] = field(default_factory=dict)
     labels: dict[str, dict[str, str]] = field(default_factory=dict)
     reviews: list[str] = field(default_factory=list)
+    healthy: tuple[str, ...] = ("east",)
 
     def fixtures(self, scenario: str, anchor: datetime) -> dict[str, Any]:
         """Describe the seed for the browser tests (UUIDs and names only, no secrets).
 
         Args:
-            scenario: ``normal`` or ``no-telemetry``.
+            scenario: One of ``tests.e2e.seed.SCENARIOS``.
             anchor: The seed's "now", aligned to the minute (UTC).
 
         Returns:
@@ -189,12 +194,13 @@ def _regions(uow: Any) -> dict[str, Region]:
     return stored
 
 
-def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
+def _labels(uow: Any, seeded: Seeded, planned: SitePlan) -> dict[str, dict[str, Any]]:
     """Store regions, sites, tags, groups, and collectors.
 
     Args:
         uow: An open unit of work.
         seeded: Receives the collectors and label UUIDs.
+        planned: The sites.
 
     Returns:
         dict[str, dict[str, Any]]: Records by kind and key (site code or name, tag, group name).
@@ -206,7 +212,7 @@ def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
     sites = {code or name: uow.sites.add(samples.site(
                  name, code=code, time_zone=zone, region_id=regions[at].id if at else None,
                  managed_by=FILE_OWNER if name in FILE_MANAGED else API_MANAGED))
-             for name, code, zone, at in SITES}  # fmt: skip
+             for name, code, zone, at in planned}  # fmt: skip
     tags = {name: uow.tags.add(samples.tag(name)) for name in TAGS}
     groups = {name: uow.groups.add(samples.group(name)) for name in GROUPS}
     for name in COLLECTORS:
@@ -220,13 +226,35 @@ def _labels(uow: Any, seeded: Seeded) -> dict[str, dict[str, Any]]:
     return {"sites": sites, "tags": tags, "groups": groups}
 
 
-def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]]) -> None:
+def _source(spec: DeviceSpec) -> dict[str, Any]:
+    """Return what hirdir says of a device, as record fields.
+
+    Args:
+        spec: The plan.
+
+    Returns:
+        dict[str, Any]: The key and the facts of ``HIRDIR_DEVICE``, a planned kind, or nothing.
+
+    Raises:
+        None
+    """
+    if spec.name == HIRDIR_DEVICE:
+        return IN_HIRDIR
+    if spec.kind is None:
+        return {}
+    return {"from_source": FromSource(hardware=DeclaredHardware(type=spec.kind))}
+
+
+def _devices(
+    uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]], planned: tuple[DeviceSpec, ...]
+) -> None:
     """Store every planned device and its interfaces.
 
     Args:
         uow: An open unit of work.
         seeded: Receives the records.
         labels: Sites, tags, and groups from ``_labels``.
+        planned: The devices.
 
     Returns:
         None
@@ -234,7 +262,7 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]]) -> Non
     Raises:
         None
     """
-    for spec in DEVICES:
+    for spec in planned:
         site = labels["sites"][spec.site].id if spec.site else None
         device = uow.devices.add(samples.device(
             spec.name, poll_address=spec.address, site_id=site,
@@ -243,7 +271,7 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]]) -> Non
             groups=frozenset(labels["groups"][g].id for g in spec.groups),
             comment=f"e2e fixture: {spec.behavior}",
             managed_by=FILE_OWNER if spec.name in FILE_MANAGED else API_MANAGED,
-            **(IN_HIRDIR if spec.name == HIRDIR_DEVICE else {}),
+            **_source(spec),
         ))  # fmt: skip
         seeded.devices[spec.name] = device
         seeded.specs[spec.name] = spec
@@ -253,12 +281,17 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]]) -> Non
             seeded.iface_specs[key] = iface_spec
 
 
-def seed_metadata(state_dir: Path, opened_at: datetime) -> Seeded:
+def seed_metadata(
+    state_dir: Path, opened_at: datetime, *, devices: tuple[DeviceSpec, ...] = DEVICES,
+    sites: SitePlan = SITES,
+) -> Seeded:  # fmt: skip
     """Store the whole fleet and one open identity review on ``dist1``.
 
     Args:
         state_dir: The install's state directory (``metadata.db`` is migrated).
         opened_at: When the review was opened (UTC).
+        devices: The planned devices.
+        sites: The planned sites.
 
     Returns:
         Seeded: The stored records.
@@ -270,8 +303,8 @@ def seed_metadata(state_dir: Path, opened_at: datetime) -> Seeded:
     store = SqliteMetadataStore(state_dir / METADATA_FILE)
     try:
         with sqlite_uow_factory(store)() as uow:
-            labels = _labels(uow, seeded)
-            _devices(uow, seeded, labels)
+            labels = _labels(uow, seeded, sites)
+            _devices(uow, seeded, labels, devices)
             dist1 = seeded.devices["dist1"]
             candidates = (
                 seeded.interfaces["dist1/Te0/0/5"].id,

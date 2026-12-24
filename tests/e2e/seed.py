@@ -15,6 +15,8 @@ Scenarios:
 - ``no-telemetry``: metadata only, and no ``telemetry.db`` at all, so every
   telemetry view answers ``available: false`` and devices read "Unknown —
   telemetry unavailable", never Down (UI-014, UI-015, WEB-T07).
+- ``campus``: the fleet, one site of 47 devices, both collectors healthy, and three days
+  of ping rollups with the usual delay (``tests.e2e.campus``, E.60).
 - ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
   few of its records (``tests.e2e.joined``, META-020), and the hardware of
   three devices (``tests.e2e.hardware``, ADR-038).
@@ -31,13 +33,15 @@ Safety:
 
 Example:
     >>> SCENARIOS
-    ('normal', 'no-telemetry', 'hirdir')
+    ('normal', 'no-telemetry', 'hirdir', 'campus')
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tests.e2e.campus import CAMPUS_FLEET, CAMPUS_SITES, seed_usual
+from tests.e2e.fleet import COLLECTORS, DEVICES, SITES
 from tests.e2e.hardware import seed_hardware
 from tests.e2e.joined import CONFIG as JOINED
 from tests.e2e.joined import join_hirdir
@@ -59,9 +63,14 @@ from vakr.domain.users import Role
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
-SCENARIOS = ("normal", "no-telemetry", "hirdir")
+SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus")
 ADMIN_USER, OPERATOR_USER = "e2e-admin", "e2e-operator"
 DISPLAY_ZONE = "America/Chicago"
+CAMPUS_CONFIG = """
+[icmp]
+impaired_rtt_ms = 150.0
+"""
+"""The latency check is off by default (E.1), and one device of the campus is slow."""
 CONFIG = """config_version = 1
 
 [api]
@@ -125,7 +134,8 @@ def lay_out(root: Path, port: int, scenario: str) -> InstallPaths:
     paths = InstallPaths.under(root)
     for directory in (paths.config_dir, paths.state_dir, paths.run_dir):
         directory.mkdir(parents=True, exist_ok=True)
-    text = CONFIG.format(port=port, zone=DISPLAY_ZONE) + (JOINED if scenario == "hirdir" else "")
+    extra = {"hirdir": JOINED, "campus": CAMPUS_CONFIG}.get(scenario, "")
+    text = CONFIG.format(port=port, zone=DISPLAY_ZONE) + extra
     (paths.config_dir / "config.toml").write_text(text)
     metadata_migrations(paths.state_dir / METADATA_FILE).migrate()
     if scenario != "no-telemetry":
@@ -185,7 +195,10 @@ def build_install(
         raise ValueError(f"unknown scenario {scenario!r}; choose from {', '.join(SCENARIOS)}")
     paths = lay_out(root, port, scenario)
     anchor = anchor_now()
-    seeded = seed_metadata(paths.state_dir, anchor)
+    large = scenario == "campus"
+    seeded = seed_metadata(paths.state_dir, anchor, devices=CAMPUS_FLEET if large else DEVICES,
+                           sites=CAMPUS_SITES if large else SITES)  # fmt: skip
+    seeded.healthy = COLLECTORS if large else seeded.healthy
     if scenario == "hirdir":
         join_hirdir(paths.state_dir, seeded)
         seed_hardware(paths.state_dir, seeded)
@@ -194,4 +207,6 @@ def build_install(
     if scenario != "no-telemetry":
         collector = LiveCollector(paths.state_dir, seeded, anchor)
         collector.seed(anchor)
+        if large:
+            seed_usual(collector.backend, seeded, anchor)
     return Install(paths, seeded, anchor, collector)

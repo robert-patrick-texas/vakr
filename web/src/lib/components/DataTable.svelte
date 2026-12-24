@@ -199,11 +199,11 @@ Example:
 <style>
 	/* Two values to a cell and a name of 45 characters fit a laptop at this size (E.59 #1, #4). */
 	table {
-		font-size: 0.93em;
+		font-size: 0.9em;
 	}
 	th,
 	td {
-		padding-inline: 0.4rem;
+		padding-inline: 0.35rem;
 	}
 	/* At least 24 px high and wide: two orders stand close together in a head (WCAG 2.5.8). */
 	.sort,

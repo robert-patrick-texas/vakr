@@ -16,6 +16,8 @@ number box per row: the number that orders the interface inside its tier (E.49 #
 adds a column beside the use for each row's compact recent graph, which the page draws
 (DASH-001, E.52), so no other page loads the chart; the addresses then stand under the name.
 
+A kiosk display has fewer columns (E.59 #13); the page of interfaces has them all.
+
 Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} showDevice />`
 -->
 <script lang="ts">
@@ -30,11 +32,13 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	} from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
+	import MarksKey from './MarksKey.svelte';
 	import PickAll from './PickAll.svelte';
 	import PortCell from './PortCell.svelte';
 	import UsePercent from './UsePercent.svelte';
@@ -55,10 +59,10 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		keep?: Record<string, string>;
 		/** Selected interface UUIDs, with `onSelect`. */
 		selected?: string[];
-		/** Adds the selection column; called when a row's checkbox changes. */
-		onSelect?: (row: InterfaceListRow, on: boolean) => void;
+		/** Adds the selection column; called with the box when it changes. */
+		onSelect?: (row: InterfaceListRow, on: boolean, box: HTMLInputElement) => void;
 		/** Ticks or clears every row, from the head of the selection column. */
-		onSelectPage?: (on: boolean) => void;
+		onSelectPage?: (on: boolean, box: HTMLInputElement) => void;
 		/** Interface UUID to what its number box holds, with `onNumber`. */
 		numbers?: Record<string, string>;
 		/** Adds the Order column; called when a row's number box changes (E.49). */
@@ -84,6 +88,9 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		onNumber,
 		graph
 	}: Props = $props();
+
+	/** Nobody scrolls a wall: it leaves out the packets and the addresses (E.59 #13). */
+	const kiosk = inKiosk();
 </script>
 
 {#snippet pick(r: InterfaceListRow)}
@@ -91,14 +98,14 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		type="checkbox"
 		aria-label="Select {r.ref.device} {r.ref.name}"
 		checked={selected.includes(r.ref.interface_id)}
-		onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
+		onchange={(e) => onSelect?.(r, e.currentTarget.checked, e.currentTarget)}
 	/>
 {/snippet}
 {#snippet pickAll()}
 	<PickAll
 		keys={rows.map((r) => r.ref.interface_id)}
 		{selected}
-		onChange={(on) => onSelectPage?.(on)}
+		onChange={(on, box) => onSelectPage?.(on, box)}
 	/>
 {/snippet}
 {#snippet order(r: InterfaceListRow)}
@@ -117,8 +124,10 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 {/snippet}
 {#snippet name(r: InterfaceListRow)}
 	{const about = $derived(aboutInterface(r.ref))}
-	<span class="name"><Link href={interfaceHref(r.ref.interface_id, keep)}>{r.ref.name}</Link></span>
-	<InterfaceMarks of={r.ref} />
+	<div class={{ name: !kiosk }}>
+		<Link href={interfaceHref(r.ref.interface_id, keep)}>{r.ref.name}</Link>
+		<InterfaceMarks of={r.ref} />
+	</div>
 	{#if about}<div class="muted small">{about}</div>{/if}
 	{#if graph && !compact && r.addresses.length > 0}
 		<div class="mono small">{r.addresses.join(', ')}</div>
@@ -178,10 +187,12 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		},
 		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: USE_SORTS },
 		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
-		{ id: 'packets', header: 'Packets', under: 'in / out', cell: packets, numeric: true },
+		...(kiosk
+			? []
+			: [{ id: 'packets', header: 'Packets', under: 'in / out', cell: packets, numeric: true }]),
 		{ id: 'errors', header: 'Errors', under: 'in/out', cell: errors, numeric: true },
 		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
-		...(compact || graph
+		...(compact || graph || kiosk
 			? []
 			: [
 					{
@@ -191,14 +202,22 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 						cell: addresses
 					}
 				]),
-		{ id: 'age', header: 'Age', under: 'Lifecycle', cell: age, numeric: true }
+		{
+			id: 'age',
+			header: 'Age',
+			under: 'Lifecycle',
+			cell: age,
+			numeric: true
+		}
 	] satisfies Column<InterfaceListRow>[]}
 />
+<MarksKey {rows} />
 
 <style>
 	.small {
 		font-size: 0.85em;
 	}
+	/* The name and its marks keep one line: the columns with a second value give way first. */
 	.name {
 		white-space: nowrap;
 	}
@@ -207,7 +226,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	}
 	/* An IPv6 address is longer than the column, and breaks inside it. */
 	.addresses {
-		min-width: 7.2rem;
+		min-width: 6.4rem;
 		overflow-wrap: anywhere;
 	}
 </style>

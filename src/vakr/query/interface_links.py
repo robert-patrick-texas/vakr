@@ -49,6 +49,8 @@ NOT_READ = LinkView(LinkWord.UNKNOWN, LinkLevel.NEUTRAL, None, None, "not read")
 
 NO_TRAFFIC_KNOWN = "last traffic not known: no sample of the last {} shows any"
 NO_SINCE_KNOWN = "since when is not known"
+NO_ANSWER = "the device gives no SNMP answer"
+NEVER_ANSWERED = "the device has given no SNMP answer"
 _INACTIVE = (InterfaceLifecycle.INACTIVE, InterfaceLifecycle.STALE)
 
 
@@ -122,6 +124,26 @@ def watched(interface: Interface) -> bool:
             or interface.on_wan_page)  # fmt: skip
 
 
+def silent(link: LinkView) -> bool:
+    """Tell whether nobody knows a port because its device gives no answer (E.59 #8).
+
+    A port that is unknown for another reason, such as a collector in trouble or a device
+    that nobody polls, says nothing of an outage.
+
+    Args:
+        link: The state of the port.
+
+    Returns:
+        bool: True when its device was asked and gave no SNMP answer.
+
+    Raises:
+        None
+    """
+    return link.word is LinkWord.UNKNOWN and (link.reason or "").startswith(
+        (NO_ANSWER, NEVER_ANSWERED)
+    )
+
+
 def unknown(reason: str, traffic_at: datetime | None = None) -> LinkView:
     """Return the state of a port that nobody knows.
 
@@ -188,9 +210,9 @@ def _silence(seen: LinkSeen, rule: LinkRule) -> str:
     if seen.trouble is not None:
         return seen.trouble
     if seen.answered_at is None:
-        return "the device has given no SNMP answer"
+        return NEVER_ANSWERED
     ago = age_text((rule.now - seen.answered_at).total_seconds())
-    return f"the device gives no SNMP answer; the last one was {ago} ago"
+    return f"{NO_ANSWER}; the last one was {ago} ago"
 
 
 def _since(interface: Interface, status: StatusMark | None) -> datetime | None:

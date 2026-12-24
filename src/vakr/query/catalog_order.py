@@ -27,7 +27,7 @@ from datetime import datetime
 from vakr.domain.catalog import Collector
 from vakr.domain.checks import require_int
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import CollectorId, InterfaceId
+from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import CurrentInterfaceState
@@ -39,7 +39,8 @@ from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail import read_interface_states
 from vakr.query.history_limits import SEARCH_TEXT_MAX
 from vakr.query.interface_page import PageRead, page_rows
-from vakr.query.interface_sorts import InterfaceSort, RowReader
+from vakr.query.interface_reads import RowReader
+from vakr.query.interface_sorts import InterfaceSort
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
 
@@ -52,7 +53,7 @@ def list_rows(
     now: datetime,
     settings: QuerySettings,
 ) -> RowReader:
-    """Return a reader of list rows with one position's current values.
+    """Return a reader of list rows with one position's current values, for one request.
 
     Args:
         telemetry: Opens a telemetry view, or ``None``.
@@ -66,6 +67,9 @@ def list_rows(
     Raises:
         None
     """
+    # A read takes a whole device, so a request that reads again keeps what it has (E.59 #7).
+    states: dict[InterfaceId, CurrentInterfaceState] = {}
+    read_already: set[DeviceId] = set()
 
     def read(
         index: CatalogIndex, interfaces: Sequence[Interface]
@@ -82,15 +86,17 @@ def list_rows(
         Raises:
             None
         """
-        states: dict[InterfaceId, CurrentInterfaceState] = {}
         problem = None if collector else "no collector has been registered yet"
         for device_id in dict.fromkeys(i.device_id for i in interfaces):
             if problem or collector is None:
                 break
+            if device_id in read_already:
+                continue
             found, problem = read_interface_states(
                 telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
             )
             states.update(found)
+            read_already.add(device_id)
         page = PageRead(telemetry, collector, now, settings, problem, index.collectors)
         current = page_rows(page, interfaces, index.devices, states)
         rows = [

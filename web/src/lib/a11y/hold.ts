@@ -6,7 +6,7 @@
  *
  * @example
  * ```ts
- * void holdInPlace(document.activeElement, () => (used = true));
+ * void holdInPlace(event.currentTarget, () => (used = true));
  * ```
  *
  * @packageDocumentation

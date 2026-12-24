@@ -103,11 +103,12 @@ retirement is hirdir's (META-020).
 	 *
 	 * @param some - The rows.
 	 * @param on - Selected or not.
+	 * @param box - The box that changed: a browser may give a clicked box no focus.
 	 */
-	function select(some: DeviceRow[], on: boolean): void {
+	function select(some: DeviceRow[], on: boolean, box: HTMLInputElement): void {
 		for (const row of some) labels[row.device_id] = row.name;
 		const ids = some.map((r) => r.device_id);
-		void holdInPlace(document.activeElement, () => {
+		void holdInPlace(box, () => {
 			used = true;
 			const others = selected.filter((s) => !ids.includes(s));
 			selected = on ? [...others, ...ids] : others;
@@ -183,8 +184,8 @@ retirement is hirdir's (META-020).
 			{compact}
 			onSort={(sort) => apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact, hardware)}
 			{selected}
-			onSelect={canSetState() ? (row, on) => select([row], on) : undefined}
-			onSelectPage={(on) => select(d.rows, on)}
+			onSelect={canSetState() ? (row, on, box) => select([row], on, box) : undefined}
+			onSelectPage={(on, box) => select(d.rows, on, box)}
 			{hardware}
 		/>
 		<Pager

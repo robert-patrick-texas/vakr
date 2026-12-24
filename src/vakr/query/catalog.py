@@ -131,24 +131,25 @@ class CatalogQueries:
         collector = pick_collector(
             index.collectors, request.collector_id, self._settings.local_collector
         )
-        rows, total, telemetry = ordered(
+        listed = ordered(
             index,
             chosen,
             Cut(request.sort, request.offset, request.limit, request.state),
             list_rows(self._telemetry, collector, now, self._settings),
         )
-        end = request.offset + len(rows)
+        end = request.offset + len(listed.rows)
         return InterfaceListView(
-            rows=rows,
-            total=total,
+            rows=listed.rows,
+            total=listed.total,
             offset=request.offset,
             limit=request.limit,
-            next_offset=end if end < total else None,
+            next_offset=end if end < listed.total else None,
             truncated=index.truncated,
             collector_id=collector.id if collector else None,
             position=collector.position if collector else "",
-            telemetry=telemetry,
+            telemetry=listed.telemetry,
             generated_at=now,
+            unknown=listed.unknown,
         )
 
     def high_priority(

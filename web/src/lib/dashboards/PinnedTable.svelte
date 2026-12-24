@@ -13,9 +13,11 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 -->
 <script lang="ts">
 	import type { PinnedEntry } from '#lib/api/types.ts';
-	import { deviceHref, interfaceHref } from '#lib/links.ts';
+	import { interfaceHref } from '#lib/links.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
+	import DeviceName from '#lib/components/DeviceName.svelte';
 	import Link from '#lib/components/Link.svelte';
+	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PortCell from '#lib/components/PortCell.svelte';
 	import UsePercent from '#lib/components/UsePercent.svelte';
 	import ValueText from '#lib/components/ValueText.svelte';
@@ -49,7 +51,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 					{#if e.row}
 						{const r = $derived(e.row)}
 						<th scope="row">
-							<Link href={deviceHref(r.ref.device_id)}>{r.ref.device}</Link>
+							<DeviceName id={r.ref.device_id} name={r.ref.device} />
 							<Link href={interfaceHref(r.ref.interface_id)}>{r.ref.name}</Link>
 							{#if r.ref.alias}<div class="muted small">{r.ref.alias}</div>{/if}
 						</th>
@@ -78,9 +80,19 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 		</tbody>
 	</table>
 </div>
+<MarksKey rows={entries.flatMap((e) => (e.row ? [e.row] : []))} />
 
 <style>
 	.small {
 		font-size: 0.85em;
+	}
+	/* The device's name never wraps; the interface goes under it where the row has no room. */
+	tbody th {
+		white-space: normal;
+	}
+	/* Two links, one above the other where they wrap: each is at least 24 px high (WCAG 2.5.8). */
+	tbody th :global(a) {
+		display: inline-block;
+		min-height: 24px;
 	}
 </style>

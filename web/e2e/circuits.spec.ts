@@ -88,6 +88,42 @@ test('META-007: search finds a circuit by either ID, and says which one matched'
 	}
 });
 
+test('RATE-008, WEB-T09, E.59 #3: each direction has its own mark, from 80% and from 95%', async ({
+	page
+}) => {
+	// The seed's traffic follows the time of day, so the test gives the uses.
+	const uses = [
+		[79.9, 80],
+		[94.9, 95],
+		[100, 100.1]
+	] as const;
+	await page.route(/\/api\/v1\/wan-circuits\?/, async (route) => {
+		const answer = await route.fetch();
+		const body = (await answer.json()) as { rows: { current: Record<string, object> }[] };
+		uses.forEach((pair, i) => {
+			const current = body.rows[i]?.current;
+			if (!current) throw new Error('the seed has three circuits');
+			(['in_util', 'out_util'] as const).forEach((side, n) => {
+				current[side] = { text: `${pair[n]?.toFixed(1)}%`, value: pair[n], stale: false };
+			});
+		});
+		await route.fulfill({ response: answer, json: body });
+	});
+	await page.goto('/wan');
+	await settled(page);
+	const marks = page.locator('main table tbody [data-use]');
+	await expect(marks).toHaveText([
+		/^\s*▲\s*out 80\.0%\s*, 80% or more\s*$/,
+		/^\s*▲\s*in 94\.9%\s*, 80% or more\s*$/,
+		/^\s*■\s*out 95\.0%\s*, 95% or more\s*$/,
+		/^\s*■\s*in 100\.0%\s*, 95% or more\s*$/,
+		/^\s*■\s*out 100\.1%\s*, over capacity\s*$/
+	]);
+	await expect(marks.nth(1)).toHaveClass(/t-attention/);
+	await expect(marks.nth(2)).toHaveClass(/t-error/);
+	await expect(page.locator('main table tbody tr').first()).toContainText('in 79.9%');
+});
+
 // The last test of the file: it leaves GLX-77 with a capacity that the seed's traffic is always over.
 test('RATE-008, WEB-T09, E.59 #3: use over the capacity has a mark and words, and other use has none', async ({
 	page,
@@ -116,12 +152,6 @@ test('RATE-008, WEB-T09, E.59 #3: use over the capacity has a mark and words, an
 		} else {
 			await expect(mark).toHaveText(/^\s*■\s*in \d{3,}\.\d%\s*, over capacity\s*$/);
 			await expect(mark).toHaveClass(/t-error/);
-			// GLX-2002 uses 80% to 95% of its inbound rate: amber, with its own sign.
-			if (path === '/wan') {
-				const high = page.getByRole('row', { name: /GLX-2002/ }).locator('[data-use="high"]');
-				await expect(high).toHaveText(/^\s*▲\s*in 8\d\.\d%\s*, 80% or more\s*$/);
-				await expect(high).toHaveClass(/t-attention/);
-			}
 		}
 		if (within) {
 			const other = page.getByRole('row', { name: within }).first();

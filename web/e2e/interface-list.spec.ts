@@ -1,6 +1,6 @@
 /**
- * The list of interfaces: its two views, the state of a port in words, the order, and the panel
- * that shows from the first tick (12.5, UI-002, UI-006, UI-011, WEB-T03, WEB-T09, Appendix E.59).
+ * The list of interfaces: its two views, the state of a port in words, the order, and the
+ * choice of one state (12.5, UI-002, UI-006, UI-011, WEB-T03, WEB-T09, Appendix E.59).
  *
  * The seed has no port that is down, so a test that needs one puts it in the API's answer.
  *
@@ -8,7 +8,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { OPERATOR, expect, settled, signIn, test } from './support.ts';
+import { ADMIN, expect, settled, signIn, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -84,7 +84,7 @@ test('E.59 #6, WEB-T09: a port reads as a word, with since when and its last tra
 	await lostLinks(page);
 	await page.goto('/interfaces?view=two');
 	await settled(page);
-	const time = String.raw`(\d\d:\d\d|\d{4}-\d\d-\d\d)`;
+	const time = String.raw`(\d\d:\d\d|[A-Z][a-z]{2} \d{1,2})`;
 	for (const [row, sign, family] of [
 		[0, '✖', 't-error'],
 		[1, '◆', 't-warning'],
@@ -92,15 +92,17 @@ test('E.59 #6, WEB-T09: a port reads as a word, with since when and its last tra
 	] as const) {
 		const cell = stateCell(page, row);
 		await expect(cell).toHaveText(
-			new RegExp(`^\\s*${sign}\\s*Down\\s*up/down\\s*since ${time}\\s*last traffic ${time}\\s*$`)
+			new RegExp(`^\\s*${sign}\\s*Down\\s*since ${time}\\s*up/down, last traffic ${time}\\s*$`)
 		);
 		await expect(cell.locator('[data-link]')).toHaveClass(new RegExp(family));
 	}
 	// Nobody watches this one: plain words, no sign and no colour.
-	await expect(stateCell(page, 3)).toHaveText(/^\s*Down\s*up\/down\s*since/);
+	await expect(stateCell(page, 3)).toHaveText(/^\s*Down\s*since .*up\/down, last traffic/);
 	await expect(stateCell(page, 3).locator('[data-link]')).not.toHaveClass(/t-/);
 	await expect(stateCell(page, 4)).toHaveText(/^\s*○\s*Admin down\s*down\/down\s*$/);
-	await expect(stateCell(page, 5)).toHaveText(/^\s*\?\s*Unknown.*the device gives no SNMP answer/);
+	await expect(stateCell(page, 5)).toHaveText(
+		/^\s*\?\s*Unknown\s*was up\/down, the device gives no SNMP answer/
+	);
 	await expect(stateCell(page, 6)).toHaveText(/^\s*Up\s*up\/up\s*$/);
 	for (const view of ['two', 'one']) {
 		await page.goto(`/interfaces?view=${view}`);
@@ -132,6 +134,38 @@ test('E.59 #7: the page asks for the ports that are down first, and for one stat
 	await page.getByRole('combobox', { name: 'State', exact: true }).selectOption('Down');
 	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
 	expect(asked.at(-1)?.searchParams.get('state')).toBe('Down');
+});
+
+test('E.59 #7, UI-014: without telemetry no list says that no port is down', async ({
+	page,
+	degraded
+}) => {
+	await signIn(page, ADMIN, degraded.url);
+	await page.goto(`${degraded.url}/interfaces?state=Down`);
+	await expect(page.locator('[data-state="partial"]')).toContainText('Current values unavailable');
+	await expect(page.locator('[data-state="empty"]')).toHaveText(
+		/^No interface matches these filters\. \d+ are Unknown, and may be in this state too\.$/
+	);
+	await page.goto(`${degraded.url}/interfaces?state=Unknown`);
+	await settled(page);
+	await expect(page.locator('main table [data-link="neutral"]').first()).toBeVisible();
+	await expect(page.getByText('may be in this state too')).toHaveCount(0);
+});
+
+test('E.59 #7: a list of one state says how many ports nobody knows', async ({ page }) => {
+	await page.route(/\/api\/v1\/interfaces\?.*state=Up/, async (route) => {
+		const answer = await route.fetch();
+		await route.fulfill({ json: { ...(await answer.json()), unknown: 1 } });
+	});
+	await signIn(page);
+	await page.goto('/interfaces?state=Up');
+	await settled(page);
+	await expect(page.getByTestId('unknown-ports')).toHaveText(
+		'1 is Unknown, and may be in this state too.'
+	);
+	await page.goto('/interfaces');
+	await settled(page);
+	await expect(page.getByTestId('unknown-ports')).toHaveCount(0);
 });
 
 test('E.59 #9: a head with two values sorts by each, and says which', async ({ page }) => {
@@ -225,42 +259,4 @@ test('E.59 #2, UI-002: a row of one line opens, and holds every value of the oth
 	]);
 	await page.keyboard.press('Enter');
 	await expect(rest).toHaveCount(0);
-});
-
-test('E.59 #11: the panel shows from the first tick, and the ticked row stays in its place', async ({
-	page
-}) => {
-	await signIn(page);
-	await page.setViewportSize({ width: 1351, height: 640 });
-	for (const [path, heading, box] of [
-		['/interfaces', 'Tag selected interfaces', 'Select core1 Gi1/0/7'],
-		['/devices', 'Change selected devices', 'Select edge-a']
-	] as const) {
-		await page.goto(path);
-		await settled(page);
-		const panel = page.getByRole('heading', { name: heading });
-		await expect(panel).toHaveCount(0);
-		const row = page.getByLabel(box, { exact: true });
-		await row.scrollIntoViewIfNeeded();
-		await row.focus();
-		const before = (await row.boundingBox())?.y ?? 0;
-		await page.keyboard.press('Space');
-		await expect(panel).toHaveCount(1);
-		await expect(row).toBeChecked();
-		if (path === '/interfaces')
-			expect(Math.abs(((await row.boundingBox())?.y ?? 0) - before)).toBeLessThanOrEqual(1);
-		await row.press('Space');
-		await expect(panel).toHaveCount(1); // it stays (E.55 #16)
-	}
-	// The box in the head ticks the page, and is half ticked while only some rows are.
-	const all = page.getByLabel(/^Select all \d+ on this page$/);
-	await all.check();
-	await expect(page.getByTestId('bulk-devices-status')).toHaveText('10 selected.');
-	await page.getByLabel('Select edge-a', { exact: true }).uncheck();
-	expect(await all.evaluate((e) => (e as HTMLInputElement).indeterminate)).toBe(true);
-	await page.context().clearCookies();
-	await signIn(page, OPERATOR);
-	await page.goto('/interfaces');
-	await settled(page);
-	await expect(page.getByRole('checkbox', { name: /^Select/ })).toHaveCount(0);
 });

@@ -29,7 +29,7 @@ const LOOK: Record<LinkView['level'], [icon: string | null, family: string | nul
 	none: [null, null]
 };
 
-/** What a cell shows of a port's state. */
+/** What a cell shows of a port's state, in two lines. */
 export interface PortWords {
 	/** The sign beside the word; none for a port that is up, or that nobody watches. */
 	icon: string | null;
@@ -37,8 +37,10 @@ export interface PortWords {
 	family: string | null;
 	/** Whether the port is down and somebody watches it. */
 	concern: boolean;
-	/** What stands under the word, in small print. */
-	notes: string[];
+	/** Beside the word: since when the port is not up. */
+	since: string | null;
+	/** Under the word, after the admin and oper state: the last traffic, or why nobody knows. */
+	note: string | null;
 	/** The whole times with their zone, for the title. */
 	title: string | null;
 }
@@ -49,35 +51,32 @@ export interface PortWords {
  * @param link - The API's state of the port.
  * @param zone - The master time zone.
  * @param now - The present; tests pass their own.
- * @returns The sign, the family, the notes, and the title.
+ * @returns The sign, the family, the times, and the title.
  */
 export function portWords(link: LinkView, zone: string, now: Date = new Date()): PortWords {
 	const { word, level, since, last_traffic_at: traffic, reason } = link;
-	const notes: string[] = [];
-	if (word === 'Unknown') notes.push(reason ?? 'no reading');
-	if (word === 'Admin down' && since) notes.push(`since ${shortInstant(since, zone, now)}`);
-	if (word === 'Down') {
-		// A port that nobody watches says only what is known: "not known" twice is no news there.
-		const quiet = level === 'none';
-		if (since || !quiet)
-			notes.push(since ? `since ${shortInstant(since, zone, now)}` : 'since when: not known');
-		if (traffic || !quiet)
-			notes.push(`last traffic ${traffic ? shortInstant(traffic, zone, now) : 'not known'}`);
-	}
+	const [icon, family] = LOOK[level];
+	const down = word === 'Down';
+	// A port that nobody watches says only what is known: "not known" twice is no news there.
+	const gaps = down && level !== 'none';
+	const last = traffic ? `last traffic ${shortInstant(traffic, zone, now)}` : null;
 	const title = [
 		since ? `Since ${formatZoned(since, zone)}.` : null,
 		traffic ? `Last traffic ${formatZoned(traffic, zone)}.` : null,
 		reason
-	]
-		.filter(Boolean)
-		.join(' ');
-	const [icon, family] = LOOK[level];
+	];
 	return {
 		// Nobody knows this one, which is not the same as a port that is shut.
 		icon: word === 'Unknown' ? '?' : icon,
 		family,
 		concern: CONCERNS.includes(level),
-		notes,
-		title: title || null
+		since: since ? `since ${shortInstant(since, zone, now)}` : gaps ? 'since: not known' : null,
+		note:
+			word === 'Unknown'
+				? (reason ?? 'no reading')
+				: down
+					? (last ?? (gaps ? 'last traffic not known' : null))
+					: null,
+		title: title.filter(Boolean).join(' ') || null
 	};
 }

@@ -23,7 +23,7 @@ describe('E.59 #6: the state of a port', () => {
 	it('says since when a watched port is down, and when its last traffic passed', () => {
 		const shown = portWords(link({}), ZONE, NOW);
 		expect(shown).toMatchObject({ icon: '✖', family: 't-error', concern: true });
-		expect(shown.notes).toEqual(['since 09:18', 'last traffic 09:17']);
+		expect([shown.since, shown.note]).toEqual(['since 09:18', 'last traffic 09:17']);
 		expect(shown.title).toBe(
 			'Since 2026-12-24 09:18:00 CST. Last traffic 2026-12-24 09:17:30 CST.'
 		);
@@ -32,7 +32,7 @@ describe('E.59 #6: the state of a port', () => {
 	it('gives the day of an older time, and each level its own sign and family', () => {
 		const old = { since: '2026-12-20T03:00:00Z', last_traffic_at: '2026-12-20T02:59:00Z' };
 		const amber = portWords(link({ ...old, level: 'attention' }), ZONE, NOW);
-		expect(amber.notes).toEqual(['since 2026-12-19', 'last traffic 2026-12-19']);
+		expect([amber.since, amber.note]).toEqual(['since Dec 19', 'last traffic Dec 19']);
 		expect(amber).toMatchObject({ icon: '▲', family: 't-attention', concern: true });
 		expect(portWords(link({ level: 'warning' }), ZONE, NOW)).toMatchObject({
 			icon: '◆',
@@ -51,7 +51,7 @@ describe('E.59 #6: the state of a port', () => {
 			ZONE,
 			NOW
 		);
-		expect(lost.notes).toEqual(['since when: not known', 'last traffic not known']);
+		expect([lost.since, lost.note]).toEqual(['since: not known', 'last traffic not known']);
 	});
 });
 
@@ -59,29 +59,41 @@ describe('E.59 #6: ports that are no fault', () => {
 	it('leaves a port that nobody watches plain', () => {
 		const other = portWords(link({ level: 'none', last_traffic_at: null }), ZONE, NOW);
 		expect(other).toMatchObject({ icon: null, family: null, concern: false });
-		expect(other.notes).toEqual(['since 09:18']);
+		expect([other.since, other.note]).toEqual(['since 09:18', null]);
 	});
 
 	it('tells a shut port and an unknown one from a lost link', () => {
 		const shut = link({ word: 'Admin down', level: 'neutral', last_traffic_at: null });
-		expect(portWords(shut, ZONE, NOW)).toMatchObject({ icon: '○', notes: ['since 09:18'] });
+		expect(portWords(shut, ZONE, NOW)).toMatchObject({
+			icon: '○',
+			since: 'since 09:18',
+			note: null
+		});
 		const reason = 'the device gives no SNMP answer; the last one was 5 min ago';
 		const unknown = link({ word: 'Unknown', level: 'neutral', since: null, reason });
 		expect(portWords(unknown, ZONE, NOW)).toMatchObject({
 			icon: '?',
 			family: 't-neutral',
-			notes: [reason]
+			note: reason
 		});
 	});
 
 	it('is quiet for a port that is up', () => {
 		const up = portWords(link({ word: 'Up', level: 'good', since: null }), ZONE, NOW);
-		expect(up).toMatchObject({ icon: null, family: 't-good', concern: false, notes: [] });
+		expect(up).toMatchObject({
+			icon: null,
+			family: 't-good',
+			concern: false,
+			since: null,
+			note: null
+		});
 	});
 
-	it('shortens a time to its minute today, and to its day before', () => {
+	it('shortens a time to its minute today, to its day before, and names a year gone by', () => {
 		expect(shortInstant('2026-12-24T06:00:00Z', ZONE, NOW)).toBe('00:00');
-		expect(shortInstant('2026-12-24T05:59:59Z', ZONE, NOW)).toBe('2026-12-23');
+		expect(shortInstant('2026-12-24T05:59:59Z', ZONE, NOW)).toBe('Dec 23');
+		expect(shortInstant('2026-03-05T18:00:00Z', ZONE, NOW)).toBe('Mar 5');
+		expect(shortInstant('2025-12-24T18:00:00Z', ZONE, NOW)).toBe('2025-12-24');
 		expect(shortInstant(null, ZONE, NOW)).toBe('—');
 	});
 });

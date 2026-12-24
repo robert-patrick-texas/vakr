@@ -20,7 +20,6 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	import { pageState } from '#lib/state/page-state.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
-	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
 	import RecentGraph from '#lib/components/RecentGraph.svelte';
@@ -99,7 +98,6 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 			onSort={(sort) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] })}
 			{graph}
 		/>
-		<MarksKey />
 		<Pager
 			page={d.page}
 			shown={d.rows.length}

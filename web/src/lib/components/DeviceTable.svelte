@@ -23,6 +23,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	import { statusWords } from '#lib/format/status.ts';
 	import { formatZoned, shortInstant } from '#lib/format/time.ts';
 	import { modelHref } from '#lib/links.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import Link from './Link.svelte';
@@ -40,10 +41,10 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		hideCaption?: boolean;
 		/** Selected device UUIDs, with `onSelect`. */
 		selected?: string[];
-		/** Adds the selection column; called when a row's checkbox changes. */
-		onSelect?: (row: DeviceRow, on: boolean) => void;
+		/** Adds the selection column; called with the box when it changes. */
+		onSelect?: (row: DeviceRow, on: boolean, box: HTMLInputElement) => void;
 		/** Ticks or clears every row, from the head of the selection column. */
-		onSelectPage?: (on: boolean) => void;
+		onSelectPage?: (on: boolean, box: HTMLInputElement) => void;
 		/** Adds the vendor, PID and serial number that the device reports, and the model. */
 		hardware?: boolean;
 	}
@@ -60,6 +61,9 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		onSelectPage,
 		hardware = false
 	}: Props = $props();
+
+	/** Nobody scrolls a wall: it leaves out the collector and the interval (E.59 #13). */
+	const kiosk = inKiosk();
 </script>
 
 {#snippet pick(r: DeviceRow)}
@@ -67,12 +71,16 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		type="checkbox"
 		aria-label="Select {r.name}"
 		checked={selected.includes(r.device_id)}
-		onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
+		onchange={(e) => onSelect?.(r, e.currentTarget.checked, e.currentTarget)}
 	/>
 {/snippet}
 
 {#snippet pickAll()}
-	<PickAll keys={rows.map((r) => r.device_id)} {selected} onChange={(on) => onSelectPage?.(on)} />
+	<PickAll
+		keys={rows.map((r) => r.device_id)}
+		{selected}
+		onChange={(on, box) => onSelectPage?.(on, box)}
+	/>
 {/snippet}
 
 {#snippet status(r: DeviceRow)}
@@ -210,12 +218,16 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 					}
 				]
 			},
-			{
-				id: 'collector',
-				header: 'Collector',
-				under: hardware ? 'Interval, tags' : 'Interval',
-				cell: collector
-			},
+			...(kiosk
+				? []
+				: [
+						{
+							id: 'collector',
+							header: 'Collector',
+							under: hardware ? 'Interval, tags' : 'Interval',
+							cell: collector
+						}
+					]),
 			...(hardware ? [] : [{ id: 'tags', header: 'Tags', cell: tags }])
 		] satisfies Column<DeviceRow>[]}
 	/>

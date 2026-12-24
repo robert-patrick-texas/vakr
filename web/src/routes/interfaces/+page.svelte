@@ -19,6 +19,7 @@ empties the list (E.55 #16).
 	import { holdInPlace } from '#lib/a11y/hold.ts';
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import { sentences } from '#lib/format/sentences.ts';
 	import BulkTag from '#lib/inventory/BulkTag.svelte';
 	import { interfacesQuery, type InterfaceQuery } from '#lib/query/reads.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
@@ -35,7 +36,6 @@ empties the list (E.55 #16).
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import InterfaceLines from '#lib/components/InterfaceLines.svelte';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
-	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
 
@@ -72,6 +72,14 @@ empties the list (E.55 #16).
 		})
 	);
 
+	/** With one state chosen: how many ports nobody knows, which may be in that state too (E.59 #7). */
+	const unknown = $derived(filters.state === 'Unknown' ? 0 : (query.data?.unknown ?? 0));
+	const unknownText = $derived(
+		unknown > 0
+			? `${unknown} ${unknown === 1 ? 'is' : 'are'} Unknown, and may be in this state too.`
+			: ''
+	);
+
 	const rows = $derived(query.data?.rows ?? []);
 	let selected = $state<string[]>([]);
 	/** Whether a row was ever selected: from then on the panel stays (E.55 #16). */
@@ -83,11 +91,12 @@ empties the list (E.55 #16).
 	 *
 	 * @param some - The rows.
 	 * @param on - Selected or not.
+	 * @param box - The box that changed: a browser may give a clicked box no focus.
 	 */
-	function select(some: InterfaceListRow[], on: boolean): void {
+	function select(some: InterfaceListRow[], on: boolean, box: HTMLInputElement): void {
 		for (const { ref } of some) labels[ref.interface_id] = `${ref.device} ${ref.name}`;
 		const ids = some.map((r) => r.ref.interface_id);
-		void holdInPlace(document.activeElement, () => {
+		void holdInPlace(box, () => {
 			used = true;
 			const others = selected.filter((s) => !ids.includes(s));
 			selected = on ? [...others, ...ids] : others;
@@ -116,8 +125,10 @@ empties the list (E.55 #16).
 		onSort: (sort: string) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] }),
 		keep: { from: `/interfaces?${toQuery({ ...filters, view: named }, DOWN_FIRST)}` },
 		selected,
-		onSelect: isAdmin() ? (row: InterfaceListRow, on: boolean) => select([row], on) : undefined,
-		onSelectPage: (on: boolean) => select(rows, on)
+		onSelect: isAdmin()
+			? (row: InterfaceListRow, on: boolean, box: HTMLInputElement) => select([row], on, box)
+			: undefined,
+		onSelectPage: (on: boolean, box: HTMLInputElement) => select(rows, on, box)
 	})}
 	{#if view === 'one'}<InterfaceLines {...shared} />{:else}<InterfaceTable
 			{...shared}
@@ -158,10 +169,14 @@ empties the list (E.55 #16).
 {#if isAdmin() && used}
 	<BulkTag {rows} {selected} {labels} onClear={() => (selected = [])} />
 {/if}
-<PageStatus state={shown} label="Interfaces" emptyText="No interface matches these filters.">
+<PageStatus
+	state={shown}
+	label="Interfaces"
+	emptyText={sentences('No interface matches these filters.', unknownText)}
+>
 	{#snippet children(d)}
+		{#if unknownText}<p class="muted unknown" data-testid="unknown-ports">{unknownText}</p>{/if}
 		{@render table(d.rows)}
-		<MarksKey />
 		<Pager
 			page={d.page}
 			shown={d.rows.length}
@@ -180,6 +195,9 @@ empties the list (E.55 #16).
 	}
 	h1 {
 		margin: 0;
+	}
+	.unknown {
+		margin: 0.2rem 0;
 	}
 	.view {
 		gap: 0.3rem;

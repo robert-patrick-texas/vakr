@@ -13,7 +13,8 @@ Example: `<PickAll keys={ids} {selected} onChange={selectPage} />`
 		keys: string[];
 		/** The keys that are ticked, from any page. */
 		selected: string[];
-		onChange: (on: boolean) => void;
+		/** Called with the box itself, which the page keeps in its place. */
+		onChange: (on: boolean, box: HTMLInputElement) => void;
 	}
 
 	const { keys, selected, onChange }: Props = $props();
@@ -25,5 +26,5 @@ Example: `<PickAll keys={ids} {selected} onChange={selectPage} />`
 	aria-label="Select all {keys.length} on this page"
 	checked={ticked > 0 && ticked === keys.length}
 	indeterminate={ticked > 0 && ticked < keys.length}
-	onchange={(e) => onChange(e.currentTarget.checked)}
+	onchange={(e) => onChange(e.currentTarget.checked, e.currentTarget)}
 />

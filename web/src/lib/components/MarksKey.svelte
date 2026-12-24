@@ -1,17 +1,30 @@
 <!--
 @component
-What the marks of a list mean, in one line under it (E.59 #3).
+What the two marks of use mean, in one line under a list where one of them shows (E.59 #3).
 
-Example: `<MarksKey />`
+Example: `<MarksKey {rows} />`
 -->
 <script lang="ts">
-	import { FULL_USE_PCT, HIGH_USE_PCT } from '#lib/format/units.ts';
+	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import { FULL_USE_PCT, HIGH_USE_PCT, useLevel } from '#lib/format/units.ts';
+
+	interface Props {
+		/** The rows of the list. */
+		rows: readonly Pick<InterfaceListRow, 'current'>[];
+	}
+
+	const { rows }: Props = $props();
+	const marked = $derived(
+		rows.some(({ current: c }) => useLevel(c.in_util.value) || useLevel(c.out_util.value))
+	);
 </script>
 
-<p class="row key" data-testid="marks-key">
-	<span class="t-attention t-family-ink">▲ {HIGH_USE_PCT}% of the capacity or more</span>
-	<span class="t-error t-family-ink">■ {FULL_USE_PCT}% or more</span>
-</p>
+{#if marked}
+	<p class="row key" data-testid="marks-key">
+		<span class="t-attention t-family-ink">▲ {HIGH_USE_PCT}% of the capacity or more</span>
+		<span class="t-error t-family-ink">■ {FULL_USE_PCT}% or more</span>
+	</p>
+{/if}
 
 <style>
 	.key {

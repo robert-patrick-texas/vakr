@@ -7,7 +7,7 @@ device and interface names are plain text (UI-013). Every value is the
 API's `Reading`, so a missing rate says why, never 0. A use from 80% and from 95% has
 a mark, and a small bar stands beside each (E.59 #3, #8). A site has its region's
 path under it, because two sites may share a name (META-015). `graph` adds the last 24
-hours of each row, which the page draws; a kiosk has none.
+hours of each row, which the page draws; a kiosk has no graph.
 
 Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />`
 -->
@@ -21,6 +21,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import Link from './Link.svelte';
+	import MarksKey from './MarksKey.svelte';
 	import PortCell from './PortCell.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
@@ -111,6 +112,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 		{ id: 'age', header: 'Age', cell: age, numeric: true }
 	] satisfies Column<Circuit>[]}
 />
+<MarksKey {rows} />
 
 <style>
 	.small {

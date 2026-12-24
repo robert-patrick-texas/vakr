@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { ORDER_RANGE, orderChange, readNumber } from './order.ts';
+import { ORDER_RANGE, numbersSeen, orderChange, readNumber } from './order.ts';
 
 describe('E.49 #13: a typed number', () => {
 	it('takes 0 to 1,000,000, and an empty box clears it', () => {
@@ -31,6 +31,24 @@ describe('E.49 #12: one change for the page', () => {
 		expect(orderChange({ a: 'x', b: '5' }, { a: null, b: null })).toEqual({
 			body: { b: 5 },
 			invalid: ['a']
+		});
+	});
+});
+
+describe('E.59 #14: the numbers that the page showed', () => {
+	const row = (interface_id: string, display_rank: number | null) =>
+		({ ref: { interface_id }, display_rank }) as Parameters<typeof numbersSeen>[0][number];
+
+	it('notes every row shown, and not only the ones typed in', () => {
+		expect(numbersSeen([row('a', 1), row('b', null)])).toEqual({ a: 1, b: null });
+	});
+
+	it('keeps the first number of a row, whatever a refresh brings', () => {
+		const first = numbersSeen([row('a', 1), row('b', null)]);
+		expect(numbersSeen([row('a', 7), row('b', 2), row('c', 3)], first)).toEqual({
+			a: 1,
+			b: null,
+			c: 3
 		});
 	});
 });

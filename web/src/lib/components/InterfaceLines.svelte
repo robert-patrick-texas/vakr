@@ -19,6 +19,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 	import DeviceName from './DeviceName.svelte';
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
+	import MarksKey from './MarksKey.svelte';
 	import PickAll from './PickAll.svelte';
 	import PortCell from './PortCell.svelte';
 	import UsePercent from './UsePercent.svelte';
@@ -35,10 +36,10 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		keep?: Record<string, string>;
 		/** Selected interface UUIDs, with `onSelect`. */
 		selected?: string[];
-		/** Adds the selection column; called when a row's checkbox changes. */
-		onSelect?: (row: InterfaceListRow, on: boolean) => void;
+		/** Adds the selection column; called with the box when it changes. */
+		onSelect?: (row: InterfaceListRow, on: boolean, box: HTMLInputElement) => void;
 		/** Ticks or clears every row, from the head of the selection column. */
-		onSelectPage?: (on: boolean) => void;
+		onSelectPage?: (on: boolean, box: HTMLInputElement) => void;
 	}
 
 	const {
@@ -62,14 +63,14 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		type="checkbox"
 		aria-label="Select {r.ref.device} {r.ref.name}"
 		checked={selected.includes(r.ref.interface_id)}
-		onchange={(e) => onSelect?.(r, e.currentTarget.checked)}
+		onchange={(e) => onSelect?.(r, e.currentTarget.checked, e.currentTarget)}
 	/>
 {/snippet}
 {#snippet pickAll()}
 	<PickAll
 		keys={rows.map((r) => r.ref.interface_id)}
 		{selected}
-		onChange={(on) => onSelectPage?.(on)}
+		onChange={(on, box) => onSelectPage?.(on, box)}
 	/>
 {/snippet}
 {#snippet device(r: InterfaceListRow)}<DeviceName
@@ -208,6 +209,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		{ id: 'capacity', header: 'Capacity', cell: capacity, numeric: true }
 	] satisfies Column<InterfaceListRow>[]}
 />
+<MarksKey {rows} />
 
 <style>
 	.line {
@@ -216,7 +218,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 	/* The alias has the room that is left, on one line; it is whole in the row that opens. */
 	.alias {
 		display: grid;
-		grid-template-columns: minmax(5rem, 1fr);
+		grid-template-columns: minmax(3.2rem, 1fr);
 	}
 	.alias span {
 		min-width: 0;

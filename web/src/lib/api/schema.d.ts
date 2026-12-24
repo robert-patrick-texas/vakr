@@ -3567,6 +3567,8 @@ export interface components {
             total: number;
             /** Truncated */
             truncated: boolean;
+            /** Unknown */
+            unknown: number | null;
         };
         /**
          * InterfaceListRow
@@ -3605,6 +3607,8 @@ export interface components {
          *         position: Its label.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the view was computed (UTC).
+         *         unknown: When the list keeps the ports of one state: how many interfaces that match
+         *             the other filters read ``Unknown``, so nobody knows their state. Else ``None``.
          */
         InterfaceListView: {
             /** Collector Id */
@@ -3629,6 +3633,8 @@ export interface components {
             total: number;
             /** Truncated */
             truncated: boolean;
+            /** Unknown */
+            unknown: number | null;
         };
         /**
          * InterfaceOut
@@ -3872,7 +3878,8 @@ export interface components {
          * @description Orders of the interface lists; the measured ones are largest first, not known last.
          *
          *     ``attention`` is ``priority`` with the watched ports that are down above it (E.59 #7), and
-         *     ``attention_utilization`` is ``utilization`` with them above it (E.59 #8).
+         *     ``attention_utilization`` is ``utilization`` with them, and with the ports of a device
+         *     that gives no answer, above it (E.59 #8).
          * @enum {string}
          */
         InterfaceSort: "priority" | "attention" | "attention_utilization" | "name" | "traffic" | "traffic_in" | "traffic_out" | "utilization" | "utilization_in" | "utilization_out";

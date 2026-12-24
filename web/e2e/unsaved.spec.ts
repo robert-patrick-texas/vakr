@@ -186,3 +186,31 @@ test('E.58 #18, E.59 #14: a number that is not valid asks too, and a saved order
 	await expect(page).toHaveURL(/\/devices$/);
 	expect(said.asked).toEqual([LEAVE]);
 });
+
+test('E.59 #14: numbers that a person left do not follow to the page of another device', async ({
+	page
+}) => {
+	await signIn(page, OPERATOR);
+	const said = answers(page);
+	const devices = page.getByRole('link', { name: 'Devices', exact: true });
+	const order = page.getByRole('button', { name: /^Order( |$)/ });
+	const open = async (name: string) => {
+		await devices.click();
+		await page.getByRole('link', { name, exact: true }).click();
+		await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+		await settled(page);
+	};
+	await page.goto('/devices');
+	await open('dist1');
+	await open('core1');
+	await order.click();
+	await page.getByLabel('Order of core1 Te1/0/2', { exact: true }).fill('7');
+	await order.click();
+	await expect(order).toHaveText(/Order \(1 not saved\)/);
+	// Two steps back in one go: from one device straight to the other, which is still in memory.
+	said.leave = true;
+	await page.evaluate(() => history.go(-2));
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('dist1');
+	expect(said.asked).toEqual([LEAVE]);
+	await expect(order).toHaveText('Order');
+});

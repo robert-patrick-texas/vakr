@@ -32,7 +32,7 @@ came from a list.
 	import { asChoice, keepChoice, keptChoice } from '#lib/state/choice.ts';
 	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
-	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { completenessNotes, noteOf, pageState } from '#lib/state/page-state.ts';
 	import FigureStrip, { type Figure } from '#lib/components/FigureStrip.svelte';
 	import GraphPanel from '#lib/components/GraphPanel.svelte';
 	import IdentityHistory from '#lib/components/IdentityHistory.svelte';
@@ -96,7 +96,8 @@ came from a list.
 	 */
 	function figures(d: InterfaceDetail): Figure[] {
 		const c = d.current?.current;
-		const none: Reading = { text: '—', value: null, reason: 'no current values', stale: false };
+		const why = d.telemetry.reason ?? 'no current values';
+		const none: Reading = { text: '—', value: null, reason: why, stale: false };
 		const of = (used?: Reading, capacity?: Reading) =>
 			used?.value == null || capacity?.value == null
 				? (used?.reason ?? '')
@@ -117,7 +118,7 @@ came from a list.
 				name: 'Largest use',
 				reading: peak
 					? { text: `${peak.value.toFixed(1)}%`, value: peak.value, reason: null, stale: false }
-					: { ...none, reason: use.data?.reason ?? 'no use in this window' },
+					: { ...none, reason: noteOf(pageState(use), (v) => v.reason ?? 'no use in this window') },
 				note: peak
 					? `${peak.direction}, ${shortTime(peak.at, zone, new Date(d.generated_at))}${
 							peak.bucket ? `, mean of ${peak.bucket / 60} min` : ''
@@ -196,18 +197,18 @@ came from a list.
 				<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={110} />
 			{/if}
 			<GraphPanel interfaceId={id} kind="packets" {params} title="Packets" height={130} />
-		</section>
 
-		<section aria-labelledby="timeline-h">
-			<h3 id="timeline-h">State timeline</h3>
-			<PageStatus state={timelineShown} label="State timeline">
-				{#snippet children(t)}
-					{#if t.available}
-						<StatusTimeline view={t} />
-						{#each t.notes as n (n)}<p class="muted note">{n}</p>{/each}
-					{/if}
-				{/snippet}
-			</PageStatus>
+			<section aria-labelledby="timeline-h">
+				<h3 id="timeline-h">State timeline</h3>
+				<PageStatus state={timelineShown} label="State timeline">
+					{#snippet children(t)}
+						{#if t.available}
+							<StatusTimeline view={t} />
+							{#each t.notes as n (n)}<p class="muted note">{n}</p>{/each}
+						{/if}
+					{/snippet}
+				</PageStatus>
+			</section>
 		</section>
 
 		<div class="parts">

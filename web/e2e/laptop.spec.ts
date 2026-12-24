@@ -15,7 +15,9 @@ import type { Page } from '@playwright/test';
 import {
 	LAPTOPS,
 	allCollectorsWell,
+	downWithLongAlias,
 	expectBand,
+	longFacts,
 	sideways,
 	twoCollectors,
 	type Band
@@ -68,11 +70,49 @@ const PAGES: LaptopPage[] = [
 		bands: [{ what: 'since when it is down', find: at('status-since'), to: 160 }, DELAY]
 	},
 	{
+		name: 'a device that is down, with two collectors',
+		path: () => `/devices/${fixtures().devices['branch3']}`,
+		before: twoCollectors,
+		bands: [DELAY]
+	},
+	{
+		name: 'a device that is down, with two collectors and long facts',
+		path: () => `/devices/${fixtures().devices['branch3']}`,
+		before: async (page) => {
+			await twoCollectors(page);
+			await longFacts(page);
+		},
+		bands: [DELAY]
+	},
+	{
+		name: 'a device with old evidence',
+		path: () => `/devices/${fixtures().devices['branch9']}`,
+		bands: [DELAY]
+	},
+	{
+		name: 'a device with old evidence, two collectors and long facts',
+		path: () => `/devices/${fixtures().devices['branch9']}`,
+		before: async (page) => {
+			await twoCollectors(page);
+			await longFacts(page);
+		},
+		bands: [DELAY]
+	},
+	{
 		name: 'an interface with three graphs',
 		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three`,
 		bands: [
 			{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300 },
 			{ what: 'the use graph', find: graph('utilization'), to: 640 },
+			{ what: 'the errors graph', find: graph('errors'), to: 640 }
+		]
+	},
+	{
+		name: 'an interface that is down, with a long alias and comment',
+		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three`,
+		before: downWithLongAlias,
+		bands: [
+			{ what: 'since when it is down', find: at('port-times'), to: 160 },
 			{ what: 'the errors graph', find: graph('errors'), to: 640 }
 		]
 	},

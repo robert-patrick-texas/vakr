@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { rewrite } from './support.ts';
 
 /** The windows of the owner's two laptops, in CSS pixels: the browser's own bars are off. */
 export const LAPTOPS = [
@@ -73,15 +74,10 @@ export async function expectBand(page: Page, band: Band): Promise<void> {
  * @param page - The page, before it opens.
  */
 export async function allCollectorsWell(page: Page): Promise<void> {
-	await page.route('**/api/v1/**', async (route) => {
-		if (route.request().method() !== 'GET') return route.fallback();
-		const answer = await route.fetch();
-		if (!(answer.headers()['content-type'] ?? '').includes('json'))
-			return route.fulfill({ response: answer });
-		const json = (await answer.json()) as { health?: { collectors?: { state: object }[] } };
+	type Answer = { health?: { collectors?: { state: object }[] } } | null;
+	await rewrite(page, /^\/api\/v1\//, (json: Answer) => {
 		for (const c of json?.health?.collectors ?? [])
 			c.state = { text: 'healthy', value: 'healthy', reason: null, stale: false };
-		return route.fulfill({ response: answer, json });
 	});
 }
 
@@ -93,28 +89,51 @@ interface Told {
 	points: { t: string; value: number | null; low: number | null; high: number | null }[];
 }
 
+/** One collector's entry of a reachability answer, as far as `twoCollectors` changes it. */
+interface Entry {
+	collector_id: string;
+	position: string;
+	median: Told;
+	loss: Told;
+	jitter: Told;
+	probes: { t: string; rtts_us: (number | null)[] }[];
+}
+
+const late = (t: string) => new Date(Date.parse(t) + 7000).toISOString();
+
 /**
- * Give the silent collector `west` the readings of `east`, slower by six tenths and seven seconds
- * later, so that a device has two collectors with data (MPOS-008).
+ * The series of `east`, slower by six tenths and seven seconds later.
+ *
+ * @param series - The series.
+ * @returns The series of `west`.
+ */
+function slower(series: Told): Told {
+	const by = (v: number | null) =>
+		v === null || series.metric === 'loss_pct' ? v : Math.round(v * 1.6);
+	return {
+		...series,
+		label: series.label.replace('east', 'west'),
+		position: 'west',
+		points: series.points.map((p) => ({
+			...p,
+			t: late(p.t),
+			value: by(p.value),
+			low: by(p.low),
+			high: by(p.high)
+		}))
+	};
+}
+
+/**
+ * Give the silent collector `west` the readings of `east`, slower and later, so that a device has
+ * two collectors with data (MPOS-008).
  *
  * @param page - The page, before it opens.
  */
 export async function twoCollectors(page: Page): Promise<void> {
-	const late = (t: string) => new Date(Date.parse(t) + 7000).toISOString();
-	await page.route('**/history/reachability?**', async (route) => {
-		const answer = await route.fetch();
-		const json = await answer.json();
+	await rewrite(page, /\/history\/reachability$/, (json: { positions: Entry[] }) => {
 		const [east, west] = json.positions;
-		const slower = (series: Told): Told => ({
-			...series,
-			label: series.label.replace('east', 'west'),
-			position: 'west',
-			points: series.points.map((p) => {
-				const by = (v: number | null) =>
-					v === null || series.metric === 'loss_pct' ? v : Math.round(v * 1.6);
-				return { ...p, t: late(p.t), value: by(p.value), low: by(p.low), high: by(p.high) };
-			})
-		});
+		if (!east || !west) return;
 		json.positions[1] = {
 			...east,
 			collector_id: west.collector_id,
@@ -122,12 +141,73 @@ export async function twoCollectors(page: Page): Promise<void> {
 			median: slower(east.median),
 			loss: slower(east.loss),
 			jitter: slower(east.jitter),
-			probes: east.probes.map((p: { t: string; rtts_us: (number | null)[] }) => ({
+			probes: east.probes.map((p) => ({
 				...p,
 				t: late(p.t),
-				rtts_us: p.rtts_us.map((r) => (r === null ? null : Math.round(r * 1.6)))
+				rtts_us: p.rtts_us.map((rtt) => (rtt === null ? null : Math.round(rtt * 1.6)))
 			}))
 		};
-		return route.fulfill({ response: answer, json });
+	});
+}
+
+/** A name, tags and a comment as long as real ones are. */
+const LONG = {
+	operator: 'Example Organization of the Western Regions, Network Operations and Field Services',
+	tags: [
+		'billing',
+		'core-routing',
+		'distribution',
+		'internet-edge',
+		'managed-by-partner',
+		'uplink'
+	],
+	comment: 'Rack 2, by the door. Call the site first, then the carrier, and write down the ticket.'
+};
+
+/**
+ * Give a device a long organization, many tags and a long comment.
+ *
+ * @param page - The page, before it opens.
+ */
+export async function longFacts(page: Page): Promise<void> {
+	type Answer = {
+		row: { operator: string; tags: string[] };
+		facts: [string, { text: string; value: string | null }][];
+	};
+	await rewrite(page, /\/devices\/[0-9a-f-]{36}$/, (json: Answer) => {
+		json.row.operator = LONG.operator;
+		json.row.tags = LONG.tags;
+		const comment = json.facts.find(([name]) => name === 'Comment')?.[1];
+		if (comment) Object.assign(comment, { text: LONG.comment, value: LONG.comment });
+	});
+}
+
+/**
+ * Take an interface's link away, and give it a long alias.
+ *
+ * @param page - The page, before it opens.
+ */
+export async function downWithLongAlias(page: Page): Promise<void> {
+	const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+	const none = { text: '—', value: null, stale: false };
+	type Answer = {
+		interface: { if_alias: string; comment: string };
+		current: { current: Record<string, object> };
+	};
+	await rewrite(page, /\/interfaces\/[0-9a-f-]{36}$/, (json: Answer) => {
+		const alias = 'ACME internet, primary path to the western data center, order 0042, see runbook';
+		json.interface.if_alias = `${alias}, shared with the lab`;
+		json.interface.comment = LONG.comment;
+		const now = json.current.current;
+		now['link'] = {
+			word: 'Down',
+			level: 'warning',
+			since: ago(30),
+			last_traffic_at: ago(30),
+			reason: null
+		};
+		now['state'] = { text: 'up/down', value: 'up/down', reason: null, stale: false };
+		for (const key of ['in_rate', 'out_rate', 'in_util', 'out_util', 'in_pps', 'out_pps', 'errors'])
+			now[key] = { ...none, reason: 'interface is not up; traffic is polled only while up/up' };
 	});
 }

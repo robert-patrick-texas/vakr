@@ -14,7 +14,9 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	import type { HardwareView, MissingReason } from '#lib/api/types.ts';
 	import { hardwareQuery, newestRead } from '#lib/query/reads.ts';
 	import HardwareChanges from './HardwareChanges.svelte';
+	import { noteOf, pageState } from '#lib/state/page-state.ts';
 	import OpenPart from './OpenPart.svelte';
+	import PageStatus from './PageStatus.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
 	interface Props {
@@ -64,16 +66,18 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	 * Say in a few words what the part holds, so that nobody opens it to find nothing.
 	 *
 	 * @param v - The answer.
-	 * @returns Such as `1 difference to hirdir`.
+	 * @returns Such as `1 difference to hirdir`; the reason where the device gave no model. "No
+	 * difference" needs a value on both sides.
 	 */
 	function summary(v: HardwareView): string {
 		const n = v.differences.length;
 		if (n > 0)
 			return `${n} ${n === 1 ? 'difference' : 'differences'} to ${v.source ?? 'its source'}`;
+		const reason = why(v.identity.reasons, 'pid') ?? why(v.model.reasons, 'pid') ?? 'not read yet';
 		const model = label(v.model.model_name, v.model.pid) ?? v.identity.pid;
-		return [model ?? 'not read yet', v.source ? `no difference to ${v.source}` : null]
-			.filter(Boolean)
-			.join(', ');
+		const compared = rows(v).some(([, seen, , said]) => seen !== null && said !== null);
+		const same = v.source && compared ? `, no difference to ${v.source}` : '';
+		return `${model ?? `model ${reason}`}${same}`;
 	}
 
 	/**
@@ -138,7 +142,11 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	{/if}
 {/snippet}
 
-{#if hw.data}
+{#if !hw.data}
+	<OpenPart title="Hardware" testid="hardware" note={noteOf(pageState(hw), () => '')}>
+		<PageStatus state={pageState(hw)} label="Hardware">—</PageStatus>
+	</OpenPart>
+{:else}
 	{const v = $derived(hw.data)}
 	<OpenPart title="Hardware" testid="hardware" note={summary(v)}>
 		<div class="table-wrap">

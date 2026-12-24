@@ -3,17 +3,18 @@
 What tells one device from another, and what a person can do with it: the first lines of its page
 (12.4, UI-003, META-020; Appendix E.58 #2, #7, #8).
 
-The first line has the name, the state in words with since when, and the actions. The second has
-the organization, the address, the site and the region as links, the tags and the comment, on one
-line; **All facts** has the whole comment. **Set state** opens its box here. A viewer has the same box
-as **State**, without the choice. A device that is down says when it last answered.
+The first line has the name, the state and the actions. The second starts with since when a device
+is down and when it last answered. Then come the organization, the address, the site and the region
+as links, the tags and the comment, on one line whatever their length; **All facts** has the whole of
+each. **Set state** opens its box here, and what is in the box stays while it is closed. Where there is
+no choice to make, for a viewer and for a retired device, the button reads **State**.
 
 Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(view)} {zone} />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { canAnnotate, canSetState } from '#lib/api/session.svelte.ts';
-	import type { DeviceAnswer } from '#lib/api/types.ts';
+	import type { DeviceAnswer, Reading } from '#lib/api/types.ts';
 	import { downWords, sinceWords, type LastAnswer } from '#lib/format/since.ts';
 	import DeviceState from '#lib/inventory/DeviceState.svelte';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
@@ -40,8 +41,15 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	const sites = createQuery(() => sitesQuery());
 	const siteId = $derived(record.data?.site_id ?? null);
 	const regionId = $derived(sites.data?.items.find((s) => s.id === siteId)?.region?.id ?? null);
-	const comment = $derived(record.data?.comment ?? '');
+	/** From the device's own answer: the record behind the links may fail to load (E.58 #3). */
+	const comment = $derived(
+		String(
+			(detail.facts.find(([name]) => name === 'Comment')?.[1] as Reading | undefined)?.value ?? ''
+		)
+	);
+	const settable = $derived(canSetState() && row.admin_state !== 'retired');
 	let stateOpen = $state(false);
+	let stateSeen = $state(false);
 	const since = $derived.by(() => {
 		const now = new Date(detail.generated_at);
 		// Red is the one colour of a device that gives no answer (12.8).
@@ -54,15 +62,17 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	<div class="first">
 		<h1>{row.name}</h1>
 		<StatusBadge color={row.status.color} icon={row.status.icon} label={row.status.label} />
-		{#if since}<span data-testid="status-since">{since}</span>{/if}
 		<div class="actions">
 			<button
 				type="button"
 				aria-expanded={stateOpen}
 				aria-controls="state-box"
-				onclick={() => (stateOpen = !stateOpen)}
+				onclick={() => {
+					stateOpen = !stateOpen;
+					stateSeen = true;
+				}}
 			>
-				{canSetState() ? 'Set state' : 'State'}
+				{settable ? 'Set state' : 'State'}
 			</button>
 			{#if canSetState()}
 				<button type="button" disabled={rediscovery.busy} onclick={rediscovery.ask}>
@@ -78,9 +88,12 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		</div>
 	</div>
 	<p class="second header-facts" data-testid="device-line">
-		{#if row.operator}<b data-testid="organization">{row.operator}</b>{/if}
-		<span class="mono">{row.address}</span>
-		<span>
+		{#if since}<b class="whole" data-testid="status-since">{since}</b>{/if}
+		{#if row.operator}
+			<b data-testid="organization" title={row.operator}>{row.operator}</b>
+		{/if}
+		<span class="mono whole">{row.address}</span>
+		<span title={[row.site.value, row.region.value].filter(Boolean).join(', ') || null}>
 			{#if siteId}<a href={devicesHref({ site: siteId })}>{row.site.text}</a>{:else}<ReadingText
 					reading={row.site}
 				/>{/if}
@@ -89,7 +102,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 						.region.text}{/if})
 			{/if}
 		</span>
-		<span>
+		<span title={row.tags.join(', ') || null}>
 			tags
 			{#each row.tags as t (t)}<a class="tag" href={devicesHref({ search: t })}>
 					{t}
@@ -98,8 +111,8 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		{#if comment}<span class="comment" title={comment}>comment: {comment}</span>{/if}
 	</p>
 </header>
-<div id="state-box">
-	{#if stateOpen}<DeviceState {deviceId} />{/if}
+<div id="state-box" hidden={!stateOpen}>
+	{#if stateSeen}<DeviceState {deviceId} />{/if}
 </div>
 {#if canSetState()}<RediscoverPanel {rediscovery} line />{/if}
 
@@ -133,12 +146,32 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	.tag {
 		margin-left: 0.3rem;
 	}
-	/* One line of it: a comment holds up to 4,096 characters, and All facts has the whole. */
 	.comment {
-		flex: 1 1 12rem;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		flex-grow: 1;
+	}
+	/* One line where the screen has the room, or a long name in it would push the graphs down.
+	   What does not fit ends in "…", and All facts has the whole. */
+	@media (min-width: 60rem) {
+		.first,
+		.second {
+			flex-wrap: nowrap;
+		}
+		.actions {
+			flex: none;
+			flex-wrap: nowrap;
+		}
+		.second > * {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.second > .whole {
+			flex: none;
+		}
+		/* Inside the line's edge, which would cut an outline around the link. */
+		.second a:focus-visible {
+			outline-offset: -2px;
+		}
 	}
 </style>

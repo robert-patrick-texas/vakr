@@ -44,26 +44,26 @@ Example:
 </script>
 
 {#if state.kind === 'ready'}
-	{#if state.stale}
-		<p class="notice t-message t-attention" role="status" data-state="stale">
-			<strong>Stale:</strong>
-			{state.stale}
-		</p>
-	{/if}
-	{#if state.partial.length > 0}
-		<div
-			class={['notice t-message t-attention', { brief: state.partial.length === 1 }]}
-			role="status"
-			data-state="partial"
-		>
-			<strong>Partial{label ? ` ${label.toLowerCase()}` : ''}:</strong>
-			<!-- One note stays on the line: the notice stands above what the reader came for. -->
-			{#if state.partial.length === 1}
-				{state.partial[0]}
-			{:else}
-				<ul>
-					{#each state.partial as note (note)}<li>{note}</li>{/each}
-				</ul>
+	{#if state.stale || state.partial.length > 0}
+		<!-- Side by side where they fit: they stand above what the reader came for. -->
+		<div class="notes">
+			{#if state.stale}
+				<p class="notice t-message t-attention" role="status" data-state="stale">
+					<strong>Stale:</strong>
+					{state.stale}
+				</p>
+			{/if}
+			{#if state.partial.length > 0}
+				<div class="notice t-message t-attention" role="status" data-state="partial">
+					<strong>Partial{label ? ` ${label.toLowerCase()}` : ''}:</strong>
+					{#if state.partial.length === 1}
+						{state.partial[0]}
+					{:else}
+						<ul>
+							{#each state.partial as note (note)}<li>{note}</li>{/each}
+						</ul>
+					{/if}
+				</div>
 			{/if}
 		</div>
 	{/if}
@@ -89,8 +89,15 @@ Example:
 {/if}
 
 <style>
-	.brief {
-		margin: 0 0 0.3rem;
+	.notes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 0.5rem;
+		margin-bottom: 0.3rem;
+	}
+	.notes > * {
+		flex: 1 1 auto;
+		margin: 0;
 		padding-block: 0.2rem;
 	}
 	ul {

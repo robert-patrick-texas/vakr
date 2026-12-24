@@ -3,7 +3,8 @@
 The delay as steps of colour, one row for each collector, with more colour where it is slower (12.6;
 Appendix E.58 #6).
 
-The key names both ends of the scale in ms. A cell with no reading is hatched. The value under
+The key names both ends of the scale in ms. A cell with no reading is hatched, and one whose polls
+nobody answered is crossed, as on the ping strip above it. The value under
 the page's cursor stands beside the key, in words, so the colour is never the only sign.
 
 Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.window} />`
@@ -14,6 +15,7 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 	import { placeOf, timeSpan } from './plot-area.ts';
 	import { formatValue } from './series.ts';
 	import { SHADES, delayCells, shadeOf, shadeScale, type Cell } from './shades.ts';
+	import StatePatterns from './StatePatterns.svelte';
 	import TimeTrack from './TimeTrack.svelte';
 
 	interface Props {
@@ -37,6 +39,17 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 	const scale = $derived(shadeScale(rows.map((r) => r.cells)));
 
 	/**
+	 * Say what one cell holds.
+	 *
+	 * @param cell - The cell.
+	 * @returns Such as `1.22 ms`, `no answer` or `not measured`.
+	 */
+	function held(cell: Cell | undefined): string {
+		if (cell?.value != null) return formatValue(cell.value, rtt.display);
+		return cell?.unanswered ? 'no answer' : 'not measured';
+	}
+
+	/**
 	 * Say each collector's delay in the cell of a moment.
 	 *
 	 * @param at - Unix seconds.
@@ -45,30 +58,22 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 	function words(at: number): string {
 		return rows
 			.map((r) => {
-				const cell = r.cells.find((c) => at < c.end) ?? r.cells.at(-1);
-				const value = cell?.value == null ? 'not measured' : formatValue(cell.value, rtt.display);
-				return `from ${r.name} ${value}`;
+				return `from ${r.name} ${held(r.cells.find((c) => at < c.end) ?? r.cells.at(-1))}`;
 			})
 			.join('; ');
 	}
 
 	const summary = (cells: Cell[]) => {
 		const own = shadeScale([cells]);
-		return own
-			? `From ${formatValue(own[0], rtt.display)} to ${formatValue(own[1], rtt.display)}`
-			: 'Not measured';
+		if (!own) return cells.some((c) => c.unanswered) ? 'No answer' : 'Not measured';
+		const range = `From ${formatValue(own[0], rtt.display)} to ${formatValue(own[1], rtt.display)}`;
+		return cells.some((c) => c.unanswered) ? `${range}, with no answer in between` : range;
 	};
 
 	$effect(() => cursor?.tell('Delay', words));
 </script>
 
-<svg class="patterns" aria-hidden="true" width="0" height="0">
-	<defs>
-		<pattern {id} width="6" height="6" patternUnits="userSpaceOnUse">
-			<path class="hatch" d="M-1 1L1 -1M0 6L6 0M5 7L7 5" />
-		</pattern>
-	</defs>
-</svg>
+<StatePatterns {id} />
 <div class="shades" data-testid="delay-shades">
 	<p>
 		<span data-testid="shade-now">
@@ -98,7 +103,9 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 				{const x = $derived(placeOf(c.start, span) ?? '0')}
 				<rect
 					class={c.value === null || !scale ? null : `s${shadeOf(c.value, scale)}`}
-					fill={c.value === null ? `url(#${id})` : undefined}
+					fill={c.value === null
+						? `url(#${id}-${c.unanswered ? 'none' : 'unmeasured'})`
+						: undefined}
 					{x}
 					width="{((c.end - c.start) / (span[1] - span[0])) * 100}%"
 					y="0"
@@ -110,9 +117,6 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 </div>
 
 <style>
-	.patterns {
-		position: absolute;
-	}
 	/* The first line is the heading's, as in the other drawings. */
 	.shades {
 		margin-top: -1.5rem;
@@ -141,10 +145,6 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 	}
 	.key svg {
 		vertical-align: -1px;
-	}
-	.hatch {
-		stroke: var(--ink-muted);
-		stroke-width: 1.2;
 	}
 	.s1 {
 		fill: color-mix(in srgb, var(--series-4) 14%, var(--surface));

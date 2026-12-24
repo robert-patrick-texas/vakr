@@ -4,8 +4,10 @@ What tells one interface from another, and what a person can do with it: the fir
 page (12.5, UI-002, E.56; Appendix E.58 #10, #16, #17).
 
 The first line has the device and the name, the port's state, its tiers, its alias, and the
-actions. The second has the carrier, the circuit IDs, the tags and the comment. **Edit** and **Pin** open
-their boxes here. An operator's **Edit** has the comment and the tags alone.
+actions. The second starts with since when a port is down and its last traffic, then the carrier, the
+circuit IDs, the tags and the comment. **Edit** and **Pin** open their boxes here. A closed box keeps
+what was typed in it, and the page asks before it is left with unsaved text (E.58 #18). An operator's
+**Edit** has the comment and the tags alone.
 
 Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 -->
@@ -15,11 +17,13 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	import { canAnnotate, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceDetail, LinkView } from '#lib/api/types.ts';
 	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
+	import { portTimes } from '#lib/format/since.ts';
 	import { TIERS, markerWord } from '#lib/format/tiers.ts';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { deviceHref, interfacesHref } from '#lib/links.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
+	import { noteOf, pageState } from '#lib/state/page-state.ts';
 	import PortState from './PortState.svelte';
 
 	interface Props {
@@ -50,9 +54,22 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		]
 	);
 	const annotation = createQuery(() => annotationQuery(interfaceId));
-	const tags = $derived(annotation.data?.tags ?? []);
+	const tags = $derived(noteOf(pageState(annotation), (a) => a.tags.join(', ') || '—'));
+	const link = $derived(current?.link ?? unread);
+	const times = $derived(portTimes(link, zone, new Date(detail.generated_at)));
 	let open = $state<'edit' | 'pin' | null>(null);
-	const toggle = (box: 'edit' | 'pin') => (open = open === box ? null : box);
+	/** Once opened, a box stays on the page, and closing only hides it. */
+	const seen = $state({ edit: false, pin: false });
+
+	/**
+	 * Open a box, or close it.
+	 *
+	 * @param box - The box.
+	 */
+	function toggle(box: 'edit' | 'pin'): void {
+		open = open === box ? null : box;
+		seen[box] = true;
+	}
 </script>
 
 <header>
@@ -61,9 +78,9 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			<a href={deviceHref(i.device_id)}>{detail.current?.ref.device ?? 'Device'}</a> ›
 			{i.if_name || i.if_descr}
 		</h1>
-		<PortState link={current?.link ?? unread} pair={current?.state ?? null} {zone} />
+		<PortState {link} pair={current?.state ?? null} />
 		{#each marks as m (m)}<span class="mark t-badge">{m}</span>{/each}
-		{#if i.if_alias}<span class="alias">{i.if_alias}</span>{/if}
+		{#if i.if_alias}<span class="alias" title={i.if_alias}>{i.if_alias}</span>{/if}
 		<div class="actions">
 			{#if isAdmin()}
 				<button
@@ -93,7 +110,8 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		</div>
 	</div>
 	<p class="second" data-testid="interface-line">
-		{#if back}<a href={back}>← Back to the list</a>{/if}
+		{#if back}<a class="whole" href={back}>← Back to the list</a>{/if}
+		{#if times}<b data-testid="port-times" title={times}>{times}</b>{/if}
 		{#if i.carrier || i.carrier_circuit_id}
 			<span>
 				{#if i.carrier}<a href={interfacesHref({ carrier: i.carrier })}>{i.carrier}</a>{/if}
@@ -101,13 +119,17 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			</span>
 		{/if}
 		{#if i.enterprise_circuit_id}<span>enterprise ID <b>{i.enterprise_circuit_id}</b></span>{/if}
-		<span>tags {tags.join(', ') || '—'}</span>
+		<span title={tags}>tags {tags}</span>
 		<span class="comment" title={i.comment || null}>comment: {i.comment || '—'}</span>
 	</p>
 </header>
 <div id="interface-box">
-	{#if open === 'edit'}<AnnotationPanel {interfaceId} />{/if}
-	{#if open === 'pin'}<PinToDashboard {interfaceId} />{/if}
+	<div hidden={open !== 'edit'}>
+		{#if seen.edit}<AnnotationPanel {interfaceId} />{/if}
+	</div>
+	<div hidden={open !== 'pin'}>
+		{#if seen.pin}<PinToDashboard {interfaceId} />{/if}
+	</div>
 </div>
 
 <style>
@@ -145,12 +167,38 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		margin: 0.2rem 0 0;
 		font-size: 0.93rem;
 	}
-	/* One line of it: Identity and circuit has the whole. */
 	.comment {
-		flex: 1 1 12rem;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		flex-grow: 1;
+	}
+	/* One line where the screen has the room, or a long alias would push the graphs down. What does
+	   not fit ends in "…", and Identity and circuit has the whole. */
+	@media (min-width: 60rem) {
+		.first,
+		.second {
+			flex-wrap: nowrap;
+		}
+		.actions,
+		.mark {
+			flex: none;
+			flex-wrap: nowrap;
+		}
+		.alias,
+		.second > * {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		/* The alias gives way before the name does. */
+		.alias {
+			flex-shrink: 1000;
+		}
+		.second > .whole {
+			flex: none;
+		}
+		/* Inside the line's edge, which would cut an outline around the link. */
+		.second a:focus-visible {
+			outline-offset: -2px;
+		}
 	}
 </style>

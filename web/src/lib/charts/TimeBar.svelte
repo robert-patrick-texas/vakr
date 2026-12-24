@@ -35,6 +35,7 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 	const index = $derived(at === null ? last : nearest(times, at));
 	const pinned = $derived(cursor?.pinned ?? null);
 	const moment = $derived(times[index]);
+	let slider = $state<HTMLInputElement>();
 
 	$effect(() => {
 		const [first, end] = [times[0], times.at(-1)];
@@ -49,7 +50,16 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 	<RangePicker {range} zone={named} {onChange}>
 		<span class="mark muted" data-testid="moment">{at === null ? 'Newest values' : time}</span>
 		{#if pinned !== null}
-			<button type="button" onclick={() => cursor?.pin(null)}>Now</button>
+			<!-- The button goes with the moment, so the keyboard goes to the slider (UI-011). -->
+			<button
+				type="button"
+				onclick={() => {
+					cursor?.pin(null);
+					slider?.focus();
+				}}
+			>
+				Now
+			</button>
 		{/if}
 		{#if children}<span class="end">{@render children()}</span>{/if}
 	</RangePicker>
@@ -57,6 +67,7 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 		<div class={['slider', { 'loss-axis': lossAxis }]}>
 			<input
 				type="range"
+				bind:this={slider}
 				aria-label="Read values point by point"
 				min="0"
 				max={last}

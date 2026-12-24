@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiFailure, describeFailure, isRetryable, kindOf } from '#lib/api/errors.ts';
 import type { HealthView, Reading } from '#lib/api/types.ts';
-import { completenessNotes, healthNotes, pageState } from './page-state.ts';
+import { completenessNotes, healthNotes, noteOf, pageState } from './page-state.ts';
 
 const ok: Reading = { text: 'ok', value: 'ok', reason: null, stale: false };
 const query = <T>(data: T | undefined, error: unknown = null) => ({
@@ -112,6 +112,18 @@ describe('UI-015, invariant 2: healthNotes and completeness', () => {
 			'Not available: no telemetry.'
 		]);
 		expect(completenessNotes({ truncated: true }, 'list')[0]).toContain('Only part of the list');
+	});
+});
+
+describe('E.58 #3: a few words for one block', () => {
+	const words = (rows: string[]) => (rows.length === 0 ? 'none' : String(rows.length));
+
+	it('says "none" only for a real answer', () => {
+		const failed = new ApiFailure('unavailable', 503, {});
+		expect(noteOf(pageState(query([])), words)).toBe('none');
+		expect(noteOf(pageState(query<string[]>(undefined)), words)).toBe('loading');
+		expect(noteOf(pageState(query<string[]>(undefined, failed)), words)).toBe('could not be read');
+		expect(noteOf(pageState(query(['a'], failed)), words)).toBe('1'); // the last answer stays
 	});
 });
 

@@ -10,6 +10,10 @@
  * - `maintenance`: the record carries that mark, whatever it measured.
  * - `unmeasured`: nothing was stored. This is never "no answer" (invariant 2).
  *
+ * In a long window a point stands for a step of many polls. "Some" then says only that probes were
+ * lost in the step: one poll of it may have had no answer at all. So the words count such steps
+ * and name their length, and never call them "some loss" (`stripWords`).
+ *
  * @example
  * ```ts
  * pingStretches(position.loss, view.window); // [{ state: 'answered', start: …, end: … }]
@@ -122,7 +126,7 @@ export function clock(at: number, zone: string, now: number): string {
 }
 
 /**
- * Say what a strip shows.
+ * Say what a strip of single polls shows.
  *
  * @param stretches - The strip's stretches.
  * @param zone - The display zone.
@@ -151,4 +155,88 @@ export function pingWords(
 	});
 	const more = other.length - named.length;
 	return `${named.join('; ')}${more > 0 ? `; and ${more} earlier` : ''}.`;
+}
+
+/** The words of each state where a point is a step of many polls. */
+export const STEP_WORDS: Record<PingState, string> = { ...PING_WORDS, some: 'lost probes' };
+
+/**
+ * Tell how long the steps of a series are.
+ *
+ * @param loss - The loss series.
+ * @returns Such as `10 min`, or `up to 2 h` where they differ; null when each point is one poll.
+ */
+export function stepText(loss: Series): string | null {
+	const lengths = new Set(loss.resolutions.map((r) => r.bucket_seconds ?? 0));
+	const longest = Math.max(0, ...lengths);
+	if (longest === 0) return null;
+	const text = longest >= 3600 ? `${longest / 3600} h` : `${longest / 60} min`;
+	return lengths.size > 1 ? `up to ${text}` : text;
+}
+
+/** What the words of a strip need to know. */
+export interface StripInput {
+	loss: Series;
+	stretches: readonly Stretch[];
+	zone: string;
+	/** The end of the window, in Unix seconds. */
+	end: number;
+	/** The window ends now, so a stretch that reaches its end still lasts. */
+	live: boolean;
+}
+
+/** The order in which a strip tells of its steps, the worst first. */
+const WORST_FIRST = ['none', 'some', 'unmeasured', 'maintenance'] as const;
+
+/**
+ * Say how many steps of each state a strip has, the worst first.
+ *
+ * @param input - The strip.
+ * @param step - The length of a step, in words.
+ * @param timed - Also give the time of the newest step of each state.
+ * @returns One phrase for each state that occurs, besides "answered".
+ */
+function stepPhrases(input: StripInput, step: string, timed: boolean): string[] {
+	const { loss, stretches, zone, end, live } = input;
+	const within = (state: PingState, at: number) =>
+		stretches.some((s) => s.state === state && at >= s.start && at < s.end);
+	const start = stretches[0]?.start ?? 0;
+	return WORST_FIRST.flatMap((state) => {
+		const times = loss.points
+			.filter((p) => pingState(p) === state)
+			.filter((p) => within(state, Math.max(epoch(p.t), start)));
+		const newest = stretches.findLast((s) => s.state === state);
+		if (!newest) return [];
+		// A step with some loss tells nothing of its end, so only the others can still last.
+		if (live && state !== 'some' && newest === stretches.at(-1))
+			return [`${STEP_WORDS[state]} since ${clock(newest.start, zone, end)}`];
+		const n = Math.max(1, times.length);
+		const when = `${clock(newest.start, zone, end)} to ${clock(newest.end, zone, end)}`;
+		// These two last as long as they last: their time says more than a count of steps.
+		if (state === 'unmeasured' || state === 'maintenance') return [`${STEP_WORDS[state]} ${when}`];
+		const at = timed ? `, the newest ${when}` : '';
+		return [`${STEP_WORDS[state]} in ${n} ${n === 1 ? 'step' : 'steps'} of ${step}${at}`];
+	});
+}
+
+/**
+ * Say what a strip shows, in the words that its points can carry.
+ *
+ * @param input - The strip.
+ * @param whole - Everything, for a screen reader; else the line above the strips.
+ * @returns Such as `No answer 13:50 to 13:52.`, or `Lost probes in 3 steps of 10 min.`
+ */
+export function stripWords(input: StripInput, whole: boolean): string {
+	const { loss, stretches, zone, end, live } = input;
+	const step = stepText(loss);
+	const plain = pingWords(stretches, zone, end, whole ? 5 : 1, live);
+	if (step === null || !stretches.some((s) => s.state !== 'answered')) return plain;
+	if (stretches.every((s) => s.state === 'unmeasured')) return plain;
+	const [first = '', ...rest] = stepPhrases(input, step, whole);
+	// The line has room for lost probes beside no answer, and says the length of a step once.
+	const again = (phrase: string) =>
+		first.endsWith(` of ${step}`) ? phrase.replace(` of ${step}`, '') : phrase;
+	const more = whole ? rest : rest.filter((r) => r.startsWith(STEP_WORDS.some)).map(again);
+	const text = [first, ...more].join('; ');
+	return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }

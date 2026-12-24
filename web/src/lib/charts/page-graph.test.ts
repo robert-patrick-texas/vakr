@@ -58,10 +58,16 @@ describe('E.58 #13: one cursor for a page', () => {
 });
 
 describe('E.58 #6: steps of colour', () => {
-	const row = (values: (number | null)[]) =>
-		({
-			median: { points: values.map((value, i) => ({ t: T(i * 10), value, flags: [] })) }
-		}) as unknown as PositionLatency;
+	const points = (values: (number | null)[], from: number) => ({
+		resolutions: [],
+		points: values.map((value, i) => ({ t: T(from + i * 10), value, flags: [] }))
+	});
+	// The loss of a poll that has a median is 0; one without was never made.
+	const row = (
+		values: (number | null)[],
+		loss: (number | null)[] = values.map((v) => (v === null ? null : 0)),
+		from = 0
+	) => ({ median: points(values, from), loss: points(loss, from) }) as unknown as PositionLatency;
 	const MS = { base: 'us', display: 'ms', divisor: 1000 };
 
 	it('has no value where nothing was measured, never a low one', () => {
@@ -69,6 +75,26 @@ describe('E.58 #6: steps of colour', () => {
 		expect(cells.map((c) => c.value)).toEqual([1, null, 3]);
 		expect(shadeScale([cells])).toEqual([1, 3]);
 		expect(shadeScale([delayCells(row([null]), MS, [0, 10])])).toBeNull();
+	});
+
+	it('tells polls that nobody answered from polls that were never made (invariant 2)', () => {
+		const cells = delayCells(row([1000, null, null], [0, 100, null]), MS, [0, 30]);
+		expect(cells.map((c) => [c.value, c.unanswered])).toEqual([
+			[1, false],
+			[null, true],
+			[null, false]
+		]);
+	});
+
+	it('shows no hole where a cell and a poll only start apart, and shows a real one', () => {
+		// Six polls from second 7 on, ten seconds apart, in a window that ends 2 s after the last.
+		const six = [1000, 1000, 1000, 1000, 1000, 1000];
+		const steady = delayCells(row(six, undefined, 7), MS, [0, 59]);
+		expect(steady.map((c) => c.value)).toEqual([1, 1, 1, 1, 1, 1]);
+		// The same with 40 s after the last poll: it speaks until the next one is overdue.
+		const stopped = delayCells(row(six, undefined, 7), MS, [0, 97]);
+		expect(stopped.map((c) => c.value)).toEqual([1, 1, 1, 1, 1, null]);
+		expect(stopped.some((c) => c.unanswered)).toBe(false);
 	});
 
 	it('runs from the lowest to the highest value', () => {

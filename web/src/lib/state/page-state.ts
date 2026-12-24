@@ -102,6 +102,20 @@ export function pageState<T>(query: QueryLike<T>, rules: StateRules<T> = {}): Pa
 }
 
 /**
+ * Say in a few words what one block holds, where there is no room for its whole state (UI-014).
+ *
+ * "None" is an answer, so only a real answer may say it (Appendix E.58 #3).
+ *
+ * @param state - The block's state.
+ * @param words - Words for the answer.
+ * @returns The words; `loading` until the answer is there, `could not be read` when it failed.
+ */
+export function noteOf<T>(state: PageState<T>, words: (data: T) => string): string {
+	if (state.kind === 'ready') return words(state.data);
+	return state.kind === 'loading' ? 'loading' : 'could not be read';
+}
+
+/**
  * Turn the API's health of its stores and collectors into partial notes (UI-014, UI-015).
  *
  * @param health - `health` of a list or detail answer.

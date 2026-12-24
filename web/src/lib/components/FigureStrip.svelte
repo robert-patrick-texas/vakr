@@ -41,8 +41,9 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 		<div data-figure={f.name}>
 			<dt>{f.name}</dt>
 			<dd class={['value', { faint: missing(f) || f.reading.stale }]}>{f.reading.text}</dd>
+			{const words = $derived(missing(f) && f.reading.reason ? f.reading.reason : (f.note ?? ''))}
 			<dd class="note">
-				{missing(f) && f.reading.reason ? f.reading.reason : (f.note ?? '')}
+				<span class="words" title={words || null}>{words}</span>
 				{@render mark?.(f.name)}
 			</dd>
 		</div>
@@ -82,5 +83,18 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 	}
 	.faint {
 		color: var(--ink-muted);
+	}
+	.words {
+		display: block;
+		min-height: 1.3em;
+	}
+	/* One line where the figures stand beside each other: a long reason would push the graphs down.
+	   The part with all facts has the whole of it. */
+	@media (min-width: 60rem) {
+		.words {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 </style>

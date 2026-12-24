@@ -15,7 +15,7 @@ Example: `<AnnotationFacts interfaceId={id} />`
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { tierSource } from '#lib/format/tiers.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
-	import { pageState } from '#lib/state/page-state.ts';
+	import { noteOf, pageState } from '#lib/state/page-state.ts';
 	import SourceLink from './SourceLink.svelte';
 
 	interface Props {
@@ -24,7 +24,7 @@ Example: `<AnnotationFacts interfaceId={id} />`
 
 	const { interfaceId }: Props = $props();
 	const query = createQuery(() => annotationQuery(interfaceId));
-	const note = $derived(query.data ? tierSource(query.data) : null);
+	const note = $derived(noteOf(pageState(query), tierSource));
 </script>
 
 <OpenPart title="Classification" {note}>

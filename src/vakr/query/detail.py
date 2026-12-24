@@ -26,7 +26,7 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
-from vakr.domain.enums import AdminState, InterfaceLifecycle
+from vakr.domain.enums import AdminState, Freshness, InterfaceLifecycle
 from vakr.domain.errors import StorageError
 from vakr.domain.hardware import SystemGroup
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
@@ -36,7 +36,7 @@ from vakr.domain.state import CurrentInterfaceState
 from vakr.ports.metadata import InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.evidence import Judgement
-from vakr.query.labels import SNMP_NOT_POLLED
+from vakr.query.labels import SNMP_NOT_POLLED, mark_stale
 from vakr.query.snapshot import Inventory, pages
 from vakr.query.system_facts import read_system, system_facts
 from vakr.query.text import milliseconds
@@ -180,7 +180,7 @@ def _snmp_facts(j: Judgement) -> list[tuple[str, Reading]]:
     if not j.snmp_polled:
         return [("SNMP requests", missing(SNMP_NOT_POLLED))]
     if o is None:
-        return [("SNMP requests", missing("the latest poll made no SNMP request"))]
+        return [("SNMP requests", missing("not asked in the last poll"))]
     text = (
         f"{o.request_count} sent, {o.response_count} answered, "
         f"{o.timeout_count} timed out, {o.retry_count} retries, {o.elapsed_ms} ms"
@@ -249,6 +249,10 @@ def facts(
         interval += f" effective, {poll.configured_interval_s} s configured"
     tags = Reading(", ".join(row.tags), len(row.tags)) if row.tags else missing("no tags")
     comment = Reading(device.comment, device.comment) if device.comment else missing("none")
+    # As in the row: a value from old evidence says that it is old (TIME-006).
+    stale = j.freshness is Freshness.STALE
+    measured = [(label, mark_stale(value, stale)) for label, value in _icmp_facts(j)]
+    asked = [(label, mark_stale(value, stale)) for label, value in _snmp_facts(j)]
     return (
         ("Status", Reading(f"{row.status.icon} {row.status.label}", row.status.label)),
         ("Poll address", Reading(device.poll_address + family, device.poll_address)),
@@ -264,9 +268,9 @@ def facts(
         ("Freshness", row.freshness),
         ("Observation age", row.age),
         ("ICMP", row.icmp),
-        *_icmp_facts(j),
+        *measured,
         ("SNMP", row.snmp),
-        *_snmp_facts(j),
+        *asked,
         ("sysUpTime", row.uptime),
         ("Interfaces (active/total)", row.interfaces),
         *system_facts(system),

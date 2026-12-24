@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { LatencyView } from '#lib/api/types.ts';
-import { downWords, lastAnswer, sinceWords } from './since.ts';
+import { downWords, lastAnswer, portTimes, sinceWords } from './since.ts';
 
 const NOW = new Date('2026-12-24T16:00:00Z');
 const ZONE = 'America/Chicago';
@@ -67,5 +67,22 @@ describe('E.58 #7: since when', () => {
 		expect(downWords(null, null, ZONE, NOW)).toBe(
 			'since when is not known; no answer in the window shown'
 		);
+	});
+});
+
+describe('E.58 #16: what is known of a port that is not up', () => {
+	const down = {
+		word: 'Down',
+		level: 'error',
+		since: '2026-12-24T15:18:00Z',
+		last_traffic_at: '2026-12-24T15:17:00Z',
+		reason: null
+	} as const;
+
+	it('says since when and the last traffic, or the reason why one is not known', () => {
+		expect(portTimes(down, ZONE, NOW)).toBe('since 09:18, 42 min; last traffic 09:17');
+		const quiet = { ...down, since: null, last_traffic_at: null, reason: 'last traffic not known' };
+		expect(portTimes(quiet, ZONE, NOW)).toBe('last traffic not known');
+		expect(portTimes({ ...down, word: 'Up', level: 'good' }, ZONE, NOW)).toBeNull();
 	});
 });

@@ -90,7 +90,10 @@ Example: `<StatusTimeline view={timeline} />`
 	 * @returns Such as `admin up, oper down since 09:41`.
 	 */
 	function words(at: number): string {
-		const now = view.segments.find((s) => at >= epoch(s.start) && at < epoch(s.end));
+		// The timeline holds 7 days at most, and the graphs above it may hold more (E.28).
+		if (at < span[0]) return `not in the timeline, which starts ${clock(span[0], zone, span[1])}`;
+		const now =
+			view.segments.find((s) => at >= epoch(s.start) && at < epoch(s.end)) ?? view.segments.at(-1);
 		if (!now) return 'no data';
 		const since = clock(epoch(now.start), zone, span[1]);
 		return `admin ${now.admin ?? 'no data'}, oper ${now.oper ?? 'no data'} since ${since}`;

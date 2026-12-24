@@ -108,7 +108,7 @@ def snmp_reading(j: Judgement) -> Reading:
     if o is None or o.state is SnmpState.UNKNOWN:
         if _collector_unknown(j):
             return Reading("unknown (collector)", None, f"collector {j.collector.value}")
-        return missing("the latest poll made no SNMP request")
+        return missing("not asked in the last poll")
     return Reading(SNMP_WORDS[o.state], o.state.value)
 
 
@@ -126,7 +126,7 @@ def uptime_reading(j: Judgement) -> Reading:
     """
     o = j.snmp
     if o is None or o.sys_uptime_ticks is None:
-        return missing("sysUpTime not read in the latest poll")
+        return missing("not read in the last poll")
     text = uptime_text(o.sys_uptime_ticks)
     if o.uptime_continuity is UptimeContinuity.RESET_DETECTED:
         text = f"{text} (restarted)"

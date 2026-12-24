@@ -22,7 +22,9 @@ Example: `<DeviceState deviceId={id} />`
 	import type { BulkOut, DeviceRecordOut } from '#lib/api/types.ts';
 	import { canSetState } from '#lib/api/session.svelte.ts';
 	import { deviceRecordQuery } from '#lib/query/reads-inventory.ts';
+	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { ADMIN_STATE_LABELS } from '#lib/state/filters.ts';
+	import { pageState } from '#lib/state/page-state.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
 
 	interface Props {
@@ -82,50 +84,51 @@ Example: `<DeviceState deviceId={id} />`
 	}));
 </script>
 
-{#if record.data}
-	{const r = $derived(record.data)}
-	<section class="card t-panel box" aria-labelledby="device-state-h">
-		<h2 id="device-state-h">State</h2>
-		<dl class="facts">
-			<dt>Counts</dt>
-			<dd data-testid="state-in-force">{inForce(r)}</dd>
-			<dt>vakr</dt>
-			<dd data-testid="state-own">{ADMIN_STATE_LABELS[r.own_admin_state]}</dd>
-			{#if r.source_admin_state}
-				<dt>{sourceName(r)}</dt>
-				<dd data-testid="state-source">{ADMIN_STATE_LABELS[r.source_admin_state]}</dd>
+<section class="card t-panel box" aria-labelledby="device-state-h">
+	<h2 id="device-state-h">State</h2>
+	<PageStatus state={pageState(record)} label="State">
+		{#snippet children(r)}
+			<dl class="facts">
+				<dt>Counts</dt>
+				<dd data-testid="state-in-force">{inForce(r)}</dd>
+				<dt>vakr</dt>
+				<dd data-testid="state-own">{ADMIN_STATE_LABELS[r.own_admin_state]}</dd>
+				{#if r.source_admin_state}
+					<dt>{sourceName(r)}</dt>
+					<dd data-testid="state-source">{ADMIN_STATE_LABELS[r.source_admin_state]}</dd>
+				{/if}
+			</dl>
+			{#if canSetState() && r.admin_state !== 'retired'}
+				<form
+					class="row"
+					onsubmit={(e) => {
+						e.preventDefault();
+						if (chosen) setState.mutate(chosen);
+					}}
+				>
+					<label>
+						vakr state
+						<select bind:value={chosen} aria-describedby="device-state-note">
+							<option value="" disabled>Choose a state</option>
+							{#each STATE_CHOICES as [value, label] (value)}<option {value}>{label}</option>{/each}
+						</select>
+					</label>
+					<button type="submit" disabled={!chosen || setState.isPending}>Save state</button>
+				</form>
+				<p id="device-state-note" class="muted note">
+					The stricter of the two counts. Ping polls ICMP alone.
+				</p>
 			{/if}
-		</dl>
-		{#if canSetState() && r.admin_state !== 'retired'}
-			<form
-				class="row"
-				onsubmit={(e) => {
-					e.preventDefault();
-					if (chosen) setState.mutate(chosen);
-				}}
-			>
-				<label>
-					vakr state
-					<select bind:value={chosen} aria-describedby="device-state-note">
-						<option value="" disabled>Choose a state</option>
-						{#each STATE_CHOICES as [value, label] (value)}<option {value}>{label}</option>{/each}
-					</select>
-				</label>
-				<button type="submit" disabled={!chosen || setState.isPending}>Save state</button>
-			</form>
-			<p id="device-state-note" class="muted note">
-				The stricter of the two counts. Ping polls ICMP alone.
-			</p>
-		{/if}
-		<p id="device-state-status" role="status" tabindex="-1">{outcome ?? ''}</p>
-		{#if refused}
-			<div id="device-state-refused" class="notice t-message t-error" role="alert" tabindex="-1">
-				<strong>Not saved.</strong>
-				{refused}
-			</div>
-		{/if}
-	</section>
-{/if}
+			<p id="device-state-status" role="status" tabindex="-1">{outcome ?? ''}</p>
+			{#if refused}
+				<div id="device-state-refused" class="notice t-message t-error" role="alert" tabindex="-1">
+					<strong>Not saved.</strong>
+					{refused}
+				</div>
+			{/if}
+		{/snippet}
+	</PageStatus>
+</section>
 
 <style>
 	.box {

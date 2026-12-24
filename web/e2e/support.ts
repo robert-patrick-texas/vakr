@@ -227,3 +227,42 @@ export async function openEveryPart(page: Page): Promise<void> {
 		for (const part of document.querySelectorAll('details')) part.open = true;
 	});
 }
+
+/** A change of the answers of some addresses. */
+interface Rewrite {
+	path: RegExp;
+	change: (json: never) => void;
+}
+
+const rewrites = new WeakMap<Page, Rewrite[]>();
+
+/**
+ * Change JSON answers of the API on their way to the page, for a case that the seed does not have.
+ *
+ * Several changes of one answer apply in the order in which they were asked for.
+ *
+ * @param page - The page, before it asks.
+ * @param path - The paths whose answers change.
+ * @param change - Changes the body in place.
+ */
+export async function rewrite(
+	page: Page,
+	path: RegExp,
+	change: (json: never) => void
+): Promise<void> {
+	const all = rewrites.get(page) ?? [];
+	all.push({ path, change });
+	if (all.length > 1) return; // its route is there already
+	rewrites.set(page, all);
+	await page.route('**/api/v1/**', async (route) => {
+		const at = new URL(route.request().url()).pathname;
+		const mine = all.filter((r) => r.path.test(at));
+		if (route.request().method() !== 'GET' || mine.length === 0) return route.fallback();
+		const response = await route.fetch();
+		if (!(response.headers()['content-type'] ?? '').includes('json'))
+			return route.fulfill({ response });
+		const json = (await response.json()) as never;
+		for (const { change: apply } of mine) apply(json);
+		return route.fulfill({ response, json });
+	});
+}

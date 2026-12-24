@@ -1,0 +1,125 @@
+/**
+ * Typed text is not lost without a word (UI-011, DB-003; Appendix E.58 #18): a closed box keeps
+ * its form, and a page with unsaved text asks before it is left.
+ *
+ * @packageDocumentation
+ */
+import type { Page } from '@playwright/test';
+import { change, make } from './edit-support.ts';
+import { adminCsrf } from './kiosk-support.ts';
+import { expect, fixtures, openForm, settled, signIn, test } from './support.ts';
+
+const LEAVE = 'Leave this page? What you typed is not saved.';
+
+/**
+ * Answer the page's questions, and note them.
+ *
+ * @param page - The page.
+ * @returns The questions so far, and how to answer the next ones; at first with "stay".
+ */
+function answers(page: Page): { asked: string[]; leave: boolean } {
+	const state = { asked: [] as string[], leave: false };
+	page.on('dialog', async (dialog) => {
+		state.asked.push(dialog.type() === 'beforeunload' ? 'the browser' : dialog.message());
+		await (state.leave ? dialog.accept() : dialog.dismiss());
+	});
+	return state;
+}
+
+test('E.58 #18: an interface keeps what was typed while its boxes open and close', async ({
+	page,
+	request
+}) => {
+	await signIn(page);
+	const id = fixtures().interfaces['access2/Gi1/0/1'];
+	await page.goto(`/interfaces/${id}`);
+	await settled(page);
+	await openForm(page);
+	const comment = page.getByLabel('Comment', { exact: true });
+	const edit = page.getByRole('button', { name: 'Edit', exact: true });
+	const pin = page.getByRole('button', { name: 'Pin to a dashboard' });
+	await comment.fill('typed and not saved');
+	await edit.click();
+	await expect(comment).toBeHidden();
+	await edit.click();
+	await expect(comment).toHaveValue('typed and not saved');
+	await pin.click();
+	await expect(comment).toBeHidden();
+	await expect(page.getByRole('heading', { name: 'Pin to dashboard' })).toBeVisible();
+	await edit.click();
+	await expect(comment).toHaveValue('typed and not saved');
+	// Someone else saves, so the save is refused; the text survives that and another close.
+	const csrf = await adminCsrf(request);
+	const path = `interfaces/${id}/annotation`;
+	const { version } = await (await request.get(`/api/v1/${path}`)).json();
+	await change(request, csrf, path, { version, tags: ['e2e-unsaved'] });
+	await page.getByRole('button', { name: 'Save annotation' }).click();
+	await expect(page.getByRole('alert')).toContainText('Someone changed this interface');
+	await edit.click();
+	await edit.click();
+	await expect(comment).toHaveValue('typed and not saved');
+	await change(request, csrf, path, { version: version + 1, tags: [] });
+});
+
+test('E.58 #18: an interface with unsaved text asks before it is left, and only then', async ({
+	page
+}) => {
+	await signIn(page);
+	const said = answers(page);
+	await page.goto(`/interfaces/${fixtures().interfaces['access2/Gi1/0/2']}`);
+	await settled(page);
+	await openForm(page);
+	const comment = page.getByLabel('Comment', { exact: true });
+	const devices = page.getByRole('link', { name: 'Devices', exact: true });
+	await comment.pressSequentially('typed');
+	// Another range or view keeps the page, and the form with it.
+	await page.getByRole('button', { name: '6h', exact: true }).click();
+	await expect(page).toHaveURL(/range=6h/);
+	await page.getByRole('button', { name: 'One graph' }).click();
+	await expect(comment).toHaveValue('typed');
+	expect(said.asked).toEqual([]);
+	await devices.click();
+	await expect.poll(() => said.asked).toEqual([LEAVE]);
+	await expect(comment).toHaveValue('typed'); // the answer was to stay
+	await page.evaluate(() => location.reload());
+	await expect.poll(() => said.asked).toEqual([LEAVE, 'the browser']);
+	await expect(comment).toHaveValue('typed');
+	said.leave = true;
+	await devices.click();
+	await expect(page).toHaveURL(/\/devices$/);
+	expect(said.asked).toEqual([LEAVE, 'the browser', LEAVE]);
+});
+
+test('E.58 #18: text that was changed back or saved asks nothing', async ({ page, request }) => {
+	const csrf = await adminCsrf(request);
+	const device = await make(request, csrf, 'devices', { address: '192.0.2.234' });
+	await signIn(page);
+	const said = answers(page);
+	const back = page.getByRole('link', { name: '← Back to the device' });
+	const comment = page.getByLabel('Comment', { exact: true });
+	const open = async () => {
+		await page.goto(`/devices/${device.id}/edit`);
+		await settled(page);
+	};
+	await open();
+	await comment.fill('typed');
+	await back.click();
+	await expect.poll(() => said.asked).toEqual([LEAVE]);
+	await expect(page).toHaveURL(/\/edit$/);
+	await comment.fill('');
+	await back.click();
+	await expect(page).toHaveURL(new RegExp(`/devices/${device.id}$`));
+	await open();
+	await comment.fill('saved');
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByTestId('device-saved')).toContainText('comment changed');
+	await back.click();
+	await expect(page).toHaveURL(new RegExp(`/devices/${device.id}$`));
+	// A retirement takes the page to the device by itself: the text has nothing to go to.
+	await open();
+	await comment.fill('typed again');
+	await page.getByRole('button', { name: 'Retire device' }).click();
+	await page.getByRole('button', { name: /^Yes, retire/ }).click();
+	await expect(page).toHaveURL(new RegExp(`/devices/${device.id}$`));
+	expect(said.asked).toEqual([LEAVE]);
+});

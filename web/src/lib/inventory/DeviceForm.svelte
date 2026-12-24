@@ -23,6 +23,7 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import { showSaved } from '#lib/query/records.ts';
+	import { changed, guardUnsaved } from '#lib/state/unsaved.ts';
 	import {
 		DEVICE_FIELDS,
 		deviceDraft,
@@ -52,6 +53,14 @@ Example: `<DeviceForm record={null} />` (add) or `<DeviceForm {record} onReload=
 	const current = record;
 	const before = current ? deviceDraft(current) : emptyDevice();
 	let draft = $state({ ...before });
+	if (current) {
+		// After a retirement the page goes to the device by itself, and there is nothing to save.
+		const retired = deviceHref(current.id);
+		guardUnsaved(
+			() => changed(draft, before),
+			(going) => going.type === 'goto' && going.to?.url.pathname === retired
+		);
+	}
 	let refusal = $state<Refusal | null>(null);
 	let summary: HTMLElement | null = $state(null);
 	const client = useQueryClient();

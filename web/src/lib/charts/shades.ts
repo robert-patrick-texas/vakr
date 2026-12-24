@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+import { stepOf } from './ping.ts';
 import { epoch } from './series.ts';
 import type { PositionLatency, Unit } from '#lib/api/types.ts';
 
@@ -21,10 +22,39 @@ export interface Cell {
 	end: number;
 	/** The mean of its medians in the display unit; null with none. */
 	value: number | null;
+	/** Polls were made here and none was answered. With no value and false, nothing was measured. */
+	unanswered: boolean;
+}
+
+/** One poll, or one bucket of polls. */
+interface Sample {
+	at: number;
+	/** Probes were sent. */
+	polled: boolean;
+	/** In the display unit; null when nothing answered or nothing was measured. */
+	median: number | null;
+}
+
+/**
+ * What the samples of one cell come to.
+ *
+ * @param samples - The samples; none for a cell that nothing speaks for.
+ * @returns The mean of the medians, and whether there were polls that nobody answered.
+ */
+function summed(samples: readonly Sample[]): Pick<Cell, 'value' | 'unanswered'> {
+	const medians = samples.flatMap((s) => (s.median === null ? [] : [s.median]));
+	if (medians.length > 0)
+		return { value: medians.reduce((a, b) => a + b, 0) / medians.length, unanswered: false };
+	// The loss tells a poll that nothing answered from a poll that was never made.
+	return { value: null, unanswered: samples.some((s) => s.polled) };
 }
 
 /**
  * Divide the window into cells and give each the mean of its medians.
+ *
+ * A cell and a poll seldom start together, so a cell may hold no sample though none is missing.
+ * The sample before it speaks for it then, as it does on the ping strip, until the next one is
+ * overdue.
  *
  * @param position - The collector's entry.
  * @param rtt - The RTT unit.
@@ -36,21 +66,24 @@ export function delayCells(
 	rtt: Unit,
 	span: readonly [number, number]
 ): Cell[] {
-	const points = position.median.points;
-	const count = Math.max(1, Math.min(MAX_CELLS, points.length));
+	const medians = new Map(position.median.points.map((p) => [epoch(p.t), p.value]));
+	const samples = position.loss.points.map((p): Sample => {
+		const at = epoch(p.t);
+		const median = medians.get(at) ?? null;
+		return { at, polled: p.value !== null, median: median === null ? null : median / rtt.divisor };
+	});
+	const overdue = stepOf(position.loss) * 1.5;
+	const count = Math.max(1, Math.min(MAX_CELLS, samples.length));
 	const width = (span[1] - span[0]) / count;
-	const sums = Array.from({ length: count }, () => ({ sum: 0, n: 0 }));
-	for (const p of points) {
-		const cell = sums[Math.min(count - 1, Math.floor((epoch(p.t) - span[0]) / width))];
-		if (p.value === null || !cell) continue;
-		cell.sum += p.value / rtt.divisor;
-		cell.n += 1;
-	}
-	return sums.map(({ sum, n }, i) => ({
-		start: span[0] + i * width,
-		end: span[0] + (i + 1) * width,
-		value: n === 0 ? null : sum / n
-	}));
+	return Array.from({ length: count }, (_, i): Cell => {
+		const [start, end] = [span[0] + i * width, span[0] + (i + 1) * width];
+		const inside = samples.filter((s) => s.at >= start && s.at < end);
+		const before = samples.findLast((s) => s.at < start && start - s.at < overdue);
+		// The window starts between two polls, so the first one speaks for the moments before it.
+		const first = samples.find((s) => s.at >= end && s.at - span[0] < overdue);
+		const near = before ?? first;
+		return { start, end, ...summed(inside.length > 0 || !near ? inside : [near]) };
+	});
 }
 
 /**

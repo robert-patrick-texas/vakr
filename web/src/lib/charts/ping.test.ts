@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Series, WindowView } from '#lib/api/types.ts';
-import { pingState, pingStretches, pingWords, stepOf } from './ping.ts';
+import { pingState, pingStretches, pingWords, stepOf, stepText, stripWords } from './ping.ts';
 
 const T = (minute: number) => new Date(Date.UTC(2026, 9, 20, 12, minute)).toISOString();
 const S = (minute: number) => Date.parse(T(minute)) / 1000;
@@ -111,5 +111,74 @@ describe('E.58 #4: the words of a ping strip', () => {
 	it('says that all is well, and that nothing is known, in other words', () => {
 		expect(words(Array<number>(10).fill(0))).toBe('Every poll answered.');
 		expect(words(Array<null>(10).fill(null))).toBe('Not measured in this window.');
+	});
+});
+
+/**
+ * The words of a strip whose points are steps of one minute, each of many polls.
+ *
+ * @param values - Loss in percent of each step.
+ * @param whole - The words for a screen reader, and not the line above the strips.
+ * @param live - The window ends now.
+ * @returns The words.
+ */
+function stepsOf(values: (number | null)[], whole = false, live = true): string {
+	const series = loss(values, 0, 60);
+	const stretches = pingStretches(series, HOUR);
+	return stripWords({ loss: series, stretches, zone: 'UTC', end: S(10), live }, whole);
+}
+
+describe('E.58 #4: a step of many polls never says more than it knows', () => {
+	it('counts the steps and names their length, and never says "some loss"', () => {
+		expect(stepsOf([0, 20, 0, 40, 50, 0, 0, 0, 0, 0])).toBe('Lost probes in 3 steps of 1 min.');
+		expect(stepsOf([0, 20, 0, 40, 50, 0, 0, 0, 0, 0], true)).toBe(
+			'Lost probes in 3 steps of 1 min, the newest 12:03 to 12:05.'
+		);
+		expect(stepsOf([0, 0, 0, 0, 50, 0, 0, 0, 0, 0])).toBe('Lost probes in 1 step of 1 min.');
+	});
+
+	it('puts steps with no answer first, and says since when one lasts', () => {
+		expect(stepsOf([0, 20, 0, 100, 0, 50, 0, 0, 0, 0])).toBe(
+			'No answer in 1 step of 1 min; lost probes in 2 steps.'
+		);
+		expect(stepsOf([0, 20, 0, 0, 0, 0, 0, 0, 100, 100])).toBe(
+			'No answer since 12:08; lost probes in 1 step of 1 min.'
+		);
+		expect(stepsOf([0, 0, 0, 0, 0, 0, 0, 0, 100, 100], false, false)).toBe(
+			'No answer in 2 steps of 1 min.' // the window ended long ago
+		);
+	});
+
+	it('gives a time and no count for what was not measured, and leaves it out of the line', () => {
+		const values = [null, null, null, 0, 0, 0, 0, 0, 100, 100];
+		expect(stepsOf(values)).toBe('No answer since 12:08.');
+		expect(stepsOf(values, true)).toBe('No answer since 12:08; not measured 12:00 to 12:03.');
+		expect(stepsOf([0, 0, null, null, 0, 0, 0, 0, 0, 0])).toBe('Not measured 12:02 to 12:04.');
+	});
+
+	it('keeps "all well" and "nothing known" as they are', () => {
+		expect(stepsOf(Array<number>(10).fill(0))).toBe('Every poll answered.');
+		expect(stepsOf(Array<null>(10).fill(null))).toBe('Not measured in this window.');
+	});
+});
+
+describe('E.58 #4: the length of a step', () => {
+	it('is the longest where they differ, and none for single polls', () => {
+		const of = (...buckets: (number | null)[]) =>
+			stepText({
+				...loss([0]),
+				resolutions: buckets.map((bucket_seconds) => ({
+					source: 'native',
+					start: T(0),
+					end: T(1),
+					bucket_seconds
+				}))
+			});
+		expect([of(null), of(600), of(7200), of(900, null)]).toEqual([
+			null,
+			'10 min',
+			'2 h',
+			'up to 15 min'
+		]);
 	});
 });

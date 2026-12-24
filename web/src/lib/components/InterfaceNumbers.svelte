@@ -13,6 +13,7 @@ Example: `<InterfaceNumbers interfaceId={id} params={{ range: '24h' }} graphs={G
 	import GraphDetails, { type GraphNumbers } from '#lib/charts/GraphDetails.svelte';
 	import { interfaceExportHref } from '#lib/links.ts';
 	import { interfaceGraphQuery, type GraphParams } from '#lib/query/reads-history.ts';
+	import { noteOf, pageState } from '#lib/state/page-state.ts';
 
 	interface Props {
 		interfaceId: string;
@@ -40,7 +41,15 @@ Example: `<InterfaceNumbers interfaceId={id} params={{ range: '24h' }} graphs={G
 			return [{ key: kind, title, exports, ...view }];
 		})
 	);
-	const missing = $derived(reads.filter((r) => r.query.data?.available === false));
+	/** Each graph that has no numbers here, and why: a failed read is not an empty one (E.58 #3). */
+	const missing = $derived(
+		reads.flatMap(({ kind, title, query }) => {
+			const said = noteOf(pageState(query), (view) =>
+				view.available ? '' : `not available, ${view.reason ?? 'no telemetry'}`
+			);
+			return said ? [{ kind, says: `${title}: ${said}.` }] : [];
+		})
+	);
 </script>
 
 <p class="note">
@@ -48,7 +57,7 @@ Example: `<InterfaceNumbers interfaceId={id} params={{ range: '24h' }} graphs={G
 	markers; a break in a line is missing data, never zero.
 </p>
 {#each missing as m (m.kind)}
-	<p class="note">{m.title}: not available, {m.query.data?.reason ?? 'no telemetry'}.</p>
+	<p class="note" data-testid="no-numbers">{m.says}</p>
 {/each}
 <GraphDetails graphs={numbers} />
 

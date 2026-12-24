@@ -72,20 +72,20 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
 
 The page opens with what you came for. It fits the first window of a laptop.
 
-1. **The name and the state.** A device that is down says since when, and when it last answered. Where vakr doesn't know, it says "not known". The buttons stand beside the name: **Set state**, **Discover now**, **Edit**, and **Open in hirdir** for a device that hirdir manages.
-2. **One line of facts:** the organization, the address, the site and the region (links to their devices), the tags and the comment.
-3. **The figures:** loss, delay, jitter, SNMP, how long the SNMP agent has run, and the interfaces that are up. Each names the collector that measured it, or says why there is no value.
+1. **The name and the state.** The buttons stand beside the name: **Set state**, **Discover now**, **Edit**, and **Open in hirdir** for a device that hirdir manages.
+2. **One line of facts.** A device that is down first says since when, and when it last answered. Where vakr doesn't know, it says "not known". Then come the organization, the address, the site and the region (links to their devices), the tags and the comment. What does not fit ends in "…"; **All facts** has the whole.
+3. **The figures:** loss, delay, jitter, SNMP, how long the SNMP agent has run, and the interfaces that are up. Each names the collector that measured it, or says why there is no value. An old value reads "(stale)". Without a fresh SNMP answer, the count of interfaces reads "last known".
 4. **The ping strips,** one for each collector:
 
 | On the strip | Means |
 |---|---|
 | Green | Every probe was answered |
-| Amber, half as high | Some probes were lost |
+| Amber, half as high | Some probes were lost. In a long window: probes were lost in this step |
 | Red, crossed | No probe was answered |
 | A dashed edge | The device was in maintenance |
 | Hatched | Nothing was measured. This is not "no answer" |
 
-   The line above the strips names the newest stretch that was not answered. A collector with no reading at all has its words there and no strip.
+   The line above the strips names the newest stretch that was not answered. In a long window one step of the strip holds many polls, so the line counts the steps, such as "Lost probes in 3 steps of 10 min". **About these graphs** counts the polls themselves. A collector with no reading at all has its words there and no strip.
 
 5. **The delay graph,** with a line for each collector: the first solid, the second dashed. vakr never joins them. The bars are lost probes, on the axis at the right.
 
@@ -95,9 +95,9 @@ The page opens with what you came for. It fits the first window of a laptop.
 |---|---|
 | **Line** | The median and the loss |
 | **Line and range** | Also every probe as a dot, or in a long window the band from the lowest to the highest median |
-| **Colour** | A row of cells for each collector, with more colour where it is slower. The scale runs from the lowest to the highest delay in the window |
+| **Colour** | A row of cells for each collector, with more colour where it is slower. The scale runs from the lowest to the highest delay in the window. A crossed cell had no answer, and a hatched one was not measured |
 
-Below the interfaces are parts that open. The line of a closed part says what is in it.
+Below the interfaces are parts that open. The line of a closed part says what is in it, that it is loading, or that it could not be read. When you print the page, every part is on the paper.
 
 | Part | Holds |
 |---|---|
@@ -109,15 +109,15 @@ Below the interfaces are parts that open. The line of a closed part says what is
 
 ## The page of one interface
 
-1. **The name and the state of the port,** in one word: **Up**, **Down**, **Admin down** (a person shut it) or **Unknown**. Beside it stands the pair that the device reports, such as "up/down". A port that is down says since when, and when the last traffic passed. On a port that somebody watches (High priority, Primary, sticky, or a WAN circuit) the colour says how long ago that was: red up to 1 hour, orange up to 24 hours, amber up to 10 days, gray after that. Another port that is down has no colour.
-2. **One line:** the carrier, the circuit IDs, the tags and the comment.
+1. **The name and the state of the port,** in one word: **Up**, **Down**, **Admin down** (a person shut it) or **Unknown**. Beside it stands the pair that the device reports, such as "up/down". On a port that somebody watches (High priority, Primary, sticky, or a WAN circuit) the colour says how long ago that was: red up to 1 hour, orange up to 24 hours, amber up to 10 days, gray after that. Another port that is down has no colour.
+2. **One line.** A port that is down first says since when, and when the last traffic passed. Then come the carrier, the circuit IDs, the tags and the comment.
 3. **The figures:** the traffic in and out with its share of the capacity, the largest use in the window with its time, the errors, the packets, and the age of the reading.
 4. **The graphs.** **View** has two choices. **Three graphs** shows the traffic at full width, with the use and the errors side by side. **One graph** has a switch between traffic and use, then the errors. The address holds the view, so a link shows what you see. Your browser keeps your last choice.
 5. **Packets** and the **State timeline** follow.
 
 Below are parts that open: **Numbers of these graphs** (one table for all graphs, the quality markers once, and the downloads), **Identity and circuit**, **Current values**, **Classification** and **Identity history**.
 
-- **Edit** opens the form on the page. An admin has every field, an operator the tags and the comment.
+- **Edit** opens the form on the page. An admin has every field, an operator the tags and the comment. Press **Edit** again to hide the form; what you typed stays in it. If you leave the page with text that is not saved, it asks first. The edit page of a device asks too.
 - **Pin** adds the interface to a [dashboard](dashboards.md) (admins).
 - **Dropped packets.** The errors graph shows them beside the errors where vakr has them. Otherwise it says that vakr counts errors, not dropped packets. A full circuit drops packets without one error.
 
@@ -133,7 +133,7 @@ Graphs follow blueprint 12.6:
 - **Latency.** One graph with a line for each collector: the median, which breaks where all probes were lost, and the loss as bars against the right-hand axis. With **Line and range**, every probe's round-trip time is a dot (the "smoke"). Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
 - **Capacity.** On traffic graphs, the **Show … capacity** box draws the capacity line, or one line for each direction when they differ. Each line's label names its direction, its rate, and where the rate comes from.
 - **One cursor for the page.** Point at a graph, a ping strip or the state timeline: the same moment is marked in all of them, and each legend shows its values there. With nothing marked, the legends show the newest values.
-- **The slider.** **Read values point by point**, under the range, holds a moment in every graph. A screen reader hears the time and the values of all graphs. **Now** lets the moment go. The bar with the range and the slider stays in sight as you scroll.
+- **The slider.** **Read values point by point**, under the range, holds a moment in every graph. A screen reader hears the time and the values of all graphs. **Now** lets the moment go. The bar with the range and the slider stays in sight down to the last graph.
 - **Exact values.** One table for the page gives the last, minimum, mean, and maximum of each series, and how many points were missing. It is in **About these graphs** on a device's page and in **Numbers of these graphs** on an interface's page.
 - **Downloads.** **CSV** and **JSON** download the same window from the API (at most 20,000 rows and 4 MiB).
 - **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment.

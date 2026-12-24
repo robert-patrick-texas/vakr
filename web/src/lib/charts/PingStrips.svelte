@@ -3,17 +3,27 @@
 The ping of a device over the window: one strip for each collector, on the time axis of the delay
 graph under them (ICMP-009, MPOS-008, WEB-T09; Appendix E.58 #4).
 
-A state has a shape as well as a colour: "some loss" is half as high, "no answer" is crossed,
-"maintenance" has a dashed edge, and "not measured" is hatched. The line above the strips names
-the newest stretch that was not answered, for each collector. Collectors are never joined.
+A state has a shape as well as a colour: lost probes are half as high, "no answer" is crossed,
+"maintenance" has a dashed edge, and "not measured" is hatched. The key names the states that occur.
+The line above the strips names the newest stretch that was not answered, for each collector; in a
+long window it counts the steps instead (`stripWords`). Collectors are never joined.
 
 Example: `<PingStrips view={answer} {zone} />`
 -->
 <script lang="ts">
 	import type { LatencyView } from '#lib/api/types.ts';
 	import { hasReading } from './latency.ts';
-	import { PING_WORDS, pingStretches, pingWords, type PingState, type Stretch } from './ping.ts';
+	import {
+		PING_WORDS,
+		STEP_WORDS,
+		pingStretches,
+		stepText,
+		stripWords,
+		type PingState,
+		type Stretch
+	} from './ping.ts';
 	import { placeOf, timeSpan } from './plot-area.ts';
+	import StatePatterns from './StatePatterns.svelte';
 	import TimeTrack from './TimeTrack.svelte';
 
 	interface Props {
@@ -26,14 +36,27 @@ Example: `<PingStrips view={answer} {zone} />`
 	const span = $derived(timeSpan(view.window));
 	const live = $derived(view.window.preset !== null);
 	const strips = $derived(
-		view.positions.map((p) => ({
-			key: p.collector_id,
-			name: p.position,
-			measured: hasReading(p),
-			stretches: pingStretches(p.loss, view.window)
-		}))
+		view.positions.map((p) => {
+			const stretches = pingStretches(p.loss, view.window);
+			const input = { loss: p.loss, stretches, zone, end: span[1], live };
+			return {
+				key: p.collector_id,
+				name: p.position,
+				measured: hasReading(p),
+				stretches,
+				line: stripWords(input, false),
+				whole: stripWords(input, true)
+			};
+		})
 	);
-	const STATES = Object.entries(PING_WORDS) as [PingState, string][];
+	const measured = $derived(strips.filter((s) => s.measured));
+	const words = $derived(view.positions.some((p) => stepText(p.loss)) ? STEP_WORDS : PING_WORDS);
+	const states = $derived(
+		(Object.entries(words) as [PingState, string][]).filter(
+			([state]) =>
+				state === 'answered' || measured.some((s) => s.stretches.some((x) => x.state === state))
+		)
+	);
 
 	/**
 	 * The width of a stretch on the time axis.
@@ -53,50 +76,38 @@ Example: `<PingStrips view={answer} {zone} />`
 		<rect class="base" {x} width={wide} y="1" height="12" />
 		<rect class="some" {x} width={wide} y="6" height="7" />
 	{:else}
-		<rect class={state} {x} width={wide} y="1" height="12" />
-		{#if state === 'none' || state === 'unmeasured'}
-			<rect fill="url(#{id}-{state})" {x} width={wide} y="1" height="12" />
-		{/if}
+		<rect
+			class={state}
+			fill={state === 'none' || state === 'unmeasured' ? `url(#${id}-${state})` : undefined}
+			{x}
+			width={wide}
+			y="1"
+			height="12"
+		/>
 	{/if}
 {/snippet}
 
 <section class="ping" aria-label="Ping" data-testid="ping">
-	<!-- Percent and pixels in one drawing: a pattern in user space keeps its shape. -->
-	<svg class="patterns" aria-hidden="true" width="0" height="0">
-		<defs>
-			<pattern id="{id}-none" width="6" height="6" patternUnits="userSpaceOnUse">
-				<path class="cross" d="M0 0L6 6M6 0L0 6" />
-			</pattern>
-			<pattern id="{id}-unmeasured" width="6" height="6" patternUnits="userSpaceOnUse">
-				<path class="hatch" d="M-1 1L1 -1M0 6L6 0M5 7L7 5" />
-			</pattern>
-		</defs>
-	</svg>
+	<StatePatterns {id} />
 	<div class="head">
 		<h3>Ping</h3>
 		<p data-testid="ping-words">
 			{#each strips as s (s.key)}
 				<span>
 					{#if strips.length > 1}<b>{s.name}:</b>{/if}
-					{pingWords(s.stretches, zone, span[1], 1, live)}
+					{s.line}
 				</span>
 			{/each}
 		</p>
 		<ul class="key" aria-hidden="true">
-			{#each STATES as [state, words] (state)}
-				<li><svg width="14" height="14">{@render bar(state, '0', '14')}</svg>{words}</li>
+			{#each states as [state, name] (state)}
+				<li><svg width="14" height="14">{@render bar(state, '0', '14')}</svg>{name}</li>
 			{/each}
 		</ul>
 	</div>
 	<!-- The words above speak for a collector with no reading: its strip would be empty. -->
-	{#each strips.filter((s) => s.measured) as s (s.key)}
-		<TimeTrack
-			track="ping"
-			name={s.name}
-			{span}
-			lossAxis
-			words="Ping from {s.name}. {pingWords(s.stretches, zone, span[1], 5, live)}"
-		>
+	{#each measured as s (s.key)}
+		<TimeTrack track="ping" name={s.name} {span} lossAxis words="Ping from {s.name}. {s.whole}">
 			{#each s.stretches as part (part.start)}
 				{@render bar(part.state, placeOf(part.start, span) ?? '0', width(part))}
 			{/each}
@@ -105,9 +116,6 @@ Example: `<PingStrips view={answer} {zone} />`
 </section>
 
 <style>
-	.patterns {
-		position: absolute;
-	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;
@@ -147,23 +155,9 @@ Example: `<PingStrips view={answer} {zone} />`
 	.some {
 		fill: var(--edge-attention);
 	}
-	.none {
-		fill: var(--edge-error);
-	}
 	.maintenance {
 		fill: var(--surface);
 		stroke: var(--edge-neutral);
 		stroke-dasharray: 2 2;
-	}
-	.unmeasured {
-		fill: var(--surface);
-	}
-	.cross {
-		stroke: var(--surface);
-		stroke-width: 1.4;
-	}
-	.hatch {
-		stroke: var(--ink-muted);
-		stroke-width: 1.2;
 	}
 </style>

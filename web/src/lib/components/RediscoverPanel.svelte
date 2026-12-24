@@ -16,7 +16,9 @@ Example: `<RediscoverPanel {rediscovery} line />`
 	import { formatZoned } from '#lib/format/time.ts';
 	import type { Rediscovery } from '#lib/operations/rediscovery.svelte.ts';
 	import { outcomeText } from '#lib/operations/words.ts';
+	import { noteOf } from '#lib/state/page-state.ts';
 	import OpenPart from './OpenPart.svelte';
+	import PageStatus from './PageStatus.svelte';
 
 	interface Props {
 		rediscovery: Rediscovery;
@@ -62,14 +64,20 @@ Example: `<RediscoverPanel {rediscovery} line />`
 	<OpenPart
 		title="Rediscovery"
 		testid="rediscovery"
-		note={op ? `last one ${formatZoned(op.requested_at, masterZone())}` : 'none by hand yet'}
+		note={noteOf(r.read, (newest) =>
+			newest ? `last one ${formatZoned(newest.requested_at, masterZone())}` : 'none by hand yet'
+		)}
 	>
 		<p class="muted">
 			<b>Discover now</b> walks the device's interface tables now instead of at its next scheduled rediscovery.
 			A collector picks the request up within seconds; new, renumbered, and missing interfaces are reconciled
 			as in any rediscovery.
 		</p>
-		{#if op}<p data-testid="rediscovery-last">{@render outcome()}</p>{/if}
+		<PageStatus state={r.read} label="Rediscovery">
+			{#snippet children(newest)}
+				{#if newest}<p data-testid="rediscovery-last">{@render outcome()}</p>{/if}
+			{/snippet}
+		</PageStatus>
 	</OpenPart>
 {/if}
 

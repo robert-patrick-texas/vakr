@@ -68,6 +68,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	import { CIRCUIT_TYPES } from '#lib/format/circuits.ts';
 	import { TIER_VALUES, TIERS } from '#lib/format/tiers.ts';
 	import { showSaved } from '#lib/query/records.ts';
+	import { changed, guardUnsaved } from '#lib/state/unsaved.ts';
 	import {
 		annotationDraft,
 		mbpsProblem,
@@ -92,6 +93,7 @@ Example: `<AnnotationForm annotation={a} onSaved={keep} onReload={refetch} />`
 	const a = annotation;
 	const before = annotationDraft(a);
 	const draft = $state({ ...before });
+	guardUnsaved(() => changed(draft, before));
 	let refusal = $state<Refusal | null>(null);
 	let summary: HTMLElement | null = $state(null);
 	/** What "Not marked" comes to, from the API's one rule (E.42 #2, E.52), and which step gives it. */

@@ -28,7 +28,7 @@ when, and when it last answered.
 	import { keepChoice, keptChoice } from '#lib/state/choice.ts';
 	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
-	import { healthNotes, pageState } from '#lib/state/page-state.ts';
+	import { healthNotes, noteOf, pageState } from '#lib/state/page-state.ts';
 	import { query as qs } from '#lib/links.ts';
 	import DelayNumbers from '#lib/components/DelayNumbers.svelte';
 	import DeviceFacts from '#lib/components/DeviceFacts.svelte';
@@ -70,7 +70,7 @@ when, and when it last answered.
 	const rediscovery = new Rediscovery(() => id, canSetState);
 	const query = createQuery(() => deviceQuery(id));
 	const reviews = createQuery(() => reviewsQuery(id, null));
-	const waiting = $derived(reviews.data?.items.length ?? 0);
+	const reviewsRead = $derived(pageState(reviews));
 	// The same request as the reachability section's (TanStack shares it): it names the zone.
 	const reach = createQuery(() => reachabilityQuery(id, params));
 	const zone = $derived(reach.data?.window.timezone ?? masterZone());
@@ -85,7 +85,7 @@ when, and when it last answered.
 			],
 			stale: (d) =>
 				d.row.freshness.value === 'stale'
-					? 'The newest evidence for this device is older than the freshness threshold; values are not current.'
+					? 'its newest evidence is too old; the values are not current.'
 					: null
 		})
 	);
@@ -106,13 +106,19 @@ when, and when it last answered.
 				stale: false
 			};
 		const from = row.collector.value === null ? '' : `from ${row.collector.text}`;
+		// The count comes from the inventory. Without a fresh SNMP answer it is the last one known.
+		const counted = row.freshness.value === 'fresh' && row.snmp.value === 'responding';
 		return [
 			{ name: 'Loss', reading: row.loss, note: from },
 			{ name: 'Delay, median', reading: row.latency, note: from },
 			{ name: 'Jitter', reading: fact('Jitter'), note: from },
 			{ name: 'SNMP', reading: row.snmp, note: `polled ${row.last_poll.text}` },
 			{ name: 'Agent up', reading: row.uptime, note: 'SNMP agent, not chassis' },
-			{ name: 'Interfaces up', reading: row.interfaces, note: 'active / total' }
+			{
+				name: 'Interfaces up',
+				reading: { ...row.interfaces, stale: !counted },
+				note: counted ? 'active / total' : 'last known'
+			}
 		];
 	}
 
@@ -176,16 +182,22 @@ when, and when it last answered.
 			{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
 			<OpenPart
 				title="Identity reviews"
-				note={waiting === 0 ? 'none open' : `${waiting} waiting for an admin`}
+				note={noteOf(reviewsRead, ({ items }) =>
+					items.length === 0 ? 'none open' : `${items.length} waiting for an admin`
+				)}
 			>
-				{#if waiting === 0}
-					<p>No interface of this device waits for an identity decision.</p>
-				{:else}
-					<p>
-						{waiting} interface identity decision(s) wait for an admin.
-						<a href="/identity-reviews?device={id}">Open the reviews</a>
-					</p>
-				{/if}
+				<PageStatus state={reviewsRead} label="Identity reviews">
+					{#snippet children({ items })}
+						{#if items.length === 0}
+							<p>No interface of this device waits for an identity decision.</p>
+						{:else}
+							<p>
+								{items.length} interface identity decision(s) wait for an admin.
+								<a href="/identity-reviews?device={id}">Open the reviews</a>
+							</p>
+						{/if}
+					{/snippet}
+				</PageStatus>
 			</OpenPart>
 		</div>
 	{/snippet}

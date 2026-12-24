@@ -46,10 +46,12 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 		return [
 			measured === null
 				? `Polls with loss: not known${reason ? ` (${reason})` : ''}.`
-				: `Polls with loss: ${with_loss} of ${measured}; with every probe lost: ${unanswered}.`,
+				: measured === 0
+					? 'Not measured in this window.'
+					: `Polls with loss: ${with_loss} of ${measured}; with every probe lost: ${unanswered}.`,
 			counted_from ? `Counted from ${formatInstant(counted_from, zone)}.` : null,
 			measured !== null && reason ? `${reason}.` : null,
-			p.smoke_mode === 'probes' ? `${answered} of ${rtts.length} probes answered.` : null,
+			rtts.length > 0 ? `${answered} of ${rtts.length} probes answered.` : null,
 			p.probes_truncated ? 'Only part of the probes are shown (point cap).' : null
 		]
 			.filter(Boolean)

@@ -26,6 +26,7 @@ import { api, unwrap } from '#lib/api/client.ts';
 import { ApiFailure } from '#lib/api/errors.ts';
 import type { OperationOut } from '#lib/api/types.ts';
 import { operationQuery, operationsQuery } from '#lib/query/reads-operations.ts';
+import { pageState, type PageState } from '#lib/state/page-state.ts';
 import { isActive, outcomeText } from './words.ts';
 
 /**
@@ -108,6 +109,16 @@ export class Rediscovery {
 	 */
 	get op(): OperationOut | null {
 		return this.#followed.data ?? this.#latest.data?.rows[0] ?? null;
+	}
+
+	/**
+	 * What was read of the newest operation: "none" is an answer only once it was (E.58 #3).
+	 *
+	 * @returns The state of that read, with the operation or null.
+	 */
+	get read(): PageState<OperationOut | null> {
+		const page = pageState(this.#latest);
+		return page.kind === 'ready' ? { ...page, data: this.op } : page;
 	}
 
 	/**

@@ -11,7 +11,7 @@
  *
  * @packageDocumentation
  */
-import type { LatencyView } from '#lib/api/types.ts';
+import type { LatencyView, LinkView } from '#lib/api/types.ts';
 import { age, formatInstant } from './time.ts';
 
 /**
@@ -87,4 +87,21 @@ export function downWords(
 		? `last answer ${last.exact ? '' : 'about '}${shortTime(last.at, zone, now)}`
 		: 'no answer in the window shown';
 	return `${began}; ${answer}`;
+}
+
+/**
+ * Say what is known of a port that is not up: since when, the last traffic, and the reason.
+ *
+ * @param link - The API's state of the port.
+ * @param zone - The display zone.
+ * @param now - The time now.
+ * @returns Such as `since 09:18, 42 min; last traffic 09:17`; null for a port that is up.
+ */
+export function portTimes(link: LinkView, zone: string, now: Date): string | null {
+	if (link.word === 'Up') return null;
+	const traffic = link.last_traffic_at
+		? `last traffic ${shortTime(link.last_traffic_at, zone, now)}`
+		: null;
+	const words = [sinceWords(link.since, zone, now), traffic, link.reason].filter(Boolean);
+	return words.length > 0 ? words.join('; ') : null;
 }

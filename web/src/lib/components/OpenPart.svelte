@@ -4,7 +4,8 @@ A part of a page that opens: a heading, a few words on what is inside, and the c
 (Appendix E.58 #3).
 
 The words let a person see that there is nothing to open for. The heading stays a heading, so a
-screen-reader user finds the part in the list of headings, closed or open.
+screen-reader user finds the part in the list of headings, closed or open. Paper cannot be opened,
+so every part opens for print, and closes again after it.
 
 Example: `<OpenPart title="Hardware" note="1 difference">…</OpenPart>`
 -->
@@ -21,9 +22,24 @@ Example: `<OpenPart title="Hardware" note="1 difference">…</OpenPart>`
 	}
 
 	const { title, note = null, testid, children }: Props = $props();
+	let part: HTMLDetailsElement;
+	let forPrint = false;
+
+	/**
+	 * Open a closed part for print, or close it again.
+	 *
+	 * @param printing - Whether the browser is about to print.
+	 */
+	function print(printing: boolean): void {
+		if (printing) forPrint = !part.open;
+		if (forPrint) part.open = printing;
+		if (!printing) forPrint = false;
+	}
 </script>
 
-<details class="part" data-part={title} data-testid={testid}>
+<svelte:window onbeforeprint={() => print(true)} onafterprint={() => print(false)} />
+
+<details class="part" data-part={title} data-testid={testid} bind:this={part}>
 	<summary>
 		<h2>{title}</h2>
 		{#if note}<span class="muted">{note}</span>{/if}

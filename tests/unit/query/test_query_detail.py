@@ -318,8 +318,30 @@ def test_detail_of_an_unreachable_device_and_lookup_by_uuid() -> None:
     assert view.row.status.label == "Down"
     assert facts["Latency"].reason == "no probe answered"
     assert facts["Jitter"].reason == "needs at least two replies"
-    assert facts["SNMP requests"].reason == "the latest poll made no SNMP request"
+    assert facts["SNMP requests"].reason == "not asked in the last poll"
     assert fleet.queries().device_detail("no-such-device") is None
+
+
+def test_every_measured_fact_of_a_stale_device_says_that_it_is_old() -> None:
+    """TIME-006, E.58 #2: jitter stood as current between values marked stale.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.poll(fleet.device("sw1"), ago=1200)
+    view = detail(fleet)
+    facts = dict(view.facts)
+    assert view.row.freshness.value == "stale"
+    for label in ("ICMP", "Probes", "Latency", "Jitter", "SNMP", "SNMP requests", "sysUpTime"):
+        assert facts[label].stale, label
+        assert facts[label].text.endswith(" (stale)"), label
 
 
 def test_detail_warnings_name_quality_flags_and_telemetry_trouble() -> None:

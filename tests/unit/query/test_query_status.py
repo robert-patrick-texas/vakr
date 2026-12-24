@@ -397,7 +397,7 @@ def test_older_snmp_never_rescues_a_newer_unreachable_poll() -> None:
     row = row_of(fleet, "d")
     assert row.status.label == "Down"
     assert row.snmp.value is None
-    assert row.snmp.reason == "the latest poll made no SNMP request"
+    assert row.snmp.reason == "not asked in the last poll"
 
 
 def test_partition_between_positions_is_amber_not_red() -> None:

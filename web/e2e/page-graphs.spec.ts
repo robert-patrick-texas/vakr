@@ -1,35 +1,15 @@
 /**
- * The graphs of one device and one interface as one picture (UI-010, UI-011, UI-017, ICMP-009,
- * MPOS-008, WEB-T05, WEB-T08, WEB-T09; Appendix E.58): one cursor over all of them, the ways to
- * draw, two collectors that are never joined, a device that is down in words, the state of a
- * port, and dropped packets.
+ * The graphs of a page as one picture (UI-010, UI-011, UI-017, WEB-T08, WEB-T09; Appendix E.58):
+ * one cursor over all of them, the views of an interface, the state of a port, and dropped
+ * packets.
  *
- * Where the seed has no such device, the test changes the API's answer on its way to the page.
+ * Where the seed has no such interface, the test changes the API's answer on its way to the page.
  *
  * @packageDocumentation
  */
-import type { Page } from '@playwright/test';
-import { allCollectorsWell, twoCollectors } from './laptop-support.ts';
-import { expect, fixtures, openPart, picture, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openPart, rewrite, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
-
-/**
- * Change one JSON answer on its way to the page.
- *
- * @param page - The page, before it opens.
- * @param url - Which answers.
- * @param change - Changes the body in place.
- */
-async function rewrite(page: Page, url: string, change: (json: never) => void): Promise<void> {
-	await page.route(url, async (route) => {
-		if (route.request().method() !== 'GET') return route.fallback();
-		const response = await route.fetch();
-		const json = (await response.json()) as never;
-		change(json);
-		return route.fulfill({ response, json });
-	});
-}
 
 test('E.58 #13: the pointer over one graph marks the moment in all of them', async ({ page }) => {
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?range=6h&view=three`);
@@ -86,12 +66,13 @@ test('E.58 #13, WEB-T08: the slider holds a moment, says every graph, and Now le
 	await expect(page.getByTestId('moment').first()).toHaveText(held ?? '');
 	await page.getByRole('button', { name: 'Now', exact: true }).click();
 	await expect(page.getByTestId('moment').first()).toHaveText('Newest values');
+	await expect(slider).toBeFocused(); // the button is gone, and the keyboard keeps its place
 	// A moment that the next range does not hold is let go.
 	await slider.press('Home');
 	await page.getByRole('button', { name: '1h', exact: true }).click();
 	await expect(page.getByTestId('moment').first()).toHaveText('Newest values');
 	// The bar stays in sight while the page scrolls.
-	await page.locator('[data-graph="packets"]').scrollIntoViewIfNeeded();
+	await page.locator('.timeline').scrollIntoViewIfNeeded();
 	await expect(slider).toBeInViewport();
 });
 
@@ -117,102 +98,17 @@ test('E.58 #11: the view is in the address and the browser keeps it', async ({ p
 	await expect(page.locator('[data-graph]')).toHaveCount(4);
 });
 
-test('E.58 #6: the delay is drawn as a line, a line and its range, or colour', async ({ page }) => {
-	await page.goto(`/devices/${fixtures().devices['core1']}?range=6h`);
-	await settled(page);
-	const delay = page.locator('[data-graph="delay"]');
-	const drawing = page.getByRole('group', { name: 'Show delay as' });
-	await expect(drawing.getByRole('button', { name: 'Line and range' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
-	const range = await picture(delay);
-	await drawing.getByRole('button', { name: 'Line', exact: true }).click();
-	await expect.poll(async () => (await picture(delay)) === range).toBe(false);
-	await drawing.getByRole('button', { name: 'Colour' }).click();
-	const shades = page.getByTestId('delay-shades');
-	await expect(
-		shades.getByRole('img', { name: /^Delay from east\. From .* ms to .* ms\.$/ })
-	).toBeVisible();
-	await expect(shades.getByTestId('shade-now')).toHaveText(/^\s*from east [\d.]+ ms\s*$/);
-	await page.reload();
-	await settled(page);
-	await expect(shades).toBeVisible(); // this browser keeps it
-	expect(page.url()).not.toContain('colour');
-	expect(await page.evaluate(() => document.cookie)).not.toContain('delay');
-});
-
-test('MPOS-008, E.58 #4, #5: two collectors have a strip and a line each, never one mean', async ({
+test('E.58 #13: at 30 days the slider says which days the state timeline does not hold', async ({
 	page
 }) => {
-	await allCollectorsWell(page);
-	await twoCollectors(page);
-	await page.goto(`/devices/${fixtures().devices['core1']}?range=6h`);
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?range=30d&view=three`);
 	await settled(page);
-	await expect(page.locator('[data-track="ping"]')).toHaveCount(2);
-	await expect(page.getByRole('img', { name: /^Ping from west\. .*No answer/ })).toBeVisible();
-	const legend = page.locator('[data-graph="delay"] .u-legend');
-	for (const series of ['Median (east)', 'Loss (east)', 'Median (west)', 'Loss (west)'])
-		await expect(legend).toContainText(series);
-	await page.getByRole('slider').press('PageDown');
-	const said = (await page.getByRole('slider').getAttribute('aria-valuetext')) ?? '';
-	const [, east, west] =
-		/from east median ([\d.]+) ms.*from west median ([\d.]+) ms/.exec(said) ?? [];
-	expect(Number(west) / Number(east)).toBeCloseTo(1.6, 1);
-});
-
-test('E.58 #5: a collector with no reading has words, and no empty graph', async ({ page }) => {
-	await page.goto(`/devices/${fixtures().devices['core1']}?range=6h`);
-	await settled(page);
-	await expect(page.getByTestId('ping-words')).toContainText(
-		/west:\s*Not measured in this window\./
-	);
-	await expect(page.locator('[data-track="ping"]')).toHaveCount(1);
-	await expect(page.locator('[data-graph="delay"] canvas')).toHaveCount(1);
-	const part = await openPart(page, 'About these graphs');
-	await expect(part.locator('table.summary tr', { hasText: 'Median RTT (west)' })).toHaveCount(1);
-});
-
-test('E.58 #7: a device that is down says since when and its last answer, or that neither is known', async ({
-	page
-}) => {
-	const id = fixtures().devices['branch3'];
-	await page.goto(`/devices/${id}?range=1h`);
-	await settled(page);
-	const words = page.getByTestId('status-since');
-	await expect(words).toContainText('no answer in the window shown');
-	await rewrite(page, `**/api/v1/devices/${id}`, (json: { row: { status_since: string } }) => {
-		json.row.status_since = new Date(Date.now() - 42 * 60_000).toISOString();
-	});
-	await rewrite(
-		page,
-		`**/devices/${id}/history/reachability?**`,
-		(json: { positions: { loss: { points: { value: number }[] } }[] }) => {
-			const point = json.positions[0]?.loss.points[3];
-			if (point) point.value = 20;
-		}
-	);
-	await page.reload();
-	await settled(page);
-	await expect(words).toHaveText(/^since (.* )?\d\d:\d\d, 42 min; last answer (.* )?\d\d:\d\d$/);
-	await expect(page.getByTestId('ping-words')).toContainText(/No answer since/);
-});
-
-test('E.56 #13, E.58 #4: maintenance has a state of its own on the ping strip', async ({
-	page
-}) => {
-	await rewrite(
-		page,
-		'**/history/reachability?**',
-		(json: { positions: { loss: { points: { flags: string[] }[] } }[] }) => {
-			for (const point of json.positions[0]?.loss.points.slice(20, 40) ?? [])
-				point.flags = ['maintenance'];
-		}
-	);
-	await page.goto(`/devices/${fixtures().devices['core1']}?range=6h`);
-	await settled(page);
-	await expect(page.locator('[data-track="ping"] rect.maintenance')).toHaveCount(1);
-	await expect(page.getByRole('img', { name: /^Ping from east\. .*Maintenance / })).toBeVisible();
+	const slider = page.getByRole('slider');
+	await expect(slider).toHaveAttribute('aria-valuetext', /State: admin up, oper up since/);
+	await slider.press('Home');
+	const said = /State: not in the timeline, which starts \d\d-\d\d \d\d:\d\d/;
+	await expect(slider).toHaveAttribute('aria-valuetext', said);
+	await expect(slider).not.toHaveAttribute('aria-valuetext', /State: no data/);
 });
 
 test('E.58 #16, WEB-T09: a port says one word, how much it matters, and since when', async ({
@@ -229,7 +125,7 @@ test('E.58 #16, WEB-T09: a port says one word, how much it matters, and since wh
 	] as const;
 	let now: (typeof cases)[number] = cases[0];
 	type Row = { current: { current: { link: object; state: object } } };
-	await rewrite(page, `**/api/v1/interfaces/${id}`, (json: Row) => {
+	await rewrite(page, new RegExp(`/interfaces/${id}$`), (json: Row) => {
 		const [word, level] = now;
 		const times = { since: ago(50), last_traffic_at: ago(51), reason: null };
 		json.current.current.link = { word, level, ...times };
@@ -247,8 +143,8 @@ test('E.58 #16, WEB-T09: a port says one word, how much it matters, and since wh
 		);
 		await expect(state.locator('.t-badge')).toHaveCount(family ? 1 : 0);
 		if (family) await expect(state.locator('.t-badge')).toHaveClass(new RegExp(family));
-		await expect(state).toContainText(
-			/since (.* )?\d\d:\d\d, 50 min; last traffic (.* )?\d\d:\d\d/
+		await expect(page.getByTestId('port-times')).toHaveText(
+			/^since (.* )?\d\d:\d\d, 50 min; last traffic (.* )?\d\d:\d\d$/
 		);
 		await expect(state).toContainText('up/down'); // the pair stands beside the word
 	}
@@ -263,7 +159,7 @@ test('E.58 #15: drops stand beside the errors, and without them the graph says s
 	const words = page.getByTestId('errors-words');
 	await expect(words).toContainText('vakr counts errors here, not dropped packets.');
 	type Errors = { series: { metric: string; label: string; unit?: string }[] };
-	await rewrite(page, '**/history/errors?**', (json: Errors) => {
+	await rewrite(page, /\/history\/errors$/, (json: Errors) => {
 		const drops = json.series.map((s) => ({
 			...s,
 			metric: s.metric.replace('errors', 'discards'),

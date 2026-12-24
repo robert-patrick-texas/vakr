@@ -10,7 +10,7 @@ page lists.
 
 Dependencies:
     vakr.domain: Terms and the pattern matcher.
-    vakr.query.catalog_index, views: The inventory, and the judged rows.
+    vakr.query.catalog_index, term_words, views: The inventory, words, and the judged rows.
 
 Safety:
     Bounded: 40 terms, and a pattern takes one step for each character of a name. No
@@ -26,17 +26,20 @@ Example:
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from uuid import UUID
 
 from vakr.domain.device_terms import UNKNOWN_KIND, DeviceTerm, TermBy
 from vakr.domain.enums import AdminState
-from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
+from vakr.domain.ids import DeviceId, RegionId, SiteId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.name_patterns import NamePattern
 from vakr.query.catalog_index import CatalogIndex
+from vakr.query.term_words import term_name, terms_text
 from vakr.query.views import DeviceRow, HealthView
 
-EVERY_DEVICE = "every device"
+_MAY_MATCH_NOTHING = frozenset({TermBy.OPERATOR, TermBy.KIND, TermBy.PATTERN})
+"""Terms that name no record of vakr, so that nothing can be gone."""
 type Test = Callable[[Device, SiteId | None], bool]
 type Kinds = Callable[[], Mapping[DeviceId, str]]
 
@@ -50,7 +53,7 @@ class Standing:
         health: The stores and the collectors.
         truncated: The inventory was larger than one read (E.29).
         finish: Adds to shown rows what is read for them alone: hardware, and since when.
-        kinds: Reads the type of each device's recognized model (E.47).
+        kinds: Reads the type of each device's recognized model (E.47); once for each answer.
     """
 
     rows: tuple[DeviceRow, ...]
@@ -77,7 +80,7 @@ class Selector:
         Raises:
             StorageError: If the kinds are needed and cannot be read.
         """
-        self._index = index
+        self._index, self._terms = index, tuple(terms)
         self._with = [_test(index, t, kinds) for t in terms if not t.without]
         self._without = [_test(index, t, kinds) for t in terms if t.without]
         self._found: dict[tuple[DeviceId, SiteId | None], bool] = {}
@@ -104,6 +107,33 @@ class Selector:
                 and not any(test(device, site_id) for test in self._without)
             )
         return self._found[key]
+
+    def notes(self, covered: int) -> list[str]:
+        """Say why a selection covers less than its words, or nothing (review C-10).
+
+        Args:
+            covered: How many devices it covers.
+
+        Returns:
+            list[str]: Words for a person; empty when there is nothing to say.
+
+        Raises:
+            None
+        """
+        devices = self._index.devices
+        named = [devices.get(DeviceId(t.value)) for t in self._terms
+                 if t.by is TermBy.DEVICE and isinstance(t.value, UUID) and not t.without
+                 ]  # fmt: skip
+        retired = [d.name for d in named if d and d.admin_state is AdminState.RETIRED]
+        gone = sum(t.by not in _MAY_MATCH_NOTHING and term_name(self._index, t) is None
+                   for t in self._terms)  # fmt: skip
+        said = []
+        if retired:
+            rest = f" and {len(retired) - 3} more" if len(retired) > 3 else ""
+            said.append(f"Retired, so not shown: {', '.join(retired[:3])}{rest}")
+        if gone:
+            said.append(f"No longer in vakr: {gone} of the {len(self._terms)} things chosen")
+        return said or ([] if covered else ["No device matches this selection now"])
 
     def rows(self, standing: Standing) -> list[DeviceRow]:
         """Return the rows of the chosen devices.
@@ -146,6 +176,23 @@ class Selector:
         return found
 
 
+def kind_of(device: Device, seen: Mapping[DeviceId, str]) -> str:
+    """Name the kind of a device: the type of its model, by the one rule (E.60 #17).
+
+    Args:
+        device: The device.
+        seen: The type of each recognized model.
+
+    Returns:
+        str: The type that vakr recognizes, else the one that hirdir gives, which comes from
+        the same catalog, else ``Kind not known``. Never a guess from the name.
+
+    Raises:
+        None
+    """
+    return seen.get(device.id) or device.from_source.hardware.type or UNKNOWN_KIND
+
+
 def _test(index: CatalogIndex, term: DeviceTerm, kinds: Kinds) -> Test:
     """Turn one term into a test.
 
@@ -164,8 +211,8 @@ def _test(index: CatalogIndex, term: DeviceTerm, kinds: Kinds) -> Test:
         pattern = NamePattern(str(term.value))
         return lambda d, _: pattern.matches(d.name)
     if term.by is TermBy.KIND:
-        known, kind = kinds(), str(term.value)
-        return lambda d, _: known.get(d.id, UNKNOWN_KIND).casefold() == kind
+        seen, kind = kinds(), str(term.value).casefold()
+        return lambda d, _: kind_of(d, seen).casefold() == kind
     if term.by is TermBy.REGION and not isinstance(term.value, str):
         inside = index.sites_at(None, RegionId(term.value)) or frozenset()
         return lambda _, site: site in inside
@@ -177,58 +224,3 @@ def _test(index: CatalogIndex, term: DeviceTerm, kinds: Kinds) -> Test:
         TermBy.GROUP: lambda d, _: term.value in d.groups,
     }
     return held[term.by]
-
-
-def term_text(index: CatalogIndex, term: DeviceTerm) -> str:
-    """Name a term as people read it.
-
-    Args:
-        index: The inventory.
-        term: The term.
-
-    Returns:
-        str: Such as ``site Mesa DC1 (Americas > West)``; a record that is gone is named so.
-
-    Raises:
-        None
-    """
-    by, value = term.by, term.value
-    if isinstance(value, str):
-        return f"names like {value}" if by is TermBy.PATTERN else f"kind {value}"
-    name: str | None = None
-    if by is TermBy.DEVICE:
-        device = index.devices.get(DeviceId(value))
-        name = device.name if device else None
-    elif by is TermBy.SITE:
-        site = index.sites.get(SiteId(value))
-        name = index.site_label(site) if site else None
-    elif by is TermBy.REGION:
-        region = index.regions.ref(RegionId(value))
-        name = region.path if region else None
-    elif by is TermBy.OPERATOR:
-        said = (d.from_source for d in index.devices.values())
-        name = next((s.operator for s in said if s.operator_hid == value), None)
-    else:
-        held = index.tags.get(TagId(value)) if by is TermBy.TAG else None
-        group = index.groups.get(GroupId(value)) if by is TermBy.GROUP else None
-        name = held.name if held else group.name if group else None
-    word = "organization" if by is TermBy.OPERATOR else by.value
-    return f"{word} {name}" if name else f"unknown {word}"
-
-
-def terms_text(index: CatalogIndex, terms: Sequence[DeviceTerm]) -> str:
-    """Describe a selection in words, for a heading.
-
-    Args:
-        index: The inventory.
-        terms: The terms.
-
-    Returns:
-        str: Such as ``region Americas, names like *-core-*, without kind printer``.
-
-    Raises:
-        None
-    """
-    given = [term_text(index, t) for t in terms if not t.without] or [EVERY_DEVICE]
-    taken = [f"without {term_text(index, t)}" for t in terms if t.without]
-    return ", ".join((*given, *taken))

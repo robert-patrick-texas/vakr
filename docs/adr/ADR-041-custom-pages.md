@@ -60,7 +60,7 @@ Where vakr stood before this decision (E.31 #17):
 5. **A name pattern is never a regular expression.** It has `*` and `?`, and a match takes one step for each character of the name.
 6. **Operators and admins make, change, copy and delete pages.** Everyone signed in sees every page. No page is private, and no page has an owner. A kiosk display stays a reader.
 7. **The server gives each standard page as a template** with every section of that page. A copy is a new page that starts from it. The standard page never changes.
-8. **No migration.** What a page is about is stored with its sections, under the number of the widget schema.
+8. **No migration of its own.** What a page is about is stored with its sections, under the number of the widget schema.
 
 Appendix E.61 holds the details and the numbers.
 
@@ -68,9 +68,10 @@ Appendix E.61 holds the details and the numbers.
 
 - An operator can build a page at night without an admin. Every change is in the audit log with their name.
 - One person can spoil another's page. The version check stops a silent overwrite, but there is no undo of a saved change. The audit log says who changed it, not what it held.
-- A release before schema 4 cannot read a page that this one saved. After a step back to an older release, its list of dashboards is not readable until vakr is updated again, or a backup is restored (E.31 #17). The same holds for a peer that still runs the older release after the primary is updated: it copies the page as it is, and reads it once it is updated too.
+- A release before schema 4 cannot read a page that this one saved. It never has to: this release also brings metadata migration 0024 (Appendix E.60). A peer that still runs the older release refuses the whole copy, keeps its last one, and goes on polling until it is updated too (E.13). An older release refuses the whole database, so a step back needs the metadata backup from before the update, and the pages saved since are then lost.
+- From this release on, a list of pages names a page that it cannot read, with the reason, and shows the others (E.61 #21).
 - The standard pages and the custom pages can draw from the same parts, so they need not drift apart.
-- A new section of a standard page must also become a kind and join the template. A test holds the template to the table of kinds.
+- A new section of a standard page must also become a kind and join the template. A test holds each template to the list of its own page.
 
 ## Rollback and revisit criteria
 

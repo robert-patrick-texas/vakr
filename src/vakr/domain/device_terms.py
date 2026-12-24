@@ -35,8 +35,8 @@ MAX_TERMS = 40
 MAX_PATTERNS = 10
 """Name patterns among them: each one is matched against every device (Appendix E.61)."""
 MAX_KIND_LENGTH = 64
-UNKNOWN_KIND = "unknown"
-"""The kind of a device whose model vakr has not found in the catalog."""
+UNKNOWN_KIND = "Kind not known"
+"""The kind of a device whose model neither vakr nor hirdir names (E.60 #17)."""
 
 
 class TermBy(StrEnum):
@@ -48,7 +48,7 @@ class TermBy(StrEnum):
     OPERATOR = "operator"  # the organization that runs the device, by its key in hirdir
     TAG = "tag"
     GROUP = "group"
-    KIND = "kind"  # the type of the recognized model, such as router (E.47)
+    KIND = "kind"  # the type of the device's model, such as router (E.47, E.60 #17)
     PATTERN = "pattern"
 
 

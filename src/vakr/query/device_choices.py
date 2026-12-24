@@ -6,7 +6,7 @@ its name and the number of devices that it covers now.
 
 Dependencies:
     vakr.domain: Terms.
-    vakr.query.page_basis, page_devices: The inventory, and the test of a term.
+    vakr.query.overview, page_devices, term_words: The devices, the test of a term, words.
 
 Safety:
     Bounded: at most ``MAX_CHOICES`` answers. The text is a plain substring; only its
@@ -29,7 +29,8 @@ from vakr.domain.name_patterns import MAX_PATTERN_LENGTH, require_pattern
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.overview import OverviewQueries
-from vakr.query.page_devices import Selector, term_text
+from vakr.query.page_devices import Selector, kind_of
+from vakr.query.term_words import term_name, term_text
 
 DEFAULT_CHOICES = 20
 MAX_CHOICES = 50
@@ -83,13 +84,14 @@ def device_choices(overview: OverviewQueries, text: str, limit: int = DEFAULT_CH
         StorageError: If the metadata store cannot be read.
     """
     index = overview.catalog.inventory()
-    kinds = overview.standing().kinds()
+    seen = overview.standing().kinds()
     needle = text.strip()
-    found = [*_patterns(needle), *_records(index, kinds.values(), needle.casefold())]
     live = [d for d in index.devices.values() if d.admin_state is not AdminState.RETIRED]
+    kinds = {kind_of(d, seen) for d in live}
+    found = [*_patterns(needle), *_records(index, kinds, needle.casefold())]
     rows = []
     for term, label in found[: max(1, min(limit, MAX_CHOICES))]:
-        selector = Selector(index, (term,), lambda: kinds)
+        selector = Selector(index, (term,), lambda: seen)
         count = sum(selector.covers(d, d.site_id) for d in live)
         word = term.value if isinstance(term.value, str) else None
         record = term.value if isinstance(term.value, UUID) else None
@@ -135,7 +137,7 @@ def _records(index: CatalogIndex, kinds: Iterable[str], needle: str
         None
     """
     said = {d.from_source.operator_hid for d in index.devices.values()}
-    words = {k.casefold() for k in kinds} | {UNKNOWN_KIND}
+    words = {k if k == UNKNOWN_KIND else k.casefold() for k in kinds}
     groups = [
         *(DeviceTerm(TermBy.SITE, s.id) for s in index.sites.values() if not s.retired),
         *(DeviceTerm(TermBy.REGION, r.id) for r in index.regions.regions if not r.retired),
@@ -149,7 +151,8 @@ def _records(index: CatalogIndex, kinds: Iterable[str], needle: str
     out = []
     for terms in (groups, singles):
         named = [(t, term_text(index, t)) for t in terms]
-        # the label's first word is the sort of term, which a person does not search for
-        fits = [(t, label) for t, label in named if needle in label.partition(" ")[2].casefold()]
+        # the name alone: the label's first word is the sort of term, which nobody searches for
+        fits = [(t, label) for t, label in named
+                if needle in (term_name(index, t) or "").casefold()]  # fmt: skip
         out += sorted(fits, key=lambda item: natural_key(item[1]))
     return out

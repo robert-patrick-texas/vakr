@@ -1400,7 +1400,9 @@
                   "discovery": "#/components/schemas/DiscoveryIn",
                   "events": "#/components/schemas/EventsIn",
                   "facts": "#/components/schemas/FactsIn",
+                  "graph_numbers": "#/components/schemas/GraphNumbersIn",
                   "hardware": "#/components/schemas/HardwareIn",
+                  "head": "#/components/schemas/HeadIn",
                   "health": "#/components/schemas/HealthIn",
                   "high_priority": "#/components/schemas/HighPriorityIn",
                   "interface_graphs": "#/components/schemas/InterfaceGraphsIn",
@@ -1432,6 +1434,9 @@
                   "$ref": "#/components/schemas/RankingIn"
                 },
                 {
+                  "$ref": "#/components/schemas/HeadIn"
+                },
+                {
                   "$ref": "#/components/schemas/KeyFiguresIn"
                 },
                 {
@@ -1442,6 +1447,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/PingGraphIn"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphNumbersIn"
                 },
                 {
                   "$ref": "#/components/schemas/FactsIn"
@@ -1588,7 +1596,9 @@
                   "discovery": "#/components/schemas/DiscoveryIn",
                   "events": "#/components/schemas/EventsIn",
                   "facts": "#/components/schemas/FactsIn",
+                  "graph_numbers": "#/components/schemas/GraphNumbersIn",
                   "hardware": "#/components/schemas/HardwareIn",
+                  "head": "#/components/schemas/HeadIn",
                   "health": "#/components/schemas/HealthIn",
                   "high_priority": "#/components/schemas/HighPriorityIn",
                   "interface_graphs": "#/components/schemas/InterfaceGraphsIn",
@@ -1620,6 +1630,9 @@
                   "$ref": "#/components/schemas/RankingIn"
                 },
                 {
+                  "$ref": "#/components/schemas/HeadIn"
+                },
+                {
                   "$ref": "#/components/schemas/KeyFiguresIn"
                 },
                 {
@@ -1630,6 +1643,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/PingGraphIn"
+                },
+                {
+                  "$ref": "#/components/schemas/GraphNumbersIn"
                 },
                 {
                   "$ref": "#/components/schemas/FactsIn"
@@ -1808,7 +1824,9 @@
                       "discovery": "#/components/schemas/DiscoveryIn",
                       "events": "#/components/schemas/EventsIn",
                       "facts": "#/components/schemas/FactsIn",
+                      "graph_numbers": "#/components/schemas/GraphNumbersIn",
                       "hardware": "#/components/schemas/HardwareIn",
+                      "head": "#/components/schemas/HeadIn",
                       "health": "#/components/schemas/HealthIn",
                       "high_priority": "#/components/schemas/HighPriorityIn",
                       "interface_graphs": "#/components/schemas/InterfaceGraphsIn",
@@ -1840,6 +1858,9 @@
                       "$ref": "#/components/schemas/RankingIn"
                     },
                     {
+                      "$ref": "#/components/schemas/HeadIn"
+                    },
+                    {
                       "$ref": "#/components/schemas/KeyFiguresIn"
                     },
                     {
@@ -1850,6 +1871,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/PingGraphIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GraphNumbersIn"
                     },
                     {
                       "$ref": "#/components/schemas/FactsIn"
@@ -1921,15 +1945,22 @@
         "type": "object"
       },
       "DashboardSummary": {
-        "description": "One dashboard in the list.\n\nAttributes:\n    id: The dashboard.\n    name: Its name.\n    description: Its description.\n    widgets: How many widgets it has.\n    refresh_s: Seconds between refreshes.\n    updated_by: Who changed it last.\n    updated_at: When (UTC).\n    version: Its version.\n    about: ``set``, or ``device`` for a page for any device (ADR-041).",
+        "description": "One dashboard in the list.\n\nAttributes:\n    id: The dashboard.\n    name: Its name.\n    description: Its description.\n    widgets: How many widgets it has.\n    refresh_s: Seconds between refreshes.\n    updated_by: Who changed it last.\n    updated_at: When (UTC).\n    version: Its version.\n    about: ``set``, or ``device`` for a page for any device (ADR-041).\n    problem: Why this release can't read the page, which then has no ``widgets`` and no\n        ``about`` here (E.61 #21); ``None`` for every other page.",
         "properties": {
           "about": {
-            "enum": [
-              "set",
-              "device"
+            "anyOf": [
+              {
+                "enum": [
+                  "set",
+                  "device"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "About",
-            "type": "string"
+            "title": "About"
           },
           "description": {
             "title": "Description",
@@ -1943,6 +1974,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
           },
           "refresh_s": {
             "title": "Refresh S",
@@ -1962,8 +2004,15 @@
             "type": "integer"
           },
           "widgets": {
-            "title": "Widgets",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widgets"
           }
         },
         "required": [
@@ -4826,6 +4875,62 @@
         "title": "GraphKind",
         "type": "string"
       },
+      "GraphNumbersIn": {
+        "additionalProperties": false,
+        "description": "What the ping graphs rest on: numbers, quality markers, and the CSV and JSON files.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "graph_numbers",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "GraphNumbersIn",
+        "type": "object"
+      },
       "GraphView": {
         "description": "An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).\n\nAttributes:\n    kind: ``traffic``, ``packets``, ``errors``, or ``utilization``.\n    subject_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone.\n    source: Requested source: ``auto``, ``native``, or ``rollup``.\n    unit: Unit of every value.\n    series: One per metric and collector; never merged (MPOS-008).\n    references: The capacity line, or one for each direction, when known.\n    truncated: True when any series hit the point cap.\n    available: False when the graph cannot be drawn at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
         "properties": {
@@ -5205,6 +5310,54 @@
           "reasons"
         ],
         "title": "HardwareView",
+        "type": "object"
+      },
+      "HeadIn": {
+        "additionalProperties": false,
+        "description": "The page's device: its state and since when, its place, its comment, and its warnings.",
+        "properties": {
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "head",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "HeadIn",
         "type": "object"
       },
       "HealthIn": {
@@ -6781,6 +6934,7 @@
               "wan_sticky",
               "watched",
               "all",
+              "ignored",
               "chosen"
             ],
             "title": "Which",
@@ -7231,7 +7385,7 @@
       },
       "KindTermIn": {
         "additionalProperties": false,
-        "description": "A term that names the type of the recognized model, or `unknown`.",
+        "description": "A term that names the type of a device's model, or `Kind not known`.",
         "properties": {
           "by": {
             "const": "kind",
@@ -10223,7 +10377,7 @@
         "type": "object"
       },
       "SectionView": {
-        "description": "One section of a custom page, worked out.\n\nAttributes:\n    kind: What it shows.\n    title: Heading.\n    look: How it is drawn.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    collectors: The collectors whose values to draw, each one apart; empty for a kind\n        without that choice.\n    notes: What a person should know, such as a chosen collector that gives no data.\n    selection: Which devices it covers, for a kind with ``devices``.\n    per_site: ``one``, ``best_worst`` or ``all``, for ``devices``.\n    which: The rule that chose the interfaces, for a kind that has one.\n    interfaces: Interfaces with current values: a table's rows, or what to graph.\n    device_rows: Devices with their state, for ``attention``.\n    total: Rows, interfaces or sites that match; 0 for a kind without a list.\n    more: Those that match and are not in the answer.\n    summary: The counts by state, for ``counts``.\n    sites: One for each site, the worst first, for ``site_graphs``.\n    site: The site, for ``site_facts``.\n    text: The text of a note.",
+        "description": "One section of a custom page, worked out.\n\nAttributes:\n    kind: What it shows.\n    title: Heading.\n    look: How it is drawn.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    collectors: The collectors whose values to draw, each one apart; empty for a kind\n        without that choice.\n    notes: What a person should know, such as a chosen collector that gives no data, or\n        why the section is empty.\n    selection: Which devices it covers, for a kind with ``devices``.\n    per_site: ``one``, ``best_worst`` or ``all``, for ``devices``.\n    which: The rule that chose the interfaces, for a kind that has one.\n    interfaces: Interfaces with current values: a table's rows, or what to graph.\n    device_rows: Devices with their state, for ``attention``; the page's device, for\n        ``head``.\n    total: Rows, interfaces or sites that match; 0 for a kind without a list.\n    offset: How many of them come before this answer.\n    more: How many come after it; ask for the next page of the section.\n    summary: The counts by state, for ``counts``.\n    sites: One for each site, the worst first, for ``site_graphs``.\n    site: The site, for ``site_facts``.\n    text: The text of a note.",
         "properties": {
           "collectors": {
             "default": [],
@@ -10261,10 +10415,12 @@
           },
           "kind": {
             "enum": [
+              "head",
               "key_figures",
               "ping_strips",
               "delay_graph",
               "ping_graph",
+              "graph_numbers",
               "facts",
               "hardware",
               "discovery",
@@ -10302,6 +10458,11 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
           },
           "per_site": {
             "anyOf": [
@@ -10385,6 +10546,7 @@
                   "wan_sticky",
                   "watched",
                   "all",
+                  "ignored",
                   "chosen"
                 ],
                 "type": "string"
@@ -10415,7 +10577,7 @@
         "type": "object"
       },
       "SelectionView": {
-        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    more: Devices covered and not in ``devices``, where a section names them.\n    devices: The devices to draw, the worst first; empty for a table, whose rows\n        name them.",
+        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, the worst first; empty for a table, whose rows\n        name them.",
         "properties": {
           "devices": {
             "default": [],
@@ -10424,6 +10586,10 @@
             },
             "title": "Devices",
             "type": "array"
+          },
+          "drawn": {
+            "title": "Drawn",
+            "type": "integer"
           },
           "more": {
             "title": "More",
@@ -10441,6 +10607,7 @@
         "required": [
           "text",
           "total",
+          "drawn",
           "more"
         ],
         "title": "SelectionView",
@@ -10812,7 +10979,7 @@
         "type": "object"
       },
       "SiteGraphView": {
-        "description": "What one site's graph reads.\n\nAttributes:\n    site_id: The site; ``None`` for the devices that have none.\n    site: Its name with its region; ``No site`` for those.\n    device: The device that stands for the site, with its state.\n    circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.\n    circuits_total: How many the site has, for ``ping_wan``.",
+        "description": "What one site's graph reads.\n\nAttributes:\n    site_id: The site; ``None`` for the devices that have none.\n    site: Its name with its region; ``No site`` for those.\n    device: The device that stands for the site, with its state.\n    circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.\n    circuits_total: How many the site has, for ``ping_wan``.\n    devices: How many chosen devices the site has.\n    trouble: How many of them need attention.\n    worst: The worst of them, which may be another one than ``device``.",
         "properties": {
           "circuits": {
             "items": {
@@ -10827,6 +10994,10 @@
           },
           "device": {
             "$ref": "#/components/schemas/DeviceRow"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
           },
           "site": {
             "title": "Site",
@@ -10843,6 +11014,13 @@
               }
             ],
             "title": "Site Id"
+          },
+          "trouble": {
+            "title": "Trouble",
+            "type": "integer"
+          },
+          "worst": {
+            "$ref": "#/components/schemas/WorstDevice"
           }
         },
         "required": [
@@ -10850,7 +11028,10 @@
           "site",
           "device",
           "circuits",
-          "circuits_total"
+          "circuits_total",
+          "devices",
+          "trouble",
+          "worst"
         ],
         "title": "SiteGraphView",
         "type": "object"
@@ -12292,6 +12473,23 @@
         ],
         "title": "WindowView",
         "type": "object"
+      },
+      "WorstDevice": {
+        "description": "The worst chosen device of a site, by name and state.\n\nAttributes:\n    device: The device.\n    status: Its status, merged over the positions (MPOS-007).",
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/DeviceRef"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusView"
+          }
+        },
+        "required": [
+          "device",
+          "status"
+        ],
+        "title": "WorstDevice",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -13665,6 +13863,177 @@
           }
         },
         "summary": "Change a dashboard (operator; carries its version)",
+        "tags": [
+          "dashboards"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {
+      "get": {
+        "description": "Work out the next page of one section, so that no graph or row is out of reach (E.61 #13).",
+        "operationId": "section_api_v1_dashboards__dashboard_uuid__sections__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Its place, from 0.",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "description": "Its place, from 0.",
+              "exclusiveMaximum": 24,
+              "minimum": 0,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The page's version that you show; 409 when it changed since.",
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "description": "The page's version that you show; 409 when it changed since.",
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows, graphs, sites or devices to pass over.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows, graphs, sites or devices to pass over.",
+              "maximum": 20000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          },
+          {
+            "description": "Open a page for any device for this one; its UUID.",
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Open a page for any device for this one; its UUID.",
+              "title": "Device"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such site or device"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "the page changed since"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "One section of a page, from any item on",
         "tags": [
           "dashboards"
         ]

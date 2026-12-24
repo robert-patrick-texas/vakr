@@ -37,6 +37,7 @@ Collector = Annotated[
           description="`both`, or the name of a position. Ignored while one collector gives data."),
 ]  # fmt: skip
 Which = Literal["wan", "wan_sticky", "watched", "all", "chosen"]
+WhichRows = Literal["wan", "wan_sticky", "watched", "all", "ignored", "chosen"]
 
 
 class FrameIn(BaseModel):
@@ -58,7 +59,7 @@ class RecordTermIn(BaseModel):
 
 
 class KindTermIn(BaseModel):
-    """A term that names the type of the recognized model, or `unknown`."""
+    """A term that names the type of a device's model, or `Kind not known`."""
 
     model_config = STRICT
     by: Literal["kind"]
@@ -100,6 +101,12 @@ class _RowsIn(_PlainIn):
     limit: int = Field(default=25, ge=1, le=100)
 
 
+class HeadIn(_PlainIn):
+    """The page's device: its state and since when, its place, its comment, and its warnings."""
+
+    kind: Literal["head"]
+
+
 class KeyFiguresIn(_PlainIn):
     """The newest figures of the page's device."""
 
@@ -124,6 +131,13 @@ class PingGraphIn(_DrawnIn):
     """The device's delay with its spread, its jitter and its loss in one graph."""
 
     kind: Literal["ping_graph"]
+    look: Literal["standard"] = "standard"
+
+
+class GraphNumbersIn(_DrawnIn):
+    """What the ping graphs rest on: numbers, quality markers, and the CSV and JSON files."""
+
+    kind: Literal["graph_numbers"]
     look: Literal["standard"] = "standard"
 
 
@@ -161,7 +175,7 @@ class InterfaceTableIn(_PlainIn):
 
     kind: Literal["interface_table"]
     devices: Terms = Field(default_factory=list)
-    which: Which = "wan"
+    which: WhichRows = "wan"
     interfaces: list[UUID] = Field(default_factory=list, max_length=s.MAX_CHOSEN)
     limit: int = Field(default=100, ge=1, le=500)
 
@@ -250,14 +264,14 @@ class NoteIn(_PlainIn):
     text: str = Field(min_length=1, max_length=s.MAX_NOTE_LENGTH)
 
 
-SECTIONS = (KeyFiguresIn, PingStripsIn, DelayGraphIn, PingGraphIn, FactsIn, HardwareIn,
-            DiscoveryIn, InterfaceGraphsIn, InterfaceTableIn, DevicesIn, SiteGraphsIn, BandsIn,
-            AttentionIn, CountsIn, WanCircuitsIn, HighPriorityIn, EventsIn, HealthIn, BrowseIn,
-            SiteFactsIn, NoteIn)  # fmt: skip
+SECTIONS = (HeadIn, KeyFiguresIn, PingStripsIn, DelayGraphIn, PingGraphIn, GraphNumbersIn,
+            FactsIn, HardwareIn, DiscoveryIn, InterfaceGraphsIn, InterfaceTableIn, DevicesIn,
+            SiteGraphsIn, BandsIn, AttentionIn, CountsIn, WanCircuitsIn, HighPriorityIn,
+            EventsIn, HealthIn, BrowseIn, SiteFactsIn, NoteIn)  # fmt: skip
 """Every model, for the test that holds them to the table of kinds."""
 SectionIn = (
-    KeyFiguresIn | PingStripsIn | DelayGraphIn | PingGraphIn | FactsIn | HardwareIn
-    | DiscoveryIn | InterfaceGraphsIn | InterfaceTableIn | DevicesIn | SiteGraphsIn | BandsIn
-    | AttentionIn | CountsIn | WanCircuitsIn | HighPriorityIn | EventsIn | HealthIn | BrowseIn
-    | SiteFactsIn | NoteIn
+    HeadIn | KeyFiguresIn | PingStripsIn | DelayGraphIn | PingGraphIn | GraphNumbersIn
+    | FactsIn | HardwareIn | DiscoveryIn | InterfaceGraphsIn | InterfaceTableIn | DevicesIn
+    | SiteGraphsIn | BandsIn | AttentionIn | CountsIn | WanCircuitsIn | HighPriorityIn
+    | EventsIn | HealthIn | BrowseIn | SiteFactsIn | NoteIn
 )  # fmt: skip

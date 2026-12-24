@@ -13,7 +13,8 @@ Rules every backend follows (the contract suite in
 - ``delete`` removes the row and returns what was removed; dashboards are
   presentation, not inventory, so META-009's soft lifecycle does not apply
   (Appendix E.31), and the audit record keeps the name;
-- lists are ordered by ``(name, id)`` and bounded by ``limit``;
+- lists are ordered by ``(name, id)`` and bounded by ``limit``; a page that can't be
+  decoded is an ``UnreadableDashboard`` there, and a ``StorageError`` when read alone;
 - none of it moves ``change_counter``: a dashboard edit must not make the
   collector reload its inventory.
 
@@ -32,7 +33,7 @@ Example:
 
 from typing import Protocol
 
-from vakr.domain.dashboards import Dashboard
+from vakr.domain.dashboards import Dashboard, UnreadableDashboard
 from vakr.domain.ids import DashboardId
 
 
@@ -83,17 +84,18 @@ class DashboardRepository(Protocol):
         """
         ...
 
-    def list_all(self, *, limit: int) -> tuple[Dashboard, ...]:
-        """List dashboards by ``(name, id)``.
+    def list_all(self, *, limit: int) -> tuple[Dashboard | UnreadableDashboard, ...]:
+        """List dashboards by ``(name, id)``; one that can't be decoded hides no other.
 
         Args:
             limit: Most records to return.
 
         Returns:
-            tuple[Dashboard, ...]: The records.
+            tuple[Dashboard | UnreadableDashboard, ...]: The records; a page that this
+            release can't read keeps its place, with the reason.
 
         Raises:
-            StorageError: If the rows cannot be read or decoded.
+            StorageError: If the rows cannot be read.
         """
         ...
 

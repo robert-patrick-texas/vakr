@@ -58,10 +58,15 @@ dashboards (UI-007) come in a later release; the page says so.
 			<ul class="custom">
 				{#each d.rows as b (b.id)}
 					<li>
-						<a href="/dashboards/{b.id}">{b.name}</a>
-						<span class="muted">
-							{b.widgets} widget{b.widgets === 1 ? '' : 's'} · refreshes every {b.refresh_s} s
-						</span>
+						{#if b.problem}
+							<strong>{b.name}</strong>
+							<span class="muted">Can't be opened: {b.problem}</span>
+						{:else}
+							<a href="/dashboards/{b.id}">{b.name}</a>
+							<span class="muted">
+								{b.widgets} widget{b.widgets === 1 ? '' : 's'} · refreshes every {b.refresh_s} s
+							</span>
+						{/if}
 						{#if b.description}<div class="muted">{b.description}</div>{/if}
 					</li>
 				{/each}

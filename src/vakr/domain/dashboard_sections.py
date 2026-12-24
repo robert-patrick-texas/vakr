@@ -5,11 +5,12 @@ interfaces at each read, and the values of graphs come from the history routes. 
 that a kind does not take is refused, so a page never holds a setting that does nothing.
 
 Dependencies:
-    dataclasses, typing: Frozen records.
-    vakr.domain.checks, dashboard_frame, dashboard_kinds, device_terms, errors, hidden, ids.
+    dataclasses, typing, unicodedata: Frozen records, and what a character is.
+    vakr.domain.checks, dashboard_frame, dashboard_kinds, device_terms, errors, ids.
 
 Safety:
-    Every list is bounded. A note is plain text: no page shows it as markup.
+    Every list is bounded. A note is plain text: no page shows it as markup. It may hold
+    tabs and emoji, but no control character and none that turns the text around.
 
 Example:
     >>> section = make_section(SectionKind.SITE_GRAPHS, "Each site", look="ping_wan")
@@ -17,6 +18,7 @@ Example:
     (24, 'both', 48)
 """
 
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,7 +27,6 @@ from vakr.domain.dashboard_frame import STANDARD, Height, Width, require_frame
 from vakr.domain.dashboard_kinds import MAX_SITE_CIRCUITS, SPECS, PerSite, SectionKind, Which
 from vakr.domain.device_terms import DeviceTerm, require_terms
 from vakr.domain.errors import ValidationError
-from vakr.domain.hidden import hidden_problem
 from vakr.domain.ids import InterfaceId, SiteId
 
 BOTH = "both"
@@ -36,6 +37,10 @@ MAX_CHOSEN = 50
 MAX_BANDS = 4
 """Circuits in one graph of stacked bands (Appendix E.61)."""
 MAX_NOTE_LENGTH = 2000
+_LAYOUT = "\t\n\r"
+"""The control characters that a note may hold: a tab and the ends of lines."""
+_TURNS = frozenset(map(chr, (*range(0x202A, 0x202F), *range(0x2066, 0x206A))))
+"""Characters that show the text after them in another order than it was typed."""
 
 
 _UNSET: dict[str, Any] = {"collector": None, "devices": (), "per_site": None, "which": None,
@@ -126,7 +131,11 @@ class Section:
         """
         if by_rule:
             require_enum(self.which, Which, "which")
+        if self.which is Which.IGNORED and self.kind is not SectionKind.INTERFACE_TABLE:
+            raise ValidationError("an Ignored interface has no graph", field="which")
         chosen = self.which is Which.CHOSEN if by_rule else self.kind is SectionKind.BANDS
+        if chosen and self.devices:
+            raise ValidationError("interfaces chosen one by one take no devices", field="devices")
         if not chosen:
             if self.interfaces:
                 raise ValidationError("interfaces need the rule chosen", field="interfaces")
@@ -185,12 +194,14 @@ def _require_note(text: object) -> None:
         None
 
     Raises:
-        ValidationError: If it is empty, too long, or has a character that can't be seen.
+        ValidationError: If it is empty, too long, or has a character that no text needs.
     """
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_NOTE_LENGTH:
         raise ValidationError(f"text must hold 1 to {MAX_NOTE_LENGTH} characters", field="text")
-    if why := next(filter(None, map(hidden_problem, text.split("\n"))), None):
-        raise ValidationError(f"text {why}", field="text")
+    for char in text:
+        control = unicodedata.category(char) in ("Cc", "Cs") and char not in _LAYOUT
+        if control or char in _TURNS:
+            raise ValidationError(f"text must not contain U+{ord(char):04X}", field="text")
 
 
 def make_section(kind: SectionKind, title: str, **given: Any) -> Section:

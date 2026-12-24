@@ -16,15 +16,17 @@ Example:
     ()
 """
 
+from collections.abc import Sequence
 from functools import cached_property
 
 from vakr.domain.dashboard_frame import PageAbout
-from vakr.domain.ids import CollectorId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.inventory import Device
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.overview import OverviewQueries
 from vakr.query.page_devices import Standing
 from vakr.query.section_views import PageCollector
+from vakr.query.views import DeviceRow
 
 _WORKS = frozenset({"healthy", "degraded", "overloaded"})
 """The states in which a collector still polls (OBS-003); ``unavailable`` is the other one."""
@@ -60,6 +62,7 @@ class PageBasis:
         self.collector_id = collector_id
         self.index: CatalogIndex = overview.catalog.inventory()
         self._overview = overview
+        self._finished: dict[DeviceId, DeviceRow] = {}
 
     @cached_property
     def standing(self) -> Standing:
@@ -75,6 +78,23 @@ class PageBasis:
             StorageError: If the metadata store cannot be read.
         """
         return self._overview.standing()
+
+    def finished(self, rows: Sequence[DeviceRow]) -> tuple[DeviceRow, ...]:
+        """Add to rows what is read for shown rows alone: hardware, and since when.
+
+        Args:
+            rows: Rows of ``standing`` that a section shows.
+
+        Returns:
+            tuple[DeviceRow, ...]: The rows, in the same order; each device is read once.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        new = [r for r in rows if r.device_id not in self._finished]
+        if new:
+            self._finished |= {r.device_id: r for r in self.standing.finish(new)}
+        return tuple(self._finished[r.device_id] for r in rows)
 
     @cached_property
     def collectors(self) -> tuple[PageCollector, ...]:

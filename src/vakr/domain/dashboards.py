@@ -175,6 +175,33 @@ def _require_fit(section: Section, about: PageAbout, where: str) -> None:
 
 
 @dataclass(frozen=True, slots=True)
+class UnreadableDashboard:
+    """A stored page that this release cannot read, with what its row still says (E.61 #21).
+
+    A page that a newer release saved, or a damaged one, must not hide the other pages.
+
+    Attributes:
+        id: The page.
+        name: Its name.
+        description: Its description.
+        refresh_s: Seconds between refreshes.
+        updated_by: Who changed it last.
+        updated_at: When (UTC).
+        version: Its version.
+        reason: Why it can't be read, for a person.
+    """
+
+    id: DashboardId
+    name: str
+    description: str
+    refresh_s: int
+    updated_by: str
+    updated_at: datetime
+    version: int
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class Dashboard:
     """A custom page (5.x Dashboard; UI-004, DASH-007, ADR-041).
 

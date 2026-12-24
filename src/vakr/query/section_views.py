@@ -12,7 +12,7 @@ Safety:
     Views carry display names, a person's plain text, and measurements only.
 
 Example:
-    >>> SelectionView("every device", 3, 0).total
+    >>> SelectionView("every device", 3, 0, 0).total
     3
 """
 
@@ -22,7 +22,7 @@ from typing import Literal
 from vakr.domain.ids import CollectorId, DeviceId, SiteId
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.overview_views import DeviceSummary
-from vakr.query.views import DeviceRow
+from vakr.query.views import DeviceRow, StatusView
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,15 +66,31 @@ class SelectionView:
     Attributes:
         text: The terms in words, such as ``region Americas, without kind printer``.
         total: Devices covered.
-        more: Devices covered and not in ``devices``, where a section names them.
+        drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a
+            section that is no plot.
+        more: Devices to draw that come after those in ``devices``.
         devices: The devices to draw, the worst first; empty for a table, whose rows
             name them.
     """
 
     text: str
     total: int
+    drawn: int
     more: int
     devices: tuple[DeviceRef, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class WorstDevice:
+    """The worst chosen device of a site, by name and state.
+
+    Attributes:
+        device: The device.
+        status: Its status, merged over the positions (MPOS-007).
+    """
+
+    device: DeviceRef
+    status: StatusView
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +103,9 @@ class SiteGraphView:
         device: The device that stands for the site, with its state.
         circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.
         circuits_total: How many the site has, for ``ping_wan``.
+        devices: How many chosen devices the site has.
+        trouble: How many of them need attention.
+        worst: The worst of them, which may be another one than ``device``.
     """
 
     site_id: SiteId | None
@@ -94,6 +113,9 @@ class SiteGraphView:
     device: DeviceRow
     circuits: tuple[InterfaceListRow, ...]
     circuits_total: int
+    devices: int
+    trouble: int
+    worst: WorstDevice
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,14 +143,17 @@ class SectionView:
         height: ``low``, ``middle`` or ``high``.
         collectors: The collectors whose values to draw, each one apart; empty for a kind
             without that choice.
-        notes: What a person should know, such as a chosen collector that gives no data.
+        notes: What a person should know, such as a chosen collector that gives no data, or
+            why the section is empty.
         selection: Which devices it covers, for a kind with ``devices``.
         per_site: ``one``, ``best_worst`` or ``all``, for ``devices``.
         which: The rule that chose the interfaces, for a kind that has one.
         interfaces: Interfaces with current values: a table's rows, or what to graph.
-        device_rows: Devices with their state, for ``attention``.
+        device_rows: Devices with their state, for ``attention``; the page's device, for
+            ``head``.
         total: Rows, interfaces or sites that match; 0 for a kind without a list.
-        more: Those that match and are not in the answer.
+        offset: How many of them come before this answer.
+        more: How many come after it; ask for the next page of the section.
         summary: The counts by state, for ``counts``.
         sites: One for each site, the worst first, for ``site_graphs``.
         site: The site, for ``site_facts``.
@@ -136,10 +161,10 @@ class SectionView:
     """
 
     kind: Literal[
-        "key_figures", "ping_strips", "delay_graph", "ping_graph", "facts", "hardware",
-        "discovery", "interface_graphs", "interface_table", "devices", "site_graphs", "bands",
-        "attention", "counts", "wan_circuits", "high_priority", "events", "health", "browse",
-        "site_facts", "note",
+        "head", "key_figures", "ping_strips", "delay_graph", "ping_graph", "graph_numbers",
+        "facts", "hardware", "discovery", "interface_graphs", "interface_table", "devices",
+        "site_graphs", "bands", "attention", "counts", "wan_circuits", "high_priority", "events",
+        "health", "browse", "site_facts", "note",
     ]  # fmt: skip
     title: str
     look: str
@@ -149,10 +174,11 @@ class SectionView:
     notes: tuple[str, ...] = ()
     selection: SelectionView | None = None
     per_site: Literal["one", "best_worst", "all"] | None = None
-    which: Literal["wan", "wan_sticky", "watched", "all", "chosen"] | None = None
+    which: Literal["wan", "wan_sticky", "watched", "all", "ignored", "chosen"] | None = None
     interfaces: tuple[InterfaceListRow, ...] = ()
     device_rows: tuple[DeviceRow, ...] = ()
     total: int = 0
+    offset: int = 0
     more: int = 0
     summary: DeviceSummary | None = None
     sites: tuple[SiteGraphView, ...] = ()

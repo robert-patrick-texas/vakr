@@ -16,9 +16,13 @@ from fastapi.testclient import TestClient
 from tests.unit.api.api_testkit import ApiKit
 from tests.unit.query.page_testkit import OPERATOR, PageFleet, page_fleet
 from vakr.api.schemas_dashboards import DashboardCreate, DashboardOut
+from vakr.dashboards.service import DashboardService
 from vakr.dashboards.templates import StandardPage, free_name, template
 from vakr.domain.dashboard_kinds import SectionKind
-from vakr.domain.dashboards import MAX_NAME_LENGTH
+from vakr.domain.dashboard_sections import Section
+from vakr.domain.dashboard_widgets import Widget
+from vakr.domain.dashboards import MAX_NAME_LENGTH, Dashboard, UnreadableDashboard
+from vakr.domain.ids import DashboardId, new_id
 from vakr.domain.paging import PageRequest
 from vakr.domain.users import Role
 
@@ -152,8 +156,66 @@ def test_e61_18_a_template_is_the_body_of_a_copy(page: StandardPage) -> None:
     assert names == [f"{title}, copy", f"{title}, copy 2"]
 
 
-def test_e61_19_the_templates_hold_every_section_of_the_standard_pages() -> None:
-    """E.61 #19: a new kind joins a template, or this list of kinds that no standard page has.
+STANDARD = {
+    StandardPage.OVERVIEW: [
+        "counts", "attention", "devices/squares", "wan_circuits", "high_priority", "ranking",
+        "ranking", "events", "health", "browse",
+    ],
+    StandardPage.SITE: [
+        "site_facts", "wan_circuits", "counts", "attention", "devices/strips", "devices/dots",
+        "devices/squares",
+    ],
+    StandardPage.DEVICE: [
+        "head", "key_figures", "ping_strips", "delay_graph/range", "interface_table/all",
+        "interface_graphs/all", "interface_table/ignored", "graph_numbers", "facts", "hardware",
+        "discovery",
+    ],
+}  # fmt: skip
+"""What each standard page holds, block by block; a new block of a page joins its list here."""
+
+
+def block(widget: Widget) -> str:
+    """Name a section by its kind, with the rule or the drawing that makes it a block.
+
+    Args:
+        widget: The section.
+
+    Returns:
+        str: Such as ``devices/dots``.
+
+    Raises:
+        None
+    """
+    if not isinstance(widget, Section):
+        return widget.kind.value
+    said = widget.which.value if widget.which else "" if widget.look == "standard" else widget.look
+    return f"{widget.kind.value}/{said}" if said else widget.kind.value
+
+
+@pytest.mark.parametrize("page", list(StandardPage))
+def test_c9_each_template_holds_every_block_of_its_own_page(page: StandardPage) -> None:
+    """E.61 #19: a copy loses nothing; each template is held to the list of its own page.
+
+    Args:
+        page: The standard page.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    site = page_fleet().sites["Mesa"] if page is StandardPage.SITE else None
+    draft = template(page, site)
+    assert [block(w) for w in draft.widgets] == STANDARD[page]
+    for widget in draft.widgets:
+        if site is not None and isinstance(widget, Section):  # each one is about this site alone
+            named = {t.value for t in widget.devices} | {widget.site_id}
+            assert named - {None} == {site.id}
+
+
+def test_e61_19_every_kind_is_on_a_standard_page_or_made_for_custom_pages() -> None:
+    """E.61 #19: a kind that no template holds is one that no standard page has.
 
     Args:
         None
@@ -164,12 +226,9 @@ def test_e61_19_the_templates_hold_every_section_of_the_standard_pages() -> None
     Raises:
         None
     """
-    site = page_fleet().sites["Mesa"]
-    drafts = [template(StandardPage.OVERVIEW), template(StandardPage.SITE, site),
-              template(StandardPage.DEVICE)]  # fmt: skip
-    used = {w.kind.value for d in drafts for w in d.widgets}
+    used = {name.partition("/")[0] for names in STANDARD.values() for name in names}
     only_custom = {"ping_graph", "site_graphs", "bands", "note"}
-    assert used == {k.value for k in SectionKind} - only_custom | {"ranking"}
+    assert {k.value for k in SectionKind} - used == only_custom
 
 
 def test_e61_18_a_site_page_needs_its_site_and_no_other_page_takes_one() -> None:
@@ -366,8 +425,105 @@ def test_e61_20_the_search_offers_terms_with_the_devices_that_they_cover() -> No
     everything = vera.get(f"{PAGES}/choices", params={"limit": 50}).json()
     assert everything["total"] == len(everything["rows"]) == 14
     assert "device old-rtr-01" not in {r["label"] for r in everything["rows"]}  # retired
-    assert {("tag", "tag key", 1), ("group", "group far", 1), ("kind", "kind unknown", 5)} <= set(
+    assert {("tag", "tag key", 1), ("group", "group far", 1), ("kind", "Kind not known", 5)} <= set(
         rows(limit=50)
     )
     assert fleet.devices["old-rtr-01"].name == "old-rtr-01"
     assert vera.get(f"{PAGES}/choices", params={"limit": 51}).status_code == 422
+
+
+def test_c8_a_section_is_read_page_by_page() -> None:
+    """E.61 #13: the next page of one section, under the version that the caller shows.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, fleet = setup()
+    olivia, vera = signed_in(kit, "olivia"), signed_in(kit, "vera")
+    body = {"name": "Ports", "about": "device", "widgets": [
+        {"kind": "head", "title": "Device"},
+        {"kind": "interface_graphs", "title": "Traffic", "which": "all", "limit": 3},
+    ]}  # fmt: skip
+    page = olivia.post(PAGES, json=body).json()
+    device = {"device": str(fleet.devices["mesa-rtr-01"].id)}
+    shown = vera.get(f"{PAGES}/{page['id']}/view", params=device).json()["widgets"][1]
+    assert (len(shown["interfaces"]), shown["more"], shown["offset"]) == (3, 1, 0)
+
+    def part(number: int, **params: Any) -> Any:
+        """Ask for a part of a section.
+
+        Args:
+            number: The section.
+            **params: Query parameters beside the version and the device.
+
+        Returns:
+            Any: The response.
+
+        Raises:
+            None
+        """
+        return vera.get(f"{PAGES}/{page['id']}/sections/{number}",
+                        params={"version": 1, **device, **params})  # fmt: skip
+
+    rest = part(1, offset=3)
+    assert rest.status_code == 200, rest.text
+    assert [r["ref"]["name"] for r in rest.json()["interfaces"]] == ["Gi0/0/3"]
+    assert (rest.json()["offset"], rest.json()["more"]) == (3, 0)
+    assert part(1).json() == shown  # the first page is the one of the view
+    assert part(0).status_code == 422  # a head has no next page
+    assert part(7).status_code == 404
+    assert part(1, offset=-1).status_code == 422
+    assert vera.get(f"{PAGES}/{uuid.uuid4()}/sections/1", params={"version": 1}).status_code == 404
+    olivia.patch(f"{PAGES}/{page['id']}", json={"version": 1, "widgets": body["widgets"][::-1]})
+    moved = part(1, offset=3)
+    assert (moved.status_code, moved.json()["code"]) == (409, "conflict")
+
+
+def test_c4_the_list_names_a_page_that_this_release_cannot_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.61 #21: the page keeps its place with the reason, and without a count of sections.
+
+    Args:
+        monkeypatch: Puts such a page beside a stored one.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _ = setup()
+    olivia = signed_in(kit, "olivia")
+    assert olivia.post(PAGES, json={"name": "Good"}).status_code == 201
+    real = DashboardService.list
+
+    def with_one_more(self: DashboardService) -> tuple[Dashboard | UnreadableDashboard, ...]:
+        """Return the stored pages, and one that a newer release saved.
+
+        Args:
+            self: The service.
+
+        Returns:
+            tuple[Dashboard | UnreadableDashboard, ...]: Both.
+
+        Raises:
+            None
+        """
+        (good,) = real(self)
+        later = UnreadableDashboard(new_id(DashboardId), "Overview, copy", "", 60, "alice",
+                                    good.updated_at, 4, "a newer schema")  # fmt: skip
+        return good, later
+
+    monkeypatch.setattr(DashboardService, "list", with_one_more)
+    rows = olivia.get(PAGES).json()["rows"]
+    assert [(r["name"], r["widgets"], r["about"], r["problem"]) for r in rows] == [
+        ("Good", 0, "set", None), ("Overview, copy", None, None, "a newer schema")]  # fmt: skip
+    body = olivia.get(f"{PAGES}/templates/overview").json()
+    assert body["name"] == "Overview, copy 2"  # its name is taken all the same

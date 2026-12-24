@@ -122,11 +122,14 @@ class PageFleet:
         return [f"{r.ref.device} {r.ref.name}" for r in view.interfaces]
 
 
-def page_fleet(positions: tuple[str, ...] = ("east", "west")) -> PageFleet:
+def page_fleet(
+    positions: tuple[str, ...] = ("east", "west"), disabled: tuple[str, ...] = ()
+) -> PageFleet:
     """Build the fleet; every collector has a fresh health report.
 
     Args:
         positions: The collectors.
+        disabled: Devices in the state Disabled, by name.
 
     Returns:
         PageFleet: Six devices, one retired, with WAN, sticky, tiered and retired ports.
@@ -149,7 +152,8 @@ def page_fleet(positions: tuple[str, ...] = ("east", "west")) -> PageFleet:
         ("oak-rtr-01", "Oak", {"groups": frozenset({group.id})}),
         ("old-rtr-01", "Oak", {"own_admin_state": AdminState.RETIRED}),
     ):  # fmt: skip
-        kit.devices[name] = fleet.device(name, site_id=sites[site].id, **extra)
+        state = {"own_admin_state": AdminState.DISABLED} if name in disabled else {}
+        kit.devices[name] = fleet.device(name, site_id=sites[site].id, **(extra | state))
     away = InterfaceAnnotation(is_wan_circuit=True, site_override=sites["Oak"].id)
     for name, port, extra in (
         ("mesa-rtr-01", "Gi0/0/0", {"annotation": WAN}),

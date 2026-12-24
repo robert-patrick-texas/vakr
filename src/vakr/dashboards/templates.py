@@ -10,8 +10,10 @@ standard page itself never changes. A new section of a standard page needs a kin
   collectors and databases, and the lists to browse.
 - **Site:** the site's facts, its WAN circuits, the counts, the devices in trouble, and its
   devices as a table with strips, as dots and as squares.
-- **Device:** the key figures, the ping strips, the delay, the interfaces as a table and as
-  graphs, the facts, the hardware, and the discovery with its reviews.
+- **Device:** the head with the state, since when and the warnings; the key figures, the ping
+  strips, the delay; the interfaces as a table and as graphs, and the Ignored ones by name;
+  the numbers and files of the graphs, the facts, the hardware, and the discovery with its
+  reviews.
 
 Dependencies:
     vakr.dashboards.service: The draft.
@@ -114,11 +116,14 @@ def _device() -> tuple[Widget, ...]:
     """
     k = SectionKind
     return (
+        make_section(k.HEAD, "Device"),
         make_section(k.KEY_FIGURES, "Key figures"),
         make_section(k.PING_STRIPS, "Ping"),
         make_section(k.DELAY_GRAPH, "Delay", look="range"),
         make_section(k.INTERFACE_TABLE, "Interfaces", which=Which.ALL, limit=500),
         make_section(k.INTERFACE_GRAPHS, "Traffic", which=Which.ALL, height=Height.LOW),
+        make_section(k.INTERFACE_TABLE, "Ignored interfaces", which=Which.IGNORED, limit=500),
+        make_section(k.GRAPH_NUMBERS, "About these graphs"),
         make_section(k.FACTS, "All facts"),
         make_section(k.HARDWARE, "Hardware"),
         make_section(k.DISCOVERY, "Discovery and identity reviews"),

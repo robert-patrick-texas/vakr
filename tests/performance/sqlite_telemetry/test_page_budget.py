@@ -1,7 +1,9 @@
 """The answer of a custom page at MVP scale stays within the 2 s of 12.9 (E.61 #13 and #16).
 
 - The fullest page that the limits allow: 24 sections, 1,200 table rows, two rankings;
-  and the same with 22 tables, which is the most work.
+  and the same with 22 tables of interfaces.
+- 24 lists of 50 devices, and 24 sections with 40 kinds of device each. They took the most
+  time while each section judged the devices, and each term read the hardware, again.
 - "Ping over the WAN circuits" for each of 86 sites, in one section.
 
 Appendix E.61 has the numbers of a full day of data, which are measured by hand.
@@ -30,9 +32,15 @@ from vakr.adapters.sqlite.metadata import sqlite_uow_factory
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry
 from vakr.domain.dashboard_kinds import SectionKind, Which
 from vakr.domain.dashboard_sections import Section, make_section
-from vakr.domain.dashboard_widgets import RankingKind, RankingWidget, Widget
+from vakr.domain.dashboard_widgets import (
+    DeviceCriteria,
+    DeviceSelection,
+    RankingKind,
+    RankingWidget,
+    Widget,
+)
 from vakr.domain.dashboards import MAX_ROWS, MAX_WIDGETS, page_rows
-from vakr.domain.device_terms import DeviceTerm, TermBy
+from vakr.domain.device_terms import MAX_TERMS, DeviceTerm, TermBy
 from vakr.ports.clock import ManualClock
 from vakr.query import OverviewQueries, QuerySettings, to_jsonable
 from vakr.query.dashboards import DashboardQueries
@@ -87,11 +95,14 @@ def test_dash010_the_fullest_page_answers_within_the_budget(tmp_path: Path) -> N
         load_minutes(SqliteTelemetry(store), topo, 16)
         clock, settings = ManualClock(START + timedelta(minutes=16)), QuerySettings(timezone="UTC")
         metadata = sqlite_uow_factory(inventory)
-        queries = DashboardQueries(
-            metadata, OverviewQueries(metadata, telemetry, settings, clock), clock
-        )
+        overview = OverviewQueries(metadata, telemetry, settings, clock)
+        queries = DashboardQueries(metadata, overview, clock)
         tables = [make_section(K.INTERFACE_TABLE, "t", which=Which.ALL, limit=52)] * 22
-        for page in (full, (*tables, *full[-2:]), (sites,)):
+        (region,) = overview.catalog.inventory().regions.regions
+        lists = (DeviceSelection("d", DeviceCriteria(region_id=region.id), 50),) * MAX_WIDGETS
+        kinds = tuple(DeviceTerm(TermBy.KIND, f"kind {n}") for n in range(MAX_TERMS))
+        plots = (make_section(K.DEVICES, "k", devices=kinds),) * MAX_WIDGETS
+        for page in (full, (*tables, *full[-2:]), lists, plots, (sites,)):
             started = time.perf_counter()
             view = queries.resolve(dashboard(widgets=page))
             json.dumps(to_jsonable(view))

@@ -30,7 +30,7 @@ from uuid import UUID
 from vakr.domain.dashboard_frame import Height, Width
 from vakr.domain.dashboard_kinds import SPECS, PerSite, SectionKind, Which
 from vakr.domain.dashboard_sections import Section, make_section
-from vakr.domain.device_terms import TEXT_TERMS, DeviceTerm, TermBy
+from vakr.domain.device_terms import TEXT_TERMS, UNKNOWN_KIND, DeviceTerm, TermBy
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId, SiteId, parse_uuid
 from vakr.domain.name_patterns import require_pattern
@@ -146,7 +146,8 @@ def _term_value(by: TermBy, given: Json, path: str) -> UUID | str:
         return parse_uuid(given, f"{path}.id")
     if not isinstance(given, str) or not given.strip():
         raise ValidationError(f"{path}.text must be a kind, such as router", field=f"{path}.text")
-    return given.strip().casefold()
+    kind = given.strip().casefold()
+    return UNKNOWN_KIND if kind == UNKNOWN_KIND.casefold() else kind
 
 
 def section_from_json(value: Mapping[str, Json], where: str) -> Section:

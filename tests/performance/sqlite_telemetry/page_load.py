@@ -2,11 +2,12 @@
 
 The telemetry is ``tele_workload``'s: 100 devices, 1,600 interfaces, two collectors. The
 metadata is a real SQLite store with the same UUIDs: a router at each of 86 sites and 14
-switches, two WAN circuits, one High priority and two Primary interfaces on each device
-with enough ports.
+switches, each with the hardware that names its model in the catalog. Each device with
+enough ports has two WAN circuits, one High priority and two Primary interfaces.
 
 Dependencies:
-    tests.performance.sqlite_telemetry.tele_workload; tests.contract.contract_samples.
+    tests.performance.sqlite_telemetry.tele_workload; tests.contract.contract_samples;
+    tests.unit.query.hardware_testkit.
     vakr.adapters: The SQLite metadata store.
 
 Example:
@@ -19,6 +20,8 @@ from pathlib import Path
 from tests.contract import contract_samples as samples
 from tests.performance.sqlite_telemetry.tele_workload import Topology
 from tests.unit.adapters.sqlite.sqlite_testkit import migrated_store
+from tests.unit.inventory.source_bundles import CATALOG
+from tests.unit.query.hardware_testkit import store_hardware
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
     SqliteMetadataStore,
@@ -27,6 +30,7 @@ from vakr.adapters.sqlite.metadata import (
 from vakr.domain.enums import InterestClass
 from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import InterfaceAnnotation
+from vakr.inventory.source.bundle import read_bundle
 
 SITES = 86
 """Sites of the owner's example (plan of 2026-12-24)."""
@@ -68,5 +72,11 @@ def page_metadata(topo: Topology, directory: Path) -> SqliteMetadataStore:
                 DeviceId(device), f"Te0/0/{index}", id=iface, if_index=index, if_type=6,
                 if_high_speed=10_000, annotation=_MARKS.get(index, InterfaceAnnotation()),
             ))  # fmt: skip
+        catalog = read_bundle(CATALOG.read_bytes()).catalog
+        assert catalog is not None
+        uow.model_catalog.replace(catalog)
         uow.commit()
+    for n, device in enumerate(topo.devices):  # what the devices report of their model
+        store_hardware(sqlite_uow_factory(store), DeviceId(device),
+                       "router" if n < SITES else "stack3")  # fmt: skip
     return store

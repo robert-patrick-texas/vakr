@@ -12,20 +12,29 @@ from typing import Any
 
 import pytest
 
+from tests.contract.contract_dashboards import dashboard
 from tests.unit.inventory.source_bundles import CATALOG
 from tests.unit.query.hardware_testkit import store_hardware
-from tests.unit.query.page_testkit import OPERATOR, lost, page_fleet
+from tests.unit.query.page_testkit import OPERATOR, PageFleet, lost, page_fleet
 from vakr.domain.dashboard_frame import PageAbout
 from vakr.domain.dashboard_kinds import PerSite, SectionKind, Which
 from vakr.domain.dashboard_sections import make_section
-from vakr.domain.device_terms import DeviceTerm, TermBy
+from vakr.domain.dashboard_widgets import DeviceCriteria, DeviceSelection
+from vakr.domain.device_terms import UNKNOWN_KIND, DeviceTerm, TermBy
 from vakr.domain.enums import CollectorState, IcmpState, SnmpState
+from vakr.domain.errors import StorageError
+from vakr.domain.hardware import DeclaredHardware
+from vakr.domain.source import FromSource
 from vakr.inventory.source.bundle import read_bundle
-from vakr.query import catalog_order
+from vakr.query import catalog_order, overview
+from vakr.query.dashboards import DashboardQueries
+from vakr.query.overview import OverviewQueries
 from vakr.query.page_basis import PageBasis
-from vakr.query.page_devices import EVERY_DEVICE, Selector
+from vakr.query.page_devices import Selector
+from vakr.query.page_refs import beside
 from vakr.query.page_sections import section_view
-from vakr.query.section_sites import beside
+from vakr.query.settings import QuerySettings
+from vakr.query.term_words import EVERY_DEVICE
 
 K, T = SectionKind, TermBy
 LIVE = ["elm-sw-01", "mesa-core-01", "mesa-rtr-01", "mesa-rtr-02", "oak-rtr-01"]
@@ -106,7 +115,7 @@ def test_e61_7_a_selection_is_named_in_words_and_worked_out_at_each_read() -> No
 
 
 def test_e61_10_a_kind_is_the_type_of_the_recognized_model() -> None:
-    """E.61 #10, E.47: a device whose model is not known has the kind unknown, by no guess.
+    """E.61 #10, E.47: a device whose model is not known is named so, by no guess.
 
     Args:
         None
@@ -130,7 +139,7 @@ def test_e61_10_a_kind_is_the_type_of_the_recognized_model() -> None:
     found = kit.view(make_section(K.DEVICES, "d", devices=(DeviceTerm(T.KIND, kind),)))
     assert found.selection is not None
     assert [d.name for d in found.selection.devices] == ["oak-rtr-01"]
-    rest = kit.view(make_section(K.DEVICES, "d", devices=(DeviceTerm(T.KIND, "unknown"),)))
+    rest = kit.view(make_section(K.DEVICES, "d", devices=(DeviceTerm(T.KIND, UNKNOWN_KIND),)))
     assert rest.selection is not None
     assert rest.selection.total == 4  # mesa-rtr-01 too, whatever its name says
 
@@ -186,14 +195,15 @@ def test_e61_9_chosen_interfaces_keep_their_order_and_say_what_is_left_out() -> 
     section = make_section(K.INTERFACE_GRAPHS, "g", which=Which.CHOSEN, interfaces=ports, limit=2)
     anywhere = kit.view(section)
     assert kit.names(anywhere) == [names[0], names[2]]
-    assert (anywhere.total, anywhere.more) == (3, 1)
-    assert anywhere.notes == ("2 chosen that are retired or no longer exist, not shown",)
+    assert (anywhere.total, anywhere.more, anywhere.selection) == (3, 1, None)
+    left = "of the 5 chosen interfaces not shown"
+    assert anywhere.notes == (f"2 {left}: retired, or no longer in vakr",)
     here = kit.view(section, "mesa-rtr-01", PageAbout.DEVICE)
     assert kit.names(here) == [names[2], names[3]]
     nobody = kit.view(section, None, PageAbout.DEVICE)  # open for no device yet
     assert (nobody.interfaces, nobody.total, nobody.notes) == ((), 0, ())
-    assert here.notes == ("2 chosen on other devices, not shown",
-                          "1 chosen that are retired or no longer exist, not shown")  # fmt: skip
+    assert here.notes == (f"1 {left}: on other devices",
+                          f"2 {left}: retired, or no longer in vakr")  # fmt: skip
 
 
 def test_e61_9_a_term_by_site_finds_a_circuit_that_is_at_another_site_than_its_device() -> None:
@@ -416,3 +426,310 @@ def test_e61_7_a_selector_never_reads_the_kinds_without_a_term_by_kind() -> None
     assert selector.covers(kit.devices["mesa-rtr-01"], None)
     with pytest.raises(AssertionError, match="the kinds were read"):
         Selector(index, (DeviceTerm(T.KIND, "router"),), refuse)
+
+
+def test_c2_the_kinds_are_read_once_for_a_whole_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DASH-010, E.61 #10: many terms by kind, in many sections, cost one read of the hardware.
+
+    Args:
+        monkeypatch: Counts the reads.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    reads: list[int] = []
+    real = overview.types_seen
+
+    def counted(*args: Any) -> Any:
+        """Note the read, then make it.
+
+        Args:
+            *args: As for ``types_seen``.
+
+        Returns:
+            Any: What it returns.
+
+        Raises:
+            None
+        """
+        reads.append(1)
+        return real(*args)
+
+    monkeypatch.setattr(overview, "types_seen", counted)
+    kinds = tuple(DeviceTerm(T.KIND, f"kind {n}") for n in range(5))
+    basis = PageBasis(kit.overview(), None, kit.collector("east"))
+    for _ in range(3):
+        section_view(basis, make_section(K.COUNTS, "c", devices=kinds))
+    assert len(reads) == 1
+
+
+def test_e60_17_a_kind_comes_from_hirdir_where_vakr_recognizes_none() -> None:
+    """E.61 #10, E.60 #17: the site's counts and a selection name one kind for a device.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    said = FromSource(hardware=DeclaredHardware(type="Firewall"))
+    kit.fleet.device("elm-fw-01", site_id=kit.sites["Elm"].id, from_source=said)
+    view = kit.view(make_section(K.DEVICES, "d", devices=(DeviceTerm(T.KIND, "firewall"),)))
+    assert view.selection is not None
+    assert [d.name for d in view.selection.devices] == ["elm-fw-01"]
+    rest = kit.view(make_section(K.COUNTS, "c", devices=(DeviceTerm(T.KIND, UNKNOWN_KIND),)))
+    assert rest.selection is not None
+    assert (rest.selection.text, rest.selection.total) == ("Kind not known", 5)
+
+
+def in_trouble(answers: tuple[str, ...]) -> PageFleet:
+    """Build the fleet with Mesa in trouble: its core disabled, its first router down.
+
+    Args:
+        answers: The devices that answer their pings.
+
+    Returns:
+        PageFleet: The fleet.
+
+    Raises:
+        None
+    """
+    kit = page_fleet(disabled=("mesa-core-01",))
+    kit.fleet.poll(kit.devices["mesa-rtr-01"], icmp=IcmpState.UNREACHABLE, snmp=SnmpState.TIMEOUT)
+    for name in answers:
+        kit.fleet.poll(kit.devices[name])
+    return kit
+
+
+def test_c3_a_site_in_trouble_comes_first_and_shows_a_device_with_a_reading() -> None:
+    """E.61 #11: neither a disabled device nor one that answers hides the one that is down.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    quiet = ("elm-sw-01", "oak-rtr-01")
+    graph = make_section(K.SITE_GRAPHS, "s", limit=1)
+    down = in_trouble(quiet).view(graph)
+    (mesa,) = down.sites  # with one place it is the site in trouble that has it
+    assert (mesa.site, mesa.device.name) == ("Mesa (Americas > West)", "mesa-rtr-01")
+    assert (mesa.devices, mesa.trouble) == (3, 2)  # one is down, and one was never observed
+    assert mesa.worst.device.name == "mesa-rtr-01"
+    kit = in_trouble((*quiet, "mesa-rtr-02"))
+    (mesa,) = kit.view(graph).sites
+    assert mesa.device.name == "mesa-rtr-02"  # the first with a delay draws the graph,
+    assert mesa.worst.device.name == "mesa-rtr-01"  # and the one that is down is named beside it
+    assert mesa.worst.status.label == "Down"
+    one = kit.view(make_section(K.DEVICES, "d", look="map", per_site=PerSite.ONE)).selection
+    assert one is not None
+    assert one.devices[0].name == "mesa-rtr-02"
+    assert (one.total, one.drawn, one.more) == (5, 3, 0)  # devices covered, and drawn (C-11)
+
+
+@pytest.mark.parametrize(
+    "kind", [K.COUNTS, K.ATTENTION, K.DEVICES, K.SITE_GRAPHS, K.WAN_CIRCUITS, K.INTERFACE_TABLE]
+)
+def test_c5_a_page_says_that_the_telemetry_cannot_be_read(kind: SectionKind) -> None:
+    """UI-014, invariant 2: no kind of section answers ``ok`` over a store that fails.
+
+    Args:
+        kind: The kind of the page's only section.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+
+    def broken() -> Any:
+        """Fail as a store that can't be opened does.
+
+        Args:
+            None
+
+        Returns:
+            Any: Never.
+
+        Raises:
+            StorageError: Always.
+        """
+        raise StorageError("disk I/O error", retryable=True)
+
+    fleet = kit.fleet
+    services = OverviewQueries(fleet.uow, broken, QuerySettings(timezone="UTC"), fleet.clock)
+    pages = DashboardQueries(fleet.uow, services, fleet.clock)
+    view = pages.resolve(dashboard(widgets=(make_section(kind, "x"),)))
+    assert view.telemetry.value == "unavailable"
+    note = pages.resolve(dashboard(widgets=(make_section(K.NOTE, "x", text="Read me"),)))
+    assert note.telemetry.value == "ok"  # it shows no measurement
+
+
+def test_c6_the_devices_are_judged_once_for_a_whole_answer(monkeypatch: pytest.MonkeyPatch
+                                                           ) -> None:  # fmt: skip
+    """E.61 #13, DASH-010: lists of devices of before and new sections share one judgement.
+
+    Args:
+        monkeypatch: Counts the judgements.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    services = kit.overview()
+    judged: list[int] = []
+    real = OverviewQueries._judge
+
+    def counted(self: OverviewQueries, *args: Any, **given: Any) -> Any:
+        """Note the judgement, then make it.
+
+        Args:
+            self: The services.
+            *args: As for ``_judge``.
+            **given: As for ``_judge``.
+
+        Returns:
+            Any: What it returns.
+
+        Raises:
+            None
+        """
+        judged.append(1)
+        return real(self, *args, **given)
+
+    monkeypatch.setattr(OverviewQueries, "_judge", counted)
+    lists = tuple(DeviceSelection("d", DeviceCriteria(site_id=s.id)) for s in kit.sites.values())
+    page = dashboard(widgets=(*lists, make_section(K.COUNTS, "c")))
+    view = DashboardQueries(kit.fleet.uow, services, kit.fleet.clock).resolve(page)
+    assert [getattr(w, "total", None) for w in view.widgets] == [3, 1, 1, 5]
+    assert len(judged) == 1
+
+
+def test_c7_an_ignored_circuit_is_left_out_of_a_band_in_words() -> None:
+    """E.61 #9, E.45 #18: a sum of four circuits that lacks one says so.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    ports = tuple(
+        kit.ports[f"mesa-rtr-01 Gi0/0/{n}"].id for n in (0, 1, 2, 4)
+    )  # the last is Ignored
+    note = "1 of the 4 chosen interfaces not shown: Ignored, so vakr does not poll them"
+    chosen = make_section(K.INTERFACE_GRAPHS, "g", which=Which.CHOSEN, interfaces=ports)
+    for section in (make_section(K.BANDS, "b", interfaces=ports), chosen):
+        view = kit.view(section)
+        assert (len(view.interfaces), view.total, view.notes) == (3, 3, (note,))
+
+
+def test_c8_the_pages_of_a_section_reach_every_interface_once() -> None:
+    """E.61 #13 and #19: the graphs beyond the limit, and the Ignored interfaces by name.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    basis = PageBasis(kit.overview(), kit.devices["mesa-rtr-01"], kit.collector("east"),
+                      PageAbout.DEVICE)  # fmt: skip
+    graphs = make_section(K.INTERFACE_GRAPHS, "g", which=Which.ALL, limit=3)
+    first, second, past = (section_view(basis, graphs, offset)[0] for offset in (0, 3, 9))
+    assert [r.ref.name for v in (first, second) for r in v.interfaces] == [
+        "Gi0/0/2", "Gi0/0/1", "Gi0/0/0", "Gi0/0/3"]  # fmt: skip
+    assert [(v.offset, v.more, v.total) for v in (first, second, past)] == [
+        (0, 1, 4), (3, 0, 4), (9, 0, 4)]  # fmt: skip
+    ignored = make_section(K.INTERFACE_TABLE, "i", which=Which.IGNORED)
+    (row,) = section_view(basis, ignored)[0].interfaces
+    assert (row.ref.name, row.current.in_rate.value) == ("Gi0/0/4", None)
+
+
+def test_c8_the_head_carries_the_state_of_the_page_s_device() -> None:
+    """E.61 #19: its row says the state and since when; a retired device says why it has none.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = in_trouble(())
+    head = make_section(K.HEAD, "Device")
+    (row,) = kit.view(head, "mesa-rtr-01", PageAbout.DEVICE).device_rows
+    assert (row.name, row.status.label) == ("mesa-rtr-01", "Down")
+    gone = kit.view(head, "old-rtr-01", PageAbout.DEVICE)
+    assert (gone.device_rows, gone.notes) == (
+        (), ("This device is retired, so vakr does not poll it",))  # fmt: skip
+
+
+def test_c10_an_empty_section_says_why() -> None:
+    """E.61 #7, UI-014: retired, gone, matching nothing now, and no such interface.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    old = DeviceTerm(T.DEVICE, kit.devices["old-rtr-01"].id)
+    gone = DeviceTerm(T.TAG, OPERATOR)
+    live = DeviceTerm(T.DEVICE, kit.devices["elm-sw-01"].id)
+
+    def notes(*terms: DeviceTerm, kind: SectionKind = K.COUNTS) -> tuple[str, ...]:
+        """Return what a section of these devices says.
+
+        Args:
+            *terms: Its devices.
+            kind: Its kind.
+
+        Returns:
+            tuple[str, ...]: The notes.
+
+        Raises:
+            None
+        """
+        return kit.view(make_section(kind, "x", devices=terms)).notes
+
+    assert notes(old) == ("Retired, so not shown: old-rtr-01",)
+    assert notes(old, live) == ("Retired, so not shown: old-rtr-01",)  # one of two is said too
+    assert notes(gone, live) == ("No longer in vakr: 1 of the 2 things chosen",)
+    assert notes(DeviceTerm(T.PATTERN, "nobody")) == ("No device matches this selection now",)
+    assert notes(live) == ()
+    assert notes(live, kind=K.INTERFACE_TABLE) == ("No WAN circuit in this selection",)
+    table = make_section(K.INTERFACE_TABLE, "t", which=Which.WATCHED)
+    assert kit.view(table, "elm-sw-01", PageAbout.DEVICE).notes == (
+        "No High priority, Primary, WAN or sticky interface on this device",)  # fmt: skip

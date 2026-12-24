@@ -115,6 +115,7 @@ LEVELS = {
     ("DELETE", "/api/v1/dashboards/{dashboard_uuid}"): STATE,  # E.61 #17
     ("GET", "/api/v1/dashboards/templates/{page}"): VIEW,
     ("GET", "/api/v1/dashboards/choices"): VIEW,
+    ("GET", "/api/v1/dashboards/{dashboard_uuid}/sections/{number}"): VIEW,  # E.61 #13
     ("POST", "/api/v1/dashboards/preview"): STATE,  # E.61 #20
     ("GET", "/api/v1/keywords"): ADMIN,
     ("POST", "/api/v1/keywords"): ADMIN,
@@ -124,12 +125,17 @@ LEVELS = {
     ("GET", "/api/v1/dashboards/{dashboard_uuid}/view"): VIEW,
 }
 """Every route and the least role it needs; the session route needs any caller."""
-FILL = {"{kind}": "errors", "{page}": "overview", "{device_uuid}": str(uuid.uuid4()),
+FILL = {"{kind}": "errors", "{page}": "overview", "{number}": "0",
+        "{device_uuid}": str(uuid.uuid4()),
         "{interface_uuid}": str(uuid.uuid4()), "{collector_uuid}": str(uuid.uuid4()),
         "{kiosk_uuid}": str(uuid.uuid4()), "{operation_uuid}": str(uuid.uuid4()),
         "{dashboard_uuid}": str(uuid.uuid4()), "{site_uuid}": str(uuid.uuid4()),
         "{region_uuid}": str(uuid.uuid4()), "{keyword_uuid}": str(uuid.uuid4())}  # fmt: skip
-QUERY = {"/api/v1/search": {"q": "core"}, "/api/v1/device-lookup": {"key": "core"}}
+QUERY = {
+    "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {"version": "1"},
+    "/api/v1/search": {"q": "core"},
+    "/api/v1/device-lookup": {"key": "core"},
+}
 BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         {"review_id": str(uuid.uuid4()), "decision": "map"},
         "/api/v1/auth/login": {"username": "nobody", "password": new_password()},

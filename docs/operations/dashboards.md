@@ -68,22 +68,30 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Interfaces | `interface_selection` | Every interface matching filters, in the device pages' order: High priority first, then Primary; inside each, by number, then by device ([E.49](../../tool-blueprint.md#e49-the-recognized-model-the-display-order-by-number-and-smaller-fixes)) | Region, site, tag, group, carrier, interest (High priority, Primary, or Other; Primary shows High priority too), WAN circuits only; at least one; rows shown (1 to 100, 25 by default) |
 | Devices in a list | `device_selection` | Every device matching filters, Attention first, with Attention/Active/Offline counts | Region, site, tag, group; at least one; rows shown |
 | Ranking | `ranking` | Top utilization (p95) or top errors among the interfaces matching filters, exactly as the rankings page computes it | Ranking, window (15m, 1h, 6h, 24h), rows (1 to 25), filters (none means every interface) |
+| Head of the device | `head` | Its state and since when, its place, its comment, and its warnings | Any device |
 | Key figures | `key_figures` | The newest figures of the page's device | Any device |
 | Ping strips | `ping_strips` | Its ping over the time range, one strip for each collector | Any device; collector |
 | Delay graph | `delay_graph` | Its delay | Any device; `line`, `range` (line and range), `color`; collector |
 | Ping graph | `ping_graph` | Its delay with the spread, the jitter, and the loss in one graph | Any device; collector |
+| About these graphs | `graph_numbers` | The numbers of the ping graphs, their quality markers, and the CSV and JSON files | Any device; collector |
 | Facts, hardware, discovery | `facts`, `hardware`, `discovery` | What the device's own page shows under its graphs | Any device |
 | Interface graphs | `interface_graphs` | A graph for each interface | `traffic`, `use`, `errors` (errors and drops); devices; [which interfaces](#which-interfaces); 1 to 24, 12 by default; collector |
 | Interface table | `interface_table` | Interfaces with current values | Devices; which interfaces; 1 to 500 rows, 100 by default |
 | Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `best_worst` or `all`; collector |
-| A graph for each site | `site_graphs` | One device's ping for each site, the worst site first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
+| A graph for each site | `site_graphs` | One device's ping for each site, the site with the worst device first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
 | Stacked bands | `bands` | The traffic of 1 to 4 circuits, one on the other | `inbound`, `outbound`, `together`, or `three` graphs; collector |
 | Needs attention | `attention` | Devices in trouble, the worst first | Devices; 1 to 100 rows |
 | Counts | `counts` | Devices by state | Devices |
 | WAN circuits, High priority | `wan_circuits`, `high_priority` | Those interfaces, of the chosen devices and sites | Devices; 1 to 100 rows |
 | Events, health, browse | `events`, `health`, `browse` | The same parts of the overview | None |
 | Facts of a site | `site_facts` | One site's facts | The site |
-| Note | `note` | Your text, as you typed it; never as markup | 1 to 2,000 characters |
+| Note | `note` | Your text, as you typed it, tabs and emoji too; never as markup | 1 to 2,000 characters |
+
+**In a graph for each site,** the device that stands for a site is the first one that has a delay now. The section also says how many of the site's devices are in trouble, and which is the worst. So a device that answers never hides one that is down.
+
+**The next page of a section.** A section shows at most the number that you set. `GET /api/v1/dashboards/{uuid}/sections/{number}?version=<version>&offset=<n>` answers the rows, graphs, sites or devices after the first *n*. The number counts from 0. When someone changed the page since that version, the answer is 409.
+
+**An empty section says why:** a chosen device is retired, a record is gone, or nothing matches now.
 
 A selection that matches more than it shows says "Showing 25 of 140; 115 more not shown". In `interface_selection`, a tag matches an interface tagged with it or on a device tagged with it, as on the interfaces page.
 
@@ -98,7 +106,7 @@ A selection is a list of terms. Each term names a device, a site, a region (with
 
 **A pattern** covers the whole name. `*` stands for any run of characters, and `?` for exactly one. Upper and lower case are the same. `*-rtr-*` finds `mesa-rtr-01`. Nothing else is special: a pattern is not a regular expression.
 
-**A kind** is the type of the model that vakr recognizes in the model catalog, such as `router`. A device whose model is not known has the kind `unknown`; vakr does not guess from the name.
+**A kind** is the type of the model that vakr recognizes in the model catalog, such as `router`. Where vakr recognizes none, it is the type that hirdir gives. A device with neither has the kind `Kind not known`; vakr does not guess from the name.
 
 `GET /api/v1/dashboards/choices?q=mesa` finds the terms that fit a text, each with the number of devices that it covers.
 
@@ -110,9 +118,10 @@ A selection is a list of terms. Each term names a device, a site, a region (with
 | `wan_sticky` | WAN circuits and sticky interfaces |
 | `watched` | High priority, Primary, WAN and sticky interfaces |
 | `all` | Every interface that vakr polls |
+| `ignored` | The Ignored interfaces, by name alone; in a table only |
 | `chosen` | The ones in `interfaces`, chosen one by one, in that order |
 
-On a page for any device they are the interfaces of that device. Chosen interfaces that are on another device, retired, or gone are left out, and a note says how many.
+On a page for any device they are the interfaces of that device. Interfaces chosen one by one take no selection of devices. Those that are Ignored, on another device, retired, or gone are left out, and a note says how many and why. Read that note on stacked bands: the sum lacks those circuits.
 
 ## One collector or two
 
@@ -173,7 +182,9 @@ Interface criteria are `site_id`, `region_id`, `tag_id`, `group_id`, `carrier`, 
 
 `POST /api/v1/dashboards/preview` takes the same body, makes the same checks, and answers what the page would show. It stores nothing.
 
-Stored pages keep the schema version that wrote them. A later release that changes the format upgrades older pages when it reads them, and the next save stores the new format. A dashboard of schema 1, 2 or 3 opens as it was. **Going back to an older release:** a release from before schema 4 cannot read a page that this one saved, and then its list of dashboards fails too. Update vakr again, or restore the backup from before the update ([database](database.md)).
+Stored pages keep the schema version that wrote them. A later release that changes the format upgrades older pages when it reads them, and the next save stores the new format. A dashboard of schema 1, 2 or 3 opens as it was. **Going back to an older release** needs the metadata backup from before the update ([database](database.md)): the older release refuses the newer database. The pages saved since the update are then lost.
+
+**A page that cannot be read** stays in the list with the reason, for example when a newer release saved it. The other pages open as usual.
 
 ## Limits
 

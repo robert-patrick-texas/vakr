@@ -25,7 +25,13 @@ from vakr.domain.dashboard_widgets import (
     RankingWidget,
 )
 from vakr.domain.dashboards import MAX_GRAPHS, MAX_ROWS, WIDGET_SCHEMA, page_rows
-from vakr.domain.device_terms import MAX_PATTERNS, MAX_TERMS, DeviceTerm, TermBy
+from vakr.domain.device_terms import (
+    MAX_PATTERNS,
+    MAX_TERMS,
+    UNKNOWN_KIND,
+    DeviceTerm,
+    TermBy,
+)
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId, SiteId, new_id
 
@@ -49,7 +55,7 @@ def ids(n: int) -> tuple[InterfaceId, ...]:
 
 
 def test_e61_4_every_kind_round_trips_with_every_choice() -> None:
-    """E.61 #4, DASH-007: encoding then decoding gives the same sections, all 21 kinds.
+    """E.61 #4, DASH-007: encoding then decoding gives the same sections, all 23 kinds.
 
     Args:
         None
@@ -101,6 +107,11 @@ def test_e61_4_every_kind_round_trips_with_every_choice() -> None:
             DeviceTerm(TermBy.PATTERN, f"p{n}") for n in range(MAX_PATTERNS + 1))),
         lambda: make_section(K.DEVICES, "x", devices=(DeviceTerm(TermBy.SITE, SITE),
                                                      DeviceTerm(TermBy.SITE, SITE, True))),
+        lambda: make_section(K.NOTE, "x", text=chr(0)),
+        lambda: make_section(K.NOTE, "x", text=chr(0xD83D)),  # half of an emoji
+        lambda: make_section(K.INTERFACE_GRAPHS, "x", which=Which.IGNORED),
+        lambda: make_section(K.INTERFACE_TABLE, "x", which=Which.CHOSEN, interfaces=ids(1),
+                             devices=(DeviceTerm(TermBy.SITE, SITE),)),
         lambda: DeviceTerm(TermBy.SITE, "Dallas"),
         lambda: DeviceTerm(TermBy.KIND, "k" * 65),
     ],
@@ -160,6 +171,49 @@ def test_dash007_a_section_is_refused_by_its_path(value: Any, field: str) -> Non
     with pytest.raises(ValidationError) as caught:
         widgets_from_json(WIDGET_SCHEMA, [value])
     assert (caught.value.field or "").startswith(field), caught.value.field
+
+
+def test_c11_a_note_keeps_a_tab_and_an_emoji_as_they_were_typed() -> None:
+    """E.61 #4: a note is plain text; the warning sign needs a character that names refuse.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    text = "Carrier" + chr(9) + "1234" + chr(10) + chr(0x26A0) + chr(0xFE0F) + " <b>Call first</b>"
+    joined = chr(0x1F468) + chr(0x200D) + chr(0x1F527)  # one emoji, joined of two
+    for typed in (text, joined, "one" + chr(13) + chr(10) + "two"):
+        value = {"kind": "note", "title": "Shift", "text": typed}
+        (note,) = widgets_from_json(WIDGET_SCHEMA, [value])
+        assert widgets_to_json((note,))[0]["text"] == typed
+
+
+@pytest.mark.parametrize(
+    ("typed", "kept"),
+    [(" Router ", "router"), ("KIND NOT KNOWN", UNKNOWN_KIND), (UNKNOWN_KIND, UNKNOWN_KIND)],
+)
+def test_e60_17_a_kind_is_one_word_however_it_is_typed(typed: str, kept: str) -> None:
+    """E.61 #10: the site's counts give the word for an unknown kind, and a term takes it.
+
+    Args:
+        typed: The kind as sent.
+        kept: The kind as stored.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    terms = [{"by": "kind", "text": typed}]
+    (section,) = widgets_from_json(WIDGET_SCHEMA, [{"kind": "counts", "title": "t",
+                                                    "devices": terms}])  # fmt: skip
+    assert widgets_to_json((section,))[0]["devices"][0]["text"] == kept
 
 
 def test_e61_5_a_page_is_bounded_by_its_rows_and_its_graphs() -> None:

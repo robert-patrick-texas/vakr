@@ -28,6 +28,7 @@ Example:
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import cache
 
 from vakr.domain.enums import AdminState
 from vakr.ingest.incidents import LossIncident
@@ -142,7 +143,7 @@ class OverviewQueries(StatusQueries):
             health=view.health,
             truncated=view.truncated,
             finish=lambda page: self._finished(page, inv, view.generated_at),
-            kinds=lambda: types_seen(self._metadata, rows, self._catalog),
+            kinds=cache(lambda: types_seen(self._metadata, rows, self._catalog)),
         )
 
     def overview(self, window: RankingWindow = RankingWindow.M15) -> OverviewView:

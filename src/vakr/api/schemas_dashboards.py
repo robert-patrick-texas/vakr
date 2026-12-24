@@ -35,7 +35,7 @@ from vakr.domain import dashboard_widgets as w
 from vakr.domain import dashboards as d
 from vakr.domain.dashboard_codec import widgets_to_json
 from vakr.domain.dashboard_filters import MAX_CARRIER_LENGTH
-from vakr.domain.dashboards import Dashboard
+from vakr.domain.dashboards import Dashboard, UnreadableDashboard
 from vakr.domain.enums import InterestClass
 from vakr.query.jsonable import iso_utc
 
@@ -212,20 +212,23 @@ class DashboardSummary:
         updated_at: When (UTC).
         version: Its version.
         about: ``set``, or ``device`` for a page for any device (ADR-041).
+        problem: Why this release can't read the page, which then has no ``widgets`` and no
+            ``about`` here (E.61 #21); ``None`` for every other page.
     """
 
     id: UUID
     name: str
     description: str
-    widgets: int
+    widgets: int | None
     refresh_s: int
     updated_by: str
     updated_at: datetime
     version: int
-    about: Literal["set", "device"]
+    about: Literal["set", "device"] | None
+    problem: str | None = None
 
     @classmethod
-    def of(cls, board: Dashboard) -> DashboardSummary:
+    def of(cls, board: Dashboard | UnreadableDashboard) -> DashboardSummary:
         """Summarise a dashboard.
 
         Args:
@@ -237,6 +240,10 @@ class DashboardSummary:
         Raises:
             None
         """
+        if isinstance(board, UnreadableDashboard):
+            return cls(board.id, board.name, board.description, None, board.refresh_s,
+                       board.updated_by, board.updated_at, board.version, None,
+                       board.reason)  # fmt: skip
         return cls(board.id, board.name, board.description, len(board.widgets),
                    board.refresh_s, board.updated_by, board.updated_at, board.version,
                    board.about.value)  # fmt: skip

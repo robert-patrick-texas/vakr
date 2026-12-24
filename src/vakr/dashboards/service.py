@@ -33,7 +33,7 @@ from vakr.dashboards.references import check_references
 from vakr.domain.control import AuditEvent
 from vakr.domain.dashboard_frame import PageAbout
 from vakr.domain.dashboard_widgets import Widget
-from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard, Visibility
+from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard, UnreadableDashboard, Visibility
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.errors import NotFoundError, ValidationError
 from vakr.domain.hidden import require_typed_name
@@ -134,14 +134,15 @@ class DashboardService:
         self._metadata = metadata
         self._clock = clock
 
-    def list(self) -> tuple[Dashboard, ...]:
+    def list(self) -> tuple[Dashboard | UnreadableDashboard, ...]:
         """Return every dashboard by name (at most ``MAX_DASHBOARDS``).
 
         Args:
             None
 
         Returns:
-            tuple[Dashboard, ...]: The dashboards.
+            tuple[Dashboard | UnreadableDashboard, ...]: The dashboards; one that this
+            release can't read says why (E.61 #21).
 
         Raises:
             StorageError: If the metadata store cannot be read.

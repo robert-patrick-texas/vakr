@@ -43,6 +43,7 @@ from vakr.domain.dashboard_widgets import (
     RankingKind,
     RankingWidget,
 )
+from vakr.domain.dashboards import UnreadableDashboard
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import InterfaceId, SiteId
@@ -248,5 +249,40 @@ def test_dash007_widgets_from_a_newer_release_are_refused_not_guessed(tmp_path: 
     assert "newer than this release" in str(exc.value)
     raw_write(db, "UPDATE dashboard SET widget_schema = 1, widgets = ?", (json.dumps([{}]),))
     with sqlite_uow_factory(store)() as uow, pytest.raises(StorageError):
-        uow.dashboards.list_all(limit=5)
+        uow.dashboards.get(noc.id)
+    store.close()
+
+
+def test_c4_a_page_that_cannot_be_read_hides_no_other_in_the_list(tmp_path: Path) -> None:
+    """DASH-007, E.61 #21: the list names the page of a newer release and a damaged one, with why.
+
+    Args:
+        tmp_path: Directory for the database.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    db = tmp_path / METADATA_FILE
+    store = migrated_store(db)
+    newer, good, damaged = (dashboard(name=name) for name in ("A newer", "B good", "C damaged"))
+    with sqlite_uow_factory(store)() as uow:
+        for page in (newer, good, damaged):
+            uow.dashboards.add(page)
+        uow.commit()
+    later = json.dumps({"about": "wall", "widgets": [], "tabs": 3})  # a shape not known here
+    write = "UPDATE dashboard SET widget_schema = ?, widgets = ? WHERE name = ?"
+    raw_write(db, write, (9, later, newer.name))
+    raw_write(db, write, (4, "[{", damaged.name))
+    with sqlite_uow_factory(store)() as uow:
+        first, second, third = uow.dashboards.list_all(limit=5)
+    assert second == good
+    assert isinstance(first, UnreadableDashboard)
+    assert (first.id, first.name, first.version, first.updated_by) == (
+        newer.id, "A newer", 1, "alice")  # fmt: skip
+    assert "schema 9, newer than this release's" in first.reason
+    assert isinstance(third, UnreadableDashboard)
+    assert third.reason == "a stored dashboard is not valid"
     store.close()

@@ -84,7 +84,9 @@ Example: `<PinToDashboard interfaceId={id} />`
 			<label for="pin-board">Dashboard</label>
 			<select id="pin-board" bind:value={chosen} required>
 				<option value="" disabled>Choose a dashboard</option>
-				{#each boards.data.rows as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+				{#each boards.data.rows.filter((r) => !r.problem) as b (b.id)}<option value={b.id}>
+						{b.name}
+					</option>{/each}
 			</select>
 			<button type="submit" disabled={chosen === '' || save.isPending}>Pin</button>
 		</form>

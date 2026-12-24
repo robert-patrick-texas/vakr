@@ -60,7 +60,8 @@ def test_api008_each_body_model_follows_the_table_of_kinds(model: type[BaseModel
     if "limit" in spec.has:
         bounds = {type(m).__name__: m for m in fields["limit"].metadata}
         assert (fields["limit"].default, bounds["Le"].le) == spec.limit
-    for name, words in (("which", Which), ("per_site", PerSite)):
+    rules = [w for w in Which if w is not Which.IGNORED or kind is K.INTERFACE_TABLE]
+    for name, words in (("which", rules), ("per_site", PerSite)):
         if name in spec.has:
             assert typing.get_args(fields[name].annotation) == tuple(w.value for w in words)
     required = {name for name, field in fields.items() if field.is_required()}

@@ -276,6 +276,26 @@ export interface paths {
         patch: operations["change_api_v1_dashboards__dashboard_uuid__patch"];
         trace?: never;
     };
+    "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One section of a page, from any item on
+         * @description Work out the next page of one section, so that no graph or row is out of reach (E.61 #13).
+         */
+        get: operations["section_api_v1_dashboards__dashboard_uuid__sections__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboards/{dashboard_uuid}/view": {
         parameters: {
             query?: never;
@@ -2296,7 +2316,7 @@ export interface components {
              */
             refresh_s: number;
             /** Widgets */
-            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
+            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
         };
         /**
          * DashboardOut
@@ -2348,7 +2368,7 @@ export interface components {
             /** Widget Schema */
             widget_schema: number;
             /** Widgets */
-            widgets: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
+            widgets: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
         };
         /**
          * DashboardPage
@@ -2382,7 +2402,7 @@ export interface components {
              */
             version: number;
             /** Widgets */
-            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[] | null;
+            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[] | null;
         };
         /**
          * DashboardSummary
@@ -2398,13 +2418,12 @@ export interface components {
          *         updated_at: When (UTC).
          *         version: Its version.
          *         about: ``set``, or ``device`` for a page for any device (ADR-041).
+         *         problem: Why this release can't read the page, which then has no ``widgets`` and no
+         *             ``about`` here (E.61 #21); ``None`` for every other page.
          */
         DashboardSummary: {
-            /**
-             * About
-             * @enum {string}
-             */
-            about: "set" | "device";
+            /** About */
+            about: ("set" | "device") | null;
             /** Description */
             description: string;
             /**
@@ -2414,6 +2433,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Problem */
+            problem?: string | null;
             /** Refresh S */
             refresh_s: number;
             /**
@@ -2426,7 +2447,7 @@ export interface components {
             /** Version */
             version: number;
             /** Widgets */
-            widgets: number;
+            widgets: number | null;
         };
         /**
          * DashboardView
@@ -3657,6 +3678,43 @@ export interface components {
          */
         GraphKind: "traffic" | "packets" | "errors" | "utilization";
         /**
+         * GraphNumbersIn
+         * @description What the ping graphs rest on: numbers, quality markers, and the CSV and JSON files.
+         */
+        GraphNumbersIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "graph_numbers";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * GraphView
          * @description An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).
          *
@@ -3869,6 +3927,37 @@ export interface components {
             /** Stack Ports */
             stack_ports: components["schemas"]["StackPortOut"][];
             system: components["schemas"]["SystemOut"];
+        };
+        /**
+         * HeadIn
+         * @description The page's device: its state and since when, its place, its comment, and its warnings.
+         */
+        HeadIn: {
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "head";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * HealthIn
@@ -4612,7 +4701,7 @@ export interface components {
              * @default wan
              * @enum {string}
              */
-            which: "wan" | "wan_sticky" | "watched" | "all" | "chosen";
+            which: "wan" | "wan_sticky" | "watched" | "all" | "ignored" | "chosen";
             /**
              * Width
              * @default full
@@ -4840,7 +4929,7 @@ export interface components {
         };
         /**
          * KindTermIn
-         * @description A term that names the type of the recognized model, or `unknown`.
+         * @description A term that names the type of a device's model, or `Kind not known`.
          */
         KindTermIn: {
             /**
@@ -6524,14 +6613,17 @@ export interface components {
          *         height: ``low``, ``middle`` or ``high``.
          *         collectors: The collectors whose values to draw, each one apart; empty for a kind
          *             without that choice.
-         *         notes: What a person should know, such as a chosen collector that gives no data.
+         *         notes: What a person should know, such as a chosen collector that gives no data, or
+         *             why the section is empty.
          *         selection: Which devices it covers, for a kind with ``devices``.
          *         per_site: ``one``, ``best_worst`` or ``all``, for ``devices``.
          *         which: The rule that chose the interfaces, for a kind that has one.
          *         interfaces: Interfaces with current values: a table's rows, or what to graph.
-         *         device_rows: Devices with their state, for ``attention``.
+         *         device_rows: Devices with their state, for ``attention``; the page's device, for
+         *             ``head``.
          *         total: Rows, interfaces or sites that match; 0 for a kind without a list.
-         *         more: Those that match and are not in the answer.
+         *         offset: How many of them come before this answer.
+         *         more: How many come after it; ask for the next page of the section.
          *         summary: The counts by state, for ``counts``.
          *         sites: One for each site, the worst first, for ``site_graphs``.
          *         site: The site, for ``site_facts``.
@@ -6562,7 +6654,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "key_figures" | "ping_strips" | "delay_graph" | "ping_graph" | "facts" | "hardware" | "discovery" | "interface_graphs" | "interface_table" | "devices" | "site_graphs" | "bands" | "attention" | "counts" | "wan_circuits" | "high_priority" | "events" | "health" | "browse" | "site_facts" | "note";
+            kind: "head" | "key_figures" | "ping_strips" | "delay_graph" | "ping_graph" | "graph_numbers" | "facts" | "hardware" | "discovery" | "interface_graphs" | "interface_table" | "devices" | "site_graphs" | "bands" | "attention" | "counts" | "wan_circuits" | "high_priority" | "events" | "health" | "browse" | "site_facts" | "note";
             /** Look */
             look: string;
             /**
@@ -6575,6 +6667,11 @@ export interface components {
              * @default []
              */
             notes: string[];
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
             /** Per Site */
             per_site?: ("one" | "best_worst" | "all") | null;
             selection?: components["schemas"]["SelectionView"] | null;
@@ -6595,7 +6692,7 @@ export interface components {
              */
             total: number;
             /** Which */
-            which?: ("wan" | "wan_sticky" | "watched" | "all" | "chosen") | null;
+            which?: ("wan" | "wan_sticky" | "watched" | "all" | "ignored" | "chosen") | null;
             /**
              * Width
              * @enum {string}
@@ -6609,7 +6706,9 @@ export interface components {
          *     Attributes:
          *         text: The terms in words, such as ``region Americas, without kind printer``.
          *         total: Devices covered.
-         *         more: Devices covered and not in ``devices``, where a section names them.
+         *         drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a
+         *             section that is no plot.
+         *         more: Devices to draw that come after those in ``devices``.
          *         devices: The devices to draw, the worst first; empty for a table, whose rows
          *             name them.
          */
@@ -6619,6 +6718,8 @@ export interface components {
              * @default []
              */
             devices: components["schemas"]["DeviceRef"][];
+            /** Drawn */
+            drawn: number;
             /** More */
             more: number;
             /** Text */
@@ -6840,6 +6941,9 @@ export interface components {
          *         device: The device that stands for the site, with its state.
          *         circuits: Up to 4 WAN circuits of the site, for ``ping_wan``.
          *         circuits_total: How many the site has, for ``ping_wan``.
+         *         devices: How many chosen devices the site has.
+         *         trouble: How many of them need attention.
+         *         worst: The worst of them, which may be another one than ``device``.
          */
         SiteGraphView: {
             /** Circuits */
@@ -6847,10 +6951,15 @@ export interface components {
             /** Circuits Total */
             circuits_total: number;
             device: components["schemas"]["DeviceRow"];
+            /** Devices */
+            devices: number;
             /** Site */
             site: string;
             /** Site Id */
             site_id: string | null;
+            /** Trouble */
+            trouble: number;
+            worst: components["schemas"]["WorstDevice"];
         };
         /**
          * SiteGraphsIn
@@ -7568,6 +7677,18 @@ export interface components {
             start: string;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * WorstDevice
+         * @description The worst chosen device of a site, by name and state.
+         *
+         *     Attributes:
+         *         device: The device.
+         *         status: Its status, merged over the positions (MPOS-007).
+         */
+        WorstDevice: {
+            device: components["schemas"]["DeviceRef"];
+            status: components["schemas"]["StatusView"];
         };
     };
     responses: never;
@@ -8592,6 +8713,93 @@ export interface operations {
                 };
             };
             /** @description the name is taken, or a stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    section_api_v1_dashboards__dashboard_uuid__sections__number__get: {
+        parameters: {
+            query: {
+                /** @description The page's version that you show; 409 when it changed since. */
+                version: number;
+                /** @description Rows, graphs, sites or devices to pass over. */
+                offset?: number;
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+                /** @description Open a page for any device for this one; its UUID. */
+                device?: string | null;
+            };
+            header?: never;
+            path: {
+                dashboard_uuid: string;
+                /** @description Its place, from 0. */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such site or device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description the page changed since */
             409: {
                 headers: {
                     [name: string]: unknown;

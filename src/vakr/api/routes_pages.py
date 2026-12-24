@@ -4,6 +4,8 @@
   page, with every section and a name that is free. ``POST`` it to copy the page.
 - ``GET /api/v1/dashboards/choices`` (viewer): the terms that fit a text, each with the
   number of devices that it covers.
+- ``GET /api/v1/dashboards/{uuid}/sections/{number}`` (viewer): one section of a stored page
+  alone, from any row, graph, site or device on: its next page.
 - ``POST /api/v1/dashboards/preview`` (operator): a page that is not saved, worked out as
   ``view`` does it, after the checks of a save. It stores nothing.
 
@@ -26,7 +28,7 @@ Example:
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
@@ -39,9 +41,10 @@ from vakr.api.schemas_dashboards import DashboardCreate
 from vakr.dashboards import DashboardService
 from vakr.dashboards.templates import StandardPage, template
 from vakr.domain.dashboard_codec import widgets_to_json
-from vakr.domain.ids import DeviceId, SiteId
+from vakr.domain.dashboards import MAX_WIDGETS
+from vakr.domain.ids import DashboardId, DeviceId, SiteId
 from vakr.query.dashboard_views import DashboardView
-from vakr.query.dashboards import DashboardQueries
+from vakr.query.dashboards import DashboardQueries, SectionPage
 from vakr.query.device_choices import (
     DEFAULT_CHOICES,
     MAX_CHOICES,
@@ -49,8 +52,11 @@ from vakr.query.device_choices import (
     device_choices,
 )
 from vakr.query.history_limits import SEARCH_TEXT_MAX
+from vakr.query.section_views import SectionView
 
 router = APIRouter(tags=["dashboards"])
+MAX_OFFSET = 20_000
+"""As many interfaces as one index holds (E.29); an offset past the end answers no row."""
 Context = Annotated[ApiContext, Depends(get_context)]
 Text = Annotated[
     str,
@@ -58,6 +64,14 @@ Text = Annotated[
 ]
 Many = Annotated[int, Query(ge=1, le=MAX_CHOICES, description="Most answers, 1 to 50.")]
 OfSite = Annotated[UUID | None, Query(description="The site, for the page `site` alone.")]
+Version = Annotated[
+    int, Query(ge=1, description="The page's version that you show; 409 when it changed since.")
+]
+Number = Annotated[int, Path(ge=0, lt=MAX_WIDGETS, description="Its place, from 0.")]
+Offset = Annotated[
+    int, Query(ge=0, le=MAX_OFFSET, description="Rows, graphs, sites or devices to pass over.")
+]
+CHANGED: Responses = {409: {"model": ErrorEnvelope, "description": "the page changed since"}}
 NOT_FOUND: Responses = {404: {"model": ErrorEnvelope, "description": "no such site or device"}}
 
 
@@ -142,3 +156,41 @@ async def preview(
     queries = DashboardQueries(context.metadata, context.overview, context.clock)
     one = DeviceId(device) if device is not None else None
     return view_response(await call(queries.resolve, board, collector_id(collector), one))
+
+
+@router.get("/dashboards/{dashboard_uuid}/sections/{number}", response_model=SectionView,
+            responses={**NOT_FOUND, **CHANGED},
+            summary="One section of a page, from any item on")  # fmt: skip
+async def section(
+    dashboard_uuid: UUID, number: Number, version: Version, _: Viewer, context: Context,
+    offset: Offset = 0, collector: Collector = None, device: PageDevice = None,
+) -> JSONResponse:  # fmt: skip
+    """Work out the next page of one section, so that no graph or row is out of reach (E.61 #13).
+
+    Args:
+        dashboard_uuid: The page.
+        number: The section's place, from 0, as in ``widgets[0]``.
+        version: The version that the caller shows, so that the number means the same section.
+        _: The caller (viewer, operator, admin, or kiosk).
+        context: The services.
+        offset: What to pass over: the ``offset`` of the last answer and what it showed.
+        collector: Show this position's values; the local one by default.
+        device: The device to open a page for any device for.
+
+    Returns:
+        JSONResponse: ``SectionView``.
+
+    Raises:
+        ApiError: 404 for an unknown page.
+        NotFoundError: No such section, or an unknown device (404).
+        ConflictError: The page changed since (409).
+        ValidationError: A section without a next page (422).
+    """
+    queries = DashboardQueries(context.metadata, context.overview, context.clock)
+    one = DeviceId(device) if device is not None else None
+    at = SectionPage(number, version, offset)
+    answer = await call(queries.section, DashboardId(dashboard_uuid), at, collector_id(collector),
+                        one)  # fmt: skip
+    if answer is None:
+        raise ApiError(404, "not_found", f"no dashboard {dashboard_uuid}")
+    return view_response(answer)

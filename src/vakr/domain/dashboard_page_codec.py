@@ -6,7 +6,8 @@ of the schema that wrote it. So the kind of a page needed no migration of the da
 and a release before schema 4 refuses such a page as it refuses any newer schema.
 
 Dependencies:
-    vakr.domain.dashboard_codec, dashboard_frame, dashboard_section_codec, dashboards.
+    vakr.domain.dashboard_codec, dashboard_frame, dashboard_section_codec,
+    dashboard_upgrades, dashboard_widgets.
 
 Safety:
     Plain JSON values; nothing here is a secret.
@@ -21,6 +22,7 @@ from typing import Any
 from vakr.domain.dashboard_codec import widgets_from_json, widgets_to_json
 from vakr.domain.dashboard_frame import PageAbout
 from vakr.domain.dashboard_section_codec import known_object, one_of
+from vakr.domain.dashboard_upgrades import upgrade
 from vakr.domain.dashboard_widgets import Widget
 
 type Json = Any
@@ -41,6 +43,7 @@ def page_from_json(schema: int, value: Json) -> tuple[PageAbout, tuple[Widget, .
     Raises:
         ValidationError: If it is not valid, or its schema is newer than this release's.
     """
+    upgrade(schema, [])  # says that a newer release wrote it, before its shape is judged
     if (isinstance(schema, int) and schema <= LAST_ARRAY_SCHEMA) or isinstance(value, list):
         return PageAbout.SET, widgets_from_json(schema, value)
     page = known_object(value, "page", frozenset({"about", "widgets"}))

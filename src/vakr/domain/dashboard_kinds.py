@@ -29,10 +29,12 @@ MAX_SITE_CIRCUITS = 4
 class SectionKind(StrEnum):
     """The kinds of section that widget schema 4 adds."""
 
+    HEAD = "head"
     KEY_FIGURES = "key_figures"
     PING_STRIPS = "ping_strips"
     DELAY_GRAPH = "delay_graph"
     PING_GRAPH = "ping_graph"
+    GRAPH_NUMBERS = "graph_numbers"
     FACTS = "facts"
     HARDWARE = "hardware"
     DISCOVERY = "discovery"
@@ -59,6 +61,7 @@ class Which(StrEnum):
     WAN_STICKY = "wan_sticky"
     WATCHED = "watched"  # High priority, Primary, WAN and sticky (E.56 #3)
     ALL = "all"  # every one that vakr polls: an Ignored one has no values (E.45 #18)
+    IGNORED = "ignored"  # by name alone, in a table: vakr does not poll them
     CHOSEN = "chosen"
 
 
@@ -96,11 +99,13 @@ _ROWS = frozenset({"devices", "limit"})
 _WHO = frozenset({"collector"})
 _INTERFACES = frozenset({"devices", "which", "interfaces", "limit"})
 SPECS: dict[SectionKind, SectionSpec] = {
+    SectionKind.HEAD: SectionSpec(one_device=True),
     SectionKind.KEY_FIGURES: SectionSpec(one_device=True),
     SectionKind.PING_STRIPS: SectionSpec(has=_WHO, one_device=True, graphs=1),
     SectionKind.DELAY_GRAPH: SectionSpec(("line", "range", "color"), _WHO, one_device=True,
                                          graphs=1),
     SectionKind.PING_GRAPH: SectionSpec(has=_WHO, one_device=True, graphs=1),
+    SectionKind.GRAPH_NUMBERS: SectionSpec(has=_WHO, one_device=True),
     SectionKind.FACTS: SectionSpec(one_device=True),
     SectionKind.HARDWARE: SectionSpec(one_device=True),
     SectionKind.DISCOVERY: SectionSpec(one_device=True),

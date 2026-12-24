@@ -1,8 +1,14 @@
 """The devices and the sites of a section: who stands for a site, and its circuits (E.61 #11, #13).
 
+A graph for each site has room for one device. It is the first one in our order that has a
+reading, so a site is not drawn by a device that nobody polls while another one answers.
+The sites come in the order of their worst chosen device, and each says how many of its
+devices are in trouble, so that a device that answers never hides one that is down.
+
 Dependencies:
     vakr.domain: The section, and the bounds of its table.
-    vakr.query.catalog_scope, interface_order, page_basis, page_devices, section_views.
+    vakr.query.catalog_scope, interface_order, page_basis, page_devices, page_refs,
+    section_views.
 
 Safety:
     Bounded: at most ``MAX_NAMED`` devices, and ``MAX_SITE_CIRCUITS`` circuits for a site.
@@ -14,23 +20,25 @@ Example:
 
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import Any
 
 from vakr.domain.dashboard_kinds import MAX_SITE_CIRCUITS, PerSite, SectionKind
 from vakr.domain.dashboard_sections import Section
-from vakr.domain.enums import AdminState
+from vakr.domain.enums import StatusBucket
 from vakr.domain.ids import InterfaceId, SiteId
 from vakr.domain.interfaces import Interface
-from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
+from vakr.query.catalog_order import OK
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.interface_order import order_key
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
-from vakr.query.section_views import DeviceRef, SelectionView, SiteGraphView, SiteRef
-from vakr.query.views import DeviceRow
+from vakr.query.page_refs import device_ref
+from vakr.query.section_views import SelectionView, SiteGraphView, WorstDevice
+from vakr.query.views import DeviceRow, Reading
 
 MAX_NAMED = 500
 """Devices that a section names: one page of the device list (E.19, E.61)."""
@@ -38,86 +46,38 @@ NO_SITE = "No site"
 type SiteCircuits = dict[SiteId | None, tuple[tuple[InterfaceListRow, ...], int]]
 
 
-def device_ref(index: CatalogIndex, device: Device) -> DeviceRef:
-    """Name one device with its site.
+@dataclass(slots=True)
+class SiteDevices:
+    """The chosen devices of one site.
 
-    Args:
-        index: The inventory.
-        device: The device.
-
-    Returns:
-        DeviceRef: The name.
-
-    Raises:
-        None
+    Attributes:
+        site_id: The site; ``None`` for the devices that have none.
+        rows: The devices, the worst first.
     """
-    site = index.sites.get(device.site_id) if device.site_id else None
-    label = index.site_label(site) if site else None
-    return DeviceRef(device.id, device.name, device.site_id, label)
+
+    site_id: SiteId | None
+    rows: list[DeviceRow] = field(default_factory=list)
+
+    @property
+    def lead(self) -> DeviceRow:
+        """The device that stands for the site.
+
+        Args:
+            None
+
+        Returns:
+            DeviceRow: The first in our order that has a reading, else the first of all.
+
+        Raises:
+            None
+        """
+        return min(self.rows, key=lambda row: (_without_reading(row), *our_order(row)))
 
 
-def beside(index: CatalogIndex, device: Device | None
-           ) -> tuple[DeviceRef | None, DeviceRef | None]:  # fmt: skip
-    """Name the device before one and the device after it, in the order of their names (E.61 #14).
+def our_order(row: DeviceRow) -> tuple[Any, ...]:
+    """Return the key of our order of a site's devices (E.60 #22): the smallest comes first.
 
-    Args:
-        index: The inventory.
-        device: The device; ``None`` when a page is open for none yet.
-
-    Returns:
-        tuple[DeviceRef | None, DeviceRef | None]: The two; retired devices are left out.
-        Without a device there is none before it, and the first device comes next.
-
-    Raises:
-        None
-    """
-    live = [d for d in index.devices.values() if d.admin_state is not AdminState.RETIRED]
-    if device is None:
-        first = min(live, key=_name_order, default=None)
-        return None, device_ref(index, first) if first else None
-    here = _name_order(device)
-    before = max((d for d in live if _name_order(d) < here), key=_name_order, default=None)
-    after = min((d for d in live if _name_order(d) > here), key=_name_order, default=None)
-    return (device_ref(index, before) if before else None,
-            device_ref(index, after) if after else None)  # fmt: skip
-
-
-def _name_order(device: Device) -> tuple[Any, ...]:
-    """Return the key of the natural order of names.
-
-    Args:
-        device: The device.
-
-    Returns:
-        tuple[Any, ...]: Smaller sorts first; no two devices have the same key.
-
-    Raises:
-        None
-    """
-    return natural_key(device.name), str(device.id)
-
-
-def site_ref(index: CatalogIndex, site_id: SiteId | None) -> SiteRef | None:
-    """Name the site of a ``site_facts`` section.
-
-    Args:
-        index: The inventory.
-        site_id: The site.
-
-    Returns:
-        SiteRef | None: The site; its name is ``None`` when vakr no longer has it.
-
-    Raises:
-        None
-    """
-    if site_id is None:
-        return None
-    site = index.sites.get(site_id)
-    return SiteRef(site_id, index.site_label(site) if site else None)
-
-
-def stands_first(row: DeviceRow) -> tuple[Any, ...]:
-    """Return the key by which one device stands for its site: the smallest one does.
+    The key mark and the number of lane data stand before the name here, once a row has them.
 
     Args:
         row: The device's row.
@@ -128,86 +88,119 @@ def stands_first(row: DeviceRow) -> tuple[Any, ...]:
     Raises:
         None
     """
-    return natural_key(row.name)
+    return (natural_key(row.name),)
 
 
-def one_each(index: CatalogIndex, rows: Iterable[DeviceRow]
-             ) -> list[tuple[SiteId | None, DeviceRow]]:  # fmt: skip
-    """Choose the device that stands for each site.
+def _without_reading(row: DeviceRow) -> int:
+    """Say how little a device's ping tells now: the least comes first.
+
+    Args:
+        row: The device's row.
+
+    Returns:
+        int: 0 with a delay (E.60 #8), 1 with a loss alone, 2 when nothing fresh is known,
+        as for a disabled device.
+
+    Raises:
+        None
+    """
+    for rank, reading in enumerate((row.latency, row.loss)):
+        if reading.value is not None and not reading.stale:
+            return rank
+    return 2
+
+
+def by_site(index: CatalogIndex, rows: Iterable[DeviceRow]) -> list[SiteDevices]:
+    """Group devices by their site.
 
     Args:
         index: The inventory.
         rows: Devices, the worst first.
 
     Returns:
-        list[tuple[SiteId | None, DeviceRow]]: Each site with its device, the site whose
-        device is worst first.
+        list[SiteDevices]: The sites, the one with the worst device first.
 
     Raises:
         None
     """
-    lead: dict[SiteId | None, tuple[int, DeviceRow]] = {}
-    for n, row in enumerate(rows):
+    found: dict[SiteId | None, SiteDevices] = {}  # keeps the order in which sites come
+    for row in rows:
         site_id = index.devices[row.device_id].site_id
-        if site_id not in lead or stands_first(row) < stands_first(lead[site_id][1]):
-            lead[site_id] = (n, row)
-    worst_first = sorted(lead.items(), key=lambda item: item[1][0])
-    return [(site_id, row) for site_id, (_, row) in worst_first]
+        found.setdefault(site_id, SiteDevices(site_id)).rows.append(row)
+    return list(found.values())
 
 
-def selection_of(basis: PageBasis, section: Section, selector: Selector) -> SelectionView:
+def selection_of(
+    basis: PageBasis, section: Section, selector: Selector, offset: int = 0
+) -> SelectionView:
     """Say which devices a section covers, and name them for a plot.
 
     Args:
         basis: What the answer reads.
         section: The definition.
         selector: Its devices.
+        offset: Devices to pass over, for the next page.
 
     Returns:
-        SelectionView: The words, the count, and at most ``MAX_NAMED`` devices.
+        SelectionView: The words, the counts, and at most ``MAX_NAMED`` devices.
 
     Raises:
         StorageError: If the metadata store cannot be read.
     """
     rows = selector.rows(basis.standing)
     if section.kind is not SectionKind.DEVICES:
-        return SelectionView(selector.text, len(rows), 0)
+        return SelectionView(selector.text, len(rows), 0, 0)
+    drawn = rows
     if section.per_site is PerSite.ONE:
-        rows = [row for _, row in one_each(basis.index, rows)]
+        drawn = [site.lead for site in by_site(basis.index, rows)]
     index = basis.index
-    named = tuple(device_ref(index, index.devices[r.device_id]) for r in rows[:MAX_NAMED])
-    return SelectionView(selector.text, len(rows), len(rows) - len(named), named)
+    named = tuple(device_ref(index, index.devices[r.device_id])
+                  for r in drawn[offset : offset + MAX_NAMED])  # fmt: skip
+    more = max(len(drawn) - offset - len(named), 0)
+    return SelectionView(selector.text, len(rows), len(drawn), more, named)
 
 
-def sites_of(basis: PageBasis, section: Section, selector: Selector) -> dict[str, Any]:
+def sites_of(
+    basis: PageBasis, section: Section, selector: Selector, offset: int = 0
+) -> tuple[dict[str, Any], Reading]:
     """Work out a graph for each site.
 
     Args:
         basis: What the answer reads.
         section: The definition.
         selector: Its devices.
+        offset: Sites to pass over, for the next page.
 
     Returns:
-        dict[str, Any]: Fields of ``SectionView``: the sites with their counts.
+        tuple[dict[str, Any], Reading]: The sites with their counts, as fields of
+        ``SectionView``, and the state of the telemetry.
 
     Raises:
         StorageError: If the metadata store cannot be read.
     """
     index = basis.index
-    leads = one_each(index, selector.rows(basis.standing))
-    shown = leads[: section.limit]
-    rows = basis.standing.finish([row for _, row in shown])
-    circuits = _circuits(basis, {s for s, _ in shown}) if section.look == "ping_wan" else {}
+    every = by_site(index, selector.rows(basis.standing))
+    shown = every[offset : offset + (section.limit or 1)]
+    leads = basis.finished([site.lead for site in shown])
+    circuits, telemetry = {}, basis.standing.health.telemetry
+    if section.look == "ping_wan":
+        circuits, read = _circuits(basis, {site.site_id for site in shown})
+        telemetry = read if read.value != OK.value else telemetry
     sites = []
-    for (site_id, _), row in zip(shown, rows, strict=True):
-        site = index.sites.get(site_id) if site_id else None
-        lines, total = circuits.get(site_id, ((), 0))
-        name = index.site_label(site) if site else NO_SITE
-        sites.append(SiteGraphView(site_id, name, row, lines, total))
-    return {"sites": tuple(sites), "total": len(leads), "more": len(leads) - len(shown)}
+    for found, lead in zip(shown, leads, strict=True):
+        site = index.sites.get(found.site_id) if found.site_id else None
+        lines, total = circuits.get(found.site_id, ((), 0))
+        worst = found.rows[0]
+        sites.append(SiteGraphView(
+            found.site_id, index.site_label(site) if site else NO_SITE, lead, lines, total,
+            len(found.rows), sum(r.status.bucket is StatusBucket.ATTENTION for r in found.rows),
+            WorstDevice(device_ref(index, index.devices[worst.device_id]), worst.status),
+        ))  # fmt: skip
+    more = max(len(every) - offset - len(shown), 0)
+    return {"sites": tuple(sites), "total": len(every), "more": more}, telemetry
 
 
-def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> SiteCircuits:
+def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> tuple[SiteCircuits, Reading]:
     """Read the first WAN circuits of some sites, whatever device they are on.
 
     Args:
@@ -215,7 +208,8 @@ def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> SiteCircuits:
         wanted: The sites.
 
     Returns:
-        SiteCircuits: For each site, its first rows, and how many circuits it has.
+        tuple[SiteCircuits, Reading]: For each site, its first rows and how many circuits it
+        has, and the state of the telemetry.
 
     Raises:
         StorageError: If the metadata store cannot be read.
@@ -233,5 +227,6 @@ def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> SiteCircuits:
     every = [i for ids in first.values() for i in ids]
     read = basis.catalog.pinned(every, basis.collector_id)
     rows = {e.interface_id: e.row for e in read.entries if e.row is not None}
-    return {key: (tuple(rows[i] for i in ids if i in rows), len(at[key]))
-            for key, ids in first.items()}  # fmt: skip
+    found = {key: (tuple(rows[i] for i in ids if i in rows), len(at[key]))
+             for key, ids in first.items()}  # fmt: skip
+    return found, read.telemetry

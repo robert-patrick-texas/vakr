@@ -104,7 +104,7 @@ def interfaces_of(
     if section.interfaces:
         return _chosen(basis, section, collector, offset)
     if basis.device is None:
-        pool = selector.interfaces()
+        pool = selector.interfaces
     else:
         pool = [i for i in basis.index.interfaces if i.device_id == basis.device.id]
     ignored = InterestClass.IGNORED if section.which is Which.IGNORED else None

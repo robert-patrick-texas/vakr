@@ -6401,24 +6401,23 @@ This round lets operators make pages from every section of the standard pages (A
 15. **The answer says which collectors give data,** with the reason for one that does not, by the rule of E.60 #7: a collector gives data while it has a fresh ping result of at least one device.
 16. **What the first view may ask:** one `view`; then, for the graphs in sight alone, one request for the ping of up to 24 devices (E.60 #10) and two for the traffic of up to 12 interfaces each (E.52 #18), on one time grid (E.60 #11). Stacked bands also ask for the volume (E.60 #13). No more than four requests run at one time. A graph out of sight neither asks nor refreshes. So a page with two graphs for each of 86 sites costs at first what a page of a few graphs costs.
 
-The limits come from a measurement on 2026-12-24, on the development host while other work ran on it: 100 devices at 86 sites, 1,600 interfaces, two collectors, one full day of data, SQLite for both stores. The answer was worked out and encoded ten times; the budget of 12.9 is 2 s.
+The limits come from a measurement on 2026-12-24, on the development host while other work ran on it, with two collectors, 86 sites, and SQLite for both stores. The MVP network has 100 devices, 1,600 interfaces and one full day of data. The large one has 2,600 devices, 18,200 interfaces and 17 minutes of data. Each answer was worked out and encoded ten times (five times for the large one); these are the medians, and the budget of 12.9 is 2 s. `tests/performance/sqlite_telemetry/bench_pages.py` measures them again.
 
-| Page or read | Median | Slowest | Size |
+| Page | 100 devices | Its size | 2,600 devices |
 |---|---|---|---|
-| 24 sections: 22 tables of 52 rows and 2 rankings, the most work found | 788 ms | 922 ms | 1,958 KiB |
-| 24 sections: 1,200 rows and 2 rankings | 662 ms | 724 ms | 2,121 KiB |
-| 12 widgets of before: 10 with 100 rows, and 2 rankings | 594 ms | 668 ms | 1,712 KiB |
-| 24 lists of 50 devices | 403 ms | 535 ms | 2,927 KiB |
-| 24 plots, each with 40 kinds of device | 166 ms | 248 ms | 25 KiB |
-| Copy of the overview | 359 ms | 387 ms | 128 KiB |
-| Copy of a site, copy of the device page | 153 ms, 157 ms | 242 ms, 177 ms | 11 KiB, 40 KiB |
-| Ping and WAN circuits of 24 sites, in one section | 339 ms | 406 ms | 198 KiB |
-| The same for all 86 sites | 533 ms | 653 ms | 584 KiB |
-| The ping of one device, 24 h at 300 points, both collectors | 37 ms | 39 ms | |
-| The ping of 24 devices, one after another | 411 ms | 544 ms | |
-| The traffic of 12 interfaces, 24 h at 120 points | 65 ms | 110 ms | |
+| 24 sections: 1,200 rows and 2 rankings, the most work found | 690 ms | 2,224 KiB | 4.2 s |
+| 24 sections: 22 tables of 52 rows and 2 rankings | 598 ms | 2,060 KiB | 5.3 s |
+| 12 widgets of before: 10 with 100 rows, and 2 rankings | 558 ms | 1,801 KiB | 3.0 s |
+| 24 lists of 50 devices | 314 ms | 2,971 KiB | 1.7 s |
+| 24 plots of latency: seven drawings, for both collectors and for each alone | 122 ms | 377 KiB | 2.0 s |
+| 24 plots, each with 40 kinds of device | 116 ms | 28 KiB | 3.0 s |
+| One plot of latency | 81 ms | 17 KiB | 1.5 s |
+| Copy of the overview | 364 ms | 134 KiB | 2.5 s |
+| Copy of a site, copy of the device page | 86 ms, 81 ms | 8 KiB, 42 KiB | 1.6 s, 1.4 s |
+| Ping and WAN circuits of 24 sites, in one section | 132 ms | 156 KiB | 1.6 s |
+| The same for all 86 sites | 291 ms | 555 KiB | 1.8 s |
 
-Three pages were over the budget while each section read for itself: the 12 widgets of before took 2.2 s, the 24 lists of devices 2.5 s, and the 24 plots with 40 kinds 9.1 s. `tests/performance/sqlite_telemetry/test_page_budget.py` holds the five heaviest pages to the 2 s on 16 minutes of data. Not measured: the browser with 240 graphs. At ten times the size (1,000 devices, 16,000 interfaces), plots, counts and site graphs took 1.1 to 1.3 s, and the fullest page 5.8 s.
+**At MVP scale every page is within the budget.** `test_page_budget.py` holds the six heaviest to it on 16 minutes of data. Three pages were over it while each section read for itself: the 12 widgets of before took 2.2 s, the 24 lists 2.5 s, and the 24 plots with 40 kinds 9.1 s. **With 2,600 devices** any page takes at least 1.4 s, because one answer reads the whole inventory and judges every device. A page with a few sections is within the budget there, and the copy of the overview and the fullest pages are not. That scale is beyond the MVP (4.1). Not measured: the browser with 240 graphs.
 
 **Rights, copies and the editor's helpers** (#17 to #20; SEC-006, SEC-018, META-008; replaces "admin" in E.31 #17).
 

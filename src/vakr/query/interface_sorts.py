@@ -108,7 +108,7 @@ class Listed(NamedTuple):
     unknown: int | None
 
 
-def _priority(index: CatalogIndex, iface: Interface) -> OrderKey:
+def priority_key(index: CatalogIndex, iface: Interface) -> OrderKey:
     """Sort key of the priority order: the one order, with the device's name (E.49 #9).
 
     Args:
@@ -121,8 +121,11 @@ def _priority(index: CatalogIndex, iface: Interface) -> OrderKey:
     Raises:
         None
     """
-    device = index.devices.get(iface.device_id)
-    return order_key(iface, device.name if device else "")
+    key = index.order.get(iface.id)
+    if key is None:  # natural names cost the most of an order, so each is worked out once
+        device = index.devices.get(iface.device_id)
+        key = index.order[iface.id] = order_key(iface, device.name if device else "")
+    return key
 
 
 def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:
@@ -208,7 +211,7 @@ def _in_order(
         if sort is InterfaceSort.ATTENTION_UTILIZATION:
             in_order.sort(key=lambda i: _lost_first(measured[i.id]))  # stable: the rest by use
         return in_order
-    in_order = sorted(chosen, key=lambda i: _priority(index, i))
+    in_order = sorted(chosen, key=lambda i: priority_key(index, i))
     if sort is InterfaceSort.ATTENTION:
         keys = {r.ref.interface_id: _concern(r)
                 for r in rows.of([i for i in in_order if watched(i)])}  # fmt: skip

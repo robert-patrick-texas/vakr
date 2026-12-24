@@ -31,13 +31,13 @@ Example:
 """
 
 import threading
-from dataclasses import dataclass, replace
-from typing import Protocol
+from dataclasses import dataclass, field, replace
+from typing import Any, Protocol
 from uuid import UUID
 
 from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.errors import NotFoundError
-from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
+from vakr.domain.ids import DeviceId, GroupId, InterfaceId, RegionId, SiteId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
 from vakr.domain.paging import MAX_PAGE_LIMIT
@@ -101,6 +101,8 @@ class CatalogIndex:
         collectors: Collectors in natural position order.
         truncated: True when more devices, interfaces, sites or regions exist than were read.
         stamp: The change counter the index was read at.
+        order: The place of each interface in the one order (E.49 #9), worked out when a
+            list first asks. It lives as long as the inventory does not change.
     """
 
     devices: dict[DeviceId, Device]
@@ -112,6 +114,7 @@ class CatalogIndex:
     collectors: tuple[Collector, ...]
     truncated: bool
     stamp: int
+    order: dict[InterfaceId, Any] = field(default_factory=dict, compare=False, repr=False)
 
     def site_of(self, interface: Interface) -> Site | None:
         """Return an interface's site: its override, else its device's.

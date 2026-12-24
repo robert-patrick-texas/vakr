@@ -5,7 +5,8 @@
 The telemetry is ``tele_workload``'s: 100 devices, 1,600 interfaces, two collectors. The
 metadata is a real SQLite store with the same UUIDs: a router at each of 86 sites and 14
 switches, each with the hardware that names its model in the catalog. Each device with
-enough ports has two WAN circuits, one High priority and two Primary interfaces.
+enough ports has one High priority and two Primary interfaces, and each router two WAN
+circuits.
 
 Dependencies:
     tests.performance.sqlite_telemetry.tele_workload; tests.contract.contract_samples;
@@ -113,10 +114,14 @@ def page_metadata(topo: Topology, directory: Path) -> SqliteMetadataStore:
             uow.devices.add(samples.device(name, id=DeviceId(device),
                                            poll_address=f"198.18.{n // 250}.{n % 250 + 1}",
                                            site_id=sites[n % SITES].id))  # fmt: skip
+        routers = set(topo.devices[:SITES])
         for iface, device, index, _base, _size in topo.interfaces:
+            mark = _MARKS.get(index, InterfaceAnnotation())
+            if mark is _WAN and device not in routers:  # only a router has a circuit
+                mark = InterfaceAnnotation()
             uow.interfaces.add(samples.interface(
                 DeviceId(device), f"Te0/0/{index}", id=iface, if_index=index, if_type=6,
-                if_high_speed=10_000, annotation=_MARKS.get(index, InterfaceAnnotation()),
+                if_high_speed=10_000, annotation=mark,
             ))  # fmt: skip
         catalog = read_bundle(CATALOG.read_bytes()).catalog
         assert catalog is not None

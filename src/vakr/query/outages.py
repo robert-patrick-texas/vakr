@@ -19,7 +19,7 @@ Safety:
 Example:
     >>> east = [ReachRun(0, 60, True), ReachRun(120, 180, False), ReachRun(240, 300, True)]
     >>> [tuple(t) for t in turns([east], hold_us=150, until_us=400)]
-    [(120, True, None), (240, False, 120)]
+    [(120, True, None, (0,)), (240, False, 120, (0,))]
 """
 
 import itertools
@@ -36,11 +36,13 @@ class Turn(NamedTuple):
         at_us: When, epoch microseconds (UTC).
         down: ``True`` when it went down.
         since_us: For one that came back: when it had gone down, if that is known.
+        knew: The sources that knew something of it then, by their number.
     """
 
     at_us: int
     down: bool
     since_us: int | None
+    knew: tuple[int, ...] = ()
 
 
 def _steps(source: int, runs: Sequence[ReachRun], hold_us: int) -> list[tuple[int, int, bool]]:
@@ -98,7 +100,7 @@ def turns(sources: Sequence[Sequence[ReachRun]], hold_us: int, until_us: int) ->
             continue
         down = not any(known.values())
         if state is not None and down is not state:
-            found.append(Turn(at, down, None if down else went_down))
+            found.append(Turn(at, down, None if down else went_down, tuple(sorted(known))))
             went_down = at if down else None
         state = down
     return tuple(found)

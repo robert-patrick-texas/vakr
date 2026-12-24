@@ -107,7 +107,7 @@ class ReachSources:
 
     def runs(
         self, devices: Sequence[Device], window: TimeWindow, gap_us: int
-    ) -> dict[DeviceId, list[tuple[ReachRun, ...]]]:
+    ) -> dict[DeviceId, list[tuple[str, tuple[ReachRun, ...]]]]:
         """Return what each source saw of each device.
 
         Args:
@@ -116,14 +116,15 @@ class ReachSources:
             gap_us: The longest pause inside one run.
 
         Returns:
-            dict[DeviceId, list[tuple[ReachRun, ...]]]: One entry for each source with a result.
+            dict[DeviceId, list[tuple[str, tuple[ReachRun, ...]]]]: The collector's position and
+            its runs, for each source with a result.
 
         Raises:
             StorageError: If the store cannot be read.
         """
-        found: dict[DeviceId, list[tuple[ReachRun, ...]]] = {}
+        found: dict[DeviceId, list[tuple[str, tuple[ReachRun, ...]]]] = {}
         for collector, kind, ids in self.asked(devices):
             read = self.changes.reach_runs(kind, collector.id, ids, window, gap_us)
             for device, runs in read.items():
-                found.setdefault(device, []).append(runs)
+                found.setdefault(device, []).append((collector.position, runs))
         return found

@@ -186,11 +186,12 @@ def _device_events(
     asked = sources.lossy(devices, read.window)
     rule, default = read.settings.freshness, read.settings.default_interval_s
     runs = sources.runs(asked, read.window, int(rule.threshold_s(default) * _US))
-    where = " or ".join(c.position for c in read.inventory.collectors)
     rows = []
     for d in asked:
         hold = int(rule.threshold_s(d.poll_interval_s or default) * _US)
-        for turn in turns(runs.get(d.id, []), hold, to_epoch_us(read.now)):
+        seen = runs.get(d.id, [])
+        for turn in turns([found for _, found in seen], hold, to_epoch_us(read.now)):
+            where = " or ".join(dict.fromkeys(seen[n][0] for n in turn.knew))
             text = f"went down: no answer to {where}" if turn.down else _back(turn)
             rows.append(EventRow("device_state", from_epoch_us(turn.at_us), d.name, d.id, "", text,
                                  None, _change(turn)))  # fmt: skip

@@ -144,7 +144,7 @@ def test_mpos007_one_collector_in_trouble_takes_no_device_down() -> None:
     polls(fleet, alone, range(90, 60, -1), position="west")
     assert told(feed(fleet, "device_state")) == [
         ("dead", 10, "came back after 19 min"),
-        ("alone", 15, "went down: no answer to east or west"),
+        ("alone", 15, "went down: no answer to east"),  # west knew nothing of it then
         ("dead", 29, "went down: no answer to east or west"),
     ]
 
@@ -223,11 +223,11 @@ def test_e56_9_a_break_with_no_reading_is_no_turn() -> None:
     lost, back = ReachRun(1_000, 2_000, False), ReachRun(9_000, 9_500, True)
     steady = ReachRun(0, 100, True)
     found = turns([[steady, lost, back]], hold_us=500, until_us=10_500)
-    assert [tuple(t) for t in found] == [(1_000, True, None), (9_000, False, 1_000)]
+    assert [tuple(t) for t in found] == [(1_000, True, None, (0,)), (9_000, False, 1_000, (0,))]
     # East lost it just now; west's last answer still counts, whatever becomes of it later.
     east = [ReachRun(0, 900, True), ReachRun(1_000, 1_000, False)]
     assert turns([east, [ReachRun(0, 950, True)]], hold_us=500, until_us=1_100) == ()
-    assert turns([east], hold_us=500, until_us=1_100) == (Turn(1_000, True, None),)
+    assert turns([east], hold_us=500, until_us=1_100) == (Turn(1_000, True, None, (0,)),)
 
 
 def record(fleet: Fleet, port: Interface, minutes_ago: float, oper: IfOperStatus,

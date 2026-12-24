@@ -1,0 +1,360 @@
+"""Delay now against usual, for a set of devices and each collector apart (E.60 #1 to #8, MPOS-008).
+
+Dependencies:
+    pytest; tests.unit.query.query_testkit, history_testkit.
+
+Example:
+    $ uv run pytest tests/unit/query/test_delays.py
+"""
+
+from dataclasses import replace
+from datetime import timedelta
+from typing import Any, cast
+
+import pytest
+
+from tests.contract import contract_samples as s
+from tests.contract.contract_usual import pings
+from tests.unit.query.history_testkit import UTC_SETTINGS, overview
+from tests.unit.query.query_testkit import NOW, Fleet
+from vakr.domain.display import Moves, Shadows
+from vakr.domain.enums import AdminState, CollectorState, IcmpState
+from vakr.domain.ids import PollId, new_id
+from vakr.domain.inventory import Device
+from vakr.domain.quality import Quality
+from vakr.domain.site_order import DevicePlace
+from vakr.ports.telemetry.usual import UsualBackend
+from vakr.query import DeviceListRequest, DeviceScope, OverviewQueries
+from vakr.query.delay_views import DelayPosition, DelayRequest, DelaySort, DelayView, PerSite
+
+MS = 1_000.0
+
+
+def usual(fleet: Fleet, device: Device, delay_ms: float, *, jitter_ms: float = 0.5,
+          position: str = "east", days: int = 5) -> None:  # fmt: skip
+    """Give a device a usual delay at one collector, as the hourly pass stores it.
+
+    Args:
+        fleet: The fleet.
+        device: The device.
+        delay_ms: The usual delay.
+        jitter_ms: The usual jitter.
+        position: The collector.
+        days: Days of rollups.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    backend = cast(UsualBackend, fleet.telemetry())
+    col = fleet.collectors[position].id
+    start = NOW - timedelta(days=days)
+    backend.rollups.write(list(pings(device.id, col, delay_ms * MS, jitter_ms * MS, start,
+                                     days * 96)))  # fmt: skip
+    backend.usual.refresh(NOW, older_than=NOW + timedelta(seconds=1), limit=1_000)
+
+
+def ping(fleet: Fleet, device: Device, *delays_ms: float | None, position: str = "east",
+         ago: float = 30, **extra: Any) -> None:  # fmt: skip
+    """Record one poll with these round-trip times.
+
+    Args:
+        fleet: The fleet.
+        device: The device.
+        *delays_ms: One time for each probe; ``None`` for a lost one.
+        position: The collector.
+        ago: Seconds before now.
+        **extra: Fields of ``Fleet.poll``.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    rtts = tuple(None if d is None else round(d * MS) for d in delays_ms)
+    state = IcmpState.REACHABLE if any(r is not None for r in rtts) else IcmpState.UNREACHABLE
+    snmp = {} if state is IcmpState.REACHABLE else {"snmp": None}
+    fleet.poll(device, ago=ago, icmp=state, rtts=rtts, position=position, **(snmp | extra))
+
+
+def ask(fleet: Fleet, scope: DeviceScope | None = None, **request: Any) -> DelayView:
+    """Ask for the latency of the fleet.
+
+    Args:
+        fleet: The fleet.
+        scope: The grouping filter.
+        **request: Fields of ``DelayRequest``.
+
+    Returns:
+        DelayView: The answer.
+
+    Raises:
+        None
+    """
+    return overview(fleet).delays.view(scope, DelayRequest(**request))
+
+
+def only(view: DelayView, name: str) -> tuple[DelayPosition, ...]:
+    """Return one device's positions.
+
+    Args:
+        view: The answer.
+        name: The device.
+
+    Returns:
+        tuple[DelayPosition, ...]: Each collector's view.
+
+    Raises:
+        StopIteration: If the device is not there.
+    """
+    return next(r.positions for r in view.rows if r.name == name)
+
+
+def test_e60_each_collector_is_compared_with_its_own_usual() -> None:
+    """E.60 #3, #7, MPOS-008: far at one collector, usual at the other; no average anywhere.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    fleet.health()
+    fleet.health(position="west")
+    wan = fleet.device("wan1")
+    usual(fleet, wan, 33)
+    usual(fleet, wan, 70, position="west")
+    ping(fleet, wan, 80, 80, 80, 80, 80)
+    ping(fleet, wan, 71, 71, 71, 71, 71, position="west")
+    view = ask(fleet)
+    east, west = only(view, "wan1")
+    assert (east.position, east.delay_ms, east.usual_delay_ms, east.usual_jitter_ms) == (
+        "east", 80.0, 33.0, 0.5)  # fmt: skip
+    assert east.far is not None
+    assert (east.far.direction.value, east.far.large, east.far.by_ms) == ("slower", True, 47.0)
+    assert (east.reason, east.stands_out, east.usual_reason) == ("high latency", True, None)
+    assert (east.low_ms, east.high_ms) == (80.0, 80.0)
+    assert (west.delay_ms, west.far, west.reason, west.stands_out) == (71.0, None, None, False)
+    # 5 hours of steps; the one that starts now has no poll yet, and is no gap.
+    assert [p.delay_ms for p in east.path or ()] == [*[None] * 19, 80.0]
+    assert west.path is None
+    assert (view.counts.devices, view.counts.far, view.counts.stands_out) == (1, 1, 1)
+    assert [(c.position, c.gives_data, c.reason) for c in view.collectors] == [
+        ("east", True, None), ("west", True, None)]  # fmt: skip
+    mine = fleet.collectors["west"].id
+    west_only = ask(fleet, listed=DeviceListRequest(collector=mine))
+    assert [p.position for p in west_only.rows[0].positions] == ["west"]
+    assert west_only.counts.far == 0
+
+
+def test_e60_nothing_is_guessed_without_a_reading_or_a_figure() -> None:
+    """E.60 #2, #7, invariants 1, 2: an old reading, a sick collector, 2 days of data.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    fleet.health()
+    fleet.health(position="west", state=CollectorState.DEGRADED)
+    young, old, _ = (fleet.device(n) for n in ("young", "old", "never"))
+    usual(fleet, young, 5, days=2)
+    usual(fleet, old, 5)
+    ping(fleet, young, 90, 90, 90, 90, 90)
+    ping(fleet, old, 90, 90, 90, 90, 90, ago=3_600)
+    ping(fleet, old, None, None, None, None, None, position="west")
+    view = ask(fleet, sort=DelaySort.NAME)
+    east, west = only(view, "young")
+    assert (east.delay_ms, east.usual_delay_ms, east.far, east.shaky) == (90.0, None, None, False)
+    assert east.usual_reason == "not known yet: fewer than 3 days of readings"
+    assert west.usual_reason == "not known yet: the collector has not worked it out"
+    east, west = only(view, "old")
+    assert (east.delay_ms, east.loss_percent, east.jitter_ms) == (None, None, None)
+    assert (east.measured_at, east.reason) == (NOW - timedelta(hours=1), "no fresh observation")
+    assert (east.stands_out, east.usual_delay_ms, east.high_ms) == (False, 5.0, 90.0)
+    assert (west.reason, west.stands_out, west.loss_percent) == ("collector degraded", False, None)
+    assert [(p.delay_ms, p.measured_at, p.low_ms) for p in only(view, "never")] == [
+        (None, None, None)] * 2  # fmt: skip
+    counts = view.counts
+    assert (counts.no_answer, counts.no_reading, counts.usual_unknown) == (0, 2, 2)
+    assert [(c.position, c.gives_data, c.reason) for c in view.collectors] == [
+        ("east", True, None), ("west", False, "collector degraded")]  # fmt: skip
+    blind = OverviewQueries(fleet.uow, None, UTC_SETTINGS, fleet.clock).delays
+    dark = blind.view(None, DelayRequest())
+    assert (dark.available, dark.counts.no_answer, dark.counts.no_reading) == (False, 0, 3)
+    assert dark.reason == "no telemetry database yet"
+    assert {p.reason for r in dark.rows for p in r.positions} == {"telemetry unavailable"}
+
+
+def test_e60_what_stands_out_is_kept_and_the_worst_comes_first() -> None:
+    """E.60 #5, #7: no answer, loss, far, shaky; a device in maintenance never; counts stay whole.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.health()
+    names = ("ok", "down", "lossy", "far", "farther", "shaky", "fast", "mnt")
+    made = {n: fleet.device(n, **({"own_admin_state": AdminState.MAINTENANCE} if n == "mnt"
+                                  else {})) for n in names}  # fmt: skip
+    for device in made.values():
+        usual(fleet, device, 20)
+    steady = [21.0] * 5
+    ping(fleet, made["ok"], *steady)
+    ping(fleet, made["down"], None, None, None, None, None)
+    ping(fleet, made["lossy"], None, 21, 21, 21, 21)
+    ping(fleet, made["far"], *[41.0] * 5)
+    ping(fleet, made["farther"], *[90.0] * 5)
+    col, at, pid = fleet.collectors["east"].id, NOW - timedelta(seconds=30), new_id(PollId)
+    fleet.write(s.poll(made["shaky"].id, col, at, poll_id=pid),
+                s.snmp(made["shaky"].id, col, at, poll_id=pid),
+                s.icmp(made["shaky"].id, col, at, poll_id=pid, state=IcmpState.REACHABLE,
+                       quality=Quality.NONE, rtts_us=(14_000, 14_000, 21_000, 28_000, 28_000),
+                       min_rtt_us=14_000, avg_rtt_us=21_000, median_rtt_us=21_000,
+                       max_rtt_us=28_000, jitter_us=6_261))  # fmt: skip
+    ping(fleet, made["fast"], *[10.0] * 5)
+    ping(fleet, made["mnt"], None, 90, 90, 90, 90)
+    view = ask(fleet, stands_out=True)
+    assert [(r.name, r.positions[0].reason) for r in view.rows] == [
+        ("down", "no answer"), ("lossy", "packet loss"), ("farther", "high latency"),
+        ("far", "high latency"), ("fast", "faster than usual"), ("shaky", "high jitter"),
+    ]  # fmt: skip
+    c = view.counts
+    assert (c.devices, c.stands_out, c.no_answer, c.loss, c.far, c.shaky) == (8, 6, 1, 1, 3, 1)
+    assert view.total == 6
+    slowest = ask(fleet, sort=DelaySort.DELAY)
+    assert [r.name for r in slowest.rows] == [
+        "farther", "mnt", "far", "lossy", "ok", "shaky", "fast", "down"]  # fmt: skip
+    page = ask(fleet, sort=DelaySort.DELAY, listed=DeviceListRequest(offset=2, limit=2))
+    assert ([r.name for r in page.rows], page.total) == (["far", "lossy"], 8)
+
+
+def test_e60_4_and_6_the_admins_settings_decide_moves_and_shadows() -> None:
+    """E.60 #4, #6, #19: a move of 5 ms by the setting; the largest moves of a collector get a path.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.health()
+    for n in range(7):
+        device = fleet.device(f"d{n}")
+        usual(fleet, device, 30)
+        ping(fleet, device, *[36.0 if n == 0 else 70.0 + n] * 5)
+    assert ask(fleet).counts.far == 6
+    with fleet.uow() as uow:
+        uow.display.save(replace(uow.display.get(), moves=Moves.MS_5, shadows=Shadows.FIVE,
+                                 updated_at=NOW))  # fmt: skip
+        uow.commit()
+    view = ask(fleet)
+    assert (view.counts.far, view.moves, view.shadows) == (7, Moves.MS_5, Shadows.FIVE)
+    assert [r.name for r in view.rows if r.positions[0].path] == ["d6", "d5", "d4", "d3", "d2"]
+    small = only(view, "d0")[0].far
+    assert small is not None
+    assert (small.large, view.rows[-1].name) == (False, "d0")
+
+
+def test_e60_8_one_or_four_devices_stand_for_a_site() -> None:
+    """E.60 #8, #22: the key device while it has a delay; the two best and the two worst.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.health()
+    big, small = fleet.site("Big", "BIG1"), fleet.site("Small", "SML1")
+    made = [fleet.device(f"b{n}", site_id=big.id) for n in range(6)]
+    made += [fleet.device(f"s{n}", site_id=small.id) for n in range(2)]
+    for n, device in enumerate(made):
+        if device.name == "b3":
+            ping(fleet, device, None, None, None, None, None)
+        else:
+            ping(fleet, device, *[10.0 + n] * 5)
+    names = [r.name for r in ask(fleet, per_site=PerSite.TWO, sort=DelaySort.NAME).rows]
+    assert names == ["b0", "b1", "b3", "b5", "s0", "s1"]  # no answer is among the worst
+    one: dict[str, Any] = {"per_site": PerSite.ONE, "sort": DelaySort.NAME}
+    assert [r.name for r in ask(fleet, **one).rows] == ["b0", "s0"]
+    with fleet.uow() as uow:
+        uow.places.put([DevicePlace(made[4].id, big.id, None, True),
+                        DevicePlace(made[7].id, small.id, 1)])  # fmt: skip
+        uow.commit()
+    assert [(r.name, r.key_device, r.place, r.site) for r in ask(fleet, **one).rows] == [
+        ("b4", True, None, "Big"), ("s1", False, 1, "Small")]  # fmt: skip
+    ping(fleet, made[4], None, None, None, None, None, ago=5)
+    assert ask(fleet, **one).rows[0].name == "b0"
+    assert ask(fleet, **one).counts.devices == 8
+
+
+def test_e60_7_devices_by_id_and_by_scope() -> None:
+    """E.60 #7: only the devices named; one that is unknown or filtered out is said so.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    fleet.health()
+    site = fleet.site("Dallas", "DAL1")
+    one, two, three = (fleet.device(n, site_id=site.id if n != "three" else None)
+                       for n in ("one", "two", "three"))  # fmt: skip
+    view = ask(fleet, devices=frozenset({one.id, three.id}))
+    assert ([r.name for r in view.rows], view.missing) == (["one", "three"], ())
+    scoped = ask(fleet, DeviceScope(site_id=site.id), devices=frozenset({two.id, three.id}))
+    assert ([r.name for r in scoped.rows], scoped.missing) == (["two"], (three.id,))
+    assert [r.name for r in ask(fleet, listed=DeviceListRequest("one")).rows] == ["one"]
+
+
+@pytest.mark.parametrize("positions", [("east",), ("east", "west")])
+def test_e60_7_a_collector_that_never_reported_gives_no_data(positions: tuple[str, ...]) -> None:
+    """E.60 #7: with one collector there is no choice; a silent one says why.
+
+    Args:
+        positions: The collectors.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(positions)
+    fleet.health()
+    ping(fleet, fleet.device("one"), *[9.0] * 5)
+    found = [(c.position, c.gives_data, c.reason) for c in ask(fleet).collectors]
+    assert found == [("east", True, None), ("west", False, "no fresh ping result")][
+        : len(positions)]  # fmt: skip

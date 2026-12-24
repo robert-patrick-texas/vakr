@@ -56,6 +56,7 @@ from vakr.app.collector.resources import parse_boot_id
 from vakr.app.collector.rollup_job import RollupJob
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import EX_PREFLIGHT, ServiceTimings
+from vakr.app.collector.usual_job import HourlyJobs
 from vakr.credentials import FileCredentialProvider
 from vakr.domain.enums import (
     CollectorState,
@@ -141,8 +142,9 @@ def test_empty_inventory_starts_idles_and_stops_cleanly(tmp_path: Path) -> None:
     service = asyncio.run(scenario())
     assert service.failed is None
     assert service.parts.checkpoint.is_file()
-    # RET-004, ROLL-T04: the hourly pass runs the real rollup job before retention.
-    assert isinstance(service.upkeep._rollups, RollupJob)
+    # RET-004, ROLL-T04, E.60 #9: the hourly pass runs the real rollup job, then the usual figures.
+    assert isinstance(service.upkeep._rollups, HourlyJobs)
+    assert isinstance(service.upkeep._rollups.rollups, RollupJob)
     assert service.upkeep.failures["retention"] == 0
     # E.28: the ranking projector runs with the staging move and rebuilt the projection.
     assert isinstance(service.upkeep._projection, RankingProjector)

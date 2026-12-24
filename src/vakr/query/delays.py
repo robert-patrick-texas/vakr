@@ -22,14 +22,14 @@ Example:
 
 from collections.abc import Callable, Sequence
 from typing import Protocol
-from uuid import UUID
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import CollectorId
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
-from vakr.query.delay_order import SORTS, for_sites
+from vakr.query.delay_order import SORTS, for_sites, shadowed
+from vakr.query.delay_reads import UsualReads
 from vakr.query.delay_rows import DOWN_ROW, delay_row, fresh_ping
 from vakr.query.delay_views import (
     DelayCollector,
@@ -39,7 +39,6 @@ from vakr.query.delay_views import (
     DelayRow,
     DelayView,
 )
-from vakr.query.device_rows import Seen
 from vakr.query.device_scope import DeviceScope, Judged, Selection
 from vakr.query.listing import DeviceListRequest
 
@@ -79,6 +78,21 @@ def _any(rows: Sequence[DelayRow], test: Callable[[DelayPosition], bool]) -> int
     return sum(1 for r in rows if any(test(p) for p in r.positions))
 
 
+def _lossy(p: DelayPosition) -> bool:
+    """Tell whether a device answered and lost a probe.
+
+    Args:
+        p: One collector's view.
+
+    Returns:
+        bool: True for a loss that stands out; a device without any answer is counted apart.
+
+    Raises:
+        None
+    """
+    return p.stands_out and bool(p.loss_percent) and p.status.row != DOWN_ROW
+
+
 def counts(rows: Sequence[DelayRow]) -> DelayCounts:
     """Count what the devices show.
 
@@ -95,7 +109,7 @@ def counts(rows: Sequence[DelayRow]) -> DelayCounts:
         devices=len(rows),
         stands_out=_any(rows, lambda p: p.stands_out),
         no_answer=_any(rows, lambda p: p.status.row == DOWN_ROW),
-        loss=_any(rows, lambda p: p.stands_out and bool(p.loss_percent)),
+        loss=_any(rows, _lossy),
         far=_any(rows, lambda p: p.far is not None),
         shaky=_any(rows, lambda p: p.shaky),
         no_reading=len(rows) - _any(rows, lambda p: p.loss_percent is not None),
@@ -187,8 +201,11 @@ class DelayQueries:
         devices = {d.id: d for d in judged.inv.devices}
         picked = [r for r in chosen.rows if request.devices is None
                   or r.device_id in request.devices]  # fmt: skip
+        reads = UsualReads(self._telemetry, judged.view.generated_at)
+        asked = [c.id for c in judged.inv.collectors if listed.collector in (None, c.id)]
+        figures = reads.figures(asked, [r.device_id for r in picked])
         rows = [
-            delay_row(r, devices[r.device_id], _seen(judged, r.device_id), {}, setting.moves,
+            delay_row(r, devices[r.device_id], judged.seen[r.device_id], figures, setting.moves,
                       listed.collector)
             for r in picked
         ]  # fmt: skip
@@ -196,9 +213,10 @@ class DelayQueries:
             r for r in rows if not request.stands_out or any(p.stands_out for p in r.positions)
         ]
         shown = sorted(for_sites(shown, request.per_site), key=SORTS[request.sort])
+        page = shown[listed.offset : listed.offset + listed.limit]
         gone = (request.devices or frozenset()) - {r.device_id for r in rows}
         return DelayView(
-            tuple(shown[listed.offset : listed.offset + listed.limit]),
+            reads.finished(page, shadowed(shown, setting.shadows.most)),
             len(shown),
             listed.offset,
             listed.limit,
@@ -212,19 +230,3 @@ class DelayQueries:
             judged.inv.truncated,
             judged.view.generated_at,
         )
-
-
-def _seen(judged: Judged, device_id: UUID) -> Sequence[Seen]:
-    """Return what every position saw of a device.
-
-    Args:
-        judged: Every device.
-        device_id: The device.
-
-    Returns:
-        Sequence[Seen]: In position order.
-
-    Raises:
-        None
-    """
-    return judged.seen.get(device_id, ())

@@ -7,6 +7,7 @@ The short version:
 - Every hour the collector rolls up each complete quarter-hour, then runs the retention pass.
 - **Native data is removed only after a rollup covers it.** If rollups fall behind, native data stays (the disk grows) and nothing is lost.
 - After the first upgrade to a release with rollups, the job works through the backlog in bounded steps of at most two minutes each hour. A few weeks of data takes a few hours.
+- After each rollup pass the collector works out the usual latency of each device from the rollups ([usual latency](#the-usual-latency)).
 - `vakr check health` warns when rollups are more than 3 hours behind. It reports CRITICAL when native data older than its retention is still waiting for a rollup.
 - Every 15 minutes the collector also projects the newest complete quarter-hours for long rankings, so 24-hour rankings answer within 2 seconds with exact values ([ranking projection](#ranking-projection)).
 
@@ -29,6 +30,12 @@ The quality flags of every member sample are kept as well. Two cases are worth k
 - ICMP cycles from a degraded collector count as samples, but they give no loss value: collector trouble never shows as packet loss on a target.
 
 Interface values are stored at float32 precision (about 7 significant digits); ICMP values exactly. Rollups do not keep probe totals, SNMP success and failure counts, or the exact time of an outage or restart inside the quarter-hour; [ADR-021 amendment 6](../adr/ADR-021-compact-sqlite-telemetry.md#amendment-6-what-the-rollup-rows-cannot-hold-yet-2026-10-20-m4-rollup-job) explains why and what a later schema would add.
+
+## The usual latency
+
+The API compares each device's latency now with what is usual for it (`GET /api/v1/latency`, [E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices)). Usual is the median of the last 14 days of quarter-hours, for the delay and for the jitter, at each collector apart. So one bad hour changes nothing, and a line that moves to a new level counts as usual after a week. With fewer than 3 days of quarter-hours the figure is "not known yet".
+
+The collector works the figures out after each hourly rollup pass, the oldest first. One figure takes about 8 ms, and a pass starts no more work after 30 seconds, so with thousands of devices one pass may not take all of them. It then logs `telemetry.usual_behind`, and the next pass goes on where it stopped. When the rollup pass fails, the figures wait for the next one, and the pages use the last ones.
 
 ## When native data expires
 

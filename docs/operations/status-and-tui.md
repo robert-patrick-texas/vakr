@@ -72,7 +72,7 @@ Each device gets one status from the decision table in blueprint Appendix E.2. T
 | ○ | Offline | gray | Disabled / Retired | An operator set the device's admin state. Retired devices are hidden unless you ask for them. |
 | ◐ | Offline | gray | Maintenance (collection continues) | Still polled, but not treated as an outage. |
 
-The list puts **Attention** at the top, **Active** in the middle, and **Offline** at the bottom. Within a bucket, the most severe status comes first (Down, then Unknown, then the degraded states). Then comes the device whose interfaces changed state most recently, such as a link that went down, and then names in natural order, so `sw2` comes before `sw10` (Appendix E.29, E.51). A device with no recorded change comes after those with one. A peer does not copy the record of changes, so there the names decide. Other sort orders are by name, by site, and by age (the device dark longest first).
+The list puts **Attention** at the top, **Active** in the middle, and **Offline** at the bottom. Within a bucket, the most severe status comes first (Down, then Unknown, then the degraded states). Among devices that are equally bad, our order decides, where somebody arranged the devices of a site: the key devices, then the lower number ([E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices)). Then comes the device whose interfaces changed state most recently, such as a link that went down, and then names in natural order, so `sw2` comes before `sw10` (Appendix E.29, E.51). A device with no recorded change comes after those with one. A peer does not copy the record of changes, so there the names decide. Other sort orders are by name, by site, by age (the device dark longest first), and `ours`: our order alone, site by site.
 
 ## Reading stale, unknown, and missing values
 
@@ -89,7 +89,7 @@ The list puts **Attention** at the top, **Active** in the middle, and **Offline*
 
 ```text
 vakr status [DEVICE] [--json] [--bucket attention|active|offline ...] [--search TEXT]
-            [--sort status|name|site|age] [--include-retired] [--limit N] [--offset N]
+            [--sort status|name|site|age|ours] [--include-retired] [--limit N] [--offset N]
             [--local]
 ```
 
@@ -136,7 +136,7 @@ Before it opens, the TUI checks that `vakr-api` answers on the socket, and it ex
 |---|---|
 | `/` | Search; type to filter, Enter to keep it, Escape to clear it |
 | `f` | Filter by bucket: all, attention, active, offline |
-| `s` | Sort: status, name, site, age |
+| `s` | Sort: status, name, site, age, ours |
 | `r` | Refresh now |
 | Enter | Open the selected device |
 | Escape | Back to the list (from the device screen) |

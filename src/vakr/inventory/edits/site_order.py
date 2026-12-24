@@ -1,4 +1,4 @@
-"""Set our order of a site's devices: numbers and key marks, audited (LIFE-007, E.60 #20 to #22).
+"""Set our order of a site's devices: numbers and key marks, audited (UI-005, E.60 #20 to #22).
 
 ``set_site_order`` gives 1 to ``MAX_ORDER_DEVICES`` devices of one site their
 number and their key mark, in one unit of work, all or nothing. The caller also

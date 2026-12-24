@@ -4,7 +4,7 @@ vakr can run as two complete nodes at two network vantage points, for example `e
 
 Two things replicate:
 
-- **Metadata**, from the primary to the peer: inventory, interface identity and annotations, sites, tags, groups, policies, accounts, dashboards, and identity reviews.
+- **Metadata**, from the primary to the peer: inventory, interface identity and annotations, sites, tags, groups, policies, accounts, dashboards, the order of a site's devices, the display settings, and identity reviews.
 - **Observations**, both ways: each node pulls the other's collector observations every 30 seconds, so every device view shows both positions' verdicts side by side, with the composite status ("Reachable from east only"), and the latency graphs show one series per position ([observation replication](#observation-replication)).
 
 Contents:

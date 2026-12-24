@@ -71,8 +71,6 @@ def grid_request(
         ValidationError: If the range is out of bounds or longer than 7 days.
     """
     window, preset = request.range.resolve(now)
-    if window.duration > BATCH_MAX_SPAN:
-        raise ValidationError("several graphs cover at most 7 days", field="range")
     fits = ladder_width(window.duration.total_seconds(), min(request.max_points, GRID_POINTS))
     old = request.source is SourceChoice.ROLLUP or (horizon is not None and horizon > window.start)
     least = max(fits, GRID_LEAST_STEP_S, ROLLUP_BUCKET_SECONDS if old else 0)
@@ -82,6 +80,9 @@ def grid_request(
         if step >= least and ladder_width(whole.duration.total_seconds(),
                                           _cap(whole, step)) == step:  # fmt: skip
             break
+    # A page may send a grid's own start and end back, and its first step reaches back a little.
+    if window.duration > BATCH_MAX_SPAN + timedelta(seconds=step):
+        raise ValidationError("several graphs cover at most 7 days", field="range")
     fixed = replace(request, range=TimeRange(None, whole.start, whole.end),
                     max_points=_cap(whole, step), step_s=step)  # fmt: skip
     return fixed, GridView(whole.start, whole.end, step, preset.value if preset else None)

@@ -1,4 +1,4 @@
-"""``POST /api/v1/sites/{uuid}/devices/order`` and the display settings (LIFE-007, SEC-006, E.60).
+"""``POST /api/v1/sites/{uuid}/devices/order`` and the display settings (UI-005, SEC-006, E.60).
 
 An operator arranges the devices of a site with numbers and key marks, all or
 nothing, and the device list follows: the worst first, then the key devices, the
@@ -76,7 +76,7 @@ def arranged() -> tuple[ApiKit, Site, list[Device], TestClient, dict[str, str]]:
 
 
 def test_e60_20_an_operator_arranges_a_site_and_the_list_follows() -> None:
-    """LIFE-007, SEC-006, SEC-018, E.60 #20 to #23: marks, numbers, names; audit; no version moves.
+    """UI-005, SEC-006, SEC-018, E.60 #20 to #23: marks, numbers, names; audit; no version moves.
 
     Args:
         None

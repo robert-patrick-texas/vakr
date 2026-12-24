@@ -1,4 +1,4 @@
-"""Contract test: a site's order of devices, and the display settings (LIFE-007, DB-003, E.60).
+"""Contract test: a site's order of devices, and the display settings (UI-005, DB-003, E.60).
 
 Subclass ``ArrangementContract`` in an adapter's test module; the
 ``metadata_uow_factory`` fixture there supplies units of work.
@@ -28,7 +28,7 @@ T0 = datetime(2026, 1, 5, 12, tzinfo=UTC)
 
 
 class ArrangementContract:
-    """LIFE-007, DB-003, E.60: what people arranged, in every metadata backend."""
+    """UI-005, DB-003, E.60: what people arranged, in every metadata backend."""
 
     def test_e60_20_a_place_is_stored_replaced_and_removed(
         self, metadata_uow_factory: Factory

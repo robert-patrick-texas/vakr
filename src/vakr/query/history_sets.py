@@ -20,24 +20,26 @@ Example:
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import datetime
-from typing import Protocol
+from typing import Protocol, cast
 
 from vakr.domain.checks import require_int
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId
-from vakr.domain.series import TimeWindow
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
-from vakr.query.history_context import choose_collectors, read_subject, window_view
+from vakr.ports.telemetry.volumes import VolumeBackend, VolumeQuery
+from vakr.query.history_context import read_subject, window_view
 from vakr.query.history_grid import grid_request
 from vakr.query.history_limits import DEVICES_PER_REQUEST, GRAPHS_PER_REQUEST, VOLUME_MAX_SPAN
 from vakr.query.history_requests import GraphKind, GraphRequest, batch_request
 from vakr.query.history_views import GraphBatchView, GraphView
 from vakr.query.latency_views import LatencyBatchView, LatencyView
 from vakr.query.settings import QuerySettings
-from vakr.query.volume_views import VolumeBatchView, VolumePosition, VolumeSide, VolumeView
+from vakr.query.volume_views import VolumeBatchView
+from vakr.query.volumes import VOLUME_NOTE, volume_views
 
 
 class OneGraph(Protocol):
@@ -122,6 +124,22 @@ class SetHistory:
         except StorageError:
             return None
 
+    def _volume_port(self) -> VolumeQuery:
+        """Open the store's counts of volume.
+
+        Args:
+            None
+
+        Returns:
+            VolumeQuery: The port.
+
+        Raises:
+            StorageError: If there is no telemetry store yet.
+        """
+        if self._telemetry is None:
+            raise StorageError("no telemetry database yet", retryable=False)
+        return cast(VolumeBackend, self._telemetry()).volumes
+
     def graphs(
         self, ids: Sequence[InterfaceId], kind: GraphKind, request: GraphRequest, *,
         grid: bool = False,
@@ -196,34 +214,20 @@ class SetHistory:
         if window.duration > VOLUME_MAX_SPAN:
             raise ValidationError("a volume covers at most 90 days", field="range")
         with self._metadata() as uow:
-            found = [(i, read_subject(uow, interface_id=i, device_id=None)) for i in unique]
-        views = tuple(
-            VolumeView(i, s.name, tuple(
-                VolumePosition(c.id, c.position, _unread(window), _unread(window), None)
-                for c in choose_collectors(s.collectors, request.collector_id,
-                                           self._settings.local_collector, every=False)))
-            for i, s in found if s is not None
-        )  # fmt: skip
-        return VolumeBatchView(
+            read = [(i, read_subject(uow, interface_id=i, device_id=None)) for i in unique]
+        found = {i: s for i, s in read if s is not None}
+        base = VolumeBatchView(
             window_view(window, preset, self._settings, None),
-            views,
-            tuple(i for i, s in found if s is None),
-            False,
-            "the volume is not read yet",
+            (),
+            tuple(i for i, s in read if s is None),
+            True,
+            None,
             now,
+            (VOLUME_NOTE,),
         )
-
-
-def _unread(window: TimeWindow) -> VolumeSide:
-    """Return a direction of which nothing was measured.
-
-    Args:
-        window: The window.
-
-    Returns:
-        VolumeSide: No octets, and every minute not measured.
-
-    Raises:
-        None
-    """
-    return VolumeSide(None, 0.0, window.duration.total_seconds() / 60)
+        try:
+            views = volume_views(self._volume_port(), found, window, request.collector_id,
+                                 self._settings.local_collector)  # fmt: skip
+        except StorageError as exc:
+            return replace(base, available=False, reason=f"telemetry unavailable: {exc}")
+        return replace(base, interfaces=views)

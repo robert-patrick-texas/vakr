@@ -4,6 +4,25 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+The API says which devices are far from their usual latency, how much traffic a circuit carried, and which sites are in trouble. People can arrange the devices of a site in one order for everybody.
+
+### New
+
+- **Latency against usual** (MPOS-008, Appendix E.60 decisions 1 to 9): `GET /api/v1/latency` compares each device's delay and jitter now with the median of its last 14 days, for each collector apart. It says which devices are far from usual, slower or faster, and gives the path of the last 5 hours of those that moved most. With fewer than 3 days of readings, the usual figure is "not known yet".
+- **Two display settings for the latency views** (SEC-006, Appendix E.60 decision 19): which moves count, and the most shadows. Everybody reads them, and an admin changes them.
+- **History of several devices on one time grid** (API-006, Appendix E.60 decisions 10 to 12): `GET /api/v1/devices/history/reachability` gives the pings of up to 24 devices. With `grid=true`, the traffic of several interfaces has the same steps, so the graphs line up.
+- **Traffic volume** (Appendix E.60 decisions 13 and 14): `GET /api/v1/interfaces/history/volume` counts the octets of up to 12 interfaces from their counters, and says how many minutes were not measured.
+- **Every site at a glance** (UI-008, Appendix E.60 decisions 15 to 18): `GET /api/v1/site-summaries` gives each site's devices by state and by kind, and names those in trouble.
+- **Our order of a site's devices** (UI-005, Appendix E.60 decisions 20 to 23): operators and admins give the devices of a site numbers and mark the key devices. The device list puts the worst first, then the key devices, the numbers and the names. A change that rests on an old order is refused.
+
+### Additional Notes
+
+- **Metadata migration `0024_site_order.sql`** adds two empty tables (Appendix E.60 decisions 19 and 20). No device changes.
+- **Telemetry migrations `0006_interface_discards.sql` and `0007_latency_usual.sql`** are additive and take milliseconds. A rollback needs nothing.
+- **The first usual figures come within minutes of the update,** from the rollups that vakr already has (Appendix E.60 decision 9).
+
 ## 0.20.0 - 2026-12-22
 
 A reload of the collector says which options it applied and which wait for a restart, and a log line about one poll names that poll. The database guide shows how to restore vakr on a new host and how to check a restore, and the SBOM lists the bundled Python with its libraries. The panels that change many devices or interfaces at once stay on the page, and the API answers faster on a connection that stays open.

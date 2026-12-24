@@ -36,6 +36,7 @@ from vakr.adapters.memory.telemetry_store import (
     MemoryRollupRepository,
     MemoryTelemetryStore,
 )
+from vakr.adapters.memory.telemetry_usual import MemoryUsualLatency, MemoryVolumeQuery
 from vakr.domain.rollups import bucket_start
 from vakr.domain.timestamps import require_utc
 from vakr.ports.telemetry.results import RetentionPolicy, RetentionReport, TelemetryCapabilities
@@ -143,6 +144,8 @@ class MemoryTelemetry:
         ranking_projection: Projected-bucket bookkeeping (E.28, ``ProjectionBackend``).
         acceptance: Lean reads for the acceptance reports (E.35, ``AcceptanceBackend``).
         changes: What changed: links, reachability, lost polls (E.56, ``ChangeBackend``).
+        usual: The usual latency of each device (E.60, ``UsualBackend``).
+        volumes: Octets of interfaces over a window (E.60, ``VolumeBackend``).
     """
 
     def __init__(self, store: MemoryTelemetryStore) -> None:
@@ -169,3 +172,5 @@ class MemoryTelemetry:
         self.ranking_projection = MemoryRankingProjection(store)
         self.acceptance = MemoryAcceptanceQuery(store)
         self.changes = MemoryChangeQuery(store)
+        self.usual = MemoryUsualLatency(store)
+        self.volumes = MemoryVolumeQuery(store)

@@ -28,7 +28,7 @@ from uuid import UUID
 
 from vakr.domain.checks import require_int
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import BatchId, CollectorId
+from vakr.domain.ids import BatchId, CollectorId, DeviceId
 from vakr.domain.observations import (
     CollectorHealthObservation,
     InterfaceObservation,
@@ -40,6 +40,7 @@ from vakr.domain.rollups import bucket_start
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, TimeWindow
 from vakr.domain.state import RollupBucket
 from vakr.ports.telemetry.results import RetentionPolicy, TelemetryCapabilities, WriteResult
+from vakr.ports.telemetry.usual import UsualFigure
 
 COMPACT_RETENTION = RetentionPolicy(native=timedelta(days=30), rollup=timedelta(days=400))
 """Compact profile retention: 30 days native, rollups through day 400 (5.1, E.10)."""
@@ -58,6 +59,7 @@ class MemoryTelemetryStore:
         buckets: Bucket identity to bucket.
         horizon: Latest native cutoff applied, or ``None``.
         projected: Starts of the buckets the ranking projection lists (E.28).
+        usual: The usual latency of each device at each collector (E.60).
     """
 
     def __init__(
@@ -88,6 +90,7 @@ class MemoryTelemetryStore:
         self.buckets: dict[BucketKey, RollupBucket] = {}
         self.horizon: datetime | None = None
         self.projected: set[datetime] = set()
+        self.usual: dict[tuple[CollectorId, DeviceId], UsualFigure] = {}
 
 
 class MemoryObservationWriter:

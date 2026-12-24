@@ -2468,7 +2468,7 @@ export interface components {
          *         devices: Every device that the filters took.
          *         stands_out: Those that stand out at one collector or more.
          *         no_answer: No answer at one collector or more.
-         *         loss: A lost probe in the newest poll.
+         *         loss: A lost probe in the newest poll, but an answer.
          *         far: Far from the usual delay.
          *         shaky: Far above the usual jitter.
          *         no_reading: No collector has a fresh ping result.

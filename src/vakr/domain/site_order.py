@@ -1,4 +1,4 @@
-"""A device's place in our order of a site's devices (LIFE-007, E.60 #20 to #22).
+"""A device's place in our order of a site's devices (UI-005, E.60 #20 to #22).
 
 People know which router of a site matters. A number orders the devices of a
 site, lower first, and a mark puts the key devices above the rest. There is one

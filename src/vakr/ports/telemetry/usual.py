@@ -13,7 +13,7 @@ Semantics every backend reproduces:
   with the count beside it, so a view can say "not known yet".
 - **``refresh`` is bounded and resumes.** It takes the series whose figures are
   oldest first, and stops after ``limit`` of them. A series without a bucket in
-  the window loses its row.
+  the window has a figure of 0 steps and no value.
 - **``extremes`` and ``paths`` read native results,** so they hold up to the last
   poll. A device without a reading in the window is left out.
 

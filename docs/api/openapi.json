@@ -1719,7 +1719,7 @@
         "type": "object"
       },
       "DelayCounts": {
-        "description": "How many devices the filters took, and what they show at any collector.\n\nOne device may count more than once, such as far and shaky.\n\nAttributes:\n    devices: Every device that the filters took.\n    stands_out: Those that stand out at one collector or more.\n    no_answer: No answer at one collector or more.\n    loss: A lost probe in the newest poll.\n    far: Far from the usual delay.\n    shaky: Far above the usual jitter.\n    no_reading: No collector has a fresh ping result.\n    usual_unknown: No collector knows the usual delay yet.",
+        "description": "How many devices the filters took, and what they show at any collector.\n\nOne device may count more than once, such as far and shaky.\n\nAttributes:\n    devices: Every device that the filters took.\n    stands_out: Those that stand out at one collector or more.\n    no_answer: No answer at one collector or more.\n    loss: A lost probe in the newest poll, but an answer.\n    far: Far from the usual delay.\n    shaky: Far above the usual jitter.\n    no_reading: No collector has a fresh ping result.\n    usual_unknown: No collector knows the usual delay yet.",
         "properties": {
           "devices": {
             "title": "Devices",

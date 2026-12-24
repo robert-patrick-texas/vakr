@@ -90,4 +90,4 @@ class TestSqliteKeywords(KeywordsContract):
 
 
 class TestSqliteArrangement(ArrangementContract):
-    """LIFE-007, E.60: a site's order of devices and the display settings, on SQLite."""
+    """UI-005, E.60: a site's order of devices and the display settings, on SQLite."""

@@ -96,7 +96,7 @@ def test_mig002_schema_4_with_rows_migrates_twice(tmp_path: Path) -> None:
         set_state(conn, BOUNDARY, encode_time(old_moved.timestamp) + 1)
     for _ in range(2):  # the second run finds nothing to do
         telemetry_migrations(path).migrate()
-    assert telemetry_migrations(path).status().version == 5
+    assert telemetry_migrations(path).status().version == len(telemetry_family().migrations)
     store = SqliteTelemetryStore(path)
     backend = SqliteTelemetry(store)
     new = dataclasses.replace(s.health(col, T0 + timedelta(hours=3)), **_MEASURES)

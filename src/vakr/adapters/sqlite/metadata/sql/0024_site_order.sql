@@ -1,5 +1,5 @@
 -- description: Metadata schema 24: our order of the devices at a site, with a mark for key devices,
---   and the display settings of the latency views (LIFE-007, Appendix E.60). The peer copies both.
+--   and the display settings of the latency views (UI-005, Appendix E.60). The peer copies both.
 -- destructive: false
 -- transactional: true
 -- recovery: Adds two empty tables and an index in one transaction; on failure nothing changes and

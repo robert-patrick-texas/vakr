@@ -190,6 +190,8 @@ def test_e61_9_chosen_interfaces_keep_their_order_and_say_what_is_left_out() -> 
     assert anywhere.notes == ("2 chosen that are retired or no longer exist, not shown",)
     here = kit.view(section, "mesa-rtr-01", PageAbout.DEVICE)
     assert kit.names(here) == [names[2], names[3]]
+    nobody = kit.view(section, None, PageAbout.DEVICE)  # open for no device yet
+    assert (nobody.interfaces, nobody.total, nobody.notes) == ((), 0, ())
     assert here.notes == ("2 chosen on other devices, not shown",
                           "1 chosen that are retired or no longer exist, not shown")  # fmt: skip
 

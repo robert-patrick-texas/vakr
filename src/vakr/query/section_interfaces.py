@@ -23,7 +23,7 @@ from vakr.domain.dashboard_kinds import SectionKind, Which
 from vakr.domain.dashboard_sections import Section
 from vakr.domain.ids import CollectorId
 from vakr.domain.interfaces import Interface
-from vakr.query.catalog_order import InterfaceListRequest
+from vakr.query.catalog_order import OK, InterfaceListRequest
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.interface_links import watched
 from vakr.query.page_basis import PageBasis
@@ -76,13 +76,15 @@ def interfaces_of(
     Raises:
         StorageError: If the metadata store cannot be read.
     """
+    own = basis.about is PageAbout.DEVICE and section.kind is not SectionKind.BANDS
+    if own and basis.device is None:  # the page is open for no device yet
+        return {}, OK
     if section.interfaces:
         return _chosen(basis, section, collector)
-    if basis.about is PageAbout.SET:
+    if basis.device is None:
         pool = selector.interfaces()
-    else:  # none while the page is open for no device yet
-        own = basis.device.id if basis.device else None
-        pool = [i for i in basis.index.interfaces if i.device_id == own]
+    else:
+        pool = [i for i in basis.index.interfaces if i.device_id == basis.device.id]
     found = [i for i in pool if follows(section.which, i)]
     return rows_of(basis, found, section.limit or 1, collector)
 

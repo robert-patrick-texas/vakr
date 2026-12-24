@@ -6143,6 +6143,7 @@ This round lets operators make pages from every section of the standard pages (A
 | Circuits of stacked bands | 1 to 4 | The owner, 2026-12-24: "four circuits at one site" (#12) |
 | A note | 1 to 2,000 characters | Plain text; about one window (#4) |
 | Choices that the editor's search gives | 20 | 1 to 50 (#20) |
+| The body that saves a page | `api.max_body_bytes`, 64 KiB | A larger one is 413 (SEC-019). A page with the most of everything does not fit; one with 24 sections of 10 terms each takes about 23 KiB |
 
 **The record** (#1 to #6; UI-004, DASH-007, DASH-010; amends E.31 #17).
 

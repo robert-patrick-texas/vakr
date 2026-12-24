@@ -68,7 +68,7 @@ Appendix E.61 holds the details and the numbers.
 
 - An operator can build a page at night without an admin. Every change is in the audit log with their name.
 - One person can spoil another's page. The version check stops a silent overwrite, but there is no undo of a saved change. The audit log says who changed it, not what it held.
-- A release before schema 4 cannot read a page that this one saved. After a step back to an older release, its list of dashboards is not readable until vakr is updated again, or a backup is restored (E.31 #17).
+- A release before schema 4 cannot read a page that this one saved. After a step back to an older release, its list of dashboards is not readable until vakr is updated again, or a backup is restored (E.31 #17). The same holds for a peer that still runs the older release after the primary is updated: it copies the page as it is, and reads it once it is updated too.
 - The standard pages and the custom pages can draw from the same parts, so they need not drift apart.
 - A new section of a standard page must also become a kind and join the template. A test holds the template to the table of kinds.
 

@@ -189,6 +189,7 @@ Stored pages keep the schema version that wrote them. A later release that chang
 | Rows of a ranking | 1 to 25 (10 by default) |
 | Terms of a selection of devices | 40, of which at most 10 patterns |
 | A name pattern | 64 characters |
+| The whole page as JSON, when you save it | 64 KiB (`api.max_body_bytes`) |
 | Refresh | 15 s to 1 h |
 | Graph cards of pinned interfaces, on a page | 12, for the first live pinned interfaces |
 

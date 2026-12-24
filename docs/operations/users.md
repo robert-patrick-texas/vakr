@@ -5,7 +5,7 @@ vakr's web UI and API sign people in with **local accounts** stored in the metad
 | Role | May do |
 |---|---|
 | **admin** | Everything an operator can, plus manage accounts, inventory, policies, description keywords, dashboards, kiosk tokens, and identity reviews. |
-| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14), and set the number that orders interfaces inside their tier (**Order**, E.49 #11). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
+| **operator** | Everything a viewer can, plus set a device's state: Active, Maintenance, Ping or Disabled, on any device, ask for a rediscovery (**Discover now**), which reads the device and changes no record (E.48 #14), set the number that orders interfaces inside their tier (**Order**, E.49 #11), and change the comment and the tags of a device and of an interface (E.56 #15). Not Retire, and nothing else that changes configuration (SEC-006). For the NOC, also at night with no admin. |
 | **viewer** | Read monitoring state, graphs, dashboards, inventory, and collector health. Nothing that changes anything. A kiosk display is a viewer. |
 
 Permissions are checked in the application, not just by hiding buttons (blueprint 3.1). Accounts sign in to the web UI ([web UI](web-ui.md)) and to the JSON API of the `vakr-api` service ([API](api.md)). The web UI has no page to manage accounts yet: use `vakr user`.

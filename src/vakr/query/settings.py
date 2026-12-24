@@ -23,7 +23,7 @@ Example:
 """
 
 from dataclasses import dataclass, field
-from datetime import tzinfo
+from datetime import timedelta, tzinfo
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +35,7 @@ from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import DEFAULT_FRESHNESS, FreshnessRule
 from vakr.lifecycle.configmerge import known_zone, parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
+from vakr.logic.lifecycle_model import STALE_AFTER
 from vakr.logic.status import RECENT_RESTART_WINDOW_S
 from vakr.paths import InstallPaths
 from vakr.query.text import display_zone
@@ -82,6 +83,8 @@ class QuerySettings:
         strategy: ``polling.reachability_strategy``.
         icmp_policy: ICMP thresholds, for the "Packet loss / High latency" label.
         restart_window_s: How long a detected restart keeps a device amber.
+        stale_after: ``lifecycle.stale_after``: a port without traffic for so long is no
+            concern when it is down (E.6, E.56).
         freshness: The freshness rule, ``freshness.*`` (E.3, TIME-006).
         timezone: ``time.timezone``, the master time zone (ADR-039).
         limits: Read bounds.
@@ -96,6 +99,7 @@ class QuerySettings:
     strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED
     icmp_policy: IcmpPolicy = DEFAULT_POLICY
     restart_window_s: float = RECENT_RESTART_WINDOW_S
+    stale_after: timedelta = STALE_AFTER
     freshness: FreshnessRule = DEFAULT_FRESHNESS
     timezone: str = DEFAULT_ZONE
     limits: QueryLimits = field(default_factory=QueryLimits)
@@ -149,6 +153,7 @@ def settings_from_config(config: EffectiveConfig, hostname: str | None = None) -
         default_interval_s=int(parse_duration(_get(config, "polling.default_interval"))),
         strategy=ReachabilityStrategy(_get(config, "polling.reachability_strategy")),
         icmp_policy=policy,
+        stale_after=timedelta(seconds=parse_duration(_get(config, "lifecycle.stale_after"))),
         freshness=freshness_from_config(config),
         timezone=str(_get(config, "time.timezone")),
         local_collector=local,

@@ -2749,7 +2749,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.",
         "properties": {
           "address": {
             "title": "Address",
@@ -2922,6 +2922,18 @@
           "status": {
             "$ref": "#/components/schemas/StatusView"
           },
+          "status_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Since"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -2953,7 +2965,8 @@
           "uptime",
           "collector",
           "interfaces",
-          "interval"
+          "interval",
+          "status_since"
         ],
         "title": "DeviceRow",
         "type": "object"
@@ -3363,6 +3376,15 @@
         "title": "ErrorRow",
         "type": "object"
       },
+      "EventChange": {
+        "description": "Whether a device or a port went down or came back (E.56).",
+        "enum": [
+          "down",
+          "up"
+        ],
+        "title": "EventChange",
+        "type": "string"
+      },
       "EventFeed": {
         "description": "Recent events of one kind, or why they cannot be shown (12.2 widget 7).\n\nAttributes:\n    kind: The event kind.\n    available: False when no store records this kind of event yet.\n    reason: Why not, or what the feed covers.\n    rows: Newest first, at most ``EVENTS_SHOWN``.\n    total: Events found before the cap.",
         "properties": {
@@ -3408,12 +3430,22 @@
         "type": "object"
       },
       "EventRow": {
-        "description": "One recent event.\n\nAttributes:\n    kind: ``restart``, ``rediscovery``, ``identity_review``, or ``telemetry_loss``.\n    at: When it happened or was detected (UTC).\n    subject: What it concerns, such as a device name or a spool.\n    device_id: The device, when the event concerns one.\n    position: The position that saw it, when known.\n    text: Operator words.",
+        "description": "One recent event.\n\nAttributes:\n    kind: ``device_state``, ``link_state``, ``restart``, ``rediscovery``,\n        ``identity_review``, or ``telemetry_loss``.\n    at: When it happened or was detected (UTC).\n    subject: What it concerns, such as a device name or a spool.\n    device_id: The device, when the event concerns one.\n    position: The position that saw it, when known.\n    text: Operator words.\n    interface_id: The interface, for ``link_state`` (E.56).\n    change: ``down`` or ``up``, for ``device_state`` and ``link_state`` (E.56).",
         "properties": {
           "at": {
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "device_id": {
             "anyOf": [
@@ -3426,6 +3458,18 @@
               }
             ],
             "title": "Device Id"
+          },
+          "interface_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interface Id"
           },
           "kind": {
             "title": "Kind",
@@ -5073,7 +5117,7 @@
         "type": "object"
       },
       "InterfaceRow": {
-        "description": "One line of a device's interface table (TUI-005, 12.5).\n\nAttributes:\n    interface_id: Persistent interface UUID (never ``ifIndex``).\n    name: ``ifName``, or ``ifDescr`` when the agent reports no name.\n    alias: ``ifAlias``, the description configured on the device.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    state: ``admin/oper`` text, such as ``up/down``.\n    in_rate: Inbound bits per second.\n    out_rate: Outbound bits per second.\n    in_util: Inbound rate as a percentage of ``in_capacity``.\n    out_util: Outbound rate as a percentage of ``out_capacity``.\n    in_pps: Inbound packets per second.\n    out_pps: Outbound packets per second.\n    errors: Input and output error count since the previous sample.\n    in_capacity: What inbound traffic is measured against, with its source (RATE-008).\n    out_capacity: What outbound traffic is measured against, with its source.\n    age: Age of the sample.",
+        "description": "One line of a device's interface table (TUI-005, 12.5).\n\nAttributes:\n    interface_id: Persistent interface UUID (never ``ifIndex``).\n    name: ``ifName``, or ``ifDescr`` when the agent reports no name.\n    alias: ``ifAlias``, the description configured on the device.\n    markers: ``sticky``, ``WAN``, and ``high`` or ``primary`` as they apply.\n    lifecycle: Inventory lifecycle state.\n    state: ``admin/oper`` text, such as ``up/down``.\n    link: The same state in one word, with its level and since when (E.56).\n    in_rate: Inbound bits per second.\n    out_rate: Outbound bits per second.\n    in_util: Inbound rate as a percentage of ``in_capacity``.\n    out_util: Outbound rate as a percentage of ``out_capacity``.\n    in_pps: Inbound packets per second.\n    out_pps: Outbound packets per second.\n    errors: Input and output error count since the previous sample.\n    in_capacity: What inbound traffic is measured against, with its source (RATE-008).\n    out_capacity: What outbound traffic is measured against, with its source.\n    age: Age of the sample.",
         "properties": {
           "age": {
             "$ref": "#/components/schemas/Reading"
@@ -5104,6 +5148,9 @@
           },
           "lifecycle": {
             "$ref": "#/components/schemas/InterfaceLifecycle"
+          },
+          "link": {
+            "$ref": "#/components/schemas/LinkView"
           },
           "markers": {
             "items": {
@@ -5139,6 +5186,7 @@
           "markers",
           "lifecycle",
           "state",
+          "link",
           "in_rate",
           "out_rate",
           "in_util",
@@ -5853,6 +5901,85 @@
         "title": "LatencyView",
         "type": "object"
       },
+      "LinkLevel": {
+        "description": "How much a port's state matters; always shown with its word (E.56, UI-011).",
+        "enum": [
+          "good",
+          "error",
+          "warning",
+          "attention",
+          "neutral",
+          "none"
+        ],
+        "title": "LinkLevel",
+        "type": "string"
+      },
+      "LinkView": {
+        "description": "The state of a port in one word, with how much it matters (E.56).\n\nAttributes:\n    word: ``Up``, ``Down``, ``Admin down``, or ``Unknown``.\n    level: ``good``, ``error``, ``warning``, ``attention``, ``neutral``, or\n        ``none``: no colour, for a port that is down and that nobody watches.\n    since: When the port stopped being up (UTC); ``None`` while it is up, and\n        when it is not known.\n    last_traffic_at: When the newest stored sample with traffic was taken (UTC);\n        ``None`` when it is not known. For a port that is up: its newest sample,\n        when that one shows traffic.\n    reason: Why the state is unknown, or what is not known about it, in\n        operator words.",
+        "properties": {
+          "last_traffic_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Traffic At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LinkLevel"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "word": {
+            "$ref": "#/components/schemas/LinkWord"
+          }
+        },
+        "required": [
+          "word",
+          "level",
+          "since",
+          "last_traffic_at",
+          "reason"
+        ],
+        "title": "LinkView",
+        "type": "object"
+      },
+      "LinkWord": {
+        "description": "The state of a port, as every view words it (E.56).",
+        "enum": [
+          "Up",
+          "Down",
+          "Admin down",
+          "Unknown"
+        ],
+        "title": "LinkWord",
+        "type": "string"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/auth/login``.\n\nAttributes:\n    username: Username as typed (case-insensitive).\n    password: Password as typed.",
@@ -6357,6 +6484,34 @@
             },
             "title": "Interfaces",
             "type": "object"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "maximum": 1000000.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxProperties": 1000,
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The numbers that the page showed, null for none: where a stored number differs, nothing changes and the answer is 409 conflict (E.56). Name every interface whose place the change rests on.",
+            "title": "Seen"
           }
         },
         "required": [
@@ -6366,7 +6521,7 @@
         "type": "object"
       },
       "OverviewView": {
-        "description": "The authenticated overview (12.2).\n\nAttributes:\n    devices: Device state summary with freshness.\n    health: Metadata, telemetry, and per-collector health (spool fill included).\n    high_priority: High priority interfaces with current values.\n    wan: WAN circuits with carrier, circuit, capacity, and state.\n    top_utilization: Top utilization for the selected window.\n    top_errors: Top errors for the selected window.\n    events: Restart, rediscovery, identity-review, and telemetry-loss feeds.\n    filters: Quick-filter choices.\n    generated_at: When the view was computed (UTC).",
+        "description": "The authenticated overview (12.2).\n\nAttributes:\n    devices: Device state summary with freshness.\n    health: Metadata, telemetry, and per-collector health (spool fill included).\n    high_priority: High priority interfaces with current values.\n    wan: WAN circuits with carrier, circuit, capacity, and state.\n    top_utilization: Top utilization for the selected window.\n    top_errors: Top errors for the selected window.\n    events: Device-state, link-state, restart, rediscovery, identity-review, and\n        telemetry-loss feeds.\n    filters: Quick-filter choices.\n    generated_at: When the view was computed (UTC).",
         "properties": {
           "devices": {
             "$ref": "#/components/schemas/DeviceSummary"
@@ -6632,6 +6787,76 @@
         "title": "PointView",
         "type": "object"
       },
+      "PollCounts": {
+        "description": "How many ping polls of the window lost a probe: polls, not graph steps (E.56).\n\nAttributes:\n    measured: Polls that sent probes and whose result says something of the\n        device; ``None`` when no poll of the window is kept one by one.\n    with_loss: Those that lost at least one probe, unanswered ones included.\n    unanswered: Those that no probe answered.\n    counted_from: Start of what is counted, when single polls are kept for a\n        part of the window only (UTC); else ``None``.\n    reason: What the counts leave out, or why there are none.",
+        "properties": {
+          "counted_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted From"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "unanswered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unanswered"
+          },
+          "with_loss": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Loss"
+          }
+        },
+        "required": [
+          "measured",
+          "with_loss",
+          "unanswered",
+          "counted_from",
+          "reason"
+        ],
+        "title": "PollCounts",
+        "type": "object"
+      },
       "PortState": {
         "description": "A stack port's state (CISCO-STACKWISE-MIB ``cswStackPortOperStatus``, 1 to 3).",
         "enum": [
@@ -6643,7 +6868,7 @@
         "type": "string"
       },
       "PositionLatency": {
-        "description": "One position's latency evidence; positions are never merged (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    smoke_mode: What the distribution is (see the module docstring).\n    probes: Per-poll probes in ``probes`` mode, else empty.\n    probes_truncated: True when more polls existed than were returned.\n    median: Median RTT series (``us``), with the envelope when bucketed.\n    loss: Loss percentage series.\n    jitter: Jitter series (``us``).",
+        "description": "One position's latency evidence; positions are never merged (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    smoke_mode: What the distribution is (see the module docstring).\n    probes: Per-poll probes in ``probes`` mode, else empty.\n    probes_truncated: True when more polls existed than were returned.\n    median: Median RTT series (``us``), with the envelope when bucketed.\n    loss: Loss percentage series.\n    jitter: Jitter series (``us``).\n    polls: How many polls of the window lost a probe (E.56).",
         "properties": {
           "collector_id": {
             "format": "uuid",
@@ -6658,6 +6883,9 @@
           },
           "median": {
             "$ref": "#/components/schemas/SeriesView"
+          },
+          "polls": {
+            "$ref": "#/components/schemas/PollCounts"
           },
           "position": {
             "title": "Position",
@@ -6686,7 +6914,8 @@
           "probes_truncated",
           "median",
           "loss",
-          "jitter"
+          "jitter",
+          "polls"
         ],
         "title": "PositionLatency",
         "type": "object"
@@ -11958,7 +12187,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Change a device (admin, or operator for its state alone)",
+        "summary": "Change a device (admin; operator: state, comment, tags)",
         "tags": [
           "devices"
         ]
@@ -15205,7 +15434,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "Annotate an interface (admin; carries its version)",
+        "summary": "Annotate an interface (admin; operator: comment, tags)",
         "tags": [
           "interfaces"
         ]

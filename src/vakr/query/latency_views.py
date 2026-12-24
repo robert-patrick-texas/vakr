@@ -64,6 +64,27 @@ class SmokePoint:
 
 
 @dataclass(frozen=True, slots=True)
+class PollCounts:
+    """How many ping polls of the window lost a probe: polls, not graph steps (E.56).
+
+    Attributes:
+        measured: Polls that sent probes and whose result says something of the
+            device; ``None`` when no poll of the window is kept one by one.
+        with_loss: Those that lost at least one probe, unanswered ones included.
+        unanswered: Those that no probe answered.
+        counted_from: Start of what is counted, when single polls are kept for a
+            part of the window only (UTC); else ``None``.
+        reason: What the counts leave out, or why there are none.
+    """
+
+    measured: int | None
+    with_loss: int | None
+    unanswered: int | None
+    counted_from: datetime | None
+    reason: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class PositionLatency:
     """One position's latency evidence; positions are never merged (MPOS-008).
 
@@ -76,6 +97,7 @@ class PositionLatency:
         median: Median RTT series (``us``), with the envelope when bucketed.
         loss: Loss percentage series.
         jitter: Jitter series (``us``).
+        polls: How many polls of the window lost a probe (E.56).
     """
 
     collector_id: CollectorId
@@ -86,6 +108,7 @@ class PositionLatency:
     median: SeriesView
     loss: SeriesView
     jitter: SeriesView
+    polls: PollCounts
 
 
 @dataclass(frozen=True, slots=True)

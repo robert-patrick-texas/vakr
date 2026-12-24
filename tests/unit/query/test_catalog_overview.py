@@ -296,7 +296,8 @@ def test_12_2_overview_summary_feeds_and_filters() -> None:
     assert (view.devices.total, view.devices.fresh, view.devices.never) == (2, 1, 1)
     assert sum(s.count for s in view.devices.by_status) == 2
     feeds = {f.kind: f for f in view.events}
-    assert list(feeds) == ["restart", "rediscovery", "identity_review", "telemetry_loss"]
+    assert list(feeds) == ["device_state", "link_state", "restart", "rediscovery",
+                           "identity_review", "telemetry_loss"]  # fmt: skip
     assert feeds["rediscovery"].available  # manual rediscoveries (E.32); none requested here
     assert feeds["rediscovery"].rows == ()
     assert feeds["telemetry_loss"].rows[0].text == "torn_tail: a torn record was dropped"

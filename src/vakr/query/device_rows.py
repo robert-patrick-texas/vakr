@@ -291,6 +291,7 @@ def device_row(
         else missing("no collector registered"),
         interfaces=interfaces,
         interval=Reading(interval_text(j.interval_s), j.interval_s),
+        status_since=None,
         positions=tuple(p for s in seen if (p := _position_view(s)) is not None),
         hid=device.hid,
         operator=device.from_source.operator,

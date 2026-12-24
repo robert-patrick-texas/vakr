@@ -35,6 +35,7 @@ from collections.abc import Callable
 
 from vakr.api.context import call
 from vakr.api.errors import ApiError, FieldProblem
+from vakr.inventory.edits.annotation_order import OrderChangedError
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.region_writes import RegionInUseError
 from vakr.inventory.edits.site_writes import SiteInUseError
@@ -71,7 +72,8 @@ async def edit_call[T](function: Callable[..., T], *args: object, **kwargs: obje
         T: What it returned.
 
     Raises:
-        ApiError: 422 or 409 with one field entry per refused field, or 409 ``refused``.
+        ApiError: 422 or 409 with one field entry per refused field, 409 ``conflict`` for an
+            order that someone else changed, or 409 ``refused``.
     """
     try:
         return await call(function, *args, **kwargs)
@@ -84,5 +86,9 @@ async def edit_call[T](function: Callable[..., T], *args: object, **kwargs: obje
         why = f"managed by {exc.source}"
         fields = [FieldProblem(f"body.{f}", why) for f in exc.fields]
         raise ApiError(409, "managed_by_file", str(exc), fields=fields) from None
+    except OrderChangedError as exc:
+        fields = [FieldProblem(f"body.seen.{i}", "the stored number differs")
+                  for i in exc.interfaces]  # fmt: skip
+        raise ApiError(409, "conflict", str(exc), fields=fields) from None
     except (SiteInUseError, RegionInUseError, AddedElsewhereError) as exc:
         raise ApiError(409, "refused", str(exc)) from None

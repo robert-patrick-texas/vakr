@@ -4,11 +4,11 @@
 rows, search text of at most 256 characters (SEC-019). The orders are in
 ``vakr.query.interface_sorts``.
 ``list_rows`` reads one position's current samples device by device and
-builds rows with ``interface_rows.interface_row``, so the global list says
+builds rows with ``interface_page.page_rows``, so the global list says
 exactly what the device screen says about an interface.
 
 Dependencies:
-    vakr.query.detail, interface_rows, catalog_scope: State reads, rows, refs.
+    vakr.query.detail, interface_page, catalog_scope: State reads, rows, refs.
     vakr.query.history_limits: The search-text bound (E.29).
 
 Safety:
@@ -37,9 +37,8 @@ from vakr.query.catalog_scope import InterfaceScope, interface_ref
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail import read_interface_states
 from vakr.query.history_limits import SEARCH_TEXT_MAX
-from vakr.query.interface_rows import interface_row, pinged
+from vakr.query.interface_page import PageRead, page_rows
 from vakr.query.interface_sorts import InterfaceSort, RowReader
-from vakr.query.interface_status import down_statuses
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
 
@@ -91,20 +90,12 @@ def list_rows(
                 telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
             )
             states.update(found)
-        position = collector.position if collector else "any collector"
-        down = down_statuses(telemetry if problem is None else None, interfaces,
-                             collector.id if collector else None, states, now)  # fmt: skip
+        current = page_rows(PageRead(telemetry, collector, now, settings, problem), interfaces,
+                            index.devices, states)  # fmt: skip
         rows = [
-            InterfaceListRow(
-                interface_ref(index, i),
-                interface_row(i, states.get(i.id), position, down.get(i.id),
-                              ping=pinged(index.devices.get(i.device_id)),
-                              freshness=settings.freshness),
-                i.addresses,
-                i.if_index,
-                i.annotation.display_rank,
-            )
-            for i in interfaces
+            InterfaceListRow(interface_ref(index, i), row, i.addresses, i.if_index,
+                             i.annotation.display_rank)
+            for i, row in zip(interfaces, current, strict=True)
         ]  # fmt: skip
         return rows, OK if problem is None else Reading(
             f"unavailable: {problem}", "unavailable", problem

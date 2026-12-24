@@ -20,11 +20,19 @@ Example:
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.query.catalog_views import InterfaceListView
 from vakr.query.ranking_views import ErrorRow, RankingView, UtilizationRow
 from vakr.query.views import BucketCounts, HealthView
+
+
+class EventChange(StrEnum):
+    """Whether a device or a port went down or came back (E.56)."""
+
+    DOWN = "down"
+    UP = "up"
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,12 +82,15 @@ class EventRow:
     """One recent event.
 
     Attributes:
-        kind: ``restart``, ``rediscovery``, ``identity_review``, or ``telemetry_loss``.
+        kind: ``device_state``, ``link_state``, ``restart``, ``rediscovery``,
+            ``identity_review``, or ``telemetry_loss``.
         at: When it happened or was detected (UTC).
         subject: What it concerns, such as a device name or a spool.
         device_id: The device, when the event concerns one.
         position: The position that saw it, when known.
         text: Operator words.
+        interface_id: The interface, for ``link_state`` (E.56).
+        change: ``down`` or ``up``, for ``device_state`` and ``link_state`` (E.56).
     """
 
     kind: str
@@ -88,6 +99,8 @@ class EventRow:
     device_id: DeviceId | None
     position: str
     text: str
+    interface_id: InterfaceId | None = None
+    change: EventChange | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,7 +155,8 @@ class OverviewView:
         wan: WAN circuits with carrier, circuit, capacity, and state.
         top_utilization: Top utilization for the selected window.
         top_errors: Top errors for the selected window.
-        events: Restart, rediscovery, identity-review, and telemetry-loss feeds.
+        events: Device-state, link-state, restart, rediscovery, identity-review, and
+            telemetry-loss feeds.
         filters: Quick-filter choices.
         generated_at: When the view was computed (UTC).
     """

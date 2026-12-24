@@ -90,7 +90,7 @@ def test_life007_an_operator_numbers_interfaces_and_the_lists_follow() -> None:
                      "edge1 Gi0/0/3: display_rank: none -> 1"]  # fmt: skip
     note = operator.get(f"/api/v1/interfaces/{ports[2].id}/annotation").json()
     patched = operator.patch(f"/api/v1/interfaces/{ports[2].id}/annotation", headers=csrf,
-                             json={"version": note["version"], "comment": "x"})  # fmt: skip
+                             json={"version": note["version"], "sticky": True})  # fmt: skip
     assert patched.status_code == 403  # the other annotation fields stay with admins
 
 

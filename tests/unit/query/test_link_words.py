@@ -60,7 +60,7 @@ def test_e56_7_the_terminal_says_the_word_the_pair_and_the_ages() -> None:
     lines = {cells[0]: cells[3:6] for cells in (re.split(r"\s{2,}", line) for line in table)}
     assert lines == {"Gi1": ["Up", "—", "30 s"], "Gi2": ["Down (up/down)", "2 h", "3 h"],
                      "Gi3": ["Admin down (down/down)", "1 h", "—"]}  # fmt: skip
-    assert "  - last traffic not known: no stored sample shows any" in render_detail(view)
+    assert "  - last traffic not known: no sample of the last 10 d shows any" in render_detail(view)
     rows = {r.name: r for r in view.interfaces}
     cells = {n: (link_cell(r).plain, str(link_cell(r).style)) for n, r in rows.items()}
     assert cells == {"Gi1": ("Up", "green"), "Gi2": ("Down (up/down)", "bold dark_orange"),
@@ -70,6 +70,32 @@ def test_e56_7_the_terminal_says_the_word_the_pair_and_the_ages() -> None:
     assert len(columns) == len(INTERFACE_COLUMNS) + 2
     assert columns["since"].cell(rows["Gi2"]).plain == "2 h"
     assert columns["traffic"].cell(rows["Gi3"]).plain == "—"
+
+
+def test_e56_7_an_unknown_port_shows_its_last_read_pair() -> None:
+    """E.56 #7, TIME-006: the pair stays in sight, and says that it is an old one.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    core = fleet.device("core1")
+    fleet.poll(core, ago=600)
+    port(fleet, core, "Gi1", traffic=600)
+    fleet.interface(core, "Gi2")
+    view = view_of(fleet, "core1")
+    assert "Unknown (last read up/up)" in render_detail(view)
+    rows = {r.name: r for r in view.interfaces}
+    column = next(c for c in INTERFACE_COLUMNS if c.key == "state")
+    assert column.cell(rows["Gi1"]).plain == "Unknown (last read up/up)"
+    assert column.cell(rows["Gi1"]).cell_len <= column.max_width
+    assert column.cell(rows["Gi2"]).plain == "Unknown"  # it was never read
 
 
 def test_e56_11_a_device_that_is_down_says_for_how_long() -> None:

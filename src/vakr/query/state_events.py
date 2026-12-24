@@ -22,20 +22,25 @@ Example:
 """
 
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import cast
 
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import StorageError
 from vakr.domain.inventory import Device
+from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.ports.telemetry.changes import ChangeBackend, ChangeQuery
-from vakr.query.event_read import US, EventRead, back_text, change_of
+from vakr.query.event_read import US, EventRead, change_of, turn_text
 from vakr.query.history_limits import EVENTS_SHOWN
 from vakr.query.link_events import link_events
 from vakr.query.outages import turns
 from vakr.query.overview_views import EventFeed, EventRow
 from vakr.query.reach_sources import ReachSources
 from vakr.query.snapshot import TelemetrySnapshot
+
+LONGEST_HOLD = timedelta(hours=3)
+"""More than the longest threshold: 2.5 times the longest poll interval, 1 h (E.3, E.18)."""
 
 _WATCHED_STATES = frozenset({AdminState.ENABLED, AdminState.PING})
 
@@ -115,17 +120,25 @@ def _device_events(
         StorageError: If the store cannot be read.
     """
     sources = ReachSources(changes, read.inventory.collectors, read.settings)
-    asked = sources.lossy(devices, read.window)
+    early = TimeWindow(read.window.start - LONGEST_HOLD, read.window.end)
+    asked = sources.lossy(devices, early)
+    longest = sources.intervals(asked, early)
     rule, default = read.settings.freshness, read.settings.default_interval_s
-    runs = sources.runs(asked, read.window, int(rule.threshold_s(default) * US))
-    longest = sources.intervals(asked, read.window)
+    holds = {d.id: rule.threshold_s(longest.get(d.id) or d.poll_interval_s or default)
+             for d in asked}  # fmt: skip
+    # One threshold before the window every source has spoken, so its state at the start is known.
+    before = timedelta(seconds=max(holds.values(), default=0.0))
+    window = TimeWindow(read.window.start - before, read.window.end)
+    runs = sources.runs(asked, window, int(rule.threshold_s(default) * US))
+    start = to_epoch_us(read.window.start)
     rows = []
     for d in asked:
-        hold = int(rule.threshold_s(longest.get(d.id) or d.poll_interval_s or default) * US)
         seen = runs.get(d.id, [])
-        for turn in turns([found for _, found in seen], hold, to_epoch_us(read.now)):
+        for turn in turns([r for _, r in seen], int(holds[d.id] * US), to_epoch_us(read.now)):
+            if turn.at_us < start:
+                continue
             where = " or ".join(dict.fromkeys(seen[n][0] for n in turn.knew))
-            text = f"went down: no answer to {where}" if turn.down else back_text(turn)
+            text = turn_text(turn, f"no answer to {where}")
             rows.append(EventRow("device_state", from_epoch_us(turn.at_us), d.name, d.id, "", text,
                                  None, change_of(turn)))  # fmt: skip
     return rows

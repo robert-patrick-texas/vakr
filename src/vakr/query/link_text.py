@@ -22,20 +22,22 @@ from vakr.query.views import DASH
 
 
 def link_words(link: LinkView, pair: object) -> str:
-    """Word a port's state for a text table, with its two states when it is not up (E.56 #7).
+    """Word a port's state for a text table, with its two states unless it is up (E.56 #7).
 
     Args:
         link: The state.
         pair: Its ``admin/oper`` pair, such as ``up/down``, or ``None``.
 
     Returns:
-        str: Such as ``"Up"`` or ``"Down (up/down)"``.
+        str: Such as ``"Up"``, ``"Down (up/down)"``, or ``"Unknown (last read up/up)"``.
 
     Raises:
         None
     """
-    down = link.word in (LinkWord.DOWN, LinkWord.ADMIN_DOWN)
-    return f"{link.word.value} ({pair})" if down and pair else link.word.value
+    if link.word is LinkWord.UP or not pair:
+        return link.word.value
+    read = "last read " if link.word is LinkWord.UNKNOWN else ""
+    return f"{link.word.value} ({read}{pair})"
 
 
 def ago(at: datetime | None, now: datetime) -> str:

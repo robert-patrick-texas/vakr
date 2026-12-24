@@ -9,8 +9,11 @@ Shared semantics that every backend reproduces (contract ``contract_changes``):
 - **An answer** is a ping result with at least one reply, or an SNMP result
   that is ``responding``, ``partial`` or ``error``; a loss is a ping result with
   none, or an SNMP ``timeout`` (E.2 row 4). A result in state ``unknown`` or
-  ``skipped``, and one flagged ``NOT_ATTEMPTED``, ``COLLECTOR_DEGRADED`` or
-  ``MAINTENANCE``, says nothing of the device and is left out (invariant 2).
+  ``skipped``, and one flagged ``NOT_ATTEMPTED`` or ``COLLECTOR_DEGRADED``, says
+  nothing of the device and is left out (invariant 2).
+- **A result in a maintenance** (``MAINTENANCE``) says whether the device answers,
+  but its loss was planned: runs and marks carry ``planned``, and ``lossy`` counts
+  no such loss.
 
 Dependencies:
     vakr.domain: IDs, quality, and observation types.
@@ -20,8 +23,9 @@ Safety:
     Times, statuses and IDs only.
 
 Example:
-    >>> [tuple(run) for run in collapse([(0, True), (60, True), (120, False)], 150)]
-    [(0, 60, True), (120, 120, False)]
+    >>> results = [(0, True, False), (60, True, False), (120, False, False)]
+    >>> [tuple(r) for r in collapse(results, 150)]
+    [(0, 60, True, False), (120, 120, False, False)]
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -37,7 +41,7 @@ from vakr.ports.telemetry.acceptance import StatusMark
 MAX_SUBJECTS = 20_000
 """Ports or devices one call may name: every interface that one index holds (E.29)."""
 
-SAYS_NOTHING = Quality.NOT_ATTEMPTED | Quality.COLLECTOR_DEGRADED | Quality.MAINTENANCE
+SAYS_NOTHING = Quality.NOT_ATTEMPTED | Quality.COLLECTOR_DEGRADED
 """A result with one of these flags neither proves an answer nor a loss (E.56 #9)."""
 
 REACH_KINDS = (ObservationType.ICMP, ObservationType.SNMP_DEVICE)
@@ -51,11 +55,13 @@ class ReachRun(NamedTuple):
         start_us: Its first result, epoch microseconds (UTC).
         end_us: Its last result.
         answered: Whether they answered.
+        planned: Whether the device was in maintenance.
     """
 
     start_us: int
     end_us: int
     answered: bool
+    planned: bool = False
 
 
 class LossMark(NamedTuple):
@@ -103,23 +109,21 @@ class LinkMarks:
 
     Attributes:
         status: Each port's newest status record.
-        traffic_us: Each port's newest sample with traffic, epoch microseconds.
         answered_us: Each device's newest SNMP answer that carried data.
-        interval_s: Each device's effective poll interval, from its newest poll: a policy
-            may have set it, so only the poll's record knows it.
+        interval_s: Each device's effective poll interval, from its newest poll: the default
+            of the collector that made it, or the device's own, as they were then.
     """
 
     status: Mapping[InterfaceId, StatusMark]
-    traffic_us: Mapping[InterfaceId, int]
     answered_us: Mapping[DeviceId, int]
     interval_s: Mapping[DeviceId, int]
 
 
-def collapse(results: Iterable[tuple[int, bool]], gap_us: int) -> tuple[ReachRun, ...]:
+def collapse(results: Iterable[tuple[int, bool, bool]], gap_us: int) -> tuple[ReachRun, ...]:
     """Join results into runs; a pause longer than ``gap_us`` ends a run.
 
     Args:
-        results: ``(time, answered)`` pairs of one device, oldest first.
+        results: ``(time, answered, planned)`` of one device, oldest first.
         gap_us: The longest pause inside one run, in microseconds.
 
     Returns:
@@ -129,17 +133,12 @@ def collapse(results: Iterable[tuple[int, bool]], gap_us: int) -> tuple[ReachRun
         None
     """
     runs: list[ReachRun] = []
-    start = end = 0
-    state: bool | None = None
-    for at, answered in results:
-        if state is not None and answered is state and at - end <= gap_us:
-            end = at
-            continue
-        if state is not None:
-            runs.append(ReachRun(start, end, state))
-        start, end, state = at, at, answered
-    if state is not None:
-        runs.append(ReachRun(start, end, state))
+    for at, answered, planned in results:
+        last = runs[-1] if runs else None
+        if last and last[2:] == (answered, planned) and at - last.end_us <= gap_us:
+            runs[-1] = last._replace(end_us=at)
+        else:
+            runs.append(ReachRun(at, at, answered, planned))
     return tuple(runs)
 
 

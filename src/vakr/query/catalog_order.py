@@ -106,8 +106,8 @@ def list_rows(
                 telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
             )
             states.update(found)
-        current = page_rows(PageRead(telemetry, collector, now, settings, problem), interfaces,
-                            index.devices, states)  # fmt: skip
+        page = PageRead(telemetry, collector, now, settings, problem, index.collectors)
+        current = page_rows(page, interfaces, index.devices, states)
         rows = [
             InterfaceListRow(interface_ref(index, i), row, i.addresses, i.if_index,
                              i.annotation.display_rank)

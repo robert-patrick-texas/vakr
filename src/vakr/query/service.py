@@ -159,7 +159,8 @@ class StatusQueries:
             states, problem = read_interface_states(
                 self._telemetry, device.id, best.collector.id, now, cap
             )
-        page = PageRead(self._telemetry, best.collector, now, self._settings, problem)
+        page = PageRead(self._telemetry, best.collector, now, self._settings, problem,
+                        inv.collectors)  # fmt: skip
         table = page_rows(page, sorted(interfaces, key=order_key), {device.id: device}, states)
         state = best.judgement.state
         warnings = quality_words(state.quality) if state is not None else ()

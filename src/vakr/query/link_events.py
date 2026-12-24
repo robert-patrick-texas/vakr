@@ -24,11 +24,11 @@ from vakr.logic.link_state import LinkWord, word_of
 from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.ports.telemetry.change_marks import StatusLog
 from vakr.ports.telemetry.changes import ChangeQuery
-from vakr.query.event_read import EventRead, back_text, change_of
+from vakr.query.event_read import EventRead, change_of, turn_text
 from vakr.query.interface_links import watched
 from vakr.query.interface_order import display_name
 from vakr.query.interface_status import int_status
-from vakr.query.outages import Turn
+from vakr.query.outages import Seen, Turn
 from vakr.query.overview_views import EventRow
 
 
@@ -51,28 +51,39 @@ def _word(mark: StatusMark) -> LinkWord:
 def link_turns(logs: Iterable[StatusLog]) -> list[tuple[Turn, LinkWord]]:
     """Merge the records of every collector into the turns of one port.
 
+    A collector's first record after its start says what the port is and not when it became
+    so: a turn that such a record shows was found, not seen. A turn in a maintenance was
+    planned, so it is left out, and so is the return from it. Nothing records the end of a
+    maintenance for a port, so one that is still down then gives no turn.
+
     Args:
         logs: Each collector's records of the port.
 
     Returns:
-        list[tuple[Turn, LinkWord]]: Each turn with the port's state after it. A record
-        that nothing came before proves no change, for it may be a collector's first.
+        list[tuple[Turn, LinkWord]]: Each turn with the port's state after it. The first
+        record of all proves no change.
 
     Raises:
         None
     """
-    marks = [(m.ts_us, _word(m)) for log in logs for m in (log.before, *log.marks) if m]
+    marks = [(m.ts_us, _word(m), m) for log in logs for m in (log.before, *log.marks) if m]
     state: bool | None = None
-    went_down: int | None = None
-    found = []
-    for at, word in sorted(marks):
+    since: int | None = None
+    planned = False
+    found: list[tuple[Turn, LinkWord]] = []
+    for at, word, mark in sorted(marks, key=lambda m: m[0]):
         if word is LinkWord.UNKNOWN:
             continue
-        down = word is not LinkWord.UP
-        if state is not None and down is not state:
-            found.append((Turn(at, down, None if down else went_down), word))
-            went_down = at if down else None
-        state = down
+        before, state = state, word is not LinkWord.UP
+        if before is None:
+            planned = state and mark.planned
+        if before is None or state is before:
+            continue
+        how = Seen.FOUND if mark.baseline else Seen.LIVE
+        if state:
+            since, planned = None if mark.baseline else at, mark.planned
+        if not planned:  # as it went down: a return is told when its outage was
+            found.append((Turn(at, state, None if state else since, (), how), word))
     return found
 
 
@@ -102,7 +113,7 @@ def link_events(read: EventRead, changes: ChangeQuery, devices: Sequence[Device]
             if turn.at_us < start:
                 continue
             why = "a person shut it" if word is LinkWord.ADMIN_DOWN else "it lost its link"
-            text = f"went down: {why}" if turn.down else back_text(turn)
+            text = turn_text(turn, why)
             rows.append(EventRow("link_state", from_epoch_us(turn.at_us),
                                  f"{names[port.device_id]} {display_name(port)}", port.device_id,
                                  "", text, port.id, change_of(turn)))  # fmt: skip

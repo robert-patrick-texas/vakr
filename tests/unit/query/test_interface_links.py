@@ -17,6 +17,7 @@ from tests.unit.query.query_testkit import NOW, Fleet
 from vakr.adapters.memory.telemetry_changes import MemoryChangeQuery
 from vakr.domain.enums import (
     AdminState,
+    CollectorState,
     IcmpState,
     IfAdminStatus,
     IfOperStatus,
@@ -26,6 +27,7 @@ from vakr.domain.enums import (
 from vakr.domain.errors import StorageError
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device
+from vakr.domain.paging import PageRequest
 from vakr.query.catalog import CatalogQueries
 from vakr.query.detail_views import InterfaceRow, LinkView
 
@@ -145,7 +147,8 @@ def test_e56_2_a_watched_port_grows_quiet_from_red_to_gray() -> None:
     assert lost.reason is None
     never = found["Gi6"]
     assert (never.last_traffic_at, never.since) == (None, ago(20 * DAY))
-    assert never.reason == "last traffic not known: no stored sample shows any"
+    assert never.reason == "last traffic not known: no sample of the last 10 d shows any"
+    assert found["Gi5"].last_traffic_at == ago(12 * DAY)  # its own last sample says so
 
 
 def test_e56_3_the_watched_ports_are_high_primary_sticky_and_wan() -> None:
@@ -247,8 +250,8 @@ def test_e56_4_what_vakr_does_not_poll_is_unknown(
     assert (told(link), link.reason) == (("Unknown", "neutral"), reason)
 
 
-def test_e3_a_policys_longer_interval_keeps_a_port_known_between_polls() -> None:
-    """E.3, E.56 #4: polled every 5 minutes by a rule, a port is not Unknown after 4 of them.
+def test_e3_the_interval_of_the_poll_keeps_a_port_known_between_two() -> None:
+    """E.3, E.56 #4: polled every 5 minutes, a port is not Unknown after 4 of them.
 
     Args:
         None
@@ -269,6 +272,137 @@ def test_e3_a_policys_longer_interval_keeps_a_port_known_between_polls() -> None
     port(fleet, core, "Gi2", down_for=HOUR, traffic=HOUR + 60, annotation=HIGH)
     found = links(fleet)
     assert (told(found["Gi1"]), told(found["Gi2"])) == (("Up", "good"), ("Down", "warning"))
+
+
+@pytest.mark.parametrize(
+    "last", [{"in_bps": 0.0, "out_bps": 0.0}, {"in_bps": None, "out_bps": None}]
+)
+def test_e56_6_a_port_that_was_idle_when_it_went_down_keeps_its_color(last: dict[str, Any]) -> None:
+    """E.56 #2, #6: the last fresh sample shows no traffic, and the one before it does.
+
+    Args:
+        last: The rates of the last sample.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    core = fleet.device("core1")
+    fleet.poll(core, ago=20)
+    gi1 = port(fleet, core, "Gi1", down_for=20, traffic=140, annotation=HIGH)
+    fleet.sample(gi1, ago=80, **UP, **last)
+    link = links(fleet)["Gi1"]
+    assert (told(link), link.last_traffic_at, link.reason) == (
+        ("Down", "error"), ago(140), None)  # fmt: skip
+
+
+def test_e56_6_traffic_that_another_collector_saw_counts() -> None:
+    """E.56 #6: the port is the same one, whoever read it, on the page and in the lists.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    core = fleet.device("core1")
+    gi1 = port(fleet, core, "Gi1", down_for=2 * HOUR, annotation=HIGH)
+    west = fleet.collectors["west"].id
+    fleet.write(samples.sample(core.id, gi1.id, west, ago(2 * HOUR + 30), **UP))
+    fleet.poll(core, ago=20)
+    fleet.poll(core, ago=30, position="west")
+    catalog = CatalogQueries(fleet.uow, fleet.telemetry, clock=fleet.clock)
+    (row,) = catalog.interface_list().rows
+    for link in (links(fleet)["Gi1"], row.current.link):
+        assert (told(link), link.last_traffic_at) == (("Down", "warning"), ago(2 * HOUR + 30))
+
+
+def test_obs003_a_stopped_collector_is_not_the_devices_fault() -> None:
+    """OBS-003, E.56 #4: the reason names the collector, as the device's row does.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    core = fleet.device("core1")
+    fleet.poll(core, ago=3 * HOUR)
+    port(fleet, core, "Gi1", traffic=3 * HOUR, annotation=HIGH)
+    fleet.health(ago=3 * HOUR)
+    (listed,) = CatalogQueries(fleet.uow, fleet.telemetry, clock=fleet.clock).interface_list().rows
+    for link in (links(fleet)["Gi1"], listed.current.link):
+        assert (told(link), link.reason) == (
+            ("Unknown", "neutral"),
+            "collector east is unavailable; its last report was 3 h ago")  # fmt: skip
+    fleet.health(ago=5, state=CollectorState.DEGRADED)
+    assert links(fleet)["Gi1"].reason == "collector east is degraded"
+    fleet.health(ago=1)  # it works, and the device still says nothing
+    assert (
+        links(fleet)["Gi1"].reason
+        == "the device gives no SNMP answer; the last one was 2 h 59 min ago"
+    )
+
+
+def test_e56_12_the_search_for_traffic_ends_where_the_color_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.56 #2, #12: not past ``lifecycle.stale_after``, and not for a port that is up.
+
+    Args:
+        monkeypatch: Notes what is searched.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    core = fleet.device("core1")
+    fleet.poll(core)
+    idle = port(fleet, core, "Gi1", down_for=HOUR, annotation=HIGH)
+    fleet.sample(idle, ago=11 * DAY, **UP)
+    fleet.sample(idle, ago=HOUR + 60, **UP, in_bps=0.0, out_bps=0.0)
+    port(fleet, core, "Gi2", traffic=30, annotation=HIGH)
+    asked, real = [], MemoryChangeQuery.last_traffic
+
+    def noted(self: MemoryChangeQuery, *args: Any) -> Any:
+        """Note a search and make it.
+
+        Args:
+            self: The query.
+            *args: As ``last_traffic``.
+
+        Returns:
+            Any: What it found.
+
+        Raises:
+            None
+        """
+        asked.append(args)
+        return real(self, *args)
+
+    monkeypatch.setattr(MemoryChangeQuery, "last_traffic", noted)
+    link = links(fleet)["Gi1"]
+    ((_, ports, window),) = asked
+    assert (list(ports), window.start) == ([idle.id], ago(10 * DAY))
+    assert (told(link), link.last_traffic_at) == (("Down", "neutral"), None)
+    view = fleet.queries(stale_after=timedelta(days=20)).device_detail("core1")
+    assert view is not None
+    longer = {r.name: r.link for r in view.interfaces}["Gi1"]
+    assert (told(longer), longer.last_traffic_at) == (("Down", "attention"), ago(11 * DAY))
 
 
 def test_e56_5_a_first_record_after_a_start_proves_no_change() -> None:
@@ -297,6 +431,13 @@ def test_e56_5_a_first_record_after_a_start_proves_no_change() -> None:
     assert found["Gi1"].reason is not None
     assert found["Gi1"].reason.startswith("since when is not known; ")
     assert found["Gi2"].since == ago(HOUR)
+    # Its lifecycle starts with that first record too: the port went down while nobody looked.
+    port(fleet, core, "Gi4", annotation=HIGH, lifecycle=InterfaceLifecycle.INACTIVE,
+         inactive_since=ago(HOUR))  # fmt: skip
+    with fleet.uow() as uow:
+        gi4 = next(i for i in uow.interfaces.list_page(PageRequest()).items if i.if_name == "Gi4")
+    fleet.write(samples.status(core.id, gi4.id, east, ago(HOUR)))
+    assert (links(fleet)["Gi4"].word.value, links(fleet)["Gi4"].since) == ("Down", None)
     assert found["Gi3"].reason == "the device did not give the status"
 
 

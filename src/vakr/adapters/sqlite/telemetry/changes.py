@@ -32,7 +32,7 @@ from vakr.adapters.sqlite.telemetry.many import (
     newest_values,
     rows_of,
 )
-from vakr.adapters.sqlite.telemetry.reach import SqliteReachQuery
+from vakr.adapters.sqlite.telemetry.reach import PLANNED, SqliteReachQuery
 from vakr.adapters.sqlite.telemetry.reads import NOT_ATTEMPTED_BIT, native_start
 from vakr.adapters.sqlite.telemetry.vocab import code_of
 from vakr.domain.enums import IcmpState, SnmpState
@@ -54,8 +54,7 @@ class SqliteChangeQuery(SqliteReachQuery):
 
     def link_marks(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId],
-        devices: Sequence[DeviceId], window: TimeWindow, *,
-        quiet: Sequence[InterfaceId] | None = None,
+        devices: Sequence[DeviceId], window: TimeWindow,
     ) -> LinkMarks:  # fmt: skip
         """Return the newest marks of a page of ports; see the port.
 
@@ -64,7 +63,6 @@ class SqliteChangeQuery(SqliteReachQuery):
             interfaces: The ports.
             devices: Their devices.
             window: Where to look.
-            quiet: The ports whose traffic to look for; every one when ``None``.
 
         Returns:
             LinkMarks: The marks.
@@ -77,20 +75,48 @@ class SqliteChangeQuery(SqliteReachQuery):
         with self._store.reading() as conn:
             col = find_key(conn, self._store.keys, "collector", collector_id)
             if col is None:
-                return LinkMarks({}, {}, {}, {})
+                return LinkMarks({}, {}, {})
             bounds = self._bounds(conn, window)
             ports = keys_of(conn, self._store.keys, "obs_iface", interfaces)
             hosts = keys_of(conn, self._store.keys, "obs_snmp", devices)
             status = _newest_status(conn, ports, col, bounds)
-            asked = ports if quiet is None else keys_of(conn, self._store.keys, "obs_iface", quiet)
-            traffic = newest_values(conn, "obs_iface", asked, col, bounds, _TRAFFIC)
             answered = newest_values(conn, "obs_snmp", hosts, col, bounds, _CARRIED)
             every = newest_values(conn, "obs_poll", hosts, col, bounds, "1 = 1",
                                   "effective_interval_s")  # fmt: skip
         return LinkMarks({ports[k]: mark for k, mark in status.items()},
-                         {asked[k]: at for k, at in traffic.items()},
                          {hosts[k]: at for k, at in answered.items()},
                          {hosts[k]: seconds for k, seconds in every.items()})  # fmt: skip
+
+    def last_traffic(
+        self, collectors: Sequence[CollectorId], interfaces: Sequence[InterfaceId],
+        window: TimeWindow,
+    ) -> dict[InterfaceId, int]:  # fmt: skip
+        """Return when each port last carried traffic; see the port.
+
+        Args:
+            collectors: The collectors.
+            interfaces: The ports.
+            window: How far back to look.
+
+        Returns:
+            dict[InterfaceId, int]: Epoch microseconds.
+
+        Raises:
+            ValidationError: For too many subjects.
+        """
+        check_subjects(interfaces)
+        out: dict[InterfaceId, int] = {}
+        with self._store.reading() as conn:
+            bounds = self._bounds(conn, window)
+            ports = keys_of(conn, self._store.keys, "obs_iface", interfaces)
+            for collector in collectors:
+                col = find_key(conn, self._store.keys, "collector", collector)
+                if col is None or not ports:
+                    continue
+                found = newest_values(conn, "obs_iface", ports, col, bounds, _TRAFFIC)
+                for key, at in found.items():
+                    out[ports[key]] = max(out.get(ports[key], at), at)
+        return out
 
     def status_log(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId], window: TimeWindow
@@ -116,7 +142,7 @@ class SqliteChangeQuery(SqliteReachQuery):
                 return {}
             start, end = self._bounds(conn, window)
             ports = keys_of(conn, self._store.keys, "obs_ifstat", interfaces)
-            query = ("series_key, ts_us, admin_status, oper_status, baseline", "1 = 1",
+            query = (f"series_key, ts_us, admin_status, oper_status, baseline, {PLANNED}", "1 = 1",
                      "ORDER BY series_key, ts_us, observation_uuid")  # fmt: skip
             for key, *mark in rows_of(conn, "obs_ifstat", ports, col, (start, end), query):
                 found.setdefault(key, []).append(_status(mark))
@@ -158,7 +184,7 @@ def _status(values: Sequence[Any]) -> StatusMark:
     """Return a status record's mark.
 
     Args:
-        values: Time, admin status, oper status, and the baseline flag.
+        values: Time, admin status, oper status, and whether it is a baseline and planned.
 
     Returns:
         StatusMark: The mark.
@@ -166,8 +192,8 @@ def _status(values: Sequence[Any]) -> StatusMark:
     Raises:
         None
     """
-    at, admin, oper, baseline = values
-    return StatusMark(at, admin, oper, bool(baseline))
+    at, admin, oper, baseline, planned = values
+    return StatusMark(at, admin, oper, bool(baseline), bool(planned))
 
 
 def _newest_status(
@@ -190,7 +216,7 @@ def _newest_status(
     found: dict[int, StatusMark] = {}
     for chunk in itertools.batched(sorted(keys), CHUNK, strict=False):
         sql = (
-            "SELECT s.series_key, s.ts_us, s.admin_status, s.oper_status, s.baseline"
+            f"SELECT s.series_key, s.ts_us, s.admin_status, s.oper_status, s.baseline, {PLANNED}"
             f" FROM {_STATUS} AS s WHERE s.series_key IN ({marks(chunk)})"
             " AND s.collector_key = ? AND s.ts_us ="
             f" (SELECT MAX(n.ts_us) FROM {_STATUS} AS n WHERE n.series_key = s.series_key"

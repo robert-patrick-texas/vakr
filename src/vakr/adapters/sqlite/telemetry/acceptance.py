@@ -37,6 +37,7 @@ from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.vocab import code_of
 from vakr.domain.enums import ObservationType, PollExecution
 from vakr.domain.ids import CollectorId, DeviceId
+from vakr.domain.quality import Quality
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
@@ -167,11 +168,13 @@ class SqliteAcceptanceQuery:
             ValidationError: If ``limit`` is out of range.
         """
         check_request(None, limit)
-        columns = "ts_us, observation_uuid, admin_status, oper_status, baseline"
+        columns = "ts_us, observation_uuid, admin_status, oper_status, baseline, quality_flags"
         rows = self._native("obs_ifstat", columns, interface_id, collector_id, window, limit,
                             descending=newest_first)  # fmt: skip
-        marks = [StatusMark(ts, admin, oper, bool(base)) for ts, _u, admin, oper, base in
-                 rows[:limit]]  # fmt: skip
+        marks = [
+            StatusMark(ts, admin, oper, bool(base), Quality.MAINTENANCE in quality_of(flags))
+            for ts, _u, admin, oper, base, flags in rows[:limit]
+        ]
         return Marks(tuple(marks), len(rows) > limit)
 
     def bucket_marks(

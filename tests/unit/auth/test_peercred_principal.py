@@ -153,4 +153,5 @@ def test_auth001_authorization_matrix(role: Role | None, view: bool, set_state: 
     assert allows(role, Permission.VIEW) is view
     assert allows(role, Permission.SET_STATE) is set_state
     assert allows(role, Permission.SET_ORDER) is set_state
+    assert allows(role, Permission.ANNOTATE) is set_state  # E.56 #15
     assert allows(role, Permission.ADMINISTER) is administer

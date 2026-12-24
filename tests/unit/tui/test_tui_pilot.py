@@ -221,8 +221,8 @@ def test_120x30_is_usable_and_narrow_terminals_drop_low_priority_columns() -> No
     assert narrow[0:2] == ["State", "Device"]
     assert "Age" in narrow
     assert len(narrow) < len(wide)
-    assert {"Interface", "Adm/Oper", "In", "Out", "Age"} <= set(interfaces)
-    assert len(interfaces) < 13
+    assert {"Interface", "State", "In", "Out", "Age"} <= set(interfaces)
+    assert len(interfaces) < 15
 
 
 def test_telemetry_outage_is_explicit_and_never_down() -> None:

@@ -23,7 +23,7 @@ import pytest
 from tests.contract import contract_samples as samples
 from tests.unit.query.history_testkit import history, minutes, physical_fleet
 from tests.unit.query.query_testkit import NOW, Fleet
-from vakr.domain.enums import IfAdminStatus, IfOperStatus
+from vakr.domain.enums import IcmpState, IfAdminStatus, IfOperStatus
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId
 from vakr.query import history_limits
@@ -121,6 +121,63 @@ def test_12_6_long_windows_show_a_median_envelope() -> None:
     assert [(p.value, p.low, p.high) for p in filled] == [(3_100.0, 2_100.0, 4_100.0)]
     assert any("rollups keep" in n for n in view.notes)
     assert history(fleet).device_latency(DeviceId(fleet.collectors["east"].id)) is None
+
+
+def test_ret008_the_answer_counts_polls_and_not_graph_steps() -> None:
+    """RET-008, 12.6, E.56 #14: 3 polls of 5 lost a probe, whatever the width of the graph's steps.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, device, _ = physical_fleet()
+    for m in range(1, 4):  # one step of a 7-day graph holds all five
+        _probe(fleet, device.id, "east", m, 1_000)
+    fleet.poll(device, ago=240)
+    fleet.poll(device, ago=300)
+    fleet.poll(device, ago=360, icmp=IcmpState.UNREACHABLE, snmp=None)
+    queries = history(fleet)
+    for preset in (RangePreset.H1, RangePreset.D7):
+        view = queries.device_latency(device.id, GraphRequest(TimeRange(preset)))
+        assert view is not None
+        polls = view.positions[0].polls
+        assert (polls.measured, polls.with_loss, polls.unanswered) == (6, 4, 1), preset
+        assert (polls.counted_from, polls.reason) == (None, None)
+
+
+def test_e56_14_the_counts_say_which_polls_are_still_kept() -> None:
+    """E.56 #14, RET-007: the part behind the native horizon is not counted, and the answer says so.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, device, _ = physical_fleet()
+    _probe(fleet, device.id, "east", 5, 1_000)
+    fleet.tele.horizon = NOW - timedelta(days=2)
+    week = GraphRequest(TimeRange(RangePreset.D7))
+    view = history(fleet).device_latency(device.id, week)
+    assert view is not None
+    polls = view.positions[0].polls
+    assert (polls.measured, polls.with_loss, polls.counted_from) == (
+        1, 1, NOW - timedelta(days=2))  # fmt: skip
+    assert polls.reason == "older polls are kept as 15-minute summaries, not one by one"
+    fleet.tele.horizon = NOW + timedelta(seconds=1)
+    gone = history(fleet).device_latency(device.id, week)
+    assert gone is not None
+    none = gone.positions[0].polls
+    assert (none.measured, none.with_loss, none.unanswered) == (None, None, None)
+    assert none.reason == "single polls are no longer kept for this range"
 
 
 def test_12_5_state_timeline_with_gaps() -> None:

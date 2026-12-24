@@ -75,6 +75,7 @@ All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (
 
 - **`smoke_mode="probes"`.** Every probe's RTT of every poll, in send order, with `null` for a lost probe, plus the poll's median and loss. Native observations keep every probe (ICMP-003). This mode applies when the window holds at most 1,200 polls (about 20 hours at 60 s), which covers the 1h and 6h presets.
 - **`smoke_mode="median_envelope"`.** For longer windows each bucket carries the mean of the per-poll median RTTs, with the lowest and highest per-poll median as `low` and `high`. Beyond the native horizon, 15-minute rollups keep the minimum, mean, 95th percentile, and maximum of the per-poll median RTT, and the summed probe counts (RET-006). Individual probes are not kept there. The 95th percentile is not shown, because the p95 values of different buckets cannot be combined.
+- **Counted polls.** `polls` says how many polls of the window were measured, lost a probe, or got no answer (RET-008, E.56). It counts polls and never graph steps, in both modes. Beyond the native horizon there is nothing to count one by one, so `counted_from` gives the start of what was counted.
 - **Loss in buckets.** Rollups compute loss from summed probe counts (RET-008). Native buckets average the per-poll loss percentages, which equals the counted loss when every poll sent the same number of probes (5 by default).
 
 `TimelineView.segments` shows an interface's `admin`/`oper` status as segments from one position's native samples. A step longer than the gap threshold opens a segment without samples, with `admin` and `oper` set to `null`. Rollups keep no status, so a timeline covers at most the last 7 days of the request and at most 10,080 samples.
@@ -109,10 +110,14 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 - `health`: the same collector, spool, and database health `vakr status` shows;
 - `high_priority` and `wan`: up to 25 rows each;
 - `top_utilization` and `top_errors`: the 15-minute window by default;
-- `events`: four feeds;
+- `events`: six feeds;
 - `filters`: carriers, sites (with their region in the text), regions (by path), tags, groups, and the WAN circuit count. Retired sites, regions and interfaces are left out.
 
-The event feeds are `restart` (management-agent restarts detected within `status.recent_restart_window`, per position), `rediscovery`, `identity_review` (open reviews, newest first), and `telemetry_loss` (spool incidents of the last 24 hours, from the injected reader). The `rediscovery` feed is always `available=False`, because no store records discovery runs yet. A feed without a source says so in `reason` and is never just empty (UI-014).
+The event feeds are `device_state` and `link_state` (below), `restart` (management-agent restarts detected within `status.recent_restart_window`, per position), `rediscovery`, `identity_review` (open reviews, newest first), and `telemetry_loss` (spool incidents of the last 24 hours, from the injected reader). The `rediscovery` feed is always `available=False`, because no store records discovery runs yet. A feed without a source says so in `reason` and is never just empty (UI-014).
+
+**Down and back** (E.56, MPOS-007). `device_state` and `link_state` are derived from what is stored; nothing records such an event. `query/state_events.py` first asks which devices lost a poll at all in the last 24 hours, one filtered scan for each collector, and reads the full results of those few. `query/outages.py` then merges the collectors: a device is down while at least one of them knows something and none of them gets an answer. A result counts until it is stale (E.3), and one flagged `NOT_ATTEMPTED`, `COLLECTOR_DEGRADED` or `MAINTENANCE` says nothing. So a collector that lost its own uplink takes no device down while the other collector reaches it. The ports come from the status records of Stage 1: the first collector that saw a change gives its time.
+
+**The state of a port** (E.56). `query/interface_page.py` builds the rows of the device page, the lists and the dashboards. It reads what a page needs in one call of `ChangeQuery.link_marks`: each port's newest status record, the last traffic of the ports without a fresh sample, and when their devices last answered SNMP. `query/interface_links.py` words the state from them, with the levels of `logic/link_state.py`. `query/status_since.py` adds since when a device is Down.
 
 ## Export (API-012)
 

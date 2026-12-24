@@ -22,14 +22,15 @@ from dataclasses import fields
 
 from vakr.domain.polls import TROUBLED
 from vakr.query import DeviceDetailView, DeviceListView, HealthView, InterfaceRow, Reading
+from vakr.query.interface_links import ago, link_words
 from vakr.query.labels import health_line
 from vakr.query.text import display_zone, local_time
 
 LEGEND = "✖ down  ▲ degraded  ? unknown  ✔ ok  ○ ◐ offline/maintenance  — not available"
 LIST_HEADERS = ["STATE", "DEVICE", "SITE", "ADDRESS", "ICMP", "LOSS", "RTT", "SNMP", "UPTIME"]
 LIST_HEADERS += ["AGE", "COLLECTOR"]
-IF_HEADERS = ["INTERFACE", "FLAGS", "ALIAS", "STATE", "IN", "OUT", "IN%", "OUT%", "IN PPS"]
-IF_HEADERS += ["OUT PPS", "ERR I/O", "CAPACITY", "AGE"]
+IF_HEADERS = ["INTERFACE", "FLAGS", "ALIAS", "STATE", "FOR", "LAST TRAFFIC", "IN", "OUT", "IN%"]
+IF_HEADERS += ["OUT%", "IN PPS", "OUT PPS", "ERR I/O", "CAPACITY", "AGE"]
 _MAX_WIDTH = {"STATE": 36, "ALIAS": 24, "CAPACITY": 64, "SITE": 20, "INTERFACE": 24}
 
 
@@ -166,7 +167,9 @@ def render_detail(view: DeviceDetailView, source: str = "") -> str:
         None
     """
     r = view.row
-    lines = [f"{r.name} — {r.status.icon} {r.status.label}", *_health(view.health, source), ""]
+    since = f" for {ago(r.status_since, view.generated_at)}" if r.status_since else ""
+    lines = [f"{r.name} — {r.status.icon} {r.status.label}{since}"]
+    lines += [*_health(view.health, source), ""]
     lines += [_fact(label, reading) for label, reading in view.facts]
     if r.positions and len(r.positions) > 1:
         lines += ["", "Positions:"]
@@ -179,7 +182,9 @@ def render_detail(view: DeviceDetailView, source: str = "") -> str:
             i.name,
             ",".join(i.markers) or "—",
             i.alias or "—",
-            i.state.text,
+            link_words(i.link, i.state.value),
+            ago(i.link.since, view.generated_at),
+            ago(i.link.last_traffic_at, view.generated_at),
             i.in_rate.text,
             i.out_rate.text,
             i.in_util.text,
@@ -194,7 +199,7 @@ def render_detail(view: DeviceDetailView, source: str = "") -> str:
     ]
     lines += ["", f"Interfaces ({len(view.interfaces)} of {view.interfaces_total}):"]
     lines += table(IF_HEADERS, rows, _MAX_WIDTH) if rows else ["  none in inventory"]
-    reasons = sorted({x.reason for i in view.interfaces for x in _cells(i) if x.reason})
+    reasons = sorted({x.reason for i in view.interfaces for x in (i.link, *_cells(i)) if x.reason})
     if reasons:
         lines += ["", "Why some values are —:", *(f"  - {why}" for why in reasons)]
     lines += ["", *view.notes]

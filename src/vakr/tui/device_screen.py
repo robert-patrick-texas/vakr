@@ -33,8 +33,9 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Static
 
 from vakr.query import DeviceDetailView, Reading, StatusSource
+from vakr.query.interface_links import ago
 from vakr.query.labels import health_line
-from vakr.tui.columns import COLOR_STYLES, INTERFACE_COLUMNS
+from vakr.tui.columns import COLOR_STYLES, interface_columns
 from vakr.tui.reading import READ_ERRORS, Reader, SupersededError, failure_text
 from vakr.tui.tables import fill
 
@@ -73,9 +74,10 @@ def summary_lines(view: DeviceDetailView) -> list[str]:
     e = escape
     facts = dict(view.facts)
     requests = f" · {e(f['SNMP requests'])}" if facts["SNMP requests"].value is not None else ""
+    since = f" for {ago(r.status_since, view.generated_at)}" if r.status_since else ""
     region = f" in {e(f['Region'])}" if facts["Region"].value is not None else ""
     lines = [
-        f"[{COLOR_STYLES[s.color]}]{e(s.icon)} {e(s.label)}[/]  [b]{e(r.name)}[/]  "
+        f"[{COLOR_STYLES[s.color]}]{e(s.icon)} {e(s.label)}{since}[/]  [b]{e(r.name)}[/]  "
         f"{e(f['Poll address'])} · site {e(f['Site'])}{region} · tags {e(f['Tags'])} · "
         f"collector {e(f['Collector'])} · admin {e(f['Admin state'])}",
         f"ICMP {e(f['ICMP'])} · probes {e(f['Probes'])} · latency {e(f['Latency'])} · "
@@ -216,7 +218,8 @@ class DeviceScreen(Screen[None]):
             return
         self.query_one("#device-summary", Static).update("\n".join(summary_lines(v)))
         table = self.query_one("#interfaces", DataTable)
-        fill(table, INTERFACE_COLUMNS, v.interfaces, lambda r: str(r.interface_id), self.size.width)
+        columns = interface_columns(v.generated_at)
+        fill(table, columns, v.interfaces, lambda r: str(r.interface_id), self.size.width)
         more = " (more exist; Appendix E.29 bound)" if v.interfaces_truncated else ""
         self.query_one("#device-footer", Static).update(
             f"{len(v.interfaces)} of {v.interfaces_total} interfaces{more} · "

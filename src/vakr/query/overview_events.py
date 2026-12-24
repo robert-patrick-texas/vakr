@@ -4,6 +4,8 @@ Each feed is an ``EventFeed``; a kind no store records yet is
 ``available=False`` with the reason (UI-014), never an empty list that
 would read as "nothing happened":
 
+- ``device_state`` and ``link_state``: devices and watched ports that went
+  down or came back in the last 24 hours (``state_events``, E.56);
 - ``restart``: management-agent restarts (``sysUpTime`` reset) found by the
   status snapshot within ``status.recent_restart_window``, per position.
   ``sysUpTime`` is management-subsystem uptime (UPTIME-003), so the text
@@ -43,7 +45,7 @@ from vakr.query.history_limits import EVENTS_SHOWN, REVIEWS_READ
 from vakr.query.operation_text import outcome_words
 from vakr.query.overview_views import EventFeed, EventRow
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, pages
-from vakr.query.state_events import state_feeds
+from vakr.query.state_events import EventRead, state_feeds
 from vakr.query.text import age_text
 
 LOSS_WINDOW = timedelta(hours=24)
@@ -210,6 +212,7 @@ def events(
     snap: TelemetrySnapshot,
     incidents: Callable[[], Sequence[LossIncident]] | None,
     now: datetime,
+    state: EventRead,
     restart_window_s: float = 3600.0,
 ) -> tuple[EventFeed, ...]:
     """Return the six feeds: devices, ports, restarts, rediscoveries, reviews, telemetry loss.
@@ -220,6 +223,7 @@ def events(
         snap: The status snapshot.
         incidents: Reads telemetry-loss incidents, or ``None``.
         now: Reference time (UTC).
+        state: What the feeds of devices and ports are read from (E.56).
         restart_window_s: ``status.recent_restart_window`` in seconds.
 
     Returns:
@@ -229,7 +233,7 @@ def events(
         StorageError: If the metadata store cannot be read.
     """
     return (
-        *state_feeds(),
+        *state_feeds(state, snap),
         _restarts(inv, snap, restart_window_s),
         _rediscoveries(metadata, inv, now),
         _reviews(metadata, inv),

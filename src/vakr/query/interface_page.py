@@ -2,8 +2,9 @@
 
 A device's page, the lists and the dashboards all show the same row, so they
 all build it here. The caller has read the newest samples; this module reads
-what else a page needs, once for the page and not once for each row: the
-newest status record of each port that is not up.
+what else a page needs, once for the page and not once for each row: each
+port's newest status record, the last traffic of the ports that are not up,
+and when their devices last answered SNMP.
 
 Dependencies:
     vakr.query.interface_rows, interface_links, interface_status: The row, the word, the reads.
@@ -27,11 +28,12 @@ from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.state import CurrentInterfaceState
+from vakr.domain.timestamps import from_epoch_us
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.detail_views import InterfaceRow
 from vakr.query.interface_links import LinkRule, LinkSeen, link_view, sample_traffic
 from vakr.query.interface_rows import PING_STATE, interface_row, pinged
-from vakr.query.interface_status import down_statuses
+from vakr.query.interface_status import NOTHING, read_marks, shown_down
 from vakr.query.settings import QuerySettings
 
 
@@ -112,19 +114,43 @@ def page_rows(
     Raises:
         None
     """
-    down = down_statuses(read.telemetry if read.problem is None else None, interfaces,
-                         read.collector.id if read.collector else None, samples,
-                         read.now)  # fmt: skip
+    rules = {i.id: LinkRule(read.now, read.settings.freshness,
+                            _interval(devices.get(i.device_id), read.settings),
+                            read.settings.stale_after) for i in interfaces}  # fmt: skip
+    quiet = [i.id for i in interfaces if not rules[i.id].fresh(_sampled(samples.get(i.id)))]
+    marks, problem = NOTHING, read.problem
+    if problem is None:
+        marks, problem = read_marks(read.telemetry, read.collector.id if read.collector else None,
+                                    interfaces, quiet, read.now)  # fmt: skip
     rows = []
     for i in interfaces:
         device, sample = devices.get(i.device_id), samples.get(i.id)
-        seen = LinkSeen(sample, down.get(i.id), read.now, sample_traffic(sample))
-        rule = LinkRule(read.now, read.settings.freshness, _interval(device, read.settings),
-                        read.settings.stale_after)  # fmt: skip
-        link = link_view(i, seen, rule, blocked(i, device, read.problem))
-        rows.append(interface_row(i, sample, read.position, down.get(i.id), ping=pinged(device),
+        traffic = marks.traffic_us.get(i.id)
+        answered = marks.answered_us.get(i.device_id)
+        seen = LinkSeen(sample, marks.status.get(i.id),
+                        None if answered is None else from_epoch_us(answered),
+                        sample_traffic(sample) if traffic is None else from_epoch_us(traffic),
+                        )  # fmt: skip
+        link = link_view(i, seen, rules[i.id], blocked(i, device, problem))
+        down = shown_down(i, marks.status, sample)
+        rows.append(interface_row(i, sample, read.position, down, ping=pinged(device),
                                   freshness=read.settings.freshness, link=link))  # fmt: skip
     return rows
+
+
+def _sampled(sample: CurrentInterfaceState | None) -> datetime | None:
+    """Return when a port was last sampled.
+
+    Args:
+        sample: Its newest sample, if any.
+
+    Returns:
+        datetime | None: The time.
+
+    Raises:
+        None
+    """
+    return None if sample is None else sample.observed_at
 
 
 def _interval(device: Device | None, settings: QuerySettings) -> float:

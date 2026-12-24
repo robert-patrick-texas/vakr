@@ -22,7 +22,7 @@ Example:
     (0, 'ok')
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 
 from vakr.domain.ids import CollectorId
@@ -57,6 +57,7 @@ from vakr.query.positions import (
 )
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
+from vakr.query.status_since import with_since
 from vakr.query.views import DeviceListView, DeviceRow, HealthView, Reading
 
 
@@ -118,7 +119,7 @@ class StatusQueries:
                            inv.last_changes)  # fmt: skip
         page = matching[request.offset : request.offset + request.limit]
         return DeviceListView(
-            rows=with_observed(self._metadata, page, self._catalog),
+            rows=self._finished(page, inv, now),
             total=len(matching),
             offset=request.offset,
             limit=request.limit,
@@ -151,7 +152,7 @@ class StatusQueries:
             inv, interfaces, truncated, system = read_detail_inventory(uow, device, cap, base)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings, device.id)
         row, seen = self._row(device, inv, snap, now)
-        row = with_observed(self._metadata, [row], self._catalog)[0]
+        row = self._finished([row], inv, now)[0]
         best = shown(seen)
         states, problem = {}, snap.detail
         if best.collector is not None and snap.available:
@@ -203,6 +204,26 @@ class StatusQueries:
         judged = ((d, *every_position(d, having, snap, self._settings, now)) for d in inv.devices)
         devices = tuple(Sight(device, found, newest(seen)) for device, seen, found in judged)
         return Sights(devices, None if snap.available else snap.detail)
+
+    def _finished(
+        self, page: Sequence[DeviceRow], inv: Inventory, now: datetime
+    ) -> tuple[DeviceRow, ...]:
+        """Add to a page's rows what is read for the page alone: hardware, and since when.
+
+        Args:
+            page: The rows of the page.
+            inv: The inventory they come from.
+            now: Reference time (UTC).
+
+        Returns:
+            tuple[DeviceRow, ...]: The rows, in the same order.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        rows = with_observed(self._metadata, page, self._catalog)
+        devices = {d.id: d for d in inv.devices}
+        return with_since(self._telemetry, rows, devices, inv.collectors, now, self._settings)
 
     def _row(
         self, device: Device, inv: Inventory, snap: TelemetrySnapshot, now: datetime

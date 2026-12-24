@@ -191,7 +191,7 @@ HTML carries the page CSP: the API's same-origin policy plus the bootstrap's has
 
 - Fetch only through `#lib/api/client.ts` and a query in `#lib/query/`; add the endpoint to the API (route, schema, tests, `make openapi`, `npm run gen:api`) before the page uses it.
 - Show every block of data through `PageStatus` with a `pageState(...)`, so loading, empty, stale, partial, denied, and unavailable are handled the same way everywhere (UI-014). Never render `null` as 0; show the API's `Reading.text` and its reason.
-- Status needs colour, icon, and words: use `StatusBadge` for a device (`narrow` in a list) and `PortState` for a port. A cell shows a `Reading` with `ValueText`, and a use with `UsePercent`.
+- Status needs colour, icon, and words: use `StatusBadge` for a device (`narrow` in a list) and `PortCell` for a port. A cell shows a `Reading` with `ValueText`, and a use with `UsePercent`.
 - Colours come from the theme's variables ([Themes](#themes)).
 - No inline `style` attributes; use classes, or `style:` directives, which the CSP allows.
 - Charts only in `src/lib/charts/`; ECharts only where uPlot cannot draw the visualization, imported with `import()` and listed in E.31.

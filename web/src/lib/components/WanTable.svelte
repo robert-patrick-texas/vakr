@@ -21,7 +21,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort="utilization"
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import Link from './Link.svelte';
-	import PortState from './PortState.svelte';
+	import PortCell from './PortCell.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -56,7 +56,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort="utilization"
 		<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
 	</div>
 {/snippet}
-{#snippet state(r: Circuit)}<PortState current={r.current} />{/snippet}
+{#snippet state(r: Circuit)}<PortCell current={r.current} />{/snippet}
 {#snippet traffic(r: Circuit)}
 	<div><ValueText reading={r.current.in_rate} side="in" /></div>
 	<div><ValueText reading={r.current.out_rate} side="out" /></div>

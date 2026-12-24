@@ -29,13 +29,17 @@ describe('E.59 #6: the state of a port', () => {
 		);
 	});
 
-	it('gives the day of an older time, and each level its own family', () => {
+	it('gives the day of an older time, and each level its own sign and family', () => {
 		const old = { since: '2026-12-20T03:00:00Z', last_traffic_at: '2026-12-20T02:59:00Z' };
 		const amber = portWords(link({ ...old, level: 'attention' }), ZONE, NOW);
 		expect(amber.notes).toEqual(['since 2026-12-19', 'last traffic 2026-12-19']);
-		expect(amber.family).toBe('t-attention');
-		expect(portWords(link({ level: 'warning' }), ZONE, NOW).family).toBe('t-warning');
+		expect(amber).toMatchObject({ icon: '▲', family: 't-attention', concern: true });
+		expect(portWords(link({ level: 'warning' }), ZONE, NOW)).toMatchObject({
+			icon: '◆',
+			family: 't-warning'
+		});
 		expect(portWords(link({ level: 'neutral' }), ZONE, NOW)).toMatchObject({
+			icon: '○',
 			family: 't-neutral',
 			concern: false
 		});

@@ -20,7 +20,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import PickAll from './PickAll.svelte';
-	import PortState from './PortState.svelte';
+	import PortCell from './PortCell.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -82,7 +82,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 {#snippet alias(r: InterfaceListRow)}
 	<div class="alias" title={r.ref.alias}><span>{r.ref.alias || '—'}</span></div>
 {/snippet}
-{#snippet state(r: InterfaceListRow)}<PortState current={r.current} brief />{/snippet}
+{#snippet state(r: InterfaceListRow)}<PortCell current={r.current} brief />{/snippet}
 {#snippet inRate(r: InterfaceListRow)}<ValueText reading={r.current.in_rate} />{/snippet}
 {#snippet outRate(r: InterfaceListRow)}<ValueText reading={r.current.out_rate} />{/snippet}
 {#snippet inUse(r: InterfaceListRow)}<UsePercent reading={r.current.in_util} />{/snippet}
@@ -123,7 +123,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		</div>
 		<div>
 			<dt>State</dt>
-			<dd><PortState current={r.current} /></dd>
+			<dd><PortCell current={r.current} /></dd>
 		</div>
 		<div>
 			<dt>Lifecycle</dt>

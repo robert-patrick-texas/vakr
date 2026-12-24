@@ -16,7 +16,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	import { deviceHref, interfaceHref } from '#lib/links.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import Link from '#lib/components/Link.svelte';
-	import PortState from '#lib/components/PortState.svelte';
+	import PortCell from '#lib/components/PortCell.svelte';
 	import UsePercent from '#lib/components/UsePercent.svelte';
 	import ValueText from '#lib/components/ValueText.svelte';
 
@@ -53,7 +53,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 							<Link href={interfaceHref(r.ref.interface_id)}>{r.ref.name}</Link>
 							{#if r.ref.alias}<div class="muted small">{r.ref.alias}</div>{/if}
 						</th>
-						<td><PortState current={r.current} /></td>
+						<td><PortCell current={r.current} /></td>
 						<td class="num"><ValueText reading={r.current.in_rate} /></td>
 						<td class="num"><ValueText reading={r.current.out_rate} /></td>
 						<td class="num">

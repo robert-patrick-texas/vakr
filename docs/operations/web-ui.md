@@ -109,7 +109,7 @@ The lists of devices, interfaces and WAN circuits fit a laptop's window ([E.59](
 | Word | Means | Colour |
 |---|---|---|
 | Up | The port works | Green |
-| Down | The port lost its link: nobody shut it | Red when its last traffic passed at most 1 hour ago, orange to 24 hours, amber to 10 days, then grey |
+| Down | The port lost its link: nobody shut it | Red ✖ when its last traffic passed at most 1 hour ago, orange ◆ to 24 hours, amber ▲ to 10 days, then grey ○ |
 | Admin down | A person shut the port | Grey |
 | Unknown | The device gives no answer, or there is no fresh reading; the reason is under the word | Grey |
 

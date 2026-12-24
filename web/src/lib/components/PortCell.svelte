@@ -3,13 +3,13 @@
 The state of a port in a list: one word, how much it matters, since when it is down, and when its
 last traffic passed (12.5, UI-011, E.56, E.59 #6).
 
-"Up" is a quiet word. A watched port that is down has a badge: red, orange, amber, then grey,
-the older its last traffic is; the line under it says when that was, so the
+"Up" is a quiet word. A watched port that is down has a badge: red ✖, orange ◆, amber ▲, then
+grey ○, the older its last traffic is; the line under it says when that was, so the
 colour never stands alone. A port that nobody watches is plain text. The admin and oper
 state, such as "up/down", follows in small print. `brief` leaves out all but the word, and for a
 watched port that is down the time of its last traffic, for a row of one line.
 
-Example: `<PortState current={row.current} />`
+Example: `<PortCell current={row.current} />`
 -->
 <script lang="ts">
 	import { masterZone } from '#lib/api/session.svelte.ts';

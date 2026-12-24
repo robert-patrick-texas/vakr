@@ -19,19 +19,14 @@ import { formatZoned, shortInstant } from './time.ts';
 
 /** The levels of a watched port that is down and carried traffic lately (E.56 #2). */
 const CONCERNS: readonly LinkView['level'][] = ['error', 'warning', 'attention'];
-const FAMILY: Record<LinkView['level'], string | null> = {
-	good: 't-good',
-	error: 't-error',
-	warning: 't-warning',
-	attention: 't-attention',
-	neutral: 't-neutral',
-	none: null
-};
-const ICON: Record<LinkView['word'], string | null> = {
-	Up: null,
-	Down: '✖',
-	'Admin down': '○',
-	Unknown: '?'
+/** The sign and the shared style's family of each level; a sign differs where a colour does. */
+const LOOK: Record<LinkView['level'], [icon: string | null, family: string | null]> = {
+	good: [null, 't-good'],
+	error: ['✖', 't-error'],
+	warning: ['◆', 't-warning'],
+	attention: ['▲', 't-attention'],
+	neutral: ['○', 't-neutral'],
+	none: [null, null]
 };
 
 /** What a cell shows of a port's state. */
@@ -76,9 +71,11 @@ export function portWords(link: LinkView, zone: string, now: Date = new Date()):
 	]
 		.filter(Boolean)
 		.join(' ');
+	const [icon, family] = LOOK[level];
 	return {
-		icon: level === 'none' ? null : ICON[word],
-		family: FAMILY[level],
+		// Nobody knows this one, which is not the same as a port that is shut.
+		icon: word === 'Unknown' ? '?' : icon,
+		family,
 		concern: CONCERNS.includes(level),
 		notes,
 		title: title || null

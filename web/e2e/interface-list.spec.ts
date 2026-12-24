@@ -85,14 +85,14 @@ test('E.59 #6, WEB-T09: a port reads as a word, with since when and its last tra
 	await page.goto('/interfaces?view=two');
 	await settled(page);
 	const time = String.raw`(\d\d:\d\d|\d{4}-\d\d-\d\d)`;
-	for (const [row, family] of [
-		[0, 't-error'],
-		[1, 't-warning'],
-		[2, 't-attention']
+	for (const [row, sign, family] of [
+		[0, '✖', 't-error'],
+		[1, '◆', 't-warning'],
+		[2, '▲', 't-attention']
 	] as const) {
 		const cell = stateCell(page, row);
 		await expect(cell).toHaveText(
-			new RegExp(`^\\s*✖\\s*Down\\s*up/down\\s*since ${time}\\s*last traffic ${time}\\s*$`)
+			new RegExp(`^\\s*${sign}\\s*Down\\s*up/down\\s*since ${time}\\s*last traffic ${time}\\s*$`)
 		);
 		await expect(cell.locator('[data-link]')).toHaveClass(new RegExp(family));
 	}

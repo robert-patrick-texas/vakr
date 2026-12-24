@@ -36,7 +36,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import PickAll from './PickAll.svelte';
-	import PortState from './PortState.svelte';
+	import PortCell from './PortCell.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -125,7 +125,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	{/if}
 {/snippet}
 {#snippet ifIndex(r: InterfaceListRow)}{r.if_index ?? '—'}{/snippet}
-{#snippet state(r: InterfaceListRow)}<PortState current={r.current} />{/snippet}
+{#snippet state(r: InterfaceListRow)}<PortCell current={r.current} />{/snippet}
 {#snippet pair(inbound: Reading, outbound: Reading)}
 	<div><ValueText reading={inbound} side="in" /></div>
 	<div><ValueText reading={outbound} side="out" /></div>

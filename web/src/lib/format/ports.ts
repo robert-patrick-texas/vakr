@@ -47,6 +47,24 @@ export interface PortWords {
 	title: string | null;
 }
 
+/** What a row says where the telemetry store can't be read. */
+const NO_TELEMETRY = 'telemetry unavailable';
+/** How the API begins the whole reason (`vakr.query.detail`). */
+const STORE_TROUBLE = /^(telemetry unreadable|no telemetry database)\b/;
+
+/**
+ * A reason in the few words that a row has room for (E.59 #17).
+ *
+ * Lost telemetry is one trouble of vakr, and not one of each port: the notice over the list has the
+ * whole reason, and so has the title of each row.
+ *
+ * @param reason - The API's reason.
+ * @returns It, or `telemetry unavailable` for a store that can't be read.
+ */
+function brief(reason: string): string {
+	return STORE_TROUBLE.test(reason) ? NO_TELEMETRY : reason;
+}
+
 /**
  * Say what a cell shows of a port's state.
  *
@@ -75,7 +93,7 @@ export function portWords(link: LinkView, zone: string, now: Date = new Date()):
 		since: since ? `since ${shortInstant(since, zone, now)}` : gaps ? 'since: not known' : null,
 		note:
 			word === 'Unknown'
-				? (reason ?? 'no reading')
+				? brief(reason ?? 'no reading')
 				: down
 					? (last ?? (gaps ? 'last traffic not known' : null))
 					: null,
@@ -101,7 +119,7 @@ export function pairWords(link: LinkView, pair: LinkPair): string | null {
 
 /**
  * Say in one line what is known of a port that is not up, for a page with room: since when and how
- * long, the last traffic, and what is not known.
+ * long, the last traffic, and what is not known. `portWords` has the whole for the title.
  *
  * @param link - The API's state of the port.
  * @param zone - The master time zone.
@@ -112,6 +130,7 @@ export function portTimes(link: LinkView, zone: string, now: Date): string | nul
 	if (link.word === 'Up') return null;
 	const traffic = link.last_traffic_at;
 	const last = traffic ? `last traffic ${shortInstant(traffic, zone, now, true)}` : null;
-	const words = [sinceWords(link.since, zone, now), last, link.reason].filter(Boolean);
+	const why = link.reason && brief(link.reason);
+	const words = [sinceWords(link.since, zone, now), last, why].filter(Boolean);
 	return words.length > 0 ? words.join('; ') : null;
 }

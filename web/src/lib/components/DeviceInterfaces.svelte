@@ -12,8 +12,8 @@ graph cards (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11; E.45).
   shown in a section, and changes their tier in one step (E.45 #20); that panel shows from the
   first tick and then stays (E.59 #11). For an operator or an admin, **Order** opens a column of
   number boxes in every section with the panel that saves them in one step (E.49 #14, E.59 #14),
-  unless somebody else changed them since the typing began. Closed, it keeps what was typed and
-  says how many are not saved. A viewer sees no Order.
+  unless somebody else changed them since the typing began. Closed, it keeps what was typed and says
+  how many are not saved; the page asks before it is left with them. A viewer sees no Order.
 - Graph view: one compact traffic card per interface, in the same order
   (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
   page, each loading its graph only when it scrolls into view. Ignored
@@ -28,11 +28,12 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import InterfaceOrderActions from '#lib/inventory/InterfaceOrderActions.svelte';
 	import InterfaceTierActions from '#lib/inventory/InterfaceTierActions.svelte';
-	import { numbersSeen } from '#lib/inventory/order.ts';
+	import { numbersSeen, unsavedNumbers } from '#lib/inventory/order.ts';
 	import { deviceInterfacesQuery } from '#lib/query/reads.ts';
 	import type { GraphParams } from '#lib/query/reads-history.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import { guardUnsaved } from '#lib/state/unsaved.ts';
 	import GraphCards from './GraphCards.svelte';
 	import InterfaceTable from './InterfaceTable.svelte';
 	import PageStatus from './PageStatus.svelte';
@@ -65,9 +66,10 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	const orderer = $derived(canSetOrder());
 	let ordering = $state(false);
 	let numbers = $state<Record<string, string>>({});
-	const unsaved = $derived(Object.keys(numbers).length);
 	/** The number of every row shown since the typing began, which the change names (E.59 #14). */
 	let seen = $state<Record<string, number | null>>({});
+	const unsaved = $derived(unsavedNumbers(numbers, seen));
+	guardUnsaved(() => unsaved > 0);
 
 	function number(row: InterfaceListRow, text: string): void {
 		for (const { ref } of rows) labels[ref.interface_id] = ref.name;

@@ -354,6 +354,8 @@ def test_e60_7_a_collector_that_never_reported_gives_no_data(positions: tuple[st
     """
     fleet = Fleet(positions)
     fleet.health()
+    empty = [(c.gives_data, c.reason) for c in ask(fleet).collectors]
+    assert empty == [(False, "no fresh ping result")] * len(positions)
     ping(fleet, fleet.device("one"), *[9.0] * 5)
     found = [(c.position, c.gives_data, c.reason) for c in ask(fleet).collectors]
     assert found == [("east", True, None), ("west", False, "no fresh ping result")][

@@ -20,12 +20,13 @@ Example:
     'DelayQueries'
 """
 
+import itertools
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
-from vakr.domain.catalog import Collector
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import CollectorId
+from vakr.logic.natural import natural_key
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.delay_order import SORTS, for_sites, shadowed
@@ -124,28 +125,31 @@ def giving(judged: Judged) -> tuple[DelayCollector, ...]:
         judged: Every device, judged at every position.
 
     Returns:
-        tuple[DelayCollector, ...]: The collectors, in natural position order.
+        tuple[DelayCollector, ...]: Every collector, in natural position order.
 
     Raises:
         None
     """
-    found: dict[CollectorId, tuple[Collector, bool, CollectorState]] = {}
-    for seen in judged.seen.values():
-        for s in (s for s in seen if s.collector is not None):
-            c = s.collector
-            if c is not None and not found.get(c.id, (c, False))[1]:
-                found[c.id] = (c, fresh_ping(s.judgement) is not None, s.judgement.collector)
+    fresh: set[CollectorId] = set()
+    state: dict[CollectorId, CollectorState] = {}
+    for s in itertools.chain.from_iterable(judged.seen.values()):
+        if s.collector is not None:
+            state[s.collector.id] = s.judgement.collector
+            if fresh_ping(s.judgement) is not None:
+                fresh.add(s.collector.id)
+    ordered = sorted(judged.inv.collectors, key=lambda c: natural_key(c.position))
     return tuple(
-        DelayCollector(c.id, c.position, fresh, None if fresh else _silent(state))
-        for c, fresh, state in found.values()
-    )
+        DelayCollector(c.id, c.position, c.id in fresh,
+                       None if c.id in fresh else _silent(state.get(c.id)))
+        for c in ordered
+    )  # fmt: skip
 
 
-def _silent(state: CollectorState) -> str:
+def _silent(state: CollectorState | None) -> str:
     """Say why a collector gives no data.
 
     Args:
-        state: Its condition.
+        state: Its condition; ``None`` when there is no device to judge.
 
     Returns:
         str: Operator words.
@@ -153,7 +157,7 @@ def _silent(state: CollectorState) -> str:
     Raises:
         None
     """
-    if state is CollectorState.HEALTHY:
+    if state is None or state is CollectorState.HEALTHY:
         return "no fresh ping result"
     return f"collector {state.value}"
 

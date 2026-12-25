@@ -4,6 +4,24 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## 0.22.0 - 2026-12-25
+
+vakr now holds, counts and ranks up to 100,000 interfaces, where it stopped at 20,000. The rankings, the overview and the lists of interfaces in the order of traffic or of use answer faster. No migration runs at this update.
+
+### Changed
+
+- **vakr holds and counts up to 100,000 interfaces** (STATE-001, UI-006, DASH-003, DASH-004, Appendix E.64 decision 1). It was 20,000. On a larger network the lists, the WAN circuits, the rankings and the custom pages lacked the ports beyond that, and the device list said "too many interfaces to count". Polling never had this limit. The `offset` of a section of a custom page in the API goes to 100,000 too.
+- **The lists in the order of traffic or of use answer in a third of the time** (UI-006, Appendix E.64 decision 2). In a test with 18,200 interfaces they took 1.8 s, and take 0.6 s now. With 78,000 interfaces they take about 3 s.
+- **The rankings take about half the time, with the same results** (DASH-003, DASH-004, Appendix E.65). In a test with 78,000 interfaces the first overview of each minute took 5.0 s, and takes 3.3 s now. After that it took 2.1 s, and takes 1.2 s. People who open the overview at the same moment now share one calculation.
+- **Updates** (TOOLS-002): FastAPI 0.168.5 (0.168.4), and TanStack Svelte Query 6.4.13 (6.4.12) in the web UI. For the lint: eslint-plugin-jsdoc 65.10.1 (65.10.0).
+
+### Additional Notes
+
+- **A network of about 78,000 interfaces still waits longer than the goal of 2 s** for the first overview of a minute, for the order by traffic or by use, and for the largest custom pages (Appendix E.64, Appendix E.65).
+- **`vakr-api` needs more memory on a network with more than 20,000 interfaces,** because it holds them all. A test process with 78,000 held 534 MB; the service may use 1 GB.
+- **An import file and an export still hold at most 20,000 interfaces** (Appendix E.64 decision 3). An export lists the interfaces with something set, so most large networks fit.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
+
 ## 0.21.0 - 2026-12-24
 
 The overview shows the devices in trouble by name or every site as squares, each site has a page, and operators build pages of their own from every part of the standard pages. vakr compares the latency of each device with its usual, and it stores and shows the packets that a port dropped. The page of a device or an interface opens with its state, its figures and its graphs, and every list fits a laptop's window.

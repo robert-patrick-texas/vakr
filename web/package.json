@@ -29,7 +29,7 @@
 	},
 	"dependencies": {
 		"@sveltejs/kit": "3.7.0",
-		"@tanstack/svelte-query": "6.4.12",
+		"@tanstack/svelte-query": "6.4.13",
 		"@tanstack/svelte-table": "9.3.8",
 		"echarts": "6.1.0",
 		"openapi-fetch": "0.17.0",
@@ -44,7 +44,7 @@
 		"@sveltejs/vite-plugin-svelte": "7.4.0",
 		"@types/node": "26.6.12",
 		"eslint": "10.17.0",
-		"eslint-plugin-jsdoc": "65.10.0",
+		"eslint-plugin-jsdoc": "65.10.1",
 		"eslint-plugin-svelte": "3.24.1",
 		"eslint-plugin-tsdoc": "0.5.4",
 		"globals": "17.15.1",

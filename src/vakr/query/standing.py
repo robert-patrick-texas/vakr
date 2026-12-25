@@ -23,9 +23,12 @@ from functools import cached_property
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.query.delay_views import DelayCollector, DelayRow
 from vakr.query.delays import DelayQueries, giving
+from vakr.query.device_kinds import kind_of
 from vakr.query.device_order import ordered
 from vakr.query.device_scope import Judged
 from vakr.query.listing import DeviceSort
+from vakr.query.site_boards import board_of
+from vakr.query.site_views import SiteSummary
 from vakr.query.views import DeviceRow, HealthView
 
 
@@ -100,6 +103,22 @@ class Standing:
             StorageError: If the metadata store cannot be read.
         """
         return self._types()
+
+    def board(self, rows: Sequence[DeviceRow]) -> tuple[SiteSummary, ...]:
+        """Group some devices by their site, as ``/site-summaries`` has all of them (E.63 #31).
+
+        Args:
+            rows: Devices of ``rows``.
+
+        Returns:
+            tuple[SiteSummary, ...]: The sites that have one of them.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        inv, seen = self._judged.inv, self.kinds
+        kinds = {d.id: kind_of(d, seen) for d in inv.devices}
+        return board_of(inv, rows, kinds, self.finish)
 
     def delays(self, collector: CollectorId | None = None) -> Mapping[DeviceId, DelayRow]:
         """Return the latency of every device against its usual, as ``/latency`` has it.

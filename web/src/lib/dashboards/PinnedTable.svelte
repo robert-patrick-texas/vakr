@@ -52,7 +52,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 				<tr data-pinned={e.note ?? 'live'}>
 					{#if e.row}
 						{const r = $derived(e.row)}
-						<th scope="row">
+						<th scope="row" class="stacked">
 							<DeviceName id={r.ref.device_id} name={r.ref.device} />
 							<Link href={interfaceHref(r.ref.interface_id)}>{r.ref.name}</Link>
 							{#if r.ref.alias}<div class="muted small">{r.ref.alias}</div>{/if}
@@ -91,10 +91,5 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	/* The device's name never wraps; the interface goes under it where the row has no room. */
 	tbody th {
 		white-space: normal;
-	}
-	/* Two links, one above the other where they wrap: each is at least 24 px high (WCAG 2.5.8). */
-	tbody th :global(a) {
-		display: inline-block;
-		min-height: 24px;
 	}
 </style>

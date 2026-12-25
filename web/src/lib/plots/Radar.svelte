@@ -11,8 +11,10 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 -->
 <script lang="ts">
 	import type { DelayRow } from '#lib/api/types.ts';
+	import { deviceHref } from '#lib/links.ts';
 	import Mark from './Mark.svelte';
 	import { byPlace, markState, namedRows, placed, views } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale, placeLabels, polar, type Label } from './scale.ts';
 	import Shadow from './Shadow.svelte';
@@ -148,7 +150,9 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 		{/each}
 	{/each}
 	{#each labels as l (l.key)}
-		<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		<Name href={deviceHref(l.key)}>
+			<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		</Name>
 	{/each}
 </PlotFrame>
 

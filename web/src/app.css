@@ -161,6 +161,11 @@ th {
 	padding: 0.15rem 0.4rem;
 }
 
+/* Links of one cell, one above the other: each is at least 24 px high (WCAG 2.5.8). */
+.stacked a {
+	display: inline-block;
+	min-height: 24px;
+}
 .table-wrap {
 	overflow-x: auto;
 }

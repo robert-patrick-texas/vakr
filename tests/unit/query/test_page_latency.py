@@ -235,6 +235,58 @@ def test_e63_4_a_section_that_draws_states_names_the_state_of_each_device() -> N
     assert {d.status for d in dots.devices} == {None}
 
 
+def test_e63_31_squares_and_names_are_the_board_of_the_overview_for_the_chosen_devices() -> None:
+    """E.63 #31: one summary for each site, equal to the overview's; only the chosen devices.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    answered(kit)
+    down = kit.devices["elm-sw-01"]
+    ping(kit.fleet, down, None, None, None, None, None, ago=0)
+    whole = {s.site_id: s for s in kit.overview().boards.view().sites if s.devices}
+    for section in (make_section(K.DEVICES, "d", look="squares"), make_section(K.ATTENTION, "a")):
+        assert {s.site_id: s for s in plot(kit.view(section)).board} == whole
+    one = (DeviceTerm(TermBy.DEVICE, kit.devices["mesa-rtr-01"].id),)
+    (alone,) = plot(kit.view(make_section(K.DEVICES, "d", look="squares", devices=one))).board
+    assert (alone.name, alone.devices, alone.trouble) == ("Mesa", 1, ())
+    for look in ("strips", "dots", "map"):
+        assert plot(kit.view(make_section(K.DEVICES, "d", look=look))).board == ()
+
+
+def test_e63_31_strips_say_since_when_the_kind_and_the_place_as_the_lists_do() -> None:
+    """E.63 #31, UI-015: the row of a strip has what the row of the device list has.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    answered(kit)
+    ping(kit.fleet, kit.devices["elm-sw-01"], None, None, None, None, None, ago=0)
+    listed = {r.name: r for r in kit.overview().device_list(DeviceListRequest()).rows}
+    shown = plot(kit.view(make_section(K.DEVICES, "d", look="strips"))).devices
+    assert shown[0].name == "elm-sw-01"
+    for ref in shown:
+        row = listed[ref.name]
+        assert (ref.status_since, ref.kind) == (row.status_since, row.kind)
+        assert (ref.site_name, ref.region) == (row.site.value, row.region.value)
+    dots = plot(kit.view(make_section(K.DEVICES, "d", look="dots"))).devices
+    assert {(d.status_since, d.kind, d.site_name, d.region) for d in dots} == {(None,) * 4}
+
+
 def test_e63_14_a_plot_counts_what_each_collector_sees() -> None:
     """E.63 #14, MPOS-008: a reader who turns a plot to West reads the counts of West.
 

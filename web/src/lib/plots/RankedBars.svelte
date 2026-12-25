@@ -13,6 +13,7 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 	import Bar from './Bar.svelte';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import { lineText, QUARTERS, rankEnd, type Rank } from './ranks.ts';
 
@@ -32,6 +33,12 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 	const x = $derived((ms: number) => LEFT + (Math.min(ms, end) / end) * (W - LEFT - RIGHT));
 	const short = (name: string) => (name.length > 25 ? `${name.slice(0, 24)}…` : name);
 </script>
+
+{#snippet name(r: Rank, top: number)}
+	<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 8} y={top + line / 2 + 4} text-anchor="end">
+		{short(r.name)}
+	</text>
+{/snippet}
 
 <PlotFrame
 	width={W}
@@ -63,15 +70,9 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 			{/each}
 		</Mark>
 		<!-- The words are the link's name already, so they stand beside it and not in it. -->
+		{#if r.ofSite}<Name href={r.href} site={r.name}>{@render name(r, top)}</Name>{/if}
 		<g class="words" aria-hidden="true">
-			<text
-				class={r.signs ? 'name' : 'quiet'}
-				x={LEFT - 8}
-				y={top + line / 2 + 4}
-				text-anchor="end"
-			>
-				{short(r.name)}
-			</text>
+			{#if !r.ofSite}{@render name(r, top)}{/if}
 			{#each r.views as p, j (p.collector_id)}
 				{#if placed(p) === null}
 					<text class="quiet" x={LEFT + 4} y={edge(j) + thick - 1}>

@@ -8,6 +8,9 @@ sees them, since when it is Down, and its pings of the last 24 hours. Those two 
 their own, for the devices in sight alone. Without them the list stands, and a cell says why it is empty.
 No line moves while a person is in the list.
 
+A custom page gives the sites of the devices that it covers, how many lines stand there first, and its own
+place in the trail. On a wall display nothing opens (UI-013; E.63 #31).
+
 Example: `<TroubleNames view={answer} />`
 -->
 <script lang="ts">
@@ -29,17 +32,32 @@ Example: `<TroubleNames view={answer} />`
 		type ShownLine,
 		type TroubleLine
 	} from '#lib/sites/trouble.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import DeviceLine, { pingedOf } from './DeviceLine.svelte';
+	import DeviceLinesHead from './DeviceLinesHead.svelte';
+	import Link from './Link.svelte';
 	import OrderHeld from './OrderHeld.svelte';
 	import SinceText from './SinceText.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
 	interface Props {
-		view: SiteBoardView;
+		view: Pick<SiteBoardView, 'sites' | 'generated_at'>;
+		/** Lines at first, and how many more each press adds. */
+		first?: number;
+		/** For half the width of a page. */
+		brief?: boolean;
+		/** Where the list stands, for the steps on a device's page. */
+		from?: { label: string; href: string };
 	}
 
-	const { view }: Props = $props();
+	const {
+		view,
+		first = STRIPS_PER_REQUEST,
+		brief = false,
+		from = { label: 'Devices in trouble', href: '/?view=names' }
+	}: Props = $props();
+	const wall = inKiosk();
 	const patterns = $props.id();
 	const open = new SvelteSet<string>();
 	const there = new Presence();
@@ -49,10 +67,12 @@ Example: `<TroubleNames view={answer} />`
 			renewed: (held) => renewedLines(held, troubleLines(view.sites)),
 			same: (a, b) => sameLines(a, b, (line) => open.has(line.key))
 		},
-		() => there.inside
+		() => !wall && there.inside
 	);
 	const lines = $derived(list.value);
-	let most = $state(STRIPS_PER_REQUEST);
+	/** Presses of "more". */
+	let presses = $state(1);
+	const most = $derived(first * presses);
 	const shown = $derived(lines.slice(0, most));
 	const now = $derived(new Date(view.generated_at));
 	const visible = $derived(
@@ -104,6 +124,7 @@ Example: `<TroubleNames view={answer} />`
 		since={row.status_since}
 		about={row.kind.replaceAll('-', ' ')}
 		{site}
+		{brief}
 		{now}
 		delay={delayOf.get(row.device_id)}
 		ping={pingOf.get(row.device_id)}
@@ -112,31 +133,32 @@ Example: `<TroubleNames view={answer} />`
 	/>
 {/snippet}
 
+{#snippet place(line: TroubleLine)}
+	{#if line.kind === 'unknown'}
+		at {line.sites} {line.sites === 1 ? 'site' : 'sites'}
+	{:else if line.site.site_id === null}
+		{line.site.name}
+	{:else}
+		<Link href={siteHref(line.site.site_id)}>{line.site.name}</Link>
+	{/if}
+{/snippet}
+
 <StatePatterns id={patterns} />
 {#if lines.length === 0}
 	<p class="none" data-testid="no-trouble">Nothing needs attention.</p>
 {:else}
+	{#if brief}<p class="key"><PingKey {patterns} /></p>{/if}
 	<div
 		class="table-wrap"
 		{@attach there.watch}
 		{@attach leavesTrail('device', () => ({
-			label: 'Devices in trouble',
-			href: '/?view=names',
+			...from,
 			rows: visible.map(({ row }): TrailRow => [row.device_id, row.name])
 		}))}
 	>
 		<table class="density-compact" data-testid="trouble-names">
 			<caption class="sr-only">Devices that need attention, the worst first</caption>
-			<thead>
-				<tr>
-					<th scope="col">State</th>
-					<th scope="col">Device</th>
-					<th scope="col">Site</th>
-					<th scope="col" class="num">Loss / delay</th>
-					<th scope="col">Since</th>
-					<th scope="col">Last 24 h <PingKey {patterns} /></th>
-				</tr>
-			</thead>
+			<DeviceLinesHead {patterns} {brief} time="Last 24 h" />
 			<tbody>
 				{#each shown as line (line.key)}
 					{#if line.kind === 'device'}
@@ -155,25 +177,24 @@ Example: `<TroubleNames view={answer} />`
 											? 'one site, one cause?'
 											: 'not named here'}
 								</div>
+								{#if brief}<div class="small">{@render place(line)}</div>{/if}
 							</td>
-							<td>
-								{#if line.kind === 'unknown'}
-									at {line.sites} {line.sites === 1 ? 'site' : 'sites'}
-								{:else if line.site.site_id === null}
-									{line.site.name}
-								{:else}
-									<a href={siteHref(line.site.site_id)}>{line.site.name}</a>
-									{#if line.site.region}
+							{#if !brief}
+								<td>
+									{@render place(line)}
+									{#if line.kind !== 'unknown' && line.site.region}
 										<div class="muted small">{line.site.region}</div>
 									{/if}
-								{/if}
-							</td>
+								</td>
+							{/if}
 							<td class="num">—</td>
+							{#if !brief}
+								<td>
+									<SinceText at={lineSince(line)} down={line.state.color === 'red'} {now} />
+								</td>
+							{/if}
 							<td>
-								<SinceText at={lineSince(line)} down={line.state.color === 'red'} {now} />
-							</td>
-							<td>
-								{#if line.named.length > 0}
+								{#if line.named.length > 0 && !wall}
 									<button
 										type="button"
 										aria-expanded={open.has(line.key)}
@@ -197,10 +218,12 @@ Example: `<TroubleNames view={answer} />`
 			</tbody>
 		</table>
 	</div>
-	<OrderHeld {list} />
-	{#if lines.length > most}
-		<button type="button" onclick={() => (most += STRIPS_PER_REQUEST)}>
-			Show {Math.min(STRIPS_PER_REQUEST, lines.length - most)} more of {lines.length - most} lines
+	{#if !wall}<OrderHeld {list} />{/if}
+	{#if lines.length > most && wall}
+		<p class="muted">And {lines.length - most} more lines.</p>
+	{:else if lines.length > most}
+		<button type="button" onclick={() => (presses += 1)}>
+			Show {Math.min(first, lines.length - most)} more of {lines.length - most} lines
 		</button>
 	{/if}
 {/if}
@@ -208,6 +231,9 @@ Example: `<TroubleNames view={answer} />`
 <style>
 	.none {
 		margin: 0.4rem 0;
+	}
+	.key {
+		margin: 0;
 	}
 	.small {
 		font-size: 0.85em;

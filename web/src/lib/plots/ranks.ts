@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 import type { DelayPosition, DelayRow } from '#lib/api/types.ts';
+import { deviceHref, siteHref } from '#lib/links.ts';
 import { msText, placed, views, WIDE } from './marks.ts';
 
 /** One line of a ranking. */
@@ -14,6 +15,10 @@ export interface Rank {
 	row: DelayRow;
 	/** The site, where one device stands for it; else the device. */
 	name: string;
+	/** The page of what the name names. */
+	href: string;
+	/** The name is a site's. */
+	ofSite: boolean;
 	views: DelayPosition[];
 	/** Far from its usual delay, as any of the drawn collectors sees it. */
 	far: boolean;
@@ -40,8 +45,10 @@ export function ranked(rows: readonly DelayRow[], who: readonly string[], sites:
 		const wide = seen.some((p) => p.spread);
 		const signs = [far ? '▲' : '', wide ? WIDE : ''].filter(Boolean).join(' ');
 		const text = [seen.map((p) => msText(placed(p))).join(' / '), signs].filter(Boolean).join(' ');
-		const name = sites ? (row.site ?? row.name) : row.name;
-		return { row, name, views: seen, far, wide, signs, text };
+		const site = sites && row.site_id !== null ? row.site : null;
+		const name = site ?? row.name;
+		const href = site && row.site_id ? siteHref(row.site_id) : deviceHref(row.device_id);
+		return { row, name, href, ofSite: site !== null, views: seen, far, wide, signs, text };
 	});
 	const top = (r: Rank) => Math.max(0, ...r.views.map((p) => placed(p) ?? 0));
 	const words = new Intl.Collator('en', { numeric: true });

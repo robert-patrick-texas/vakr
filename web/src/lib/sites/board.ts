@@ -14,7 +14,7 @@
  *
  * @packageDocumentation
  */
-import type { DeviceRow, KindCount, SiteSummary, StateCount, TroubleRow } from '#lib/api/types.ts';
+import type { KindCount, SiteSummary, StateCount, TroubleRow } from '#lib/api/types.ts';
 import { isMaintenance, isUnknown } from './trouble.ts';
 
 /** From this many devices on, a site is not a small one. */
@@ -47,6 +47,9 @@ export interface DeviceSquare {
 	/** Drawn large: the device is in trouble. */
 	trouble: boolean;
 }
+
+/** What a square needs of a device, from whichever answer names it. */
+export type Named = Pick<TroubleRow, 'device_id' | 'name' | 'status'>;
 
 /** The sites in trouble, the worst first, and the others by their size. */
 export interface Board {
@@ -121,13 +124,14 @@ export function hurtText(hurt: readonly SiteSummary[]): string {
  * Cut the sites into tiles and rows of squares.
  *
  * @param sites - The answer's sites.
+ * @param each - Give every site a tile, also one with no trouble: for a few chosen sites (E.63 #31).
  * @returns The board. The site with the most devices Down comes first, then the most in trouble.
  */
-export function siteBoard(sites: readonly SiteSummary[]): Board {
+export function siteBoard(sites: readonly SiteSummary[], each = false): Board {
 	const hurt = sites
-		.filter((s) => s.trouble_total > 0)
+		.filter((s) => each || s.trouble_total > 0)
 		.sort((a, b) => downOf(b.states) - downOf(a.states) || b.trouble_total - a.trouble_total);
-	const calm = sites.filter((s) => s.trouble_total === 0);
+	const calm = sites.filter((s) => !each && s.trouble_total === 0);
 	const rows = (Object.keys(SIZE_WORDS) as SiteSize[]).map((size): [SiteSize, SiteSummary[]] => [
 		size,
 		calm.filter((s) => sizeOf(s.devices) === size)
@@ -221,9 +225,9 @@ export const devicesText = (n: number): string => `${n} ${n === 1 ? 'device' : '
  */
 export function deviceSquares(
 	site: SiteSummary,
-	rows: readonly DeviceRow[] | undefined
+	rows: readonly Named[] | undefined
 ): DeviceSquare[] {
-	const square = (r: TroubleRow | DeviceRow, trouble: boolean): DeviceSquare => {
+	const square = (r: Named, trouble: boolean): DeviceSquare => {
 		const { label, color, icon } = r.status;
 		return { id: r.device_id, name: r.name, state: { label, color, icon }, trouble };
 	};

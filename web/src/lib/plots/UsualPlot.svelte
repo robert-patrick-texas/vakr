@@ -12,8 +12,10 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 <script lang="ts">
 	import type { DelayRow, Moves } from '#lib/api/types.ts';
 	import { nameMarks } from './labels.ts';
+	import { deviceHref } from '#lib/links.ts';
 	import Mark from './Mark.svelte';
 	import { hasPlace, markState, placed, views } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale, pointsText, type Spot } from './scale.ts';
 
@@ -91,7 +93,9 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 		<Mark row={m.row} {who} collector={m.collector} state={m.state} x={m.x} y={m.y} />
 	{/each}
 	{#each labels as l (l.key)}
-		<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		<Name href={deviceHref(l.key)}>
+			<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		</Name>
 	{/each}
 </PlotFrame>
 

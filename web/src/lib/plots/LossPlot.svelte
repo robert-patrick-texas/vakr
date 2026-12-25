@@ -13,8 +13,10 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 <script lang="ts">
 	import type { DelayPosition, DelayRow } from '#lib/api/types.ts';
 	import { nameMarks } from './labels.ts';
+	import { deviceHref } from '#lib/links.ts';
 	import Mark from './Mark.svelte';
 	import { hasPlace, markState, placed, views } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale } from './scale.ts';
 
@@ -108,7 +110,9 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 		<Mark row={m.row} {who} collector={m.collector} state={m.state} x={m.x} y={m.y} />
 	{/each}
 	{#each labels as l (l.key)}
-		<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		<Name href={deviceHref(l.key)}>
+			<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		</Name>
 	{/each}
 </PlotFrame>
 

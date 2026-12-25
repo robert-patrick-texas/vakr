@@ -22,6 +22,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 	import MarksKey from './MarksKey.svelte';
 	import PickAll from './PickAll.svelte';
 	import PortCell from './PortCell.svelte';
+	import SiteLink from './SiteLink.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -108,7 +109,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		</div>
 		<div>
 			<dt>Site</dt>
-			<dd>{r.ref.site ?? '—'}</dd>
+			<dd><SiteLink name={r.ref.site} region={r.ref.region} /></dd>
 		</div>
 		<div>
 			<dt>Alias</dt>

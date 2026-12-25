@@ -44,6 +44,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import MarksKey from './MarksKey.svelte';
 	import PickAll from './PickAll.svelte';
 	import PortCell from './PortCell.svelte';
+	import SiteLink from './SiteLink.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -109,8 +110,12 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	/>
 {/snippet}
 {#snippet device(r: InterfaceListRow)}
-	<DeviceName id={r.ref.device_id} name={r.ref.device} />
-	<div class="muted small">{r.ref.site ?? 'no site'}</div>
+	<div class="stacked">
+		<DeviceName id={r.ref.device_id} name={r.ref.device} />
+		<div class="muted small">
+			<SiteLink name={r.ref.site} region={r.ref.region} none="no site" />
+		</div>
+	</div>
 {/snippet}
 {#snippet name(r: InterfaceListRow)}
 	{const about = $derived(aboutInterface(r.ref))}

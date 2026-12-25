@@ -7,11 +7,14 @@ a row with the sites of its size. The line above the board says the name and the
 under the pointer or the keyboard. One read draws it all: `GET /site-summaries`. No tile and no square moves
 while a person is on the board; each one shows its new state where it stands.
 
+A custom page gives the sites of the devices that it covers, and the names of those devices. Where they are at
+12 sites or fewer, each site has a tile, so a reader sees every device that was chosen (E.63 #31).
+
 Example: `<SiteBoard view={answer} />`
 -->
 <script lang="ts">
 	import { roving } from '#lib/a11y/roving.ts';
-	import type { SiteBoardView } from '#lib/api/types.ts';
+	import type { DeviceRef, SiteBoardView } from '#lib/api/types.ts';
 	import { devicesHref, siteHref } from '#lib/links.ts';
 	import {
 		SIZE_WORDS,
@@ -31,15 +34,18 @@ Example: `<SiteBoard view={answer} />`
 	import Square from './Square.svelte';
 
 	interface Props {
-		view: SiteBoardView;
+		view: Pick<SiteBoardView, 'sites' | 'devices'>;
+		/** The devices that the board covers, where it does not cover every one. */
+		only?: DeviceRef[];
 	}
 
-	const { view }: Props = $props();
+	const { view, only }: Props = $props();
 	const wall = inKiosk();
 	const there = new Presence();
 	/** On a wall nobody is there, wherever the pointer lies. */
 	const inside = () => !wall && there.inside;
-	const fresh = $derived(siteBoard(view.sites));
+	const fresh = $derived(siteBoard(view.sites, only !== undefined && view.sites.length <= TILES));
+	const names = $derived(only && Map.groupBy(only, (d) => d.site_id));
 	const list = new Held<Board>(
 		{
 			fresh: () => fresh,
@@ -91,7 +97,7 @@ Example: `<SiteBoard view={answer} />`
 		<span>
 			{view.devices.toLocaleString('en')}
 			{view.devices === 1 ? 'device' : 'devices'} at {places}
-			{places === 1 ? 'site' : 'sites'}. {hurtText(fresh.hurt)}
+			{places === 1 ? 'site' : 'sites'}. {hurtText(view.sites.filter((s) => s.trouble_total > 0))}
 		</span>
 		<!-- The square itself is heard; this is for the eye. -->
 		<b class="says" aria-hidden="true" data-testid="board-says">{says}</b>
@@ -100,6 +106,7 @@ Example: `<SiteBoard view={answer} />`
 		<div class="tiles">
 			{#each board.hurt.slice(0, most) as site (site.site_id ?? '')}<SiteTile
 					{site}
+					only={names && (names.get(site.site_id) ?? [])}
 					still={inside()}
 				/>{/each}
 		</div>
@@ -142,6 +149,7 @@ Example: `<SiteBoard view={answer} />`
 
 <style>
 	.board {
+		container-type: inline-size;
 		padding: 0.4rem 0.7rem 0.5rem;
 	}
 	.line {

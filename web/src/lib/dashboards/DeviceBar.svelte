@@ -13,6 +13,7 @@ Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { DashboardView } from '#lib/api/types.ts';
 	import Combobox from '#lib/components/Combobox.svelte';
+	import SiteLink from '#lib/components/SiteLink.svelte';
 	import { deviceHref } from '#lib/links.ts';
 	import { searchQuery } from '#lib/query/reads-catalog.ts';
 
@@ -44,7 +45,7 @@ Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
 	{:else if view.device}
 		<span>
 			Device <b><a href={deviceHref(view.device.device_id)}>{view.device.name}</a></b>
-			{#if view.device.site}<span class="muted">{view.device.site}</span>{/if}
+			{#if view.device.site}<SiteLink name={view.device.site} id={view.device.site_id} />{/if}
 		</span>
 	{:else}
 		<b>This page opens for one device. Choose it here.</b>

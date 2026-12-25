@@ -10,7 +10,8 @@ polling of the two counts, and the Maintenance mark holds if either says so,
 so a person can't make a device less strict than its source: that change
 belongs at the source. A viewer and a kiosk display see the state only. An
 admin takes up a retired device on the edit page. The box opens under the
-device's name, from its button there (E.58 #8).
+device's name, from its button there (E.58 #8). A state that is chosen and not saved asks before the
+page is left (E.63 #30).
 
 Example: `<DeviceState deviceId={id} />`
 -->
@@ -25,6 +26,7 @@ Example: `<DeviceState deviceId={id} />`
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { ADMIN_STATE_LABELS } from '#lib/state/filters.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import { guardUnsaved } from '#lib/state/unsaved.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
 
 	interface Props {
@@ -36,6 +38,9 @@ Example: `<DeviceState deviceId={id} />`
 	const client = useQueryClient();
 	const record = createQuery(() => deviceRecordQuery(deviceId));
 	let chosen = $state<SettableState | ''>('');
+	/** The last state that vakr took from here: it is no longer unsaved. */
+	let taken = $state<SettableState | ''>('');
+	guardUnsaved(() => chosen !== '' && chosen !== taken && chosen !== record.data?.own_admin_state);
 	let outcome = $state<string | null>(null);
 	let refused = $state<string | null>(null);
 
@@ -66,6 +71,7 @@ Example: `<DeviceState deviceId={id} />`
 			unwrap(api.POST('/api/v1/devices/state', { body: { devices: [deviceId], admin_state } })),
 		onSuccess: (a: BulkOut, admin_state: SettableState) => {
 			refused = null;
+			taken = admin_state;
 			const label = ADMIN_STATE_LABELS[admin_state];
 			outcome = a.changed.length ? `Set to ${label}.` : `It was ${label} already.`;
 			announce(outcome);

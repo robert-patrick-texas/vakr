@@ -6,8 +6,8 @@ the devices, the interfaces, the sites and the collectors to ask the history and
 routes for, when it comes into sight. A field that the kind does not use stays empty.
 
 Dependencies:
-    vakr.query.catalog_views, delay_views, overview_views, views: Rows and counts of the
-    other pages.
+    vakr.query.catalog_views, delay_views, overview_views, site_views, views: Rows and
+    counts of the other pages.
 
 Safety:
     Views carry display names, a person's plain text, and measurements only.
@@ -18,12 +18,14 @@ Example:
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from vakr.domain.ids import CollectorId, DeviceId, SiteId
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.delay_views import CollectorCounts, DelayCounts
 from vakr.query.overview_views import DeviceSummary
+from vakr.query.site_views import SiteSummary
 from vakr.query.views import DeviceRow, StatusView
 
 
@@ -38,6 +40,10 @@ class DeviceRef:
         site: The site's name with its region, if any.
         status: Its state, merged over the positions, where the section draws states:
             ``squares`` and ``strips`` (E.63 #4). ``None`` everywhere else.
+        status_since: Since when it is Down, for ``strips``, where the stored readings tell (E.56).
+        kind: Its kind, such as ``switch``, for ``strips``; ``None`` where nobody knows it.
+        site_name: The site's name alone, for ``strips``.
+        region: The path of the site's region, for ``strips``.
     """
 
     device_id: DeviceId
@@ -45,6 +51,10 @@ class DeviceRef:
     site_id: SiteId | None
     site: str | None
     status: StatusView | None = None
+    status_since: datetime | None = None
+    kind: str | None = None
+    site_name: str | None = None
+    region: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +76,8 @@ class SelectionView:
             name what a person chose (E.63 #9).
         latency_each: The same counts for all collectors together and for each one alone, where
             two or more give data: a reader can turn the plot to another one (E.63 #14).
+        board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``
+            and for ``devices`` drawn as ``squares`` (E.63 #31); empty for the others.
     """
 
     text: str
@@ -76,6 +88,7 @@ class SelectionView:
     latency: DelayCounts | None = None
     terms: tuple[str, ...] = ()
     latency_each: tuple[CollectorCounts, ...] = ()
+    board: tuple[SiteSummary, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

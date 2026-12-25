@@ -20,6 +20,7 @@ state; it never turns into devices being down (UI-014, UI-015).
 	import { siteSummariesQuery } from '#lib/query/reads-sites.ts';
 	import { asChoice, keepChoice, keptChoice } from '#lib/state/choice.ts';
 	import { completenessNotes, healthNotes, noteOf, pageState } from '#lib/state/page-state.ts';
+	import CopyToPage from '#lib/dashboards/CopyToPage.svelte';
 	import BucketLinks from '#lib/components/BucketLinks.svelte';
 	import BrowsePart from '#lib/components/BrowsePart.svelte';
 	import EventFeeds from '#lib/components/EventFeeds.svelte';
@@ -81,16 +82,19 @@ state; it never turns into devices being down (UI-014, UI-015).
 <div class="head">
 	<h1>Overview</h1>
 	{#if query.data}<BucketLinks devices={query.data.devices} />{/if}
-	<ViewSwitch
-		label="View"
-		choices={VIEWS}
-		value={view}
-		onChoose={(next) => {
-			kept = next;
-			keepChoice(VIEW_KEY, next);
-			navigate({ view: next });
-		}}
-	/>
+	<div class="end">
+		<ViewSwitch
+			label="View"
+			choices={VIEWS}
+			value={view}
+			onChoose={(next) => {
+				kept = next;
+				keepChoice(VIEW_KEY, next);
+				navigate({ view: next });
+			}}
+		/>
+		<CopyToPage of="overview" />
+	</div>
 </div>
 <PageStatus state={shown} label="Overview">
 	{#snippet children(o)}
@@ -193,7 +197,11 @@ state; it never turns into devices being down (UI-014, UI-015).
 	.head h1 {
 		margin: 0;
 	}
-	.head > :global(:last-child) {
+	.end {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 1rem;
+		align-items: center;
 		margin-left: auto;
 	}
 	section h2 {

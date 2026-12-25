@@ -29,6 +29,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	import DeviceName from './DeviceName.svelte';
 	import Link from './Link.svelte';
 	import PickAll from './PickAll.svelte';
+	import SiteLink from './SiteLink.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -111,7 +112,12 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	<div class="mono small">{r.address}</div>
 {/snippet}
 {#snippet site(r: DeviceRow)}
-	<ValueText reading={r.site} />
+	{#if r.site.value === null}<ValueText reading={r.site} />{:else}
+		<SiteLink
+			name={String(r.site.value)}
+			region={r.region.value === null ? null : String(r.region.value)}
+		/>
+	{/if}
 	{#if r.region.value !== null}<div class="small muted">{r.region.text}</div>{/if}
 {/snippet}
 {#snippet icmp(r: DeviceRow)}

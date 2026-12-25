@@ -9,6 +9,7 @@ Example: `<PlotTable rows={rows} who={['…']} />`
 <script lang="ts">
 	import type { DelayRow } from '#lib/api/types.ts';
 	import DeviceName from '#lib/components/DeviceName.svelte';
+	import SiteLink from '#lib/components/SiteLink.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { msText, spreadWords, views, WIDE } from './marks.ts';
@@ -52,7 +53,7 @@ Example: `<PlotTable rows={rows} who={['…']} />`
 						{#each lines as { row, p } (row.device_id + p.collector_id)}
 							<tr>
 								<th scope="row"><DeviceName id={row.device_id} name={row.name} /></th>
-								<td>{row.site ?? '—'}</td>
+								<td><SiteLink name={row.site} region={row.region} id={row.site_id} /></td>
 								<td>{p.position}</td>
 								<td>
 									<StatusBadge

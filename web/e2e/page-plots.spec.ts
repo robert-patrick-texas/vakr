@@ -136,9 +136,9 @@ test('E.63 #4, #18: squares have a sign for trouble, and strips the ping of each
 	await strips.scrollIntoViewIfNeeded();
 	const row = strips.locator('tbody tr').filter({ hasText: 'hou-acc-29' });
 	await expect(
-		row.getByRole('img', { name: /Ping from east\..*(o answer|ost probes)/ })
+		row.getByRole('img', { name: /Ping from east, 24 h\..*(o answer|ost probes)/ })
 	).toBeVisible();
-	await expect(row.getByRole('img', { name: /Ping from west\./ })).toBeVisible();
+	await expect(row.getByRole('img', { name: /Ping from west, 24 h\./ })).toBeVisible();
 	await strips.getByRole('button', { name: 'Next' }).click();
 	await expect(strips).toContainText('25 to 48 of');
 });

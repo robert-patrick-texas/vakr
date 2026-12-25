@@ -28,6 +28,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
 	import PortCell from './PortCell.svelte';
+	import SiteLink from './SiteLink.svelte';
 	import UsePercent from './UsePercent.svelte';
 	import ValueText from './ValueText.svelte';
 	import type { Column } from './table.ts';
@@ -57,7 +58,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	<div class="small">{r.ref.carrier ?? '—'}</div>
 {/snippet}
 {#snippet site(r: Circuit)}
-	{r.ref.site ?? '—'}
+	<SiteLink name={r.ref.site} region={r.ref.region} />
 	{#if r.ref.region}<div class="small muted">{r.ref.region}</div>{/if}
 {/snippet}
 {#snippet port(r: Circuit)}

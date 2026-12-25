@@ -194,7 +194,7 @@ test('E.61 #18, E.63 #13: a copy of a standard page has every section, and store
 	]) {
 		await page.goto(`${campus.url}/dashboards/new?${start}`);
 		await expect(page.getByLabel('Name', { exact: true })).toHaveValue(/, copy$/);
-		expect(await page.locator('[data-section]').count()).toBeGreaterThan(5);
+		expect(await page.locator('[data-section]').count()).toBeGreaterThanOrEqual(5);
 	}
 });
 

@@ -162,8 +162,7 @@ STANDARD = {
         "ranking", "events", "health", "browse",
     ],
     StandardPage.SITE: [
-        "site_facts", "wan_circuits", "counts", "attention", "devices/strips", "devices/dots",
-        "devices/squares",
+        "site_facts", "wan_circuits", "devices/strips", "devices/dots", "devices/squares",
     ],
     StandardPage.DEVICE: [
         "head", "key_figures", "ping_strips", "delay_graph/range", "interface_table/all",

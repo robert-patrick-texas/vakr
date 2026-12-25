@@ -16,7 +16,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 	import Link from '#lib/components/Link.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
-	import { deviceHref, devicesHref, interfaceHref } from '#lib/links.ts';
+	import { deviceHref, interfaceHref, siteHref } from '#lib/links.ts';
 	import { pingsQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
@@ -60,7 +60,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 <article class="t-panel site" data-site={site.site}>
 	<p class="head">
 		{#if site.site_id}
-			<b><Link href={devicesHref({ site: site.site_id })}>{site.site}</Link></b>
+			<b><Link href={siteHref(site.site_id)}>{site.site}</Link></b>
 		{:else}<b>{site.site}</b>{/if}
 		{#if site.trouble > 0}
 			<StatusBadge
@@ -69,7 +69,11 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 				icon={site.worst.status.icon}
 				label={site.worst.status.label}
 			/>
-			<span>{site.worst.device.name}, {site.trouble} of {site.devices} need attention</span>
+			<span>
+				<Link href={deviceHref(site.worst.device.device_id)}>
+					{site.worst.device.name}
+				</Link>{`, ${site.trouble} of ${site.devices} need attention`}
+			</span>
 		{:else}
 			<span class="muted">
 				{site.devices}

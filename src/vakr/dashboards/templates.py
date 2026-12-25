@@ -8,8 +8,8 @@ standard page itself never changes. A new section of a standard page needs a kin
 - **Overview:** the counts, the devices in trouble by name, the squares of every device,
   the WAN circuits, the High priority interfaces, the two rankings, the events, the
   collectors and databases, and the lists to browse.
-- **Site:** the site's facts, its WAN circuits, the counts, the devices in trouble, and its
-  devices as a table with strips, as dots and as squares.
+- **Site:** the site's facts, its WAN circuits, and its devices as a table with strips, the
+  worst first, as that page has them. Dots and squares show the same devices as a whole.
 - **Device:** the head with the state, since when and the warnings; the key figures, the ping
   strips, the delay; the interfaces as a table and as graphs, and the Ignored ones by name;
   the numbers and files of the graphs, the facts, the hardware, and the discovery with its
@@ -94,8 +94,6 @@ def _site(site: Site) -> tuple[Widget, ...]:
     return (
         make_section(k.SITE_FACTS, "Facts of the site", site_id=site.id),
         make_section(k.WAN_CIRCUITS, "WAN circuits", devices=here, limit=100),
-        make_section(k.COUNTS, "Counts by state", devices=here),
-        make_section(k.ATTENTION, "Needs attention", devices=here, limit=100),
         make_section(k.DEVICES, "Devices", look="strips", devices=here),
         make_section(k.DEVICES, "Delay", look="dots", devices=here, width=HALF),
         make_section(k.DEVICES, "State", look="squares", devices=here, width=HALF),

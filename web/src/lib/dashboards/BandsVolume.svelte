@@ -12,9 +12,11 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { VolumeView } from '#lib/api/types.ts';
+	import Link from '#lib/components/Link.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { percent } from '#lib/format/units.ts';
 	import { byteSize, unmeasured } from '#lib/format/volume.ts';
+	import { interfaceHref } from '#lib/links.ts';
 	import { volumesQuery } from '#lib/query/reads-sections.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
@@ -97,7 +99,7 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 				<tbody>
 					{#each each as l (l.id)}
 						<tr>
-							<th scope="row">{l.name}</th>
+							<th scope="row"><Link href={interfaceHref(l.id)}>{l.name}</Link></th>
 							<td class="num">{byteSize(l.into)}</td>
 							<td class="num">{byteSize(l.out)}</td>
 							<td class="num">{byteSize(l.both)}</td>

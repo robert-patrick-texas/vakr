@@ -37,6 +37,14 @@ it('puts the most devices Down first, and the others by their size', () => {
 	expect([11, 12, 60, 61].map(sizeOf)).toEqual(['few', 'dozens', 'dozens', 'many']);
 });
 
+it('gives each of a few chosen sites a tile, the ones in trouble first', () => {
+	const sites = [site('Calm', [['OK', 3]]), site('Down', [['Down', 1]], many(1, 'Down'))];
+	const board = siteBoard(sites, true);
+	expect(board.hurt.map((s) => s.name)).toEqual(['Down', 'Calm']);
+	expect(board.calm).toEqual([]);
+	expect(siteBoard(sites).hurt.map((s) => s.name)).toEqual(['Down']);
+});
+
 it('does not call a site OK where nobody polls', () => {
 	expect(calmMark(site('Empty', [])).label).toBe('no device');
 	expect(calmMark(site('Mesa', [['OK', 1]])).icon).toBe('✔');

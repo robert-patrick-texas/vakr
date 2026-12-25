@@ -18,7 +18,7 @@ Example:
     'No site'
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 
 from vakr.domain.device_terms import UNKNOWN_KIND
@@ -89,6 +89,40 @@ def _kind_counts(rows: Sequence[DeviceRow], kinds: Mapping[DeviceId, str]) -> tu
     return tuple(sorted(found, key=lambda k: (-k.trouble, not k.known, natural_key(k.kind))))
 
 
+def board_of(
+    inv: Inventory, rows: Sequence[DeviceRow], kinds: Mapping[DeviceId, str],
+    dated: Callable[[Sequence[DeviceRow]], Sequence[DeviceRow]],
+    empty: Collection[SiteId] = (),
+) -> tuple[SiteSummary, ...]:  # fmt: skip
+    """Group devices by their site, each site at a glance.
+
+    Args:
+        inv: The devices, the sites and the regions.
+        rows: The devices: all of them, or those that a section covers (E.63 #31).
+        kinds: Each device's kind.
+        dated: Adds since when to the rows that are listed by name.
+        empty: Sites that are there also without a device.
+
+    Returns:
+        tuple[SiteSummary, ...]: The sites by region and name; the devices without one last.
+
+    Raises:
+        None
+    """
+    devices = {d.id: d for d in inv.devices}
+    groups: dict[SiteId | None, list[DeviceRow]] = {site: [] for site in empty}
+    for row in rows:
+        site = devices[row.device_id].site_id
+        groups.setdefault(site if site in inv.sites else None, []).append(row)
+    named = {key: ordered(filter(in_trouble, some), DeviceSort.STATUS)[:TROUBLE_SHOWN]
+             for key, some in groups.items()}  # fmt: skip
+    since = {r.device_id: r.status_since for r in dated([r for some in named.values()
+                                                         for r in some])}  # fmt: skip
+    sites = [_summary(inv, key, some, kinds, [_trouble(r, kinds, since) for r in named[key]])
+             for key, some in groups.items()]  # fmt: skip
+    return tuple(sorted(sites, key=_place))
+
+
 class SiteBoards:
     """Every site at a glance, over the ports."""
 
@@ -126,21 +160,14 @@ class SiteBoards:
         judged = self._select(None, DeviceListRequest()).judged
         inv, now = judged.inv, judged.view.generated_at
         devices = {d.id: d for d in inv.devices}
-        kinds = self._kinds(judged.rows, devices)
-        groups: dict[SiteId | None, list[DeviceRow]] = {
-            s.id: [] for s in inv.sites.values() if not s.retired
-        }
-        for row in judged.rows:
-            site = devices[row.device_id].site_id
-            groups.setdefault(site if site in inv.sites else None, []).append(row)
-        named = {key: ordered(filter(in_trouble, rows), DeviceSort.STATUS)[:TROUBLE_SHOWN]
-                 for key, rows in groups.items()}  # fmt: skip
-        since = {r.device_id: r.status_since for r in self._dated(
-            [r for rows in named.values() for r in rows], inv, now)}  # fmt: skip
-        sites = [_summary(inv, key, rows, kinds, [_trouble(r, kinds, since) for r in named[key]])
-                 for key, rows in groups.items()]  # fmt: skip
         return SiteBoardView(
-            tuple(sorted(sites, key=_place)),
+            board_of(
+                inv,
+                judged.rows,
+                self._kinds(judged.rows, devices),
+                lambda rows: self._dated(rows, inv, now),
+                [s.id for s in inv.sites.values() if not s.retired],
+            ),
             len(judged.rows),
             judged.view.counts,
             judged.view.health,

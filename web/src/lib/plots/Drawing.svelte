@@ -13,7 +13,6 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	import Link from '#lib/components/Link.svelte';
 	import { frameOf } from '#lib/dashboards/page-frame.ts';
 	import { remembered } from '#lib/dashboards/page-memory.ts';
-	import { deviceHref } from '#lib/links.ts';
 	import { siteTroubleQuery } from '#lib/query/reads-page.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
@@ -66,9 +65,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 </script>
 
 {#snippet names(list: Rank[])}
-	{#each list.slice(0, NAMED) as r, i (r.row.device_id)}{i > 0 ? ', ' : ''}<Link
-			href={deviceHref(r.row.device_id)}
-		>
+	{#each list.slice(0, NAMED) as r, i (r.row.device_id)}{i > 0 ? ', ' : ''}<Link href={r.href}>
 			{r.name}
 		</Link>{/each}{list.length > NAMED ? ` and ${list.length - NAMED} more` : ''}
 {/snippet}

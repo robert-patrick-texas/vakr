@@ -24,7 +24,7 @@ Example:
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from vakr.domain.dashboard_kinds import MAX_SITE_CIRCUITS, PerSite, SectionKind
@@ -42,7 +42,7 @@ from vakr.query.interface_sorts import priority_key
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
 from vakr.query.page_refs import device_ref
-from vakr.query.section_views import SelectionView, SiteGraphView, WorstDevice
+from vakr.query.section_views import DeviceRef, SelectionView, SiteGraphView, WorstDevice
 from vakr.query.site_boards import NO_SITE, in_trouble
 from vakr.query.views import DeviceRow, Reading
 
@@ -144,6 +144,33 @@ def counted(basis: PageBasis, rows: Sequence[DeviceRow]) -> tuple[CollectorCount
             *(CollectorCounts(c, counts(seen_alone(seen, c))) for c in giving))  # fmt: skip
 
 
+def _named(index: CatalogIndex, row: DeviceRow, look: str) -> DeviceRef:
+    """Name a device for a plot, with what its drawing needs beside the latency.
+
+    Args:
+        index: The inventory.
+        row: The device's row.
+        look: The drawing.
+
+    Returns:
+        DeviceRef: Its name; its state for ``squares`` and ``strips``; since when, its kind
+        and the parts of its site's name for ``strips``.
+
+    Raises:
+        None
+    """
+    ref = device_ref(index, index.devices[row.device_id])
+    if look not in PLACES:
+        return ref
+    if look != "strips":
+        return replace(ref, status=row.status)
+    site = index.sites.get(ref.site_id) if ref.site_id else None
+    region = index.region_of(site)
+    return replace(ref, status=row.status, status_since=row.status_since, kind=row.kind,
+                   site_name=site.name if site else None,
+                   region=region.path if region else None)  # fmt: skip
+
+
 def selection_of(
     basis: PageBasis, section: Section, selector: Selector, drawn: Sequence[DelayCollector],
     offset: int = 0,
@@ -165,7 +192,9 @@ def selection_of(
     """
     rows = selector.rows(basis.standing.rows)
     if section.kind is not SectionKind.DEVICES:
-        return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words)
+        names = section.kind is SectionKind.ATTENTION
+        return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words,
+                             board=basis.standing.board(rows) if names else ())  # fmt: skip
     per_site, shown, latency = section.per_site or PerSite.ALL, rows, None
     each: tuple[CollectorCounts, ...] = ()
     if section.look not in PLACES or per_site is not PerSite.ALL:
@@ -178,12 +207,15 @@ def selection_of(
         else:
             sites = by_site(basis.index, rows)
             shown = [row for site in sites for row in site.standing(per_site, delays)]
-    index, states = basis.index, section.look in PLACES
-    named = tuple(device_ref(index, index.devices[r.device_id], r.status if states else None)
-                  for r in shown[offset : offset + MAX_NAMED])  # fmt: skip
+    page = shown[offset : offset + MAX_NAMED]
+    if section.look == "strips":
+        page = basis.finished(page)
+    named = tuple(_named(basis.index, r, section.look) for r in page)
     more = max(len(shown) - offset - len(named), 0)
-    return SelectionView(selector.text, len(rows), len(shown), more, named, latency,
-                         selector.words, each)  # fmt: skip
+    board = basis.standing.board(shown) if section.look == "squares" else ()
+    return SelectionView(
+        selector.text, len(rows), len(shown), more, named, latency, selector.words, each, board
+    )
 
 
 def sites_of(

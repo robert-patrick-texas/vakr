@@ -1,7 +1,9 @@
 <!--
 @component
 One device in a list of devices by name, as a row of the table: state, name, site, loss and delay from
-each collector, since when, and the last 24 hours (UI-005, MPOS-008; Appendix E.62 #2, #3 and #14).
+each collector, since when, and its pings (UI-005, MPOS-008; Appendix E.62 #2, #3 and #14, E.63 #31).
+
+A `brief` row has no cell for the site and none for since when: the site's name stands under the device's.
 
 Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={null} {now} {patterns} />`
 -->
@@ -35,12 +37,21 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 	interface Props {
 		id: string;
 		name: string;
-		status: StatusView;
-		since: string | null;
+		/** Null where nobody has judged the device. */
+		status: StatusView | null;
+		since?: string | null;
 		/** Under the name: its kind, or its address. */
 		about: string;
 		/** Adds the site's cell. */
-		site?: SiteSummary;
+		site?: Pick<SiteSummary, 'site_id' | 'name' | 'region'>;
+		/** For half the width of a page. */
+		brief?: boolean;
+		/** The time that the pings cover, in words. */
+		time?: string;
+		/** The table is there for its strips: they take the room. */
+		wide?: boolean;
+		/** The time that the pings cover ends now. */
+		live?: boolean;
 		now: Date;
 		delay: DelayRow | undefined;
 		ping: LatencyView | undefined;
@@ -60,9 +71,13 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		id,
 		name,
 		status,
-		since,
+		since = null,
 		about,
 		site,
+		brief = false,
+		time,
+		wide = false,
+		live = true,
 		now,
 		delay,
 		ping,
@@ -75,17 +90,27 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 	const words = $derived(delayWords(delay));
 </script>
 
+{#snippet place(at: NonNullable<Props['site']>)}
+	{#if at.site_id === null}{at.name}{:else}
+		<Link href={siteHref(at.site_id)}>{at.name}</Link>
+	{/if}
+{/snippet}
+
 <tr data-device={name} class={{ inside, gone }}>
-	<td><StatusBadge narrow color={status.color} icon={status.icon} label={status.label} /></td>
 	<td>
-		{#if title}{@render title()}{:else}<DeviceName {id} {name} />{/if}
-		<div class="muted small">{gone ? 'not in the new list' : about}</div>
+		{#if status}
+			<StatusBadge narrow color={status.color} icon={status.icon} label={status.label} />
+		{:else}<span class="muted">—</span>{/if}
 	</td>
-	{#if site}
+	<td class={{ stacked: brief }}>
+		{#if title}{@render title()}{:else}<DeviceName {id} {name} />{/if}
+		<div class="muted small">
+			{#if gone}not in the new list{:else if brief && site}{@render place(site)}{:else}{about}{/if}
+		</div>
+	</td>
+	{#if site && !brief}
 		<td>
-			{#if site.site_id === null}{site.name}{:else}
-				<Link href={siteHref(site.site_id)}>{site.name}</Link>
-			{/if}
+			{@render place(site)}
 			{#if site.region}<div class="muted small">{site.region}</div>{/if}
 		</td>
 	{/if}
@@ -93,10 +118,10 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		<span class="line">{words.loss}</span>
 		<div class="small line">{words.delay}<span class="sr-only">{`, ${words.from}`}</span></div>
 	</td>
-	<td><SinceText at={since} down={status.color === 'red'} {now} /></td>
-	<td>
+	{#if !brief}<td><SinceText at={since} down={status?.color === 'red'} {now} /></td>{/if}
+	<td class={{ wide }}>
 		{#if ping}
-			<DayStrip view={ping} {patterns} />
+			<DayStrip view={ping} {patterns} {time} {wide} {live} />
 		{:else}
 			<span class="muted small" data-state={pinged === 'failed' ? 'failed' : null}>
 				{{ loading: 'loading', failed: 'could not be read', read: 'not measured' }[pinged]}
@@ -111,6 +136,9 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 	}
 	.line {
 		white-space: nowrap;
+	}
+	td.wide {
+		width: 45%;
 	}
 	.gone {
 		opacity: 0.6;

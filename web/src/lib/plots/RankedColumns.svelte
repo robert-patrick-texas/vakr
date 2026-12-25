@@ -11,6 +11,7 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	import Bar from './Bar.svelte';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import { lineText, QUARTERS, type Rank } from './ranks.ts';
 
@@ -33,6 +34,17 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	const y = $derived((ms: number) => TOP + (1 - Math.min(ms, end) / end) * (H - TOP - FOOT));
 	const short = (name: string) => (name.length > 18 ? `${name.slice(0, 17)}…` : name);
 </script>
+
+{#snippet name(r: Rank, left: number)}
+	<text
+		class={r.signs ? 'name' : 'quiet'}
+		transform="translate({left + wide / 2 + 4} {H - FOOT + 14}) rotate(-40)"
+		text-anchor="end"
+	>
+		{r.signs}
+		{short(r.name)}
+	</text>
+{/snippet}
 
 <PlotFrame
 	{width}
@@ -57,6 +69,7 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 			{/each}
 		</Mark>
 		<!-- The words are the link's name already, so they stand beside it and not in it. -->
+		{#if r.ofSite}<Name href={r.href} site={r.name}>{@render name(r, left)}</Name>{/if}
 		<g class="words" aria-hidden="true">
 			{#each r.views as p, j (p.collector_id)}
 				{#if placed(p) === null}
@@ -65,14 +78,7 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 					</text>
 				{/if}
 			{/each}
-			<text
-				class={r.signs ? 'name' : 'quiet'}
-				transform="translate({left + wide / 2 + 4} {H - FOOT + 14}) rotate(-40)"
-				text-anchor="end"
-			>
-				{r.signs}
-				{short(r.name)}
-			</text>
+			{#if !r.ofSite}{@render name(r, left)}{/if}
 		</g>
 	{/each}
 </PlotFrame>

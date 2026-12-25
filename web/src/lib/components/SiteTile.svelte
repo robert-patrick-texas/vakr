@@ -5,7 +5,8 @@ A site in trouble on the board of squares, as large as its trouble (UI-008; Appe
 With up to 60 devices, each one is a square: large in trouble, small for the others. Their names come
 from one read of the site's devices, made again only when the trouble there changes; until then, and
 when it fails, the tile says how many others there are. With more than 60, a bar shows the whole site,
-and a line for each kind in trouble has its devices, or their number.
+and a line for each kind in trouble has its devices, or their number. With `only` the tile stands for those
+devices of the site alone, and reads no name.
 
 The tile is one stop of the Tab key: the arrow keys go from the name to the squares.
 
@@ -14,7 +15,7 @@ Example: `<SiteTile {site} />`
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import { roving } from '#lib/a11y/roving.ts';
-	import type { SiteSummary } from '#lib/api/types.ts';
+	import type { DeviceRef, SiteSummary } from '#lib/api/types.ts';
 	import { deviceHref, devicesHref, siteHref } from '#lib/links.ts';
 	import { siteNamesQuery } from '#lib/query/reads-sites.ts';
 	import {
@@ -27,7 +28,8 @@ Example: `<SiteTile {site} />`
 		sizeOf,
 		troubleKey,
 		type DeviceSquare,
-		type KindLine
+		type KindLine,
+		type Named
 	} from '#lib/sites/board.ts';
 	import { NO_KIND } from '#lib/sites/groups.ts';
 	import { Held } from '#lib/sites/held.svelte.ts';
@@ -38,18 +40,31 @@ Example: `<SiteTile {site} />`
 		site: SiteSummary;
 		/** A person is on the board: nothing moves. */
 		still?: boolean;
+		/** The devices of the site that a section of a custom page covers. */
+		only?: DeviceRef[] | undefined;
 	}
 
-	const { site, still = false }: Props = $props();
+	const { site, still = false, only }: Props = $props();
 	const wall = inKiosk();
 	const large = $derived(sizeOf(site.devices) === 'many');
 	const id = $derived(site.site_id);
 	const names = createQuery(() => ({
 		...siteNamesQuery(id ?? '', troubleKey(site)),
-		enabled: !large && id !== null && !wall
+		enabled: !large && id !== null && !wall && !only
 	}));
+	const rows = $derived(only ? only.flatMap(named) : names.data?.rows);
+
+	/**
+	 * A device of a section, as a square needs it.
+	 *
+	 * @param d - The device.
+	 * @returns It, once its state is known.
+	 */
+	function named(d: DeviceRef): Named[] {
+		return d.status ? [{ device_id: d.device_id, name: d.name, status: d.status }] : [];
+	}
 	const squareId = (s: DeviceSquare) => s.id;
-	const freshSquares = $derived(large ? [] : deviceSquares(site, names.data?.rows));
+	const freshSquares = $derived(large ? [] : deviceSquares(site, rows));
 	const squares = new Held<DeviceSquare[]>(
 		{
 			fresh: () => freshSquares,
@@ -200,7 +215,8 @@ Example: `<SiteTile {site} />`
 	.counts .amber {
 		color: var(--ink-attention);
 	}
-	@media (max-width: 45rem) {
+	/* The room of the board: two columns of tiles, or one. */
+	@container (max-width: 37rem) {
 		.tile.large {
 			grid-column: auto;
 		}

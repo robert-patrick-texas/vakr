@@ -124,8 +124,8 @@ test('E.63 #9: a change of the rule or of the drawing hides no choice, and loses
 	await expect(sites).toHaveValue('one');
 	await plot.getByLabel('Show as').selectOption('Squares');
 	await expect(sites).toHaveValue('all');
-	const houston = plot.getByRole('region', { name: /Houston Campus/ });
-	await expect(houston.getByRole('listitem')).toHaveCount(47);
+	const houston = plot.getByRole('group', { name: /Houston Campus/ });
+	await expect(houston.locator('[data-says]')).toHaveCount(47);
 });
 
 test('DB-003, E.63 #12: a page that someone deleted can be saved as a new one', async ({

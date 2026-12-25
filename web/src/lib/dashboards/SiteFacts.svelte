@@ -9,6 +9,7 @@ Example: `<SiteFacts id="…" name="Mesa (West)" />`
 	import { createQuery } from '@tanstack/svelte-query';
 	import Link from '#lib/components/Link.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
+	import SiteLink from '#lib/components/SiteLink.svelte';
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
 	import { sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -32,7 +33,7 @@ Example: `<SiteFacts id="…" name="Mesa (West)" />`
 			{const site = $derived(items.find((s) => s.id === id))}
 			<dl class="facts">
 				<dt>Site</dt>
-				<dd>{name}</dd>
+				<dd><SiteLink {name} {id} /></dd>
 				{#if site}
 					<dt>Code</dt>
 					<dd>{site.code ?? '— (none yet)'}</dd>

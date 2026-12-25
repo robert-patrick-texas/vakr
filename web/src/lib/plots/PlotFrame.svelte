@@ -4,7 +4,7 @@ The frame of a drawn plot: its size, its one Tab stop, and the words beside a ma
 Appendix E.63 #20).
 
 Tab goes to one mark. The arrow keys go to the next one, Home and End to the first and the last, and
-Enter opens the device. The words of the mark stand beside it. The drawing keeps its proportions and
+Enter opens the device. The names of the sites come after the marks, and open the pages of the sites. The words of the mark stand beside it. The drawing keeps its proportions and
 is never wider than `width`, so its letters keep their size.
 
 Example: `<PlotFrame width={620} height={400} label="Delay against usual">…</PlotFrame>`
@@ -23,6 +23,14 @@ Example: `<PlotFrame width={620} height={400} label="Delay against usual">…</P
 
 	const { width, height, label, children }: Props = $props();
 	const tip = setPlotTip();
+	/**
+	 * What the arrow keys go to: every mark, and after them the names of the sites.
+	 *
+	 * @param svg - The drawing.
+	 * @returns The stops, in their order.
+	 */
+	const stops = (svg: SVGSVGElement) =>
+		['[data-mark]', '[data-name]'].flatMap((one) => [...svg.querySelectorAll<SVGElement>(one)]);
 	const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 	/**
@@ -31,7 +39,7 @@ Example: `<PlotFrame width={620} height={400} label="Delay against usual">…</P
 	 * @param event - The key, on a mark.
 	 */
 	function step(event: KeyboardEvent & { currentTarget: SVGSVGElement }): void {
-		const marks = [...event.currentTarget.querySelectorAll<SVGElement>('[data-mark]')];
+		const marks = stops(event.currentTarget);
 		const now = marks.findIndex((m) => m === document.activeElement);
 		const by = STEPS[event.key];
 		const to =
@@ -49,7 +57,7 @@ Example: `<PlotFrame width={620} height={400} label="Delay against usual">…</P
 	 * @param event - The focus.
 	 */
 	function rove(event: FocusEvent & { currentTarget: SVGSVGElement }): void {
-		for (const mark of event.currentTarget.querySelectorAll('[data-mark]'))
+		for (const mark of stops(event.currentTarget))
 			mark.setAttribute('tabindex', mark === event.target ? '0' : '-1');
 	}
 
@@ -61,7 +69,7 @@ Example: `<PlotFrame width={620} height={400} label="Delay against usual">…</P
 	 */
 	function oneStop(svg: SVGSVGElement) {
 		const check = () => {
-			const marks = [...svg.querySelectorAll('[data-mark]')];
+			const marks = stops(svg);
 			if (marks.some((m) => m.getAttribute('tabindex') === '0')) return;
 			marks[0]?.setAttribute('tabindex', '0');
 		};

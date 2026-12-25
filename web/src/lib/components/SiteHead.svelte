@@ -15,6 +15,7 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 	import { isAdmin } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow, SiteOut } from '#lib/api/types.ts';
 	import { formatZoned, knownZone } from '#lib/format/time.ts';
+	import CopyToPage from '#lib/dashboards/CopyToPage.svelte';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
 	import { attentionText, devicesText } from '#lib/sites/board.ts';
@@ -62,6 +63,7 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 			<a href={interfacesHref({ site: site.id })}>Interfaces as a list</a>
 			{#if isAdmin()}<a href="/sites/{site.id}/edit">Edit</a>{/if}
 			<SourceLink kind="site" hid={site.hid}>Open in hirdir</SourceLink>
+			<CopyToPage of="site" site={site.id} />
 		</div>
 	</div>
 	<p class="second" data-testid="site-line">

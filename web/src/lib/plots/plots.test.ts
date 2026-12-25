@@ -118,7 +118,9 @@ describe('rankings (E.63 #18)', () => {
 	});
 	it('names the site where one device stands for it, and ends the scale on a round number', () => {
 		const ranks = ranked([device('a')], ['e'], true);
-		expect(ranks[0]?.name).toBe('Mesa');
+		expect(ranks[0]).toMatchObject({ name: 'Mesa', href: '/sites/mesa', ofSite: true });
+		const alone = ranked([device('a', undefined, { site: null, site_id: null })], ['e'], true);
+		expect(alone[0]).toMatchObject({ name: 'a', href: '/devices/a', ofSite: false });
 		expect(rankEnd(ranks)).toBe(30);
 		expect(rankEnd([])).toBe(1);
 	});

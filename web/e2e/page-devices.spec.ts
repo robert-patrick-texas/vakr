@@ -70,6 +70,8 @@ test('STATE-005, E.63 #8: a state chosen for one device does not go to the next 
 	await head.getByRole('button', { name: 'Set state' }).click();
 	await head.locator('select').first().selectOption('disabled');
 	await expect(head.getByRole('button', { name: 'Save state' })).toBeVisible();
+	// Nothing is saved by leaving, so the page asks first.
+	page.once('dialog', (dialog) => void dialog.accept());
 	await page.getByRole('link', { name: 'Previous device, hou-rtr-01' }).click();
 	await expect(page.locator('.device-header h3')).toHaveText('hou-rtr-01');
 	await expect(head.getByRole('button', { name: 'Save state' })).toBeHidden();

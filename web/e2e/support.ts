@@ -55,6 +55,9 @@ export const test = playwrightTest.extend<
 				refused.push(answer.url());
 		});
 		await use(page);
+		// The page still reads when a test has ended. An answer that a test changes on its way would then fail
+		// under its hands: from here on nothing of the kind is a failure.
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
 		expect(refused).toEqual([]);
 	}
 });

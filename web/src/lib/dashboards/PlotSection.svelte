@@ -9,8 +9,8 @@ Example: `<PlotSection {view} number={3} />`
 -->
 <script lang="ts">
 	import type { SectionView } from '#lib/api/types.ts';
+	import SiteBoard from '#lib/components/SiteBoard.svelte';
 	import LatencyPlot from '#lib/plots/LatencyPlot.svelte';
-	import Squares from '#lib/plots/Squares.svelte';
 	import Strips from '#lib/plots/Strips.svelte';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
@@ -59,9 +59,13 @@ Example: `<PlotSection {view} number={3} />`
 	{#if devices.length === 0}
 		<p class="muted">No device to draw.</p>
 	{:else if view.look === 'squares'}
-		<Squares {devices} />
+		<SiteBoard view={{ sites: selection.board, devices: selection.drawn }} only={devices} />
 	{:else if view.look === 'strips'}
-		<Strips devices={devices.slice(start, start + LINES)} who={choice.who} />
+		<Strips
+			devices={devices.slice(start, start + LINES)}
+			who={choice.who}
+			brief={view.width === 'half'}
+		/>
 		{#if devices.length > LINES}
 			<div class="line">
 				<span class="muted">
@@ -92,13 +96,15 @@ Example: `<PlotSection {view} number={3} />`
 			full={view.width === 'full'}
 		/>
 	{/if}
-	<SectionPager
-		{choice}
-		shown={devices.length}
-		total={selection.drawn}
-		first={view.selection?.devices.length ?? 0}
-		noun="devices"
-	/>
+	{#if view.look !== 'squares'}
+		<SectionPager
+			{choice}
+			shown={devices.length}
+			total={selection.drawn}
+			first={view.selection?.devices.length ?? 0}
+			noun="devices"
+		/>
+	{/if}
 {/if}
 
 <style>

@@ -1,10 +1,10 @@
 <!--
 @component
-The last 24 hours of a device's pings in a list: one bar for each collector, never joined (MPOS-008,
-UI-010, WEB-T09; Appendix E.62 #3).
+A device's pings in a list, over the last 24 hours or a page's window: one bar for each collector, never
+joined (MPOS-008, UI-010, WEB-T09; Appendix E.62 #3, E.63 #31).
 
 The states, their shapes and their words are those of the strips on a device's page. What a bar shows
-is said in its text alternative and in its title.
+is said in its text alternative and in its title. With `wide` the bars fill their cell and have names.
 
 Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 -->
@@ -20,15 +20,21 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 		view: LatencyView;
 		/** The ID of the list's `StatePatterns`. */
 		patterns: string;
+		/** The time that the bars cover, in words. */
+		time?: string;
+		/** Fill the cell, for a table that is there for its strips. */
+		wide?: boolean;
+		/** The time ends now: a state that lasts is "since", and not "from … to". */
+		live?: boolean;
 	}
 
-	const { view, patterns }: Props = $props();
+	const { view, patterns, time = '24 hours', wide = false, live = true }: Props = $props();
 	const span = $derived(timeSpan(view.window));
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const bars = $derived(
 		view.positions.filter(hasReading).map((p) => {
 			const stretches = pingStretches(p.loss, view.window);
-			const input = { loss: p.loss, stretches, zone, end: span[1], live: true };
+			const input = { loss: p.loss, stretches, zone, end: span[1], live };
 			return {
 				key: p.collector_id,
 				name: p.position,
@@ -43,26 +49,50 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 </script>
 
 {#each bars as bar (bar.key)}
-	<svg class="day" {height} role="img" aria-label="Ping from {bar.name}, 24 hours. {bar.words}">
-		<title>{bar.name}: {bar.words}</title>
-		{#each bar.stretches as part (part.start)}
-			<PingRect
-				state={part.state}
-				x={placeOf(part.start, span) ?? '0'}
-				width={share(part.start, part.end)}
-				{patterns}
-				{height}
-			/>
-		{/each}
-	</svg>
+	<div class={{ named: wide && bars.length > 1 }}>
+		{#if wide && bars.length > 1}<span class="muted" aria-hidden="true">{bar.name}</span>{/if}
+		<svg
+			class={{ wide }}
+			{height}
+			role="img"
+			aria-label="Ping from {bar.name}, {time}. {bar.words}"
+		>
+			<title>{bar.name}: {bar.words}</title>
+			{#each bar.stretches as part (part.start)}
+				<PingRect
+					state={part.state}
+					x={placeOf(part.start, span) ?? '0'}
+					width={share(part.start, part.end)}
+					{patterns}
+					{height}
+				/>
+			{/each}
+		</svg>
+	</div>
 {:else}
-	<span class="muted">Not measured in 24 h</span>
+	<span class="muted">Not measured in {time}</span>
 {/each}
 
 <style>
-	.day {
+	svg {
 		display: block;
 		width: 12rem;
 		max-width: 100%;
+		overflow: hidden;
+	}
+	.wide {
+		width: 100%;
+	}
+	.named {
+		display: grid;
+		grid-template-columns: 4rem minmax(0, 1fr);
+		align-items: center;
+		font-size: 0.85em;
+		line-height: 1.2;
+	}
+	.named span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

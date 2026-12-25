@@ -11,6 +11,7 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 <script lang="ts">
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import type { Rank } from './ranks.ts';
 	import { delayScale } from './scale.ts';
@@ -42,9 +43,11 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 	{#each ranks as r, i (r.row.device_id)}
 		{const y = $derived(i * LINE + 11)}
 		{const spots = $derived(r.views.map((p) => at(placed(p))))}
-		<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 14} y={y + 4} text-anchor="end">
-			{short(r.name)}
-		</text>
+		<Name href={r.href} site={r.ofSite ? r.name : undefined}>
+			<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 14} y={y + 4} text-anchor="end">
+				{short(r.name)}
+			</text>
+		</Name>
 		{#if spots.length > 1}
 			<line class="axis" x1={spots[0]} x2={spots.at(-1)} y1={y} y2={y} />
 		{/if}

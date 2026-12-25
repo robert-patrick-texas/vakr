@@ -11,9 +11,11 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 -->
 <script lang="ts">
 	import type { DelayRow } from '#lib/api/types.ts';
-	import { atPlaces } from './labels.ts';
+	import { deviceHref, siteHref } from '#lib/links.ts';
+	import { atPlaces, NO_SITE } from './labels.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed, views } from './marks.ts';
+	import Name from './Name.svelte';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale, placeLabels, pointsText, polar, type Label } from './scale.ts';
 	import Shadow from './Shadow.svelte';
@@ -44,6 +46,13 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 		alone = false,
 		trouble = new Map()
 	}: Props = $props();
+	/**
+	 * Say in words how many devices of a site need attention.
+	 *
+	 * @param name - The name on the map, such as `Houston 3/47`.
+	 * @returns Such as `Houston, 3 of 47 need attention`.
+	 */
+	const inWords = (name: string) => name.replace(/ (\d+)\/(\d+)$/, ', $1 of $2 need attention');
 	const centre = $derived(size / 2);
 	const radius = $derived(size / 2 - 34);
 	const who = $derived([collector]);
@@ -121,7 +130,19 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 		{/each}
 	{/each}
 	{#each labels as l (l.key)}
-		<text class={l.hot ? 'name' : 'quiet'} x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		{const site = $derived(!alone && l.key !== NO_SITE)}
+		{const words = $derived(l.hot ? 'name' : 'quiet')}
+		{#snippet text()}
+			<text class={words} x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
+		{/snippet}
+		{#if site || alone}
+			<Name
+				href={site ? siteHref(l.key) : deviceHref(l.key)}
+				site={site ? inWords(l.text) : undefined}
+			>
+				{@render text()}
+			</Name>
+		{:else}{@render text()}{/if}
 	{/each}
 </PlotFrame>
 

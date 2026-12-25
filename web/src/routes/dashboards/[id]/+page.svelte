@@ -99,6 +99,10 @@ Everybody sees every page; operators and admins get Edit and Copy.
 		gap: 0.2rem 0.8rem;
 		align-items: baseline;
 	}
+	/* The time bar brings its own room. */
+	.heading:has(+ :global(.sections)) {
+		margin-bottom: 0.3rem;
+	}
 	h1 {
 		margin: 0;
 		overflow-wrap: anywhere;

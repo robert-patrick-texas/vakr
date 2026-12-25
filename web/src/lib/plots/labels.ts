@@ -50,13 +50,18 @@ export function nameMarks(marks: readonly Named[], width: number, gap: number): 
 			y: y + 4,
 			text: row.name,
 			anchor: left ? 'end' : 'start',
+			at: x,
 			others: 0
 		});
 	}
 	const texts = [...at.values()].map(({ others, ...l }) =>
 		others > 0 ? { ...l, text: `${l.text} and ${others} more` } : l
 	);
-	return placeLabels(texts, width);
+	return placeLabels(
+		texts,
+		width,
+		marks.map(({ x, y }) => [x, y])
+	);
 }
 
 /** The key of the devices that have no site. */

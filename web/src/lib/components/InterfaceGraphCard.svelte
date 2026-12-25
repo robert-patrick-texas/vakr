@@ -22,11 +22,13 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { createQuery } from '@tanstack/svelte-query';
-	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import type { GraphView, InterfaceListRow } from '#lib/api/types.ts';
 	import { errorsAt, ratesAt } from '#lib/charts/point.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
+	import { onCustomPage } from '#lib/dashboards/page-frame.ts';
 	import { markerWord } from '#lib/format/tiers.ts';
 	import { interfaceHref } from '#lib/links.ts';
+	import { graphGate } from '#lib/query/gate.ts';
 	import {
 		CARD_POINTS,
 		interfaceGraphQuery,
@@ -44,6 +46,8 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	}
 
 	const { row, range }: Props = $props();
+	/** On a custom page the one slider moves the mark of the cards too, and all requests take turns. */
+	const joins = onCustomPage();
 	let card: HTMLElement;
 	let visible = $state(false);
 	/** The moment the cursor is on, in Unix seconds; null shows the latest reading. */
@@ -54,10 +58,10 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 
 	const bounded = $derived({ ...range, max_points: CARD_POINTS });
 	const query = createQuery(() =>
-		interfaceGraphQuery(row.ref.interface_id, 'traffic', bounded, visible)
+		inTurn(interfaceGraphQuery(row.ref.interface_id, 'traffic', bounded, visible))
 	);
 	const errors = createQuery(() =>
-		interfaceGraphQuery(row.ref.interface_id, 'errors', bounded, pointed)
+		inTurn(interfaceGraphQuery(row.ref.interface_id, 'errors', bounded, pointed))
 	);
 	const shown = $derived(
 		pageState(query, {
@@ -78,6 +82,17 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 			errorsLabel: 'Errors/s'
 		};
 	});
+
+	/**
+	 * Let a read wait for its turn on a custom page (E.63 #3).
+	 *
+	 * @param options - The read.
+	 * @returns The same read, through the page's gate.
+	 */
+	function inTurn<Q extends { queryFn: () => Promise<GraphView> }>(options: Q): Q {
+		if (!joins) return options;
+		return { ...options, queryFn: () => graphGate.run(options.queryFn) };
+	}
 
 	/**
 	 * Follow the cursor.
@@ -106,7 +121,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 			<PageStatus state={shown} label="Graph">
 				{#snippet children(view)}
 					{#if view.available}
-						<TimeSeriesChart {view} height={120} compact onpoint={follow} />
+						<TimeSeriesChart {view} height={120} compact {joins} onpoint={follow} />
 					{/if}
 				{/snippet}
 			</PageStatus>

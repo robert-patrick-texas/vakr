@@ -22,6 +22,9 @@ import { SvelteMap } from 'svelte/reactivity';
 
 const KEY = Symbol('vakr.page-cursor');
 
+/** Graphs whose values the slider says: nobody follows more by ear (Appendix E.63 #6). */
+const SAID = 6;
+
 /** Says what one graph shows at a moment. */
 export type Teller = (at: number) => string;
 
@@ -80,13 +83,17 @@ export class PageCursor {
 	};
 
 	/**
-	 * Say what every graph shows at a moment.
+	 * Say what the graphs show at a moment: the first six, and how many more there are.
 	 *
 	 * @param at - Unix seconds.
 	 * @returns Such as `Traffic: Inbound (east) 131 Mbit/s. Errors: none`.
 	 */
 	words(at: number): string {
-		return [...this.#tellers].map(([name, teller]) => `${name}: ${teller(at)}`).join('. ');
+		const said = [...this.#tellers]
+			.slice(0, SAID)
+			.map(([name, teller]) => `${name}: ${teller(at)}`);
+		const more = this.#tellers.size - said.length;
+		return [...said, ...(more > 0 ? [`and ${more} more graphs`] : [])].join('. ');
 	}
 }
 

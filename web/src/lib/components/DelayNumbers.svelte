@@ -15,6 +15,7 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 	import { formatInstant } from '#lib/format/time.ts';
 	import { reachabilityExportHref } from '#lib/links.ts';
 	import { reachabilityQuery, type GraphParams } from '#lib/query/reads-history.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from './PageStatus.svelte';
 
@@ -34,10 +35,13 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 		select: (d: LatencyView) =>
 			who ? { ...d, positions: d.positions.filter((p) => who.includes(p.collector_id)) } : d
 	}));
-	const exports = $derived([
+	/** A wall display has nobody to take a file (UI-013). */
+	const kiosk = inKiosk();
+	const files = $derived([
 		{ label: 'CSV', href: reachabilityExportHref(deviceId, 'csv', params) },
 		{ label: 'JSON', href: reachabilityExportHref(deviceId, 'json', params) }
 	]);
+	const exports = $derived(kiosk ? [] : files);
 
 	/**
 	 * Say how many polls lost a probe, and how many probes were answered.

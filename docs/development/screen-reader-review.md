@@ -136,20 +136,23 @@ This serves the production build with the production Content-Security-Policy, so
 | 7.2 | As an admin, find the decision controls. | They are a group named "Decision for ifIndex N". Each choice is a button that says what it does. |
 | 7.3 | Make a decision. | The outcome is announced once. A failure is announced as an alert. |
 
-### 8. Dashboards (`/dashboards`) as an admin
+### 8. Dashboards (`/dashboards`) as an operator
 
 | # | Do | Expected |
 |---|---|---|
-| 8.1 | Read the dashboards list. | The built-in and custom dashboards are links with names and descriptions. |
-| 8.2 | Create a dashboard (`/dashboards/new`). | Name, description, and refresh fields have labels. Each limit, such as 15 s to 1 h, is reachable as text, not only as a placeholder. |
-| 8.3 | Add a pinned-interfaces widget and search for interfaces. | The results are a list named "Interfaces found". Choosing one announces it as pinned. Each pinned interface has buttons "Move <interface> up", "Move <interface> down", and "Unpin <interface>". |
-| 8.4 | Add an interface-selection widget. | The region, site, tag, group, carrier, WAN, and interest fields all have labels. "Rows shown" has a label and its limit. |
-| 8.5 | Reorder the widgets. | The buttons are "Move widget 2 up" and similar. After a move, focus stays on the moved widget's control, or on the same button, and the new position can be heard. |
-| 8.6 | Save. | "Saved <name>." is announced once. Invalid input is announced with the field named. |
-| 8.7 | Open the same dashboard in two tabs, save in one, then save in the other. | The conflict is announced, and you are offered a reload. Nothing is silently overwritten. |
-| 8.8 | View the dashboard (`/dashboards/<uuid>`). | Every widget has a heading. Tables follow 4.3 and 4.5. A pinned interface that no longer exists is read as "no longer exists or retired", in its place. |
-| 8.9 | As an operator, view the same dashboard. | There are no edit, delete, or pin controls. |
-| 8.10 | Delete the dashboard you made. | **Delete dashboard** is replaced by "Yes, delete <name>" and "Keep it", and focus does not get lost when they appear. "Deleted <name>." is announced. |
+| 8.1 | Read the dashboards list. | The built-in dashboards and the custom pages are links with names and descriptions. |
+| 8.2 | Create a page (`/dashboards/new`). | Name, description, refresh, and what the page is about have labels. Each limit, such as 15 s to 1 h, is reachable as text, not only as a placeholder. |
+| 8.3 | Add a section of pinned interfaces and search for interfaces. | The results are a list named "Interfaces found". Choosing one announces it as pinned. Each pinned interface has buttons "Move <interface> up", "Move <interface> down", and "Unpin <interface>". |
+| 8.4 | Add a section of devices. In **Add devices**, type a part of a site's name and choose it. Then turn the term to **without**. | The box is a combobox: the number of results is announced, and the arrow keys go through them. Each result says its kind and how many devices it covers. The button says with or without, and the new count of devices can be heard. |
+| 8.5 | Move a section: with the arrow keys on its handle, and with its two buttons. | Each control names its section. The new place is announced after each move, and focus stays on the same control. |
+| 8.6 | Remove a section, then press **Undo**. | The removal is announced. **Undo** has the focus or is the next stop, and the section comes back in its place. |
+| 8.7 | Save. | The result is announced once. What is missing is announced with the section named. |
+| 8.8 | Open the same page in two tabs, save in one, then save in the other. | The conflict is announced, with **Save mine as a new page** and **Reload the page**. Nothing is silently overwritten. |
+| 8.9 | View the page (`/dashboards/<uuid>`). | Every section has a heading. Tables follow 4.3 and 4.5. A pinned interface that no longer exists is read as "no longer exists or retired", in its place. |
+| 8.10 | Go to a plot, such as the radar, and press the arrow keys. Then open **As a table**. | The plot is one Tab stop with a name. Each mark says its device, its delay from each collector and its state. Enter opens the device. The table has the same facts. |
+| 8.11 | Move the slider of a page with graphs. | It says the time and the values of the first graphs, and how many more there are. |
+| 8.12 | As a viewer, view the same page. | There are no edit, delete, or pin controls. |
+| 8.13 | Delete the page you made. | **Delete page** is replaced by a question with two buttons, and focus does not get lost when they appear. The deletion is announced. |
 
 ### 9. Admin (`/admin`)
 

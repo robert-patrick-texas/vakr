@@ -132,6 +132,13 @@ test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the graphs and the e
 	expect(await faults(page, 'the graphs')).toEqual([]);
 	await page.goto(`${campus.url}/dashboards/${made.id}/edit`);
 	await walk(page);
+	// The bar at the foot covers a part of what is under it, which a person scrolls free. It stands
+	// at the end of the page here, so no link is measured with half its height.
+	await page.getByRole('button', { name: 'Save', exact: true }).evaluate((button) => {
+		const bar = button.closest<HTMLElement>('.bar');
+		if (!bar) throw new Error('no bar at the foot');
+		bar.style.position = 'static';
+	});
 	await page.getByRole('combobox', { name: 'Add devices' }).first().focus();
 	await expect(page.getByRole('listbox', { name: 'Add devices' }).first()).toBeVisible();
 	expect(await faults(page, 'the editor')).toEqual([]);

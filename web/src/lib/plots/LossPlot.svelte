@@ -24,7 +24,7 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 	}
 
 	const { rows, who, order }: Props = $props();
-	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 430, 60, 22, 20, 34];
+	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 430, 60, 30, 20, 34];
 	/** Where the bottom quarter starts, and the most times that it shows. */
 	const QUARTER = TOP + (H - TOP - FOOT) * 0.74;
 	const TIMES = 8;

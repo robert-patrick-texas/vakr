@@ -89,7 +89,7 @@ Example: `<LatencyPlot {selection} look="map" perSite="one" who={choice.who} …
 			!normal && well > 0
 				? `${well} ${well === 1 ? 'device is' : 'devices are'} within their usual and not drawn.`
 				: '',
-			!normal && over > 0 && drawn.length < SCATTER_MOST
+			look === 'usual' && !normal && over > 0 && drawn.length < SCATTER_MOST
 				? `${over} more stand out in another way: see Delay and loss.`
 				: '',
 			drawn.length >= SCATTER_MOST ? `The first ${SCATTER_MOST} are drawn, the worst first.` : ''

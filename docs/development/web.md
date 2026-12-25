@@ -39,6 +39,8 @@ TypeScript stays on the 6.x line: TypeScript 7 is out, but SvelteKit 3.1, svelte
 | `web/src/lib/query/` | TanStack Query options per endpoint (`reads*.ts`) and the refresh and retry policy (`policy.ts`). |
 | `web/src/lib/state/` | Pure logic: UI-014 page states, URL filters, graph ranges, cursor paging, kiosk options and the rotation schedule (`kiosk.ts`). |
 | `web/src/lib/kiosk/` | The kiosk dashboards (UI-013): what each reads (`boards.ts`), their components, and the full-screen notices. Shared components render links through `Link.svelte`, which is plain text under the kiosk layout. |
+| `web/src/lib/dashboards/` | Custom pages (E.63): the grid of sections, a component for each family of kinds, the one window of a page (`window.ts`), what is near the window (`Near.svelte`), and the editor |
+| `web/src/lib/plots/` | The plots of devices, in SVG: the scale (`scale.ts`), who is drawn (`ranks.ts`), the marks, and the table under each |
 | `web/src/lib/charts/` | The only code that imports uPlot or ECharts (ADR-035 #10): data shaping (`series.ts`, `latency.ts`), options, and the chart components. |
 | `web/src/lib/components/` | Tables (TanStack Table), status badges, readings, filters, panels. |
 | `web/static/themes/` | The shared themes, a copy that nobody edits ([Themes](#themes)). |
@@ -174,6 +176,12 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `edit-races.spec.ts` | A background read that began before a save never brings the old values back (DB-003), and a form that is behind its page says so |
 | `edit-refresh.spec.ts` | What an open edit page reads again: the facts and counts follow the stored record while the form stays on the version it opened; a Reload that fails says so |
 | `edit-safely.spec.ts` | Editing while someone else does (DB-003): the region, site, device and dashboard forms keep typed text, and a stale save or retirement offers Reload; Restore keeps typed text unless someone else saved meanwhile; the keyboard's place after each step; a renamed region's path on lists already read |
+| `dashboards.spec.ts`, `custom-pages.spec.ts` | Custom pages (UI-004, E.61, E.63): the list, pins, roles, the wall and its rotation; each kind of section, one slider and one time axis for every graph to the pixel, two collectors, a page for any device |
+| `page-editor.spec.ts` | The editor on the page (E.63 #9 to #13): adding, moving by pointer, key and button, copying, removing and Undo, the preview, a version clash, copies of the standard pages |
+| `page-plots.spec.ts` | Each plot of devices (E.63 #14 to #20): what it draws and leaves out, the marks from the keyboard, its table |
+| `page-wall.spec.ts` | A wall display with every kind of section has no link and no control (E.63 #26), and pinned cards follow the slider of a page |
+| `page-scale.spec.ts` | A page with the graphs of 86 sites: the first graph, the requests at one time and in all, the canvases and the memory. The limits are in E.63 |
+| `pages-a11y.spec.ts` | Axe on the pages, the editor and the plots, in the seven themes |
 | `device-focus.spec.ts` | The keyboard's place after each step on the device pages and on many devices (UI-011, WEB-T08) |
 | `auth.spec.ts`, `navigation.spec.ts`, `reviews.spec.ts` | Sign-in and an ended session, navigation and search (UI-017), the dashboards, collector health, the admin's review decision with CSRF |
 | `circuits.spec.ts` | A circuit's rates (E.41): the capacity line for each direction, the direction of each rate on the interface page, two capacities in WAN circuits and rankings at a narrow and a wide width, the mark of use over the capacity, and search by either circuit ID. The seeded `core1` `Gi0/0/1` has unequal rates, `core1` `Gi0/0/2` equal ones, and `edge-a` `Gi0/0/0` a port speed of 1000 Mb/s, no download rate and an upload rate of 40 |

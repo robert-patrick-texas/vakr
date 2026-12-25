@@ -76,29 +76,81 @@ export interface Label {
 	y: number;
 	text: string;
 	/** Which end of the text stands at the mark. */
-	anchor: 'start' | 'end';
+	anchor: 'start' | 'end' | 'middle';
+	/** The mark's own x: the name may then stand at its other side, over it or under it. */
+	at?: number;
 }
 
 const LETTER = 6.6;
 const LINE = 13;
+/** Half the width of a mark. */
+const MARK = 6;
+/** How far over and under its mark's side a name stands, in the middle of it. */
+const OVER = -14;
+const UNDER = 14;
+/** The left, the right, the top and the bottom of a name. */
+type Box = [number, number, number, number];
+
+/**
+ * Work out the room that a name takes.
+ *
+ * @param label - The name.
+ * @returns Its box.
+ */
+function boxOf(label: Label): Box {
+	const { x, y, text, anchor } = label;
+	const long = text.length * LETTER;
+	const left = x - (anchor === 'start' ? 0 : anchor === 'end' ? long : long / 2);
+	return [left, left + long, y - LINE, y];
+}
+
+/**
+ * List the places that a name may take, the best first.
+ *
+ * @param label - The name beside its mark.
+ * @returns Beside the mark; then at its other side, over it and under it.
+ */
+function placesOf(label: Label): Label[] {
+	const { x, y, anchor, at } = label;
+	if (at === undefined) return [label];
+	return [
+		label,
+		{ ...label, x: 2 * at - x, anchor: anchor === 'start' ? 'end' : 'start' },
+		{ ...label, x: at, y: y + OVER, anchor: 'middle' },
+		{ ...label, x: at, y: y + UNDER, anchor: 'middle' }
+	];
+}
 
 /**
  * Keep the names that have room, in the order given, so the first ones win.
  *
+ * A name that would cover a mark goes to the other side of its own, over it or under it. Where each place
+ * covers one, it stays: a name counts more than a mark under it.
+ *
  * @param labels - The names, the most important first.
  * @param width - The width of the drawing; a name that would leave it is left out.
- * @returns Those that cover no other one.
+ * @param marks - The marks of the drawing.
+ * @returns Those that cover no other name.
  */
-export function placeLabels(labels: readonly Label[], width: number): Label[] {
-	const taken: [number, number, number, number][] = [];
-	return labels.filter(({ x, y, text, anchor }) => {
-		const long = text.length * LETTER;
-		const left = anchor === 'start' ? x : x - long;
-		if (left < 0 || left + long > width) return false;
-		const box = [left, left + long, y - LINE, y] as [number, number, number, number];
-		if (taken.some(([a, b, c, d]) => a < box[1] && b > box[0] && c < box[3] && d > box[2]))
-			return false;
-		taken.push(box);
-		return true;
+export function placeLabels(
+	labels: readonly Label[],
+	width: number,
+	marks: readonly Spot[] = []
+): Label[] {
+	const taken: Box[] = [];
+	const free = ([left, right, top, foot]: Box) =>
+		left >= 0 &&
+		right <= width &&
+		!taken.some(([a, b, c, d]) => a < right && b > left && c < foot && d > top);
+	const covers = ([left, right, top, foot]: Box) =>
+		marks.some(
+			([x, y]) => x + MARK > left && x - MARK < right && y + MARK > top && y - MARK < foot
+		);
+	return labels.flatMap((label): Label[] => {
+		const fits = placesOf(label).filter((l) => free(boxOf(l)));
+		const best = fits.find((l) => !covers(boxOf(l))) ?? fits[0];
+		if (!best) return [];
+		taken.push(boxOf(best));
+		return [best];
 	});
 }

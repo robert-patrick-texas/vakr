@@ -24,6 +24,8 @@ test('E.63 #11: a section moves by keys, by buttons and with a pointer', async (
 	const made = await makePage(page, campus.url, notes, {}, OPERATOR);
 	await page.goto(`${campus.url}/dashboards/${made.id}/edit`);
 	await expect.poll(() => titles(page)).toEqual(['One', 'Two', 'Three']);
+	// The first preview changes the heights: a drag waits for it, as a person does.
+	await expect(page.locator('[data-section] p.note')).toHaveCount(3);
 	const handle = (title: string) =>
 		page.getByRole('button', { name: new RegExp(`^Move ${title}, place`) });
 	await handle('One').focus();

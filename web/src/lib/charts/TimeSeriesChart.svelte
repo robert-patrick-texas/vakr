@@ -46,6 +46,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		axis?: Series[];
 		/** The graph right under this one has the times, so this one draws none. */
 		timesBelow?: boolean;
+		/** A card on a page whose one slider moves its mark too (E.63 #6). */
+		joins?: boolean;
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
 		onpoint?: (at: number | null) => void;
 	}
@@ -60,6 +62,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		subject = '',
 		axis = [],
 		timesBelow = false,
+		joins = false,
 		onpoint
 	}: Props = $props();
 	const page = pageCursor();
@@ -165,6 +168,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	name={[subject, name].filter(Boolean).join(', ')}
 	heading={onPage ? `${name}, ${units.join(', ')}` : undefined}
 	{compact}
+	{joins}
 	{spark}
 	onpoint={compact ? point : undefined}
 	moment={at === null ? null : formatInstant(new Date(at * 1000), zone)}

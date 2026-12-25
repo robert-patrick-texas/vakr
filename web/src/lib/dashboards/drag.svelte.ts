@@ -78,7 +78,7 @@ export class SectionDrag {
 		const { clientX: x, clientY: y } = event;
 		if (y < EDGE) window.scrollBy(0, -SCROLL);
 		else if (y > window.innerHeight - EDGE) window.scrollBy(0, SCROLL);
-		this.drop = null;
+		// Between two sections the last mark stays: what is marked is what happens.
 		for (const section of document.querySelectorAll<HTMLElement>('[data-section]')) {
 			const box = section.getBoundingClientRect();
 			if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;

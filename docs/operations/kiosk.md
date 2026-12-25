@@ -82,7 +82,7 @@ Set the display up once with that profile (for example by opening `/kiosk/setup`
 
 For example, `/kiosk/rankings?window=1h&refresh=120`. A value outside these bounds, or an unknown dashboard name, fills the screen with what is allowed instead of showing something else.
 
-A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`; its page in vakr shows that address. Without `refresh` it keeps the interval that its maker set on it.
+A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`; its page in vakr shows that address. Without `refresh` it keeps the interval that its maker set on it. A page for any device needs its device: `/kiosk/dashboard/<uuid>?device=<device uuid>`. A wall has no slider and no choices, and shows a page as its maker saved it.
 
 ## Rotating through dashboards
 
@@ -92,7 +92,7 @@ A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`
 
 | Option | Meaning | Allowed |
 |---|---|---|
-| `pages` | The dashboards, in order, separated by commas. A dashboard may appear more than once, to show it more often: `overview,wan,overview,rankings`. | 2 to 8 names of `overview`, `high-priority`, `wan`, `rankings`, or `dashboard:<uuid>` for a custom dashboard |
+| `pages` | The dashboards, in order, separated by commas. A dashboard may appear more than once, to show it more often: `overview,wan,overview,rankings`. | 2 to 8 names of `overview`, `high-priority`, `wan`, `rankings`, `dashboard:<uuid>` for a custom dashboard, or `dashboard:<uuid>@<device uuid>` for a page for any device |
 | `every` | Seconds each dashboard is shown. | 15 to 3600; 60 by default |
 | `refresh`, `window` | As above, for every dashboard of the rotation. | as above |
 

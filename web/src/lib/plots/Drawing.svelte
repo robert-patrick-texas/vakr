@@ -15,6 +15,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	import { deviceHref } from '#lib/links.ts';
 	import { siteTroubleQuery } from '#lib/query/reads-sections.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import DotLines from './DotLines.svelte';
 	import LatencyMap from './LatencyMap.svelte';
 	import LossPlot from './LossPlot.svelte';
@@ -42,6 +43,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	/** What is drawn before a reader asks for all (E.63 #18). */
 	const FIRST: Record<string, number> = { bars: 20, columns: 24, dots: 18 };
 	const page = frameOf();
+	const kiosk = inKiosk();
 	const collectors = $derived(page().collectors);
 	const order = $derived(collectors.map((c) => c.collector_id));
 	let every = $state(false);
@@ -122,9 +124,11 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 		{every
 			? `All ${ranks.length}.`
 			: `The first ${first} of ${ranks.length}, the highest delay first.`}
-		<button type="button" aria-pressed={every} onclick={() => (every = !every)}>
-			{every ? 'Show fewer' : 'Show all'}
-		</button>
+		{#if !kiosk}
+			<button type="button" aria-pressed={every} onclick={() => (every = !every)}>
+				{every ? 'Show fewer' : 'Show all'}
+			</button>
+		{/if}
 	</p>
 {/if}
 

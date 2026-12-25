@@ -54,6 +54,8 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		heading?: string | undefined;
 		/** A card's chart: the slider has the whole width, with its words under it. */
 		compact?: boolean;
+		/** A card's chart that follows the page's cursor, and has no slider of its own (E.63 #6). */
+		joins?: boolean;
 		/** A list row's chart: no slider, and as narrow as its cell. */
 		spark?: boolean;
 		/** Hears the cursor's moment in Unix seconds, and null when it leaves. */
@@ -71,6 +73,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		name = '',
 		heading,
 		compact = false,
+		joins = false,
 		spark = false,
 		onpoint,
 		moment = null
@@ -78,7 +81,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	/** Narrowest chart, in CSS pixels: a chart with axes needs room for their words. */
 	const narrowest = $derived(spark ? 60 : 200);
 	const page = pageCursor();
-	const shared = $derived(compact || spark ? undefined : page);
+	const shared = $derived((compact && !joins) || spark ? undefined : page);
 	/** The pointer is over this chart, so this chart leads and does not follow. */
 	let pointing = false;
 	let host: HTMLDivElement;
@@ -188,9 +191,12 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	});
 
 	$effect(() => {
-		void shared?.at;
+		const at = shared?.at ?? null;
 		// Before the first drawing there is no scale: the draw hook marks the moment then.
 		if (plot?.scales['x']?.min != null) follow(plot);
+		// A card shows its numbers itself, so it hears of the page's moment.
+		const sample = at === null ? -1 : nearest(data[0], at);
+		if (joins && !pointing) untrack(() => onpoint?.(data[0][sample] ?? null));
 	});
 
 	$effect(() =>

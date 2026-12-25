@@ -10,6 +10,8 @@ A custom page is also called a custom dashboard: the API, the audit log and the 
 - [A page for any device](#a-page-for-any-device)
 - [Pinning an interface from its page](#pinning-an-interface-from-its-page)
 - [Sections](#sections)
+- [Plots of devices](#plots-of-devices)
+- [Graphs of ping and circuits](#graphs-of-ping-and-circuits)
 - [Which devices](#which-devices)
 - [Which interfaces](#which-interfaces)
 - [One collector or two](#one-collector-or-two)
@@ -22,41 +24,57 @@ A custom page is also called a custom dashboard: the API, the audit log and the 
 
 ## Viewing a page
 
-**Dashboards** in the navigation lists the built-in dashboards and then the custom ones. A custom page shows its sections in the order that its maker chose. The line under the title says when the data was read, which position (collector) it comes from, how often it refreshes, and the page's kiosk address.
+**Dashboards** in the navigation lists the built-in dashboards and then the custom pages. A custom page shows its sections in the order that its maker chose. The line at the foot says when the data was read, which position (collector) it comes from, how often it refreshes, and the page's kiosk address. **Other pages** leads to the next one.
 
-A refresh is one request to vakr-api, whatever the page holds. Graphs load as they scroll into view. When a refresh fails, the page keeps what it had and says it is stale, as every page does ([web UI](web-ui.md#what-the-page-states-mean)).
+A refresh is one request to vakr-api, whatever the page holds. Graphs and plots load as they come near the window, at most four at a time, and are taken away when they are far. When a refresh fails, the page keeps what it had and says it is stale, as every page does ([web UI](web-ui.md#what-the-page-states-mean)).
+
+**One slider moves the mark on every graph.** Each graph says its values at that moment beside its name. **Now** goes back to the newest values. Every graph of the page has the same start and end. Graphs of one width stand exactly under each other, so a loss, a slow line and a full circuit at one moment are in one column. The range buttons change all graphs at once.
+
+What you choose while you look is for you alone: the collector, one site of a map, the shadow, and the next part of a long section. The page keeps the choices of its maker.
 
 ## Building one
 
-Operators and admins create, change, and delete pages. No page is private, and no page has an owner: any operator can change any page. Viewers see the same pages without the controls, and the API refuses them anyway.
+Operators and admins make, change, and delete pages. No page is private, and no page has an owner: any operator can change any page. Viewers see the same pages without the controls, and the API refuses them anyway.
 
-> **In the web UI now:** its editor shows its controls to admins alone, and adds the first four kinds of section in [the table](#sections). It keeps the others as they are, but it cannot add, change or draw them yet. The API takes every kind, from operators too.
-
-1. **Dashboards** → **New dashboard**.
+1. **Dashboards** → **New page**, then what the page is about: **A set of devices**, or [**Any device**](#a-page-for-any-device).
 2. Give it a name (unique, up to 80 characters), an optional description, and a refresh interval (15 s to 1 h; 60 s by default).
-3. Add widgets: choose the kind under **Add a widget** and select **Add**. Give each a title; move widgets up and down, or remove them.
-4. **Save**. The editor lists what is missing before it lets you save, for example a pinned widget without interfaces or a selection without a filter.
+3. Under **Add a section**, choose a kind. The section appears at once, with its controls above what it shows. The preview follows your typing.
+4. **Save**, in the bar at the foot. The bar lists what is still missing, for example stacked bands without a circuit.
 
-To change a page, open it and select **Edit**. **Delete dashboard** in the editor removes it after a confirmation; kiosk displays showing it say so at their next refresh.
+To change a page, open it and select **Edit page**. The editor is the page itself:
+
+| To | Do |
+|---|---|
+| Move a section | Drag its handle ⠿, press the arrow keys on the handle, or use ↑ and ↓ |
+| Choose a drawing, the width, the height, the collector | The boxes above the section |
+| Copy a section | **Copy**; the copy stands right after it |
+| Take a section off | **Remove**. **Undo** stands in its place until you save |
+| Choose devices | Type in **Add devices**; [below](#which-devices) |
+| Choose circuits for stacked bands | Type in **Add a circuit**, or take the WAN circuits of a site |
+
+Leaving the editor with something unsaved asks first. **Delete page** removes the page after a confirmation; kiosk displays showing it say so at their next refresh.
 
 Every create, change, and delete is recorded in the audit log with the person's name (SEC-018). The log says who changed a page and when, not what it held before. To keep a page as it is, copy it first.
 
 ## Copying a page
 
-A copy is a new page. The first one never changes.
+A copy is a new page. The first one never changes, and nothing is stored before you save the copy.
 
-- **A custom page:** read its definition with `GET /api/v1/dashboards/{uuid}`, give it another name, and `POST` it.
-- **A standard page:** `GET /api/v1/dashboards/templates/overview`, `/device`, or `/site?site=<uuid>` answers the body to `POST`. It has every section of that page, and a name that is free, such as "Overview, copy".
+- **A custom page:** open it and select **Copy page**.
+- **The page of a device:** select **Copy to a custom page** at its foot.
+- **The overview, or the page of a site:** **Dashboards** → **Start from a standard page**.
+
+A copy of a standard page has every section of that page. In the API, `GET /api/v1/dashboards/templates/overview`, `/device`, or `/site?site=<uuid>` answers the body to `POST`, with a name that is free, such as "Overview, copy". For a custom page, read its definition with `GET /api/v1/dashboards/{uuid}` and `POST` it under another name.
 
 ## A page for any device
 
-A page is about a **set** of devices, or about **any device**. A page for any device is made once, and opened for one device by its address: `/view?device=<uuid>`. The answer names the device before it and the device after it, in the order of their names.
+A page is about a **set** of devices, or about **any device**. A page for any device is made once, and opened for one device by its address: `/dashboards/<uuid>?device=<uuid>`. Choose the device at the top of the page. **Previous** and **Next** go through the devices in the order of their names. The page of each device links to every such page, on the line **Custom pages**.
 
 Sections about one device, such as its key figures and its ping, need such a page. The sections with interfaces then show those of the page's device.
 
 ## Pinning an interface from its page
 
-An interface's page has **Pin** for admins. It opens **Pin to dashboard**. Choose a dashboard and select **Pin** there: the interface joins the first pinned-interfaces widget with room, or a new one at the end. If someone saved that dashboard at the same moment, the page says so; pin it again.
+An interface's page has **Pin** for operators and admins. It opens **Pin to dashboard**. Choose a dashboard and select **Pin** there: the interface joins the first section of pinned interfaces with room, or a new one at the end. If someone saved that dashboard at the same moment, the page says so; pin it again.
 
 ## Sections
 
@@ -97,6 +115,37 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 
 A selection that matches more than it shows says "Showing 25 of 140; 115 more not shown". In `interface_selection`, a tag matches an interface tagged with it or on a device tagged with it, as on the interfaces page.
 
+**Half the width.** A table in half the width leaves out some columns, such as the capacity, so that nothing scrolls sideways on a laptop. In the full width it has them all.
+
+## Plots of devices
+
+Every plot shows the delay as the median of the last three polls, against the usual delay: the median of 14 days ([E.60](../../tool-blueprint.md#e60-latency-against-usual-sites-at-a-glance-and-our-order-of-devices)). Point at a mark, or go to it with Tab and the arrow keys, and its values stand beside it. Enter opens the device. **As a table** under a plot has the same facts for each device and collector.
+
+| Drawing | Read it so |
+|---|---|
+| Radar | Distance from the centre is the delay. The angle is only the place in the list: region, site, name. |
+| Latency map | The same, with one mark for each site, its best and worst two devices, or all. No coordinates are needed. **Only the site** turns it to one site, with every device of it. "Mesa 2/47" means that 2 of the 47 devices of Mesa need attention. |
+| Against usual | Delay now over usual delay. The pale band is usual. Only devices that are far from it, or give no answer, are drawn. |
+| Delay and loss | Loss upward. The bottom quarter is for devices that lose nothing but are slow or shaky: there the height is how many times the usual. A square around a mark means jitter. |
+| Ranked bars, ranked columns | The highest delay first. The thick mark is the usual delay, the thin line goes from the lowest to the highest of 24 hours. Amber with ▲ is far from usual. |
+| Dots on lines | A line for each device, with a mark for each collector |
+| Squares | The state of each device, by site |
+| Table with strips | State, delay and loss, with the ping over the time range as a strip |
+
+**The two scatter plots draw at most 40 devices, those that stand out.** A line under them says how many are within their usual, and how many have no reading. **Draw them too** adds the others.
+
+**A device that gives no answer has a cross** at the edge, and never a delay. The shapes differ, so a plot reads without its colours: a circle and a diamond for the two collectors, a triangle for degraded, a cross for no answer, a dashed ring for maintenance or no reading.
+
+**A shadow** leads from the usual delay, a dashed ring, to the delay now. **Trail** shows the path of the last 5 hours instead. An admin sets which moves count and how many devices get a shadow, on the **Admin** page under **Plots of latency**: large moves only (the default), 10 ms and more, or 5 ms and more; 5, 12 (the default) or all.
+
+## Graphs of ping and circuits
+
+**The ping graph** has the delay with its spread, the jitter on the same scale, and the loss on a foot of its own. Each collector has a graph of its own.
+
+**A graph for each site** can show the use of the site's WAN circuits under its ping. A loss that comes when a circuit is full then stands right above the peak.
+
+**Stacked bands** put up to four circuits on each other, the first at the bottom. Where one of them was not measured there is a gap, because a sum without it would read as less traffic. A circuit without any reading in the window is left out, and a line says so. The table has the volume of each circuit inbound, outbound and together, its share, and the time that was not measured. **Three graphs** share one scale.
+
 ## Which devices
 
 A selection is a list of terms. Each term names a device, a site, a region (with every region inside it), an organization, a tag, a group, a kind of device, or a name pattern. Each adds devices, or takes them out (`without`).
@@ -110,7 +159,7 @@ A selection is a list of terms. Each term names a device, a site, a region (with
 
 **A kind** is the type of the model that vakr recognizes in the model catalog, such as `router`. Where vakr recognizes none, it is the type that hirdir gives. A device with neither has the kind `Kind not known`; vakr does not guess from the name.
 
-`GET /api/v1/dashboards/choices?q=mesa` finds the terms that fit a text, each with the number of devices that it covers.
+In the editor, type a part of a name in **Add devices**: groups, sites, kinds and devices that fit come up, each with the number of devices that it covers. A text with `*` or `?` is a pattern. Select **with** on a term to turn it to **without**. The number beside the box counts the devices of the whole selection. `GET /api/v1/dashboards/choices?q=mesa` finds the same terms.
 
 ## Which interfaces
 
@@ -133,9 +182,11 @@ Sections with a collector take `both`, or the name of a position such as `east`.
 - **Two give data:** `both` shows each one apart. vakr never joins two collectors into one line or one sum. Traffic is counted by each collector, so the traffic sections show one position at a time.
 - **The chosen one is silent:** the section shows the other one, and a note says so.
 
+With two, each section has **East**, **West** and **Both** beside its title (the names are those of your positions). A radar for both has two marks for a device with a line between them, and a map for both is two maps in which a site has the same place.
+
 ## When someone else changed it
 
-The editor saves against the version it opened. If another person saved the page in between, saving is refused with "Someone changed this dashboard since you opened it" and **Reload the dashboard** opens their version; apply your change again. Nothing is overwritten silently.
+The editor saves against the version it opened. If another person saved the page in between, saving is refused: "Someone changed this page since you opened it". What you typed is still there. **Save mine as a new page** keeps both. **Reload the page** shows their version and drops yours.
 
 ## On a kiosk display
 
@@ -146,6 +197,8 @@ In a rotation, a custom page is `dashboard:<uuid>`:
 ```text
 /kiosk/rotate?pages=overview,dashboard:0190a3c4-0000-7000-8000-000000000001,wan&every=60
 ```
+
+A page for any device needs its device: `/kiosk/dashboard/<uuid>?device=<device uuid>`, and in a rotation `dashboard:<uuid>@<device uuid>`. Open the page for that device, and it shows the whole address. The wall shows the last 24 hours, without the slider and the choices.
 
 The rotation names it by its name ("next: Core uplinks in 40 s") and reads it a few seconds before its turn, like the built-in ones. If the page is deleted, the display says so in full instead of skipping it.
 
@@ -205,11 +258,17 @@ Stored pages keep the schema version that wrote them. A later release that chang
 | The whole page as JSON, when you save it | 64 KiB (`api.max_body_bytes`) |
 | Refresh | 15 s to 1 h |
 | Graph cards of pinned interfaces, on a page | 12, for the first live pinned interfaces |
+| Requests for graphs and plots at one time | 4 |
+| Devices of a scatter plot | 40, the worst first |
+| Volume of stacked bands | windows of at most 90 days |
 
-These are the bounds of Appendix E.31 and [E.61](../../tool-blueprint.md#e61-custom-pages).
+These are the bounds of Appendix E.31, [E.61](../../tool-blueprint.md#e61-custom-pages) and [E.63](../../tool-blueprint.md#e63-custom-pages-the-drawing-the-editor-and-the-plots).
+
+A page with the ping and the WAN circuits of 86 sites asks 4 times for graphs before you scroll, and holds at most 28 of its 172 graphs in memory (measured on 2026-12-24).
 
 ## Not in this release
 
+- **A whole page on paper.** Printing has the graphs that are near the window; the others have not been read.
 - **Pages from a file.** Every page is managed through the web UI or the API. `/etc/vakr/dashboards.toml` comes later; each page already records who manages it, so file-managed ones will not need a migration.
 - **Public pages.** Publishing a page for anonymous viewers is deferred.
 - **A dashboard command.** There is no `vakr dashboard` command; use the web UI, or the API over the local socket as root or a member of `vakr` or `vakr-admin`.

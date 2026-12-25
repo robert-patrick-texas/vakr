@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+import type uPlot from 'uplot';
 import { describe, expect, it } from 'vitest';
 import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
 import { byteSize, unmeasured } from '#lib/format/volume.ts';
 import { isMeasured, rateUnit, stackOf } from './bands.ts';
-import { delayRange, delayWords, lossRange, pingData } from './ping-graph.ts';
+import { delayRange, delayWords, lossRange, pingData, pingOptions } from './ping-graph.ts';
 import { epoch } from './series.ts';
+import type { Palette } from './uplot-options.ts';
 import { useGraph } from './use-graph.ts';
 
 const MS = { base: 'us', display: 'ms', divisor: 1000 };
@@ -67,6 +69,19 @@ describe('the ping graph (E.63 #21)', () => {
 		expect(data.loss).toEqual([0, null, 40]);
 		expect(delayWords(data, 0, 'ms')).toBe('2.00 ms, 1.50 to 2.50');
 		expect(delayWords(data, 1, 'ms')).toBe('—');
+	});
+	it('leaves the spread out of the numbers beside a narrow graph, so they keep to one line', () => {
+		const hues = {
+			delay: ['#111111', '#222222'],
+			muted: '#333333',
+			grid: '#444444',
+			loss: '#555555'
+		};
+		const options = pingOptions({ position, data: pingData(position, MS), rtt: MS, zone: 'UTC',
+			palette: hues as unknown as Palette, height: 110, span: [T(0), T(10)], right: 10 }); // prettier-ignore
+		const value = options.series[1]?.value as (u: uPlot, v: number, s: number, i: number) => string;
+		const beside = (width: number) => value({ width } as uPlot, 2, 1, 0);
+		expect([beside(620), beside(900)]).toEqual(['2.00 ms', '2.00 ms, 1.50 to 2.50']);
 	});
 	it('takes the spread from the single probes where the answer has them', () => {
 		const probes = [

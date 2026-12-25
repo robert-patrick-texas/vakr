@@ -55,3 +55,12 @@ export function setFrame(read: () => PageFrame): void {
 export function frameOf(): () => PageFrame {
 	return getContext<() => PageFrame>(KEY);
 }
+
+/**
+ * Tell whether the calling component stands on a custom page.
+ *
+ * @returns False on every other page.
+ */
+export function onCustomPage(): boolean {
+	return getContext<unknown>(KEY) !== undefined;
+}

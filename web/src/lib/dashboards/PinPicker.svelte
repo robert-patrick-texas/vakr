@@ -4,7 +4,7 @@ The pinned interfaces of one widget in the dashboard editor: find, add, order, r
 
 Interfaces are found with the global search (bounded, 12.1) and added in
 the order the admin wants them shown, at most `LIMITS.pinned` (E.31). Each
-has a Place box: a number moves it to that place when the admin presses
+has a Place box: a number moves it to that place when the person presses
 Enter or leaves the box, and the arrows move it one place. Saving the
 dashboard stores the list in the order shown (E.49 #17).
 Pinned interfaces are named from `names` (filled from the dashboard's view

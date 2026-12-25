@@ -12,6 +12,7 @@ Example: `<PlotSection {view} number={3} />`
 	import LatencyPlot from '#lib/plots/LatencyPlot.svelte';
 	import Squares from '#lib/plots/Squares.svelte';
 	import Strips from '#lib/plots/Strips.svelte';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import SectionPager from './SectionPager.svelte';
 	import { SectionChoice } from './section-choice.svelte.ts';
@@ -26,6 +27,7 @@ Example: `<PlotSection {view} number={3} />`
 	const { view, number }: Props = $props();
 	/** Lines of a table with strips that are read at one time: two requests (E.60 #10). */
 	const LINES = 24;
+	const kiosk = inKiosk();
 	const choice = new SectionChoice(
 		() => view,
 		() => number
@@ -63,16 +65,18 @@ Example: `<PlotSection {view} number={3} />`
 				<span class="muted">
 					{start + 1} to {Math.min(start + LINES, devices.length)} of {devices.length}
 				</span>
-				<button type="button" disabled={start === 0} onclick={() => (start -= LINES)}>
-					Previous
-				</button>
-				<button
-					type="button"
-					disabled={start + LINES >= devices.length}
-					onclick={() => (start += LINES)}
-				>
-					Next
-				</button>
+				{#if !kiosk}
+					<button type="button" disabled={start === 0} onclick={() => (start -= LINES)}>
+						Previous
+					</button>
+					<button
+						type="button"
+						disabled={start + LINES >= devices.length}
+						onclick={() => (start += LINES)}
+					>
+						Next
+					</button>
+				{/if}
 			</div>
 		{/if}
 	{:else}

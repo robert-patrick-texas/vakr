@@ -215,6 +215,17 @@ describe('names beside marks', () => {
 		];
 		expect(placeLabels(labels, 300).map((l) => l.key)).toEqual(['a', 'c']);
 	});
+	it('puts a name at the other side of its mark, where it would cover another mark', () => {
+		const marks = [
+			{ row: device('a'), x: 200, y: 100, named: true },
+			{ row: device('b'), x: 220, y: 100, named: false }
+		];
+		const put = () => nameMarks(marks, 600, 11);
+		expect(put()).toMatchObject([{ key: 'a', x: 189, y: 104, anchor: 'end' }]);
+		// With a mark at that side too, it stands over its own.
+		marks.push({ row: device('c'), x: 180, y: 100, named: false });
+		expect(put()).toMatchObject([{ key: 'a', x: 200, y: 90, anchor: 'middle' }]);
+	});
 	it('has one name for marks that cover each other, and says how many more there are', () => {
 		const marks = ['a', 'b', 'c'].map((n) => ({ row: device(n), x: 100, y: 100, named: true }));
 		expect(nameMarks(marks, 600, 11).map((l) => l.text)).toEqual(['a and 2 more']);

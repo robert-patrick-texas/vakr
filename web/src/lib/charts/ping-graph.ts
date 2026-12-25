@@ -40,6 +40,11 @@ export interface PingData {
 /** Height of the foot that has the loss, and the space over it, in CSS pixels. */
 const FOOT = 22;
 const SPACE = 8;
+/**
+ * Width of a graph, in CSS pixels, from which the numbers beside its name have the spread. In a
+ * narrower one they would take a second line; the band and the slider's words have it there.
+ */
+const ROOM_FOR_SPREAD = 700;
 /** What the time axis and the edge at the top take of a graph's height. */
 const AROUND = 36;
 
@@ -178,7 +183,10 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 			stroke: delay,
 			width: 2,
 			spanGaps: false,
-			value: (_u, _v, _s, i) => (i === null ? '—' : delayWords(data, i, rtt.display))
+			value: (u, v, _s, i) =>
+				i === null || u.width < ROOM_FOR_SPREAD
+					? formatValue(v, rtt.display)
+					: delayWords(data, i, rtt.display)
 		},
 		{ ...edge, label: 'Lowest' },
 		{ ...edge, label: 'Highest' },

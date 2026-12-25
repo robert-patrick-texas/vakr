@@ -72,10 +72,12 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 				x: m.x + (left ? -10 : 10),
 				y: m.y + 4,
 				text: s.row.name,
-				anchor: left ? 'end' : 'start'
+				anchor: left ? 'end' : 'start',
+				at: m.x
 			};
 		});
-		return placeLabels(texts, size);
+		const marks = spots.flatMap((s) => s.marks.map((m): [number, number] => [m.x, m.y]));
+		return placeLabels(texts, size, marks);
 	});
 </script>
 

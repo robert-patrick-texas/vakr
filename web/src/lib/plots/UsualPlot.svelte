@@ -26,7 +26,7 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 	}
 
 	const { rows, who, order, moves }: Props = $props();
-	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 400, 56, 22, 26, 34];
+	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 400, 56, 30, 26, 34];
 	const scale = $derived(
 		delayScale(
 			rows.flatMap((r) => views(r, who).flatMap((p) => [placed(p) ?? 0, p.usual_delay_ms ?? 0]))

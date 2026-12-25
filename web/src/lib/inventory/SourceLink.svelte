@@ -9,6 +9,7 @@ Example: `<SourceLink kind="site" hid={site.hid}>Open it in hirdir</SourceLink>`
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import { sourceHref } from './source.ts';
 
 	interface Props {
@@ -19,7 +20,9 @@ Example: `<SourceLink kind="site" hid={site.hid}>Open it in hirdir</SourceLink>`
 	}
 
 	const { kind, hid, children }: Props = $props();
-	const href = $derived(sourceHref(kind, hid));
+	/** On a wall display no link leads away (UI-013). */
+	const kiosk = inKiosk();
+	const href = $derived(kiosk ? null : sourceHref(kind, hid));
 </script>
 
 {#if href}<a {href} rel="noreferrer">{@render children()}</a>{/if}

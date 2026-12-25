@@ -44,8 +44,8 @@ The overview shows the devices in trouble by name or every site as squares, each
 - **A wall display has fewer columns** (UI-013, Appendix E.59 decision 13), because nobody can scroll it. The pages have them all.
 - **The state "Latency" now reads "High latency"** (Appendix E.59 decision 5) in the web UI, `vakr status` and `vakr tui`. In those two commands the column Adm/Oper is now State, with new columns for how long a port is down and for its last traffic.
 - **"Polls with loss" counts polls** (RET-008, Appendix E.56 decision 14). It counted the steps of the graph, and one step can hold many polls.
-- **Lists of many devices answer much faster** (STATE-001, Appendix E.60 decision 18). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.8 s now. With 100 devices it is a little faster too.
-- **A dashboard with many sections answers within its time** (DASH-010, Appendix E.61 decisions 13 and 16). One answer reads each device once, where each section read them again. With a full day of data, the largest dashboard took 2.2 s, and takes about 0.6 s now.
+- **Lists of many devices answer much faster** (STATE-001, UI-008, Appendix E.60 decision 18, Appendix E.61 decisions 22 to 24). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.6 s now. The overview, the site summaries and the latency view take 1 s or less there. With 100 devices the overview takes 0.2 s, and the device list a few hundredths of a second. `vakr-api` uses about 5 MB more memory for it, and at most 20 MB.
+- **A dashboard with many sections answers within its time** (DASH-010, Appendix E.61 decisions 13 and 16). One answer reads each device once, where each section read them again. With a full day of data, the largest dashboard took 2.2 s, and takes about 0.4 s now.
 
 ### Fixed
 

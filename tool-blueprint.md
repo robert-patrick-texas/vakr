@@ -4436,7 +4436,7 @@ Decisions taken with the M4 query services:
 7. **Gap points and markers.** A native gap point sits one interval after the earlier sample. Quality flags become merged marker stretches: restart, discontinuity, baseline, partial, collector, over capacity, and gap. The stretch before the first point and the stretch after the last point are gaps when they are longer than the threshold.
 8. **Loss in buckets.** Rollup buckets compute loss from summed probe counts (RET-008). Native buckets average per-poll loss percentages, which is equal to counted loss when every poll sent the same number of probes. That holds at the E.9 default of 5; a mixed probe count would need a probe-count series.
 9. **Smoke.** Every probe is shown for windows of at most 1,200 polls. Longer windows show the band between the lowest and highest per-poll median in each bucket. Re-bucketed rollups do not show their p95, because the p95 values of different buckets cannot be combined.
-10. **Inventory index.** Search, lists, and rankings read a bounded in-memory index of the inventory, reused until `change_counter()` moves; collectors are reread every time. At MVP scale this meets 12.9 without a storage-side search port. A port is the enterprise-scale follow-up.
+10. **Inventory index.** Search, lists, and rankings read a bounded in-memory index of the inventory, reused until `change_counter()` moves; collectors are reread every time. E.61 #22 brings it up to date with the changed interfaces alone, and gives the device list the same copy. At MVP scale this meets 12.9 without a storage-side search port. A port is the enterprise-scale follow-up.
 11. **Overview events.** Restarts come from the status snapshot: management-agent restarts within `status.recent_restart_window`. Identity reviews come from the review repository. Telemetry-loss incidents come from a reader the caller injects. Manual rediscoveries are admin operations (E.32): the feed lists those requested in the last 24 hours, newest first, with their outcome. Scheduled rediscoveries are not recorded as events; each device shows its discovery age.
 12. **Browsing by carrier.** `browse(DeviceScope(carrier=...))` lists devices that have at least one interface of that carrier.
 13. **Filtering by region** (META-014). A region stands for the sites in it and in every region inside it. An interface's region is that of its own site, else its device's. The lists of sites, devices, interfaces and WAN circuits, both rankings, their export, and dashboard widgets take a region. With a site as well, both must match. An unknown region gives an empty list, as an unknown site does. Each request works out the set of sites once, from the index of decision 10, and then tests each row against that set. A loop in damaged data ends, because the walk visits a region once. At 1,000 regions, 10,000 sites and 1,600 interfaces the filter adds about 2 ms to a request.
@@ -6341,7 +6341,7 @@ This round gives the pages of many sites their data: which devices are far from 
 15. **`GET /api/v1/site-summaries` gives every site in use in one answer:** its devices by state and by kind, and those in trouble. Every device is judged once, as for the device list. A site without devices is there with zeros. The devices without a site are the last entry.
 16. **Trouble is the Attention bucket** (7.7), and a site lists at most 12 of its devices by name, in the order of the device list, with the whole count. The counts by kind say the rest, such as "171 switches down".
 17. **Kind is the type of the model** that vakr recognizes from the catalog (E.47), such as `switch`. Where vakr recognizes none, it is the type that hirdir gives the device, which comes from the same catalog. Without either it is "Kind not known". vakr never guesses it from a name.
-18. **The reads are bounded:** one read of the inventory, one of the current states for each collector, one of the hardware for each 1,000 devices, and one of "since when" for the devices that are listed by name. **The current states of all devices are one read** (STATE-001, `all_device_states`), which every list shares: the device list, the overview, the sites, the latency, the custom pages (E.61 #13) and the Health page. The newest results are in staging, which is ordered by time. So each kind of result is read there once, newest first, until every device that has one there is found. The day tables are asked only for the devices still missing. One look for each device went back over the results of all the others, and its time grew with the square of the number of devices. A page of named devices still looks for each of them alone. Measured on 2026-12-24 with two collectors and 17 minutes of results in staging: at 2,600 devices that read took 0.4 s and was 6 s before, the site summaries take 0.9 s, the latency 0.9 s, the device list 0.8 s, and 10 named devices 0.12 s. At 100 devices the read took 16 ms and was 50 ms before.
+18. **The reads are bounded:** the copy of the inventory that the process holds (E.61 #22), one read of the current states for each collector, one of the hardware for each 1,000 devices that were read anew since the last answer (E.61 #23), and one of "since when" for the devices that are listed by name. **The current states of all devices are one read** (STATE-001, `all_device_states`), which every list shares: the device list, the overview, the sites, the latency, the custom pages (E.61 #13) and the Health page. The newest results are in staging, which is ordered by time. So each kind of result is read there once, newest first, until every device that has one there is found. The day tables are asked only for the devices still missing. One look for each device went back over the results of all the others, and its time grew with the square of the number of devices. A page of named devices still looks for each of them alone. Measured on 2026-12-24 with two collectors and 17 minutes of results in staging: at 2,600 devices that read took 0.4 s and was 6 s before, the site summaries take 0.9 s, the latency 0.9 s, the device list 0.8 s, and 10 named devices 0.12 s. At 100 devices the read took 16 ms and was 50 ms before.
 
 **The display settings** (#19; SEC-006, SEC-018).
 
@@ -6356,7 +6356,7 @@ This round gives the pages of many sites their data: which devices are far from 
 
 ### E.61 Custom pages
 
-This round lets operators make pages from every section of the standard pages (ADR-041). The decisions: the record (#1 to #6), which devices, interfaces and collector (#7 to #12), the answer of a page (#13 to #16), and rights, copies, the editor's helpers and the list (#17 to #21). It adds no option and no migration of its own; it ships with the metadata migration of E.60 (#21). The words "dashboard" and "widget" stay in the API and the code; the pages say "page" and "section".
+This round lets operators make pages from every section of the standard pages (ADR-041). The decisions: the record (#1 to #6), which devices, interfaces and collector (#7 to #12), the answer of a page (#13 to #16), rights, copies, the editor's helpers and the list (#17 to #21), and large networks (#22 to #24), which every list gains from. It adds no option and no migration of its own; it ships with the metadata migration of E.60 (#21). The words "dashboard" and "widget" stay in the API and the code; the pages say "page" and "section".
 
 | Setting or bound | Value | Why |
 |---|---|---|
@@ -6377,6 +6377,10 @@ This round lets operators make pages from every section of the standard pages (A
 | Choices that the editor's search gives | 20 | 1 to 50 (#20) |
 | What the next page of a section may pass over | 0 to 20,000 | Every interface that one index holds (E.29) (#13) |
 | The body that saves a page | `api.max_body_bytes`, 64 KiB | A larger one is 413 (SEC-019). A page with the most of everything does not fit; one with 24 sections of 10 terms each takes about 23 KiB |
+| The inventory that a process holds | E.29's 5,000 devices and 20,000 interfaces, one copy | The bounds of one list (#22) |
+| Devices whose recognized hardware a process holds | 5,000 (E.29) | About 1.5 KB each (#23) |
+| Names whose sort key is held (`_KEPT` in `logic/natural.py`) | 16,384, the ones asked for last | More than the device names and port names of the largest inventory; 7 MB when full (#24) |
+| Addresses whose family is held, and sets of speeds whose capacity is held | 16,384 and 4,096 | Two addresses for each device, with room; thousands of ports share a few speeds. 2 MB each when full (#24) |
 
 **The record** (#1 to #6; UI-004, DASH-007, DASH-010; amends E.31 #17).
 
@@ -6403,24 +6407,23 @@ This round lets operators make pages from every section of the standard pages (A
 15. **The answer says which collectors give data,** with the reason for one that does not, by the rule of E.60 #7: a collector gives data while it has a fresh ping result of at least one device.
 16. **What the first view may ask:** one `view`; then, for the graphs in sight alone, one request for the ping of up to 24 devices (E.60 #10) and two for the traffic of up to 12 interfaces each (E.52 #18), on one time grid (E.60 #11). Stacked bands also ask for the volume (E.60 #13). No more than four requests run at one time. A graph out of sight neither asks nor refreshes. So a page with two graphs for each of 86 sites costs at first what a page of a few graphs costs.
 
-The limits come from a measurement on 2026-12-24, on the development host while other work ran on it: 100 devices at 86 sites, 1,600 interfaces, two collectors, one full day of data, SQLite for both stores. The answer was worked out and encoded ten times; the budget of 12.9 is 2 s.
+The limits come from a measurement on 2026-12-24, on the development host while other work ran on it, with two collectors, 86 sites, and SQLite for both stores. The MVP network has 100 devices, 1,600 interfaces and one full day of data. The large one has 2,600 devices, 18,200 interfaces and 17 minutes of data. Each answer was worked out and encoded five to nine times; these are the medians, and the budget of 12.9 is 2 s. "Before" is the same page on the same data without #22 to #24, in the same hour. `tests/performance/sqlite_telemetry/bench_pages.py` measures them again.
 
-| Page or read | Median | Slowest | Size |
-|---|---|---|---|
-| 24 sections: 22 tables of 52 rows and 2 rankings, the most work found | 788 ms | 922 ms | 1,958 KiB |
-| 24 sections: 1,200 rows and 2 rankings | 662 ms | 724 ms | 2,121 KiB |
-| 12 widgets of before: 10 with 100 rows, and 2 rankings | 594 ms | 668 ms | 1,712 KiB |
-| 24 lists of 50 devices | 403 ms | 535 ms | 2,927 KiB |
-| 24 plots, each with 40 kinds of device | 166 ms | 248 ms | 25 KiB |
-| Copy of the overview | 359 ms | 387 ms | 128 KiB |
-| Copy of a site, copy of the device page | 153 ms, 157 ms | 242 ms, 177 ms | 11 KiB, 40 KiB |
-| Ping and WAN circuits of 24 sites, in one section | 339 ms | 406 ms | 198 KiB |
-| The same for all 86 sites | 533 ms | 653 ms | 584 KiB |
-| The ping of one device, 24 h at 300 points, both collectors | 37 ms | 39 ms | |
-| The ping of 24 devices, one after another | 411 ms | 544 ms | |
-| The traffic of 12 interfaces, 24 h at 120 points | 65 ms | 110 ms | |
+| Page | 100 devices | Its size | 2,600 devices | Before |
+|---|---|---|---|---|
+| 24 sections: 1,200 rows and 2 rankings, the most work found | 463 ms | 2,224 KiB | 1.8 s | 3.1 s |
+| 24 sections: 22 tables of 52 rows and 2 rankings | 415 ms | 2,060 KiB | 2.4 s | 3.5 s |
+| 12 widgets of before: 10 with 100 rows, and 2 rankings | 391 ms | 1,801 KiB | 1.2 s | 2.8 s |
+| 24 lists of 50 devices | 239 ms | 2,972 KiB | 0.8 s | 1.6 s |
+| 24 plots of latency: seven drawings, for both collectors and for each alone | 55 ms | 377 KiB | 1.3 s | 2.1 s |
+| 24 plots, each with 40 kinds of device | 26 ms | 28 KiB | 0.8 s | 3.0 s |
+| One plot of latency | 27 ms | 17 KiB | 0.7 s | 1.6 s |
+| Copy of the overview | 235 ms | 134 KiB | 0.9 s | 2.5 s |
+| Copy of a site, copy of the device page | 25 ms, 24 ms | 8 KiB, 42 KiB | 0.8 s, 0.5 s | 1.8 s, 1.4 s |
+| Ping and WAN circuits of 24 sites, in one section | 67 ms | 156 KiB | 0.7 s | 1.7 s |
+| The same for all 86 sites | 198 ms | 555 KiB | 0.8 s | 1.7 s |
 
-Three pages were over the budget while each section read for itself: the 12 widgets of before took 2.2 s, the 24 lists of devices 2.5 s, and the 24 plots with 40 kinds 9.1 s. `tests/performance/sqlite_telemetry/test_page_budget.py` holds the five heaviest pages to the 2 s on 16 minutes of data. Not measured: the browser with 240 graphs. At ten times the size (1,000 devices, 16,000 interfaces), plots, counts and site graphs took 1.1 to 1.3 s, and the fullest page 5.8 s.
+**At MVP scale every page is within the budget.** `test_page_budget.py` holds the six heaviest to it on 16 minutes of data. Three pages were over it while each section read for itself: the 12 widgets of before took 2.2 s, the 24 lists 2.5 s, and the 24 plots with 40 kinds 9.1 s. **With 2,600 devices** one page is over it, the one with 22 tables of interfaces: each table chooses its rows from every interface and sorts them. That scale is beyond the MVP (4.1); #22 to #24 say what it takes. Not measured: the browser with 240 graphs.
 
 **Rights, copies and the editor's helpers** (#17 to #20; SEC-006, SEC-018, META-008; replaces "admin" in E.31 #17).
 
@@ -6429,6 +6432,29 @@ Three pages were over the budget while each section read for itself: the 12 widg
 19. **A template has every section of its page.** So `head`, `graph_numbers`, `hardware`, `discovery` and `site_facts` are kinds too, and the template of a device has a second table for the Ignored interfaces. A test holds each template to the list of its own page. A template of the overview has the devices in trouble by name and the squares of all, because that page has both views.
 20. **Two helpers for the editor.** `GET /dashboards/choices?q=` finds the terms that fit a text, each with its name and the number of devices that it covers. `POST /dashboards/preview` works out a page that is not saved, with the same checks and the same answer as `view`. It stores nothing, so it is not audited.
 21. **A page that this release cannot read hides no other** (DASH-007). A newer release may have saved it, or the row may be damaged. The list names it with `problem`, the reason, and without a count of sections. Reading it alone, changing it and deleting it fail as before. Releases before this one fail the whole list. They never meet a page of schema 4 all the same: this release ships with metadata migration 0024 (E.60). An older peer refuses the whole copy until it is updated (E.13), and an older release refuses the database.
+
+**Large networks** (#22 to #24; STATE-001, UI-008, DASH-010, invariant 1; amends E.28 #10 and E.60 #18). The owner's network has several sites with hundreds of devices each, many with dozens, and many small ones. So a few thousand devices must feel quick, beyond the MVP's 100. No answer changes: what follows only saves work that gave the same result.
+
+22. **One copy of the inventory serves every answer that judges devices.** The device list, the overview, the sites, the latency and the pages read every interface of the network for each answer, only to count them for one column. A process already held those records for its search and its interface lists (E.28 #10). Now all of them use that copy (`IndexCache.inventory`), with the counts beside it. **The store says when the copy is out of date.** Each answer asks for a stamp: the change counter, and a second number that changes when a demoted primary's resync puts other records in place of its own (MPOS-003), because two edits made apart can have the same version. When the stamp moved, the devices and the places are read again, but only the interfaces whose version moved are decoded. A port that goes up or down moves the counter, so in a large network that happens all the time. The store adds up the counts itself, over all that E.29 lets it count, so they are the same as before when there are more interfaces than the copy holds. Collectors and our order of devices are read for each answer, because no stamp covers them. A version that someone changes by hand in the file is not seen; nothing in vakr writes a record without moving its version.
+23. **What is recognized of a device is worked out once for each read of it.** The hardware columns, the filter by model and the kinds come from some dozens of stored values for each device. `HardwareMemory` keeps the result: the four cells, the key and the type of the model. Its stamp is the time and the outcome of the last read of each of the device's sets, asked for with every answer. A new read replaces a set whole, in one transaction, so it always has a new time. A new catalog clears the memory (E.49 #4).
+24. **A ranking compares names only between equal scores.** It built the reference and the sort key of every interface, to show ten. Now it scores all of them and names those that can be among the first. A name's sort key, an address's family and the capacity of a set of speeds are kept in small bounded memories, because one answer asks for the same ones thousands of times.
+
+| The answer | 100 devices, before | Now | 2,600 devices, before | Now | Now, just after a change |
+|---|---|---|---|---|---|
+| The overview | 263 ms | 164 ms | 2.5 s | 1.0 s | 1.1 s |
+| The copy of the overview, as a page | 330 ms | 236 ms | 2.2 s | 0.9 s | 1.0 s |
+| The device list, 50 rows | 95 ms | 26 ms | 1.4 s | 0.6 s | 0.7 s |
+| The device list, 500 rows | 104 ms | 36 ms | 1.7 s | 0.6 s | 0.9 s |
+| The devices of one site | 73 ms | 17 ms | 1.3 s | 0.7 s | 0.8 s |
+| The copy of a site's page | 86 ms | 26 ms | 1.5 s | 0.7 s | 1.0 s |
+| The site summaries | 44 ms | 23 ms | 2.2 s | 0.7 s | 0.8 s |
+| Latency against usual, 50 rows | 82 ms | 73 ms | 1.0 s | 0.9 s | 0.9 s |
+
+"Just after a change" is the first answer after one port got a new comment; before, the overview took 3.2 s then, and the site summaries 3.4 s. `bench_views.py` measures these. The first answer after `vakr-api` starts fills the copies: 1.3 s for the device list, 2.4 s for the overview and 2.6 s for the site summaries. What is left, about 0.45 s of each answer, reads the newest results of every device at each collector and judges them.
+
+**The memory it costs.** The copy of the inventory was there before: 30 MB for these 18,200 interfaces. New are the counts (0.4 MB), what is recognized of 2,600 devices (4 MB) and the kept keys (1 MB): about 5 MB. With every bound of the table above reached it is about 20 MB.
+
+**More interfaces than the copy holds.** With 30 ports for each of the 2,600 devices, 78,000 in all, the answers take as long as above (the overview 1.1 s). But vakr then holds and counts the first 20,000 (E.29). The device list says "too many interfaces to count" for the other devices, and the interface lists, the WAN circuits and the rankings lack their ports and say `truncated`. The bound is unchanged here. In a trial with a bound of 100,000, the copy took 114 MB, the first read 3.2 s, and the overview 2.2 s.
 
 ### E.63 Custom pages: the drawing, the editor and the plots
 

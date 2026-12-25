@@ -23,14 +23,10 @@ Safety:
     Adapters must map driver errors to domain errors before they cross this
     boundary, and must never hold a transaction open outside the block.
 
-``reviews`` and ``change_counter`` were added with the M3 inventory loader
-(port extension, E.26); the ``AuthRepositories`` base with M4 local
-authentication (E.12); the ``OperationRepositories`` base with M4 admin
-operations (E.32); the ``DashboardRepositories`` base with M4 custom
-dashboards (E.31); the ``RegionRepositories`` base with ADR-037 (E.41); the
-``InventoryValueRepositories`` base with ADR-038 (E.46); the
-``ModelCatalogRepositories`` base with ADR-038 phase 1b (E.47); the
-``KeywordRepositories`` base with the Keywords page (E.48).
+``reviews`` and ``change_counter`` were added with the M3 inventory loader (E.26). The
+base classes came with M4's local accounts (E.12), operations (E.32) and dashboards (E.31),
+with ADR-037's regions (E.41), with ADR-038's object sets (E.46) and model catalog (E.47),
+with the Keywords page (E.48), and with large networks, which need a copy in memory (E.61).
 
 Example:
     >>> sorted(n for n in dir(MetadataUnitOfWork) if not n.startswith("_"))[:3]
@@ -44,6 +40,7 @@ from typing import Protocol
 from vakr.ports.metadata.arrangement import ArrangementRepositories
 from vakr.ports.metadata.auth import AuthRepositories
 from vakr.ports.metadata.dashboards import DashboardRepositories
+from vakr.ports.metadata.inventory_copy import InventoryCopyRepositories
 from vakr.ports.metadata.inventory_values import InventoryValueRepositories
 from vakr.ports.metadata.keywords import KeywordRepositories
 from vakr.ports.metadata.model_catalog import ModelCatalogRepositories
@@ -71,6 +68,7 @@ class MetadataUnitOfWork(
     ModelCatalogRepositories,
     KeywordRepositories,
     ArrangementRepositories,
+    InventoryCopyRepositories,
     Protocol,
 ):
     """A transaction spanning all metadata repositories, including authentication's."""

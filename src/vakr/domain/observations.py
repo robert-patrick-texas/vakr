@@ -35,6 +35,7 @@ Example:
 import ipaddress
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from uuid import UUID
 
 from vakr.domain.checks import require_enum, require_int, require_uuid
@@ -60,7 +61,29 @@ __all__ = [
     "observation_type",
 ]
 
+_KEPT_ADDRESSES = 16_384
+"""Addresses whose family is kept: two for each device of the largest inventory (E.61 #24)."""
 _SUMMARIES = ("min_rtt_us", "avg_rtt_us", "median_rtt_us", "max_rtt_us", "jitter_us")
+
+
+@lru_cache(maxsize=_KEPT_ADDRESSES)
+def _ip_version(text: str) -> int | None:
+    """Return the family of an IP literal; the addresses asked for last are kept.
+
+    A device is polled at the same few addresses for months, and every stored result of it
+    names them.
+
+    Args:
+        text: Candidate address.
+
+    Returns:
+        int | None: 4 or 6; ``None`` for an address that is not in its canonical form.
+
+    Raises:
+        ValueError: If it is no address.
+    """
+    ip = ipaddress.ip_address(text)
+    return ip.version if str(ip) == text else None
 
 
 def _require_ip(value: object, field: str, family: AddressFamily | None) -> None:
@@ -80,11 +103,11 @@ def _require_ip(value: object, field: str, family: AddressFamily | None) -> None
     if not isinstance(value, str):
         raise ValidationError(f"{field} must be an IP address string", field=field)
     try:
-        ip = ipaddress.ip_address(value)
+        version = _ip_version(value)
     except ValueError:
         raise ValidationError(f"{field} must be an IP address", field=field) from None
     expected = None if family is None else 4 if family is AddressFamily.IPV4 else 6
-    if str(ip) != value or (expected is not None and ip.version != expected):
+    if version is None or (expected is not None and version != expected):
         raise ValidationError(f"{field} must be a canonical {family or 'IP'} literal", field=field)
 
 

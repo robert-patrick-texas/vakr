@@ -110,7 +110,11 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 
 ## Lists and search
 
-`CatalogQueries` works over a bounded in-memory index of the inventory: at most 5,000 devices, 20,000 interfaces, 10,000 sites, and 10,000 regions (E.29). It rereads the index only when `MetadataUnitOfWork.change_counter()` moves. Collectors are reread every time, because the counter does not cover them.
+`CatalogQueries` works over a bounded in-memory index of the inventory: at most 5,000 devices, 20,000 interfaces, 10,000 sites, and 10,000 regions (E.29). Collectors are reread every time, because no stamp covers them.
+
+**One copy of the inventory** (E.61 #22). `IndexCache` holds that index, and one process shares one. `IndexCache.inventory()` gives the device list, the overview, the sites, the latency and the custom pages their devices, sites and tags from the same copy, with the interface counts and the last lifecycle changes. With each answer it asks the store for a stamp (`InventoryCopyReader.stamp`). When the stamp moved, it reads the devices and the places again, and decodes only the interfaces whose version moved. The store adds up the counts itself (`interface_counts`). `tests/unit/query/test_inventory_copy.py` compares each answer with one that reads everything anew, after a long line of changes.
+
+**What is recognized of a device** (E.61 #23). `HardwareMemory` keeps each device's hardware columns, and the type and the key of its model. The stamp is the time and the outcome of the device's last reads, asked for with every answer. So a new read counts at once, and only that device's values are read again.
 
 - **Regions.** A region stands for the sites in it and in every region inside it (META-014). `CatalogIndex.sites_at(site_id, region_id)` works out those sites once for each request, and each row is then tested against that set. With both filters, both must match. An unknown region leaves nothing, and a loop in damaged data ends. Measured at 1,000 regions, 10,000 sites, and 1,600 interfaces, with 1,998 sites in the region: 1.9 ms for the sites, and 2.9 ms against 0.6 ms to choose the interfaces.
 - **Two sites of one name** (META-015). `DeviceRow.region` and `InterfaceRef.region` give the path of the site's region, such as `Americas > Central`, beside the site's name. Group by both. `CatalogIndex.site_label` writes one text, `Dallas (Americas > Central)`, for the quick filters, a widget's heading, and the context of a device in search.

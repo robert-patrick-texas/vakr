@@ -11,7 +11,7 @@ polls (E.60 #3). So a page that draws only those asks ``/latency`` for the first
 Dependencies:
     vakr.domain: The section, and the bounds of its table.
     vakr.query.delay_order, delays, standing: Latency against usual, from one judgement.
-    vakr.query.catalog_scope, interface_order, page_basis, page_devices, page_refs,
+    vakr.query.catalog_scope, interface_sorts, page_basis, page_devices, page_refs,
     section_views, site_boards.
 
 Safety:
@@ -38,7 +38,7 @@ from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.delay_order import SORTS, stand_for
 from vakr.query.delay_views import DelayCollector, DelayRow, DelaySort
 from vakr.query.delays import counts
-from vakr.query.interface_order import order_key
+from vakr.query.interface_sorts import priority_key
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
 from vakr.query.page_refs import device_ref
@@ -226,7 +226,7 @@ def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> tuple[SiteCircuit
             at[key].append(iface)
     first: dict[SiteId | None, list[InterfaceId]] = {}
     for key, lines in at.items():
-        lines.sort(key=lambda i: order_key(i, index.devices[i.device_id].name))
+        lines.sort(key=lambda i: priority_key(index, i))
         first[key] = [i.id for i in lines[:MAX_SITE_CIRCUITS]]
     every = [i for ids in first.values() for i in ids]
     read = basis.catalog.pinned(every, basis.collector_id)

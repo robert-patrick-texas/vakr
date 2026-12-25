@@ -73,6 +73,7 @@ class RegionTree:
         self._regions = {r.id: r for r in regions}
         self._children: dict[RegionId | None, list[Region]] = defaultdict(list)
         self._named: dict[tuple[RegionId | None, str], list[Region]] = defaultdict(list)
+        self._refs: dict[RegionId, RegionRef] = {}  # each is worked out once, when asked for
         for region in self._regions.values():
             self._children[region.parent_id].append(region)
             self._named[region.parent_id, fold_case(region.name)].append(region)
@@ -181,7 +182,10 @@ class RegionTree:
         region = self._regions.get(region_id) if region_id else None
         if region is None:
             return None
-        return RegionRef(region.id, region.name, join_path(self.names(region.id)))
+        if region.id not in self._refs:
+            path = join_path(self.names(region.id))
+            self._refs[region.id] = RegionRef(region.id, region.name, path)
+        return self._refs[region.id]
 
     def inside(self, region_id: RegionId) -> frozenset[RegionId]:
         """Return a region and every region inside it, at every level.

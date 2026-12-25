@@ -27,8 +27,10 @@ Safety:
 
 Example:
     >>> from datetime import UTC, datetime
+    >>> from vakr.ports.metadata import InventoryStamp
     >>> from vakr.query.catalog_index import CatalogIndex, RegionTree
-    >>> empty = CatalogIndex({}, (), {}, RegionTree(()), {}, {}, (), False, 0)
+    >>> stamp = InventoryStamp(0, 0)
+    >>> empty = CatalogIndex({}, (), {}, RegionTree(()), {}, {}, (), False, stamp)
     >>> search_index(empty, "  ", 50, datetime(2026, 1, 1, tzinfo=UTC)).hits
     ()
 """
@@ -37,8 +39,9 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from uuid import UUID
 
+from vakr.domain.catalog import Group, Tag
 from vakr.logic.natural import natural_key
-from vakr.query.catalog_index import CatalogIndex, Named
+from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import interface_ref, ref_key
 from vakr.query.catalog_views import SearchHit, SearchKind, SearchView
 from vakr.query.search_places import find_places
@@ -161,7 +164,7 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
     return [h for _, h in sorted(found)], [h for _, h in sorted(circuits)]
 
 
-def _named[R: Named](
+def _named[R: Tag | Group](
     kind: SearchKind,
     records: Iterable[R],
     needle: str,

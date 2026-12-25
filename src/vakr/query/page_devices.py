@@ -24,6 +24,7 @@ Example:
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from functools import cached_property
 from uuid import UUID
 
 from vakr.domain.device_terms import DeviceTerm, TermBy
@@ -132,8 +133,9 @@ class Selector:
         return [r for r in every if (d := devices.get(r.device_id)) is not None
                 and self.covers(d, d.site_id)]  # fmt: skip
 
+    @cached_property
     def interfaces(self) -> list[Interface]:
-        """Return the interfaces of the chosen devices and sites.
+        """The interfaces of the chosen devices and sites.
 
         Args:
             None

@@ -21,6 +21,8 @@ Example:
     '50.0%'
 """
 
+from functools import lru_cache
+
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.logic.capacity import Capacity, CapacityInputs, reports_link_capacity
 from vakr.logic.circuit_capacity import (
@@ -32,6 +34,8 @@ from vakr.logic.circuit_capacity import (
 from vakr.query.text import bits_per_second, percent
 from vakr.query.views import Reading, missing
 
+_KEPT = 4_096
+"""Sets of speeds whose capacity is kept; thousands of ports share a few (E.61 #24)."""
 UNKNOWN_SPEED = "speed unknown"
 NOT_A_LINK = (
     "no percentage on a logical interface; set a circuit rate or a capacity override to show one"
@@ -88,13 +92,33 @@ def capacity_of(interface: Interface) -> DirectionalCapacity | None:
     Raises:
         None
     """
-    port = CapacityInputs(
-        override_bps=interface.annotation.capacity_override_bps,
-        if_high_speed_mbps=interface.if_high_speed,
-        if_speed_bps=interface.if_speed,
-        link_speed=reports_link_capacity(interface.if_type, interface.if_name),
-    )
-    return utilization_capacity(port, circuit_rates(interface.annotation))
+    link = reports_link_capacity(interface.if_type, interface.if_name)
+    return _chosen(interface.annotation.capacity_override_bps, interface.if_high_speed,
+                   interface.if_speed, link, circuit_rates(interface.annotation))  # fmt: skip
+
+
+@lru_cache(maxsize=_KEPT)
+def _chosen(
+    override_bps: int | None, high_speed_mbps: int | None, speed_bps: int | None, link: bool,
+    circuit: CircuitRates,
+) -> DirectionalCapacity | None:  # fmt: skip
+    """Choose the denominators for a set of speeds; the answers of late are kept.
+
+    Args:
+        override_bps: The operator's capacity.
+        high_speed_mbps: ``ifHighSpeed``.
+        speed_bps: ``ifSpeed``.
+        link: Whether the reported speeds are the link's capacity.
+        circuit: What the circuit is limited to.
+
+    Returns:
+        DirectionalCapacity | None: The denominators, or ``None`` when unknown.
+
+    Raises:
+        ValueError: If a speed is negative.
+    """
+    port = CapacityInputs(override_bps, high_speed_mbps, speed_bps, link)
+    return utilization_capacity(port, circuit)
 
 
 def capacity_reading(capacity: Capacity | None, no_capacity: str) -> Reading:

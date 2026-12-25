@@ -114,6 +114,12 @@ test('WEB-T11, UI-016: graph cards in priority order, bounded pages, lazy bounde
 		if (url.pathname.endsWith('/interfaces') && url.pathname.includes('/devices/'))
 			lists.push(url.search);
 	});
+	// The ping graph pushes the cards down when it comes. On a slow machine the cards came first,
+	// began inside the window, and asked for their graphs. So the ports wait for that graph.
+	await page.route(/\/devices\/[^/]+\/interfaces/, async (route) => {
+		await expect(page.getByTestId('ping-words')).toBeVisible();
+		await route.continue();
+	});
 	await page.setViewportSize({ width: 1400, height: 320 }); // the first card is far below
 	await page.goto(`/devices/${fixtures().devices['core1']}?view=graphs`);
 	const cards = page.locator('article.graph-card');

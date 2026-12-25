@@ -21,16 +21,18 @@ Example:
 
 import heapq
 from collections.abc import Sequence
+from dataclasses import replace
 
 from vakr.domain.interfaces import Interface
 from vakr.domain.series import TimeWindow
 from vakr.logic.circuit_capacity import DirectionalCapacity
 from vakr.logic.ranking import NO_BASELINE, expected_samples
-from vakr.ports.telemetry.rankings import RankingScan, WindowSummary
+from vakr.ports.telemetry.rankings import DropTotals, RankingScan, WindowSummary
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import interface_ref, place_key
 from vakr.query.history_limits import EXCLUDED_SHOWN
 from vakr.query.interface_capacity import capacity_of, no_capacity_reason
+from vakr.query.interface_drops import NOT_MEASURED, NOT_SUPPORTED
 from vakr.query.ranking_views import (
     CoverageView,
     ErrorRow,
@@ -242,3 +244,23 @@ def error_rows(
         rows.append(ErrorRow(rank, interface_ref(index, iface), errors, s.in_errors, s.out_errors,
                              per_million(errors, s.packets), coverage))  # fmt: skip
     return tuple(rows), _left_out(index, excluded), len(candidates)
+
+
+def beside(row: ErrorRow, drops: DropTotals) -> ErrorRow:
+    """Put an interface's drops in its row, with the reason for a count that is missing.
+
+    Args:
+        row: The ranked row.
+        drops: What the window says of its drops.
+
+    Returns:
+        ErrorRow: The row.
+
+    Raises:
+        None
+    """
+    counts = (drops.in_discards, drops.out_discards)
+    lacks = zip(counts, (drops.in_unsupported, drops.out_unsupported), strict=True)
+    reasons = [NOT_SUPPORTED if no else NOT_MEASURED for count, no in lacks if count is None]
+    why = None if not reasons else NOT_SUPPORTED if NOT_SUPPORTED in reasons else NOT_MEASURED
+    return replace(row, in_discards=counts[0], out_discards=counts[1], discards_reason=why)

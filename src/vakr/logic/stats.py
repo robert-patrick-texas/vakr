@@ -177,6 +177,21 @@ def nearest_rank[T: (int, float)](values: Sequence[T], percent: float) -> T:
     return sorted(values)[_rank(percent, len(values)) - 1]
 
 
+def p95_is_maximum(count: int) -> bool:
+    """Tell whether the nearest-rank p95 of so many samples is the largest one.
+
+    Args:
+        count: How many samples there are.
+
+    Returns:
+        bool: True below 20 samples, and for none.
+
+    Raises:
+        None
+    """
+    return count < 1 or _rank(95, count) == count
+
+
 def p95[T: (int, float)](values: Sequence[T]) -> T:
     """Return the nearest-rank 95th percentile (DASH-003, RET-004).
 

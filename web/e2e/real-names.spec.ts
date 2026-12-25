@@ -227,7 +227,14 @@ test('E.62 #7, F-4: a circuit that carries nothing now is not counted as full', 
 	await signIn(page);
 	let change: (rows: Circuit[]) => void = () => undefined;
 	await realNames(page, (path, json: { wan: Circuits }) => {
-		if (path.endsWith('/overview')) change(json.wan.rows);
+		if (!path.endsWith('/overview')) return;
+		// The traffic of the seed follows the time of day, so the test says which three are full.
+		json.wan.rows.forEach((row, n) => {
+			row.current.link = { ...row.current.link, word: 'Up' };
+			for (const way of ['in_util', 'out_util'] as const)
+				row.current[way] = { ...row.current[way], value: n < 3 ? 90 : 10, stale: false };
+		});
+		change(json.wan.rows);
 	});
 	const figure = page.locator('[data-figure="Circuits over 80%"] .value');
 	const open = async (next: typeof change) => {

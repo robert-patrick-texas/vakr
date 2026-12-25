@@ -11,7 +11,9 @@ A ranking needs every interface's samples from one collector over a window
 3. scans the rest of the window natively: the head before the first whole
    bucket, the tail after the newest projected one, and any bucket that is
    not projected (``scan``);
-4. folds everything into one ``Partial`` per interface and takes the
+4. asks SQLite for the figures of a window of 15 minutes that has no projected
+   unit, and scans only the interfaces that it is not sure of (``ranking_quick``);
+5. folds everything else into one ``Partial`` per interface and takes the
    nearest-rank p95 with ``vakr.logic.stats.p95``, as rollups do.
 
 A listed unit always equals its native samples in the same snapshot: the
@@ -49,10 +51,19 @@ Example:
 # ruff: noqa: S608
 
 import sqlite3
+from collections.abc import Collection
 
 from vakr.adapters.sqlite.telemetry.keys import find_key, find_uuid
 from vakr.adapters.sqlite.telemetry.layout import hot_table
-from vakr.adapters.sqlite.telemetry.ranking_parts import Partial
+from vakr.adapters.sqlite.telemetry.many import marks
+from vakr.adapters.sqlite.telemetry.ranking_parts import (
+    BOTH,
+    EVERY_INTERFACE,
+    FAMILY,
+    PACKETS,
+    Partial,
+)
+from vakr.adapters.sqlite.telemetry.ranking_quick import QUICK_SPAN_US, Figures, quick_figures
 from vakr.adapters.sqlite.telemetry.reads import native_start, sources
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.ids import CollectorId, InterfaceId
@@ -62,22 +73,17 @@ from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.rankings import (
     MAX_RANKED_INTERFACES,
     RankingScan,
+    WindowSummary,
     check_ranking_bounds,
 )
 
-FAMILY = "obs_iface"
-_BOTH = "in_error_delta IS NOT NULL AND out_error_delta IS NOT NULL"
-_PACKETS = (
-    f"{_BOTH} AND in_pps IS NOT NULL AND out_pps IS NOT NULL AND sample_elapsed_us IS NOT NULL"
-)
-_EVERY_INTERFACE = "series_key IN (SELECT interface_key FROM dict_interface) AND "
 _AGGREGATES = (
     "series_key, count(*), group_concat(in_bps), group_concat(out_bps), "
-    f"count(CASE WHEN {_BOTH} THEN 1 END), "
-    f"coalesce(sum(CASE WHEN {_BOTH} THEN in_error_delta END), 0), "
-    f"coalesce(sum(CASE WHEN {_BOTH} THEN out_error_delta END), 0), "
-    f"count(CASE WHEN {_PACKETS} THEN 1 END), "
-    f"group_concat(CASE WHEN {_PACKETS} THEN (in_pps + out_pps) * sample_elapsed_us END)"
+    f"count(CASE WHEN {BOTH} THEN 1 END), "
+    f"coalesce(sum(CASE WHEN {BOTH} THEN in_error_delta END), 0), "
+    f"coalesce(sum(CASE WHEN {BOTH} THEN out_error_delta END), 0), "
+    f"count(CASE WHEN {PACKETS} THEN 1 END), "
+    f"group_concat(CASE WHEN {PACKETS} THEN (in_pps + out_pps) * sample_elapsed_us END)"
 )
 
 BUCKET_US = ROLLUP_BUCKET_SECONDS * 1_000_000
@@ -85,6 +91,9 @@ BUCKET_US = ROLLUP_BUCKET_SECONDS * 1_000_000
 
 HOUR_US = 4 * BUCKET_US
 """One projected hour, compacted from its four buckets, in microseconds."""
+
+FEW = 500
+"""Interfaces that a scan names in its query; of more it reads all and drops the others."""
 
 type Span = tuple[int, int]
 type Run = tuple[int, int, int]
@@ -199,8 +208,9 @@ def _read_runs(
 
 
 def scan(
-    conn: sqlite3.Connection, collector: int, bounds: tuple[int, int], into: dict[int, Partial]
-) -> None:
+    conn: sqlite3.Connection, collector: int, bounds: tuple[int, int], into: dict[int, Partial],
+    only: Collection[int] | None = None,
+) -> None:  # fmt: skip
     """Fold one collector's native samples in ``[start, end)`` into ``into``, by series key.
 
     One grouped statement per partition arm: a day partition leads with
@@ -212,6 +222,7 @@ def scan(
         collector: The collector's key.
         bounds: ``(start_us, end_us)``, already clamped to the native horizon.
         into: Partials by interface key, extended in place.
+        only: The interface keys that count; ``None`` for every one.
 
     Returns:
         None
@@ -221,14 +232,18 @@ def scan(
         ValueError: If a stored value is not a number.
     """
     staging = hot_table(FAMILY)
+    named = "" if only is None or len(only) > FEW else f"series_key IN ({marks(only)}) AND "
+    those = tuple(only) if only is not None and named else ()
     for name in sources(conn, FAMILY, *bounds):
-        keyed = "" if name == staging else _EVERY_INTERFACE
+        keyed = named or ("" if name == staging else EVERY_INTERFACE)
         rows = conn.execute(
             f"SELECT {_AGGREGATES} FROM {name} WHERE {keyed}collector_key = ? AND ts_us >= ? "
             "AND ts_us < ? GROUP BY series_key",
-            (collector, *bounds),
+            (*those, collector, *bounds),
         )
         for key, *rest in rows:
+            if only is not None and key not in only:
+                continue
             part = into.get(key)
             if part is None:
                 part = into[key] = Partial()
@@ -263,12 +278,18 @@ def window_summaries(
             return RankingScan((), False)
         hours = set(listed(conn, HOUR_US, (start, end)))
         native, runs = _plan((start, end), hours, set(listed(conn, BUCKET_US, (start, end))))
+        quick: dict[int, Figures] = {}
+        unsure: set[int] | None = None  # every interface
+        if not runs and end - start <= QUICK_SPAN_US:
+            quick, unsure = quick_figures(conn, collector, (start, end))
         merged: dict[int, Partial] = {}
-        _read_runs(conn, collector, runs, merged)
-        for interval in native:
-            scan(conn, collector, interval, merged)
-        named = [(InterfaceId(find_uuid(conn, store.keys, "interface", k)), m)
-                 for k, m in merged.items()]  # fmt: skip
+        if unsure is None or unsure:
+            _read_runs(conn, collector, runs, merged)
+            for interval in native:
+                scan(conn, collector, interval, merged, unsure)
+        keys = quick.keys() | merged.keys()
+        named = [(InterfaceId(find_uuid(conn, store.keys, "interface", k)), k) for k in keys]
     named.sort(key=lambda pair: str(pair[0]))
-    items = tuple(m.summary(iface) for iface, m in named[:limit])
+    items = tuple(WindowSummary(iface, *quick[k]) if k in quick else merged[k].summary(iface)
+                  for iface, k in named[:limit])  # fmt: skip
     return RankingScan(items, len(named) > limit)

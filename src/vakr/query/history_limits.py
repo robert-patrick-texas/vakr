@@ -93,6 +93,9 @@ RANKING_ALIGN: dict[RankingWindow, timedelta] = {
 RANKING_CACHE_ENTRIES = 8
 """Ranking scans kept per service; each is one collector and one aligned window."""
 
+RANKING_ROWS_KEPT = 32
+"""Finished rankings kept per service, at most 100 rows and 100 excluded names each (E.65)."""
+
 TOP_DEFAULT = 10
 TOP_MAX = 100
 """Rows a ranking returns by default and at most."""

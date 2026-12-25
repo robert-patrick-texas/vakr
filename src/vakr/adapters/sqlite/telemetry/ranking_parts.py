@@ -47,6 +47,14 @@ from vakr.domain.ids import InterfaceId
 from vakr.logic.stats import exact_parts, p95
 from vakr.ports.telemetry.rankings import WindowSummary
 
+FAMILY = "obs_iface"
+BOTH = "in_error_delta IS NOT NULL AND out_error_delta IS NOT NULL"
+"""A sample whose errors count: both directions have a difference (E.17 #13)."""
+PACKETS = f"{BOTH} AND in_pps IS NOT NULL AND out_pps IS NOT NULL AND sample_elapsed_us IS NOT NULL"
+"""A counted sample that also says how many packets passed."""
+EVERY_INTERFACE = "series_key IN (SELECT interface_key FROM dict_interface) AND "
+"""Turns a read of a day table, which leads with ``series_key``, into key ranges."""
+
 _US = 1_000_000
 _VERSION = 1
 _HEADER = struct.Struct("<BIIIIIHqq")

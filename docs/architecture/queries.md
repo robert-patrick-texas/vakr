@@ -172,6 +172,8 @@ The default suite runs a smaller check: `tests/performance/sqlite_telemetry/test
 
 ### Rankings and the 2 s budget
 
+For a window of 15 minutes, SQLite works out most summaries itself: below 20 samples the p95 is the largest one. The scan reads the samples only of the interfaces for which that is not exact (E.65). A finished ranking is kept until its window or the inventory changes, and those who ask at one time share one scan.
+
 Every ranking is exact under E.17 #13: the nearest-rank p95 of every one-minute sample in the window, about 2.3 million samples per collector for 24 hours. The ranking projection keeps the 6-hour and 24-hour windows within 12.9's 2 s. The table gives the nearest-rank p95 of 20 calls, each with a new service so no scan is reused (`bench_history --reuse --runs 19 --only top_`). "Before" scanned every sample natively. "After" is `--project`, which leaves the newest 45 minutes to native scans: the worst case between two 15-minute projector passes (10 minutes of settling, the quarter-hour in progress, and the wait for the next pass). "Native only" is `--native`, with the projection forgotten, as during the half-minute rebuild after a collector start.
 
 | Window | Before: cold / p95 (ms) | After: cold / p95 (ms) | Native only, after: p95 (ms) |

@@ -4410,6 +4410,7 @@ These are the bounds and choices of the M4 read services in `vakr.query`: `Histo
 | Ranking windows | 15 min (DASH-003 default), 1 h, 6 h, 24 h | at most 1 day |
 | Ranking window end | UTC, aligned down to 1 min (15 min, 1 h) or 5 min (6 h, 24 h) | constant |
 | Ranking scans kept per service | 8 | constant |
+| Finished rankings, and reads of their drops, kept per service | 32 of each (E.65 #2) | constant |
 | Rows per ranking | 10 by default | 1 to 100 |
 | Interfaces one ranking read returns | 100,000 (E.64 #1) | 1 to 100,000 |
 | Excluded interfaces listed per ranking | 100; the rest are counted | constant |
@@ -6668,4 +6669,30 @@ The owner, 2026-12-25: "raise the 20,000 interface limit". A network of 2,600 de
 
 The first read after a start takes 2.7 s at 78,000, and the copy 117 MB. With the eight scans that a process keeps, it holds 534 MB, under the 1 GB of `vakr-api.service`. Every answer at 18,200 interfaces is the same, byte for byte, as before: each order, WAN circuits, both rankings, the standard pages and 11 custom pages.
 
-**Gaps.** At 78,000 interfaces the orders by traffic and by use, the fullest custom pages and the overview take more than the 2 s of 12.9. A ranking is scanned again for each new minute, so the first overview of a minute waits for it. Not measured: 30 days of day tables, the web UI in a browser, and more than 78,000 interfaces.
+**Gaps.** At 78,000 interfaces the orders by traffic and by use, the fullest custom pages and the overview take more than the 2 s of 12.9. A ranking is scanned again for each new minute, so the first overview of a minute waits for it (*made faster by E.65*). Not measured: 30 days of day tables, the web UI in a browser, and more than 78,000 interfaces.
+
+### E.65 Faster rankings
+
+The owner, 2026-12-25: "make the rankings faster next". At 78,000 interfaces (E.64) the first overview of each minute took 5 s, because both rankings scan the last 15 minutes again. No answer changes. It adds no option, no table and no migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Longest window that SQLite summarises itself (`QUICK_SPAN_US`) | 15 min, a constant | The default window (DASH-003), and the only one short enough at a poll each minute (#1) |
+| Finished rankings, and reads of their drops, kept per service (`RANKING_ROWS_KEPT`) | 32 of each, a constant | Both rankings, two collectors and a few scopes; at most 100 rows and 100 excluded names each (#2) |
+
+1. **SQLite works out a window of 15 minutes, exactly** (E.17 #13, DASH-T01, DASH-T02; `ranking_quick.py`). The scan handed every sample to Python as text. Below 20 samples the nearest-rank p95 is the largest sample, so `max()` has it. The packet total is rounded to whole packets, so SQLite's sum decides it too, unless it lies within one part in 10^14 of a half. An interface with 20 samples or more in a direction, or with such a total, is taken from the full scan, by name when there are 500 or fewer. A window with a projected unit (E.28) takes the full scan as before.
+2. **A finished ranking is kept** until its window or the inventory changes. Its key holds the scan, the collector, the stamp of the inventory, the scope and the limit. The drops beside the errors (E.57 #15) are kept for the same window and interfaces. A read of them that failed is not kept, so its note goes away with the next answer.
+3. **Those who ask at one time share one scan** (`query/kept.py`). Each request of a new minute started a scan of its own. Now the others wait for the first one. A scan that fails is not kept, and each one that waited tries by itself.
+
+**Times** (2026-12-25; the networks of E.64; median of 3 runs):
+
+| Answer | 18,200 interfaces, before | now | 78,000, before | now |
+|---|---|---|---|---|
+| A ranking of use, new minute | 0.7 s | 0.4 s | 3.2 s | 1.6 s |
+| The same, scan kept | 0.05 s | under 0.01 s | 0.6 s | 0.01 s |
+| Overview, new minute | 1.5 s | 1.2 s | 5.0 s | 3.3 s |
+| Overview, scan kept | 0.9 s | 0.7 s | 2.1 s | 1.2 s |
+
+Both rankings are the same, byte for byte, as before at both sizes: four windows, two collectors, and 10 and 100 rows. The results were all in staging, so the windows of 1, 6 and 24 hours held 17 minutes.
+
+**Gaps.** The first overview of a minute still takes more than the 2 s of 12.9 at 78,000 interfaces. About 1.6 s of it is the scan. A device polled more often than every 45 seconds has 20 samples or more in 15 minutes, so its ports take the full scan. A network with more than 500 such ports gains nothing from #1, and pays for both reads.

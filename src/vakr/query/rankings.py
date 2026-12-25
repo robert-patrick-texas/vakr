@@ -18,7 +18,9 @@ the E.17 #13 rules:
 Windows are 15 minutes (the DASH-003 default), 1 hour, 6 hours, or 24
 hours, ending on an E.28 alignment step; a scan is reused for the same
 collector and aligned window (``RANKING_CACHE_ENTRIES``), so dashboard
-refreshes do not repeat it. Create one service per process and share it.
+refreshes do not repeat it, and those who ask at one time share it. What a
+scan ranks to is kept too, until the inventory changes (E.65). Create one
+service per process and share it.
 
 Dependencies:
     vakr.ports.metadata, vakr.ports.telemetry: Inventory and the ranking port.
@@ -36,15 +38,13 @@ Example:
     (False, 'no collector has been registered yet')
 """
 
-import threading
-from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import CollectorId
+from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.series import TimeWindow
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -56,11 +56,12 @@ from vakr.query.history_fetch import history_of
 from vakr.query.history_limits import (
     RANKING_ALIGN,
     RANKING_CACHE_ENTRIES,
+    RANKING_ROWS_KEPT,
     RANKING_SPANS,
     align_down,
 )
-from vakr.query.interface_drops import NOT_MEASURED, NOT_SUPPORTED
-from vakr.query.ranking_rows import error_rows, utilization_rows
+from vakr.query.kept import Kept
+from vakr.query.ranking_rows import beside, error_rows, utilization_rows
 from vakr.query.ranking_views import (
     ErrorRow,
     RankingRequest,
@@ -90,26 +91,6 @@ class _Context:
     scan: RankingScan | None
     computed_at: datetime | None
     base: RankingView
-
-
-def _beside(row: ErrorRow, drops: DropTotals) -> ErrorRow:
-    """Put an interface's drops in its row, with the reason for a count that is missing.
-
-    Args:
-        row: The ranked row.
-        drops: What the window says of its drops.
-
-    Returns:
-        ErrorRow: The row.
-
-    Raises:
-        None
-    """
-    counts = (drops.in_discards, drops.out_discards)
-    lacks = zip(counts, (drops.in_unsupported, drops.out_unsupported), strict=True)
-    reasons = [NOT_SUPPORTED if no else NOT_MEASURED for count, no in lacks if count is None]
-    why = None if not reasons else NOT_SUPPORTED if NOT_SUPPORTED in reasons else NOT_MEASURED
-    return replace(row, in_discards=counts[0], out_discards=counts[1], discards_reason=why)
 
 
 class RankingQueries:
@@ -142,8 +123,9 @@ class RankingQueries:
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
         self._index = index or IndexCache(metadata, self._settings)
-        self._lock = threading.Lock()
-        self._scans: OrderedDict[tuple, tuple[RankingScan, datetime]] = OrderedDict()
+        self._scans = Kept[tuple, tuple[RankingScan, datetime]](RANKING_CACHE_ENTRIES)
+        self._rows = Kept[tuple, tuple](RANKING_ROWS_KEPT)
+        self._drops = Kept[tuple, Mapping[InterfaceId, DropTotals]](RANKING_ROWS_KEPT)
 
     def top_utilization(self, request: RankingRequest | None = None) -> RankingView[UtilizationRow]:
         """Rank interfaces by directional p95 utilization (DASH-003, E.17 #13, #15).
@@ -161,9 +143,7 @@ class RankingQueries:
         ctx = self._context(request, "utilization")
         if ctx.scan is None or ctx.collector is None:
             return ctx.base
-        rows, excluded, candidates = utilization_rows(
-            ctx.index, ctx.scan, request, ctx.window, self._settings, ctx.collector.position
-        )
+        rows, excluded, candidates = self._ranked(utilization_rows, ctx, request)
         return replace(
             ctx.base,
             rows=rows,
@@ -188,9 +168,7 @@ class RankingQueries:
         ctx = self._context(request, "errors")
         if ctx.scan is None or ctx.collector is None:
             return ctx.base
-        rows, excluded, candidates = error_rows(
-            ctx.index, ctx.scan, request, ctx.window, self._settings, ctx.collector.position
-        )
+        rows, excluded, candidates = self._ranked(error_rows, ctx, request)
         rows, notes = self._with_drops(ctx.collector.id, ctx.window, rows)
         return replace(
             ctx.base,
@@ -200,6 +178,27 @@ class RankingQueries:
             candidates=candidates,
             notes=notes,
         )
+
+    def _ranked(self, rank: Callable[..., tuple], ctx: _Context, request: RankingRequest) -> tuple:
+        """Rank a scan, or return what the same scan and inventory gave before (E.65).
+
+        Args:
+            rank: ``utilization_rows`` or ``error_rows``.
+            ctx: The context, with a scan and its collector.
+            request: The scope and the limit.
+
+        Returns:
+            tuple: What ``rank`` returns.
+
+        Raises:
+            None
+        """
+        position = ctx.collector.position if ctx.collector else ""
+        key = (rank, ctx.collector and ctx.collector.id, position, ctx.window.start,
+               ctx.window.end, ctx.computed_at, ctx.index.stamp, request.scope,
+               request.limit)  # fmt: skip
+        return self._rows.get(key, lambda: rank(ctx.index, ctx.scan, request, ctx.window,
+                                                self._settings, position))  # fmt: skip
 
     def _with_drops(
         self, collector: CollectorId, window: TimeWindow, rows: tuple[ErrorRow, ...]
@@ -217,15 +216,19 @@ class RankingQueries:
         Raises:
             None
         """
-        if not rows or self._telemetry is None:
+        backend = self._telemetry
+        if not rows or backend is None:
             return rows, ()
         ids = [r.interface.interface_id for r in rows]
         try:
-            found = history_of(self._telemetry()).discard_totals(collector, window, ids)
+            found = self._drops.get(  # a read that fails is not kept
+                (collector, window.start, window.end, tuple(ids)),
+                lambda: history_of(backend()).discard_totals(collector, window, ids),
+            )
         except StorageError as exc:
             return rows, (f"Dropped packets are unavailable: {exc}",)
         return tuple(
-            _beside(r, found.get(i, DropTotals())) for r, i in zip(rows, ids, strict=True)
+            beside(r, found.get(i, DropTotals())) for r, i in zip(rows, ids, strict=True)
         ), ()
 
     def _context(self, request: RankingRequest, kind: str) -> _Context:
@@ -279,17 +282,11 @@ class RankingQueries:
         Raises:
             StorageError: If there is no telemetry store or it cannot be read.
         """
-        key = (collector, window.start, window.end)
-        with self._lock:
-            if key in self._scans:
-                self._scans.move_to_end(key)
-                return self._scans[key]
-        if self._telemetry is None:
+        backend = self._telemetry
+        if backend is None:
             raise StorageError("no telemetry database yet", retryable=False)
-        scan = history_of(self._telemetry()).window_summaries(collector, window)
-        found = (scan, self._clock.now_utc())
-        with self._lock:
-            self._scans[key] = found
-            while len(self._scans) > RANKING_CACHE_ENTRIES:
-                self._scans.popitem(last=False)
-        return found
+        return self._scans.get(
+            (collector, window.start, window.end),
+            lambda: (history_of(backend()).window_summaries(collector, window),
+                     self._clock.now_utc()),
+        )  # fmt: skip

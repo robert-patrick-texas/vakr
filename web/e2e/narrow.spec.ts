@@ -41,7 +41,13 @@ function pages(): string[] {
 	const lists = ['/', '/devices', '/interfaces', '/wan', '/rankings', '/sites', '/high-priority'];
 	const browsing = `/devices?region=${regions['Illinois']}&site=${sites['Chicago Data Center 1']}`;
 	const search = '/search?q=Chicago';
-	return [...lists, browsing, search, ...forms];
+	const places = [
+		'/?view=squares',
+		`/sites/${sites['Chicago Data Center 1']}`,
+		`/sites/${sites['Austin']}?view=split`,
+		`/sites/${sites['Austin']}?view=rows`
+	];
+	return [...lists, ...places, browsing, search, ...forms];
 }
 
 for (const width of [320, 375]) {

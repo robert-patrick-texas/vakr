@@ -72,7 +72,9 @@ has no circuit or no polled device says so. Everybody who is signed in sees it.
 		</section>
 		<section aria-label="Devices">
 			<PageStatus state={listed} label="Devices" emptyText="No device names this site.">
-				{#snippet children(d)}<SiteDevices {site} answer={d} />{/snippet}
+				{#snippet children(d)}
+					{#key site.id}<SiteDevices {site} answer={d} />{/key}
+				{/snippet}
 			</PageStatus>
 		</section>
 	{/if}

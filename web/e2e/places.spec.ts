@@ -84,6 +84,36 @@ test('E.62 #21: Previous and Next go through the list that the person came from'
 	);
 });
 
+test('E.62 #21: what was opened or said on one device does not follow to the next', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto('/devices?sort=name');
+	await settled(page);
+	await page.getByRole('link', { name: 'access2', exact: true }).click();
+	const steps = page.getByRole('navigation', { name: 'The list you came from' });
+	// Both devices are in the page's memory, so the second one shows at once.
+	await steps.getByRole('link', { name: /Next/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('access10');
+	await steps.getByRole('link', { name: /Previous/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('access2');
+	await page.getByRole('button', { name: 'Set state' }).click();
+	await page.getByRole('button', { name: 'Show other interfaces' }).click();
+	await page.getByRole('button', { name: /^Change comment of/ }).click();
+	await page.getByLabel('Comment of access2', { exact: true }).fill('for the next');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('value-saved')).toContainText('Comment saved.');
+	await steps.getByRole('link', { name: /Next/ }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('access10');
+	await expect(page.getByTestId('device-line')).toContainText('e2e fixture: ok');
+	await expect(page.getByTestId('value-saved')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Set state' })).toHaveAttribute(
+		'aria-expanded',
+		'false'
+	);
+	await expect(page.getByRole('button', { name: 'Show other interfaces' })).toBeVisible();
+});
+
 test('E.62 #22: a search with one hit opens it, and Back leads to where it began', async ({
 	page
 }) => {

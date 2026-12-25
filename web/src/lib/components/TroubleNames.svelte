@@ -20,7 +20,7 @@ Example: `<TroubleNames view={answer} />`
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { lineSince, troubleLines, type Placed, type TroubleLine } from '#lib/sites/trouble.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
-	import DeviceLine from './DeviceLine.svelte';
+	import DeviceLine, { pingedOf } from './DeviceLine.svelte';
 	import SinceText from './SinceText.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
@@ -51,7 +51,7 @@ Example: `<TroubleNames view={answer} />`
 	const pingOf = $derived(
 		new Map(pings.flatMap((q) => q.data?.devices ?? []).map((v) => [v.device_id, v]))
 	);
-	const failed = $derived(pings.some((q) => q.isError && !q.data));
+	const pinged = $derived(pingedOf(pings));
 
 	/**
 	 * Say what a line stands for, where it is not one device.
@@ -86,7 +86,7 @@ Example: `<TroubleNames view={answer} />`
 		{now}
 		delay={delayOf.get(row.device_id)}
 		ping={pingOf.get(row.device_id)}
-		{failed}
+		{pinged}
 		{patterns}
 	/>
 {/snippet}

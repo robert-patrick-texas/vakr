@@ -39,6 +39,8 @@ TypeScript stays on the 6.x line: TypeScript 7 is out, but SvelteKit 3.1, svelte
 | `web/src/lib/query/` | TanStack Query options per endpoint (`reads*.ts`) and the refresh and retry policy (`policy.ts`). |
 | `web/src/lib/state/` | Pure logic: UI-014 page states, URL filters, graph ranges, cursor paging, kiosk options and the rotation schedule (`kiosk.ts`). |
 | `web/src/lib/kiosk/` | The kiosk dashboards (UI-013): what each reads (`boards.ts`), their components, and the full-screen notices. Shared components render links through `Link.svelte`, which is plain text under the kiosk layout. |
+| `web/src/lib/sites/` | Pure logic of the overview and of a site's page: the lines of the devices in trouble (`trouble.ts`), the squares (`board.ts`), the list that folds (`groups.ts`) and keeps its order (`held.svelte.ts`). |
+| `web/src/lib/arrange/` | Lists arranged by hand (Appendix E.62): which numbers a move changes (`moves.ts`), and the one control for a site's devices and a device's interfaces. |
 | `web/src/lib/charts/` | The only code that imports uPlot or ECharts (ADR-035 #10): data shaping (`series.ts`, `latency.ts`), options, and the chart components. |
 | `web/src/lib/components/` | Tables (TanStack Table), status badges, readings, filters, panels. |
 | `web/static/themes/` | The shared themes, a copy that nobody edits ([Themes](#themes)). |

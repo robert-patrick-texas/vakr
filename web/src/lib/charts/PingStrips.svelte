@@ -22,6 +22,7 @@ Example: `<PingStrips view={answer} {zone} />`
 		type PingState,
 		type Stretch
 	} from './ping.ts';
+	import PingRect from './PingRect.svelte';
 	import { placeOf, timeSpan } from './plot-area.ts';
 	import StatePatterns from './StatePatterns.svelte';
 	import TimeTrack from './TimeTrack.svelte';
@@ -72,22 +73,6 @@ Example: `<PingStrips view={answer} {zone} />`
 	}
 </script>
 
-{#snippet bar(state: PingState, x: string, wide: string)}
-	{#if state === 'some'}
-		<rect class="base" {x} width={wide} y="1" height="12" />
-		<rect class="some" {x} width={wide} y="6" height="7" />
-	{:else}
-		<rect
-			class={state}
-			fill={state === 'none' || state === 'unmeasured' ? `url(#${id}-${state})` : undefined}
-			{x}
-			width={wide}
-			y="1"
-			height="12"
-		/>
-	{/if}
-{/snippet}
-
 <section class="ping" aria-label="Ping" data-testid="ping">
 	<StatePatterns {id} />
 	<div class="head">
@@ -102,7 +87,11 @@ Example: `<PingStrips view={answer} {zone} />`
 		</p>
 		<ul class="key" aria-hidden="true">
 			{#each states as [state, name] (state)}
-				<li><svg width="14" height="14">{@render bar(state, '0', '14')}</svg>{name}</li>
+				<li>
+					<svg width="14" height="14">
+						<PingRect {state} x="0" width="14" patterns={id} />
+					</svg>{name}
+				</li>
 			{/each}
 		</ul>
 	</div>
@@ -110,7 +99,12 @@ Example: `<PingStrips view={answer} {zone} />`
 	{#each measured as s (s.key)}
 		<TimeTrack track="ping" name={s.name} {span} lossAxis words="Ping from {s.name}. {s.whole}">
 			{#each s.stretches as part (part.start)}
-				{@render bar(part.state, placeOf(part.start, span) ?? '0', width(part))}
+				<PingRect
+					state={part.state}
+					x={placeOf(part.start, span) ?? '0'}
+					width={width(part)}
+					patterns={id}
+				/>
 			{/each}
 		</TimeTrack>
 	{/each}
@@ -148,17 +142,5 @@ Example: `<PingStrips view={answer} {zone} />`
 	.key svg {
 		margin-right: 0.25rem;
 		vertical-align: -2px;
-	}
-	.answered,
-	.base {
-		fill: color-mix(in srgb, var(--edge-good) 30%, var(--surface));
-	}
-	.some {
-		fill: var(--edge-attention);
-	}
-	.maintenance {
-		fill: var(--surface);
-		stroke: var(--edge-neutral);
-		stroke-dasharray: 2 2;
 	}
 </style>

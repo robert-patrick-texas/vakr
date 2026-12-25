@@ -179,7 +179,10 @@ Example: `<ValueInPlace name="Comment" of="core1" value={r.comment} version={r.v
 			bind:value={text}
 			bind:this={box}
 			onkeydown={keys}
-			onblur={() => void commit(false)}></textarea>
+			onblur={() => {
+				// Another window took the keyboard, and the box still has the page's: nobody left it.
+				if (document.activeElement !== box) void commit(false);
+			}}></textarea>
 		{#if refused}
 			<span id="{id}-why" class="why t-message t-error" data-testid="value-refused">
 				<b>Not saved.</b>

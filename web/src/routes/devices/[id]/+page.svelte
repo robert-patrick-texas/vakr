@@ -137,71 +137,74 @@ when, and when it last answered.
 
 <svelte:head><title>{query.data?.row.name ?? 'Device'} · vakr</title></svelte:head>
 
-<PageStatus state={shown} label="Device">
-	{#snippet children(d)}
-		<DeviceHead detail={d} deviceId={id} {rediscovery} {last} {zone} />
-		{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
-		<FigureStrip label="Newest figures" figures={figures(d)} />
+<!-- Another one, by Previous or Next, starts anew: no box, no choice and no Undo of the last one. -->
+{#key id}
+	<PageStatus state={shown} label="Device">
+		{#snippet children(d)}
+			<DeviceHead detail={d} deviceId={id} {rediscovery} {last} {zone} />
+			{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
+			<FigureStrip label="Newest figures" figures={figures(d)} />
 
-		<section aria-label="Reachability">
-			<TimeBar {range} {zone} {times} lossAxis onChange={(r) => navigate(r, view)}>
-				<ViewSwitch
-					label="Show delay as"
-					choices={DRAWINGS}
-					value={drawing}
-					onChoose={(next) => {
-						drawing = next;
-						keepChoice(DRAWING_KEY, next);
-					}}
-				/>
-			</TimeBar>
-			<ReachabilitySection deviceId={id} {params} {drawing} />
-		</section>
+			<section aria-label="Reachability">
+				<TimeBar {range} {zone} {times} lossAxis onChange={(r) => navigate(r, view)}>
+					<ViewSwitch
+						label="Show delay as"
+						choices={DRAWINGS}
+						value={drawing}
+						onChoose={(next) => {
+							drawing = next;
+							keepChoice(DRAWING_KEY, next);
+						}}
+					/>
+				</TimeBar>
+				<ReachabilitySection deviceId={id} {params} {drawing} />
+			</section>
 
-		<section class="interfaces" aria-labelledby="ifaces-h">
-			<div class="row">
-				<h2 id="ifaces-h">Interfaces ({d.interfaces_total})</h2>
-				<ViewSwitch
-					label="Interface view"
-					choices={VIEWS}
-					value={view}
-					onChoose={(next) => navigate(null, next)}
-				/>
+			<section class="interfaces" aria-labelledby="ifaces-h">
+				<div class="row">
+					<h2 id="ifaces-h">Interfaces ({d.interfaces_total})</h2>
+					<ViewSwitch
+						label="Interface view"
+						choices={VIEWS}
+						value={view}
+						onChoose={(next) => navigate(null, next)}
+					/>
+				</div>
+				<DeviceInterfaces deviceId={id} {view} range={params} />
+			</section>
+
+			<div class="parts">
+				<OpenPart title="About these graphs" note="numbers, notes, quality markers, CSV and JSON">
+					<DelayNumbers deviceId={id} {params} />
+				</OpenPart>
+				<OpenPart title="All facts" note="{d.facts.length} facts, and each collector's verdict">
+					<DeviceFacts detail={d} />
+				</OpenPart>
+				<DeviceHardware deviceId={id} {zone} />
+				{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
+				<OpenPart
+					title="Identity reviews"
+					note={noteOf(reviewsRead, ({ items }) =>
+						items.length === 0 ? 'none open' : `${items.length} waiting for an admin`
+					)}
+				>
+					<PageStatus state={reviewsRead} label="Identity reviews">
+						{#snippet children({ items })}
+							{#if items.length === 0}
+								<p>No interface of this device waits for an identity decision.</p>
+							{:else}
+								<p>
+									{items.length} interface identity decision(s) wait for an admin.
+									<a href="/identity-reviews?device={id}">Open the reviews</a>
+								</p>
+							{/if}
+						{/snippet}
+					</PageStatus>
+				</OpenPart>
 			</div>
-			<DeviceInterfaces deviceId={id} {view} range={params} />
-		</section>
-
-		<div class="parts">
-			<OpenPart title="About these graphs" note="numbers, notes, quality markers, CSV and JSON">
-				<DelayNumbers deviceId={id} {params} />
-			</OpenPart>
-			<OpenPart title="All facts" note="{d.facts.length} facts, and each collector's verdict">
-				<DeviceFacts detail={d} />
-			</OpenPart>
-			<DeviceHardware deviceId={id} {zone} />
-			{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
-			<OpenPart
-				title="Identity reviews"
-				note={noteOf(reviewsRead, ({ items }) =>
-					items.length === 0 ? 'none open' : `${items.length} waiting for an admin`
-				)}
-			>
-				<PageStatus state={reviewsRead} label="Identity reviews">
-					{#snippet children({ items })}
-						{#if items.length === 0}
-							<p>No interface of this device waits for an identity decision.</p>
-						{:else}
-							<p>
-								{items.length} interface identity decision(s) wait for an admin.
-								<a href="/identity-reviews?device={id}">Open the reviews</a>
-							</p>
-						{/if}
-					{/snippet}
-				</PageStatus>
-			</OpenPart>
-		</div>
-	{/snippet}
-</PageStatus>
+		{/snippet}
+	</PageStatus>
+{/key}
 
 <style>
 	.interfaces {

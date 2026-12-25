@@ -19,7 +19,7 @@ Example: `<DeviceRows {groups} {chosen} {params} onChoose={pick} isOpen={…} on
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import type { DeviceGroup } from '#lib/sites/groups.ts';
 	import DeviceGlance from './DeviceGlance.svelte';
-	import DeviceLine from './DeviceLine.svelte';
+	import DeviceLine, { pingedOf } from './DeviceLine.svelte';
 	import GroupLine from './GroupLine.svelte';
 
 	const COLUMNS = 5;
@@ -59,7 +59,7 @@ Example: `<DeviceRows {groups} {chosen} {params} onChoose={pick} isOpen={…} on
 	const pingOf = $derived(
 		new Map(pings.flatMap((q) => q.data?.devices ?? []).map((v) => [v.device_id, v]))
 	);
-	const failed = $derived(pings.some((q) => q.isError && !q.data));
+	const pinged = $derived(pingedOf(pings));
 </script>
 
 {#snippet device(r: DeviceRow)}
@@ -73,7 +73,7 @@ Example: `<DeviceRows {groups} {chosen} {params} onChoose={pick} isOpen={…} on
 		{now}
 		delay={delayOf.get(r.device_id)}
 		ping={pingOf.get(r.device_id)}
-		{failed}
+		{pinged}
 		{patterns}
 	>
 		{#snippet title()}

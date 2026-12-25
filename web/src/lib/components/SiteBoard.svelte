@@ -89,25 +89,28 @@ Example: `<SiteBoard view={answer} />`
 		{/if}
 	{/if}
 	{#if board.calm.length > 0}
-		<h3>
-			{calm}
-			{calm === 1 ? 'site' : 'sites'} with no trouble, one square for each site
-		</h3>
-		{#each board.calm as [size, list] (size)}
-			<div class="calm" data-fit role="group" aria-label={SIZE_WORDS[size]} {@attach roving()}>
-				<span class="muted">{SIZE_WORDS[size]}</span>
-				<span class="squares">
-					{#each list as site (site.site_id ?? '')}
-						<Square
-							href={site.site_id === null ? devicesHref({}) : siteHref(site.site_id)}
-							name={site.site_id === null ? 'Devices without a site' : site.name}
-							state={calmMark(site)}
-							note={site.devices > 0 ? devicesText(site.devices) : undefined}
-						/>
-					{/each}
-				</span>
-			</div>
-		{/each}
+		<!-- A wall without room for these rows still has the count of sites in its first line. -->
+		<div data-fit="quiet">
+			<h3>
+				{calm}
+				{calm === 1 ? 'site' : 'sites'} with no trouble, one square for each site
+			</h3>
+			{#each board.calm as [size, list] (size)}
+				<div class="calm" role="group" aria-label={SIZE_WORDS[size]} {@attach roving()}>
+					<span class="muted">{SIZE_WORDS[size]}</span>
+					<span class="squares">
+						{#each list as site (site.site_id ?? '')}
+							<Square
+								href={site.site_id === null ? devicesHref({}) : siteHref(site.site_id)}
+								name={site.site_id === null ? 'Devices without a site' : site.name}
+								state={calmMark(site)}
+								note={site.devices > 0 ? devicesText(site.devices) : undefined}
+							/>
+						{/each}
+					</span>
+				</div>
+			{/each}
+		</div>
 	{/if}
 </div>
 

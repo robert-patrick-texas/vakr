@@ -2,7 +2,8 @@
  * Show as many rows of a block as fit on a wall, and count the others (UI-013; Appendix E.62 #26).
  *
  * Nobody scrolls a wall. The block has the height that the screen gives it, and a row marked `data-fit`
- * that would not be whole in it is hidden. The rows are measured again when they or the block change.
+ * that would not be whole in it is hidden. One marked `data-fit="quiet"` is hidden too but not counted,
+ * for what it says stands in the block already. The rows are measured again when they or the block change.
  *
  * @example
  * ```svelte
@@ -29,7 +30,8 @@ export function fitRows(tell: (hidden: number) => void): (block: HTMLElement) =>
 			const first = rows.findIndex((row) => row.getBoundingClientRect().bottom > end + 0.5);
 			const cut = first < 0 ? [] : rows.slice(first);
 			for (const row of cut) row.hidden = true;
-			if (cut.length !== last) tell((last = cut.length));
+			const hidden = cut.filter((row) => row.dataset['fit'] !== 'quiet').length;
+			if (hidden !== last) tell((last = hidden));
 		};
 		const size = new ResizeObserver(settle);
 		const content = new MutationObserver(settle);

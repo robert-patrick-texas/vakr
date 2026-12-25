@@ -172,13 +172,14 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 					<th scope="col">Order</th>
 					<th scope="col">Name</th>
 					<th scope="col">About</th>
+					<th scope="col" class="num">Number</th>
 					{#if mark}<th scope="col">Mark</th>{/if}
 				</tr>
 			</thead>
 			<tbody bind:this={body}>
 				{#each matching.slice(0, shown) as row, i (row.id)}
 					{#if matching[i - 1]?.band !== row.band}
-						<tr class="band"><th scope="colgroup" colspan={mark ? 4 : 3}>{row.band}</th></tr>
+						<tr class="band"><th scope="colgroup" colspan={mark ? 5 : 4}>{row.band}</th></tr>
 					{/if}
 					<tr
 						data-row={row.id}
@@ -190,6 +191,7 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 						</td>
 						<th scope="row">{row.name}</th>
 						<td>{row.about}</td>
+						<td class="num">{row.number ?? '—'}</td>
 						{#if mark}<td>{@render mark(row)}</td>{/if}
 					</tr>
 				{/each}

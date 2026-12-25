@@ -5,6 +5,22 @@ each collector, since when, and the last 24 hours (UI-005, MPOS-008; Appendix E.
 
 Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={null} {now} {patterns} />`
 -->
+<script lang="ts" module>
+	/** What a read of pings came to. */
+	export type Pinged = 'loading' | 'failed' | 'read';
+
+	/**
+	 * Tell what several reads of pings came to.
+	 *
+	 * @param reads - The reads of a list.
+	 * @returns The worst of them, for the devices that no answer names.
+	 */
+	export function pingedOf(reads: readonly { data: unknown; isError: boolean }[]): Pinged {
+		if (reads.some((r) => r.isError && r.data === undefined)) return 'failed';
+		return reads.some((r) => r.data === undefined) ? 'loading' : 'read';
+	}
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { DelayRow, LatencyView, SiteSummary, StatusView } from '#lib/api/types.ts';
@@ -28,8 +44,8 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		now: Date;
 		delay: DelayRow | undefined;
 		ping: LatencyView | undefined;
-		/** The pings could not be read. */
-		failed?: boolean;
+		/** What the read of the pings came to, for a device that has none. */
+		pinged: Pinged;
 		/** The ID of the list's `StatePatterns`. */
 		patterns: string;
 		/** Inside a line that opened. */
@@ -48,7 +64,7 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		now,
 		delay,
 		ping,
-		failed = false,
+		pinged,
 		patterns,
 		inside = false,
 		title
@@ -79,8 +95,8 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		{#if ping}
 			<DayStrip view={ping} {patterns} />
 		{:else}
-			<span class="muted small" data-state={failed ? 'failed' : 'loading-strip'}>
-				{failed ? 'could not be read' : 'loading'}
+			<span class="muted small" data-state={pinged === 'failed' ? 'failed' : null}>
+				{{ loading: 'loading', failed: 'could not be read', read: 'not measured' }[pinged]}
 			</span>
 		{/if}
 	</td>

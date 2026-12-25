@@ -48,6 +48,7 @@ test('E.62 #15, #16: an operator arranges a site by buttons, by place and by a s
 	expect(Object.values(body.devices)).toEqual([10]); // one number, and what the page showed of all six
 	expect(Object.values(body.seen)).toEqual(Array(6).fill(null));
 	expect(await names(page)).toEqual(['access10', 'access2', ...start.slice(2)]);
+	await expect(rowOf(page, 'access10').locator('.num')).toHaveText('10');
 	// The keyboard stays on the row; its Up is off at the first place, so the handle has it.
 	await expect(rowOf(page, 'access10').getByRole('button', { name: /^Handle/ })).toBeFocused();
 

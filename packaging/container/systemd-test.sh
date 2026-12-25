@@ -391,7 +391,7 @@ check "a restart before the correction stops both services" services_are failed
 check "check health names the exit code (OPS-T01)" health_is 2 \
     "${SERVICES[0]} failed (exit code 78), ${SERVICES[1]} failed (exit code 78); "
 check "and the cause, and the command that shows it (E.50)" health_is 2 \
-    "problem(s); run \`sudo vakr config validate\`, then \`sudo systemctl status"
+    "2 problems; run \`sudo vakr config validate\`, then \`sudo systemctl status"
 cp /tmp/inventory.good /etc/vakr/inventory.toml
 check "that command finishes the update" dpkg-reconfigure vakr
 check "both services run again" services_are active
@@ -405,7 +405,7 @@ printf 'config_version = 5\n[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1
     >/etc/vakr/inventory.toml
 check "check health warns of it while collection goes on (OPS-T02)" \
     health_is 1 "next_start: a service would refuse the saved files at its next start: configuration invalid: \
-invalid inventory file: 1 problem(s); run \`sudo vakr config validate\`"
+invalid inventory file: 1 problem; run \`sudo vakr config validate\`"
 check "an account that can't read the files doesn't call them wrong (OPS-T02)" \
     grep -qF "next_start: not checked: this account can't read /etc/vakr/config.toml; run as root" \
     <<<"$(runuser -u vakrview -- vakr check health)"
